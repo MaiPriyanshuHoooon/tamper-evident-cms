@@ -1,0 +1,38 @@
+# Blockchain Integrated Case Management System
+
+A case management system for digital evidence. It records every step of evidence handling, from case registration to report release. Each step is signed by the officer with a DSC and saved in a blockchain ledger, and an independent Auditor server checks the ledger every hour.
+
+**Intended use:** a police organisation's own forensic facility, for internal governance of evidence handling and chain of custody. It can also serve as proof in court that digital evidence processed at the facility was handled properly.
+
+**Status:** documentation stage. No code yet. Build starts at phase B0 after approval ([docs/05-delivery/build-phases.md](docs/05-delivery/build-phases.md)).
+
+## Where to start
+| You are | Read |
+|---|---|
+| New to the project | [docs/00-project/vision-and-scope.md](docs/00-project/vision-and-scope.md), then [docs/02-architecture/architecture.md](docs/02-architecture/architecture.md) |
+| An agent (Claude or other) | [CLAUDE.md](CLAUDE.md) first: rules, roles and the review gate |
+| Reviewing requirements | [docs/01-requirements/SRS.md](docs/01-requirements/SRS.md) |
+| Building a module | [docs/03-design/SDS.md](docs/03-design/SDS.md), [docs/03-design/data-flow.md](docs/03-design/data-flow.md), [docs/04-ui/ui-spec.md](docs/04-ui/ui-spec.md) |
+| Learning the concepts | [learn/](learn/README.md) |
+
+Full index: [docs/README.md](docs/README.md).
+
+## Folder layout
+```
+CLAUDE.md                rules for Claude and every agent (AGENTS.md points here)
+.claude/agents/          subagents: test-writer, executor (Sonnet); code-reviewer, security-auditor (Opus)
+docs/
+  00-project/            vision and scope, glossary
+  01-requirements/       SRS (what the system shall do)
+  02-architecture/       pipeline architecture + adr/ (decision records)
+  03-design/             SDS (how it works inside), data flow
+  04-ui/                 UI specification + mockups/
+  05-delivery/           MVP definition, build phases
+  06-process/            workflow, agent rules, TDD, review and audit
+  07-product/            technical specification, user guide (updated with every feature)
+  08-reviews/            one review and audit record per module
+  reference/             approved PDFs: pipeline architecture, hardware requirement
+learn/                   one concept per file
+tools/                   documentation build scripts
+```
+Code folders (`server/`, `web/`, `verifier/`) are created in phase B0, not before.
