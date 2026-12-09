@@ -1,0 +1,15 @@
+# Learn: one concept per file
+
+Short explainers for the ideas the system is built on. Each file: an everyday analogy, the technical picture, and where it is used in our system. Add a file whenever a new concept is introduced.
+
+| # | Concept | Used in |
+|---|---|---|
+| 01 | [SHA-256 fingerprints](01-sha256-fingerprints.md) | Intake, ledger, verifier |
+| 02 | [Digital signatures and DSC](02-digital-signatures-dsc.md) | Every workflow step |
+| 03 | [Hash-chain ledger](03-hash-chain-ledger.md) | Ledger |
+| 04 | [Merkle trees and proofs](04-merkle-trees.md) | Ledger, Auditor, court package |
+| 05 | [Auditor server and checkpoints](05-auditor-and-checkpoints.md) | Hourly check, alerts |
+| 06 | [Write-once storage](06-write-once-storage.md) | Evidence storage |
+| 07 | [Access gateway](07-access-gateway.md) | Admin access |
+| 08 | [Standby and backup](08-standby-and-backup.md) | Deployment |
+| 09 | [Test-driven development with agents](09-tdd-with-agents.md) | How we build |
