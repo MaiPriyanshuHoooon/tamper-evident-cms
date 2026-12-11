@@ -146,7 +146,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | ID | The system shall | Phase | Check |
 |---|---|---|---|
 | FR-CRT-01 | Export a court package: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed checkpoint, file fingerprints, incidents and certificates | P2 | Test |
-| FR-CRT-02 | Pre-fill the certificate under the law that applies: BSA s.63(4), Part A and Part B with every Schedule field; or Indian Evidence Act s.65B for a matter already pending before 1 July 2024. Pre-fill a Part A for the system's own records, for the Lab Manager to sign | P2 | Test: no field empty; approved wording |
+| FR-CRT-02 | Pre-fill the certificate under the law that applies: BSA s.63(4), Part A and Part B with every Schedule field; or Indian Evidence Act s.65B for a matter already pending before 1 July 2024. The law that applies is the recorded answer in FR-CASE-04, confirmed by the Lab Manager; it is never worked out from the FIR date. Pre-fill a Part A for the system's own records, for the Lab Manager to sign | P2 | Test: no field empty; approved wording |
 | FR-CRT-03 | Ask for the source's signed Part A when an IO uploads files (such as bank CCTV clips), and show at acceptance when it is missing | P1 | Test |
 | FR-CRT-04 | Describe the record in court documents as a "hash-chained, add-only ledger with an independent auditor", and claim nothing more | P2 | Review |
 | FR-CRT-05 | Number every case's blocks 1, 2, 3… and include the Auditor's signed count, so a missing block is visible | P2 | Test: remove one block → verifier fails |

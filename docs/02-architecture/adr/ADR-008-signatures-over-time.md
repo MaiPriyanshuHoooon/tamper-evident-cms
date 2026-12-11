@@ -13,5 +13,10 @@ A DSC expires after about two years; a trial can take longer. Checking an old si
 - **One-time codes** come from an authenticator device (TOTP, RFC 6238), which needs no network. Alerts appear in the application. No SMS.
 
 ## Consequences
+- This follows the Controller of Certifying Authorities: a signature stays valid if the certificate was valid when signing, provided the certificates and revocation data were kept.
 - No outside network is needed at any step.
 - Proof of time comes from inside the organisation. If stronger proof is wanted, a checkpoint can be hand-carried each week to a licensed timestamping service. This needs no software change and is left to the organisation.
+
+## Open points for the organisation
+- **Clock source.** CERT-In's directions of 28 April 2022 ask government bodies to keep all clocks traceable to the national time servers (NIC or NPL). They do not say how an isolated network should comply. A satellite clock receiver on the Auditor server would meet this without a network link; the organisation decides.
+- **Storing times in UTC.** Rules making Indian Standard Time the official reference were reported in August 2026 and may take effect in early 2027. The text was not available to us. Every screen and court document already shows IST; the law officer should confirm that storing UTC internally is acceptable.
