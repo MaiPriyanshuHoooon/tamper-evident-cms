@@ -2,7 +2,7 @@
 
 This is the architecture of `../reference/CMS-Pipeline-Architecture.pdf` with the decisions made since:
 - **Merkle trees** ([ADR-002](adr/ADR-002-merkle-trees.md)), 2026-12-09.
-- **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-010](adr/ADR-010-twelve-steps-per-item.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
+- **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-011](adr/ADR-011-holes-found-in-design.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
 
 How each part works inside is in [../03-design/SDS.md](../03-design/SDS.md).
 
@@ -51,7 +51,7 @@ flowchart TB
   APP -->|each whole block| AUD
   AUD -->|signed receipt, hold| APP
   DB -->|database command log, live| AUD
-  AUD -->|hourly check, read only| DB
+  AUD -->|comparison every 30 seconds,<br/>hourly check, read only| DB
   GW -->|session recordings| AUD
   APP --> ST[(Evidence storage<br/>write-once)]
   AUD -->|nightly file check, read only| ST
@@ -86,13 +86,13 @@ No consensus, nodes or tokens: one organisation and one writer ([ADR-001](adr/AD
 | Layer | What happens | When |
 |---|---|---|
 | **1. Block** | No person's database account can read or change case data. The account that owns the tables cannot sign in | Always |
-| **2. Live alert** | The database's own command log streams to the Auditor. Any sign-in or command that is not from a service account raises an alert and starts a full check | Within 60 seconds |
+| **2. Live alert** | The Auditor compares every case record and block code with its own copy every 30 seconds. The database's own command log also streams to it: a command that is not from a service account raises an alert | Within 60 seconds |
 | **3. Check on use** | A case is checked against its blocks each time it is opened. Its files are checked too before a release or download | Every time |
 | **4. Full check** | Chain, signatures, Merkle root, case tables, and the Auditor's copy | Every hour; stored files every night |
 
 What this does not do:
 - It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change, and the changed record cannot leave the laboratory.
-- If that person also falsifies the command log, layer 2 is blind and layers 3 and 4 find the change instead.
+- If that person also makes the main server give the Auditor false answers, the change stays hidden for longer. They cannot change the Auditor's copy or forge a receipt, so the false record fails the check of the court package ([ADR-011](adr/ADR-011-holes-found-in-design.md)).
 - If the Auditor and an administrator work together, the checks can be defeated ([ADR-001](adr/ADR-001-own-server-ledger.md)).
 
 ## 5. Administrator situations
@@ -120,7 +120,8 @@ flowchart TD
   J -->|yes| K[Hold released<br/>recorded as a new block]
   K --> L[Printed in the court package, P2]
 ```
-- **The hold is kept on the Auditor server.** The main server asks before every step, so changing the main database cannot switch it off.
+- **The hold is kept on the Auditor server.** The main server asks before every step, so changing the main database cannot switch it off. If the Auditor is disconnected, cases already on hold stay refused.
+- **If the change is in no single case** (a user record, the newest block), the whole ledger is held.
 - **One signature is not enough** to release a hold.
 - **The restore is a procedure done by two people,** not a button in the application.
 - **An honest mistake is not an incident.** The officer corrects it with a new signed block that names the earlier one. There is no hold.

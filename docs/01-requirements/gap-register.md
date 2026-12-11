@@ -81,3 +81,11 @@ Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architec
 | S-12 | The Auditor's screens ran on the server being audited | Fixed | They run on the Auditor server | FR-AUD-09 | P1 |
 | S-13 | A sealed device had no earlier fingerprint to compare | Fixed | The fingerprint at imaging is compared with the fingerprint at verification | FR-WF-05 | P1 |
 | S-14 | ISO/IEC 17025 expects this system itself to be validated before use | Planned | Signed validation record before the pilot | FR-LAB-07 | P2 |
+| S-15 | A person with full control of the server could work under the application's own database account, unseen by the command log | Fixed | The Auditor compares every case record and block code with its own copy every 30 seconds | FR-AUD-10 | P1 |
+| S-16 | A change that belongs to no single case (a user record, the newest block) had no hold | Fixed | The whole ledger is held until released by two people | FR-ALR-03 | P1 |
+| S-17 | Disconnecting the Auditor let work continue on a case on hold | Fixed | The main server keeps the last signed list of holds and goes on refusing those cases | FR-ALR-03 | P1 |
+| S-18 | One case's mismatch stopped the hourly signed checkpoint for every case | Fixed | The Auditor signs a checkpoint of its own copy every hour | FR-AUD-02 | P1 |
+| S-19 | A tampered server could show one thing and have the officer sign another | Fixed | The officer's own computer shows what is about to be signed, and asks for the DSC PIN each time | FR-SIG-04 | P1 |
+| S-20 | A certificate might be found, later, to have been withdrawn before it signed | Planned | An alert names every block signed with it | FR-SIG-03 | P2 |
+| S-21 | The person who looks after the Auditor server was not defined | Fixed | One named person from outside the laboratory's IT staff, with no account in the system; disk and backups encrypted | FR-ADM-05 | P1 |
+| S-22 | No rule for changing the analyst after receipt, or for keeping an item | Fixed | Both analysts sign the change; the Lab Manager signs the reason for keeping an item | FR-WF-04, FR-WF-14 | P1 |

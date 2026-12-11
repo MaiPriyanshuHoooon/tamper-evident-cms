@@ -40,7 +40,7 @@ How to maintain this file:
 2. Steps taken only in order and only by the role responsible; out-of-order or unauthorised actions refused and recorded. <!-- FR-WF-01, FR-AUTH-03 | planned -->
 3. Acceptance check by the Lab Manager (seals, documents, condition), recording who handed over and who received the items, with acceptance or rejection with a recorded reason. <!-- FR-WF-02 | planned -->
 4. Priority set by the Lab Manager as Critical, Urgent or Routine; the priority the Investigating Officer asked for is kept and shown beside it. <!-- FR-WF-03 | planned -->
-5. Assignment by the Team Lead of an analyst to each item; items of one case may go to different analysts; each analyst's open work is shown. <!-- FR-WF-04 | planned -->
+5. Assignment by the Team Lead of an analyst to each item; items of one case may go to different analysts; each analyst's open work is shown. A later change of analyst is signed by both. <!-- FR-WF-04 | planned -->
 6. Receipt by the analyst with seal condition recorded. For a device, the fingerprint taken when the image was made is compared with the one taken at verification; for an uploaded file, with the one from intake. A mismatch stops the step. <!-- FR-WF-05 | planned -->
 7. Report uploaded for each assigned item, naming the tool and version used, and signed by the analyst with DSC. <!-- FR-WF-06 | planned -->
 8. Technical review by the Team Lead and final review by the Lab Manager, each able to approve or return with a recorded reason. Every reason is kept. <!-- FR-WF-07 | planned -->
@@ -48,7 +48,7 @@ How to maintain this file:
 10. Technical review starts only when every item of the case has a signed report. <!-- FR-WF-12 | planned -->
 11. Release of the report and court package to the Investigating Officer. <!-- FR-WF-08 | planned -->
 12. Re-seal of each item by the analyst, recording the new seal number, condition and photograph. <!-- FR-WF-13 | planned -->
-13. Signed return of each item to the Investigating Officer. The case closes when every item is returned, or a reason for keeping it is recorded. <!-- FR-WF-14 | planned -->
+13. Signed return of each item to the Investigating Officer. The case closes when every item is returned, or the Lab Manager has signed the reason for keeping it. <!-- FR-WF-14 | planned -->
 14. Every step signed with the acting officer's DSC and recorded in the same transaction as its ledger entry; if either fails, both are undone. <!-- FR-WF-09 | planned -->
 15. A case on hold refuses every step until released by the Auditor and the Lab Manager together. <!-- FR-WF-10 | planned -->
 16. Interim report for an urgent case, marked "Interim", passing the same two reviews while the examination continues. <!-- FR-WF-15 | planned P2 -->
@@ -67,8 +67,9 @@ How to maintain this file:
 9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | planned P2 -->
 10. Signatures checked as at the time they were made, using the Auditor's signed checkpoint as proof of that time, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned P2 -->
 11. New revocation lists accepted on removable media as a recorded two-person step; a warning when the newest is more than 7 days old. <!-- FR-SIG-03 | planned P2 -->
-12. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
-13. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
+12. The signing program on the officer's computer shows what is about to be signed and asks for the DSC PIN each time. <!-- FR-SIG-04 | planned -->
+13. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
+14. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
 
 ## 5. Auditor Server, Alerts and Checks
 1. Separate Auditor server with its own administrator and credentials. Each whole block is sent to it as it is created, and it answers with a signed receipt. <!-- FR-AUD-01 | planned -->
@@ -79,12 +80,13 @@ How to maintain this file:
 6. A case checked against its blocks every time it is opened. Before a report or court package is released or downloaded, the fingerprints of its files are also recalculated. On failure the action is refused and an alert is raised. <!-- FR-AUD-05 | planned -->
 7. Fingerprints of stored files recalculated every night, so that every file is covered at least once in 30 days. <!-- FR-AUD-07 | planned -->
 8. On a mismatch, an alert in the application to the Lab Manager and the Auditor, and the affected case placed on hold. <!-- FR-ALR-01 | planned -->
-9. The hold kept on the Auditor server. The main server asks it before every step, and the Auditor refuses a receipt for any block of a case on hold; changing the main database does not lift the hold. <!-- FR-ALR-03 | planned -->
+9. The hold kept on the Auditor server. The main server asks it before every step, and the Auditor refuses a receipt for any block of a case on hold; changing the main database, or disconnecting the Auditor server, does not lift the hold. A change that belongs to no single case holds the whole ledger. <!-- FR-ALR-03 | planned -->
 10. A hold released only after an incident record (what changed, the cause, how it was restored from the Auditor's copy) is signed by both the Auditor and the Lab Manager. <!-- FR-ALR-04 | planned -->
 11. Release and export refused until every block of the case has the Auditor's receipt; an alert when a block waits more than 5 minutes. <!-- FR-AUD-06 | planned -->
 12. The Auditor server is the clock for all servers; an alert when a server differs by more than 60 seconds; a monthly comparison with Indian Standard Time recorded. <!-- FR-AUD-08 | planned -->
 13. Auditor sign-in, screens and alerts run on the Auditor server itself and work when the main server is down. <!-- FR-AUD-09 | planned -->
-14. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
+14. Case tables and block codes on the main server compared with the Auditor's copy every 30 seconds, so that a change is found whichever account made it. <!-- FR-AUD-10 | planned -->
+15. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
 
 ## 6. Administration and Audit Log
 1. Audit log of every action and attempt with user, role, IP address, time and result, stored on the Auditor server and add-only. <!-- FR-LOG-01 | planned -->
@@ -92,7 +94,8 @@ How to maintain this file:
 3. Administrators cannot open their own activity log. <!-- FR-ADM-02 | planned -->
 4. The Database Admin's database account has maintenance rights only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | planned -->
 5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | planned -->
-6. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->
+6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. <!-- FR-ADM-05 | planned -->
+7. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->
 
 ## 7. Presentation, Reporting and Court Package
 1. Dashboard for each role as in the user-interface specification. <!-- FR-DASH-01 | planned -->

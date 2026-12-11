@@ -48,6 +48,7 @@ sequenceDiagram
   S->>D: store the content with a one-time ID
   S-->>B: the content to be signed
   B->>H: sign
+  Note over H: shows what is about to be signed
   H-->>B: signature (the officer enters the token PIN)
   B->>S: commit (one-time ID, signature)
   S->>S: check signature and certificate
@@ -106,12 +107,13 @@ sequenceDiagram
   A->>A: check chain, root, signatures, own copy
   A->>A: compare tables with the Auditor's own blocks
   alt everything matches
-    A->>A: sign and store a checkpoint
+    A->>A: record: matches
   else any difference
     A->>A: find the changed block and record
     A->>A: place the hold, open the incident, alert
     A->>S: add a block: hold placed
   end
+  A->>A: hourly: sign a checkpoint of its own copy
 ```
 Every night the Auditor also recalculates the fingerprints of stored files.
 
@@ -123,8 +125,9 @@ sequenceDiagram
   participant F as Log forwarder
   participant A as cms-auditor
   participant N as Auditor and Lab Manager
-  loop every 20 seconds
-    A->>D: heartbeat with a random value
+  loop every 30 seconds
+    A->>D: read case tables and block codes, with a random value
+    A->>A: compare with the Auditor's own copy
     D->>F: log line
     F->>A: the value comes back
   end
@@ -136,8 +139,8 @@ sequenceDiagram
   A->>N: alert, within 60 seconds
   A->>A: full check at once
 ```
-- If the heartbeat does not come back, the log has stopped. That is also an alert.
-- If the command was *not* refused, because the person controls the whole server, the full check finds the change.
+- If the random value does not come back, the log has stopped. That is also an alert.
+- If the command was *not* refused, because the person controls the whole server, the next comparison finds the change, even if the command ran as the application's own account.
 
 ## Sequence: incident and hold release
 ```mermaid
@@ -176,6 +179,7 @@ sequenceDiagram
 1. The Super Admin proposes the change and signs. This is a block.
 2. The Lab Manager confirms and signs. This is a second block, and the change takes effect.
 3. For a change to the Lab Manager's own account, the Auditor confirms instead.
+4. Replacing the Auditor also needs the Auditor server's own administrator, because that sign-in is kept only there.
 
 ## Sequence: item return
 ```mermaid
@@ -189,7 +193,7 @@ sequenceDiagram
   S-->>I: items ready to collect
   I->>S: step 12: checks the seals, signs for each item with DSC
   S->>S: block: items returned
-  Note over S: case closes when every item is returned,<br/>or a reason for keeping it is recorded
+  Note over S: case closes when every item is returned,<br/>or the Lab Manager signs the reason for keeping it
 ```
 
 ## Sequence: court package verification, offline (P2)

@@ -18,3 +18,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 12 | [Signatures that outlive certificates](12-signatures-that-outlive-certificates.md) | Signature checks, court package |
 | 13 | [The two-person rule](13-two-person-rule.md) | User changes, hold release |
 | 14 | [Encrypting a single field](14-encrypting-a-single-field.md) | Device lock PIN |
+| 15 | [Sign what you see](15-sign-what-you-see.md) | Signing |

@@ -10,5 +10,5 @@
 
 **In our system:**
 - Dropping the case tables and rebuilding them from the blocks gives identical tables.
-- Four layers protect it: no person's account can change the tables; a live alert on any other command; a check whenever a case is opened; a full check every hour.
+- Four layers protect it: no person's account can change the tables; the Auditor compares the tables with its own copy every 30 seconds and is alerted to any other command; a check whenever a case is opened; a full check every hour.
 - If a table is changed, the original is rebuilt from the blocks. If blocks are changed, they are restored from the Auditor's copy (ADR-006).

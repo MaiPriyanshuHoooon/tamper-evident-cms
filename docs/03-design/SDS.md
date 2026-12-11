@@ -100,7 +100,7 @@ receipts(n, code, received_at, sig)
 checks(id, time, kind, blocks, root_main, root_auditor, result, alert_no)
 checkpoints(id, size, root, time, sig)
 case_counts(case_ref, count, last_code, time, sig)                   -- signed count, §3.6
-holds(id, case_ref, alert_no, event, time)                           -- event: placed | released
+holds(id, case_ref NULL, alert_no, event, time)                      -- placed | released; no case = whole ledger
 incidents(alert_no, version, …)                                      -- §7
 alerts(alert_no, time, kind, detail)   alert_notes(alert_no, time, by, note)
 audit_log(event_no, time, user_id, role, ip, action, target, result)
@@ -199,14 +199,14 @@ On each block the Auditor checks:
 3. `case_seq` is its own count for the case + 1.
 4. The signatures are valid, and each signer held that role and certificate according to the user blocks.
 5. The main server's clock, sent with the request, is within 60 seconds of its own.
-6. The case is not on hold. The blocks that place, restore and release a hold are the only exception.
+6. The case, and the ledger as a whole, are not on hold. The blocks that place, restore and release a hold are the only exception.
 
 | Result | What the Auditor does |
 |---|---|
 | All pass | Stores the block and returns a receipt: its signature over `n`, code, case, `case_seq` and time |
 | 1–4 fail | Does not store it. Alerts and runs a full check |
 | 5 fails | Stores it, gives the receipt, and alerts |
-| 6 fails | Stores it, gives **no** receipt, and alerts |
+| 6 fails | Stores it, gives no receipt until the hold is released, and alerts |
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
 
@@ -243,8 +243,12 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 3. **Copy:** every code equals the Auditor's own; both Merkle roots are equal; the first `size` codes still give the root of the last signed checkpoint. Both trees are taken at size N.
 4. **Signatures:** check every signature added since the last check that matched.
 5. **Tables:** for every case, and for the users, the rows equal `project` of **the Auditor's own blocks**, followed by any waiting blocks, once these pass §3.6 checks 1–4.
-6. **If everything matches:** sign and store a checkpoint (size, root, time).
-7. **If anything differs:** pinpoint the block (§4) and the record and field, place the hold (§7), alert. No checkpoint is signed.
+6. **If anything differs:** pinpoint the block (§4) and the record and field, place the hold (§7), alert.
+7. **Every hour,** sign and store a checkpoint (size, root, time) over the Auditor's **own** copy, whether or not the main server matches. The result of the comparison is stored separately in `checks`.
+
+**Quick comparison, every 30 seconds (FR-AUD-10):** steps 1 and 5, and the codes of step 3, without the chain and signature work. It reuses the same code. The expected rows are kept in memory and updated as each block arrives. A difference starts the full check at once. Because the Auditor reads the data itself, this finds a change whichever account made it, including `cms_app`. Table names are written with their schema, so a changed search path cannot redirect them.
+
+`limit:` every case row is read each time; at far more than 100,000 blocks, compare one digest for each case.
 
 ### 5.4 Stored files, every night (`cms-auditor`)
 The Auditor reads the evidence storage with its own read-only account. It recalculates fingerprints, files checked longest ago first, so that each file is covered at least once in 30 days. A difference places the hold on the file's case.
@@ -266,14 +270,17 @@ The last line matters. Without it the log would hold case content, which adminis
 | `cms_app`, `cms_backup` | Server 1 itself |
 | `cms_auditor_ro` | The Auditor server |
 
+- **Notice, not alert:** a Database Admin's sign-in from the expected address, and upkeep commands that succeed. Their account has no right to case data, so these cannot touch a case. The Auditor sees them in the list.
 - **One alert per database session.** Later lines of the same session are added to it.
-- **Heartbeat:** every 20 seconds the Auditor runs `SELECT '<random value>'` on the main database. That value must come back through the log within 40 seconds. This proves the database, its logging and the forwarder are all working. If it does not come back: alert, and full check (FR-ALR-02).
+- **Proof that the log is running:** each 30-second comparison (§5.3) carries a random value in its command text. The value must come back through the log before the next comparison. If it does not: alert, and full check (FR-ALR-02).
 
-`limit:` a person with full control of Server 1 can forward a false log. They cannot change the Auditor's copy, so §5 still finds the change.
+`limit:` a person with full control of Server 1 can forward a false log; §5.3 does not depend on it. One who also answers the Auditor's queries falsely hides a change for longer, but cannot change the Auditor's copy or forge a receipt (ADR-011).
 
 ## 7. Hold, incident and release
 - **Place:** in one transaction the Auditor writes the hold, the alert and the incident. The hold works from that moment. The Auditor then asks the main server to add the block `hold.placed`, so that it shows on the custody timeline.
 - **Enforce:** the main server asks the Auditor at prepare and at commit. The Auditor also refuses a receipt (§3.6).
+- **Auditor unreachable:** each answer carries the Auditor's signed list of holds. The main server keeps the last one and goes on refusing those cases.
+- **Whole ledger:** if the difference is in a user record or in the newest block, it belongs to no single case. `holds.case_ref` is then empty, and `commit` is refused for everyone until release.
 - **Restore:** two people open the emergency account and put back the rows and blocks that the Auditor prints from its own copy. This is an operating procedure (ADR-009).
 - **Incident record:** alert number, case, block numbers, record, field, original value, changed value, time, database account, session, cause, how it was restored.
 - **Release** needs all of these:
@@ -308,12 +315,14 @@ stateDiagram-v2
   Assigned --> Assigned: Team Lead changes the analyst
   Assigned --> Received: analyst confirms seal (6)
   Received --> Verified: fingerprints equal (6)
+  Received --> Assigned: analyst changed, both sign
+  Verified --> Assigned: analyst changed, both sign
   Verified --> Reported: report signed (7)
   Reported --> Verified: returned by a reviewer (8 or 9)
   Reported --> Resealed: case released, new seal (11)
   Resealed --> Returned: IO signs (12)
-  Reported --> Kept: case released, reason recorded
-  Resealed --> Kept: reason recorded
+  Reported --> Kept: case released, Lab Manager's reason or uploaded file
+  Resealed --> Kept: Lab Manager's reason
   Returned --> [*]
   Kept --> [*]
 ```
@@ -348,13 +357,15 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 3 | `case.rejected` | Lab Manager | Reason |
 | 3–4 | `case.accepted` | Lab Manager | Priority; condition on arrival; who handed over and who received |
 | 5 | `items.assigned` | Team Lead | The analyst for each item |
+| 5 | `item.reassigned` | Team Lead, and both analysts | After receipt. If the first analyst is absent, the Team Lead signs the reason |
 | 6 | `items.received` | The item's analyst | Seal condition |
 | 6 | `item.imaged` (device), `item.verified` (uploaded file) | The item's analyst | Device: fingerprint at imaging = at verification. File: = at intake. If not, the step is refused |
 | 7 | `report.signed` | The item's analyst | Tool and version |
 | 8 | `review.approved`, `review.returned` | Team Lead | Not an author. Return: items and reason |
 | 9 | `report.released`, `final.returned` | Lab Manager | Not an author, and not the step 8 reviewer. §5.2 |
 | 10 | `report.received` | IO | No change of state |
-| 11 | `items.resealed`, `item.kept` | The item's analyst | New seal, condition, photograph; or the reason for keeping |
+| 11 | `items.resealed` | The item's analyst | New seal, condition, photograph. Uploaded files become Kept on release, with no action |
+| 11 | `item.kept` | Lab Manager | The reason for keeping |
 | 12 | `items.returned` | IO | Only items that are re-sealed |
 | any | `secret.revealed` | The item's analyst | §9 |
 | any | `record.corrected` | The officer who signed the earlier block | §3.5 |
@@ -368,7 +379,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 ## 11. Interfaces
 - **Web API:** JSON over HTTPS under `/api/`. Session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes. Each endpoint lists the roles allowed; anything not listed is refused (FR-AUTH-03).
 - **Signing:** `prepare`, then `commit` (§3.3).
-- **DSC in the browser:** a local signing helper on the officer's PC talks to the USB token over PKCS#11. Which helper is decided by an ADR in B1.
+- **DSC in the browser:** a local signing helper on the officer's PC talks to the USB token over PKCS#11. It **shows the content it was given to sign** and asks for the token PIN each time (FR-SIG-04). Which helper is decided by an ADR in B1.
 - **Between the servers,** with mutual TLS:
 
 | From → to | Call | Purpose |
@@ -388,24 +399,12 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Passwords:** Argon2id. Brute force is limited per account and per IP.
 - **One-time codes:** TOTP (RFC 6238) from an authenticator device. No SMS.
 - **Two-person user changes:** `user.proposed`, then `user.confirmed`, by two people with DSC. `project` builds `users` from these blocks, so a certificate changed directly in the database does not match and is found. The Auditor works out who holds which certificate from its own blocks.
+- **Auditor server:** one named administrator from outside the laboratory's IT staff, with no account in the system; encrypted disk and backups. Replacing the Auditor needs the Super Admin, the Lab Manager and this person (FR-ADM-05).
 - **Installation:** the first blocks register the Super Admin, the Lab Manager and the Auditor, signed by all three together.
 - **Uploads:** size and type limits; stored under the fingerprint only, with no user-supplied path.
 - **Secrets on disk:** files with 0600 permissions, never in git. The Auditor's signing key exists only on the Auditor server. The servers share no credentials.
 - **Clock:** the Auditor server gives the time to all servers through the operating system's time service (FR-AUD-08).
 - **Audit:** every request with a security effect writes an audit event to the Auditor (FR-LOG-01). If the Auditor is away, events wait in `audit_queue`.
 
-## 13. Open points for decision
-The ADRs and the SRS do not settle these. The proposed answer is **not** part of the design until approved.
-
-| # | Point | Proposed answer |
-|---|---|---|
-| 1 | Someone with full control of Server 1 can run commands **as `cms_app`**. The live alert does not see this. It is found when the case is opened or at the hourly check, so the 60 seconds in ADR-006 is not met | A database trigger that refuses any case-table change without a new block in the same transaction |
-| 2 | A difference may belong to **no single case**: a changed `users` row, or a changed last block, on which every new block is then built. ADR-009 describes a hold for a case only | Stop saving for the whole ledger until it is cleared |
-| 3 | ADR-009 lets ordinary steps continue when the Auditor cannot be reached, so **unplugging the Auditor lets work continue on a held case** | The main server remembers the last signed list of holds and goes on refusing those cases |
-| 4 | ADR-009 refuses a receipt for **any** block of a held case, but the hold, restore and release are themselves blocks of that case. §3.6 reads it as three exceptions. Nor is it said what becomes of a block refused a receipt | Say both in an ADR; give the receipt when the hold is released |
-| 5 | While one case has a mismatch, **no checkpoint is signed for any case** (FR-AUD-02) | The Auditor signs the hourly checkpoint over its own copy in every case, and records the main server's result separately |
-| 6 | A controlled Server 1 could show one thing and have the officer **sign another** | The signing helper shows the content it is about to sign and asks for the PIN each time. Part of the B1 ADR |
-| 7 | A revocation list that arrives later may show that a certificate was **already revoked when it signed** | On loading a list, alert on every such block |
-| 8 | **The Auditor server's administrator** is not one of the 7 roles, and can now read every block. Nothing says who confirms a change to the Auditor's own account, or how that server is backed up | Name the person and the limits in an ADR |
-| 9 | FR-ALR-02 alerts on **every** Database Admin sign-in, including routine work | Keep it. The Auditor closes it with a note |
-| 10 | No rule for changing the analyst **after** an item is received, or for who approves keeping an item. Uploaded files have no seal to renew | Team Lead reassigns, both analysts sign; Lab Manager approves keeping; uploaded files close as kept |
+## 13. Decided later
+The ten holes found while this document was written are closed by [ADR-011](../02-architecture/adr/ADR-011-holes-found-in-design.md). Three choices need an ADR and the user's approval in B1: the signing helper, the Argon2id library and the PostgreSQL driver.
