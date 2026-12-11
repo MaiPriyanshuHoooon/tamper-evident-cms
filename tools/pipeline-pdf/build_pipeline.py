@@ -66,7 +66,7 @@ def fig_workflow():
              ("lm", "3. Acceptance check", "seals, documents", "DB"), ("lm", "4. Set priority", "Critical / Urgent / Routine", "DB"),
              ("tl", "5. Assign analyst", "for each item", "DB"), ("an", "6. Receive and verify", "image · fingerprint", "Storage"),
              ("an", "7. Examine, report", "signed with DSC", "Storage"), ("tl", "8. Technical review", "never own report", "DB"),
-             ("lm", "9. Final review", "approve and release", "DB"), ("io", "10. Receive report", "and court package", "DB"),
+             ("lm", "9. Final review", "approve and release", "DB"), ("io", "10. Receive report", "IO downloads it", "DB"),
              ("an", "11. Re-seal items", "new seal number", "DB"), ("io", "12. Items returned", "IO signs, case closes", "DB")]
     o = []
     for k, lab in [("io", "Investigating Officer"), ("lm", "Lab Manager"), ("tl", "Team Lead"), ("an", "Analyst")]:
@@ -112,7 +112,7 @@ def fig_layers():
     for i, (a, b, t) in enumerate(data):
         x = 140 + i * 141; o += box(x, 40, 128, 88, [a] + b, fs=11.5); o.append(tx(x + 64, 146, t, 10.5, w=700))
         o.append(ln(f"M{110 if i == 0 else x - 13} 97 L{x - 2} 97", dash=i > 0))
-    o += [tx(6, 24, "If one layer is bypassed, the next one catches the change.", 10.5, "start", it=True)]
+    o += [tx(6, 24, "Each layer is a further chance to catch a change.", 10.5, "start", it=True)]
     return svg(704, 154, o, "62mm")
 
 # ---------- figure: incident
@@ -141,7 +141,7 @@ def fig_system():
         o.append(ln(f"M235 182 L235 200 L{x + 60} 200 L{x + 60} 222")); o += box(x, 224, 120, 56, lab, fs=11)
     o += box(520, 8, 150, 34, ["Auditor"], fs=10.5); o.append(ln("M595 42 L595 138"))
     o += box(520, 140, 150, 140, ["Auditor server", "separate machine", "", "copy of every block", "live alerts, holds", "hourly check", "clock, audit log"], fs=11.5)
-    o.append(ln("M355 152 L518 152")); o.append(tx(408, 147, "every block", 9.5, it=True))
+    o.append(ln("M355 152 L518 152")); o.append(tx(408, 147, "every block", 9.5, it=True)); o += [ln("M520 212 L235 212 L235 222"), tx(491, 207, "30 s check", 9.5, it=True)]
     o.append(ln("M520 170 L357 170")); o.append(tx(408, 184, "signed receipt · hold", 9.5, it=True))
     o.append(ln("M235 280 L235 302 L540 302 L540 282")); o.append(tx(400, 314, "database's own command log", 9.5, it=True))
     o += box(20, 350, 130, 40, ["Super Admin", "users, servers"], dash=True); o += box(20, 400, 130, 40, ["Database Admin", "upkeep only"], dash=True)
@@ -170,29 +170,29 @@ def fig_phases():
 # ---------- content
 P1, P2, P12 = "Phase 1 (MVP)", "Phase 2", "Phases 1 and 2"
 
-FEATURES = [("Chain of custody", "Every handover is recorded, from registration until the item is returned."), ("Evidence integrity", "SHA-256 fingerprint at entry, checked at every handover, before release and every night."),
-            ("Tamper-evident record", "Blockchain ledger. A change is blocked or raises an alert within 60 seconds."), ("Signed by the officer", "Every step signed with the officer's own DSC."),
-            ("No single control", "No administrator can read or change a case. User changes need two people."), ("Independent audit", "The Auditor, on a separate server, keeps a copy of every block."),
+FEATURES = [("Chain of custody", "Every handover is recorded, from registration until the item is returned."), ("Evidence integrity", "SHA-256 fingerprint of each file at entry, and of each device image when it is made. Checked again before release and in nightly turns."),
+            ("Tamper-evident record", "Blockchain ledger. A change is refused, or normally found within 60 seconds."), ("Signed by the officer", "Every step signed with the officer's own DSC."),
+            ("No single control", "Administrator accounts cannot read or change a case. User changes need two people."), ("Independent audit", "The Auditor, on a separate server, keeps a copy of every block."),
             ("Court-ready", "Court package with full history and the Section 63 certificate, Parts A and B."), ("Own servers", "Runs in the organisation's data centre. No outside network.")]
 
 # One row per feature: (area, feature, phase). This is the table the reader uses to see which phase covers what.
 MATRIX = [
- ("Sign-in and users", [("Password, one-time code and DSC; seven roles; refused unless allowed", 1), ("Administrators see no case content; user changes need two people", 1), ("Acting officer: duties handed over for fixed dates when someone is on leave", 2)]),
+ ("Sign-in and users", [("Password, one-time code and DSC; seven roles; refused unless allowed", 1), ("Administrators see no case content; user changes need two people", 1), ("Acting officer: duties handed over for fixed dates when someone is on leave; every action shows “acting for”", 2)]),
  ("Intake", [("Case details with FIR, police station, sections, court and legal due date", 1), ("Device details for the Section 63 certificate; condition and power state; photographs", 1), ("Lock PIN or pattern encrypted, seen only by the assigned analyst", 1), ("Very large files: interrupted uploads resume; fingerprints made at the workstation", 4)]),
  ("Workflow", [("Twelve steps with returns; one analyst for each item; no one reviews their own report", 1), ("Items re-sealed and returned to the IO", 1), ("Interim report for urgent cases", 2), ("Amended report: a released case is reopened, and the old report stays", 3)]),
- ("Ledger and Auditor", [("Blockchain ledger with Merkle tree; signature inside every block", 1), ("Auditor server: copy of every block, live alert, check on use, hourly check", 1), ("Stored files checked every night", 1), ("Hold, restore and release with two signatures", 1), ("Signatures checked as at signing time, after the certificate expires", 2)]),
+ ("Ledger and Auditor", [("Blockchain ledger with Merkle tree; signature inside every block", 1), ("Auditor server: copy of every block, live alert, check on use, hourly check", 1), ("Stored files checked in nightly turns; second nightly copy", 1), ("Hold, restore and release with two signatures", 1), ("Signatures checked as at signing time, after the certificate expires", 2)]),
  ("Screens", [("Dashboard for each role; custody timeline; audit log", 1), ("Turnaround time, time at each step, rejections by unit", 2), ("Workload by items, data size, difficulty and due date", 3)]),
  ("Court", [("Court package: report, timeline, ledger proof, incidents", 2), ("Section 63 certificate (Parts A and B), or Section 65B for older cases", 2), ("Offline verifier program", 2), ("Court summons record: date, court, officer, outcome", 3)]),
- ("Laboratory quality (ISO/IEC 17025)", [("Validation record of this system, before the pilot", 2), ("Register of tools: serial number, version, calibration date; an expired tool is refused", 3), ("Analyst authorisations by item type; assignment refused without one", 3), ("Bench notes for each item, time-stamped, add-only", 3), ("Separate checklists for technical and administrative review", 3), ("Non-conforming work: cause, corrective action, closure", 3), ("Tool-reported hash values (MD5, SHA-1) kept as text from the tool's log", 3)]),
- ("Operations", [("Access gateway that records administrator sessions", 2), ("Encrypted nightly backup with a tested restore; load test; pilot", 2), ("Closed cases moved to lower-cost write-once storage", 4), ("Retention period and secure erasure (NIST SP 800-88), with two signatures", 4)]),
+ ("Laboratory quality (ISO/IEC 17025)", [("Validation record of this system, before the pilot", 2), ("Register of tools: serial number, version, calibration date; an expired tool is refused", 3), ("Analyst and reviewer authorisations by item type, with training and proficiency-test dates; refused without one", 3), ("Bench notes for each item, time-stamped, add-only", 3), ("Separate checklists for technical and administrative review; every comment kept", 3), ("Non-conforming work: cause, corrective action, closure", 3), ("Tool-reported hash values (MD5, SHA-1) kept as text from the tool's log", 3)]),
+ ("Operations", [("Access gateway that records administrator sessions", 2), ("Encrypted nightly backup with a tested restore; load test; pilot", 2), ("Closed cases moved to lower-cost write-once storage", 4), ("Retention period or court order, then secure erasure (NIST SP 800-88) with two signatures", 4)]),
 ]
-READY = [("1. MVP", "B0–B4", "A case goes through all 12 steps. A change made with full control of the server is found within 60 seconds, the case is held, and only two signatures release it."),
+READY = [("1. MVP", "B0–B4", "A case goes through all 12 steps. A change made with full control of the server is normally found within 60 seconds, the case is held, and only two signatures release it."),
          ("2. Court and pilot", "B5–B6", "A court package is verified on a separate computer. Backup and restore are tested. The pilot is running."),
          ("3. Laboratory quality", "B7", "An expired tool and an analyst without authorisation are both refused. The records an assessor asks for can be printed."),
          ("4. Scale", "B8", "An interrupted upload resumes. A closed case is moved to lower-cost storage with its fingerprints unchanged.")]
 
 TECH = [("Application server, Auditor server, offline verifier", "<b>Go</b>", "One language for all three, so the verifier in court gives the same answer as the server. Its standard library covers hashing, certificates and web."),
-        ("Database and ledger", "<b>PostgreSQL 17</b>", "Saves a record and its ledger block together or not at all. Permissions make the ledger add-only. Built-in command log."),
+        ("Database and ledger", "<b>PostgreSQL</b>", "Saves a record and its ledger block together or not at all. Permissions make the ledger add-only. Built-in command log."),
         ("Screens", "<b>React + TypeScript</b>", "Runs in the browser; nothing to install except the DSC driver and signing helper."),
         ("Ledger", "<b>SHA-256 hash chain + Merkle tree</b> (RFC 6962)", "Finds a changed block quickly, and proves one case without showing the others."),
         ("Signatures", "<b>Class 3 DSC</b> on USB token (PKCS#11, X.509)", "Electronic signature recognised under the IT Act 2000."),
@@ -219,44 +219,44 @@ def matrix():
 def architecture():
     b = f"""<section>{h1("1. Purpose")}
 <p>The {NAME} records the full handling of digital evidence, from the registration of a case until the report is released and the items are returned.</p>
-<p>Every action is signed by the officer who takes it and saved in a blockchain ledger. An independent Auditor server receives every entry and checks the whole record. The organisation can therefore show, for internal governance and in court, that each item of evidence was handled correctly and that no record was changed without being detected.</p>
+<p>Every action is signed by the officer who takes it and saved in a blockchain ledger. An independent Auditor server receives every entry and checks the whole record. The organisation can therefore show, for internal governance and in court, who recorded each step and when, and that a later change to the record can be detected. The limits are stated in Section 7.</p>
 <div style="height:8pt"></div>{h1("2. Key features")}<div class="feat">{"".join(f'<div class="fb"><b>{a}</b><span>{c}</span></div>' for a, c in FEATURES)}</div>
-<div class="box" style="margin-top:12pt"><b>Version 2.</b> This version answers the review of the first version. The main changes: a change is caught within 60 seconds instead of one hour; administrators see no case content; legal and device details are recorded at intake; each item has its own analyst; items are returned and signed for; and the system is delivered in four phases (Section 11). The top right of each section shows its phase.</div>
+<div class="box" style="margin-top:12pt"><b>Version 2.</b> This version answers the review of the first version. The main changes: a change is normally found within 60 seconds instead of one hour; administrators see no case content; legal and device details are recorded at intake; each item has its own analyst; items are returned and signed for; and the system is delivered in four phases (Section 11). Where a section belongs to one phase, its top right says so.</div>
 {fig_phases()}</section>
 
 <section class="pb">{h1("3. Case workflow", P1)}{fig(fig_workflow(), "Case workflow in 12 steps. Dashed arrows: returned with a reason.")}
-{ul(["Each step is signed with the officer's Digital Signature Certificate (DSC), saved, and added to the blockchain ledger. One signature covers everything shown on one screen, and the officer's own computer shows what is about to be signed.", "Steps 5 to 7 are recorded for each item. Review starts when every item has a report. If the analyst changes after receipt, both sign.", "The two reviews are done by different people, and no one reviews their own report.", "The priority the IO asked for and the priority the Lab Manager approved are both kept."])}</section>
+{ul(["Each step is signed with the officer's Digital Signature Certificate (DSC), saved, and added to the blockchain ledger. One signature covers everything shown on one screen, and the officer's own computer shows what is about to be signed and asks for the DSC PIN each time.", "Steps 5 to 7 are recorded for each item. Review starts when every item has a report, and all the reports are released together as one. If the analyst changes after receipt, both sign.", "The two reviews are done by different people, and no one reviews their own report.", "The priority the IO asked for and the priority the Lab Manager approved are both kept. An IO sees only their own cases, and an analyst only their own items."])}</section>
 
 <section class="pb">{h1("4. Case and evidence intake", P1)}
-{ul(["The legal due date is entered by the IO, and every queue sorts by it within each priority. It is not calculated, because special laws set different periods.", "Device details match the Section 63 certificate: make, model, colour, serial number, and IMEI, UIN, UID, MAC or Cloud ID.", "The condition of the device is recorded at seizure and at arrival: power, flight mode, battery, damage, SIM and memory card, with photographs.", "The lock PIN or pattern is encrypted. Only the analyst assigned to the item can see it, and each time is signed and recorded.", "When files are uploaded, the source's signed Part A certificate is asked for.", "Each uploaded file receives a SHA-256 fingerprint at once. For a sealed device, the fingerprint taken at imaging is compared with the one taken at verification."])}
+{ul(["The legal due date is entered by the IO, and every queue sorts by it within each priority. It is not calculated, because special laws set different periods.", "Device details match the Section 63 certificate: make, model, colour, serial number, and IMEI, UIN, UID, MAC or Cloud ID.", "The condition of the device is recorded at seizure and at arrival: power, network isolation (flight mode, shielded bag), battery, damage, SIM and memory card. Photographs are required both times.", "The lock PIN or pattern is encrypted. In the application, only the analyst assigned to the item can see it, and each time is signed and recorded.", "When files are uploaded, the source's signed Part A certificate is asked for.", "The officer's own computer works out the SHA-256 fingerprint of each uploaded file, and will not sign if the server's value differs. For a sealed device, the fingerprint taken at imaging is compared with the one taken at verification, and a mismatch is recorded."])}
 <div style="height:8pt"></div>{shot("intake-a", "Investigating Officer · Case details, with the legal details and due date.")}{shot("intake-b", "Investigating Officer · Evidence items, with device details and condition.")}</section>
 
 <section class="pb">{h1("5. Blockchain ledger and detection of changes", P1)}
 <p>Every action is saved as a block. A block holds all recorded details, the file fingerprints, the officer's DSC signature and certificate, and the code of the previous block. The <b>ledger is the master copy</b>; the database tables are a working copy that is compared with it.</p>
 {fig(fig_chain(), "How a changed block is found")}{fig(fig_layers(), "Four layers of protection")}
-{ul(["Every 30 seconds the Auditor server compares every case record with its own copy. The database's own command log is also sent to it, so any command not made by the application raises an alert and shows who made it.", "The Auditor server keeps a copy of every whole block and answers with a signed receipt. A report or court package cannot leave the laboratory without receipts for every block of the case.", "The ledger can only be added to. A mistake is corrected by a new signed entry that names the earlier one.", "Stored files are fingerprinted again before release and every night.", "Several officers can sign at the same moment: block numbers are given when each entry is saved."])}
+{ul(["Every 30 seconds the Auditor server compares every case record with its own copy. The database's own command log is also sent to it, so a refused or unexpected command also raises an alert. If no comparison is completed for 60 seconds, that is an alert too. Alerts also sound in a room staffed day and night.", "The Auditor server keeps a copy of every whole block and answers with a signed receipt. Until then the screen says “Signed, awaiting Auditor”. The system will not release a report or court package without receipts for every block of the case.", "The ledger can only be added to. A mistake in a descriptive field is corrected by a new signed entry that names the earlier one. A decision, seal number or fingerprint cannot be corrected this way.", "Before giving a receipt, the Auditor checks that the signer may take that action on that case, and that the entry is not back-dated. Every hour it signs a checkpoint of its own copy.", "Stored files are fingerprinted again before release, and in nightly turns, each at least once in 30 days.", "Several officers can sign at the same moment: each signs a one-time ID, and the database gives the block numbers in turn (an advisory lock)."])}
 {shot("alert", "Auditor · Block #48186 was changed at 01:58:47 and found at 01:58:52.", arr("If a change gets through, the Auditor sees:"))}
 {shot("labmanager", "Lab Manager · Alert received; case 311/2026 on hold.", arr("At the same moment, the Lab Manager is alerted and the case is placed on hold:"))}</section>
 
 <section class="pb">{h1("6. Incident and release of a hold", P1)}
 {fig(fig_incident(), "From a change to the release of the hold")}
-{ul(["The hold is kept on the Auditor server, so it cannot be switched off from the main server, or by disconnecting the Auditor server.", "If the change is in no single case, such as a user record, the whole ledger is held.", "The original is put back from the Auditor's copy by the Lab Manager and the Auditor together. The ledger value then returns to exactly the Auditor's value.", "The hold is released only when both the Auditor and the Lab Manager sign.", "Every incident of a case is printed in its court package."])}
+{ul(["The hold is kept on the Auditor server, so changing the main database or disconnecting the Auditor server does not lift it. Its ledger block, with the incident number, is added after the restore.", "If the change is in no single case, such as a user record, the whole ledger is held.", "The Auditor server first checks its own copy. The Lab Manager and the Auditor then open a sealed emergency account together, which no one person can open, and put the original back. Evidence files come from a second nightly copy. The ledger value then returns to exactly the Auditor's value.", "The hold is released only when both the Auditor and the Lab Manager sign. A third person, such as the CISO, can be given the printed record.", "Every incident of a case is printed in its court package (Phase 2)."])}
 {shot("incident", "Auditor and Lab Manager · Incident ALR-0091: one signature given, one awaited.")}</section>
 
 <section class="pb">{h1("7. If someone tries to see or change a record", P12)}
-<p>Administrators run the system but cannot see or change case records. Each attempt is refused or detected, and always recorded on the Auditor server.</p>
-<h2>Situation 1: The Super Admin tries to open a case</h2><p class="sit">Refused and recorded. The Super Admin manages users, but each change to a user, role or certificate must be confirmed by the Lab Manager, so no one person can become an officer.</p>
+<p>Administrators run the system, but their accounts cannot see or change case records. Each attempt made through them is refused and recorded on the Auditor server.</p>
+<h2>Situation 1: The Super Admin tries to open a case</h2><p class="sit">Refused and recorded. The Super Admin manages users, but each change to a user, role or certificate must be confirmed by the Lab Manager, and the officer and the Auditor are told, so one person alone cannot become an officer.</p>
 {shot("superadmin", "Super Admin · Case records not available; a user change awaits the Lab Manager.")}
-<h2>Situation 2: The Super Admin tries to open or delete their own activity log</h2><p class="sit">Admin activity is stored only on the Auditor server. The attempt is refused and recorded.</p>
+<h2>Situation 2: The Super Admin tries to open or delete their own activity log</h2><p class="sit">Admin activity is kept on the Auditor server. The attempt is refused and recorded.</p>
 {shot("sa-log", "Super Admin · Activity log not available to admin accounts.")}
-<h2>Situation 3: The Database Admin tries to read or change a record</h2><p class="sit">The account has upkeep rights only. The database refuses, and the Auditor is alerted within 60 seconds.</p>
-<h2>Situation 4: Someone with full control of the server changes a record</h2><p class="sit">No software can refuse a person who controls the machine itself. The change is detected within 60 seconds, the case is placed on hold, and nothing can be released.</p>
-{shot("audit-db", "Auditor · Situations 3 and 4: two commands refused, then a change detected.")}
-<h2>What the system cannot do</h2>{ul(["It cannot <b>refuse</b> a person with full control of the main server. It detects the change. If that person also makes the server give the Auditor false answers, the change may stay hidden for longer, but the Auditor's copy cannot be changed, so a false record fails the check of the court package.", "If the Auditor, the Auditor server's administrator and a system administrator act together, the checks can be defeated.", "It proves that a record is unchanged since it was entered. It does not prove that the evidence was genuine before that."])}</section>
+<h2>Situation 3: The Database Admin tries to read or change a record</h2><p class="sit">The account may only view health figures. The database refuses, and the Auditor is alerted within 60 seconds.</p>
+<h2>Situation 4: Someone with full control of the server changes a record</h2><p class="sit">No software can refuse a person who controls the machine itself. The change is normally detected within 60 seconds, the case is placed on hold, and the system will not release it. The gateway shown on this screen is Phase 2.</p>
+{shot("audit-db", "Auditor · Situations 3 and 4: two commands refused with an alert, then a change detected.")}
+<h2>What the system cannot do</h2>{ul(["It cannot <b>refuse</b> a person with full control of the main server. It detects the change. If that person also makes the server give the Auditor false answers, the change may stay hidden for longer, but the Auditor's copy cannot be changed from the main server, so a record that differs from it fails the check of the court package. Such a person could also read case data and lock PINs, and reading cannot be detected. For this reason the master password is sealed in two halves.", "The Auditor server holds case details, so its administrator could read them. That person is named by the organisation, and the disk and backups are encrypted.", "If the Auditor server's administrator and a main-server administrator act together, the checks can be defeated. The Lab Manager and the Auditor together could misuse the emergency account; its use is logged. The Super Admin and the Lab Manager together could register a false certificate; the officer is told.", "It proves that a record is unchanged since it was entered. It does not prove that the evidence was genuine before that."])}</section>
 
 <section class="pb">{h1("8. System overview", P12)}
 {fig(fig_system(), "System overview. Dashed: no right to see or change any case record.")}
-{ul(["All users work through one application server. The one-time code comes from an authenticator device; there is no SMS.", "The Auditor server is separate, has its own sign-in and screens, and works even if the main server is down. It is looked after by one named person from outside the laboratory's IT staff. It is also the clock for all servers.", "The system runs on the organisation's own servers, with no outside network.", "The access gateway is added in Phase 2."])}
+{ul(["All users work through one application server. The one-time code comes from an authenticator device; there is no SMS.", "The Auditor server is separate, has its own sign-in and screens, and works even if the main server is down. It is looked after by one named person from outside the laboratory's IT staff, who has no account in the system. It is the clock for all servers, and a server that differs by more than 60 seconds raises an alert.", "The system runs on the organisation's own servers, with no outside network.", "The access gateway is added in Phase 2. Until then, administrators work from one named computer and the database command log records them.", "A software update is done in a maintenance window opened and closed by the Auditor and the Lab Manager."])}
 <h2>How each user sees the system</h2>
 {shot("login", "Sign-in for all users: password, one-time code and DSC.", w="62%")}{shot("io-dash", "Investigating Officer · Dashboard.")}
 {shot("tl-dash", "Team Lead · Assigns an analyst to each item and signs with DSC.")}{shot("an-dash", "Analyst · Own queue, sorted by priority and due date. The Lab Manager dashboard is Screen %d." % screens["labmanager"])}
@@ -266,16 +266,16 @@ def architecture():
 
 <section class="pb">{h1("9. Court package and return of items", P12)}
 <h2>Court package (Phase 2)</h2>
-{ul(["Contents: report, custody timeline, ledger blocks of the case, proof from the Auditor, file fingerprints, incidents and certificates. An offline verifier program checks it on any computer.", "Certificate: Section 63 of the Bharatiya Sakshya Adhiniyam 2023, Part A and Part B, pre-filled. For a matter already pending before 1 July 2024, Section 65B of the Indian Evidence Act 1872. Wording to be approved by the law officer.", "The blocks of a case are numbered 1, 2, 3… and the Auditor signs the count, so a missing block is visible.", "DSC certificates expire before some trials end. Each signature is therefore kept with its certificate and revocation list, and is checked as at the time of signing. If a certificate is later found to have been withdrawn before it signed, an alert names every block signed with it.", "Court documents call the record a “hash-chained, add-only ledger with an independent auditor”, and claim nothing more."])}
-{shot("court-package", "Lab Manager · Court package with the certificate.")}
-<h2>Return of items (Phase 1)</h2><p class="sit">The laboratory re-seals each item with a new seal number and photograph, and the IO signs for it. The case then closes.</p>
+{ul(["Contents: report, custody timeline, ledger blocks of the case, proof from the Auditor, file fingerprints, incidents and certificates. An offline verifier program checks it on any computer, using a key printed and signed on paper at installation, not one from the package.", "Certificate: Section 63 of the Bharatiya Sakshya Adhiniyam 2023, Part A and Part B, pre-filled. For a matter already pending before 1 July 2024, Section 65B of the Indian Evidence Act 1872. Wording to be approved by the law officer.", "The blocks of a case are numbered 1, 2, 3… and the Auditor signs the count, so a missing block is visible.", "DSC certificates expire before some trials end. Each signature is therefore kept with its certificate and revocation list, and is checked as at the time of signing. New revocation lists arrive on removable media, as a two-person step. Outside timestamps (RFC 3161) are not used because they need an outside network; the Auditor's signed hourly checkpoint proves the time instead. If a certificate is later found to have been withdrawn before it signed, an alert names every block signed with it.", "Court documents call the record a “hash-chained, add-only ledger with an independent auditor”, and claim nothing more."])}
+{shot("court-package", "Lab Manager · Court package with the certificate.", w="78%")}
+<h2>Return of items (Phase 1)</h2><p class="sit">The laboratory re-seals each item with a new seal number, seal impression and photograph, and the IO signs for it. If an item is kept, the Lab Manager signs the reason. The case then closes.</p>
 {shot("item-return", "Steps 11 and 12 · Items re-sealed and returned.")}</section>
 
 <section class="pb">{h1("10. Technology")}
 {fig(fig_tech(), "Technology used")}{tbl(["Part", "Technology", "Why"], TECH, ["120pt", "135pt", ""])}<p style="margin-top:8pt"><b>{NOTUSED.split(":")[0]}:</b>{NOTUSED.split(":", 1)[1]}</p></section>
 
 <section class="pb">{h1("11. Phases")}
-{fig(fig_phases(), "Four phases")}{tbl(["Phase", "Build steps", "Ready when"], READY, ["110pt", "62pt", ""])}
+{fig(fig_phases(), "Four phases")}{tbl(["Phase", "Build plan", "Ready when"], READY, ["110pt", "62pt", ""])}
 <h2>Which phase covers what</h2>{matrix()}
 <p style="margin-top:8pt;font-size:9.6pt">Certificates and revocation lists are saved with every signature from Phase 1, so that Phase 2 can check them. The tool and version used are named in every report from Phase 1.</p></section>
 
@@ -283,9 +283,9 @@ def architecture():
     return b
 
 # ---------- gaps PDF, generated from gap-register.md
-SEE = dict(zip([f"G-{i:02d}" for i in range(1, 39)],
-    "5, 7|5|5|8|6|8|9|9|7|7|4|4|9|9|4|4|—|4|3, 9|11|11|3|11|11|11|11|11|11|11|3|11|11|11|3|11|10|11|3".split("|")))
-SEE.update(zip([f"S-{i:02d}" for i in range(1, 23)], "7|5|5|5, 6|6|5|5|5|9|5|8|8|4|11|5|6|6|5|3|9|8|3".split("|")))
+SEE = dict(zip([f"G-{i:02d}" for i in range(1, 50)],
+    "5, 7|5|5|8|6|8|9|9|7|7|4|4|9|9|4|4|—|4|3, 9|11|11|3|11|11|11|11|11|11|11|3|11|11|11|3|11|10|11|3|6|9|9|5, 6|4|4|9|11|3|11|11".split("|")))
+SEE.update(zip([f"S-{i:02d}" for i in range(1, 39)], "7|5|5|5, 6|6|5|5|5|9|5|8|8|4|11|5|6|6|5|3|9|8|3, 9|5|4|5|7, 8|5, 7|6|6|6|5|5|9|4|8|3|5|7".split("|")))
 PHASE = {"P1": "1 · MVP", "P2": "2 · Court", "P3": "3 · Quality", "P4": "4 · Scale", "—": "—"}
 
 def gaps():
@@ -299,15 +299,15 @@ def gaps():
     words = re.compile(r"FR-[A-Z]+-\d+")
     clean = lambda t: html.escape(re.sub(r"\s*\((?:G|S)-\d+\)", "", t).replace("P1–P4", "phases 1–4").replace(" P1", " phase 1").replace(" P3", " phase 3"), quote=False)
     body = f"""<section>{h1("Gaps covered: review of the pipeline architecture")}
-<p>The first version of the pipeline architecture was reviewed. This document lists <b>every point raised</b>, what the design does about it, and in which phase it is built. Section numbers refer to <b>CMS-Pipeline-Architecture-v2.pdf</b>.</p>
+<p>The first version of the pipeline architecture was reviewed. This document lists <b>the points raised</b>, what the design does about each one, and in which phase it is built. Section numbers refer to <b>CMS-Pipeline-Architecture-v2.pdf</b>.</p>
 {tbl(["", "Points", "Fixed in the design", "Fixed differently", "Planned for a later phase", "Left out"],
      [["<b>Raised in the review</b>"] + [str(x) for x in (len(g), n(g, "Fixed"), n(g, "Fixed differently"), n(g, "Planned"), n(g, "Left out"))],
       ["<b>Found by our own check</b>"] + [str(x) for x in (len(s), n(s, "Fixed"), n(s, "Fixed differently"), n(s, "Planned"), n(s, "Left out"))]], ["130pt", "", "", "", "", ""], (1, 2, 3, 4, 5))}
 {ul(["<b>Fixed:</b> the design has changed. <b>Fixed differently:</b> solved in another way, with the reason. <b>Planned:</b> designed now, built in the phase shown.", "This is the design. No software has been built yet.", "Phases: 1 MVP · 2 Court and pilot · 3 Laboratory quality · 4 Scale."])}
 <h2>Not done as suggested, and why</h2>
 {tbl(["Point", "Reason"], [[f"<b>{r[0]}</b> {clean(r[1])}", clean(r[3])] for r in rows if r[2] in ("Left out", "Fixed differently")], ["190pt", ""])}</section>"""
-    for title, rs in groups:
-        body += f'<section class="pb2"><h1 style="margin-top:14pt"><span>{title}</span></h1>' + tbl(["No.", "Gap", "How it is covered", "Status", "Phase", "See"],
+    for k, (title, rs) in enumerate(groups):
+        body += f'<section class="{"pb" if k == 0 else "pb2"}"><h1 style="margin-top:14pt"><span>{title}</span></h1>' + tbl(["No.", "Gap", "How it is covered", "Status", "Phase", "See"],
             [[f"<b>{r[0]}</b>", clean(r[1]), clean(r[3]), r[2], PHASE[r[5]], SEE[r[0]]] for r in rs], ["36pt", "130pt", "", "58pt", "58pt", "32pt"]) + "</section>"
     return body
 
