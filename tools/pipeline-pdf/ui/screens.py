@@ -87,7 +87,7 @@ def select(t): return f'<div class="in" style="display:flex;align-items:center;j
 SEC, HOLD = '<div class="fs">{}</div>', "On hold"
 
 # ---------- people and their menus (icon, text, count; "!" = alert count)
-IO = [("ti-layout-dashboard", "Dashboard", ""), ("ti-folder-plus", "New case", ""), ("ti-folders", "My cases", "5"), ("ti-package", "Items to collect", "1"), ("ti-file-certificate", "Court packages", "2"), ("sec", "Records"), ("ti-timeline", "Custody history", ""), ("ti-help-circle", "Help", "")]
+IO = [("ti-layout-dashboard", "Dashboard", ""), ("ti-folder-plus", "New case", ""), ("ti-folders", "My cases", "5"), ("ti-package", "Items to collect", "1"), ("ti-file-certificate", "Court packages", "1"), ("sec", "Records"), ("ti-timeline", "Custody history", ""), ("ti-help-circle", "Help", "")]
 LM = [("ti-layout-dashboard", "Dashboard", ""), ("ti-inbox", "Incoming cases", "1"), ("ti-flag", "Priority queue", ""), ("ti-checklist", "Final review", ""), ("ti-file-certificate", "Court packages", ""), ("ti-users", "Analyst workload", ""), ("ti-user-check", "User changes", "1"), ("ti-alert-triangle", "Alerts", "!1"), ("sec", "Records"), ("ti-timeline", "Custody history", "")]
 TL = [("ti-layout-dashboard", "Dashboard", ""), ("ti-user-plus", "Assign analyst", "1"), ("ti-checklist", "Technical review", "1"), ("ti-users", "Team workload", ""), ("sec", "Records"), ("ti-timeline", "Custody history", "")]
 AN = [("ti-layout-dashboard", "My queue", ""), ("ti-microscope", "Examinations", "2"), ("ti-file-pencil", "Reports", ""), ("sec", "Records"), ("ti-timeline", "Custody history", "")]
@@ -128,7 +128,7 @@ page("io-dash", "RS", "Dashboard", "Home", "Dashboard", btn("New case", "ti-plus
 kp(("Open cases", "5"), ("On hold", "1"), ("Returned to me", "1"), ("Items to collect", "1")) +
 f'''<div class="grid">{card("My cases", "Latest activity first", tbl(["Case", "Title", "Priority", "Legal due date", "Status"], [tr([mono(a), f'<span style="font-weight:500">{b}</span>', c, d, st(k, t)], "al" if k == "hold" else "") for a, b, c, d, k, t in io]))}
 <div class="stack">{card("Items to collect", "Sign for receipt", row("ti-package", "296/2026 · Item A, CCTV recorder", "Re-sealed by the laboratory", '<i class="ti ti-chevron-right"></i>'))}
-{card("Reports ready", "Signed by the laboratory", row("ti-file-certificate", "296/2026 · Court package", "Report, custody history, Section 63 certificate", '<i class="ti ti-download"></i>') + row("ti-file-certificate", "280/2026 · Court package", "Report, custody history, Section 63 certificate", '<i class="ti ti-download"></i>'), "flex:1")}</div></div>''')
+{card("Reports ready", "Signed by the laboratory", row("ti-file-certificate", "296/2026 · Report", "Court package awaits its signatures", '<i class="ti ti-download"></i>') + row("ti-file-certificate", "280/2026 · Court package", "Report, custody history, Section 63 certificate", '<i class="ti ti-download"></i>'), "flex:1")}</div></div>''')
 
 doc = lambda n, h, ic="ti-file-text": row(ic, n, "SHA-256 " + h, st("ok", "Uploaded"), "sub mono")
 info = lambda ic, t: f'<div class="row"><i class="ti {ic}" style="font-size:19px;color:#0f2a4a"></i><div style="color:#3a3a3c;font-size:13.5px">{t}</div></div>'
@@ -215,7 +215,7 @@ card("Latest blocks", "Each block holds the code of the block before it", tbl(["
 NIGHT = ("48,219", "7f13…0d52", "5be0…a417", "mis", "Mismatch · ALR-0091")
 ck = [("10:00:00", "Hourly", "48,223", "4c08…5b2e", "4c08…5b2e", "ok", "Matches"), ("09:00:00", "Hourly", "48,220", "d2f4…19ab", "d2f4…19ab", "ok", "Matches"), ("08:00:00", "Hourly", "48,220", "d2f4…19ab", "d2f4…19ab", "ok", "Matches"), ("07:24:30", "Immediate", "48,220", "d2f4…19ab", "d2f4…19ab", "ok", "Matches, after restore"),
       ("03:00–07:00", "Hourly, 5 checks", *NIGHT), ("02:00:00", "Hourly", *NIGHT), ("01:58:52", "Immediate", "48,218", "c8e2…77d1", "91aa…e3c0", "mis", "Mismatch · ALR-0091"), ("01:00:00", "Hourly", "48,218", "91aa…e3c0", "91aa…e3c0", "ok", "Matches")]
-page("checks", "NJ", "Integrity checks", "Oversight › Integrity checks", "Integrity checks", '<span>Every hour, and at once after any live alert</span>' + btn("Run check now", "ti-player-play"),
+page("checks", "NJ", "Integrity checks", "Oversight › Integrity checks", "Integrity checks", '<span>Records compared every 30 seconds · full check every hour</span>' + btn("Run check now", "ti-player-play"),
 kp(("Last check", "10:00"), ("Next check", "11:00"), ("Last result", "Matches"), ("Open incidents", "1")) +
 card("Checks on 09 Dec 2026", "Run on the Auditor server: chain, signatures, case tables and Merkle root", tbl(["Time", "Type", "Blocks", "Root calculated", "Auditor's copy", "Result"], [tr([mono(a), b, mono(c), mono(d), mono(e), st(k, t)], "al" if k == "mis" else "") for a, b, c, d, e, k, t in ck])))
 
