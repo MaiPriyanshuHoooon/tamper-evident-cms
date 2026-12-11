@@ -1,6 +1,9 @@
 # UI specification (finalised)
 
-Finalised on 2026-12-09 from the approved mockups in [mockups/](mockups/), which are also shown in `../reference/CMS-Pipeline-Architecture.pdf`. The layout is a government portal (navy top bar), and the finish is a clean white, Apple-like design. Build screens to match the mockups; where a mockup and this text differ, this text wins.
+Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the mockups in [mockups/](mockups/); where a mockup and this text differ, this text wins. The layout is a government portal (navy top bar), and the finish is a clean white, Apple-like design.
+
+- The mockups are drawn by `tools/pipeline-pdf/ui/screens.py`. Change that file, run it, and look at the result. Do not edit a picture by hand.
+- Every mockup follows one story, dated 09 Dec 2026. The names, numbers and codes are examples.
 
 ## 1. Layout
 - **Top bar:** 58 px high, navy `#0f2a4a`.
@@ -28,33 +31,50 @@ Plain text with a small grey icon. No coloured pills.
   - ◌ In progress / Examination
   - 🕒 Awaiting
   - 👁 Review
-- **Problem states** (red icon, bold text): ⊘ Refused, ⚠ Mismatch, ⏸ On hold.
+- **Problem states** (red icon, bold text): ⊘ Refused, ⚠ Mismatch (also Detected and an open alert), ⏸ On hold.
 - **Alert rows:** a thin red left edge (3 px inset).
 - **Alert banners:** white card with a 4 px red left border and an icon. Title on the first line, plain explanation on the second.
 
 ## 4. Screens
-| Screen | Role | Mockup | Must show |
-|---|---|---|---|
-| Sign in | All | `login.png` | User ID, password, OTP, DSC token status, "every sign-in is recorded" |
-| Dashboard | IO | `io-dash.png` | 4 counts, my cases with status, reports ready |
-| Case details (step 1 of 3) | IO | `intake-a.png` | Stepper, case form, documents with fingerprints, "before you continue" |
-| Evidence items (step 2 of 3) | IO | `intake-b.png` | 8 type tiles, items table, item form |
-| Dashboard | Lab Manager | `labmanager.png` | Integrity alert banner, 4 counts, cases by priority, analyst workload |
-| Assign analyst | Team Lead | `tl-dash.png` | Analysts with open cases and experience, case summary, "Sign with DSC and assign" |
-| My queue | Analyst | `an-dash.png` | Cases by priority, next-step checklist |
-| Custody timeline | Lab Manager, IO | `case-timeline.png` | Each step, officer, DSC signed, where saved, block number; evidence storage; blockchain check |
-| Integrity checks | Auditor | `checks.png` | Last/next check, hourly results with mismatches marked |
-| Blockchain ledger | Auditor | `ledger.png` | Latest blocks with previous code and block code; Auditor copy status |
-| Ledger mismatch alert | Auditor | `alert.png` | Blocks checked with the changed block pinpointed, alert details, linked activity |
-| Audit log | Auditor | `audit-log.png`, `audit-db.png` | Filters, events with result, event details, read-only note |
-| Case (view only) | Super Admin | `superadmin.png` | "Action not permitted" banner, permissions list |
-| My activity | Super Admin | `sa-log.png` | "Not available to admin accounts" |
+Phases are those of [../01-requirements/SRS.md](../01-requirements/SRS.md).
 
-The **review screens** (Team Lead technical review, Lab Manager acceptance and final review) and the **court package** screen have no mockup yet. They are designed in their build phase, in the same style, and approved by the user before being built.
+### 4.1 Screens with a mockup
+| Screen | Role | Phase | Mockup | Must show |
+|---|---|---|---|---|
+| Sign in | All | P1 | `login.png` | User ID, password, one-time code from the authenticator, DSC token status, "every sign-in is recorded" |
+| Dashboard | IO | P1 | `io-dash.png` | 4 counts, my cases with legal due date and status, items to collect, reports ready |
+| Case details (step 1 of 3) | IO | P1 | `intake-a.png` | Stepper, case form, priority requested with reason, legal details with due date, "pending before 1 July 2024", documents with fingerprints |
+| Evidence items (step 2 of 3) | IO | P1 | `intake-b.png` | 8 type tiles, items table with the source's Part A, item form: device details, seizure, condition, photographs, lock PIN or pattern as "Held, hidden" |
+| Return of items (steps 11 and 12) | IO | P1 | `item-return.png` | New seal number, condition and photographs from the laboratory, the IO's receipt, "Sign with DSC and close the case" |
+| Dashboard | Lab Manager | P1 | `labmanager.png` | Integrity alert banner, 4 counts, cases with requested and approved priority, due date and analysts, analyst workload |
+| Incident and release of hold | Lab Manager, Auditor | P1 | `incident.png` | What happened, what changed, cause, how it was restored, root matches, both signatures |
+| Custody timeline | Lab Manager, IO, Team Lead, Analyst | P1 | `case-timeline.png` | Each step, officer, case block number (1 of 5), ledger block, Auditor's receipt, remaining steps up to 12, blockchain check, files |
+| Assign analyst | Team Lead | P1 | `tl-dash.png` | Analysts with open items and experience, one analyst selector for each item, "the reviewer is never the author", one DSC signature |
+| My queue | Analyst | P1 | `an-dash.png` | Items (not cases) by priority and due date, next-step checklist, tool and version, "Reveal lock PIN (signed and recorded)" |
+| Integrity checks | Auditor | P1 | `checks.png` | Time, type (hourly or immediate), blocks, root calculated, Auditor's copy, result |
+| Blockchain ledger | Auditor | P1 | `ledger.png` | Latest blocks with previous code and block code, latest root, Auditor receipts |
+| Ledger mismatch alert | Auditor | P1 | `alert.png` | Live alert and immediate check, the changed block pinpointed, the record that differs, linked activity |
+| Audit log | Auditor | P1 | `audit-log.png`, `audit-db.png` | Filters, events with result, event details, read-only note |
+| Users | Super Admin | P1 | `superadmin.png` | No case content. "Case records are not available to admin accounts", users, a proposed change awaiting the Lab Manager, permissions list |
+| My activity | Super Admin | P1 | `sa-log.png` | "Not available to admin accounts" |
+| Court package | Lab Manager | P2 | `court-package.png` | Contents with the check before export, law that applies, Section 63 certificate Part A and Part B, "Draft wording, to be approved by the law officer" |
+
+The recorded access gateway shown in `audit-db.png` and `alert.png` is P2; the refusals and the live alert are P1.
+
+### 4.2 Screens with no mockup yet
+Each is drawn in its build phase, in the same style, and approved by the user before it is built.
+
+| Phase | Screens |
+|---|---|
+| P1 | Review and sign (step 3 of 3) · acceptance check and priority · receive and verify an item · upload and sign a report · technical review · final review · re-seal an item · confirm a user change · verify a case · roles, system health and backups |
+| P2 | Acting officer · interim report · turnaround time and rejections |
+| P3 | Tool register · analyst authorisations · bench notes · review checklists · non-conforming work · court summonses · amended report · workload by items and difficulty |
+| P4 | Resumable upload and workstation fingerprint list · storage of closed cases · retention and erasure |
 
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.
 - Say what happened and what to do next.
 - Show times as `09 Dec 2026 11:47:12` in IST.
 - Show hashes shortened as `a3f9…02be`; the full value appears on hover or copy.
-- Never use "tamper-proof".
+- Never use "tamper-proof". On court documents, say "hash-chained, add-only ledger with an independent auditor".
+- Show a lock PIN or pattern only as "Held, hidden".
