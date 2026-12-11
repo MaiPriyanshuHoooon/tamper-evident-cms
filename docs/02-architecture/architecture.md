@@ -1,78 +1,163 @@
 # Architecture: the pipeline
 
-This is the approved architecture from `../reference/CMS-Pipeline-Architecture.pdf`, plus **Merkle trees** added on 2026-12-09 ([ADR-002](adr/ADR-002-merkle-trees.md)). How each part works inside is in [../03-design/SDS.md](../03-design/SDS.md).
+This is the architecture of `../reference/CMS-Pipeline-Architecture.pdf` with the decisions made since:
+- **Merkle trees** ([ADR-002](adr/ADR-002-merkle-trees.md)), 2026-12-09.
+- **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-010](adr/ADR-010-twelve-steps-per-item.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
 
-## 1. Case workflow (10 steps)
+How each part works inside is in [../03-design/SDS.md](../03-design/SDS.md).
+
+## 1. Case workflow (12 steps)
 ```mermaid
 flowchart TD
   S1[1. IO registers case] --> S2[2. IO adds evidence items]
   S2 --> S3{3. Lab Manager<br/>acceptance check}
-  S3 -- rejected, with reason --> S2
-  S3 --> S4[4. Lab Manager sets priority<br/>Critical / Urgent / Routine]
-  S4 --> S5[5. Team Lead assigns analyst by workload]
-  S5 --> S6[6. Analyst receives and verifies<br/>seals, image, fingerprint]
-  S6 --> S7[7. Analyst examines, writes report, DSC]
-  S7 --> S8{8. Team Lead technical review}
-  S8 -- returned --> S7
-  S8 --> S9{9. Lab Manager final review}
-  S9 -- returned --> S7
-  S9 --> S10[10. IO receives report and court package]
+  S3 -->|rejected, with reason| S2
+  S3 -->|accepted| S4[4. Lab Manager sets priority<br/>Critical / Urgent / Routine]
+  S4 --> S5
+  subgraph ITEM [For each item]
+    S5[5. Team Lead assigns<br/>the item to an analyst] --> S6[6. Analyst receives and verifies<br/>seal, image, fingerprint]
+    S6 --> S7[7. Analyst examines,<br/>writes and signs the report]
+  end
+  S7 -->|every item reported| S8{8. Team Lead<br/>technical review,<br/>never the author}
+  S8 -->|returned, with reason| S7
+  S8 -->|approved| S9{9. Lab Manager<br/>final review,<br/>a different person}
+  S9 -->|returned, with reason| S7
+  S9 -->|approved| S10[10. IO receives report<br/>and court package]
+  S10 --> S11[11. Analyst re-seals items<br/>NEW]
+  S11 --> S12[12. IO signs for returned items<br/>NEW: the case closes]
 ```
-Every step is signed with the officer's DSC, saved in the database or evidence storage, and **added to the blockchain ledger**.
+- Every step is signed with the officer's DSC and **added to the blockchain ledger**.
+- **Steps 5 to 7 are done for each item.** Items of one case may go to different analysts.
+- **The reviewer is never the author.** Steps 8 and 9 are done by two different people.
+- The report is released in P1. The court package is added in P2.
 
 ## 2. System pipeline
 ```mermaid
-flowchart LR
-  U[Users: IO, Lab Manager,<br/>Team Lead, Analyst] -->|password + OTP + DSC| APP[Application server<br/>Go API + React web]
-  APP --> DB[(Database<br/>case records)]
+flowchart TB
+  U[IO, Lab Manager,<br/>Team Lead, Analyst] -->|password + one-time code + DSC| APP
+  ADM[Super Admin,<br/>Database Admin] --> GW
+  N[Auditor] --> SCR
+  subgraph MAIN [Server 1]
+    GW[Access gateway, P2<br/>records every session]
+    APP[Application server<br/>Go API + React web]
+    DB[(Database<br/>blockchain ledger = the master copy<br/>case tables = a working copy)]
+    GW -->|users, server health only| APP
+    APP -->|block and rows together| DB
+    GW -. case data: refused .-x DB
+  end
+  subgraph AUDS [Auditor server, own administrator]
+    SCR[Auditor's own screens] --> AUD[Auditor service<br/>own copy of every block, holds,<br/>checks, audit log, clock]
+  end
+  APP -->|each whole block| AUD
+  AUD -->|signed receipt, hold| APP
+  DB -->|database command log, live| AUD
+  AUD -->|hourly check, read only| DB
+  GW -->|session recordings| AUD
   APP --> ST[(Evidence storage<br/>write-once)]
-  APP --> LED[(Blockchain ledger<br/>hash chain + Merkle tree<br/>add-only, with the database)]
-  LED -->|each new block code| AUD[Auditor server<br/>separate machine, own admin]
-  AUD -->|hourly check| LED
-  AUD -->|mismatch| AL[Alert: Lab Manager + Auditor<br/>case on hold]
-  ADM[Super Admin / DB Admin] --> GW[Access gateway<br/>records every session]
-  GW --> APP
-  GW -->|session copy| AUD
+  AUD -->|nightly file check, read only| ST
+  DB -->|encrypted| BK[(Backup)]
 ```
 
 | Part | Holds | Who can write |
 |---|---|---|
 | Application server | The API and the web UI | — |
-| Database | Case, item, user and workflow records | The application only, inside the same transaction as the ledger block |
+| Blockchain ledger | One block for each action. **This is the master copy** | The application only, add-only |
+| Case tables | Cases, items, users. A **working copy** built from the blocks | The application only, in the same transaction as the block |
 | Evidence storage | Uploaded files (write-once), named by SHA-256 | The application only, once per file |
-| Blockchain ledger | One block per action, the hash chain and Merkle tree nodes | The application only, add-only |
-| Auditor server | Its own copy of every block code, hourly checkpoints, the audit log, alerts | The Auditor service only |
-| Access gateway | Recordings of admin sessions | The gateway only |
+| Auditor server | Its own copy of every **whole block**; receipts, checkpoints, holds, incidents, the audit log, the database command log. Its own screens. It is the clock for all servers | The Auditor service only |
+| Access gateway (P2) | Recordings of administrator sessions, copied to the Auditor as they happen | The gateway only |
+| Backup | Encrypted copies of the database | The backup service only |
+
+Administrators see users, server health and backup status. They have **no path to case data** ([ADR-007](adr/ADR-007-admins-no-case-content.md)).
 
 ## 3. How the blockchain is used
-1. **Block per action.** A block holds the time, case, action, officer, DSC signature, file fingerprints and the **previous block's code**.
-2. **Hash chain.** Block code = SHA-256(content + previous code). Changing any block breaks every link after it.
-3. **Ledger Merkle tree.** All block codes are leaves of one Merkle tree. Every hour the Auditor signs a **checkpoint** (number of blocks + Merkle root).
-4. **Pinpointing a change.** On a mismatch, the Auditor compares the tree from the top down and finds the changed block in about log₂(n) steps (≈ 17 steps for 100,000 blocks) without reading the whole ledger.
-5. **Case Merkle tree.** Each case's blocks form a small tree. Its root and a proof linking each block to a signed checkpoint go into the court package, so one case is verified **without the rest of the ledger**.
-6. **Independence.** The Auditor server receives each block code as it is created and keeps its own copy, so a rewrite on the main server can't also rewrite the Auditor's copy.
+1. **Block for each action.** A block holds **every recorded field**, the officer's DSC signature, the officer's certificate, the file fingerprints and the previous block's code.
+2. **Hash chain.** Block code = SHA-256 of the whole block. Changing anything in a block, including the signature, changes its code and breaks the link after it.
+3. **Master copy.** The case tables are built from the blocks. If the two differ, the blocks are right.
+4. **Two numbers.** Each block has a number in the ledger and a number in its case: 1, 2, 3… The Auditor signs the count, so a missing block is noticed.
+5. **Independent copy.** The Auditor receives each whole block and answers with a **signed receipt**. Nothing is released or exported until every block of the case has its receipt.
+6. **Merkle tree.** Every hour the Auditor calculates one value, the Merkle root, over all block codes, and signs it with the number of blocks and the time (a **checkpoint**). The tree is recalculated each time and is not stored.
+7. **Pinpointing.** When two roots differ, comparing the two trees from the top down leads to the changed block.
+8. **Case Merkle tree (P2).** The court package carries one case's blocks and a proof that they are in the ledger, so the court needs no other case's records.
 
 No consensus, nodes or tokens: one organisation and one writer ([ADR-001](adr/ADR-001-own-server-ledger.md)).
 
-## 4. Prevention and detection
-| Prevent the change | Detect the change |
-|---|---|
-| The app has no edit or delete option for records | Broken hash chain |
-| Ledger and audit tables are add-only (database permissions) | DSC signature fails |
-| Write-once evidence storage | Hourly Merkle root ≠ the Auditor's signed checkpoint |
-| Admins reach servers only through the recorded gateway | Gateway recording names who, when and the exact command |
-| DSC signature on each step | The changed block is pinpointed by the Merkle tree |
+## 4. Four layers of protection
+| Layer | What happens | When |
+|---|---|---|
+| **1. Block** | No person's database account can read or change case data. The account that owns the tables cannot sign in | Always |
+| **2. Live alert** | The database's own command log streams to the Auditor. Any sign-in or command that is not from a service account raises an alert and starts a full check | Within 60 seconds |
+| **3. Check on use** | A case is checked against its blocks each time it is opened. Its files are checked too before a release or download | Every time |
+| **4. Full check** | Chain, signatures, Merkle root, case tables, and the Auditor's copy | Every hour; stored files every night |
 
-## 5. Administrator situations (as in the pipeline PDF)
-1. **The Super Admin tries to edit an evidence item:** the app has no edit option, so the attempt is refused and recorded.
-2. **The Super Admin tries to open or delete their own activity log:** it is stored only on the Auditor server, so the attempt is refused and recorded.
-3. **The Database Admin edits a row directly:** the gateway records the command, the signature fails, and the next hourly check raises an alert and pinpoints the block.
+What this does not do:
+- It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change, and the changed record cannot leave the laboratory.
+- If that person also falsifies the command log, layer 2 is blind and layers 3 and 4 find the change instead.
+- If the Auditor and an administrator work together, the checks can be defeated ([ADR-001](adr/ADR-001-own-server-ledger.md)).
 
-## 6. Deployment
+## 5. Administrator situations
+| | Situation | Result |
+|---|---|---|
+| 1 | **The Super Admin opens a case** | Refused and recorded. Administrators have no right to see case content |
+| 2 | **The Super Admin opens their own activity log** | Refused and recorded. The log is on the Auditor server |
+| 3 | **The Database Admin reads or changes a row** | Refused by the database, with a live alert. Their account has maintenance rights only |
+| 4 | **Someone with full control of the server changes a row and a block** | Cannot be refused. Detected within 60 seconds; the case goes on hold; the original is put back from the Auditor's copy; two signatures release the hold |
+
+## 6. Incident and hold release
+```mermaid
+flowchart TD
+  A[A check finds a difference] --> B[Auditor server puts the case on hold<br/>and alerts the Lab Manager and the Auditor]
+  B --> C[Work on the case is refused]
+  C --> D[Lab Manager and Auditor together<br/>open the sealed emergency account]
+  D --> E[The original is put back<br/>from the Auditor's copy]
+  E --> F{Full check:<br/>same root as the Auditor's copy?}
+  F -->|no: a new incident| D
+  F -->|yes| G[Incident record: what changed, when,<br/>which account, cause, how restored]
+  G --> H[Auditor signs]
+  G --> I[Lab Manager signs]
+  H --> J{Both signed?}
+  I --> J
+  J -->|yes| K[Hold released<br/>recorded as a new block]
+  K --> L[Printed in the court package, P2]
+```
+- **The hold is kept on the Auditor server.** The main server asks before every step, so changing the main database cannot switch it off.
+- **One signature is not enough** to release a hold.
+- **The restore is a procedure done by two people,** not a button in the application.
+- **An honest mistake is not an incident.** The officer corrects it with a new signed block that names the earlier one. There is no hold.
+- **If the Auditor server cannot be reached,** ordinary steps continue, but nothing is released or exported.
+
+See [ADR-009](adr/ADR-009-incident-and-hold-release.md).
+
+## 7. Phases
+| Phase | Build | What it adds |
+|---|---|---|
+| **P1** MVP | B0–B4 | Sign-in and roles, case intake, the 12 steps, the ledger, the Auditor server with its own screens, the four layers, incidents and hold release, administrator limits, audit log |
+| **P2** Court and pilot | B5–B6 | Court package with the legal certificate and the offline verifier, case Merkle tree, signatures checked as at signing time, revocation lists on removable media, access gateway, backup with restore drill, interim reports, acting officers, turnaround figures, system validation record, pilot |
+| **P3** Laboratory quality | B7 | Tool register, analyst authorisations, bench notes, review checklists, non-conforming work, court summonses, amended reports, workload by items |
+| **P4** Scale | B8 | Resumable uploads, lower-cost storage for closed cases, retention and secure erasure |
+
+## 8. Technology
+| Purpose | Choice | Where it comes from |
+|---|---|---|
+| Server, Auditor, offline verifier | Go | **Standard library** for web serving, database access and certificates |
+| Database | PostgreSQL | Installed on both servers. Its built-in command log gives the live alert |
+| Web | React + TypeScript | Built once and served by the Go server |
+| Fingerprints and block codes | SHA-256 | **Go standard library** (`crypto/sha256`) |
+| Merkle tree | RFC 6962 | Our own code on the standard library, tested against published values |
+| Lock PIN encryption | AES-256-GCM | **Go standard library** (`crypto/aes`, `crypto/cipher`) |
+| One-time codes | TOTP, RFC 6238 | **Go standard library** (`crypto/hmac`). The officer uses an authenticator device |
+| Passwords | Argon2id | Go's extended library; needs its own ADR in B1 |
+| Network encryption | TLS | **Go standard library** (`crypto/tls`) |
+| Officer signatures | DSC Class 3 on a USB token, read through PKCS#11 | Checked with the **Go standard library** (`crypto/x509`). The signing helper on the officer's PC is decided by an ADR in B1 |
+| Evidence files | Write-once NAS | Hardware |
+
+**Not used:** Hyperledger, Fabric, Ethereum, consensus, tokens, public chains, cloud services. No SMS. No outside network.
+
+## 9. Deployment
 The default is **Option 1** of `../reference/CMS-Hardware-Requirement.pdf`:
 - **Server 1:** application, database, ledger and access gateway.
-- **Auditor server:** a separate machine.
+- **Auditor server:** a separate machine. It now holds whole blocks. Blocks are text and contain no evidence files, so they are small. It is also the clock for all servers.
 - **Storage:** a write-once NAS.
-- **Backup:** nightly, with a weekly off-site copy.
+- **Backup:** nightly and encrypted, with a weekly off-site copy.
 
 Options 2 and 3 add a live standby and then a backup site, with no change to the software. There is no GPU and no outside network.

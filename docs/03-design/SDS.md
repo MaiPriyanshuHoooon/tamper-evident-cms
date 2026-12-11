@@ -1,135 +1,411 @@
 # Software Design Specification (SDS)
 
-How the system works inside. The layout follows the IEEE 1016 viewpoints: composition, data, interfaces, algorithms, states and security. Data movement step by step is in [data-flow.md](data-flow.md). Requirement IDs refer to [../01-requirements/SRS.md](../01-requirements/SRS.md).
+How the system works inside, precise enough to build P1 from. The layout follows the IEEE 1016 viewpoints: composition, data, algorithms, states, interfaces and security. Data movement step by step is in [data-flow.md](data-flow.md). Requirement IDs refer to [../01-requirements/SRS.md](../01-requirements/SRS.md). Everything is P1 unless marked P2, P3 or P4.
 
 ## 1. Composition: programs and packages
 Three programs, built from one Go module:
 
 | Program | Runs on | Purpose |
 |---|---|---|
-| `cms-server` | Server 1 | API, web UI, workflow, ledger writer |
-| `cms-auditor` | Auditor server | Receives block codes, hourly checks, checkpoints, alerts, audit log |
-| `cms-verify` | Any PC, offline | Verifies a court package |
+| `cms-server` | Server 1 | API, web UI, workflow, ledger writer. `cms-server dblog` runs as a second service: the log forwarder (§6) |
+| `cms-auditor` | Auditor server | Keeps every whole block, gives receipts, runs the checks, holds, incidents, audit log, its own screens |
+| `cms-verify` (P2) | Any PC, offline | Verifies a court package |
 
 Planned code layout (created in phase B0):
 ```
 server/
   cmd/cms-server/  cmd/cms-auditor/  cmd/cms-verify/
   internal/
-    auth/       sign-in, OTP, sessions, role checks            (FR-AUTH)
-    dsc/        verify DSC signatures and certificate chain    (FR-WF-09)
-    cases/      cases, items, documents                        (FR-CASE, FR-ITEM)
-    workflow/   10-step state machine                          (FR-WF)
+    auth/       sign-in, one-time codes, sessions, role checks,
+                two-person user changes                        (FR-AUTH, FR-ADM)
+    dsc/        check DSC signatures, certificate chain,
+                revocation lists                               (FR-SIG)
+    cases/      cases, items, documents, drafts                (FR-CASE, FR-ITEM)
+    workflow/   12-step state machine                          (FR-WF)
     storage/    streamed hashing, write-once file store        (FR-ITEM-03)
-    ledger/     blocks, hash chain, canonical JSON             (FR-LED)
+    secrets/    lock PIN encryption and reveal                 (FR-ITEM-05)
+    ledger/     canonical JSON, blocks, append, project()      (FR-LED)
     merkle/     RFC 6962 tree, inclusion + consistency proofs  (FR-MRK)
-    auditor/    feed, hourly check, pinpoint, checkpoints      (FR-AUD)
-    alerts/     alert records, case hold                       (FR-ALR)
+    check/      the checks: blocks, receipts, rows             (FR-AUD-02, 03, 05)
+    auditor/    receipts, hourly check, checkpoints, holds     (FR-AUD, FR-ALR)
+    dblog/      log forwarder and live alert rules             (FR-ALR-02)
+    incident/   incident record and hold release               (FR-ALR-04)
     auditlog/   add-only event log                             (FR-LOG)
-    courtpkg/   export package                                 (FR-CRT)
-    db/         migrations, connection, add-only grants
+    courtpkg/   export package (P2)                            (FR-CRT)
+    db/         migrations, connection, database accounts
 web/            React + TypeScript (Vite); screens in ../04-ui/ui-spec.md
 ```
-`ledger`, `merkle` and `dsc` are pure packages with no database access, shared by all three programs. That is why the verifier gives the same result as the server.
+`ledger` (except append), `merkle`, `dsc` and `check` have no database access and are shared by all three programs. That is why the server, the Auditor and the verifier reach the same result.
 
 ## 2. Data design (PostgreSQL)
-```
-users(id, user_id, name, role, cert_serial, cert_subject, password_hash, otp_secret_enc, active)
-cases(id, ref, registered_on, unit, io_id, offence, exam_required, priority, status, on_hold)
-items(id, case_id, mark, type, fields_json, seal_no, seized_at, seized_place, seized_by)
-files(sha256, size, media_type, stored_path, first_block)   -- write-once, key = fingerprint
-case_files(case_id, item_id NULL, sha256, kind)              -- links files to case/item
-ledger_blocks(n, prev_code, code, time_utc, case_id, action, actor_id, role,
-              content_json, sig, sig_cert_serial)           -- ADD-ONLY
-merkle_nodes(level, idx, hash)                               -- ADD-ONLY, ledger tree cache
-alerts(id, time_utc, kind, case_id, block_n, detail, status, cleared_by)
-sessions(id, user_id, created, last_seen, ip)
-```
-- **Current state** (`cases.status`, `on_hold`) is written **in the same transaction** as the ledger block that records the action. If either fails, both roll back (FR-WF-09).
-- **Add-only:** the application's database role has `INSERT, SELECT` only on `ledger_blocks` and `merkle_nodes`. `UPDATE` and `DELETE` are revoked, and a trigger raises an error on them (FR-LED-03).
-- **Auditor database** (separate server): `block_codes(n, code)`, `tree(level, idx, hash)`, `checkpoints(size, root, time_utc, sig)`, `audit_log(...)` and `gateway_sessions(...)`. All are add-only.
 
-## 3. Ledger algorithm
-### 3.1 Block content (canonical)
-`content_json` is canonical JSON (RFC 8785: sorted keys, no extra whitespace):
+### 2.1 Rules
+- **The ledger is the master copy.** Case tables are a working copy built from the blocks by one function, `project` (§3.4).
+- **Working-copy tables hold nothing that is not in a block:** no generated numbers, no `now()`, no default values. Otherwise a rebuild would not give identical tables (FR-LED-04).
+- **Every hash has its algorithm name beside it** (NFR-INT-01). Times are UTC (NFR-INT-02).
+
+### 2.2 Main database: master copy (add-only)
+```
+ledger_blocks(
+  n          bigint PRIMARY KEY,       -- 1, 2, 3… with no gap
+  case_ref   text NULL,                -- NULL for user and certificate blocks
+  case_seq   int  NULL,                -- 1, 2, 3… inside the case
+  action_id  text UNIQUE,              -- the one-time ID the officer signed
+  alg, code,                           -- 'SHA-256', SHA-256(envelope)
+  envelope   bytea,                    -- the whole block, exact bytes: content, sig, cert (§3.2)
+  UNIQUE(case_ref, case_seq))
+receipts(n PRIMARY KEY, code, received_at, sig)        -- the Auditor's signed receipt
+revocation_lists(sha256 PRIMARY KEY, alg, issuer, issued_on, body)
+```
+- The signature and certificate are **inside** `envelope`, so the code covers them. The other columns are copies used for searching, and every check compares them with the envelope.
+- `envelope` is `bytea`, not `jsonb`: PostgreSQL reorders the keys of `jsonb`, which would change the bytes and the code.
+- There is **no** `merkle_nodes` table (recalculated, §4) and **no** `on_hold` column (the hold is on the Auditor server, §7).
+
+### 2.3 Main database: working copy (built from blocks)
+```
+users(user_id, name, role, cert_sha256, active, last_block)
+user_changes(id, user_id, change, proposed_block, confirmed_block NULL)   -- FR-ADM-04
+cases(case_ref, registered_on, unit, io, offence, exam_required,
+      fir_no, fir_date, gd_no, gd_date, order_no, order_date,             -- at least one pair
+      police_station, sections, court, pending_before_2024_07_01,         -- FR-CASE-04
+      due_date, due_reason,                                               -- FR-CASE-05
+      priority_requested, priority_reason, priority_approved,             -- FR-WF-03
+      status, last_block)
+items(case_ref, mark, type,
+      make, model, colour, serial_no, imei, uin, uid, mac, cloud_id,      -- BSA s.63 Schedule
+      type_fields, seal_no, seized_on, seized_place, seized_by,
+      condition_seized, condition_arrived, condition_resealed,            -- FR-ITEM-06, FR-WF-13
+      lock_held,                                                          -- yes or no, never the PIN
+      status, analyst, new_seal_no, kept_reason, last_block)
+case_files(case_ref, mark NULL, sha256, alg, kind, name)                  -- kind includes source Part A
+reports(case_ref, mark, version, kind, sha256, alg, tool, tool_version, author, block)
+decisions(case_ref, block, step, by, decision, reason, handed_by, received_by)
+```
+
+### 2.4 Main database: other tables (not in the ledger)
+```
+files(sha256, alg, size, media_type, path, stored_at)       -- what is in write-once storage
+drafts(id, io, body, updated_at)                            -- a case before the IO signs it
+pending_actions(id, user_id, content, expires_at)           -- prepared, not yet signed
+item_secrets(id, case_ref, mark, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
+user_secrets(user_id, password_hash, totp_enc)
+sessions(id_hash, user_id, created, last_seen, ip)
+audit_queue(id, event)                                      -- waiting to be sent to the Auditor
+```
+
+### 2.5 Auditor database (separate server, add-only)
+```
+blocks(n, case_ref, case_seq, alg, code, envelope, received_at)      -- full copy
+receipts(n, code, received_at, sig)
+checks(id, time, kind, blocks, root_main, root_auditor, result, alert_no)
+checkpoints(id, size, root, time, sig)
+case_counts(case_ref, count, last_code, time, sig)                   -- signed count, §3.6
+holds(id, case_ref, alert_no, event, time)                           -- event: placed | released
+incidents(alert_no, version, …)                                      -- §7
+alerts(alert_no, time, kind, detail)   alert_notes(alert_no, time, by, note)
+audit_log(event_no, time, user_id, role, ip, action, target, result)
+db_log(time, account, address, session, command, result)             -- §6
+file_checks(sha256, time, result)      clock_checks(time, server, difference)
+gateway_sessions(…)                                                  -- P2
+```
+A case is **on hold** when `holds` has a `placed` row without a later `released` row.
+
+### 2.6 Tables added in later phases
+- **P2:** acting officers, court packages exported. Reports gain the kind "interim".
+- **P3:** tools, authorisations, bench notes, review checklists, non-conforming work, court summonses. Reports gain the kind "amended".
+- **P4:** upload parts, retention periods.
+
+### 2.7 Database accounts and rights (main database)
+| Account | Used by | Signs in from | Case tables | `ledger_blocks`, `receipts` | `item_secrets`, `user_secrets` |
+|---|---|---|---|---|---|
+| `cms_app` | `cms-server` | Server 1 | read, insert, update | read, insert | read, insert, update |
+| `cms_auditor_ro` | `cms-auditor` | Auditor server, with its own TLS certificate | read | read | **none** |
+| `cms_backup` | Backup job | Server 1 | read | read | read (already encrypted) |
+| `cms_dba_<name>` | Database Admin, one account each | Gateway (P2); a named PC in P1 | **none** | **none** | **none** |
+| `cms_owner` | Nobody: `NOLOGIN` | — | owns all tables | owns | owns |
+| `cms_emergency` | Lab Manager and Auditor together | Server 1 | may act as `cms_owner` | may act as `cms_owner` | may act as `cms_owner` |
+| `postgres` | Nobody: no line in `pg_hba.conf` lets it sign in | — | — | — | — |
+
+- **Database Admin:** membership of PostgreSQL's built-in `pg_maintain` and `pg_monitor` only, which needs PostgreSQL 17 or later. `SELECT` and `UPDATE` are refused (FR-ADM-03).
+- **Add-only, twice:** nobody is granted `UPDATE`, `DELETE` or `TRUNCATE` on add-only tables, and a trigger raises an error on them (FR-LED-03).
+- **Emergency account:** its password is in two sealed halves, one with the Lab Manager and one with the Auditor. It is changed and sealed again after each use, with psql's `\password`, so that the new one does not appear in the command log. Using it raises a live alert (§6), which is expected and is noted in the incident.
+- **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`.
+- **Database changes in a software update** need the table owner, so they also use the emergency account.
+- **Backups** are encrypted with a public key as they are made. The private key is kept off the server by the same two people.
+
+## 3. Ledger
+
+### 3.1 What the officer signs: the content
+Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no values only):
 ```json
-{"n":48221,"time":"2026-12-09T04:18:11Z","case":"318/2026","action":"item.imaged",
- "actor":"prao","role":"analyst","data":{"item":"A","sha256":"b42e…0c19","alg":"SHA-256"}}
+{"action":"item.imaged","actor":"prao","case":"318/2026",
+ "data":{"alg":"SHA-256","imaged":"b42e…0c19","item":"A","verified":"b42e…0c19"},
+ "id":"<one-time id>","role":"analyst","time":"2026-12-09T04:18:11Z"}
 ```
-### 3.2 Append (one transaction)
-1. Lock the ledger head (`SELECT … FOR UPDATE` on the last block), so only one writer at a time.
-2. `prev` = the head's code, or 32 zero bytes for block 1.
-3. `code` = SHA-256(content_json bytes ‖ prev).
-4. Verify the DSC signature `sig` over `content_json` against the actor's registered certificate. If it is invalid, reject.
-5. Insert the block, the new Merkle nodes (§4.1) and the case state change, then commit.
-6. After commit, send `(n, code)` to the Auditor. If the Auditor can't be reached, queue the code and retry. The hourly check reports any gap.
+- `id` is the **one-time ID**: 16 random bytes, made by the server. The block number is not signed, because it is not known yet (FR-LED-06).
+- `data` holds **every field recorded** on the screen. A lock PIN appears only as `"lock":"held"`, with no hash of it, because a short PIN can be guessed from its hash.
+- **The bytes are made once and stored.** The signature and the code are always checked over the stored bytes, which are never rebuilt.
 
-`limit:` a single ledger head means one writer at a time. That is enough for about 50 users (around 100 blocks per hour); shard per case only if measured throughput needs it.
+### 3.2 The block: the envelope
+```json
+{"alg":"SHA-256","case_seq":5,"content":{…as signed…},"n":48223,"prev":"e17d…a903",
+ "saved_at":"2026-12-09T04:18:11Z",
+ "signatures":[{"by":"prao","certs":["signer","issuer","root"],"crls":["<SHA-256>"],"sig":"…"}]}
+```
+- **`code` = SHA-256(envelope bytes).** The code is not inside the envelope. Block 1 uses 32 zero bytes as `prev` (FR-LED-02).
+- `sig` is over the `content` bytes exactly as they stand in the envelope. In Go they are read as `json.RawMessage`, never decoded and re-encoded.
+- `certs` is the full certificate chain. `crls` is the fingerprint of each revocation list used; the lists themselves are in `revocation_lists` and at the Auditor (FR-SIG-01).
+- Normally there is one signature. A hold release has two, and the installation blocks have three. A hold block is signed with the Auditor server's own key.
+
+`limit:` the full chain is repeated in every block; store issuer certificates once by fingerprint if the ledger's size becomes a problem.
+
+### 3.3 Append
+**Prepare** (`POST …/prepare`)
+1. Check the session, role, state and hold (§7).
+2. Make the content and its one-time ID. Keep the bytes in `pending_actions` for 10 minutes. Return them to the browser.
+
+**Commit** (`POST …/commit` with the ID, signature and certificate)
+1. *Before any lock:* load the stored content by ID. It must belong to this user and not have expired. Check the signature over those bytes, the certificate chain and the revocation lists. Ask the Auditor about the hold.
+2. `BEGIN` at `READ COMMITTED`.
+3. `SELECT pg_advisory_xact_lock(1)`, **as a statement of its own**. Only then read the head. At a stricter isolation level, or in one statement, the head read would be from before the wait.
+4. **Re-check under the lock:** the one-time ID is not used; the user is active, with this role and this certificate; the case's rows equal `project` of its blocks; the action is allowed from the present state. If the rows differ, roll back and go to §5.1 step 5: **the application never repairs a row**, because that would hide a change.
+5. Set `n` = head + 1 and `case_seq` = the case's last + 1. Build the envelope and its code.
+6. Insert the block, write the rows that `project` now gives, delete the pending action, `COMMIT`. Any failure undoes all of it (FR-WF-09).
+7. After commit, send the envelope to the Auditor and store the receipt. A block without a receipt is sent again, in order of `n`, until it has one.
+
+- **Replay protection:** the one-time ID is unique in `ledger_blocks`, and the content names the user, case and action. A signature cannot be used twice or for anything else.
+- **Officers signing together** wait for the lock in turn; none is refused. If the *same* case changed while the officer was signing, the officer is shown the change and signs again.
+
+`limit:` one lock means one block is saved at a time; that is enough for about 50 users at once.
+
+### 3.4 `project(blocks) → rows`
+One pure function: no database, clock or random values. It takes one case's blocks in order (or the user blocks) and returns that case's rows in every working-copy table. It fails on an unknown action or a move the state machine forbids.
+
+| Used for | How |
+|---|---|
+| Saving | Rows after the new block are written in the same transaction |
+| Checking | Rows in the database must equal `project(blocks)`, field by field |
+| Rebuilding | Rows are written to empty tables |
+
+An action name is never reused with a new meaning, so old blocks always project the same way.
+
+### 3.5 Correcting a mistake
+A block with the action `record.corrected` names the earlier block, the fields and the reason. `project` applies it. The earlier block is unchanged (FR-LED-05).
+
+### 3.6 Receipts and the signed count
+On each block the Auditor checks:
+1. `n` is its last + 1, and `prev` is its own code for the block before.
+2. The code is SHA-256 of the envelope.
+3. `case_seq` is its own count for the case + 1.
+4. The signatures are valid, and each signer held that role and certificate according to the user blocks.
+5. The main server's clock, sent with the request, is within 60 seconds of its own.
+6. The case is not on hold. The blocks that place, restore and release a hold are the only exception.
+
+| Result | What the Auditor does |
+|---|---|
+| All pass | Stores the block and returns a receipt: its signature over `n`, code, case, `case_seq` and time |
+| 1–4 fail | Does not store it. Alerts and runs a full check |
+| 5 fails | Stores it, gives the receipt, and alerts |
+| 6 fails | Stores it, gives **no** receipt, and alerts |
+
+The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
 
 ## 4. Merkle trees (RFC 6962)
-- leaf hash = SHA-256(0x00 ‖ block code); node hash = SHA-256(0x01 ‖ left ‖ right)
-- The tree for n leaves splits at the largest power of two < n (RFC 6962 §2.1), so any tree size is valid without padding.
+- Leaf hash = SHA-256(0x00 ‖ block code). Node hash = SHA-256(0x01 ‖ left ‖ right).
+- The tree for n leaves splits at the largest power of two below n (RFC 6962 §2.1), so any size works without padding.
+- **Recalculated, not stored.** Each check reads the codes and builds the tree in memory.
+- **Pinpointing:** compare the two trees from the root down and go into each child that differs. The walk ends at the changed blocks.
+- **Proofs:** inclusion (this block is in the tree) and consistency (the old tree is the start of the new one).
+- **Case tree (P2):** the same tree over one case's block codes, for the court package.
 
-### 4.1 Incremental update
-When block n is appended, only the nodes on its right edge change: about log₂ n new hashes, stored in `merkle_nodes`.
+## 5. Checks on records and files
 
-### 4.2 Hourly check (Auditor)
-1. Read all blocks with `n` ≤ the current size from the main database (read-only user).
-2. **Chain check:** for each block, recompute the code and confirm it equals the stored code and that `prev_code` = the previous code. Record the first break.
-3. **Tree check:** recompute the root over the main database's codes and compare it with the Auditor's own tree root for the same size.
-4. **Consistency check:** prove that the last signed checkpoint is a prefix of the new tree (RFC 6962 consistency proof).
-5. **If everything matches:** sign the checkpoint `(size, root, time)` with the Auditor key and store it.
-6. **If anything differs, pinpoint the change:**
-   - Walk down from the root. At each node, compare the main tree's hash with the Auditor's.
-   - Go into the child that differs. When both children differ, follow both.
-   - The walk ends at the changed leaves in about log₂ n comparisons each.
-   - Raise an alert for each affected case and set `on_hold`.
+### 5.1 On opening a case (`cms-server`)
+1. Ask the Auditor for the case's hold and signed count. If the Auditor cannot be reached, the page says so and goes on.
+2. *Then*, in one `REPEATABLE READ` transaction, read the case's blocks and rows. The blocks must be 1 to k with no gap. If the count is above k, a block has been removed. (Asking first means that a block saved in between is not taken for a removal.)
+3. For each block: SHA-256 of the envelope equals the code; the Auditor's receipt is valid for that `n`, code and `case_seq`; the DSC signature is valid (§8). A block still waiting for a receipt is shown as "Awaiting the Auditor".
+4. The case's rows equal `project(blocks)`, field by field.
+5. **On failure:** refuse to open the case, alert the Auditor, which runs the full check (§5.3), and record the refusal.
 
-### 4.3 Case tree and proofs (court package)
-- **Case tree:** a Merkle tree over the case's block codes in order, giving the case root.
-- **Inclusion proof:** for each case block, the proof that it is in the ledger tree at the latest signed checkpoint.
-- **Verifier (`cms-verify`):**
-  - Recompute each block code from its content.
-  - Check the DSC signatures.
-  - Rebuild the case root.
-  - Check each inclusion proof against the checkpoint root.
-  - Check the Auditor's checkpoint signature.
-  - Re-hash any supplied files.
+`limit:` dashboards and lists read the working copy without this check; only opening a case runs it.
 
-## 5. Workflow state machine
+### 5.2 Before a release or download
+1. Run §5.1. The Auditor **must** be reachable, the case not on hold, every block receipted, and the count equal to k.
+2. Recalculate the SHA-256 of each file being released or downloaded. Each must equal the fingerprint in its block.
+3. On a release, save the release block. The IO can download only after that block also has its receipt.
+4. On failure, refuse and alert.
+
+`limit:` a file is read in full once to check it and again to send it.
+
+### 5.3 Full check (`cms-auditor`): hourly, on demand, and at once after any live alert
+1. Note the Auditor's own last block number, N. *Then* open one `REPEATABLE READ, READ ONLY` transaction on the main database, so that everything is read as at one moment. It must hold at least N blocks; any above N are **waiting**.
+2. **Chain:** for each block in order, the code is SHA-256 of the envelope, `prev` is the code before, and the search columns equal the envelope.
+3. **Copy:** every code equals the Auditor's own; both Merkle roots are equal; the first `size` codes still give the root of the last signed checkpoint. Both trees are taken at size N.
+4. **Signatures:** check every signature added since the last check that matched.
+5. **Tables:** for every case, and for the users, the rows equal `project` of **the Auditor's own blocks**, followed by any waiting blocks, once these pass §3.6 checks 1–4.
+6. **If everything matches:** sign and store a checkpoint (size, root, time).
+7. **If anything differs:** pinpoint the block (§4) and the record and field, place the hold (§7), alert. No checkpoint is signed.
+
+### 5.4 Stored files, every night (`cms-auditor`)
+The Auditor reads the evidence storage with its own read-only account. It recalculates fingerprints, files checked longest ago first, so that each file is covered at least once in 30 days. A difference places the hold on the file's case.
+
+## 6. Live alert (PostgreSQL's built-in logging)
+```
+logging_collector = on            log_destination = 'csvlog'
+log_connections   = on            log_disconnections = on
+log_statement     = 'all'         log_file_mode = 0600
+log_parameter_max_length = 0      # values typed by officers stay out of the log
+```
+The last line matters. Without it the log would hold case content, which administrators must not see. So `cms_app` always passes values as parameters, never inside the command text.
+
+- **Forwarder:** `cms-server dblog` reads the log as it is written and sends each line to the Auditor over mutual TLS. It removes the error-detail column, which can hold a row's values. It remembers its place, so nothing is lost if the Auditor is away.
+- **Rule:** a line is expected only if its account **and** address are in this list. Any other line raises an alert and starts a full check.
+
+| Expected account | Expected address |
+|---|---|
+| `cms_app`, `cms_backup` | Server 1 itself |
+| `cms_auditor_ro` | The Auditor server |
+
+- **One alert per database session.** Later lines of the same session are added to it.
+- **Heartbeat:** every 20 seconds the Auditor runs `SELECT '<random value>'` on the main database. That value must come back through the log within 40 seconds. This proves the database, its logging and the forwarder are all working. If it does not come back: alert, and full check (FR-ALR-02).
+
+`limit:` a person with full control of Server 1 can forward a false log. They cannot change the Auditor's copy, so §5 still finds the change.
+
+## 7. Hold, incident and release
+- **Place:** in one transaction the Auditor writes the hold, the alert and the incident. The hold works from that moment. The Auditor then asks the main server to add the block `hold.placed`, so that it shows on the custody timeline.
+- **Enforce:** the main server asks the Auditor at prepare and at commit. The Auditor also refuses a receipt (§3.6).
+- **Restore:** two people open the emergency account and put back the rows and blocks that the Auditor prints from its own copy. This is an operating procedure (ADR-009).
+- **Incident record:** alert number, case, block numbers, record, field, original value, changed value, time, database account, session, cause, how it was restored.
+- **Release** needs all of these:
+  1. A full check since the restore that matches.
+  2. The incident record is complete.
+  3. The DSC signatures of **both** the Auditor and the Lab Manager, over the same bytes. The Auditor signs on the Auditor server's screens, and the Lab Manager in the application.
+- The Auditor checks both signatures. Both go into one block, `hold.released`. The hold ends when the Auditor receives that block.
+- The release content does not expire after 10 minutes. It waits on the Auditor server for the second signature.
+
+## 8. Signatures
+- **At saving:** the certificate is the one registered for this officer, is within its dates, chains to the CCA root held offline, and is not on the newest revocation list held.
+- **At every later check:** the same tests **as at the block's `saved_at`**, with the revocation lists named in the block. A certificate that has expired since does not fail. The proof of time is the receipt, and the next signed checkpoint (FR-SIG-02).
+- The signature is a plain RSA or ECDSA signature with SHA-256, checked with Go's `crypto/x509`.
+- **Revocation lists** are loaded at installation in P1, and by the recorded two-person step in P2 (FR-SIG-03).
+
+## 9. Lock PIN, password or pattern (FR-ITEM-05)
+- **Encrypt:** AES-256-GCM with a random 12-byte nonce. The item (case and mark) is bound in as additional data, so one item's ciphertext cannot be moved to another. This is done the moment the value reaches the server, including in a draft.
+- **Key:** 32 random bytes in a file readable only by the `cms-server` account. It is not in the database or its backups. A sealed copy is kept with the emergency account.
+- **Reveal:**
+  1. The analyst **assigned to that item** asks. The server prepares the content `secret.revealed`, which names the item and not the value.
+  2. The analyst signs. The block is saved as in §3.3.
+  3. Only then does the server decrypt and show the value, once, with `Cache-Control: no-store`.
+- Each reveal needs a new signature. Everyone else, including the IO, sees "Held, hidden".
+
+## 10. Workflow state machine
+
+### 10.1 Each item (steps 5–7 and 11–12)
 ```mermaid
 stateDiagram-v2
-  [*] --> Draft
-  Draft --> Submitted: IO signs (step 1–2)
-  Submitted --> Rejected: LM rejects
-  Rejected --> Submitted: IO corrects + signs
-  Submitted --> Accepted: LM accepts + priority (3–4)
-  Accepted --> Assigned: TL assigns (5)
-  Assigned --> InExamination: Analyst receives, fingerprints match (6)
-  InExamination --> TechReview: report signed (7)
-  TechReview --> InExamination: TL returns
-  TechReview --> FinalReview: TL approves (8)
-  FinalReview --> InExamination: LM returns
-  FinalReview --> Released: LM releases (9–10)
-  Released --> [*]
+  [*] --> Registered
+  Registered --> Assigned: Team Lead assigns (5)
+  Assigned --> Assigned: Team Lead changes the analyst
+  Assigned --> Received: analyst confirms seal (6)
+  Received --> Verified: fingerprints equal (6)
+  Verified --> Reported: report signed (7)
+  Reported --> Verified: returned by a reviewer (8 or 9)
+  Reported --> Resealed: case released, new seal (11)
+  Resealed --> Returned: IO signs (12)
+  Reported --> Kept: case released, reason recorded
+  Resealed --> Kept: reason recorded
+  Returned --> [*]
+  Kept --> [*]
 ```
-- Each transition names the only role allowed to make it.
-- `on_hold = true` blocks every transition (FR-WF-10).
-- Every transition writes one block.
 
-## 6. Interfaces
-- **Web API:** JSON over HTTPS, under `/api/`. It uses session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes.
-- **Signing endpoints:** two steps.
-  1. `POST …/prepare` returns the canonical content to be signed.
-  2. `POST …/commit` takes the DSC signature.
+### 10.2 The case
+```mermaid
+stateDiagram-v2
+  [*] --> Submitted: IO signs case and items (1-2)
+  Submitted --> Rejected: Lab Manager rejects (3)
+  Rejected --> Submitted: IO corrects and signs
+  Submitted --> Accepted: Lab Manager accepts, sets priority (3-4)
+  Accepted --> Assigned: every item assigned (5)
+  Accepted --> InExamination: first item received
+  Assigned --> InExamination: first item received (6)
+  InExamination --> TechReview: every item reported (7)
+  TechReview --> InExamination: Team Lead returns items
+  TechReview --> FinalReview: Team Lead approves (8)
+  FinalReview --> InExamination: Lab Manager returns items
+  FinalReview --> Released: Lab Manager releases (9-10)
+  Released --> Resealed: every item re-sealed or kept (11)
+  Resealed --> Closed: every item returned or kept (12)
+  Closed --> [*]
+```
+Accepted, Assigned, InExamination, TechReview, Resealed and Closed follow from the states of the items. `project` works them out.
+
+### 10.3 Actions
+Each action makes exactly one block. One signature covers everything on the screen, so one action may name several items.
+
+| Step | Action | Who | Extra rule |
+|---|---|---|---|
+| 1–2 | `case.registered`, `case.resubmitted` | IO | The case and all its items |
+| 3 | `case.rejected` | Lab Manager | Reason |
+| 3–4 | `case.accepted` | Lab Manager | Priority; condition on arrival; who handed over and who received |
+| 5 | `items.assigned` | Team Lead | The analyst for each item |
+| 6 | `items.received` | The item's analyst | Seal condition |
+| 6 | `item.imaged` (device), `item.verified` (uploaded file) | The item's analyst | Device: fingerprint at imaging = at verification. File: = at intake. If not, the step is refused |
+| 7 | `report.signed` | The item's analyst | Tool and version |
+| 8 | `review.approved`, `review.returned` | Team Lead | Not an author. Return: items and reason |
+| 9 | `report.released`, `final.returned` | Lab Manager | Not an author, and not the step 8 reviewer. §5.2 |
+| 10 | `report.received` | IO | No change of state |
+| 11 | `items.resealed`, `item.kept` | The item's analyst | New seal, condition, photograph; or the reason for keeping |
+| 12 | `items.returned` | IO | Only items that are re-sealed |
+| any | `secret.revealed` | The item's analyst | §9 |
+| any | `record.corrected` | The officer who signed the earlier block | §3.5 |
+| — | `hold.placed`, `incident.restored`, `hold.released` | Auditor server; Auditor; Auditor and Lab Manager | §7 |
+| — | `user.proposed`, `user.confirmed` | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager |
+
+- A case **on hold** refuses every action except the three hold actions (FR-WF-10).
+- **P2, interim report:** `report.interim` passes the same two reviews; the item stays Verified and the examination continues (FR-WF-15).
+- **P3, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).
+
+## 11. Interfaces
+- **Web API:** JSON over HTTPS under `/api/`. Session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes. Each endpoint lists the roles allowed; anything not listed is refused (FR-AUTH-03).
+- **Signing:** `prepare`, then `commit` (§3.3).
 - **DSC in the browser:** a local signing helper on the officer's PC talks to the USB token over PKCS#11. Which helper is decided by an ADR in B1.
-- **Server → Auditor:** mutual-TLS feed, `POST /feed {n, code}`. The Auditor reads the main database through a read-only database user.
-- **Auditor → users:** alerts are pulled by the web app from the Auditor's API. The SMS gateway is internal and decided in R1.
+- **Between the servers,** with mutual TLS:
 
-## 7. Security design
-- **Passwords:** hashed with Argon2id. Brute force is limited per account and per IP.
-- **OTP:** TOTP (RFC 6238) by default. SMS OTP only if the organisation provides an internal gateway.
-- **Certificates:** the DSC chain is checked against the CCA root and intermediates, which are stored offline in the deployment.
-- **Uploads:** size and type limits, stored by fingerprint name only (no user-supplied paths).
-- **Secrets:** stored in environment files with 0600 permissions, never in git. Auditor keys exist only on the Auditor server.
-- **Audit:** every request with a security effect writes an audit event (FR-LOG-01).
+| From → to | Call | Purpose |
+|---|---|---|
+| Main → Auditor | `POST /blocks` | One envelope; the answer is a receipt or a refusal |
+| Main → Auditor | `GET /cases/{ref}` | Hold and signed count |
+| Main → Auditor | `POST /checks` | Ask for a full check at once |
+| Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log lines |
+| Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
+| Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |
+| Auditor → main | `POST /system-blocks` | Add a hold, restore or release block |
+| Auditor → main | PostgreSQL as `cms_auditor_ro`; storage, read only | Checks |
+
+- **Auditor's own screens:** served by `cms-auditor`. The Auditor signs in there with a password and code kept only on that server, and the DSC. They work when the main server is down (FR-AUD-09).
+
+## 12. Security design
+- **Passwords:** Argon2id. Brute force is limited per account and per IP.
+- **One-time codes:** TOTP (RFC 6238) from an authenticator device. No SMS.
+- **Two-person user changes:** `user.proposed`, then `user.confirmed`, by two people with DSC. `project` builds `users` from these blocks, so a certificate changed directly in the database does not match and is found. The Auditor works out who holds which certificate from its own blocks.
+- **Installation:** the first blocks register the Super Admin, the Lab Manager and the Auditor, signed by all three together.
+- **Uploads:** size and type limits; stored under the fingerprint only, with no user-supplied path.
+- **Secrets on disk:** files with 0600 permissions, never in git. The Auditor's signing key exists only on the Auditor server. The servers share no credentials.
+- **Clock:** the Auditor server gives the time to all servers through the operating system's time service (FR-AUD-08).
+- **Audit:** every request with a security effect writes an audit event to the Auditor (FR-LOG-01). If the Auditor is away, events wait in `audit_queue`.
+
+## 13. Open points for decision
+The ADRs and the SRS do not settle these. The proposed answer is **not** part of the design until approved.
+
+| # | Point | Proposed answer |
+|---|---|---|
+| 1 | Someone with full control of Server 1 can run commands **as `cms_app`**. The live alert does not see this. It is found when the case is opened or at the hourly check, so the 60 seconds in ADR-006 is not met | A database trigger that refuses any case-table change without a new block in the same transaction |
+| 2 | A difference may belong to **no single case**: a changed `users` row, or a changed last block, on which every new block is then built. ADR-009 describes a hold for a case only | Stop saving for the whole ledger until it is cleared |
+| 3 | ADR-009 lets ordinary steps continue when the Auditor cannot be reached, so **unplugging the Auditor lets work continue on a held case** | The main server remembers the last signed list of holds and goes on refusing those cases |
+| 4 | ADR-009 refuses a receipt for **any** block of a held case, but the hold, restore and release are themselves blocks of that case. §3.6 reads it as three exceptions. Nor is it said what becomes of a block refused a receipt | Say both in an ADR; give the receipt when the hold is released |
+| 5 | While one case has a mismatch, **no checkpoint is signed for any case** (FR-AUD-02) | The Auditor signs the hourly checkpoint over its own copy in every case, and records the main server's result separately |
+| 6 | A controlled Server 1 could show one thing and have the officer **sign another** | The signing helper shows the content it is about to sign and asks for the PIN each time. Part of the B1 ADR |
+| 7 | A revocation list that arrives later may show that a certificate was **already revoked when it signed** | On loading a list, alert on every such block |
+| 8 | **The Auditor server's administrator** is not one of the 7 roles, and can now read every block. Nothing says who confirms a change to the Auditor's own account, or how that server is backed up | Name the person and the limits in an ADR |
+| 9 | FR-ALR-02 alerts on **every** Database Admin sign-in, including routine work | Keep it. The Auditor closes it with a note |
+| 10 | No rule for changing the analyst **after** an item is received, or for who approves keeping an item. Uploaded files have no seal to renew | Team Lead reassigns, both analysts sign; Lab Manager approves keeping; uploaded files close as kept |
