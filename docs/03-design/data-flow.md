@@ -57,16 +57,17 @@ sequenceDiagram
   S->>D: begin, take the lock
   S->>D: re-check ID, role, state, rows against blocks
   S->>D: add block, write rows, commit
-  S-->>B: saved as block n
+  S-->>B: signed, awaiting Auditor
   S->>A: whole block
   A->>A: check code, previous code, count, signature, hold
   A-->>S: signed receipt
   S->>D: store the receipt
+  S-->>B: saved as block n
 ```
 
 ## Sequence: file upload
 1. The browser streams the file to the server.
-2. The server hashes it while writing to a temporary file in the storage area.
+2. The signing program on the officer's computer works out the fingerprint of the same file. The server hashes it too, while writing to a temporary file in the storage area.
 3. When the fingerprint is final, the file is moved into write-once storage, named after its fingerprint. If the fingerprint already exists, the file is not stored again.
 4. The fingerprint goes into the next signed action's block.
 
@@ -111,7 +112,6 @@ sequenceDiagram
   else any difference
     A->>A: find the changed block and record
     A->>A: place the hold, open the incident, alert
-    A->>S: add a block: hold placed
   end
   A->>A: hourly: sign a checkpoint of its own copy
 ```
@@ -150,7 +150,6 @@ sequenceDiagram
   participant N as Auditor (officer)
   participant L as Lab Manager
   A->>A: difference found, hold placed
-  A->>S: add a block: hold placed
   A->>N: alert (Auditor's own screens)
   A->>L: alert (in the application)
   Note over S: every step on this case is refused
@@ -159,7 +158,7 @@ sequenceDiagram
   N->>A: run a full check
   A-->>N: matches, same root as the Auditor's copy
   N->>A: sign: original restored
-  A->>S: add a block: original restored
+  A->>S: add blocks: hold placed, original restored
   N->>A: complete the incident record and sign the release
   Note over A: one signature, still on hold
   L->>S: sign the release

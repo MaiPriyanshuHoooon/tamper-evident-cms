@@ -60,14 +60,14 @@ How to maintain this file:
 2. Block code calculated as SHA-256 of the whole block, including the signature, the certificate and the previous block's code; a change to any block breaks the link to every later block. <!-- FR-LED-02 | planned -->
 3. Ledger stored add-only; changes and deletions refused by the application and by database permissions. No person can sign in as the owner of the ledger tables. <!-- FR-LED-03 | planned -->
 4. The ledger is the master copy. Case tables are a working copy that can be rebuilt from the blocks, with identical result. <!-- FR-LED-04 | planned -->
-5. A mistake corrected only by a new signed block that names the earlier block and gives the reason. <!-- FR-LED-05 | planned -->
+5. A mistake corrected only by a new signed block that names the earlier block and gives the reason, for descriptive fields only. <!-- FR-LED-05 | planned -->
 6. Several officers can sign at the same time without any being refused; block numbers are given when saved. <!-- FR-LED-06 | planned -->
 7. With every signature, the signer's full certificate chain and the newest revocation list held at that moment. <!-- FR-SIG-01 | planned -->
 8. Merkle tree over all ledger blocks to RFC 6962, with inclusion proofs for single blocks and consistency proofs showing that the ledger has only been added to. <!-- FR-MRK-01, FR-MRK-02 | planned -->
 9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | planned P2 -->
 10. Signatures checked as at the time they were made, using the Auditor's signed checkpoint as proof of that time, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned P2 -->
 11. New revocation lists accepted on removable media as a recorded two-person step; a warning when the newest is more than 7 days old. <!-- FR-SIG-03 | planned P2 -->
-12. The signing program on the officer's computer shows what is about to be signed and asks for the DSC PIN each time. <!-- FR-SIG-04 | planned -->
+12. The signing program on the officer's computer shows what is about to be signed, works out the fingerprint of any file itself, and asks for the DSC PIN each time. <!-- FR-SIG-04 | planned -->
 13. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
 14. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
 
@@ -86,16 +86,18 @@ How to maintain this file:
 12. The Auditor server is the clock for all servers; an alert when a server differs by more than 60 seconds; a monthly comparison with Indian Standard Time recorded. <!-- FR-AUD-08 | planned -->
 13. Auditor sign-in, screens and alerts run on the Auditor server itself and work when the main server is down. <!-- FR-AUD-09 | planned -->
 14. Case tables and block codes on the main server compared with the Auditor's copy every 30 seconds, so that a change is found whichever account made it. <!-- FR-AUD-10 | planned -->
-15. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
+15. Before giving a receipt, the Auditor server checks that the signer may take that action. Before a hold or restore, it checks its own copy. <!-- FR-AUD-11 | planned -->
+16. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
 
 ## 6. Administration and Audit Log
 1. Audit log of every action and attempt with user, role, IP address, time and result, stored on the Auditor server and add-only. <!-- FR-LOG-01 | planned -->
 2. Super Admin and Database Admin have no right to read, create, change, approve, sign or delete case records; they see users, server health and backup status only. Attempts are refused and recorded. <!-- FR-ADM-01 | planned -->
 3. Administrators cannot open their own activity log. <!-- FR-ADM-02 | planned -->
-4. The Database Admin's database account has maintenance rights only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | planned -->
+4. The Database Admin's database account may view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | planned -->
 5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | planned -->
 6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. <!-- FR-ADM-05 | planned -->
-7. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->
+7. One named person for the main server and one for the evidence storage; the master password sealed in two halves. <!-- FR-ADM-06 | planned -->
+8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->
 
 ## 7. Presentation, Reporting and Court Package
 1. Dashboard for each role as in the user-interface specification. <!-- FR-DASH-01 | planned -->
@@ -131,7 +133,8 @@ How to maintain this file:
 1. Runs on two servers at minimum (application server and separate Auditor server) with write-once storage and backup; a live standby server and a backup site can be added without software change. <!-- reference: hardware PDF | planned -->
 2. No graphics processor required. <!-- hardware PDF | planned -->
 3. Nightly encrypted backup and a tested restore procedure. <!-- NFR-AVL-01 | planned P2 -->
-4. Pages respond in under 2 seconds for 50 simultaneous users on the Option 1 hardware, including the check made when a case is opened. <!-- NFR-PERF-01 | planned P2 -->
+4. Evidence files copied every night to a second write-once store. <!-- NFR-AVL-02 | planned -->
+5. Pages respond in under 2 seconds for 50 simultaneous users on the Option 1 hardware, including the check made when a case is opened. <!-- NFR-PERF-01 | planned P2 -->
 
 ## Remarks and Limitations
 - **Scope:** Not a forensic analysis or imaging tool. Images are made by the laboratory's own tools; the system records their fingerprints and the custody of the items.

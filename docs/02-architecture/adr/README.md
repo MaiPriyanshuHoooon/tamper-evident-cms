@@ -15,5 +15,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [009](ADR-009-incident-and-hold-release.md) | Incidents, and who may release a hold | Accepted 2026-12-11 |
 | [010](ADR-010-twelve-steps-per-item.md) | Twelve steps, with the examination tracked per item | Accepted 2026-12-11 |
 | [011](ADR-011-holes-found-in-design.md) | Holes found while writing the detailed design; amends 006, 007, 009, 010 | Accepted 2026-12-11 |
+| [012](ADR-012-holes-found-by-attack.md) | Holes found by an independent attack; amends 006, 007, 009, 011 | Accepted 2026-12-11 |
 
 Template: copy any ADR and keep the four headings.

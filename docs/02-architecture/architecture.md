@@ -2,7 +2,7 @@
 
 This is the architecture of `../reference/CMS-Pipeline-Architecture.pdf` with the decisions made since:
 - **Merkle trees** ([ADR-002](adr/ADR-002-merkle-trees.md)), 2026-12-09.
-- **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-011](adr/ADR-011-holes-found-in-design.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
+- **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-012](adr/ADR-012-holes-found-by-attack.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
 
 How each part works inside is in [../03-design/SDS.md](../03-design/SDS.md).
 

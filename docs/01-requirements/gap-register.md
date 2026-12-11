@@ -12,7 +12,7 @@ Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architec
 | G-01 | A direct database change is only found by the hourly check | Fixed | Administrators' database accounts cannot read or change case tables, and no person can sign in as the owner of the tables. No software can refuse someone who controls the whole server, so that case is detected instead (G-02) | FR-LED-03, FR-ADM-03 | P1 |
 | G-02 | No live alert on database commands | Fixed | The database's own command log streams to the Auditor; any command not from a service account raises an alert within 60 seconds and starts a full check | FR-ALR-02, FR-AUD-04 | P1 |
 | G-03 | No check when a case or court package is opened or exported | Fixed | A case is checked against the ledger every time it is opened; files too before release or download | FR-AUD-05 | P1 |
-| G-04 | Screen 14 shows impossible hash values | Fixed | Screen corrected. After a restore, the value returns to exactly the Auditor's copy | FR-AUD-02, FR-ALR-04 | P1 |
+| G-04 | Screen 14 of the first version showed impossible hash values | Fixed | Screen corrected. After a restore, the value returns to exactly the Auditor's copy | FR-AUD-02, FR-ALR-04 | P1 |
 | G-05 | No procedure to clear an incident and release a hold | Fixed | Restore from the Auditor's copy, incident record, two signatures (Auditor and Lab Manager). Every incident is printed in the court package | FR-ALR-03, FR-ALR-04, FR-ALR-05 | P1 |
 | G-06 | SMS contradicts "no outside network" | Fixed | No SMS. One-time codes come from an authenticator device; alerts appear in the application | FR-AUTH-01, FR-ALR-01 | P1 |
 | G-07 | DSC certificates expire before trials end | Fixed | Certificate and revocation list are kept with each signature from the first day; signatures are checked as at signing time | FR-SIG-01, FR-SIG-02, FR-SIG-03 | P2 |
@@ -64,6 +64,21 @@ Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architec
 | G-37 | No turnaround or rejection figures | Planned | Turnaround time, time at each step, rejections by unit | FR-DASH-04 | P2 |
 | G-38 | Requested and approved priority not distinguished | Fixed | Both are kept and shown | FR-WF-03 | P1 |
 
+## Smaller points in the review
+| ID | Point raised | Decision | What the design does now | Requirements | Phase |
+|---|---|---|---|---|---|
+| G-39 | CISO as a third signature to release a hold | Fixed differently | Two independent people sign. The system has no CISO role; the incident record can be printed for the CISO | FR-ALR-04 | P1 |
+| G-40 | Outside timestamps and long-term signature formats (RFC 3161, PAdES, CAdES) | Fixed differently | These need an outside network. The Auditor's signed hourly checkpoint proves the time, and the certificate and revocation list are kept | FR-SIG-02 | P2 |
+| G-41 | How revocation lists enter a closed network | Planned | On removable media, as a recorded two-person step | FR-SIG-03 | P2 |
+| G-42 | Corrections should name the incident | Fixed | The hold, restore and release blocks name the incident number. Records are put back exactly as they were | FR-ALR-04 | P1 |
+| G-43 | Network isolation and shielded bag not recorded | Fixed | Recorded at seizure and at arrival | FR-ITEM-06 | P1 |
+| G-44 | Arrival photographs not mandatory | Fixed | Required at seizure and at arrival | FR-ITEM-06 | P1 |
+| G-45 | Seal impression at re-sealing | Fixed | New seal number and impression both recorded | FR-WF-13 | P1 |
+| G-46 | Court-ordered erasure | Planned | Files erased after the retention period or on a court order, with two signatures | FR-RET-02 | P4 |
+| G-47 | One consolidated report for a case with several analysts | Fixed | The reports of all items are released together as one case report | FR-WF-08 | P1 |
+| G-48 | Training and proficiency-test dates; reviewer's competence | Planned | Kept with each authorisation; assignment and review refused without one | FR-LAB-02 | P3 |
+| G-49 | Full trail of review comments | Planned | Every return reason kept from P1; every comment and checklist in P3 | FR-LAB-04 | P3 |
+
 ## Found by our own review
 | ID | Gap found | Decision | What the design does now | Requirements | Phase |
 |---|---|---|---|---|---|
@@ -76,7 +91,7 @@ Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architec
 | S-07 | Saving a block needed a database right that the design removes | Fixed | A PostgreSQL advisory lock is used instead | FR-LED-03, FR-LED-06 | P1 |
 | S-08 | Officers signing at the same time would be refused | Fixed | Officers sign a one-time ID; the block number is given at saving | FR-LED-06 | P1 |
 | S-09 | A court package could leave out a block unnoticed | Fixed | Each case's blocks are numbered and the Auditor signs the count | FR-CRT-05 | P2 |
-| S-10 | Stored files were never checked again | Fixed | Fingerprints recalculated before export and every night | FR-AUD-05, FR-AUD-07 | P1 |
+| S-10 | Stored files were never checked again | Fixed | Fingerprints recalculated before export and in nightly turns | FR-AUD-05, FR-AUD-07 | P1 |
 | S-11 | No trusted clock without an outside network | Fixed | The Auditor server is the clock; differences raise an alert | FR-AUD-08 | P1 |
 | S-12 | The Auditor's screens ran on the server being audited | Fixed | They run on the Auditor server | FR-AUD-09 | P1 |
 | S-13 | A sealed device had no earlier fingerprint to compare | Fixed | The fingerprint at imaging is compared with the fingerprint at verification | FR-WF-05 | P1 |
@@ -89,3 +104,19 @@ Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architec
 | S-20 | A certificate might be found, later, to have been withdrawn before it signed | Planned | An alert names every block signed with it | FR-SIG-03 | P2 |
 | S-21 | The person who looks after the Auditor server was not defined | Fixed | One named person from outside the laboratory's IT staff, with no account in the system; disk and backups encrypted | FR-ADM-05 | P1 |
 | S-22 | No rule for changing the analyst after receipt, or for keeping an item | Fixed | Both analysts sign the change; the Lab Manager signs the reason for keeping an item | FR-WF-04, FR-WF-14 | P1 |
+| S-23 | A correction entry could go around the reviews and the two-person rule | Fixed | Only descriptive fields can be corrected | FR-LED-05 | P1 |
+| S-24 | The server worked out the file fingerprint that the officer signs | Fixed | The officer's own computer works it out, and refuses to sign if it differs | FR-SIG-04 | P1 |
+| S-25 | The Auditor did not check whether the signer may take that action | Fixed | It checks role, case, state and the two-person rule before giving a receipt | FR-AUD-11 | P1 |
+| S-26 | No one was named for the main server or the storage | Fixed | One named person each; master password sealed in two halves; storage does not allow deletion | FR-ADM-06 | P1 |
+| S-27 | The Database Admin could lock tables and stall the checks | Fixed | The account may only view health figures; no comparison for 60 seconds is an alert | FR-ADM-03, FR-AUD-10 | P1 |
+| S-28 | A hold could not be recorded in a case that had been changed | Fixed | The Auditor's entry is the hold; its block is added after the restore | FR-ALR-03 | P1 |
+| S-29 | A changed or lost evidence file could not be restored | Fixed | Files are copied nightly to a second write-once store | NFR-AVL-02 | P1 |
+| S-30 | The Auditor's copy was trusted without a check | Fixed | The Auditor checks its own copy before any hold or restore | FR-AUD-11 | P1 |
+| S-31 | A block not yet at the Auditor could be removed unseen | Fixed | Shown as "Signed, awaiting Auditor" until the receipt | FR-AUD-06 | P1 |
+| S-32 | A block could be back-dated | Fixed | Signatures are judged by the time the Auditor received the block | FR-AUD-11 | P1 |
+| S-33 | A false court package could bring its own verifier | Planned | The trusted key and the verifier's fingerprint are on paper signed at installation | FR-VER-01 | P2 |
+| S-34 | A fingerprint mismatch left no record | Fixed | It is a signed block | FR-WF-05 | P1 |
+| S-35 | A software update would look like an attack | Fixed | A maintenance window opened and closed by two people | FR-AUD-10 | P1 |
+| S-36 | Any IO could open any case | Fixed | An IO sees their own cases; an analyst sees their assigned items | FR-AUTH-03 | P1 |
+| S-37 | An alert at night reached nobody | Fixed | Shown and sounded in a room staffed day and night | FR-ALR-01 | P1 |
+| S-38 | The Super Admin and Lab Manager together could become an officer | Fixed | The officer and the Auditor are told of every change; stated as a limit | FR-ADM-04 | P1 |

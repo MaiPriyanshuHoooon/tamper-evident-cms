@@ -43,7 +43,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 |---|---|---|---|
 | FR-AUTH-01 | Require user ID + password + one-time code from an authenticator device + DSC certificate check at sign-in. No SMS and no outside service | P1 | Test: each factor missing → refused |
 | FR-AUTH-02 | Assign each user exactly one role from: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin, Database Admin | P1 | Test |
-| FR-AUTH-03 | Deny by default: each endpoint lists the roles allowed | P1 | Test every endpoint with every role |
+| FR-AUTH-03 | Deny by default: each endpoint lists the roles allowed. An IO sees only their own cases, and an analyst only their assigned items | P1 | Test every endpoint with every role |
 | FR-AUTH-04 | Record every sign-in, including failures, in the audit log | P1 | Test |
 | FR-AUTH-05 | End idle sessions after a set time | P2 | Test |
 | FR-AUTH-06 | Let a Lab Manager or Team Lead hand duties to a named acting officer for fixed dates, confirmed as in FR-ADM-04. It ends by itself, every action shows "acting for", and FR-WF-11 still applies | P2 | Test: before, during and after the dates |
@@ -61,7 +61,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-ITEM-03 | Fingerprint each uploaded file (streamed SHA-256) and store it in write-once storage, named by its fingerprint | P1 | Test incl. 10 GB file without full load |
 | FR-ITEM-04 | Record the device details that the BSA s.63 certificate asks for: make, model, colour, serial number, and IMEI / UIN / UID / MAC / Cloud ID as applicable | P1 | Test: every certificate field has a source |
 | FR-ITEM-05 | Keep a device's lock PIN, password or pattern encrypted, outside the ledger and the logs. Only the analyst assigned to that item can reveal it; each reveal is DSC-signed and becomes a ledger block; everyone else sees "Held, hidden". Patterns are entered on a 3 × 3 grid with a keyboard alternative | P1 | Test: no other role, log, block or export contains it |
-| FR-ITEM-06 | Record the item's condition at seizure and at arrival: power on/off, network isolation, battery level, visible damage, SIM and memory card present, with photographs | P1 | Test |
+| FR-ITEM-06 | Record the item's condition at seizure and at arrival: power on/off, network isolation (flight mode, shielded bag), battery level, visible damage, SIM and memory card present. Photographs are required both times | P1 | Test |
 | FR-ITEM-07 | Resume an interrupted upload of a very large file, and accept a fingerprint list made offline at the workstation | P4 | Test: cut the connection mid-upload |
 | FR-ITEM-08 | Keep hash values reported by a forensic tool (such as MD5 or SHA-1) as labelled text from that tool's log. They are never used as an integrity check | P3 | Test |
 
@@ -72,15 +72,15 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-WF-02 | Lab Manager acceptance check (seals, documents, condition), recording who handed the items over and who received them, with accept or reject-with-reason | P1 | Test |
 | FR-WF-03 | Lab Manager sets priority: Critical, Urgent or Routine. The priority the IO asked for is kept and shown beside it | P1 | Test |
 | FR-WF-04 | Team Lead assigns an analyst to **each item**; items of one case may go to different analysts; the screen shows each analyst's open work. After receipt, a change of analyst is signed by both, or by the Team Lead with a reason if the first is absent | P1 | Test |
-| FR-WF-05 | Analyst confirms receipt and seal condition. For a device, records the fingerprint taken when the image was made and again when it was verified; for an uploaded file, compares it with the fingerprint from intake. A mismatch blocks the step | P1 | Test |
+| FR-WF-05 | Analyst confirms receipt and seal condition. For a device, records the fingerprint taken when the image was made and again when it was verified; for an uploaded file, compares it with the fingerprint from intake. A mismatch stops the step and is recorded as a signed block | P1 | Test |
 | FR-WF-06 | Analyst uploads the report for each assigned item, naming the tool and version used, and signs it with DSC | P1 | Test |
 | FR-WF-07 | Team Lead technical review and Lab Manager final review: approve or return with reason; every reason is kept | P1 | Test |
-| FR-WF-08 | Release the report to the IO (the court package is added in P2, FR-CRT-01) | P1 | Test |
+| FR-WF-08 | Release the reports of all items to the IO as one case report (the court package is added in P2, FR-CRT-01) | P1 | Test |
 | FR-WF-09 | Every workflow action needs the actor's DSC signature and creates exactly one ledger block in the same database transaction | P1 | Test: failure rolls back both |
 | FR-WF-10 | A case on hold refuses every workflow action until it is released under FR-ALR-04 | P1 | Test |
 | FR-WF-11 | Refuse a review by the person who wrote the report, and refuse the final review to the person who did the technical review | P1 | Test |
 | FR-WF-12 | Start the technical review only when every item of the case has a signed report | P1 | Test |
-| FR-WF-13 | Step 11: the analyst re-seals each item and records the new seal number, condition and photograph | P1 | Test |
+| FR-WF-13 | Step 11: the analyst re-seals each item and records the new seal number and impression, condition and photograph | P1 | Test |
 | FR-WF-14 | Step 12: the IO signs for each returned item. The case closes when every item is returned, or the Lab Manager has signed the reason for keeping it. Uploaded files are not returned | P1 | Test |
 | FR-WF-15 | Allow an interim report for an urgent case. It is marked "Interim", passes the same two reviews, and the examination continues | P2 | Test |
 | FR-WF-16 | Allow the Lab Manager to reopen a released case for an amended report. The old report stays, and the new version states what changed | P3 | Test |
@@ -92,7 +92,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-LED-02 | Compute block code = SHA-256 of the whole block, including the signature, the certificate and the previous code; block 1 uses 32 zero bytes as previous code | P1 | Fixed vectors; changing any field changes the code |
 | FR-LED-03 | Make ledger tables add-only in code **and** in database permissions. No person can sign in as the owner of the tables | P1 | Test: UPDATE/DELETE fails as the app and as the Database Admin |
 | FR-LED-04 | Treat the ledger as the master copy: blocks hold every recorded field (except FR-ITEM-05 secrets), and the case tables can be rebuilt from them | P1 | Test: drop and rebuild gives identical tables |
-| FR-LED-05 | Correct a mistake only by a new signed block that names the earlier block and gives the reason | P1 | Test |
+| FR-LED-05 | Correct a mistake only by a new signed block that names the earlier block and gives the reason. Only descriptive fields; never a user, role, certificate, fingerprint, accepted seal number, decision or assignment | P1 | Test |
 | FR-LED-06 | Let several officers sign at the same time without refusing any of them: each signs a one-time ID, and block numbers are given at saving | P1 | Test: 50 at once |
 | FR-MRK-01 | Maintain a ledger Merkle tree over block codes using RFC 6962 leaf/node hashing | P1 | RFC 6962 test vectors |
 | FR-MRK-02 | Produce inclusion proofs (block in tree) and consistency proofs (old tree in new tree) | P1 | Test vectors + property tests |
@@ -104,7 +104,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-SIG-01 | Keep with every signature the signer's full certificate chain and the newest revocation list held at that moment | P1 | Test |
 | FR-SIG-02 | Check a signature **as at the time it was made**, using the Auditor's signed checkpoint as proof of that time, so that it can be checked after the certificate has expired | P2 | Test with an expired certificate |
 | FR-SIG-03 | Accept new revocation lists on removable media as a recorded two-person step, warn when the newest is more than 7 days old, and alert if a list shows that a certificate was already withdrawn when it signed | P2 | Test |
-| FR-SIG-04 | The signing program on the officer's computer shows what is about to be signed, and asks for the DSC PIN each time | P1 | Test: server sends other content than shown → visible to the officer |
+| FR-SIG-04 | The signing program on the officer's computer shows what is about to be signed, works out the fingerprint of any file itself and refuses to sign if it differs, and asks for the DSC PIN each time | P1 | Test: server sends other content than shown → visible to the officer |
 
 ### 3.6 Auditor and alerts (AUD, ALR)
 | ID | The system shall | Phase | Check |
@@ -114,15 +114,16 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-AUD-03 | On a mismatch, pinpoint the changed block(s) by top-down Merkle comparison, and the changed record(s) | P1 | Test: change one among 10,000 → found |
 | FR-AUD-04 | Run a check on demand, and at once after any FR-ALR-02 alert | P1 | Test |
 | FR-AUD-05 | Check a case against its blocks every time it is opened; before a report or court package is released or downloaded, also recalculate the fingerprints of its files. On failure, refuse and alert | P1 | Test |
-| FR-AUD-06 | Refuse release and export until every block of the case has the Auditor's receipt; alert when a block waits more than 5 minutes | P1 | Test: Auditor unreachable |
+| FR-AUD-06 | Refuse release and export until every block of the case has the Auditor's receipt; alert when a block waits more than 5 minutes. Until the receipt, show "Signed, awaiting Auditor" | P1 | Test: Auditor unreachable |
 | FR-AUD-07 | Recalculate the fingerprints of stored files every night, covering every file at least once in 30 days | P1 | Test: change one stored file → found |
 | FR-AUD-08 | Use the Auditor server as the clock for all servers, alert when a server differs by more than 60 seconds, and record a monthly comparison with Indian Standard Time | P1 | Test |
 | FR-AUD-09 | Give the Auditor sign-in, screens and alerts on the Auditor server itself, working when the main server is down | P1 | Test |
-| FR-AUD-10 | Every 30 seconds, compare the case tables and block codes on the main server with the Auditor's copy; a difference is an alert and starts a full check | P1 | Test: change a row as the application's own account → found within 60 s |
-| FR-ALR-01 | On a mismatch, alert the Lab Manager and Auditor in the app and put the affected case on hold | P1 | Test |
+| FR-AUD-10 | Every 30 seconds, compare the case tables and recalculated block codes on the main server with the Auditor's copy; a difference, or no comparison for 60 seconds, is an alert and starts a full check. Pause only in a maintenance window opened and closed by the Auditor and the Lab Manager | P1 | Test: change a row as the application's own account → found within 60 s |
+| FR-AUD-11 | Before storing a block, the Auditor checks that its signer may take that action on that case in that state, and that it is not back-dated. Before a hold or restore, it checks its own copy. After a restore from backup, it first fetches what it missed | P1 | Test: one person signs both steps → refused; back-dated block → alert |
+| FR-ALR-01 | On a mismatch, alert the Lab Manager and Auditor in the app, and on a screen with sound in a room staffed day and night, and put the affected case on hold | P1 | Test |
 | FR-ALR-02 | Send the database's own command log to the Auditor as it is written. Within 60 seconds, alert on any sign-in or command not made by a service account, or if the log stops. A Database Admin's sign-in and allowed upkeep are shown as notices | P1 | Test: manual UPDATE; stop the log |
 | FR-ALR-03 | Keep the hold on the Auditor server. The main server asks it before every step, and the Auditor refuses a receipt for any block of a case on hold. If the difference belongs to no single case, the whole ledger is held. If the Auditor cannot be reached, cases already on hold stay refused | P1 | Test: flip the main database by hand → still on hold |
-| FR-ALR-04 | Release a hold only after an incident record (what changed, cause, how it was restored from the Auditor's copy) is signed by **both** the Auditor and the Lab Manager | P1 | Test: one signature → refused |
+| FR-ALR-04 | Release a hold only after an incident record (what changed, cause, how it was restored from the Auditor's copy, or that it could not be) is signed by **both** the Auditor and the Lab Manager | P1 | Test: one signature → refused |
 | FR-ALR-05 | Print every incident of a case in its court package | P2 | Test |
 
 ### 3.7 Audit log, admin limits, gateway (LOG, ADM, GW)
@@ -131,9 +132,10 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-LOG-01 | Record every action and attempt (user, role, IP, time, action, result) in an add-only audit log stored on the Auditor server | P1 | Test |
 | FR-ADM-01 | Give Super Admin and Database Admin no right to **read**, create, edit, approve, sign or delete case records; refused attempts are logged | P1 | Test |
 | FR-ADM-02 | Refuse admins access to their own activity log | P1 | Test |
-| FR-ADM-03 | Give the Database Admin's database account maintenance rights only, with no read or write on case tables. Backups run under a service account and are encrypted | P1 | Test: SELECT and UPDATE refused |
-| FR-ADM-04 | Make any change to a user, role or certificate in two signed steps: the Super Admin proposes and the Lab Manager confirms (the Auditor confirms changes to the Lab Manager's account). Both become ledger blocks | P1 | Test: one person alone → refused |
+| FR-ADM-03 | Give the Database Admin's database account rights to view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted | P1 | Test: SELECT and UPDATE refused |
+| FR-ADM-04 | Make any change to a user, role or certificate in two signed steps: the Super Admin proposes and the Lab Manager confirms (the Auditor confirms changes to the Lab Manager's account). The officer and the Auditor are told. Both become ledger blocks | P1 | Test: one person alone → refused |
 | FR-ADM-05 | Give the Auditor server one named administrator from outside the laboratory's IT staff, with no account in the system. Encrypt its disk and backups. Replacing the Auditor needs the Super Admin, the Lab Manager and this administrator | P1 | Inspection |
+| FR-ADM-06 | Name one person for the main server and one for the evidence storage. Seal the main server's master password in two halves. Use a storage mode in which no one can delete a file before its retention period ends | P1 | Inspection |
 | FR-GW-01 | Allow admin server/database access only through the recorded gateway, with recordings copied to the Auditor | P2 | Deployment test |
 
 ### 3.8 Views (DASH)
@@ -153,13 +155,13 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-CRT-03 | Ask for the source's signed Part A when an IO uploads files (such as bank CCTV clips), and show at acceptance when it is missing | P1 | Test |
 | FR-CRT-04 | Describe the record in court documents as a "hash-chained, add-only ledger with an independent auditor", and claim nothing more | P2 | Review |
 | FR-CRT-05 | Number every case's blocks 1, 2, 3… and include the Auditor's signed count, so a missing block is visible | P2 | Test: remove one block → verifier fails |
-| FR-VER-01 | Provide an offline verifier program that checks a court package without network access to the system | P2 | Test on clean machine |
+| FR-VER-01 | Provide an offline verifier program that checks a court package without network access to the system. The Auditor's key and the verifier's own fingerprint come from paper signed at installation, never from the package | P2 | Test on clean machine |
 
 ### 3.10 Laboratory quality, ISO/IEC 17025 (LAB)
 | ID | The system shall | Phase | Check |
 |---|---|---|---|
 | FR-LAB-01 | Keep a register of forensic tools: hardware serial numbers, software versions, calibration or validation dates. A report picks its tools from the register; an expired tool cannot be picked (clause 6.4) | P3 | Test |
-| FR-LAB-02 | Keep each analyst's authorisations by item type, with training and proficiency-test dates; refuse an assignment without a current authorisation (clause 6.2) | P3 | Test |
+| FR-LAB-02 | Keep each analyst's authorisations by item type, with training and proficiency-test dates; refuse an assignment, or a review, without a current authorisation (clause 6.2) | P3 | Test |
 | FR-LAB-03 | Let the analyst keep time-stamped, add-only bench notes and tool logs for each item (clause 7.5) | P3 | Test |
 | FR-LAB-04 | Give the technical review (step 8) and the administrative review (step 9) separate checklists, and keep every comment (clause 7.7) | P3 | Test |
 | FR-LAB-05 | Record non-conforming work: what happened, cause, corrective action, closure by the Lab Manager (clauses 7.10 and 8.7) | P3 | Test |
@@ -183,6 +185,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | NFR-PERF-02 | Hourly check of 100,000 blocks completes in under 5 minutes | P1 | Benchmark |
 | NFR-PERF-03 | File hashing is streamed; memory use does not grow with file size | P1 | Test |
 | NFR-AVL-01 | Nightly encrypted backup and a tested restore procedure | P2 | Restore drill |
+| NFR-AVL-02 | Copy evidence files every night to a second write-once store | P1 | Test: remove one file → restored |
 | NFR-OPS-01 | No outside network connections at run time | P1 | Network test |
 | NFR-USE-01 | UI text in plain official English; status shown as text + icon, with red only for refused/mismatch/on hold | P1 | UI review |
 
