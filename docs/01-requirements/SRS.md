@@ -72,7 +72,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-WF-02 | Lab Manager acceptance check (seals, documents, condition), recording who handed the items over and who received them, with accept or reject-with-reason | P1 | Test |
 | FR-WF-03 | Lab Manager sets priority: Critical, Urgent or Routine. The priority the IO asked for is kept and shown beside it | P1 | Test |
 | FR-WF-04 | Team Lead assigns an analyst to **each item**; items of one case may go to different analysts; the screen shows each analyst's open work. After receipt, a change of analyst is signed by both, or by the Team Lead with a reason if the first is absent | P1 | Test |
-| FR-WF-05 | Analyst confirms receipt and seal condition. For a device, records the fingerprint taken when the image was made and again when it was verified; for an uploaded file, compares it with the fingerprint from intake. A mismatch stops the step and is recorded as a signed block | P1 | Test |
+| FR-WF-05 | Analyst confirms receipt and seal condition. For a device, records the fingerprint taken when the image was made and again when it was verified; for an uploaded file, compares it with the fingerprint from intake. A mismatch stops the step and is recorded as a signed block. Who handed the item over is recorded | P1 | Test |
 | FR-WF-06 | Analyst uploads the report for each assigned item, naming the tool and version used, and signs it with DSC | P1 | Test |
 | FR-WF-07 | Team Lead technical review and Lab Manager final review: approve or return with reason; every reason is kept | P1 | Test |
 | FR-WF-08 | Release the reports of all items to the IO as one case report (the court package is added in P2, FR-CRT-01) | P1 | Test |
@@ -81,7 +81,7 @@ Why each requirement was added after the first review is in [gap-register.md](ga
 | FR-WF-11 | Refuse a review by the person who wrote the report, and refuse the final review to the person who did the technical review | P1 | Test |
 | FR-WF-12 | Start the technical review only when every item of the case has a signed report | P1 | Test |
 | FR-WF-13 | Step 11: the analyst re-seals each item and records the new seal number and impression, condition and photograph | P1 | Test |
-| FR-WF-14 | Step 12: the IO signs for each returned item. The case closes when every item is returned, or the Lab Manager has signed the reason for keeping it. Uploaded files are not returned | P1 | Test |
+| FR-WF-14 | Step 12: the IO signs for each returned item. The case closes when every item is returned, or the Lab Manager has signed the reason for keeping it. Uploaded files are not returned. Who handed the item over is recorded | P1 | Test |
 | FR-WF-17 | After a fingerprint mismatch, let the Lab Manager sign an item as "Not examined" with the reason; it counts as finished for FR-WF-12 | P1 | Test |
 | FR-WF-18 | Let the Lab Manager and a new IO sign a change of IO for a case, and let the Team Lead give re-sealing to another analyst when the first is absent | P1 | Test |
 | FR-WF-15 | Allow an interim report for an urgent case. It is marked "Interim", passes the same two reviews, and the examination continues | P2 | Test |

@@ -294,7 +294,7 @@ The last line matters. Without it the log would hold case content, which adminis
 - **Own check fails:** if the Auditor's chain, signatures or checkpoint do not agree, it alerts and holds the whole ledger. Nothing is restored from its copy until it passes.
 - **After the Auditor is restored from a backup,** the whole ledger is held. It fetches the blocks above its own N and checks its own receipt signatures on them. The Lab Manager and the Auditor then compare the count and root with the signed checkpoint copied each day to removable media kept by the Lab Manager, and sign. Only then is the hold released.
 - **Blocks queued behind a refused block:** after the incident, the main server saves them again from their signed content. Their signatures still hold, because the block number is not signed (§3.1).
-- **Evidence file:** restored from the second write-once store (NFR-AVL-02). If it cannot be, the release says so.
+- **Evidence file:** restored from the second write-once store (NFR-AVL-02). If it cannot be, the release names it and the court package shows it (P2).
 - **Maintenance window:** `maintenance.opened` and `maintenance.closed`, each signed by the Auditor and the Lab Manager. At most 4 hours; at the end it raises an alert. No officer action is saved during it. The comparison pauses, and a full check must match before it closes.
 - **Enforce:** the main server asks the Auditor at prepare and at commit. The Auditor also refuses a receipt (§3.6).
 - **Auditor unreachable:** each answer carries the Auditor's signed list of holds. The main server keeps the last one and goes on refusing those cases.
