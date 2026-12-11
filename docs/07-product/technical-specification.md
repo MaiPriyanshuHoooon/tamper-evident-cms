@@ -53,21 +53,23 @@ How to maintain this file:
 15. A case on hold refuses every step until released by the Auditor and the Lab Manager together. <!-- FR-WF-10 | planned -->
 16. Interim report for an urgent case, marked "Interim", passing the same two reviews while the examination continues. <!-- FR-WF-15 | planned P2 -->
 17. Reopening of a released case by the Lab Manager for an amended report. The old report stays and the new version states what changed. <!-- FR-WF-16 | planned P3 -->
-18. Custody timeline per case showing each step, the officer, the signature status, where the record is saved and its ledger block. <!-- FR-DASH-02 | planned -->
+18. After a fingerprint mismatch, an item signed "Not examined" by the Lab Manager with the reason. <!-- FR-WF-17 | planned -->
+19. Change of IO signed by the Lab Manager and the new IO; re-sealing given to another analyst when the first is absent. <!-- FR-WF-18 | planned -->
+20. Custody timeline per case showing each step, the officer, the signature status, where the record is saved and its ledger block. <!-- FR-DASH-02 | planned -->
 
 ## 4. Blockchain Ledger and Integrity
 1. Blockchain ledger with one block per recorded action, holding the block number, the case's own running number, time, case, action, officer and role, every recorded field, file fingerprints, DSC signature, the signer's certificate and the code of the previous block. <!-- FR-LED-01 | planned -->
 2. Block code calculated as SHA-256 of the whole block, including the signature, the certificate and the previous block's code; a change to any block breaks the link to every later block. <!-- FR-LED-02 | planned -->
 3. Ledger stored add-only; changes and deletions refused by the application and by database permissions. No person can sign in as the owner of the ledger tables. <!-- FR-LED-03 | planned -->
 4. The ledger is the master copy. Case tables are a working copy that can be rebuilt from the blocks, with identical result. <!-- FR-LED-04 | planned -->
-5. A mistake corrected only by a new signed block that names the earlier block and gives the reason, for descriptive fields only. <!-- FR-LED-05 | planned -->
+5. A mistake corrected only by a new signed block that names the earlier block and gives the reason, for free-text fields; identity fields also need the Lab Manager; nothing after release. <!-- FR-LED-05 | planned -->
 6. Several officers can sign at the same time without any being refused; block numbers are given when saved. <!-- FR-LED-06 | planned -->
 7. With every signature, the signer's full certificate chain and the newest revocation list held at that moment. <!-- FR-SIG-01 | planned -->
 8. Merkle tree over all ledger blocks to RFC 6962, with inclusion proofs for single blocks and consistency proofs showing that the ledger has only been added to. <!-- FR-MRK-01, FR-MRK-02 | planned -->
 9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | planned P2 -->
-10. Signatures checked as at the time they were made, using the Auditor's signed checkpoint as proof of that time, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned P2 -->
+10. Signatures checked as at the time the Auditor received them, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned -->
 11. New revocation lists accepted on removable media as a recorded two-person step; a warning when the newest is more than 7 days old. <!-- FR-SIG-03 | planned P2 -->
-12. The signing program on the officer's computer shows what is about to be signed, works out the fingerprint of any file itself, and asks for the DSC PIN each time. <!-- FR-SIG-04 | planned -->
+12. The signing program on the officer's computer shows what is about to be signed, opens files with its own picker and works out their fingerprint itself, checks each Auditor receipt, fingerprints the report received, and asks for the DSC PIN each time. <!-- FR-SIG-04 | planned -->
 13. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
 14. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
 
@@ -86,8 +88,10 @@ How to maintain this file:
 12. The Auditor server is the clock for all servers; an alert when a server differs by more than 60 seconds; a monthly comparison with Indian Standard Time recorded. <!-- FR-AUD-08 | planned -->
 13. Auditor sign-in, screens and alerts run on the Auditor server itself and work when the main server is down. <!-- FR-AUD-09 | planned -->
 14. Case tables and block codes on the main server compared with the Auditor's copy every 30 seconds, so that a change is found whichever account made it. <!-- FR-AUD-10 | planned -->
-15. Before giving a receipt, the Auditor server checks that the signer may take that action. Before a hold or restore, it checks its own copy. <!-- FR-AUD-11 | planned -->
-16. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
+15. Before giving a receipt, the Auditor server checks that the signer may take that action. Before a hold or restore, it checks its own copy, and that the time signed by the officer is within 11 minutes of saving. <!-- FR-AUD-11 | planned -->
+16. At step 10, the fingerprint of the report the IO received compared with the analyst's; an alert if they differ. <!-- FR-AUD-12 | planned -->
+17. If the Auditor's own check fails or it is restored from backup, the whole ledger held until two people sign the block count against a checkpoint kept on removable media; the Auditor's log chained to the main server. <!-- FR-AUD-13 | planned -->
+18. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
 
 ## 6. Administration and Audit Log
 1. Audit log of every action and attempt with user, role, IP address, time and result, stored on the Auditor server and add-only. <!-- FR-LOG-01 | planned -->

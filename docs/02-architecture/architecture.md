@@ -2,7 +2,7 @@
 
 This is the architecture of `../reference/CMS-Pipeline-Architecture.pdf` with the decisions made since:
 - **Merkle trees** ([ADR-002](adr/ADR-002-merkle-trees.md)), 2026-12-09.
-- **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-012](adr/ADR-012-holes-found-by-attack.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
+- **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-013](adr/ADR-013-second-attack-and-check.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
 
 How each part works inside is in [../03-design/SDS.md](../03-design/SDS.md).
 
@@ -91,8 +91,9 @@ No consensus, nodes or tokens: one organisation and one writer ([ADR-001](adr/AD
 | **4. Full check** | Chain, signatures, Merkle root, case tables, and the Auditor's copy | Every hour; stored files every night |
 
 What this does not do:
-- It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change, and the changed record cannot leave the laboratory.
+- It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change. A changed record is refused at release, and the IO's own signed fingerprint of the report received is compared by the Auditor with the analyst's (ADR-013).
 - If that person also makes the main server give the Auditor false answers, the change stays hidden for longer. They cannot change the Auditor's copy or forge a receipt, so the false record fails the check of the court package ([ADR-011](adr/ADR-011-holes-found-in-design.md)).
+- The Auditor server's administrator alone can move the clock of all servers or lift a hold; their log is chained to the main server, so deleting it shows.
 - If the Auditor and an administrator work together, the checks can be defeated ([ADR-001](adr/ADR-001-own-server-ledger.md)).
 
 ## 5. Administrator situations
@@ -100,7 +101,7 @@ What this does not do:
 |---|---|---|
 | 1 | **The Super Admin opens a case** | Refused and recorded. Administrators have no right to see case content |
 | 2 | **The Super Admin opens their own activity log** | Refused and recorded. The log is on the Auditor server |
-| 3 | **The Database Admin reads or changes a row** | Refused by the database, with a live alert. Their account has maintenance rights only |
+| 3 | **The Database Admin reads or changes a row** | Refused by the database, with a live alert. Their account may only view health figures |
 | 4 | **Someone with full control of the server changes a row and a block** | Cannot be refused. Detected within 60 seconds; the case goes on hold; the original is put back from the Auditor's copy; two signatures release the hold |
 
 ## 6. Incident and hold release
@@ -124,7 +125,7 @@ flowchart TD
 - **If the change is in no single case** (a user record, the newest block), the whole ledger is held.
 - **One signature is not enough** to release a hold.
 - **The restore is a procedure done by two people,** not a button in the application.
-- **An honest mistake is not an incident.** The officer corrects it with a new signed block that names the earlier one. There is no hold.
+- **An honest mistake is not an incident.** The officer corrects it with a new signed block that names the earlier one. Only free-text fields; identity fields also need the Lab Manager; nothing after release. There is no hold.
 - **If the Auditor server cannot be reached,** ordinary steps continue, but nothing is released or exported.
 
 See [ADR-009](adr/ADR-009-incident-and-hold-release.md).
@@ -158,7 +159,7 @@ See [ADR-009](adr/ADR-009-incident-and-hold-release.md).
 The default is **Option 1** of `../reference/CMS-Hardware-Requirement.pdf`:
 - **Server 1:** application, database, ledger and access gateway.
 - **Auditor server:** a separate machine. It now holds whole blocks. Blocks are text and contain no evidence files, so they are small. It is also the clock for all servers.
-- **Storage:** a write-once NAS.
+- **Storage:** a write-once NAS, copied every night to a second write-once store. Device images stay on the laboratory's own storage; only their fingerprint is in the ledger.
 - **Backup:** nightly and encrypted, with a weekly off-site copy.
 
 Options 2 and 3 add a live standby and then a backup site, with no change to the software. There is no GPU and no outside network.

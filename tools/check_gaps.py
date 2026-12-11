@@ -31,8 +31,9 @@ for line in read("docs/01-requirements/gap-register.md").splitlines():
     bad += [f"{gid}: {i} is not in the SRS" for i in ids if i not in req]
     if decision == "Left out":
         if phase != "—": bad.append(f"{gid}: left out but has phase {phase}")
+    elif decision == "Fixed" and phase != "P1": bad.append(f"{gid}: Fixed but built in {phase}; use Planned")
     elif phase not in {req.get(i) for i in ids}: bad.append(f"{gid}: phase {phase} but its requirements are {[(i, req.get(i)) for i in ids]}")
-for prefix, n in (("G", 49), ("S", 38)):
+for prefix, n in (("G", 49), ("S", 47)):
     bad += [f"gap {prefix}-{i:02d} missing" for i in range(1, n + 1) if f"{prefix}-{i:02d}" not in gaps]
 
 # 3. Every requirement ID used anywhere exists in the SRS; every FR is in the technical specification

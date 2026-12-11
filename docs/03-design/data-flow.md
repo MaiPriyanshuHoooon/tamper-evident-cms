@@ -11,7 +11,7 @@ flowchart LR
   SYS -->|whole blocks, audit events,<br/>database command log| AUD[Auditor server]
   AUD -->|signed receipts, holds, alerts| SYS
   N[Auditor] -->|own screens| AUD
-  ADM[Super Admin / Database Admin] -->|users, maintenance<br/>no case data| SYS
+  ADM[Super Admin / Database Admin] -->|users, health figures<br/>no case data| SYS
   SYS -->|court package, P2| CRT[Court / defence:<br/>offline verifier]
 ```
 
@@ -59,7 +59,7 @@ sequenceDiagram
   S->>D: add block, write rows, commit
   S-->>B: signed, awaiting Auditor
   S->>A: whole block
-  A->>A: check code, previous code, count, signature, hold
+  A->>A: check code, previous code, count, signature, permission, time, hold
   A-->>S: signed receipt
   S->>D: store the receipt
   S-->>B: saved as block n
