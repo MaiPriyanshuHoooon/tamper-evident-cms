@@ -5,9 +5,14 @@ One file per decision: context, decision, consequences. A decision is changed by
 | ADR | Decision | Status |
 |---|---|---|
 | [001](ADR-001-own-server-ledger.md) | Own-server hash-chained ledger; no external blockchain | Accepted 2026-12-09 |
-| [002](ADR-002-merkle-trees.md) | Merkle trees over the ledger and per case | Accepted 2026-12-09 |
-| [003](ADR-003-separate-auditor.md) | Separate Auditor server with hourly checks | Accepted 2026-12-09 |
+| [002](ADR-002-merkle-trees.md) | Merkle trees over the ledger and per case | Accepted 2026-12-09; amended by 006 |
+| [003](ADR-003-separate-auditor.md) | Separate Auditor server with hourly checks | Accepted 2026-12-09; amended by 006 |
 | [004](ADR-004-tech-stack.md) | Go + PostgreSQL + React/TypeScript | Accepted 2026-12-09 |
-| [005](ADR-005-access-gateway.md) | Recorded access gateway for all admin access | Accepted 2026-12-09 |
+| [005](ADR-005-access-gateway.md) | Recorded access gateway for all admin access | Accepted 2026-12-09; extended by 007 |
+| [006](ADR-006-ledger-is-master-copy.md) | The ledger is the master copy, protected in four layers | Accepted 2026-12-11 |
+| [007](ADR-007-admins-no-case-content.md) | Administrators see no case content; identity changes need two people | Accepted 2026-12-11 |
+| [008](ADR-008-signatures-over-time.md) | Signatures that can be checked years later, with no outside network | Accepted 2026-12-11 |
+| [009](ADR-009-incident-and-hold-release.md) | Incidents, and who may release a hold | Accepted 2026-12-11 |
+| [010](ADR-010-twelve-steps-per-item.md) | Twelve steps, with the examination tracked per item | Accepted 2026-12-11 |
 
 Template: copy any ADR and keep the four headings.

@@ -1,0 +1,83 @@
+# Gap register
+
+Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architecture.pdf`), and what the design does about it.
+- **G** = raised in the external review of 2026-12-09. **S** = found by our own review of 2026-12-11.
+- **Decision:** *Fixed* (design changed) · *Fixed differently* (problem solved another way, with the reason) · *Planned* (designed now, built in a later phase) · *Left out* (with the reason).
+- **Phase:** P1 = MVP, P2 = court and pilot, P3 = laboratory quality, P4 = scale. See [SRS.md](SRS.md).
+- `tools/check_gaps.py` checks this table against the SRS.
+
+## Security and integrity
+| ID | Point raised | Decision | What the design does now | Requirements | Phase |
+|---|---|---|---|---|---|
+| G-01 | A direct database change is only found by the hourly check | Fixed | Administrators' database accounts cannot read or change case tables, and no person can sign in as the owner of the tables. No software can refuse someone who controls the whole server, so that case is detected instead (G-02) | FR-LED-03, FR-ADM-03 | P1 |
+| G-02 | No live alert on database commands | Fixed | The database's own command log streams to the Auditor; any command not from a service account raises an alert within 60 seconds and starts a full check | FR-ALR-02, FR-AUD-04 | P1 |
+| G-03 | No check when a case or court package is opened or exported | Fixed | A case is checked against the ledger every time it is opened; files too before release or download | FR-AUD-05 | P1 |
+| G-04 | Screen 14 shows impossible hash values | Fixed | Screen corrected. After a restore, the value returns to exactly the Auditor's copy | FR-AUD-02, FR-ALR-04 | P1 |
+| G-05 | No procedure to clear an incident and release a hold | Fixed | Restore from the Auditor's copy, incident record, two signatures (Auditor and Lab Manager). Every incident is printed in the court package | FR-ALR-03, FR-ALR-04, FR-ALR-05 | P1 |
+| G-06 | SMS contradicts "no outside network" | Fixed | No SMS. One-time codes come from an authenticator device; alerts appear in the application | FR-AUTH-01, FR-ALR-01 | P1 |
+| G-07 | DSC certificates expire before trials end | Fixed | Certificate and revocation list are kept with each signature from the first day; signatures are checked as at signing time | FR-SIG-01, FR-SIG-02, FR-SIG-03 | P2 |
+| G-08 | "Blockchain" could be over-claimed in court | Fixed | Court documents say "hash-chained, add-only ledger with an independent auditor". The product name stays | FR-CRT-04 | P2 |
+| G-09 | Super Admin can see case contents | Fixed | Administrators see no case content | FR-ADM-01 | P1 |
+| G-10 | Privilege changes need two people | Fixed | Super Admin proposes, Lab Manager confirms; both signed | FR-ADM-04 | P1 |
+| G-11 | Device PIN or pattern kept in plain text | Fixed | Encrypted; only the assigned analyst can reveal it; every reveal signed and recorded; 3 × 3 pattern grid | FR-ITEM-05 | P1 |
+
+## Law
+| ID | Point raised | Decision | What the design does now | Requirements | Phase |
+|---|---|---|---|---|---|
+| G-12 | BSA Schedule device details missing at intake | Fixed | Colour, serial number, UIN, UID, MAC and Cloud ID added to each item | FR-ITEM-04 | P1 |
+| G-13 | Section 63 certificate needs Part A and Part B | Fixed | Both parts pre-filled in the court package. Intake asks for the source's Part A when files are uploaded | FR-CRT-02, FR-CRT-03 | P2 |
+| G-14 | Older cases need a Section 65B certificate | Fixed | The case records whether the matter was pending before 1 July 2024, and the right certificate is produced | FR-CASE-04, FR-CRT-02 | P2 |
+| G-15 | FIR, police station, sections and court not structured | Fixed | Separate fields for each | FR-CASE-04 | P1 |
+| G-16 | No legal deadlines (60/90 days) driving priority | Fixed differently | The IO enters the legal due date and reason, and queues sort by it. It is not calculated, because special laws set different periods and a wrong date would mislead | FR-CASE-05 | P1 |
+
+## Laboratory operations
+| ID | Point raised | Decision | What the design does now | Requirements | Phase |
+|---|---|---|---|---|---|
+| G-17 | Evidence custodian, vault location and barcodes | Left out | Malkhana integration is excluded on instruction. Person-to-person handovers are still signed and recorded | FR-WF-02, FR-WF-14 | — |
+| G-18 | Condition and power state of the device not recorded | Fixed | Recorded at seizure and at arrival, with photographs | FR-ITEM-06 | P1 |
+| G-19 | Workflow stops at report release | Fixed | Step 11: re-seal. Step 12: IO signs for the returned item | FR-WF-13, FR-WF-14 | P1 |
+| G-20 | No retention, disposal or secure erasure | Planned | Retention period for each case; erasure on two signatures, following NIST SP 800-88 | FR-RET-02 | P4 |
+| G-21 | No acting officer when one is on leave | Planned | Named acting officer for fixed dates; every action shows "acting for" | FR-AUTH-06 | P2 |
+| G-22 | A whole case goes to one analyst | Fixed | Each item is assigned separately; review starts when all items are reported | FR-WF-04, FR-WF-12 | P1 |
+| G-23 | Workload counted by open cases only | Planned | Workload by items, data size, difficulty and due date | FR-DASH-05 | P3 |
+| G-24 | Multi-terabyte files cannot be uploaded in a browser | Planned | Resumable upload, and fingerprint lists made at the workstation. Full device images stay on the laboratory's own storage by default, so few such uploads are expected | FR-ITEM-07 | P4 |
+| G-25 | Second hash (SHA-1/MD5) for cross-checking tools | Fixed differently | Kept as labelled text from the tool's log. SHA-256 alone is used for integrity, because MD5 and SHA-1 can be forged | FR-ITEM-08, NFR-INT-01 | P3 |
+| G-26 | No interim report for urgent cases | Planned | Interim report, reviewed the same way | FR-WF-15 | P2 |
+
+## Laboratory quality (ISO/IEC 17025)
+| ID | Point raised | Decision | What the design does now | Requirements | Phase |
+|---|---|---|---|---|---|
+| G-27 | No tool, version or calibration register | Planned | Register of tools; an expired tool cannot be picked for a report. The tool and version are named in every report from P1 | FR-LAB-01, FR-WF-06 | P3 |
+| G-28 | No analyst competency record | Planned | Authorisations by item type; assignment refused without one | FR-LAB-02 | P3 |
+| G-29 | No bench notes | Planned | Time-stamped, add-only notes for each item | FR-LAB-03 | P3 |
+| G-30 | Reviews not separated; self-review possible | Fixed | Self-review refused and every return reason kept from P1; separate checklists for the two reviews in P3 | FR-WF-11, FR-WF-07, FR-LAB-04 | P1 |
+| G-31 | No non-conforming work and corrective action | Planned | Record, cause, corrective action, closure | FR-LAB-05 | P3 |
+| G-32 | No amended reports | Planned | Reopen for a new version; the old report stays | FR-WF-16 | P3 |
+| G-33 | Court summonses not tracked | Planned | Date, court, officer, outcome | FR-LAB-06 | P3 |
+
+## Use and integration
+| ID | Point raised | Decision | What the design does now | Requirements | Phase |
+|---|---|---|---|---|---|
+| G-34 | DSC for every small action causes friction | Fixed differently | One signature covers everything shown on one screen, such as a case with all its items. Signing unseen actions in a batch is refused, because it is easily attacked in court | FR-CASE-03 | P1 |
+| G-35 | No hot and cold storage tiers | Planned | Closed cases move to lower-cost write-once storage | FR-RET-01 | P4 |
+| G-36 | No link to ICJS, CCTNS or e-Sakshya | Left out | No outside network, and approval would be needed. The FIR details are stored in separate fields, so the data is ready if a link is approved later | FR-CASE-04 | — |
+| G-37 | No turnaround or rejection figures | Planned | Turnaround time, time at each step, rejections by unit | FR-DASH-04 | P2 |
+| G-38 | Requested and approved priority not distinguished | Fixed | Both are kept and shown | FR-WF-03 | P1 |
+
+## Found by our own review
+| ID | Gap found | Decision | What the design does now | Requirements | Phase |
+|---|---|---|---|---|---|
+| S-01 | An administrator could register their own DSC against an officer's account and sign as that officer | Fixed | Two-person rule for every user, role and certificate change | FR-ADM-04 | P1 |
+| S-02 | The hourly check did not look at case tables, so a changed row would not have been found | Fixed | The ledger is the master copy; every check compares the case tables with it | FR-LED-04, FR-AUD-02 | P1 |
+| S-03 | The signature was not part of the block code, and was never checked again | Fixed | Block code covers signature and certificate; signatures are re-checked hourly | FR-LED-02, FR-AUD-02 | P1 |
+| S-04 | The Auditor kept only codes, so it could not restore a record | Fixed | The Auditor keeps whole blocks | FR-AUD-01 | P1 |
+| S-05 | "On hold" could be switched off in the database | Fixed | The hold lives on the Auditor server | FR-ALR-03 | P1 |
+| S-06 | Blocks were unprotected while the Auditor was unreachable | Fixed | Nothing is released or exported without the Auditor's receipt | FR-AUD-06 | P1 |
+| S-07 | Saving a block needed a database right that the design removes | Fixed | A PostgreSQL advisory lock is used instead | FR-LED-03, FR-LED-06 | P1 |
+| S-08 | Officers signing at the same time would be refused | Fixed | Officers sign a one-time ID; the block number is given at saving | FR-LED-06 | P1 |
+| S-09 | A court package could leave out a block unnoticed | Fixed | Each case's blocks are numbered and the Auditor signs the count | FR-CRT-05 | P2 |
+| S-10 | Stored files were never checked again | Fixed | Fingerprints recalculated before export and every night | FR-AUD-05, FR-AUD-07 | P1 |
+| S-11 | No trusted clock without an outside network | Fixed | The Auditor server is the clock; differences raise an alert | FR-AUD-08 | P1 |
+| S-12 | The Auditor's screens ran on the server being audited | Fixed | They run on the Auditor server | FR-AUD-09 | P1 |
+| S-13 | A sealed device had no earlier fingerprint to compare | Fixed | The fingerprint at imaging is compared with the fingerprint at verification | FR-WF-05 | P1 |
+| S-14 | ISO/IEC 17025 expects this system itself to be validated before use | Planned | Signed validation record before the pilot | FR-LAB-07 | P2 |

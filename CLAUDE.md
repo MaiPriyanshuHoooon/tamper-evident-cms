@@ -49,7 +49,7 @@ Agent definitions are in `.claude/agents/`. The full workflow is in `docs/06-pro
 - Evidence files go to **write-once** storage. They are never modified or replaced.
 - Every recorded action carries the officer's **DSC signature** and becomes a ledger block.
 - SHA-256 everywhere, with the algorithm name stored next to every hash.
-- Admin roles can never create, edit, approve or sign case records.
+- Admin roles can never read, create, edit, approve or sign case records. No one person can change a user, role or certificate.
 - The Auditor server shares no credentials with the main server.
 - Times are stored in UTC and shown in IST.
 - Never log secrets, OTPs, passwords or DSC PINs.

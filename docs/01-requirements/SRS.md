@@ -1,20 +1,26 @@
 # Software Requirements Specification (SRS)
 
-Layout follows IEEE/ISO/IEC 29148. Every requirement has an **ID**, a **priority** and a **check** (how it is proved). Tests are named after IDs (see `../06-process/tdd.md`).
-- **MVP:** must be in the MVP ([../05-delivery/mvp.md](../05-delivery/mvp.md)).
-- **R1:** first full release.
-- **Later:** after release.
+Layout follows IEEE/ISO/IEC 29148. Every requirement has an **ID**, a **phase** and a **check** (how it is proved). Tests are named after IDs (see `../06-process/tdd.md`).
+
+| Phase | Name | Build phases |
+|---|---|---|
+| **P1** | MVP ([../05-delivery/mvp.md](../05-delivery/mvp.md)) | B0–B4 |
+| **P2** | Court and pilot | B5–B6 |
+| **P3** | Laboratory quality (ISO/IEC 17025) | B7 |
+| **P4** | Scale | B8 |
+
+Why each requirement was added after the first review is in [gap-register.md](gap-register.md).
 
 ## 1. Introduction
 - **Purpose:** state what the Blockchain Integrated Case Management System shall do.
 - **Scope:** see [../00-project/vision-and-scope.md](../00-project/vision-and-scope.md).
 - **Terms:** see [../00-project/glossary.md](../00-project/glossary.md).
 - **References:**
-  - `../reference/CMS-Pipeline-Architecture.pdf`
-  - `../reference/CMS-Hardware-Requirement.pdf`
-  - IT Act 2000 (DSC)
-  - Bharatiya Sakshya Adhiniyam 2023, s.63
-  - RFC 6962 (Merkle trees)
+  - `../reference/CMS-Pipeline-Architecture.pdf` and `../reference/CMS-Hardware-Requirement.pdf`
+  - IT Act 2000 (DSC; s.79A Examiner of Electronic Evidence)
+  - Bharatiya Sakshya Adhiniyam 2023 (BSA), s.63 and its Schedule, and s.170(2); Indian Evidence Act 1872, s.65B
+  - ISO/IEC 17025:2017 (laboratory competence)
+  - RFC 6962 (Merkle trees), RFC 6238 (one-time codes)
 
 ## 2. Overall description
 - **Product perspective:** a self-contained web application on the organisation's own servers, plus a separate Auditor server and an offline verifier program.
@@ -25,98 +31,157 @@ Layout follows IEEE/ISO/IEC 29148. Every requirement has an **ID**, a **priority
   - DSC (Class 3) for officers.
   - Standard library first ([../../CLAUDE.md](../../CLAUDE.md)).
 - **Assumptions:**
-  - Officers have DSC USB tokens.
+  - Officers and administrators have DSC USB tokens.
   - Forensic images are made by the lab's own tools.
   - Storage option A is the default.
+- **Out of scope:** evidence store-room (Malkhana) integration, store-room custodian role, shelf tracking and barcodes; live links to outside police systems.
 
 ## 3. Functional requirements
 
 ### 3.1 Sign-in and roles (AUTH)
-| ID | The system shall | Pri | Check |
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-AUTH-01 | Require user ID + password + one-time password (OTP) + DSC certificate check at sign-in | MVP | Test: each factor missing → refused |
-| FR-AUTH-02 | Assign each user exactly one role from: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin, Database Admin | MVP | Test |
-| FR-AUTH-03 | Deny by default: each endpoint lists the roles allowed | MVP | Test every endpoint with every role |
-| FR-AUTH-04 | Record every sign-in, including failures, in the audit log | MVP | Test |
-| FR-AUTH-05 | End idle sessions after a set time | R1 | Test |
+| FR-AUTH-01 | Require user ID + password + one-time code from an authenticator device + DSC certificate check at sign-in. No SMS and no outside service | P1 | Test: each factor missing → refused |
+| FR-AUTH-02 | Assign each user exactly one role from: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin, Database Admin | P1 | Test |
+| FR-AUTH-03 | Deny by default: each endpoint lists the roles allowed | P1 | Test every endpoint with every role |
+| FR-AUTH-04 | Record every sign-in, including failures, in the audit log | P1 | Test |
+| FR-AUTH-05 | End idle sessions after a set time | P2 | Test |
+| FR-AUTH-06 | Let a Lab Manager or Team Lead hand duties to a named acting officer for fixed dates, confirmed as in FR-ADM-04. It ends by itself, every action shows "acting for", and FR-WF-11 still applies | P2 | Test: before, during and after the dates |
 
 ### 3.2 Case and evidence intake (CASE, ITEM)
-| ID | The system shall | Pri | Check |
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-CASE-01 | Let an IO register a case: reference, date, unit, IO, nature of offence, examination required, priority requested with reason | MVP | Test |
-| FR-CASE-02 | Accept case documents (request letter, seizure list, seal impression, others) and fingerprint each with SHA-256 on upload | MVP | Test with known vectors |
-| FR-ITEM-01 | Let an IO add evidence items of 8 types: mobile phone/tablet, computer/laptop, storage media, CCTV recorder, drone, SIM card, digital files, online account data | MVP | Test |
-| FR-ITEM-02 | Record per item: mark, seal number, seized on/place, seized by, photographs, plus type fields (IMEI, ICCID, make/model, lock PIN/pattern note) | MVP | Test |
-| FR-ITEM-03 | Fingerprint each uploaded file (streamed SHA-256) and store it in write-once storage, named by its fingerprint | MVP | Test incl. 10 GB file without full load |
-| FR-CASE-03 | Require the IO's DSC signature to submit the case; submission creates a ledger block | MVP | Test |
+| FR-CASE-01 | Let an IO register a case: reference, date, unit, IO, nature of offence, examination required, priority requested with reason | P1 | Test |
+| FR-CASE-02 | Accept case documents (request letter, seizure list, seal impression, others) and fingerprint each with SHA-256 on upload | P1 | Test with known vectors |
+| FR-CASE-03 | Require the IO's DSC signature to submit. One signature covers the case and every item shown on the review screen, and creates one ledger block | P1 | Test |
+| FR-CASE-04 | Record the legal details in separate fields: FIR, General Diary or court-order number and date (at least one); police station; sections of law; forwarding court; and whether the matter was already pending before 1 July 2024 | P1 | Test |
+| FR-CASE-05 | Record the legal due date entered by the IO and its reason (for example, accused in custody), show it on every queue, and sort by it within each priority. The system does not calculate this date | P1 | Test |
+| FR-ITEM-01 | Let an IO add evidence items of 8 types: mobile phone/tablet, computer/laptop, storage media, CCTV recorder, drone, SIM card, digital files, online account data | P1 | Test |
+| FR-ITEM-02 | Record per item: mark, seal number, seized on/place, seized by, photographs, plus type fields | P1 | Test |
+| FR-ITEM-03 | Fingerprint each uploaded file (streamed SHA-256) and store it in write-once storage, named by its fingerprint | P1 | Test incl. 10 GB file without full load |
+| FR-ITEM-04 | Record the device details that the BSA s.63 certificate asks for: make, model, colour, serial number, and IMEI / UIN / UID / MAC / Cloud ID as applicable | P1 | Test: every certificate field has a source |
+| FR-ITEM-05 | Keep a device's lock PIN, password or pattern encrypted, outside the ledger and the logs. Only the analyst assigned to that item can reveal it; each reveal is DSC-signed and becomes a ledger block; everyone else sees "Held, hidden". Patterns are entered on a 3 × 3 grid with a keyboard alternative | P1 | Test: no other role, log, block or export contains it |
+| FR-ITEM-06 | Record the item's condition at seizure and at arrival: power on/off, network isolation, battery level, visible damage, SIM and memory card present, with photographs | P1 | Test |
+| FR-ITEM-07 | Resume an interrupted upload of a very large file, and accept a fingerprint list made offline at the workstation | P4 | Test: cut the connection mid-upload |
+| FR-ITEM-08 | Keep hash values reported by a forensic tool (such as MD5 or SHA-1) as labelled text from that tool's log. They are never used as an integrity check | P3 | Test |
 
 ### 3.3 Lab workflow (WF)
-| ID | The system shall | Pri | Check |
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-WF-01 | Enforce the 10-step order in `../02-architecture/architecture.md` §1; out-of-order actions are refused | MVP | State-machine test, all transitions |
-| FR-WF-02 | Lab Manager acceptance check (seals, documents) with accept or reject-with-reason | MVP | Test |
-| FR-WF-03 | Lab Manager sets priority: Critical, Urgent or Routine | MVP | Test |
-| FR-WF-04 | Team Lead assigns an analyst; the screen shows each analyst's open cases | MVP | Test |
-| FR-WF-05 | Analyst confirms receipt and seal condition, and records image fingerprints; a fingerprint mismatch blocks the step | MVP | Test |
-| FR-WF-06 | Analyst uploads the report and signs it with DSC | MVP | Test |
-| FR-WF-07 | Team Lead technical review and Lab Manager final review: approve or return with reason | MVP | Test |
-| FR-WF-08 | Release the report and court package to the IO | MVP | Test |
-| FR-WF-09 | Every workflow action needs the actor's DSC signature and creates exactly one ledger block in the same database transaction | MVP | Test: failure rolls back both |
-| FR-WF-10 | A case on hold refuses every workflow action until the Auditor clears it | MVP | Test |
+| FR-WF-01 | Enforce the 12-step order in `../02-architecture/architecture.md` §1; out-of-order actions are refused | P1 | State-machine test, all transitions |
+| FR-WF-02 | Lab Manager acceptance check (seals, documents, condition), recording who handed the items over and who received them, with accept or reject-with-reason | P1 | Test |
+| FR-WF-03 | Lab Manager sets priority: Critical, Urgent or Routine. The priority the IO asked for is kept and shown beside it | P1 | Test |
+| FR-WF-04 | Team Lead assigns an analyst to **each item**; items of one case may go to different analysts; the screen shows each analyst's open work | P1 | Test |
+| FR-WF-05 | Analyst confirms receipt and seal condition. For a device, records the fingerprint taken when the image was made and again when it was verified; for an uploaded file, compares it with the fingerprint from intake. A mismatch blocks the step | P1 | Test |
+| FR-WF-06 | Analyst uploads the report for each assigned item, naming the tool and version used, and signs it with DSC | P1 | Test |
+| FR-WF-07 | Team Lead technical review and Lab Manager final review: approve or return with reason; every reason is kept | P1 | Test |
+| FR-WF-08 | Release the report and court package to the IO | P1 | Test |
+| FR-WF-09 | Every workflow action needs the actor's DSC signature and creates exactly one ledger block in the same database transaction | P1 | Test: failure rolls back both |
+| FR-WF-10 | A case on hold refuses every workflow action until it is released under FR-ALR-04 | P1 | Test |
+| FR-WF-11 | Refuse a review by the person who wrote the report, and refuse the final review to the person who did the technical review | P1 | Test |
+| FR-WF-12 | Start the technical review only when every item of the case has a signed report | P1 | Test |
+| FR-WF-13 | Step 11: the analyst re-seals each item and records the new seal number, condition and photograph | P1 | Test |
+| FR-WF-14 | Step 12: the IO signs for each returned item. The case closes when every item is returned, or a reason for keeping it is recorded | P1 | Test |
+| FR-WF-15 | Allow an interim report for an urgent case. It is marked "Interim", passes the same two reviews, and the examination continues | P2 | Test |
+| FR-WF-16 | Allow the Lab Manager to reopen a released case for an amended report. The old report stays, and the new version states what changed | P3 | Test |
 
 ### 3.4 Blockchain ledger and Merkle trees (LED, MRK)
-| ID | The system shall | Pri | Check |
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-LED-01 | Store one block per recorded action with: number, time (UTC), case, action, actor, role, canonical content, file fingerprints, DSC signature, previous code, code | MVP | Test |
-| FR-LED-02 | Compute block code = SHA-256(canonical content ‖ previous code); block 1 uses 32 zero bytes as previous code | MVP | Fixed vectors |
-| FR-LED-03 | Make ledger tables add-only in code **and** in database permissions | MVP | Test: UPDATE/DELETE as app user fails |
-| FR-MRK-01 | Maintain a ledger Merkle tree over block codes using RFC 6962 leaf/node hashing | MVP | RFC 6962 test vectors |
-| FR-MRK-02 | Produce inclusion proofs (block in tree) and consistency proofs (old tree in new tree) | MVP | Test vectors + property tests |
-| FR-MRK-03 | Build a case Merkle tree over each case's block codes | R1 | Test |
+| FR-LED-01 | Store one block per recorded action with: block number, the case's own running number, time (UTC), case, action, actor, role, all recorded fields, file fingerprints, DSC signature, signer's certificate, previous code, code | P1 | Test |
+| FR-LED-02 | Compute block code = SHA-256 of the whole block, including the signature, the certificate and the previous code; block 1 uses 32 zero bytes as previous code | P1 | Fixed vectors; changing any field changes the code |
+| FR-LED-03 | Make ledger tables add-only in code **and** in database permissions. No person can sign in as the owner of the tables | P1 | Test: UPDATE/DELETE fails as the app and as the Database Admin |
+| FR-LED-04 | Treat the ledger as the master copy: blocks hold every recorded field (except FR-ITEM-05 secrets), and the case tables can be rebuilt from them | P1 | Test: drop and rebuild gives identical tables |
+| FR-LED-05 | Correct a mistake only by a new signed block that names the earlier block and gives the reason | P1 | Test |
+| FR-LED-06 | Let several officers sign at the same time without refusing any of them: each signs a one-time ID, and block numbers are given at saving | P1 | Test: 50 at once |
+| FR-MRK-01 | Maintain a ledger Merkle tree over block codes using RFC 6962 leaf/node hashing | P1 | RFC 6962 test vectors |
+| FR-MRK-02 | Produce inclusion proofs (block in tree) and consistency proofs (old tree in new tree) | P1 | Test vectors + property tests |
+| FR-MRK-03 | Build a case Merkle tree over each case's block codes | P2 | Test |
 
-### 3.5 Auditor (AUD, ALR)
-| ID | The system shall | Pri | Check |
+### 3.5 Signatures over time (SIG)
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-AUD-01 | Run the Auditor service on a separate server; push each new block code to it as it is created | MVP | Integration test |
-| FR-AUD-02 | Every hour: recalculate the chain and the Merkle root, compare with the Auditor's copy, and sign and store a checkpoint | MVP | Test with tampered DB |
-| FR-AUD-03 | On a mismatch, pinpoint the changed block(s) by top-down Merkle comparison | MVP | Test: change one block among 10,000 → found |
-| FR-ALR-01 | On a mismatch, alert the Lab Manager and Auditor (in app; SMS in R1) and put the affected case on hold | MVP | Test |
-| FR-AUD-04 | Allow the Auditor to run a check on demand | R1 | Test |
+| FR-SIG-01 | Keep with every signature the signer's full certificate chain and the newest revocation list held at that moment | P1 | Test |
+| FR-SIG-02 | Check a signature **as at the time it was made**, using the Auditor's signed checkpoint as proof of that time, so that it can be checked after the certificate has expired | P2 | Test with an expired certificate |
+| FR-SIG-03 | Accept new revocation lists on removable media as a recorded two-person step, and warn when the newest is more than 7 days old | P2 | Test |
 
-### 3.6 Audit log, admin limits, gateway (LOG, ADM, GW)
-| ID | The system shall | Pri | Check |
+### 3.6 Auditor and alerts (AUD, ALR)
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-LOG-01 | Record every action and attempt (user, role, IP, time, action, result) in an add-only audit log stored on the Auditor server | MVP | Test |
-| FR-ADM-01 | Give Super Admin and Database Admin no create, edit, approve, sign or delete rights over case records; refused attempts are logged | MVP | Test |
-| FR-ADM-02 | Refuse admins access to their own activity log | MVP | Test |
-| FR-GW-01 | Allow admin server/database access only through the recorded gateway, with recordings copied to the Auditor | R1 | Deployment test |
+| FR-AUD-01 | Run the Auditor service on a separate server. Send each **whole block** to it as it is created; the Auditor answers with a signed receipt | P1 | Integration test |
+| FR-AUD-02 | Every hour: recalculate the chain and the Merkle root, check every new signature, compare the case tables with the ledger, compare all with the Auditor's copy, and sign and store a checkpoint | P1 | Test with a tampered table, block and signature |
+| FR-AUD-03 | On a mismatch, pinpoint the changed block(s) by top-down Merkle comparison, and the changed record(s) | P1 | Test: change one among 10,000 → found |
+| FR-AUD-04 | Run a check on demand, and at once after any FR-ALR-02 alert | P1 | Test |
+| FR-AUD-05 | Check a case against its blocks every time it is opened; before a report or court package is released or downloaded, also recalculate the fingerprints of its files. On failure, refuse and alert | P1 | Test |
+| FR-AUD-06 | Refuse release and export until every block of the case has the Auditor's receipt; alert when a block waits more than 5 minutes | P1 | Test: Auditor unreachable |
+| FR-AUD-07 | Recalculate the fingerprints of stored files every night, covering every file at least once in 30 days | P1 | Test: change one stored file → found |
+| FR-AUD-08 | Use the Auditor server as the clock for all servers, alert when a server differs by more than 60 seconds, and record a monthly comparison with Indian Standard Time | P1 | Test |
+| FR-AUD-09 | Give the Auditor sign-in, screens and alerts on the Auditor server itself, working when the main server is down | P1 | Test |
+| FR-ALR-01 | On a mismatch, alert the Lab Manager and Auditor in the app and put the affected case on hold | P1 | Test |
+| FR-ALR-02 | Send the database's own command log to the Auditor as it is written. Within 60 seconds, alert on any sign-in or command not made by a service account, or if the log stops | P1 | Test: manual UPDATE; stop the log |
+| FR-ALR-03 | Keep the hold on the Auditor server. The main server asks it before every step, and the Auditor refuses a receipt for any block of a case on hold | P1 | Test: flip the main database by hand → still on hold |
+| FR-ALR-04 | Release a hold only after an incident record (what changed, cause, how it was restored from the Auditor's copy) is signed by **both** the Auditor and the Lab Manager | P1 | Test: one signature → refused |
+| FR-ALR-05 | Print every incident of a case in its court package | P2 | Test |
 
-### 3.7 Views (DASH)
-| ID | The system shall | Pri | Check |
+### 3.7 Audit log, admin limits, gateway (LOG, ADM, GW)
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-DASH-01 | Show each role its dashboard as in `../04-ui/ui-spec.md` | MVP | UI test |
-| FR-DASH-02 | Show a case's custody timeline: each step, officer, signature status, where saved, ledger block | MVP | UI test |
-| FR-DASH-03 | Auditor screens: integrity checks, blockchain ledger, alerts, audit log | MVP | UI test |
+| FR-LOG-01 | Record every action and attempt (user, role, IP, time, action, result) in an add-only audit log stored on the Auditor server | P1 | Test |
+| FR-ADM-01 | Give Super Admin and Database Admin no right to **read**, create, edit, approve, sign or delete case records; refused attempts are logged | P1 | Test |
+| FR-ADM-02 | Refuse admins access to their own activity log | P1 | Test |
+| FR-ADM-03 | Give the Database Admin's database account maintenance rights only, with no read or write on case tables. Backups run under a service account and are encrypted | P1 | Test: SELECT and UPDATE refused |
+| FR-ADM-04 | Make any change to a user, role or certificate in two signed steps: the Super Admin proposes and the Lab Manager confirms (the Auditor confirms changes to the Lab Manager's account). Both become ledger blocks | P1 | Test: one person alone → refused |
+| FR-GW-01 | Allow admin server/database access only through the recorded gateway, with recordings copied to the Auditor | P2 | Deployment test |
 
-### 3.8 Court package and verifier (CRT, VER)
-| ID | The system shall | Pri | Check |
+### 3.8 Views (DASH)
+| ID | The system shall | Phase | Check |
 |---|---|---|---|
-| FR-CRT-01 | Export a court package: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed checkpoint, file fingerprints, pre-filled Section 63 certificate | R1 | Test |
-| FR-VER-01 | Provide an offline verifier program that checks a court package without network access to the system | R1 | Test on clean machine |
+| FR-DASH-01 | Show each role its dashboard as in `../04-ui/ui-spec.md` | P1 | UI test |
+| FR-DASH-02 | Show a case's custody timeline: each step, officer, signature status, where saved, ledger block | P1 | UI test |
+| FR-DASH-03 | Auditor screens: integrity checks, blockchain ledger, alerts, incidents, audit log | P1 | UI test |
+| FR-DASH-04 | Show the Lab Manager turnaround time, time spent at each step, and rejections by unit with reasons | P2 | Test |
+| FR-DASH-05 | Show analyst workload by number of items, data size, difficulty and due date, not by case count alone | P3 | Test |
+
+### 3.9 Court package and verifier (CRT, VER)
+| ID | The system shall | Phase | Check |
+|---|---|---|---|
+| FR-CRT-01 | Export a court package: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed checkpoint, file fingerprints, incidents and certificates | P2 | Test |
+| FR-CRT-02 | Pre-fill the certificate under the law that applies: BSA s.63(4), Part A and Part B with every Schedule field; or Indian Evidence Act s.65B for a matter already pending before 1 July 2024. Pre-fill a Part A for the system's own records, for the Lab Manager to sign | P2 | Test: no field empty; approved wording |
+| FR-CRT-03 | Ask for the source's signed Part A when an IO uploads files (such as bank CCTV clips), and show at acceptance when it is missing | P1 | Test |
+| FR-CRT-04 | Describe the record in court documents as a "hash-chained, add-only ledger with an independent auditor", and claim nothing more | P2 | Review |
+| FR-CRT-05 | Number every case's blocks 1, 2, 3… and include the Auditor's signed count, so a missing block is visible | P2 | Test: remove one block → verifier fails |
+| FR-VER-01 | Provide an offline verifier program that checks a court package without network access to the system | P2 | Test on clean machine |
+
+### 3.10 Laboratory quality, ISO/IEC 17025 (LAB)
+| ID | The system shall | Phase | Check |
+|---|---|---|---|
+| FR-LAB-01 | Keep a register of forensic tools: hardware serial numbers, software versions, calibration or validation dates. A report picks its tools from the register; an expired tool cannot be picked (clause 6.4) | P3 | Test |
+| FR-LAB-02 | Keep each analyst's authorisations by item type, with training and proficiency-test dates; refuse an assignment without a current authorisation (clause 6.2) | P3 | Test |
+| FR-LAB-03 | Let the analyst keep time-stamped, add-only bench notes and tool logs for each item (clause 7.5) | P3 | Test |
+| FR-LAB-04 | Give the technical review (step 8) and the administrative review (step 9) separate checklists, and keep every comment (clause 7.7) | P3 | Test |
+| FR-LAB-05 | Record non-conforming work: what happened, cause, corrective action, closure by the Lab Manager (clauses 7.10 and 8.7) | P3 | Test |
+| FR-LAB-06 | Record court summonses: date, court, officer called, outcome | P3 | Test |
+| FR-LAB-07 | Keep a validation record of this system before it is used for casework: requirements, tests run, results (clause 7.11) | P2 | Record exists and is signed |
+
+### 3.11 Storage over time (RET)
+| ID | The system shall | Phase | Check |
+|---|---|---|---|
+| FR-RET-01 | Move files of closed cases to lower-cost write-once storage, checking fingerprints before and after | P4 | Test |
+| FR-RET-02 | Keep a retention period for each case. Erase its files only after that period or on a court order, with two signatures, following NIST SP 800-88. The ledger record and fingerprints stay | P4 | Test |
 
 ## 4. Non-functional requirements
-| ID | Requirement | Pri | Check |
+| ID | Requirement | Phase | Check |
 |---|---|---|---|
-| NFR-SEC-01 | No secrets in logs, URLs or errors; passwords hashed with a memory-hard function | MVP | Review + test |
-| NFR-SEC-02 | All traffic on the internal network uses TLS | MVP | Deployment test |
-| NFR-INT-01 | SHA-256 for all hashes; the algorithm name is stored with each hash | MVP | Test |
-| NFR-INT-02 | Times stored in UTC, shown in IST | MVP | Test |
-| NFR-PERF-01 | Pages respond in under 2 s for 50 simultaneous users on Option 1 hardware | R1 | Load test |
-| NFR-PERF-02 | Hourly check of 100,000 blocks completes in under 5 minutes | MVP | Benchmark |
-| NFR-PERF-03 | File hashing is streamed; memory use does not grow with file size | MVP | Test |
-| NFR-AVL-01 | Nightly backup and a tested restore procedure | R1 | Restore drill |
-| NFR-OPS-01 | No outside network connections at run time | MVP | Network test |
-| NFR-USE-01 | UI text in plain official English; status shown as text + icon, with red only for refused/mismatch/on hold | MVP | UI review |
+| NFR-SEC-01 | No secrets in logs, URLs or errors; passwords hashed with a memory-hard function | P1 | Review + test |
+| NFR-SEC-02 | All traffic on the internal network uses TLS | P1 | Deployment test |
+| NFR-INT-01 | SHA-256 for all integrity checks; the algorithm name is stored with each hash | P1 | Test |
+| NFR-INT-02 | Times stored in UTC, shown in IST | P1 | Test |
+| NFR-PERF-01 | Pages respond in under 2 s for 50 simultaneous users on Option 1 hardware, including the check on opening a case | P2 | Load test |
+| NFR-PERF-02 | Hourly check of 100,000 blocks completes in under 5 minutes | P1 | Benchmark |
+| NFR-PERF-03 | File hashing is streamed; memory use does not grow with file size | P1 | Test |
+| NFR-AVL-01 | Nightly encrypted backup and a tested restore procedure | P2 | Restore drill |
+| NFR-OPS-01 | No outside network connections at run time | P1 | Network test |
+| NFR-USE-01 | UI text in plain official English; status shown as text + icon, with red only for refused/mismatch/on hold | P1 | UI review |
 
 ## 5. Acceptance (MVP)
-The MVP passes when the scenario in [../05-delivery/mvp.md](../05-delivery/mvp.md) §3 runs end to end and every MVP requirement above has a passing test.
+The MVP passes when the scenario in [../05-delivery/mvp.md](../05-delivery/mvp.md) §3 runs end to end and every P1 requirement above has a passing test.
