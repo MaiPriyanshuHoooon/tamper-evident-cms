@@ -135,18 +135,19 @@ def fig_system():
     for i, u in enumerate(["Investigating Officer", "Lab Manager", "Team Lead", "Analyst"]):
         o += box(14 + i * 112, 8, 106, 34, [u], fs=10); o.append(ln(f"M{67 + i * 112} 42 L{67 + i * 112} 56 L235 56", arrow=False))
     o.append(ln("M235 56 L235 74")); o += box(125, 76, 220, 38, ["Sign-in", "password + one-time code + DSC"], fs=11)
+    o += ['<rect x="8" y="126" width="454" height="166" fill="none" stroke="#000" stroke-width=".7"/>', tx(16, 142, "Main server", 10.5, "start", 700)]
     o.append(ln("M235 114 L235 138")); o += box(115, 140, 240, 42, ["Application server", "all actions pass through here"])
-    for x, lab in [(20, ["Blockchain ledger", "master copy of", "every action"]), (175, ["Database", "working copy of", "case records"]), (330, ["Evidence storage", "files, write-once", "lock PINs not here"][:2])]:
+    for x, lab in [(20, ["Blockchain ledger", "master copy of", "every action"]), (175, ["Database", "working copy of", "case records"]), (330, ["Evidence storage", "files, write-once"])]:
         o.append(ln(f"M235 182 L235 200 L{x + 60} 200 L{x + 60} 222")); o += box(x, 224, 120, 56, lab, fs=11)
     o += box(520, 8, 150, 34, ["Auditor"], fs=10.5); o.append(ln("M595 42 L595 138"))
     o += box(520, 140, 150, 140, ["Auditor server", "separate machine", "", "copy of every block", "live alerts, holds", "hourly check", "clock, audit log"], fs=11.5)
-    o.append(ln("M355 152 L518 152")); o.append(tx(437, 147, "every block", 9.5, it=True))
-    o.append(ln("M520 170 L357 170")); o.append(tx(437, 184, "signed receipt · hold", 9.5, it=True))
-    o.append(ln("M235 280 L235 302 L540 302 L540 282")); o.append(tx(400, 297, "database's own command log", 9.5, it=True))
+    o.append(ln("M355 152 L518 152")); o.append(tx(408, 147, "every block", 9.5, it=True))
+    o.append(ln("M520 170 L357 170")); o.append(tx(408, 184, "signed receipt · hold", 9.5, it=True))
+    o.append(ln("M235 280 L235 302 L540 302 L540 282")); o.append(tx(400, 314, "database's own command log", 9.5, it=True))
     o += box(20, 350, 130, 40, ["Super Admin", "users, servers"], dash=True); o += box(20, 400, 130, 40, ["Database Admin", "upkeep only"], dash=True)
     o += box(200, 372, 150, 46, ["Access gateway", "records every session"])
-    o += [ln("M150 370 L198 386", dash=True), ln("M150 420 L198 404", dash=True), ln("M275 372 L275 332 L80 332 L80 282", dash=True), ln("M350 395 L620 395 L620 282", dash=True)]
-    o += [tx(180, 345, "servers only: no case content", 9.5, "start", it=True), tx(485, 389, "every admin session copied", 9.5, it=True)]
+    o += [ln("M150 370 L198 386", dash=True), ln("M150 420 L198 404", dash=True), ln("M275 372 L275 332 L80 332 L80 294", dash=True), ln("M350 395 L620 395 L620 282", dash=True)]
+    o += [tx(92, 346, "upkeep of the server: no case content", 9.5, "start", it=True), tx(485, 389, "every admin session copied", 9.5, it=True)]
     return svg(690, 446, o, "112mm")
 
 # ---------- figure: technology
@@ -161,7 +162,7 @@ def fig_tech():
 # ---------- figure: phases
 def fig_phases():
     o = []
-    for i, (a, b, c, d) in enumerate([("Phase 1", "MVP", "Every step signed,", "any change caught"), ("Phase 2", "Court and pilot", "Court package,", "first real cases"), ("Phase 3", "Laboratory quality", "ISO/IEC 17025", "records"), ("Phase 4", "Scale", "Very large files,", "long-term storage")]):
+    for i, (a, b, c, d) in enumerate([("Phase 1", "MVP", "Every step signed,", "changes detected"), ("Phase 2", "Court and pilot", "Court package,", "first real cases"), ("Phase 3", "Laboratory quality", "ISO/IEC 17025", "records"), ("Phase 4", "Scale", "Very large files,", "long-term storage")]):
         o += box(8 + i * 173, 8, 150, 78, [a, b, c, d], fs=12.5, sw=2 if i == 0 else 1)
         if i < 3: o.append(ln(f"M{158 + i * 173} 47 L{179 + i * 173} 47"))
     return svg(690, 94, o, "34mm")
@@ -218,16 +219,17 @@ def matrix():
 def architecture():
     b = f"""<section>{h1("1. Purpose")}
 <p>The {NAME} records the full handling of digital evidence, from the registration of a case until the report is released and the items are returned.</p>
-<p>Every action is signed by the officer who takes it and saved in a blockchain ledger. An independent Auditor server receives every entry and checks the whole record. The organisation can therefore show, for internal governance and in court, that each item of evidence was handled correctly and that no record was changed.</p>
+<p>Every action is signed by the officer who takes it and saved in a blockchain ledger. An independent Auditor server receives every entry and checks the whole record. The organisation can therefore show, for internal governance and in court, that each item of evidence was handled correctly and that no record was changed without being detected.</p>
 <div style="height:8pt"></div>{h1("2. Key features")}<div class="feat">{"".join(f'<div class="fb"><b>{a}</b><span>{c}</span></div>' for a, c in FEATURES)}</div>
-<div class="box" style="margin-top:12pt"><b>Version 2.</b> This version answers the review of the first version. The main changes: a change is caught within 60 seconds instead of one hour; administrators see no case content; legal and device details are recorded at intake; each item has its own analyst; items are returned and signed for; and the system is delivered in four phases (Section 11). The top right of each section shows its phase.</div></section>
+<div class="box" style="margin-top:12pt"><b>Version 2.</b> This version answers the review of the first version. The main changes: a change is caught within 60 seconds instead of one hour; administrators see no case content; legal and device details are recorded at intake; each item has its own analyst; items are returned and signed for; and the system is delivered in four phases (Section 11). The top right of each section shows its phase.</div>
+{fig_phases()}</section>
 
 <section class="pb">{h1("3. Case workflow", P1)}{fig(fig_workflow(), "Case workflow in 12 steps. Dashed arrows: returned with a reason.")}
 {ul(["Each step is signed with the officer's Digital Signature Certificate (DSC), saved, and added to the blockchain ledger. One signature covers everything shown on one screen.", "Steps 5 to 7 are recorded for each item. Review starts when every item has a report.", "The two reviews are done by different people, and no one reviews their own report.", "The priority the IO asked for and the priority the Lab Manager approved are both kept."])}</section>
 
 <section class="pb">{h1("4. Case and evidence intake", P1)}
-{shot("intake-a", "Investigating Officer · Case details, with the legal details and due date.")}{shot("intake-b", "Investigating Officer · Evidence items, with device details and condition.")}
-{ul(["The legal due date is entered by the IO, and every queue sorts by it within each priority. It is not calculated, because special laws set different periods.", "Device details match the Section 63 certificate: make, model, colour, serial number, and IMEI, UIN, UID, MAC or Cloud ID.", "The condition of the device is recorded at seizure and at arrival: power, flight mode, battery, damage, SIM and memory card, with photographs.", "The lock PIN or pattern is encrypted. Only the analyst assigned to the item can see it, and each time is signed and recorded.", "When files are uploaded, the source's signed Part A certificate is asked for.", "Each uploaded file receives a SHA-256 fingerprint at once. For a sealed device, the fingerprint taken at imaging is compared with the one taken at verification."])}</section>
+{ul(["The legal due date is entered by the IO, and every queue sorts by it within each priority. It is not calculated, because special laws set different periods.", "Device details match the Section 63 certificate: make, model, colour, serial number, and IMEI, UIN, UID, MAC or Cloud ID.", "The condition of the device is recorded at seizure and at arrival: power, flight mode, battery, damage, SIM and memory card, with photographs.", "The lock PIN or pattern is encrypted. Only the analyst assigned to the item can see it, and each time is signed and recorded.", "When files are uploaded, the source's signed Part A certificate is asked for.", "Each uploaded file receives a SHA-256 fingerprint at once. For a sealed device, the fingerprint taken at imaging is compared with the one taken at verification."])}
+<div style="height:8pt"></div>{shot("intake-a", "Investigating Officer · Case details, with the legal details and due date.")}{shot("intake-b", "Investigating Officer · Evidence items, with device details and condition.")}</section>
 
 <section class="pb">{h1("5. Blockchain ledger and detection of changes", P1)}
 <p>Every action is saved as a block. A block holds all recorded details, the file fingerprints, the officer's DSC signature and certificate, and the code of the previous block. The <b>ledger is the master copy</b>; the database tables are a working copy that is compared with it.</p>
@@ -294,7 +296,7 @@ def gaps():
     g = [r for r in rows if r[0][0] == "G"]; s = [r for r in rows if r[0][0] == "S"]
     n = lambda rs, d: sum(r[2] == d for r in rs)
     words = re.compile(r"FR-[A-Z]+-\d+")
-    clean = lambda t: html.escape(re.sub(r"\s*\((?:G|S)-\d+\)", "", t), quote=False)
+    clean = lambda t: html.escape(re.sub(r"\s*\((?:G|S)-\d+\)", "", t).replace("P1–P4", "phases 1–4"), quote=False)
     body = f"""<section>{h1("Gaps covered: review of the pipeline architecture")}
 <p>The first version of the pipeline architecture was reviewed. This document lists <b>every point raised</b>, what the design does about it, and in which phase it is built. Section numbers refer to <b>CMS-Pipeline-Architecture-v2.pdf</b>.</p>
 {tbl(["", "Points", "Fixed in the design", "Fixed differently", "Planned for a later phase", "Left out"],
