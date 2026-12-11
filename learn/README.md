@@ -8,8 +8,13 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 02 | [Digital signatures and DSC](02-digital-signatures-dsc.md) | Every workflow step |
 | 03 | [Hash-chain ledger](03-hash-chain-ledger.md) | Ledger |
 | 04 | [Merkle trees and proofs](04-merkle-trees.md) | Ledger, Auditor, court package |
-| 05 | [Auditor server and checkpoints](05-auditor-and-checkpoints.md) | Hourly check, alerts |
+| 05 | [Auditor server and checkpoints](05-auditor-and-checkpoints.md) | Live alert, hourly check, hold |
 | 06 | [Write-once storage](06-write-once-storage.md) | Evidence storage |
 | 07 | [Access gateway](07-access-gateway.md) | Admin access |
 | 08 | [Standby and backup](08-standby-and-backup.md) | Deployment |
 | 09 | [Test-driven development with agents](09-tdd-with-agents.md) | How we build |
+| 10 | [The ledger as master copy](10-ledger-as-master-copy.md) | Ledger, checks, restore |
+| 11 | [Signed receipts](11-signed-receipts.md) | Auditor, release, export |
+| 12 | [Signatures that outlive certificates](12-signatures-that-outlive-certificates.md) | Signature checks, court package |
+| 13 | [The two-person rule](13-two-person-rule.md) | User changes, hold release |
+| 14 | [Encrypting a single field](14-encrypting-a-single-field.md) | Device lock PIN |

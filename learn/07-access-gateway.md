@@ -7,4 +7,4 @@
 - The firewall blocks direct logins.
 - Recordings are copied to the Auditor server at the same moment, and admins can't turn recording off.
 
-**In our system:** if the Database Admin runs `UPDATE evidence_items …`, the hourly check catches the change, and the gateway recording shows who ran it and when (Situation 3 in the pipeline PDF).
+**In our system (P2):** the Database Admin's account has no read or write on case tables, so an `UPDATE evidence_items …` is refused and raises a live alert. Someone with full control of the server could still make the change; the live alert and the hourly check detect it, and the gateway recording shows who ran it and when.

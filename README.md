@@ -1,6 +1,6 @@
 # Blockchain Integrated Case Management System
 
-A case management system for digital evidence. It records every step of evidence handling, from case registration to report release. Each step is signed by the officer with a DSC and saved in a blockchain ledger, and an independent Auditor server checks the ledger every hour.
+A case management system for digital evidence. It records every step of evidence handling, from case registration to report release. Each step is signed by the officer with a DSC and saved in a blockchain ledger, and an independent Auditor server raises a live alert on outside changes and checks the ledger every hour.
 
 **Intended use:** a police organisation's own forensic facility, for internal governance of evidence handling and chain of custody. It can also serve as proof in court that digital evidence processed at the facility was handled properly.
 
