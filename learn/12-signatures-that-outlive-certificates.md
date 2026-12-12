@@ -11,4 +11,4 @@
 **In our system:**
 - No outside network is used. Revocation lists arrive on removable media each week as a recorded two-person step, and the system warns if the newest is over 7 days old.
 - The Auditor server is the clock for all servers; its difference from Indian Standard Time is recorded monthly (ADR-008).
-- Keeping the chain and list starts in P1. Checking as at signing time is P2.
+- Keeping the chain and list, and checking as at the time the Auditor received the signature, start in P1. Importing new revocation lists is P2.

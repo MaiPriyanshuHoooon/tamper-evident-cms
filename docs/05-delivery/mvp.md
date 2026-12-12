@@ -2,19 +2,19 @@
 
 ## 1. Goal
 Prove the core promise on real hardware:
-- Every step is signed and on the ledger.
+- Every custody step and decision is signed, and every action is on the ledger.
 - A change made outside the application is **detected within 60 seconds** by the live alert, and **confirmed by the hourly check**.
 - The affected case is held, **restored from the Auditor's copy and released by two people**.
 
 No software can refuse a person who controls the whole server. The MVP shows that such a change is detected, pinpointed and cannot leave the laboratory unnoticed.
 
 ## 2. In the MVP
-- Sign-in with password, authenticator code and DSC check; the 7 roles; two-person changes to users, roles and certificates.
+- Sign-in with password, authenticator code and DSC check; the 6 roles; two-person changes to users, roles and certificates.
 - Case and evidence intake: legal fields, legal due date, Schedule device fields, condition, locked PIN, Part A prompt, fingerprints and write-once storage.
 - The full 12-step workflow: per-item assignment, no self-review, returns, re-seal and return to the IO.
 - Ledger as master copy: whole blocks with signature and certificate, case block numbers, Merkle tree.
 - Auditor server: whole blocks and signed receipts, comparison every 30 seconds, live alert, hourly check, check on open and before export, nightly file check, hold, incident record, release by two signatures, clock, own sign-in.
-- Audit log and admin limits: no case content for administrators, Database Admin with no read or write on case tables.
+- Audit log and admin limits: no case content for administrators, the Super Admin's database account with no read or write on case tables.
 - Screens: every P1 screen in `../04-ui/ui-spec.md` §4.
 
 ## 3. MVP acceptance scenario
@@ -24,7 +24,7 @@ Dates and names follow the example story in the other documents.
 3. **Self-review refused.** P. Rao, who wrote item C's report, is made a Team Lead (a two-person change) and opens that report's technical review. Expected: refused, and the technical review cannot start until every item has a signed report.
 4. **Super Admin sees no case.** V. Kapoor tries to open case 311/2026 and then the activity log of the same account. Expected: both refused and logged.
 5. **Two-person rule.** The Super Admin proposes a new certificate for an analyst and tries to confirm the same change. Expected: refused; the change takes effect only after the Lab Manager confirms, and both steps are blocks.
-6. **Database Admin refused.** R. Batra, with the Database Admin account, runs SELECT and then UPDATE on the items table. Expected: both refused; the UPDATE raises a live alert.
+6. **Database access refused.** R. Batra, a Super Admin, with their database account, runs SELECT and then UPDATE on the items table. Expected: both refused; the UPDATE raises a live alert.
 7. **Full-control change.** A test script with full control of the server changes an item's seal number **and** block #48186, once with the database's master account and once as the application's own account. Expected, both times: a live alert within 60 seconds; the immediate check pinpoints the block and the record; the case is placed on hold.
 8. **Hold cannot be lifted from the main database.** The hold flag is flipped by hand in the main database. Expected: the case stays on hold, and A. Khan's attempt to receive its items is refused.
 9. **Restore.** The Lab Manager and the Auditor open the emergency account and restore the original from the Auditor's copy. Expected: the ledger root equals the Auditor's value exactly; the immediate check matches.
@@ -36,14 +36,9 @@ Dates and names follow the example story in the other documents.
 ## 4. After the MVP
 **P2: court and pilot (B5–B6)**
 - Case Merkle tree, court package with certificates and incidents, and the offline verifier.
-- Signatures checked as at signing time; revocation lists on removable media.
-- Recorded access gateway, session timeout, acting officer, interim report.
+- Revocation lists on removable media.
+- Recorded access gateway, acting officer, amended report.
 - Turnaround and rejection figures, backup and restore drill, load test, validation record, pilot deployment.
 
-**P3: laboratory quality, ISO/IEC 17025 (B7)**
-- Tool register, analyst authorisations, bench notes, separate review checklists.
-- Non-conforming work, court summonses, amended reports, workload by items and difficulty.
-
-**P4: scale (B8)**
-- Resumable upload and offline fingerprint lists.
-- Lower-cost write-once storage for closed cases; retention period and erasure on two signatures.
+**P3: retention (B7)**
+- Retention period for each case; erasure of files after that period or on a court order, on two signatures.

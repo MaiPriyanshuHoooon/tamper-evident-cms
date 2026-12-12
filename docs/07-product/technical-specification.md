@@ -5,7 +5,7 @@
 How to maintain this file:
 - Tender format. Build the PDF with `python3 tools/build_tech_spec.py`; it writes technical-specification.pdf next to this file.
 - One numbered clause = one row in the PDF. "## n. Parameter" = the Parameter cell.
-- The comment at the end of each clause holds the SRS IDs and the status: planned | shipped. A clause for phase P2, P3 or P4 names its phase in the comment, for example `<!-- FR-LAB-01 | planned P3 -->`. Comments never reach the PDF.
+- The comment at the end of each clause holds the SRS IDs and the status: planned | shipped. A clause for phase P2 or P3 names its phase in the comment, for example `<!-- FR-RET-02 | planned P3 -->`. Comments never reach the PDF.
 - Every FR ID in the SRS must appear in some clause. `python3 tools/check_gaps.py` checks this.
 - When a feature ships, set its clause to shipped in the same commit. Until every clause is shipped, the PDF is the target specification.
 -->
@@ -14,9 +14,9 @@ How to maintain this file:
 1. Case management platform for a digital forensic facility, recording the full handling of digital evidence from the registration of a case to the return of the items, with the chain of custody of every item. <!-- vision | planned -->
 2. Web application used from the browser on the organisation's internal network; no software installation on user computers other than the DSC token driver and signing helper. <!-- FR-AUTH-01 | planned -->
 3. Runs entirely on the organisation's own servers with no outside network connection at run time; no cloud service, no public or third-party blockchain and no text-message service. <!-- NFR-OPS-01 | planned -->
-4. Seven roles with separate rights: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor, Super Admin and Database Admin; each user holds exactly one role; access denied by default, with each function listing the roles allowed. <!-- FR-AUTH-02, FR-AUTH-03 | planned -->
+4. Six roles with separate rights: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor and Super Admin; each user holds exactly one role; access denied by default, with each function listing the roles allowed. <!-- FR-AUTH-02, FR-AUTH-03 | planned -->
 5. Sign-in with user ID, password, one-time code from an authenticator device and Digital Signature Certificate (DSC) check; no outside service used; every sign-in, including failed attempts, recorded. <!-- FR-AUTH-01, FR-AUTH-04 | planned -->
-6. Idle sessions ended after a set time. <!-- FR-AUTH-05 | planned P2 -->
+6. A signing sitting ends, and the officer's DSC token is locked, after 15 minutes idle, on sign-out, or when the token is removed. <!-- FR-AUTH-05 | planned -->
 7. A Lab Manager or Team Lead can hand duties to a named acting officer for fixed dates. The change is confirmed in two steps, ends by itself on the last date, and every action of the acting officer shows "acting for". The rules on self-review still apply. <!-- FR-AUTH-06 | planned P2 -->
 
 ## 2. Case and Evidence Intake
@@ -28,50 +28,48 @@ How to maintain this file:
 6. For every item: exhibit mark, seal number, date and place of seizure, seizing officer and photographs, with type-specific details. <!-- FR-ITEM-02 | planned -->
 7. Device details needed for the certificate under Section 63 of the Bharatiya Sakshya Adhiniyam, 2023: make, model, colour, serial number, and IMEI, UIN, UID, MAC or Cloud ID as applicable. <!-- FR-ITEM-04 | planned -->
 8. Condition of the item at seizure and at arrival: power on or off, network isolation, battery level, visible damage, SIM and memory card present, with photographs. <!-- FR-ITEM-06 | planned -->
-9. A device's lock PIN, password or pattern kept encrypted, outside the ledger and the logs. Only the analyst assigned to the item can reveal it; each reveal is signed with DSC and recorded. Everyone else sees "Held, hidden". Patterns are entered on a 3 × 3 grid, with a keyboard alternative. <!-- FR-ITEM-05 | planned -->
+9. A device's lock PIN, password or pattern kept encrypted, outside the ledger and the logs. Only the analyst assigned to the item can reveal it; each reveal is DSC-signed and recorded as a ledger block. Everyone else sees "Held, hidden". Patterns are entered on a 3 × 3 grid, with a keyboard alternative. <!-- FR-ITEM-05 | planned -->
 10. Uploaded files fingerprinted with SHA-256 while being received, without loading the whole file into memory, and kept in write-once storage, named by fingerprint, that refuses any change or replacement. <!-- FR-ITEM-03, NFR-PERF-03 | planned -->
 11. When files such as bank CCTV clips are uploaded, the system asks for the source's signed Part A certificate and shows at acceptance when it is missing. <!-- FR-CRT-03 | planned -->
 12. Case submitted only with the Investigating Officer's DSC signature. One signature covers the case and every item shown on the review screen and creates one ledger block. <!-- FR-CASE-03 | planned -->
-13. Resumable upload of a very large file, and acceptance of a fingerprint list made offline at the workstation. <!-- FR-ITEM-07 | planned P4 -->
-14. Hash values reported by a forensic tool, such as MD5 or SHA-1, kept as labelled text from that tool's log and never used as an integrity check. <!-- FR-ITEM-08 | planned P3 -->
 
 ## 3. Workflow and Chain of Custody
 1. Twelve-step laboratory workflow: registration, evidence items, acceptance check, priority, assignment of each item to an analyst, receipt and verification, examination and report, technical review, final review, release to the Investigating Officer, re-seal of items, signed return of items. <!-- FR-WF-01 | planned -->
 2. Steps taken only in order and only by the role responsible; out-of-order or unauthorised actions refused and recorded. <!-- FR-WF-01, FR-AUTH-03 | planned -->
 3. Acceptance check by the Lab Manager (seals, documents, condition), recording who handed over and who received the items, with acceptance or rejection with a recorded reason. <!-- FR-WF-02 | planned -->
 4. Priority set by the Lab Manager as Critical, Urgent or Routine; the priority the Investigating Officer asked for is kept and shown beside it. <!-- FR-WF-03 | planned -->
-5. Assignment by the Team Lead of an analyst to each item; items of one case may go to different analysts; each analyst's open work is shown. A later change of analyst is signed by both. <!-- FR-WF-04 | planned -->
-6. Receipt by the analyst with seal condition recorded. For a device, the fingerprint taken when the image was made is compared with the one taken at verification; for an uploaded file, with the one from intake. A mismatch stops the step. <!-- FR-WF-05 | planned -->
-7. Report uploaded for each assigned item, naming the tool and version used, and signed by the analyst with DSC. <!-- FR-WF-06 | planned -->
+5. Assignment by the Team Lead of an analyst to each item; items of one case may go to different analysts; each analyst's open items are shown. One click on "Sign" may assign items of several cases, with every item listed; each case gets its own signed block. A later change of analyst is signed by both, or by the Team Lead with a reason if the first is absent. <!-- FR-WF-04 | planned -->
+6. Receipt by the analyst in one signature covering seal condition and, for an uploaded file, the fingerprint check against intake; the person who handed the item over is recorded. For a device, a second signed block records the fingerprint taken when the image was made and the one taken at verification. A mismatch stops the step. <!-- FR-WF-05 | planned -->
+7. Report uploaded for each assigned item, naming the tool and version used, with the tool's own log attached, and signed by the analyst with DSC. <!-- FR-WF-06 | planned -->
 8. Technical review by the Team Lead and final review by the Lab Manager, each able to approve or return with a recorded reason. Every reason is kept. <!-- FR-WF-07 | planned -->
 9. A review by the person who wrote the report is refused, and the final review is refused to the person who did the technical review. <!-- FR-WF-11 | planned -->
 10. Technical review starts only when every item of the case has a signed report. <!-- FR-WF-12 | planned -->
 11. Release of the report and court package to the Investigating Officer. <!-- FR-WF-08 | planned -->
 12. Re-seal of each item by the analyst, recording the new seal number, condition and photograph. <!-- FR-WF-13 | planned -->
 13. Signed return of each item to the Investigating Officer. The case closes when every item is returned, or the Lab Manager has signed the reason for keeping it. <!-- FR-WF-14 | planned -->
-14. Every step signed with the acting officer's DSC and recorded in the same transaction as its ledger entry; if either fails, both are undone. <!-- FR-WF-09 | planned -->
+14. Every recorded action creates one ledger block in the same transaction. Custody and decision actions need the officer's DSC signature: submit, case rejection, acceptance with priority, assignment, receipt, imaging fingerprints, fingerprint mismatch, lock-PIN reveal, report, both reviews, release, re-seal and its reassignment, return, reason for keeping, change of analyst or IO, "Not examined", every correction, case reopening, hold placed, restored and released, incident record, user, role and certificate changes, maintenance window, revocation-list import, erasure. Only the report download at step 10 and comments are session actions: they change no record, and the block is marked "session". <!-- FR-WF-09 | planned -->
 15. A case on hold refuses every step until released by the Auditor and the Lab Manager together. <!-- FR-WF-10 | planned -->
-16. Interim report for an urgent case, marked "Interim", passing the same two reviews while the examination continues. <!-- FR-WF-15 | planned P2 -->
-17. Reopening of a released case by the Lab Manager for an amended report. The old report stays and the new version states what changed. <!-- FR-WF-16 | planned P3 -->
-18. After a fingerprint mismatch, an item signed "Not examined" by the Lab Manager with the reason. <!-- FR-WF-17 | planned -->
-19. Change of IO signed by the Lab Manager and the new IO; re-sealing given to another analyst when the first is absent. <!-- FR-WF-18 | planned -->
-20. Custody timeline per case showing each step, the officer, the signature status, where the record is saved and its ledger block. <!-- FR-DASH-02 | planned -->
+16. Reopening of a released case by the Lab Manager for an amended report. The old report stays and the new version states what changed. <!-- FR-WF-16 | planned P2 -->
+17. After a fingerprint mismatch, an item signed "Not examined" by the Lab Manager with the reason. <!-- FR-WF-17 | planned -->
+18. Change of IO signed by the Lab Manager and the new IO; re-sealing given to another analyst when the first is absent. <!-- FR-WF-18 | planned -->
+19. Custody timeline per case showing each step, the officer, the signature status, where the record is saved and its ledger block. <!-- FR-DASH-02 | planned -->
 
 ## 4. Blockchain Ledger and Integrity
-1. Blockchain ledger with one block per recorded action, holding the block number, the case's own running number, time, case, action, officer and role, every recorded field, file fingerprints, DSC signature, the signer's certificate and the code of the previous block. <!-- FR-LED-01 | planned -->
-2. Block code calculated as SHA-256 of the whole block, including the signature, the certificate and the previous block's code; a change to any block breaks the link to every later block. <!-- FR-LED-02 | planned -->
+1. Blockchain ledger with one block per recorded action, holding the block number, the case's own running number, time, case, action, officer and role, every recorded field, file fingerprints, DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the code of the previous block. <!-- FR-LED-01 | planned -->
+2. Block code calculated as SHA-256 of the whole block, including the signature and certificate when present and the previous block's code; a change to any block breaks the link to every later block. <!-- FR-LED-02 | planned -->
 3. Ledger stored add-only; changes and deletions refused by the application and by database permissions. No person can sign in as the owner of the ledger tables. <!-- FR-LED-03 | planned -->
 4. The ledger is the master copy. Case tables are a working copy that can be rebuilt from the blocks, with identical result. <!-- FR-LED-04 | planned -->
-5. A mistake corrected only by a new signed block that names the earlier block and gives the reason, for free-text fields; identity fields also need the Lab Manager; nothing after release. <!-- FR-LED-05 | planned -->
+5. A mistake corrected only by a new DSC-signed block that names the earlier block and gives the reason. After acceptance, only free-text fields, and identity fields with the Lab Manager's second signature; nothing after release. Never a user, role, certificate, fingerprint, accepted seal number, decision or assignment. <!-- FR-LED-05 | planned -->
 6. Several officers can sign at the same time without any being refused; block numbers are given when saved. <!-- FR-LED-06 | planned -->
 7. With every signature, the signer's full certificate chain and the newest revocation list held at that moment. <!-- FR-SIG-01 | planned -->
 8. Merkle tree over all ledger blocks to RFC 6962, with inclusion proofs for single blocks and consistency proofs showing that the ledger has only been added to. <!-- FR-MRK-01, FR-MRK-02 | planned -->
 9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | planned P2 -->
 10. Signatures checked as at the time the Auditor received them, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned -->
 11. New revocation lists accepted on removable media as a recorded two-person step; a warning when the newest is more than 7 days old. <!-- FR-SIG-03 | planned P2 -->
-12. The signing program on the officer's computer shows what is about to be signed, opens files with its own picker and works out their fingerprint itself, checks each Auditor receipt, fingerprints the report received, and asks for the DSC PIN each time. <!-- FR-SIG-04 | planned -->
-13. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
-14. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
+12. The signing program on the officer's computer shows what is about to be signed, opens files with its own picker and works out their fingerprint itself, refuses to sign if it differs, checks each Auditor receipt and warns when one is missing after 5 minutes, and checks the report received at step 10. It reaches the Auditor server directly, read-only, to check receipts. <!-- FR-SIG-04 | planned -->
+13. The DSC PIN asked for once per sitting, at sign-in, in the signing program only and never in the web page. After that, each DSC signature is one click on "Sign" after the content has been shown. Nothing is signed that the officer was not shown. <!-- FR-SIG-05 | planned -->
+14. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
+15. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
 
 ## 5. Auditor Server, Alerts and Checks
 1. Separate Auditor server with its own administrator and credentials. Each whole block is sent to it as it is created, and it answers with a signed receipt. <!-- FR-AUD-01 | planned -->
@@ -81,26 +79,26 @@ How to maintain this file:
 5. The database's own command log sent to the Auditor as it is written. Within 60 seconds, an alert on any sign-in or command not made by a service account, or if the log stops. <!-- FR-ALR-02 | planned -->
 6. A case checked against its blocks every time it is opened. Before a report or court package is released or downloaded, the fingerprints of its files are also recalculated. On failure the action is refused and an alert is raised. <!-- FR-AUD-05 | planned -->
 7. Fingerprints of stored files recalculated every night, so that every file is covered at least once in 30 days. <!-- FR-AUD-07 | planned -->
-8. On a mismatch, an alert in the application to the Lab Manager and the Auditor, and the affected case placed on hold. <!-- FR-ALR-01 | planned -->
+8. On a mismatch, the affected case placed on hold at once, and an alert in the application and on the Auditor server's screens to the Lab Manager and the Auditor. An alert raised out of hours is shown at their next sign-in. <!-- FR-ALR-01 | planned -->
 9. The hold kept on the Auditor server. The main server asks it before every step, and the Auditor refuses a receipt for any block of a case on hold; changing the main database, or disconnecting the Auditor server, does not lift the hold. A change that belongs to no single case holds the whole ledger. <!-- FR-ALR-03 | planned -->
 10. A hold released only after an incident record (what changed, the cause, how it was restored from the Auditor's copy) is signed by both the Auditor and the Lab Manager. <!-- FR-ALR-04 | planned -->
 11. Release and export refused until every block of the case has the Auditor's receipt; an alert when a block waits more than 5 minutes. <!-- FR-AUD-06 | planned -->
 12. The Auditor server is the clock for all servers; an alert when a server differs by more than 60 seconds; a monthly comparison with Indian Standard Time recorded. <!-- FR-AUD-08 | planned -->
 13. Auditor sign-in, screens and alerts run on the Auditor server itself and work when the main server is down. <!-- FR-AUD-09 | planned -->
 14. Case tables and block codes on the main server compared with the Auditor's copy every 30 seconds, so that a change is found whichever account made it. <!-- FR-AUD-10 | planned -->
-15. Before giving a receipt, the Auditor server checks that the signer may take that action. Before a hold or restore, it checks its own copy, and that the time signed by the officer is within 11 minutes of saving. <!-- FR-AUD-11 | planned -->
-16. At step 10, the fingerprint of the report the IO received compared with the analyst's; an alert if they differ. <!-- FR-AUD-12 | planned -->
+15. Before giving a receipt, the Auditor server checks that the signer may take that action on that case in that state. It refuses a block marked "session" for an action that needs the DSC; It checks that the time signed by the officer is within 11 minutes of saving; for a session action it checks the role, case, state and that its saving time lies between the receipt of the block before it and its own receipt, so blocks queued during an outage are accepted. Before a hold or restore, it checks its own copy. <!-- FR-AUD-11 | planned -->
+16. At step 10, the IO downloads the report only through the signing program. It fetches the release block and the item report blocks it names directly from the Auditor, checks their signatures and receipts with the installed Auditor key, and compares each report received with the fingerprint named in the release block. A difference is shown to the IO and sent to the Auditor as an alert. The download is a session action that records the fingerprints. <!-- FR-AUD-12 | planned -->
 17. If the Auditor's own check fails or it is restored from backup, the whole ledger held until two people sign the block count against a checkpoint kept on removable media; the Auditor's log chained to the main server. <!-- FR-AUD-13 | planned -->
 18. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
 
 ## 6. Administration and Audit Log
 1. Audit log of every action and attempt with user, role, IP address, time and result, stored on the Auditor server and add-only. <!-- FR-LOG-01 | planned -->
-2. Super Admin and Database Admin have no right to read, create, change, approve, sign or delete case records; they see users, server health and backup status only. Attempts are refused and recorded. <!-- FR-ADM-01 | planned -->
+2. The Super Admin has no right to read, create, change, approve, sign or delete case records; they see users, server health and backup status only. Attempts are refused and recorded. <!-- FR-ADM-01 | planned -->
 3. Administrators cannot open their own activity log. <!-- FR-ADM-02 | planned -->
-4. The Database Admin's database account may view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | planned -->
+4. The Super Admin's database account may view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | planned -->
 5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | planned -->
 6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. <!-- FR-ADM-05 | planned -->
-7. One named person for the main server and one for the evidence storage; the master password sealed in two halves. <!-- FR-ADM-06 | planned -->
+7. One named person for the main server, who also carries out database upgrades and restores in a maintenance window and runs the restore drill, and one for the evidence storage; the master password sealed in two halves. <!-- FR-ADM-06 | planned -->
 8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->
 
 ## 7. Presentation, Reporting and Court Package
@@ -108,26 +106,18 @@ How to maintain this file:
 2. Auditor screens: integrity checks, blockchain ledger, alerts, incidents and audit log. <!-- FR-DASH-03 | planned -->
 3. Status shown as plain text with an icon; refused, mismatch and on-hold states marked in red. <!-- NFR-USE-01 | planned -->
 4. Lab Manager view of turnaround time, time spent at each step, and rejections by unit with reasons. <!-- FR-DASH-04 | planned P2 -->
-5. Analyst workload shown by number of items, data size, difficulty and due date, not by number of cases alone. <!-- FR-DASH-05 | planned P3 -->
-6. Court package per case: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed Auditor checkpoint, file fingerprints, incidents and certificates. <!-- FR-CRT-01 | planned P2 -->
-7. Certificate pre-filled under the law that applies: Section 63(4) of the Bharatiya Sakshya Adhiniyam, 2023, with Part A, Part B and every Schedule field; or Section 65B of the Indian Evidence Act, 1872, for a matter pending before 1 July 2024. A Part A for the system's own records is pre-filled for the Lab Manager to sign. <!-- FR-CRT-02 | planned P2 -->
-8. Every incident of a case printed in its court package. <!-- FR-ALR-05 | planned P2 -->
-9. Every case's blocks numbered 1, 2, 3 and so on, with the Auditor's signed count in the court package, so that a missing block is visible. <!-- FR-CRT-05 | planned P2 -->
-10. The record described in court documents as a "hash-chained, add-only ledger with an independent auditor", and nothing more. <!-- FR-CRT-04 | planned P2 -->
-11. Offline verifier program that checks a court package on any computer without access to the system and reports pass, or fail with the exact item. <!-- FR-VER-01 | planned P2 -->
+5. Court package per case: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed Auditor checkpoint, file fingerprints, incidents and certificates. <!-- FR-CRT-01 | planned P2 -->
+6. Certificate pre-filled under the law that applies: Section 63(4) of the Bharatiya Sakshya Adhiniyam, 2023, with Part A, Part B and every Schedule field; or Section 65B of the Indian Evidence Act, 1872, for a matter pending before 1 July 2024. A Part A for the system's own records is pre-filled for the Lab Manager to sign. <!-- FR-CRT-02 | planned P2 -->
+7. Every incident of a case printed in its court package. <!-- FR-ALR-05 | planned P2 -->
+8. Every case's blocks numbered 1, 2, 3 and so on, with the Auditor's signed count in the court package, so that a missing block is visible. <!-- FR-CRT-05 | planned P2 -->
+9. The record described in court documents as a "hash-chained, add-only ledger with an independent auditor", and nothing more. <!-- FR-CRT-04 | planned P2 -->
+10. Offline verifier program that checks a court package on any computer without access to the system and reports pass, or fail with the exact item. <!-- FR-VER-01 | planned P2 -->
 
-## 8. Laboratory Quality (ISO/IEC 17025)
-1. Register of forensic tools with hardware serial numbers, software versions and calibration or validation dates. A report picks its tools from the register, and an expired tool cannot be picked. <!-- FR-LAB-01 | planned P3 -->
-2. Each analyst's authorisations by item type, with training and proficiency-test dates; an assignment without a current authorisation is refused. <!-- FR-LAB-02 | planned P3 -->
-3. Time-stamped, add-only bench notes and tool logs for each item. <!-- FR-LAB-03 | planned P3 -->
-4. Separate checklists for the technical review and the administrative review, with every comment kept. <!-- FR-LAB-04 | planned P3 -->
-5. Record of non-conforming work: what happened, cause, corrective action and closure by the Lab Manager. <!-- FR-LAB-05 | planned P3 -->
-6. Record of court summonses: date, court, officer called and outcome. <!-- FR-LAB-06 | planned P3 -->
-7. Validation record of this system, signed before it is used for casework: requirements, tests run and results. <!-- FR-LAB-07 | planned P2 -->
+## 8. System Validation
+1. Validation record of this system, signed before it is used for casework: requirements, tests run and results. <!-- FR-LAB-07 | planned P2 -->
 
 ## 9. Storage over Time
-1. Files of closed cases moved to lower-cost write-once storage, with fingerprints checked before and after. <!-- FR-RET-01 | planned P4 -->
-2. Retention period for each case. Files erased only after that period or on a court order, with two signatures, following NIST SP 800-88. The ledger record and fingerprints stay. <!-- FR-RET-02 | planned P4 -->
+1. Retention period for each case. Files erased only after that period or on a court order, with two signatures, following NIST SP 800-88. The ledger record and fingerprints stay. <!-- FR-RET-02 | planned P3 -->
 
 ## 10. Security
 1. Passwords stored with a memory-hard hash; no secrets in logs, addresses or error messages. No passwords, one-time codes or DSC PINs written anywhere in clear. <!-- NFR-SEC-01 | planned -->
@@ -150,4 +140,6 @@ How to maintain this file:
 - **Certificates:** The wording of the certificates under Section 63 and Section 65B, and of the description of the ledger in court documents, needs the approval of the organisation's law officer before use.
 - **Storage:** Full forensic images are not stored in the default configuration; only their fingerprints are.
 - **Signing:** Each officer, and each administrator, needs a Class 3 DSC token. The system cannot sign on a person's behalf.
-- **Phases:** Clauses marked planned P2, P3 or P4 in the maintenance comments are delivered after the first version (P1).
+- **Token left in the computer:** an officer who leaves the token plugged in leaves a 15-minute window in which someone else could click "Sign". The idle lock, the computer's screen lock and the rule that officers take the token when they leave the desk reduce this.
+- **Session actions:** a session action rests on the server's record and the Auditor's receipt, not on the officer's own signature. For that reason a session action never changes a record, custody or decision, and the Auditor refuses one that tries to.
+- **Phases:** Clauses marked planned P2 or P3 in the maintenance comments are delivered after the first version (P1).

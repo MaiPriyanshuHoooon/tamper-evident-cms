@@ -15,18 +15,21 @@ flowchart TD
   S3 -->|accepted| S4[4. Lab Manager sets priority<br/>Critical / Urgent / Routine]
   S4 --> S5
   subgraph ITEM [For each item]
-    S5[5. Team Lead assigns<br/>the item to an analyst] --> S6[6. Analyst receives and verifies<br/>seal, image, fingerprint]
+    S5[5. Team Lead assigns<br/>the item to an analyst] --> S6[6. Analyst receives and verifies<br/>seal, fingerprint]
     S6 --> S7[7. Analyst examines,<br/>writes and signs the report]
   end
   S7 -->|every item reported| S8{8. Team Lead<br/>technical review,<br/>never the author}
   S8 -->|returned, with reason| S7
   S8 -->|approved| S9{9. Lab Manager<br/>final review,<br/>a different person}
   S9 -->|returned, with reason| S7
-  S9 -->|approved| S10[10. IO receives report<br/>and court package]
+  S9 -->|approved| S10[10. IO downloads the report<br/>program checks it against the Auditor]
   S10 --> S11[11. Analyst re-seals items<br/>NEW]
   S11 --> S12[12. IO signs for returned items<br/>NEW: the case closes]
 ```
-- Every step is signed with the officer's DSC and **added to the blockchain ledger**.
+- Every custody step and decision is signed with the officer's DSC. The only session actions are the report download at step 10 and comments. **Every action is added to the blockchain ledger** and receipted by the Auditor.
+- Step 6 is one signature for receipt, seal and (for an uploaded file) fingerprint. A device is imaged later, and a second signed block records its fingerprints.
+- Step 10: the IO downloads the report only through the signing program. It reads the release block and the item report blocks directly from the Auditor (read-only) and compares each report with the fingerprint named in the release block; a difference goes straight to the Auditor as an alert.
+- The token PIN is typed once per sitting, at sign-in, into the signing program on the officer's computer and never into the web page. Each signature is then one click on "Sign" after the content is shown. The sitting ends after 15 minutes idle, on sign-out or when the token is removed.
 - **Steps 5 to 7 are done for each item.** Items of one case may go to different analysts.
 - **The reviewer is never the author.** Steps 8 and 9 are done by two different people.
 - The report is released in P1. The court package is added in P2.
@@ -35,7 +38,7 @@ flowchart TD
 ```mermaid
 flowchart TB
   U[IO, Lab Manager,<br/>Team Lead, Analyst] -->|password + one-time code + DSC| APP
-  ADM[Super Admin,<br/>Database Admin] --> GW
+  ADM[Super Admin] --> GW
   N[Auditor] --> SCR
   subgraph MAIN [Server 1]
     GW[Access gateway, P2<br/>records every session]
@@ -71,7 +74,7 @@ flowchart TB
 Administrators see users, server health and backup status. They have **no path to case data** ([ADR-007](adr/ADR-007-admins-no-case-content.md)).
 
 ## 3. How the blockchain is used
-1. **Block for each action.** A block holds **every recorded field**, the officer's DSC signature, the officer's certificate, the file fingerprints and the previous block's code.
+1. **Block for each action.** A block holds **every recorded field**, the officer's DSC signature and certificate (or, for a session action, the number of the sign-in record and the mark "session"), the file fingerprints and the previous block's code.
 2. **Hash chain.** Block code = SHA-256 of the whole block. Changing anything in a block, including the signature, changes its code and breaks the link after it.
 3. **Master copy.** The case tables are built from the blocks. If the two differ, the blocks are right.
 4. **Two numbers.** Each block has a number in the ledger and a number in its case: 1, 2, 3… The Auditor signs the count, so a missing block is noticed.
@@ -91,17 +94,19 @@ No consensus, nodes or tokens: one organisation and one writer ([ADR-001](adr/AD
 | **4. Full check** | Chain, signatures, Merkle root, case tables, and the Auditor's copy | Every hour; stored files every night |
 
 What this does not do:
-- It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change. A changed record is refused at release, and the IO's own signed fingerprint of the report received is compared by the Auditor with the analyst's (ADR-013).
+- It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change. A changed record is refused at release, and the IO's signing program compares the report received with the fingerprint named in the release block, fetched directly from the Auditor (ADR-014).
 - If that person also makes the main server give the Auditor false answers, the change stays hidden for longer. They cannot change the Auditor's copy or forge a receipt, so the false record fails the check of the court package ([ADR-011](adr/ADR-011-holes-found-in-design.md)).
 - The Auditor server's administrator alone can move the clock of all servers or lift a hold; their log is chained to the main server, so deleting it shows.
 - If the Auditor and an administrator work together, the checks can be defeated ([ADR-001](adr/ADR-001-own-server-ledger.md)).
+- A token left plugged in leaves a 15-minute window in which someone else could click "Sign" ([ADR-014](adr/ADR-014-verdicts-and-lighter-signing.md)).
+- A session action rests on the server's record and the Auditor's receipt, not on a signature. For that reason session actions never change a record, custody or decision, and the Auditor refuses one that tries to.
 
 ## 5. Administrator situations
 | | Situation | Result |
 |---|---|---|
 | 1 | **The Super Admin opens a case** | Refused and recorded. Administrators have no right to see case content |
 | 2 | **The Super Admin opens their own activity log** | Refused and recorded. The log is on the Auditor server |
-| 3 | **The Database Admin reads or changes a row** | Refused by the database, with a live alert. Their account may only view health figures |
+| 3 | **The Super Admin reads or changes a row through the database** | Refused by the database, with a live alert. Their database account may only view health figures |
 | 4 | **Someone with full control of the server changes a row and a block** | Cannot be refused. Detected within 60 seconds; the case goes on hold; the original is put back from the Auditor's copy; two signatures release the hold |
 
 ## 6. Incident and hold release
@@ -127,6 +132,7 @@ flowchart TD
 - **The restore is a procedure done by two people,** not a button in the application.
 - **An honest mistake is not an incident.** The officer corrects it with a new signed block that names the earlier one. Only free-text fields; identity fields also need the Lab Manager; nothing after release. There is no hold.
 - **If the Auditor server cannot be reached,** ordinary steps continue, but nothing is released or exported.
+- **Out of hours:** the hold is automatic and nothing on hold can be released until both the Auditor and the Lab Manager sign. An alert raised out of hours is shown at the Lab Manager's and the Auditor's next sign-in.
 
 See [ADR-009](adr/ADR-009-incident-and-hold-release.md).
 
@@ -134,9 +140,8 @@ See [ADR-009](adr/ADR-009-incident-and-hold-release.md).
 | Phase | Build | What it adds |
 |---|---|---|
 | **P1** MVP | B0–B4 | Sign-in and roles, case intake, the 12 steps, the ledger, the Auditor server with its own screens, the four layers, incidents and hold release, administrator limits, audit log |
-| **P2** Court and pilot | B5–B6 | Court package with the legal certificate and the offline verifier, case Merkle tree, signatures checked as at signing time, revocation lists on removable media, access gateway, backup with restore drill, interim reports, acting officers, turnaround figures, system validation record, pilot |
-| **P3** Laboratory quality | B7 | Tool register, analyst authorisations, bench notes, review checklists, non-conforming work, court summonses, amended reports, workload by items |
-| **P4** Scale | B8 | Resumable uploads, lower-cost storage for closed cases, retention and secure erasure |
+| **P2** Court and pilot | B5–B6 | Court package with the legal certificate and the offline verifier, case Merkle tree, revocation lists on removable media, access gateway, backup with restore drill, amended reports, acting officers, turnaround figures, system validation record, pilot |
+| **P3** Retention | B7 | Retention periods and court-ordered erasure |
 
 ## 8. Technology
 | Purpose | Choice | Where it comes from |

@@ -1,6 +1,6 @@
 # Software Design Specification (SDS)
 
-How the system works inside, precise enough to build P1 from. The layout follows the IEEE 1016 viewpoints: composition, data, algorithms, states, interfaces and security. Data movement step by step is in [data-flow.md](data-flow.md). Requirement IDs refer to [../01-requirements/SRS.md](../01-requirements/SRS.md). Everything is P1 unless marked P2, P3 or P4.
+How the system works inside, precise enough to build P1 from. The layout follows the IEEE 1016 viewpoints: composition, data, algorithms, states, interfaces and security. Data movement step by step is in [data-flow.md](data-flow.md). Requirement IDs refer to [../01-requirements/SRS.md](../01-requirements/SRS.md). Everything is P1 unless marked P2 or P3.
 
 ## 1. Composition: programs and packages
 Three programs, built from one Go module:
@@ -50,14 +50,14 @@ ledger_blocks(
   n          bigint PRIMARY KEY,       -- 1, 2, 3… with no gap
   case_ref   text NULL,                -- NULL for user and certificate blocks
   case_seq   int  NULL,                -- 1, 2, 3… inside the case
-  action_id  text UNIQUE,              -- the one-time ID the officer signed
+  action_id  text UNIQUE,              -- the one-time ID (signed, for a DSC action)
   alg, code,                           -- 'SHA-256', SHA-256(envelope)
-  envelope   bytea,                    -- the whole block, exact bytes: content, sig, cert (§3.2)
+  envelope   bytea,                    -- the whole block, exact bytes: content, then sig and cert, or the sign-in record number (§3.2)
   UNIQUE(case_ref, case_seq))
 receipts(n PRIMARY KEY, code, received_at, sig)        -- the Auditor's signed receipt
 revocation_lists(sha256 PRIMARY KEY, alg, issuer, issued_on, body)
 ```
-- The signature and certificate are **inside** `envelope`, so the code covers them. The other columns are copies used for searching, and every check compares them with the envelope.
+- The signature and certificate (or, for a session action, the sign-in record number) are **inside** `envelope`, so the code covers them. The other columns are copies used for searching, and every check compares them with the envelope.
 - `envelope` is `bytea`, not `jsonb`: PostgreSQL reorders the keys of `jsonb`, which would change the bytes and the code.
 - There is **no** `merkle_nodes` table (recalculated, §4) and **no** `on_hold` column (the hold is on the Auditor server, §7).
 
@@ -113,9 +113,8 @@ gateway_sessions(…)                                                  -- P2
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
 
 ### 2.6 Tables added in later phases
-- **P2:** acting officers, court packages exported. Reports gain the kind "interim".
-- **P3:** tools, authorisations, bench notes, review checklists, non-conforming work, court summonses. Reports gain the kind "amended".
-- **P4:** upload parts, retention periods.
+- **P2:** acting officers, court packages exported, the validation record. Reports gain the kind "amended".
+- **P3:** retention periods.
 
 ### 2.7 Database accounts and rights (main database)
 | Account | Used by | Signs in from | Case tables | `ledger_blocks`, `receipts` | `item_secrets`, `user_secrets` |
@@ -123,12 +122,12 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 | `cms_app` | `cms-server` | Server 1 | read, insert, update | read, insert | read, insert, update |
 | `cms_auditor_ro` | `cms-auditor` | Auditor server, with its own TLS certificate | read | read | `item_secrets`: the encrypted value only (no key exists in the database) |
 | `cms_backup` | Backup job | Server 1 | read | read | read (already encrypted) |
-| `cms_dba_<name>` | Database Admin, one account each | Gateway (P2); a named PC in P1 | **none** | **none** | **none** |
+| `cms_admin_<name>` | Super Admin, one database account each, for health figures | Gateway (P2); a named PC in P1 | **none** | **none** | **none** |
 | `cms_owner` | Nobody: `NOLOGIN` | — | owns all tables | owns | owns |
 | `cms_emergency` | Lab Manager and Auditor together | Server 1 | may act as `cms_owner` | may act as `cms_owner` | may act as `cms_owner` |
 | `postgres` | Nobody: no line in `pg_hba.conf` lets it sign in | — | — | — | — |
 
-- **Database Admin:** membership of PostgreSQL's built-in `pg_monitor` only. Not `pg_maintain`: it allows `LOCK TABLE`, which would stall the checks. Advisory-lock functions are revoked from PUBLIC and granted to `cms_app` alone. `SELECT` and `UPDATE` are refused (FR-ADM-03).
+- **Super Admin's database account:** membership of PostgreSQL's built-in `pg_monitor` only, to view health figures. There is no separate Database Admin role (ADR-014 #10); upgrades and restores are done on the server by the named server person in a maintenance window (FR-ADM-06). Not `pg_maintain`: it allows `LOCK TABLE`, which would stall the checks. Advisory-lock functions are revoked from PUBLIC and granted to `cms_app` alone. `SELECT` and `UPDATE` are refused (FR-ADM-03).
 - **Add-only, twice:** nobody is granted `UPDATE`, `DELETE` or `TRUNCATE` on add-only tables, and a trigger raises an error on them (FR-LED-03).
 - **Emergency account:** its password is in two sealed halves, one with the Lab Manager and one with the Auditor. It is changed and sealed again after each use, with psql's `\password`, so that the new one does not appear in the command log. Using it raises a live alert (§6), which is expected and is noted in the incident.
 - **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`.
@@ -138,6 +137,7 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 ## 3. Ledger
 
 ### 3.1 What the officer signs: the content
+The same content is made for every recorded action. A DSC action is signed (§3.2); a session action is not (§3.7).
 Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no values only):
 ```json
 {"action":"item.imaged","actor":"prao","case":"318/2026",
@@ -157,6 +157,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 - **`code` = SHA-256(envelope bytes).** The code is not inside the envelope. Block 1 uses 32 zero bytes as `prev` (FR-LED-02).
 - `sig` is over the `content` bytes exactly as they stand in the envelope. In Go they are read as `json.RawMessage`, never decoded and re-encoded.
 - `certs` is the full certificate chain. `crls` is the fingerprint of each revocation list used; the lists themselves are in `revocation_lists` and at the Auditor (FR-SIG-01).
+- A **session action** has no `signatures`. In its place the block holds `"session":{"no":<sign-in record number>}` and the kind `"session"`. The number is not secret. It is never the session ID or token. A session block is a case block: it has the case's running number `case_seq` and is counted with the others. The code covers it in the same way (§3.7).
 - Normally there is one signature. A hold release has two, and the installation blocks have three. A hold block is signed with the Auditor server's own key.
 
 `limit:` the full chain is repeated in every block; store issuer certificates once by fingerprint if the ledger's size becomes a problem.
@@ -166,7 +167,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 1. Check the session, role, state and hold (§7).
 2. Make the content and its one-time ID. Keep the bytes in `pending_actions` for 10 minutes. Return them to the browser.
 
-**Commit** (`POST …/commit` with the ID, signature and certificate)
+**Commit** (`POST …/commit` with the ID, signature and certificate; a session action sends the ID only, and the server uses the sign-in)
 1. *Before any lock:* load the stored content by ID. It must belong to this user and not have expired. Check the signature over those bytes, the certificate chain and the revocation lists. Ask the Auditor about the hold.
 2. `BEGIN` at `READ COMMITTED`.
 3. `SELECT pg_advisory_xact_lock(1)`, **as a statement of its own**. Only then read the head. At a stricter isolation level, or in one statement, the head read would be from before the wait.
@@ -192,14 +193,14 @@ One pure function: no database, clock or random values. It takes one case's bloc
 An action name is never reused with a new meaning, so old blocks always project the same way.
 
 ### 3.5 Correcting a mistake
-A block with the action `record.corrected` names the earlier block, the fields and the reason. `project` applies it only to the fields below (FR-LED-05), and fails on any other. The earlier block is unchanged.
+A block with the action `record.corrected` names the earlier block, the fields and the reason. Every correction is a DSC action, free text included. `project` applies it only to the fields below (FR-LED-05), and fails on any other. The earlier block is unchanged.
 
 | When | What may be corrected | Who signs |
 |---|---|---|
-| Before acceptance | Anything, by resubmitting (`case.resubmitted`) | IO |
-| After acceptance, until release | Free text: description, remarks, place, condition notes | The officer who signed the earlier block |
-| After acceptance, until release | Identity: make, model, serial number, IMEI, UIN, UID, MAC, Cloud ID, "pending before 1 July 2024" | That officer **and** the Lab Manager |
-| After release | Nothing. Only an amended report (P3, FR-WF-16) | — |
+| Before acceptance | Anything, by resubmitting (`case.resubmitted`) | IO (DSC) |
+| After acceptance, until release | Free text: description, remarks, place, condition notes | The officer who signed the earlier block (DSC) |
+| After acceptance, until release | Identity: make, model, serial number, IMEI, UIN, UID, MAC, Cloud ID, "pending before 1 July 2024" | That officer **and** the Lab Manager (DSC) |
+| After release | Nothing. Only an amended report (P2, FR-WF-16) | — |
 
 Never correctable: users, roles, certificates, fingerprints, seal numbers after acceptance, decisions and assignments.
 
@@ -208,9 +209,9 @@ On each block the Auditor checks:
 1. `n` is its last + 1, and `prev` is its own code for the block before.
 2. The code is SHA-256 of the envelope.
 3. `case_seq` is its own count for the case + 1.
-4. The signatures are valid, and each signer held that role and certificate according to the user blocks.
-5. **Permission (FR-AUD-11):** content `actor` equals the signer, content `case` equals `case_ref`, and the action passes every rule of §10.3, the two-person rule and "never the author". Where an action needs several signers, each must hold the required role and the set of signers must be exactly the one the action needs. `project` enforces all of these, so the same code serves here and in every check.
-6. `saved_at` and the main server's clock, sent with the request, is within 60 seconds of its own, and the officer-signed `time` is within 11 minutes of `saved_at`. A hold release, which may wait for its second signature, is the exception.
+4. The signatures are valid, and each signer held that role and certificate according to the user blocks. A block marked "session" is **refused** for any action whose kind in §10.3 is DSC. For a session action there is no signature; the Auditor checks the sign-in record number is present.
+5. **Permission (FR-AUD-11):** for a session action too, role, case and state are checked. Content `actor` equals the signer, content `case` equals `case_ref`, and the action passes every rule of §10.3, the two-person rule and "never the author". Where an action needs several signers, each must hold the required role and the set of signers must be exactly the one the action needs. `project` enforces all of these, so the same code serves here and in every check.
+6. (Session action: `saved_at` is not earlier than the receipt time of the block before it, and not later than its own receipt time, so a block queued during an outage is accepted.) `saved_at` and the main server's clock, sent with the request, is within 60 seconds of its own, and the officer-signed `time` is within 11 minutes of `saved_at`. A hold release, which may wait for its second signature, is the exception.
 7. The case, and the ledger as a whole, are not on hold. The exceptions are the three hold actions, and replacing the Auditor's or the Lab Manager's certificate (`user.proposed`, `user.confirmed`).
 
 | Result | What the Auditor does |
@@ -221,6 +222,13 @@ On each block the Auditor checks:
 | 7 fails | Stores it, gives no receipt until the hold is released, and alerts |
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
+
+### 3.7 Signing sitting and session actions
+- **DSC actions** are the custody and decision actions listed in FR-WF-09 and marked "DSC" in the "Kind" column of §10.3. That column is the authoritative list. **Session actions** are only the report download at step 10 and comments that change no record. They never change a record, custody or decision (ADR-014).
+- **Signing sitting (FR-SIG-05):** the officer types the token PIN once, at sign-in, into the signing program on the officer's own computer, never into the web page. After the signing program has shown the content, one click on "Sign" gives one signature. The sitting ends after 15 minutes idle, on sign-out, or when the token is removed. The next signature then asks for the PIN again. Signing unseen actions in a batch is refused. One click may sign the assignments of several cases shown on one screen, but the signing program makes one signed block for each case.
+- **Session action:** it is made, saved and sent to the Auditor in the same way as any other (§3.3, without the signature checks). The Auditor receipts it. The block holds the sign-in record number in place of a signature.
+- `limit:` a token left plugged in leaves a 15-minute window in which someone else could click "Sign". The idle lock, the computer's screen lock and the rule that officers take their token reduce this.
+- `limit:` a session action rests on the main server's record and the Auditor's receipt, not on the officer's signature. A person with full control of the main server could add a false comment or download record. That is why session actions never change a record, custody or decision, and the Auditor refuses one that tries to (§3.6).
 
 ## 4. Merkle trees (RFC 6962)
 - Leaf hash = SHA-256(0x00 ‖ block code). Node hash = SHA-256(0x01 ‖ left ‖ right).
@@ -245,7 +253,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 1. Run §5.1. The Auditor **must** be reachable, the case not on hold, every block receipted, and the count equal to k.
 2. Recalculate the SHA-256 of each file being released or downloaded. Each must equal the fingerprint in its block. A file named as not restorable in a signed release is skipped and marked so.
 3. On a release, save the release block. The IO can download only after that block also has its receipt.
-4. **The IO's own check (step 10):** the signing program works out the SHA-256 of the report the IO received and signs `report.received` with it. The Auditor compares it with the fingerprint signed by the analyst and alerts if they differ. This catches a report changed by someone who controls the main server.
+4. **The IO's own check (step 10, FR-AUD-12):** the IO downloads the report only through the signing program, never by a plain browser download. The program connects **directly to the Auditor server** over TLS (a read-only endpoint for signing programs, and an alert endpoint). It fetches the `report.released` block and the item `report.signed` blocks it names, checks the analysts' DSC signatures and the Auditor's receipts with the Auditor key installed with it, fingerprints each downloaded item report and compares it with the fingerprint **named in the release block**, so an older superseded version cannot pass. A difference is shown to the IO and sent straight to the Auditor as an alert. The download is a session action that records the fingerprints computed; there is no signed `report.received`. This catches a report changed by someone who controls the main server.
 5. On failure, refuse and alert.
 
 `limit:` a file is read in full once to check it and again to send it.
@@ -283,7 +291,7 @@ The last line matters. Without it the log would hold case content, which adminis
 | `cms_app`, `cms_backup` | Server 1 itself |
 | `cms_auditor_ro` | The Auditor server |
 
-- **Notice, not alert:** a Database Admin's sign-in from the expected address, and upkeep commands that succeed. Their account has no right to case data, so these cannot touch a case. The Auditor sees them in the list.
+- **Notice, not alert:** a Super Admin's database sign-in from the expected address, and upkeep commands that succeed. Their account has no right to case data, so these cannot touch a case. The Auditor sees them in the list.
 - **One alert per database session.** Later lines of the same session are added to it.
 - **Proof that the log is running:** each 30-second comparison (§5.3) carries a random value in its command text. The value must come back through the log before the next comparison. If it does not: alert, and full check (FR-ALR-02).
 
@@ -321,7 +329,7 @@ The last line matters. Without it the log would hold case content, which adminis
   1. The analyst **assigned to that item** asks. The server prepares the content `secret.revealed`, which names the item and not the value.
   2. The analyst signs. The block is saved as in §3.3.
   3. Only then does the server decrypt and show the value, once, with `Cache-Control: no-store`.
-- Each reveal needs a new signature. Everyone else, including the IO, sees "Held, hidden".
+- Each reveal is a DSC action (one click on "Sign") and makes a new block. Everyone else, including the IO, sees "Held, hidden".
 
 ## 10. Workflow state machine
 
@@ -331,10 +339,12 @@ stateDiagram-v2
   [*] --> Registered
   Registered --> Assigned: Team Lead assigns (5)
   Assigned --> Assigned: Team Lead changes the analyst
-  Assigned --> Received: analyst confirms seal (6)
-  Received --> Verified: fingerprints equal (6)
+  Assigned --> Received: device: analyst signs receipt and seal (6)
+  Assigned --> Verified: uploaded file: one signature for receipt, seal and fingerprint (6)
+  Received --> Verified: device: item.imaged, fingerprints equal (6)
   Received --> Assigned: analyst changed, both sign
-  Received --> NotExamined: fingerprint mismatch, Lab Manager's reason
+  Assigned --> NotExamined: file fingerprint mismatch, Lab Manager's reason
+  Received --> NotExamined: device fingerprint mismatch, Lab Manager's reason
   Verified --> Assigned: analyst changed, both sign
   Verified --> Reported: report signed (7)
   Reported --> Verified: returned by a reviewer (8 or 9)
@@ -369,42 +379,47 @@ stateDiagram-v2
 Accepted, Assigned, InExamination, TechReview, Resealed and Closed follow from the states of the items. `project` works them out.
 
 ### 10.3 Actions
-Each action makes exactly one block. One signature covers everything on the screen, so one action may name several items.
+Each action makes exactly one block. One signature covers everything on the screen, so one action may name several items. The "Kind" column shows how the block is made: **DSC** (signed, FR-WF-09) or **session** (§3.7). This column is the authoritative list.
 
-| Step | Action | Who | Extra rule |
-|---|---|---|---|
-| 1–2 | `case.registered`, `case.resubmitted` | IO | The case and all its items |
-| 3 | `case.rejected` | Lab Manager | Reason |
-| 3–4 | `case.accepted` | Lab Manager | Priority; condition on arrival; who handed over and who received |
-| 5 | `items.assigned` | Team Lead | The analyst for each item |
-| 5 | `item.reassigned` | Team Lead, and both analysts | After receipt. If the first analyst is absent, the Team Lead signs the reason |
-| 6 | `items.received` | The item's analyst | Seal condition; who handed it over |
-| 6 | `item.imaged` (device), `item.verified` (uploaded file) | The item's analyst | Device: fingerprint at imaging = at verification. File: = at intake. If not, the step is refused and `item.mismatch` is signed instead |
-| 6 | `item.not_examined` | Lab Manager | After `item.mismatch`. The reason; counts as finished for FR-WF-12 |
-| 7 | `report.signed` | The item's analyst | Tool and version |
-| 8 | `review.approved`, `review.returned` | Team Lead | Not an author. Return: items and reason |
-| 9 | `report.released`, `final.returned` | Lab Manager | Not an author, and not the step 8 reviewer. §5.2 |
-| 10 | `report.received` | IO | The fingerprint of the report received (§5.2). No change of state |
-| 11 | `item.reseal_assigned` | Team Lead | If the analyst is absent, another analyst re-seals. The reason |
-| 11 | `items.resealed` | The item's analyst, or the one named for re-sealing | New seal, condition, photograph. Uploaded files become Kept on release, with no action |
-| 11 | `item.kept` | Lab Manager | The reason for keeping |
-| 12 | `items.returned` | IO | Only items that are re-sealed; who handed them over |
-| any | `case.io_changed` | Lab Manager and the new IO | The reason. The old IO loses access |
-| any | `secret.revealed` | The item's analyst | §9 |
-| any | `record.corrected` | The officer who signed the earlier block; for identity fields also the Lab Manager | §3.5. Not after release |
-| — | `hold.placed`, `incident.restored`, `hold.released` | Auditor server; Auditor; Auditor and Lab Manager | §7 |
-| — | `user.proposed`, `user.confirmed` | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms |
-| — | `maintenance.opened`, `maintenance.closed` | Auditor and Lab Manager | §7 |
+| Step | Action | Kind | Who | Extra rule |
+|---|---|---|---|---|
+| 1–2 | `case.registered`, `case.resubmitted` | DSC | IO | The case and all its items |
+| 3 | `case.rejected` | DSC | Lab Manager | Reason |
+| 3–4 | `case.accepted` | DSC | Lab Manager | Priority; condition on arrival; who handed over and who received |
+| 5 | `items.assigned` | DSC | Team Lead | The analyst for each item. Items of several cases may be on one screen with one click on "Sign"; the signing program makes one signed block for each case |
+| 5 | `item.reassigned` | DSC | Team Lead, and both analysts | After receipt. If the first analyst is absent, the Team Lead signs the reason |
+| 6 | `items.received` | DSC | The item's analyst | Receipt, seal condition and who handed it over. For an uploaded file, also the fingerprint check against intake, in the same signature. If it differs, the step is refused and `item.mismatch` is signed instead |
+| 6 | `item.imaged` (device) | DSC | The item's analyst | A second block, signed when imaging ends: the fingerprint at imaging = at verification. If not, `item.mismatch` is signed instead |
+| 6 | `item.mismatch` | DSC | The item's analyst | The fingerprints that differ. Followed by `item.not_examined` |
+| 6 | `item.not_examined` | DSC | Lab Manager | After `item.mismatch`. The reason; counts as finished for FR-WF-12 |
+| 7 | `report.signed` | DSC | The item's analyst | Tool and version |
+| 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author. Return: items and reason |
+| 9 | `report.released`, `final.returned` | DSC | Lab Manager | Not an author, and not the step 8 reviewer. §5.2 |
+| 10 | `report.downloaded` | session | IO | The download, only through the signing program. It records the fingerprints computed, after the signing program has compared them with the release block (§5.2, FR-AUD-12). No change of state |
+| 11 | `item.reseal_assigned` | DSC | Team Lead | If the analyst is absent, another analyst re-seals. The reason |
+| 11 | `items.resealed` | DSC | The item's analyst, or the one named for re-sealing | New seal, condition, photograph. Uploaded files become Kept on release, with no action |
+| 11 | `item.kept` | DSC | Lab Manager | The reason for keeping |
+| 12 | `items.returned` | DSC | IO | Only items that are re-sealed; who handed them over |
+| any | `case.io_changed` | DSC | Lab Manager and the new IO | The reason. The old IO loses access |
+| any | `secret.revealed` | DSC | The item's analyst | §9 |
+| any | `comment.added` | session | Any officer on the case | Free text; changes no record |
+| any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields also the Lab Manager | §3.5. Not after release |
+| any | `case.reopened` (P2) | DSC | Lab Manager | Amended report (FR-WF-16) |
+| — | `erasure.ordered` (P3) | DSC | Per FR-RET-02 | Court-ordered erasure |
+| — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
+| — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms |
+| — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7 |
+| — | `revocation.imported` (P2) | DSC | Two people (FR-SIG-03) | §8 |
 
 - An IO acts only on their own cases, and an analyst only on their own items (FR-AUTH-03).
 - A case **on hold** refuses every action except the three hold actions (FR-WF-10).
-- **P2, interim report:** `report.interim` passes the same two reviews; the item stays Verified and the examination continues (FR-WF-15).
-- **P3, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).
+- The Auditor checks role, case, state and time for every action (FR-AUD-11). For a session action there is no signature to check; a block marked "session" for a DSC action is refused (§3.6).
+- **P2, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).
 
 ## 11. Interfaces
 - **Web API:** JSON over HTTPS under `/api/`. Session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes. Each endpoint lists the roles allowed; anything not listed is refused (FR-AUTH-03).
 - **Signing:** `prepare`, then `commit` (§3.3).
-- **DSC in the browser:** a local signing helper on the officer's PC talks to the USB token over PKCS#11. It **shows the content it was given to sign** and asks for the token PIN each time. It opens any file being uploaded **with its own file picker**, works out its SHA-256 itself and refuses if it differs; it refuses content that names a file fingerprint when no file was picked. It keeps a list of what was signed and checks each Auditor receipt with the Auditor's key, installed with it; an entry with no receipt after 5 minutes is shown to the officer as a warning. At step 10 it fingerprints the report received (FR-SIG-04). Which helper is decided by an ADR in B1.
+- **DSC in the browser:** a local signing helper on the officer's PC talks to the USB token over PKCS#11. It **shows the content it was given to sign**. The token PIN is typed once per sitting, at sign-in; after that each signature is one click on "Sign" (§3.7, FR-SIG-05). It opens any file being uploaded **with its own file picker**, works out its SHA-256 itself and refuses if it differs; it refuses content that names a file fingerprint when no file was picked. It keeps a list of what was signed and checks each Auditor receipt with the Auditor's key, installed with it; an entry with no receipt after 5 minutes is shown to the officer as a warning. At step 10 it fingerprints the report received and compares it with the fingerprint named in the release block, fetched directly from the Auditor (§5.2, FR-SIG-04, FR-AUD-12). Which helper is decided by an ADR in B1.
 - **Between the servers,** with mutual TLS:
 
 | From → to | Call | Purpose |
@@ -415,6 +430,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log lines |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |
+| Signing program → Auditor | `GET /receipts/{action_id}` | Receipts for blocks this officer signed; nothing else |
+| Signing program → Auditor | `GET /releases/{case_ref}` | The release block and the item report blocks it names, only for a case whose IO is this officer |
+| Signing program → Auditor | `POST /alerts/report-mismatch` | A step-10 mismatch, with the fingerprints; limited to a few per officer per hour |
 | Auditor → main | `POST /system-blocks` | Add a hold, restore or release block |
 | Auditor → main | PostgreSQL as `cms_auditor_ro`; storage, read only | Checks |
 
@@ -428,8 +446,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Installation:** the first blocks register the Super Admin, the Lab Manager and the Auditor, signed by all three together.
 - **Uploads:** size and type limits; stored under the fingerprint only, with no user-supplied path.
 - **Secrets on disk:** files with 0600 permissions, never in git. The Auditor's signing key exists only on the Auditor server. The servers share no credentials.
+- **Signing programs and the Auditor:** a signing program reaches the Auditor only through the three calls in §11, over TLS with the officer's DSC certificate as its client certificate (the token is unlocked for the sitting). The Auditor checks the certificate against its own user blocks and applies the same rule as FR-AUTH-03: an officer gets receipts only for blocks they signed, and release blocks only for their own cases. Every call is in the Auditor's audit log. Mismatch alerts are limited per officer, and each names the officer who sent it.
 - **Clock:** the Auditor server gives the time to all servers through the operating system's time service (FR-AUD-08).
 - **Audit:** every request with a security effect writes an audit event to the Auditor (FR-LOG-01). If the Auditor is away, events wait in `audit_queue`.
 
 ## 13. Decided later
-Holes found later are closed by [ADR-011](../02-architecture/adr/ADR-011-holes-found-in-design.md) [ADR-012](../02-architecture/adr/ADR-012-holes-found-by-attack.md) and [ADR-013](../02-architecture/adr/ADR-013-second-attack-and-check.md). Three choices need an ADR and the user's approval in B1: the signing helper, the Argon2id library and the PostgreSQL driver.
+Holes found later are closed by [ADR-011](../02-architecture/adr/ADR-011-holes-found-in-design.md) [ADR-012](../02-architecture/adr/ADR-012-holes-found-by-attack.md) and [ADR-013](../02-architecture/adr/ADR-013-second-attack-and-check.md). Signing and the phases were changed by [ADR-014](../02-architecture/adr/ADR-014-verdicts-and-lighter-signing.md). Three choices need an ADR and the user's approval in B1: the signing helper, the Argon2id library and the PostgreSQL driver.

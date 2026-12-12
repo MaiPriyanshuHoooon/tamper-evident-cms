@@ -10,5 +10,5 @@
 - **Users, roles and certificates:** the Super Admin proposes, the Lab Manager confirms. The Auditor confirms changes to the Lab Manager's account.
 - **Releasing a hold:** the Auditor and the Lab Manager both sign the incident record. One signature leaves the case on hold.
 - **Opening the emergency account:** the Lab Manager and the Auditor together.
-- **Erasing files (P4):** two signatures.
+- **Erasing files (P3):** two signatures.
 - The first accounts are registered together at installation and are the first blocks of the ledger (ADR-007, ADR-009).

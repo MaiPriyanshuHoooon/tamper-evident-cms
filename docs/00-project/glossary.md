@@ -7,8 +7,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **ADR (architecture decision record)**: a short file recording one design decision, its context and consequences (`docs/02-architecture/adr/`).
 - **Audit log**: the read-only record of every action and attempt (who, role, IP, time, result), stored on the Auditor server.
 - **Auditor server** [L 05]: a separate machine with its own administrator and credentials. It keeps every whole block, answers each with a signed receipt, raises a live alert, checks the ledger every hour, keeps the hold on a case and is the clock for all servers.
-- **Bench notes** (P3): time-stamped, add-only notes an analyst keeps for each item.
-- **Block** [L 03]: one ledger record per action. It holds every recorded field, the DSC signature, the signer's certificate and the previous block's code.
+- **Block** [L 03]: one ledger record per action. It holds every recorded field, the DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the previous block's code.
 - **Block code** [L 03]: SHA-256 of the whole block, including the signature and certificate, plus the previous block's code.
 - **BSA Section 63**: the Bharatiya Sakshya Adhiniyam 2023 certificate needed to admit electronic records in court, in Part A (by the person in charge of the source) and Part B (by the expert). It includes hash values. See also *Section 65B*.
 - **Canonical JSON (RFC 8785)**: one fixed way to write JSON (sorted keys, no spaces), so equal content always gives equal bytes and equal hashes.
@@ -19,7 +18,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time). It also proves the time of a signature [L 12].
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.
 - **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
-- **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000).
+- **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
 - **Executor**: the Sonnet subagent that writes production code to pass the tests. It never edits tests.
 - **Field encryption** [L 14]: a device's lock PIN is encrypted with a key kept outside the database and backups, and never enters the ledger.
 - **Fingerprint (SHA-256)** [L 01]: a 64-character value calculated from a file; any change to the file changes it.
@@ -29,7 +28,6 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Incident record**: what changed, when, by which account, the cause and how it was restored. Signed by the Auditor and the Lab Manager to release a hold. Printed in the court package (P2).
 - **Inclusion proof** [L 04]: about log₂ n hashes proving one block is in the ledger tree.
 - **Integrity alert / on hold**: what a mismatch causes. The Lab Manager and Auditor are alerted in the application, and the Auditor holds the case. Work stops until the incident is released.
-- **Interim report** (P2): a report on part of the work for an urgent case, marked "Interim" and reviewed like any other.
 - **Live alert**: an alert within 60 seconds when the database's own command log shows a sign-in or command that is not from a service account.
 - **Live standby** [L 08]: a second server that copies every change and takes over if the main server fails.
 - **Master copy** [L 10]: the ledger. It holds every recorded field; the case tables are a working copy that can be rebuilt from it.
@@ -37,14 +35,15 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Module / feature**: a module is a group of features (e.g. M1 Ledger); a feature is one ticket. The user reviews every feature, then every module.
 - **Orchestrator**: the main Opus session; plans, splits work and briefs subagents, and stops for the user's review.
 - **Part A / Part B**: the two halves of the Section 63 certificate. Part A is by the person in charge of the source of the record; Part B is by the expert.
-- **Phases (P1–P4)**: P1 MVP, P2 court and pilot, P3 laboratory quality (ISO/IEC 17025), P4 scale. Build phases B0–B8 are the order of work.
+- **Phases (P1–P3)**: P1 MVP, P2 court and pilot, P3 retention. Build phases B0–B7 are the order of work.
 - **Pinpointing** [L 04]: walking the Merkle tree from the root down to find exactly which block changed.
 - **Priority**: Critical, Urgent or Routine, set by the Lab Manager.
 - **Receipt** [L 11]: the Auditor's signed answer when it stores a block. Nothing is released or exported without receipts for every block of the case.
 - **Re-seal**: step 11, where the analyst seals the item again and records the new seal number, condition and photograph before return.
 - **Revocation list** [L 12]: the list of certificates withdrawn by their issuer. It is kept with each signature and renewed on removable media.
 - **RFC 6962**: the Certificate Transparency standard whose Merkle tree hashing we follow (leaf prefix 0x00, node prefix 0x01).
-- **Roles**: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor, Super Admin, Database Admin. Each user has exactly one. Super Admin and Database Admin see no case content.
+- **Roles**: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor, Super Admin. Each user has exactly one. The Super Admin sees no case content; its database account may only view health figures.
+- **Session action** [L 16]: a recorded action that changes no record, custody or decision: the report download at step 10, and comments. It is a ledger block with the number of the sign-in record in place of a DSC signature, marked "session". The Auditor receipts it, checks the role, case, state and time, and refuses a session block for any action that needs the DSC.
 - **SDS / SRS**: Software Design Specification (how it works inside) / Software Requirements Specification (what it shall do).
 - **Section 65B**: the Indian Evidence Act 1872 certificate for electronic records, used for a matter pending before 1 July 2024.
 - **Service account**: a database account used only by the system's own programs. A command from any other account raises a live alert.
@@ -53,5 +52,6 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Tamper-evident**: changes are detected. Our ledger is tamper-evident; never call it tamper-proof.
 - **TDD (test-driven development)** [L 09]: write a failing test, make it pass with the least code, then tidy.
 - **Test-writer**: the Sonnet subagent that writes failing tests before any code.
+- **Signing sitting** [L 16]: the period from sign-in to 15 minutes idle, sign-out or removal of the token. The DSC PIN is typed once, at its start, into the signing program.
 - **Two-person rule** [L 13]: a change to a user, role or certificate needs two signed steps by two people. Releasing a hold and erasing files do too.
 - **Write-once storage (WORM)** [L 06]: storage that refuses any change or replacement once a file is saved.

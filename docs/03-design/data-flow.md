@@ -11,7 +11,7 @@ flowchart LR
   SYS -->|whole blocks, audit events,<br/>database command log| AUD[Auditor server]
   AUD -->|signed receipts, holds, alerts| SYS
   N[Auditor] -->|own screens| AUD
-  ADM[Super Admin / Database Admin] -->|users, health figures<br/>no case data| SYS
+  ADM[Super Admin] -->|users, health figures<br/>no case data| SYS
   SYS -->|court package, P2| CRT[Court / defence:<br/>offline verifier]
 ```
 
@@ -49,9 +49,9 @@ sequenceDiagram
   S-->>B: the content to be signed
   B->>H: sign
   Note over H: shows what is about to be signed
-  H-->>B: signature (the officer enters the token PIN)
-  B->>S: commit (one-time ID, signature)
-  S->>S: check signature and certificate
+  H-->>B: signature (one click on Sign; the PIN was typed once, into the signing program)
+  B->>S: commit (one-time ID, signature; for a session action, no signature)
+  S->>S: check signature and certificate (a session action: check the sign-in record)
   S->>A: is this case on hold?
   A-->>S: no
   S->>D: begin, take the lock
@@ -59,7 +59,7 @@ sequenceDiagram
   S->>D: add block, write rows, commit
   S-->>B: signed, awaiting Auditor
   S->>A: whole block
-  A->>A: check code, previous code, count, signature, permission, time, hold
+  A->>A: check code, previous code, count, signature (not for a session action), permission, time, hold
   A-->>S: signed receipt
   S->>D: store the receipt
   S-->>B: saved as block n
@@ -96,7 +96,7 @@ sequenceDiagram
 2. The server runs the checks for opening a case. It also needs the Auditor to be reachable and every block to have its receipt.
 3. It recalculates the fingerprint of every file being released.
 4. If all agree, it saves the release block. If not, it refuses and alerts.
-5. When the Auditor's receipt for the release block arrives, the IO can download. Files are checked again on download.
+5. When the Auditor's receipt for the release block arrives, the IO can download, only through the signing program. It reads the release block directly from the Auditor, compares each report with the fingerprint named there, and alerts the Auditor on a difference. The download is a session action. Files are checked again on download.
 
 ## Sequence: full check (hourly, on demand, or after a live alert)
 ```mermaid
@@ -171,7 +171,7 @@ sequenceDiagram
 
 ## Sequence: revealing a lock PIN
 1. The analyst assigned to the item asks to see it. Anyone else sees "Held, hidden".
-2. The analyst signs the reveal. It is saved as a block that names the item and not the PIN.
+2. The analyst signs the reveal with one click. It is saved as a block that names the item and not the PIN.
 3. The server decrypts the PIN with the key kept outside the database and shows it once.
 
 ## Sequence: changing a user, role or certificate
