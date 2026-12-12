@@ -11,10 +11,10 @@ bad = []
 read = lambda p: open(p, encoding="utf-8").read()
 
 # 1. Requirements: unique IDs, valid phase
-srs = re.findall(r"^\| ((?:FR|NFR)-[A-Z]+-\d+) \| .+ \| (P[1-4]|[^|]*) \| [^|]+ \|$", read("docs/01-requirements/SRS.md"), re.M)
+srs = re.findall(r"^\| ((?:FR|NFR)-[A-Z]+-\d+) \| .+ \| (P[1-3]|[^|]*) \| [^|]+ \|$", read("docs/01-requirements/SRS.md"), re.M)
 req = dict(srs)
 if len(req) != len(srs): bad.append("SRS: duplicate requirement ID")
-bad += [f"SRS: {i} has no valid phase ({p!r})" for i, p in srs if not re.fullmatch(r"P[1-4]", p)]
+bad += [f"SRS: {i} has no valid phase ({p!r})" for i, p in srs if not re.fullmatch(r"P[1-3]", p)]
 
 # 2. Gap register: complete, every row decided, every requirement exists, phase agrees with the SRS
 gaps = {}
@@ -24,13 +24,13 @@ for line in read("docs/01-requirements/gap-register.md").splitlines():
     if len(cells) != 6: bad.append(f"gap row has {len(cells)} cells: {line[:60]}"); continue
     gid, point, decision, what, reqs, phase = cells
     gaps[gid] = cells
-    if decision not in ("Fixed", "Fixed differently", "Planned", "Left out"): bad.append(f"{gid}: unknown decision {decision!r}")
+    if decision not in ("Fixed", "Fixed differently", "Planned", "Dropped", "Left out"): bad.append(f"{gid}: unknown decision {decision!r}")
     if not what: bad.append(f"{gid}: nothing said")
     ids = re.findall(r"(?:FR|NFR)-[A-Z]+-\d+", reqs)
     if not ids: bad.append(f"{gid}: no requirement")
     bad += [f"{gid}: {i} is not in the SRS" for i in ids if i not in req]
-    if decision == "Left out":
-        if phase != "—": bad.append(f"{gid}: left out but has phase {phase}")
+    if decision in ("Left out", "Dropped"):
+        if phase != "—": bad.append(f"{gid}: {decision.lower()} but has phase {phase}")
     elif decision == "Fixed" and phase != "P1": bad.append(f"{gid}: Fixed but built in {phase}; use Planned")
     elif phase not in {req.get(i) for i in ids}: bad.append(f"{gid}: phase {phase} but its requirements are {[(i, req.get(i)) for i in ids]}")
 for prefix, n in (("G", 49), ("S", 47)):
@@ -39,6 +39,7 @@ for prefix, n in (("G", 49), ("S", 47)):
 # 3. Every requirement ID used anywhere exists in the SRS; every FR is in the technical specification
 docs = [p for p in glob.glob("docs/**/*.md", recursive=True)] + glob.glob("learn/*.md") + ["CLAUDE.md", "README.md"]
 for p in docs:
+    if p.startswith("docs/02-architecture/adr/"): continue  # ADRs may name removed requirements
     for i in set(re.findall(r"\b(?:FR|NFR)-[A-Z]+-\d+\b", read(p))):
         if i not in req: bad.append(f"{p}: unknown requirement {i}")
 spec = read("docs/07-product/technical-specification.md")
@@ -47,7 +48,9 @@ bad += [f"technical specification: {i} not covered" for i in req if i.startswith
 # 4. Old claims that must be gone. The register, ADRs and SRS may name what was removed.
 may_quote = ("docs/01-requirements/", "docs/02-architecture/adr/", "docs/08-reviews/")
 banned = {r"tamper-proof": "over-claim", r"\bSMS\b": "no SMS", r"registered mobile": "no SMS", r"Cases? \(view only\)": "admins see no cases",
-          r"\b10[- ]step|\bten-step": "12 steps", r"within (one|an) hour": "detection is faster now", r"(?<!> )\bR1\b(?! --)": "phases are P1-P4", r"[Mm]alkhana": "left out on instruction"}
+          r"\b10[- ]step|\bten-step": "12 steps", r"within (one|an) hour": "detection is faster now", r"(?<!> )\bR1\b(?! --)": "phases are P1-P3", r"[Mm]alkhana": "left out on instruction",
+          r"\bP4\b|\bB8\b|[Pp]hase 4": "three phases now (ADR-014)", r"PIN each time|day and night": "lighter signing; no night room (ADR-014)",
+          r"FR-(LAB-0[1-6]|ITEM-0[78]|WF-15|DASH-05|RET-01)\b": "dropped requirement (ADR-014)"}
 negated = re.compile(r"[Nn]o SMS|not tamper-proof|never (use|call it|claim)|[Oo]ut of scope", re.I)
 for p in docs:
     if p.startswith(may_quote): continue
