@@ -41,19 +41,19 @@ Phases are those of [../01-requirements/SRS.md](../01-requirements/SRS.md).
 ### 4.1 Screens with a mockup
 | Screen | Role | Phase | Mockup | Must show |
 |---|---|---|---|---|
-| Sign in | All | P1 | `login.png` | User ID, password, one-time code from the authenticator, DSC token status, "every sign-in is recorded" |
-| Dashboard | IO | P1 | `io-dash.png` | 4 counts, my cases with legal due date and status, items to collect, reports ready |
+| Sign in | All | P1 | `login.png` | User ID, password, one-time code from the authenticator, DSC token status, "DSC token: PIN entered in the signing program, once per sitting; locks after 15 minutes idle". The DSC PIN is never typed into the web page, "every sign-in is recorded" |
+| Dashboard | IO | P1 | `io-dash.png` | 4 counts, my cases with legal due date and status, items to collect, reports ready ("Download" opens the signing program, which checks the report against the Auditor before saving it) |
 | Case details (step 1 of 3) | IO | P1 | `intake-a.png` | Stepper, case form, priority requested with reason, legal details with due date, "pending before 1 July 2024", documents with fingerprints |
 | Evidence items (step 2 of 3) | IO | P1 | `intake-b.png` | 8 type tiles, items table with the source's Part A, item form: device details, seizure, condition, photographs, lock PIN or pattern as "Held, hidden" |
-| Return of items (steps 11 and 12) | IO | P1 | `item-return.png` | New seal number, condition and photographs from the laboratory, the IO's receipt, "Sign with DSC and close the case" |
-| Dashboard | Lab Manager | P1 | `labmanager.png` | Integrity alert banner, 4 counts, cases with requested and approved priority, due date and analysts, analyst workload |
-| Incident and release of hold | Lab Manager, Auditor | P1 | `incident.png` | What happened, what changed, cause, how it was restored, root matches, both signatures |
-| Custody timeline | Lab Manager, IO, Team Lead, Analyst | P1 | `case-timeline.png` | Each step, officer, case block number (1 of 5), ledger block, Auditor's receipt, remaining steps up to 12, blockchain check, files |
-| Assign analyst | Team Lead | P1 | `tl-dash.png` | Analysts with open items and experience, one analyst selector for each item, "the reviewer is never the author", one DSC signature |
-| My queue | Analyst | P1 | `an-dash.png` | Items (not cases) by priority and due date, next-step checklist, tool and version, "Reveal lock PIN (signed and recorded)" |
+| Return of items (steps 11 and 12) | IO | P1 | `item-return.png` | New seal number, condition and photographs from the laboratory, the IO's receipt, content shown, then one "Sign" button that closes the case |
+| Dashboard | Lab Manager | P1 | `labmanager.png` | Integrity alert banner, 4 counts, cases with requested and approved priority, due date and analysts, open items for each analyst |
+| Incident and release of hold | Lab Manager, Auditor | P1 | `incident.png` | What happened, what changed, cause, how it was restored, root matches, both signatures. The case is on hold automatically; out of hours the alert waits for the next sign-in |
+| Custody timeline | Lab Manager, IO, Team Lead, Analyst | P1 | `case-timeline.png` | Each step, officer, case block number (1 of 5), ledger block, Auditor's receipt, remaining steps up to 12, blockchain check, files. Signed rows show "DSC signed". A session action (only a report download or a comment) shows the name with "(session)", keeps the case's running number and is counted in "Case blocks: n, none missing" |
+| Assign analyst | Team Lead | P1 | `tl-dash.png` | Analysts with their open items, one analyst selector for each item, "the reviewer is never the author", items of several cases may be listed, one "Sign" click, one signed block per case |
+| My queue | Analyst | P1 | `an-dash.png` | Items (not cases) by priority and due date, next-step checklist, tool and version, "Reveal lock PIN · Sign" (a DSC click) |
 | Integrity checks | Auditor | P1 | `checks.png` | Time, type (hourly or immediate), blocks, root calculated, Auditor's copy, result |
 | Blockchain ledger | Auditor | P1 | `ledger.png` | Latest blocks with previous code and block code, latest root, Auditor receipts |
-| Ledger mismatch alert | Auditor | P1 | `alert.png` | Live alert and immediate check, the changed block pinpointed, the record that differs, linked activity |
+| Ledger mismatch alert | Auditor | P1 | `alert.png` | Live alert and immediate check, the changed block pinpointed, the record that differs, linked activity. The hold is automatic; out of hours the alert is shown at the next sign-in |
 | Audit log | Auditor | P1 | `audit-log.png`, `audit-db.png` | Filters, events with result, event details, read-only note |
 | Users | Super Admin | P1 | `superadmin.png` | No case content. "Case records are not available to admin accounts", users, a proposed change awaiting the Lab Manager, permissions list |
 | My activity | Super Admin | P1 | `sa-log.png` | "Not available to admin accounts" |
@@ -66,10 +66,9 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 
 | Phase | Screens |
 |---|---|
-| P1 | Review and sign (step 3 of 3) · acceptance check and priority · receive and verify an item · upload and sign a report · technical review · final review · re-seal an item · confirm a user change · verify a case · roles, system health and backups |
-| P2 | Acting officer · interim report · turnaround time and rejections |
-| P3 | Tool register · analyst authorisations · bench notes · review checklists · non-conforming work · court summonses · amended report · workload by items and difficulty |
-| P4 | Resumable upload and workstation fingerprint list · storage of closed cases · retention and erasure |
+| P1 | Review and sign (step 3 of 3) · acceptance check and priority · receive and verify an item (one signature) · upload and sign a report · technical review · final review · re-seal an item · confirm a user change · verify a case · roles, system health and backups |
+| P2 | Acting officer · amended report · turnaround time, time at each step, rejections by unit · system validation record |
+| P3 | Retention and court-ordered erasure |
 
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.
