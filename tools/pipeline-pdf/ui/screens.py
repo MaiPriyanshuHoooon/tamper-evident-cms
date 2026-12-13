@@ -347,6 +347,21 @@ page("sp-sign", "PR", "Examinations", "Examinations › 318/2026", "Receive item
 WIN + f'''<div style="position:relative;min-height:560px"><div style="width:58%">{card("Items handed to you", "2 items", tbl(["Mark", "Item", "Seal number", "Seal", "Handed over by"], [tr([mono(m), sgl(d), mono(s), seg(["Intact", "Not intact"], "Intact"), "S. Mehta"]) for m, d, s in RECV]) + f'<div style="padding:14px 18px 18px;display:flex;align-items:center;gap:14px">{btn("Sign", "ti-usb", True)}<span class="sub" style="font-size:13px">Your signing program shows what you sign.</span></div>')}</div>
 <div style="position:absolute;right:0;top:20px">{POP}</div></div>''')
 
+# ---------- sign-in with the DSC: the web page waits while the signing program asks for the PIN
+LSTEP = lambda ok, t, s: f'<div class="row" style="padding:11px 0;border-top:1px solid rgba(0,0,0,.06)"><i class="ti {"ti-circle-check" if ok else "ti-loader-2"}" style="font-size:19px;color:{"#0f2a4a" if ok else "#c9a227"}"></i><div style="flex:1"><div style="font-weight:{400 if ok else 600}">{t}</div><div class="sub">{s}</div></div></div>'
+SCREENS["login-dsc"] = shell("", WIN + f'''<div style="display:flex;justify-content:center;gap:40px;align-items:flex-start;padding:44px 0 40px">
+<div class="card" style="width:430px;padding:28px 30px"><h1 style="font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0 0 4px">Sign in</h1><div class="sub" style="font-size:13.5px;margin-bottom:14px">rsharma.cyber17</div>
+{LSTEP(True, "Password", "Checked")}{LSTEP(True, "One-time code from your authenticator", "Checked")}
+{LSTEP(False, "DSC token: type your PIN in the signing program", "The signing program has opened its own window. This page never asks for the PIN.")}
+{btn("Waiting for your DSC…", "ti-usb", style="width:100%;justify-content:center;margin-top:16px;padding:11px;color:#86868b")}</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div class="sub" style="font-size:13px"><i class="ti ti-arrow-left"></i> opened by itself on the officer's computer</div>
+{win("Unlock your DSC token", f"""<div class="sub" style="font-size:13.5px;margin-bottom:8px">For sign-in. You will not be asked again for each signature.</div>
+{row("ti-usb", "DSC token · R. Sharma", "Class 3 · valid to Mar 2028")}
+{row("ti-login", "Requested by: sign-in to the Case Management System", "09 Dec 2026, 08:55")}
+<div style="margin-top:12px"><div style="font-size:12.5px;color:#6e6e73;margin-bottom:6px">Token PIN</div><div class="in" style="letter-spacing:5px">••••••</div></div>
+{btn("Unlock", "ti-lock-open", True, style="width:100%;justify-content:center;margin-top:16px;padding:11px")}
+{note("ti-shield-lock", "The PIN goes only to the token, never to the server.")}""", 470)}</div></div>''')
+
 # ---------- capture
 MEASURE = '''<script>document.fonts.ready.then(async()=>{await document.fonts.load('16px tabler-icons').catch(()=>0);
 const bad=[...document.querySelectorAll('html,.card,.in,.btn,.tile,td,.blk,.banner,.it')].filter(e=>e.scrollWidth>e.clientWidth+1&&e.clientWidth).map(e=>e.textContent.trim().slice(0,50));

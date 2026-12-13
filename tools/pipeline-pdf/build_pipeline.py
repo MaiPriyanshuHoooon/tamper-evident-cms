@@ -205,15 +205,6 @@ def fig_check():
     o += [tx(93, 26, "1. Knows what each record should say", 10, it=True), tx(345, 26, "2. Reads, with its own read-only account", 10, it=True), tx(602, 26, "3. Decides", 10, it=True)]
     return svg(700, 154, o, "54mm")
 
-# ---------- figure: access gateway
-def fig_gateway():
-    o = box(10, 30, 140, 50, ["Super Admin", "looks after servers"], fs=11, dash=True)
-    o += box(240, 22, 180, 66, ["Access gateway", "the only way in;", "records every session"], fs=11, sw=2)
-    o += box(510, 10, 180, 40, ["Main server", "and database"], fs=10.5); o += box(510, 64, 180, 40, ["Auditor server", "keeps the recordings"], fs=10.5)
-    o += [ln("M150 55 L238 55"), ln("M420 42 L508 30"), ln("M420 68 L508 82", dash=True), tx(470, 96, "copy of each recording", 9.5, it=True)]
-    o += [tx(350, 118, "Direct sign-in to a server, without the gateway, is refused.", 10, it=True)]
-    return svg(700, 126, o, "44mm")
-
 # ---------- content
 P1, P2, P12 = "Phase 1 (MVP)", "Phase 2", "Phases 1 and 2"
 
@@ -325,31 +316,26 @@ def architecture():
 <h2>What the screen above shows</h2>
 {ul(["<b>Who can lift a hold?</b> Only two people together: the Auditor and the Lab Manager, each signing with their own DSC. Here the Auditor has signed and the Lab Manager has not, so the case is still on hold.", "<b>Why can't someone switch the hold off in the database?</b> The hold is not stored in the main database. It is stored on the Auditor server. Changing the main database does not lift it. If the Auditor server is unplugged, the main server keeps the last list of holds it received and goes on refusing those cases.", "<b>How is the record put right?</b> The original is copied back from the Auditor server's copy. For this, the Lab Manager and the Auditor open a sealed emergency account together; neither can open it alone. A lost evidence file comes from the second nightly copy.", "<b>What if the change is not in one case,</b> for example a user record? Then all work stops until the same two people release it.", "<b>Is it hidden afterwards?</b> No. Every incident of a case is printed in its court package (Phase 2)."])}</section>
 
-<section class="pb">{h1("9. Key questions", P12)}
+<section class="pb">{h1("9. Key questions", P1)}
 {q("Q1. Why do we need a separate Auditor server?")}
 <p>A blockchain kept on one server proves little. A person with full control of that server can change one block and recalculate the codes of all later blocks, and the chain looks correct again. This is fast: 100,000 blocks were recalculated in 0.27 seconds on a laptop in our test.</p>
 <p>The Auditor server keeps its own copy of every block, on a different machine, looked after by a different person, with no shared password. A change on the main server no longer matches that copy. <b>So no one person, not even the main server's administrator, can change the record without it being found.</b></p>
 {fig(fig_why_auditor(), "Without and with the Auditor server")}
 {q("Q2. How do the four layers of protection work together?")}
-<p>Each layer catches what the one before may miss. The example is the incident of 9 December shown in Sections 7 and 8.</p>
+<p>Each layer catches what the one before may miss.</p>
 {fig(fig_layers(), "Four layers of protection")}
-{tbl(["Layer", "What it does", "In the example of 9 December"], [
- ["<b>1. Blocked</b>", "Administrators' database accounts cannot read or change case tables at all. This matters because a read cannot be detected later.", "01:55 and 01:57: R. Batra, a Super Admin, tries to read and then change case 311/2026. Both refused; one alert, ALR-0090."],
- ["<b>2. Live alert</b>", "The database's command log goes to the Auditor as it is written, and the Auditor compares the records every 30 seconds. Catches a change by any account, even one with full control.", "01:58:47: the same change made with the server's master account. Alert at 01:58:49, confirmed 01:58:52, case on hold 01:58:53."],
- ["<b>3. Check on use</b>", "A case is checked against the ledger every time it is opened, and its files before release or download. Works even if layer 2 has stopped.", "Anyone opening case 311/2026 that night would have been refused."],
- ["<b>4. Hourly check</b>", "Every block, signature and code is recalculated, and the Auditor signs a checkpoint of its own copy.", "02:00 to 07:00: each hourly check reported the mismatch, until the restore at 07:24."]], ["70pt", "", "170pt"])}
-{shot("checks", "Auditor · Integrity checks of 9 December. After the restore, the calculated value again equals the Auditor's copy.")}
+{tbl(["Layer", "What it does"], [
+ ["<b>1. Blocked</b>", "Administrators' database accounts cannot read or change case tables at all. This matters because a read cannot be detected later. An attempt is refused and raises an alert."],
+ ["<b>2. Live alert</b>", "The database's command log goes to the Auditor as it is written, and the Auditor compares the records every 30 seconds. Catches a change by any account, even one with full control of the server, normally within 60 seconds."],
+ ["<b>3. Check on use</b>", "A case is checked against the ledger every time it is opened, and its files before release or download. Works even if layer 2 has stopped."],
+ ["<b>4. Hourly check</b>", "Every block, signature and code is recalculated, and the Auditor signs a checkpoint of its own copy."]], ["90pt", ""])}
+<p style="font-size:9.8pt;margin-top:6pt">Screen {screens["alert"]} in Section 7 shows layer 2 finding a change; Situations 3 and 4 in Section 10 show layer 1 refusing commands.</p>
 {q("Q3. How does the 30-second check work, and does it slow the system?")}
 {fig(fig_check(), "The comparison every 30 seconds")}
 {ul(["The Auditor server knows what every record should say, because it holds every block. It keeps this in memory and updates it as each new block arrives.", "Every 30 seconds it reads the case records and block codes from the main database, with its own read-only account, in one consistent snapshot. Reading does not block officers' work.", "It compares the two. If they are the same, it waits. If not, it raises an alert, places the hold and starts the full check. If no comparison finishes for 60 seconds, that is an alert too.", "<b>Cost, measured:</b> on a laptop, with 100,000 test blocks and 30,000 item records in PostgreSQL, recalculating every block code inside the database took 0.3 seconds, and one digest for each case's records took 0.05 seconds. Every 30 seconds, that is about 1 to 2% of one processor core. The work grows with the size of the ledger.", "<b>If the ledger grows very large:</b> each round reads only the records whose database row version has changed since the last round. Any change made through the database, by any account, gives a row a new version; a change made by editing the database files directly is still found by the hourly check. The full read then moves to the hourly check. This is a change inside the Auditor server only.", "<b>Why this method:</b> database triggers and rules can be switched off by whoever controls the database, and so can permissions. An independent copy that is compared often cannot be changed from the main server. The same method, a Merkle log checked by independent monitors (RFC 6962), is used for web security certificates."])}
 {q("Q4. What happens if the Auditor server is switched off or cut off?")}
 {ul(["Officers keep working. New blocks are saved and shown as “Signed, awaiting Auditor”.", "No report or court package is released until every block of the case has the Auditor's receipt.", "Cases on hold stay on hold. No comparison for 60 seconds is itself an alert.", "When the Auditor server is back, it receives the waiting blocks and checks them before giving receipts."])}
-{q("Q5. What is the access gateway?")}
-<p>An access gateway is a single, controlled door that administrators must pass through to reach the servers. It records each session: who, when, and every command typed. A copy of each recording goes to the Auditor server. A Super Admin uses it to look after the servers, never to see cases. A sign-in to a server that does not come through the gateway is refused.</p>
-{fig(fig_gateway(), "The access gateway (Phase 2)")}
-<p style="font-size:9.8pt">The gateway comes in Phase 2. Until then, administrators work from one named computer, and the database's command log records their database commands.</p>
-{q("Q6. Is a DSC needed at every step?")}
-{ul(["No law we found asks for a DSC at every step. The law asks for the Section 63 certificate, signed (Parts A and B), with the hash value, and for a chain of custody that can be shown.", "This system uses the DSC only where a person takes custody of evidence or makes a decision: 10 signatures for a whole case with one device. Each is one click after the PIN is typed once.", "Why not fewer? A step recorded without a signature rests only on the server's record, and a person with full control of the server could add a false one. With the officer's signature, the court can see that the officer took the step.", "Steps that change nothing, the download and comments, have no DSC."])}</section>
+</section>
 
 <section class="pb">{h1("10. If someone tries to see or change a record", P12)}
 <p>Administrators run the system, but their accounts cannot see or change case records. Each attempt made through them is refused and recorded on the Auditor server.</p>
@@ -368,7 +354,7 @@ def architecture():
 <section class="pb">{h1("11. System overview", P12)}
 <p>This section shows the machines that make up the system, who reaches which machine, and what each user sees.</p>
 {fig(fig_system(), "System overview. Dashed: no right to see or change any case record.")}
-{ul(["All users work through one application server. The one-time code comes from an authenticator device; there is no SMS.", "The Auditor server is separate, has its own sign-in and screens, and works even if the main server is down. It is looked after by one named person from outside the laboratory's IT staff, who has no account in the system. It is the clock for all servers, and a server that differs by more than 60 seconds raises an alert.", "The system runs on the organisation's own servers, with no outside network. One named person looks after the main server and one the evidence storage. The storage refuses deletion until a file's retention period ends.", "Administrators reach the servers only through the access gateway (Q5, Phase 2).", "A software update is done in a maintenance window opened and closed by the Auditor and the Lab Manager."])}
+{ul(["All users work through one application server. The one-time code comes from an authenticator device; there is no SMS.", "The Auditor server is separate, has its own sign-in and screens, and works even if the main server is down. It is looked after by one named person from outside the laboratory's IT staff, who has no account in the system. It is the clock for all servers, and a server that differs by more than 60 seconds raises an alert.", "The system runs on the organisation's own servers, with no outside network. One named person looks after the main server and one the evidence storage. The storage refuses deletion until a file's retention period ends.", "From Phase 2, administrators reach the servers only through an access gateway, a separate machine that records every administrator session and copies the recording to the Auditor server. Until then they work from one named computer, and the database's command log records their database commands.", "A software update is done in a maintenance window opened and closed by the Auditor and the Lab Manager."])}
 <h2>How each user sees the system</h2>
 {shot("login", "Sign-in for all users: password, one-time code and DSC. The DSC PIN is typed in the signing program, not on this page.", w="62%")}{shot("io-dash", "Investigating Officer · Dashboard.")}
 {shot("tl-dash", "Team Lead · Assigns an analyst to each item and signs with DSC.")}{shot("an-dash", "Analyst · Own queue, sorted by priority and due date. The Lab Manager dashboard is Screen %d." % screens["labmanager"])}
