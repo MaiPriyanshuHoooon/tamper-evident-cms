@@ -287,7 +287,7 @@ def architecture():
 {tbl(["Step", "Who", "What the officer does", "Signature"], SIGNS, ["32pt", "70pt", "", "190pt"])}
 <p style="font-size:9.8pt;margin-top:6pt">For a whole case with one device, that is 10 signatures shared by four people: the IO 2, the Lab Manager 2, the Team Lead 2 and the analyst 4. Each is one click.</p>
 <h2>1. At sign-in: the PIN, once</h2>
-{shot("sp-pin", "Signing program · The PIN is typed once, at sign-in, into the program on the officer's computer. It never goes into the web page.", w="66%")}
+{shot("login-dsc", "Sign-in · After the password and one-time code, the signing program opens its own window and asks for the token PIN. The web page waits; it never asks for the PIN.")}
 <h2>2. At each step: one click</h2>
 {shot("sp-sign", "Analyst · Step 6. The analyst clicks “Sign” on the web page; the signing program shows what will be signed; one more click signs it. No PIN is asked.")}
 {shot("sp-done", "Signing program · After signing: the Auditor server's receipt is checked.", w="62%")}
