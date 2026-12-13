@@ -41,7 +41,7 @@ Phases are those of [../01-requirements/SRS.md](../01-requirements/SRS.md).
 ### 4.1 Screens with a mockup
 | Screen | Role | Phase | Mockup | Must show |
 |---|---|---|---|---|
-| Sign in | All | P1 | `login.png` | User ID, password, one-time code from the authenticator, DSC token status, "DSC token: PIN entered in the signing program, once per sitting; locks after 15 minutes idle". The DSC PIN is never typed into the web page, "every sign-in is recorded" |
+| Sign in | All | P1 | `login.png` | User ID, password, one-time code from the authenticator, DSC token status, "DSC token: PIN entered in the signing program, once per sitting; locks after 30 minutes idle". The DSC PIN is never typed into the web page, "every sign-in is recorded" |
 | Dashboard | IO | P1 | `io-dash.png` | 4 counts, my cases with legal due date and status, items to collect, reports ready ("Download" opens the signing program, which checks the report against the Auditor before saving it) |
 | Case details (step 1 of 3) | IO | P1 | `intake-a.png` | Stepper, case form, priority requested with reason, legal details with due date, "pending before 1 July 2024", documents with fingerprints |
 | Evidence items (step 2 of 3) | IO | P1 | `intake-b.png` | 8 type tiles, items table with the source's Part A, item form: device details, seizure, condition, photographs, lock PIN or pattern as "Held, hidden" |
@@ -59,7 +59,7 @@ Phases are those of [../01-requirements/SRS.md](../01-requirements/SRS.md).
 | My activity | Super Admin | P1 | `sa-log.png` | "Not available to admin accounts" |
 | Court package | Lab Manager | P2 | `court-package.png` | Contents with the check before export, law that applies, Section 63 certificate Part A and Part B, "Draft wording, to be approved by the law officer" |
 | Receive items, with the signing program's window | Analyst | P1 | `sp-sign.png` | Items with seal number, seal intact or not, who handed over; "Sign" on the web page opens the signing program's own window, which lists exactly what will be signed, says the token is unlocked for the sitting (no PIN), and has "Cancel" and "Sign" |
-| Signing program: unlock token | All officers | P1 | `sp-pin.png` | Drawn by the program on the officer's computer, not the web page. Token holder and certificate, what asked for the PIN (sign-in), PIN field, "the PIN goes only to the token", the three ways a sitting ends |
+| Signing program: unlock token | All officers | P1 | `sp-pin.png` | Drawn by the program on the officer's computer, not the web page. Token holder and certificate, what asked for the PIN (sign-in), PIN field, "the PIN goes only to the token", the idle lock (still signed in, PIN at the next signature) and that sign-out or token removal ends the sitting |
 | Signing program: signed | All officers | P1 | `sp-done.png` | What was signed and when, sent to the Auditor ("Signed, awaiting Auditor"), the Auditor's receipt with its block number, the 5-minute warning |
 | Signing program: report download (step 10) | IO | P1 | `sp-download.png` | Release block fetched from the Auditor server with its signature check, each report's fingerprint against the release block, where it was saved, "session action, without a DSC signature"
 

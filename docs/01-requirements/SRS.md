@@ -44,7 +44,7 @@ Why each requirement was added after the first review, and why some points were 
 | FR-AUTH-02 | Assign each user exactly one role from: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin | P1 | Test |
 | FR-AUTH-03 | Deny by default: each endpoint lists the roles allowed. An IO sees only their own cases, and an analyst only their assigned items | P1 | Test every endpoint with every role |
 | FR-AUTH-04 | Record every sign-in, including failures, in the audit log | P1 | Test |
-| FR-AUTH-05 | End a session, and lock the officer's DSC token, after 15 minutes idle, on sign-out, or when the token is removed | P1 | Test: each of the three ends the sitting |
+| FR-AUTH-05 | Lock the officer's DSC token after 30 minutes idle, keeping the officer signed in; the next signature asks for the PIN again in the signing program. End both the sign-in and the sitting on sign-out or when the token is removed | P1 | Test: idle → token locked, still signed in, PIN asked at next signature; sign-out and token removal each end the sign-in |
 | FR-AUTH-06 | Let a Lab Manager or Team Lead hand duties to a named acting officer for fixed dates, confirmed as in FR-ADM-04. It ends by itself, every action shows "acting for", and FR-WF-11 still applies | P2 | Test: before, during and after the dates |
 
 ### 3.2 Case and evidence intake (CASE, ITEM)

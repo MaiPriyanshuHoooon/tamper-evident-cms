@@ -119,7 +119,7 @@ SCREENS["login"] = shell("", f'''<div style="display:grid;place-items:center;pad
 <div class="card" style="width:420px;padding:30px 32px"><h1 style="font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0 0 4px">Sign in</h1><div class="sub" style="font-size:13.5px">Authorised users only</div>
 {lab("User ID", '<div class="in">rsharma.cyber17</div>')}{lab("Password", '<div class="in" style="letter-spacing:3px">••••••••••</div>')}
 {lab("One-time code (from your authenticator)", '<div class="in mono" style="letter-spacing:6px">4 8 2 9 1 7</div>')}
-{lab("Digital Signature Certificate (DSC)", f'<div class="in" style="display:flex;align-items:center;gap:10px"><i class="ti ti-usb" style="font-size:19px;color:#0f2a4a"></i><div style="flex:1">DSC token detected<div class="sub">Class 3 · R. Sharma · valid to Mar 2028</div><div class="sub">PIN entered in the signing program, once per sitting; locks after 15 minutes idle</div></div>{st("ok", "Verified")}</div>')}
+{lab("Digital Signature Certificate (DSC)", f'<div class="in" style="display:flex;align-items:center;gap:10px"><i class="ti ti-usb" style="font-size:19px;color:#0f2a4a"></i><div style="flex:1">DSC token detected<div class="sub">Class 3 · R. Sharma · valid to Mar 2028</div><div class="sub">PIN entered in the signing program, once per sitting; locks after 30 minutes idle</div></div>{st("ok", "Verified")}</div>')}
 {btn("Sign in", primary=True, style="width:100%;justify-content:center;margin-top:22px;padding:11px")}</div>
 <div class="note" style="border:none;justify-content:center"><i class="ti ti-lock"></i>Every sign-in, including failed attempts, is recorded. </div></div></div>''')
 
@@ -319,13 +319,13 @@ def desk(name, body, w=900):
     WIDTHS[name] = w
     SCREENS[name] = f'<!doctype html><html><head><meta charset="utf-8">{ICON}<style>{CSS}</style>{WIN}</head><body><div class="desk">{body}</div></body></html>'
 
-desk("sp-pin", win("Unlock your DSC token", f"""<div class="sub" style="font-size:13.5px;margin-bottom:8px">Asked once, when you sign in. Not asked again for each signature.</div>
+desk("sp-pin", win("Unlock your DSC token", f"""<div class="sub" style="font-size:13.5px;margin-bottom:8px">Asked when you sign in, and again only after the token has locked.</div>
 {row("ti-usb", "DSC token · P. Rao", "Class 3 · valid to Aug 2027")}
 {row("ti-login", "Requested by: sign-in to the Case Management System", "09 Dec 2026, 08:58")}
 <div style="margin-top:12px"><div style="font-size:12.5px;color:#6e6e73;margin-bottom:6px">Token PIN</div><div class="in" style="letter-spacing:5px">••••••</div></div>
 {btn("Unlock", "ti-lock-open", True, style="width:100%;justify-content:center;margin-top:16px;padding:11px")}
 {note("ti-shield-lock", "The PIN goes only to the token. It is never sent to the server or typed into the web page.")}
-<div class="sub" style="font-size:12.5px;margin-top:8px;line-height:1.5">The token stays unlocked for this sitting. It locks after 15 minutes idle, when you sign out, or when you remove the token.</div>"""))
+<div class="sub" style="font-size:12.5px;margin-top:8px;line-height:1.5">The token stays unlocked for this sitting. After 30 minutes idle it locks and you stay signed in; your next signature asks for the PIN. Signing out or removing the token ends the sitting.</div>"""))
 
 desk("sp-done", win("Signed", f"""{row("ti-circle-check", "Items received · Case 318/2026, items A and B", "Signed with your DSC at 09 Dec 2026, 09:02:05")}
 {row("ti-clock", "Sent to the Auditor server", "Shown as “Signed, awaiting Auditor” until the receipt arrives", st("ok", "Sent"))}

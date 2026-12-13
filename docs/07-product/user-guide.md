@@ -9,7 +9,7 @@
 3. Wait for "DSC token detected · Verified", then select **Sign in**.
 4. The signing program on your computer asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it.
 
-Every sign-in, including a failed one, is recorded. Your sitting ends after 15 minutes idle, when you sign out, or when you remove the token. Take your token when you leave your desk.
+Every sign-in, including a failed one, is recorded. After 30 minutes without activity in the application your token locks; any click or typing restarts the 30 minutes. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out or removing the token signs you out. Take your token when you leave your desk.
 
 ## 1a. How you sign
 *Planned (M2).*

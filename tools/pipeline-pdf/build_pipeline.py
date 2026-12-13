@@ -171,8 +171,8 @@ def fig_phases():
 
 # ---------- figure: an analyst's morning with the DSC
 def fig_day():
-    ev = [("08:58", "Signs in", "password, code,", "PIN typed once", True), ("09:02", "Receives items", "one click", "“Sign”", False), ("09:05–09:47", "Takes the image", "in the forensic tool;", "system idle, locks", None),
-          ("09:48", "Signs in again", "PIN typed", "again", True), ("09:48", "Image fingerprints", "one click", "“Sign”", False), ("later", "Report", "one click", "“Sign”", False)]
+    ev = [("08:58", "Signs in", "password, code,", "PIN typed once", True), ("09:02", "Receives items", "one click", "“Sign”", False), ("09:05–09:47", "Takes the image", "in the forensic tool;", "token locks", None),
+          ("09:48", "Token unlocked", "PIN typed again;", "still signed in", True), ("09:48", "Image fingerprints", "one click", "“Sign”", False), ("later", "Report", "one click", "“Sign”", False)]
     o = [ln("M10 62 L690 62", arrow=True)]
     for i, (t, a, b, c, pin) in enumerate(ev):
         x = 14 + i * 113
@@ -301,8 +301,8 @@ def architecture():
 {shot("sp-sign", "Analyst · Step 6. The analyst clicks “Sign” on the web page; the signing program shows what will be signed; one more click signs it. No PIN is asked.")}
 {shot("sp-done", "Signing program · After signing: the Auditor server's receipt is checked.", w="62%")}
 <h2>3. Through the day</h2>
-{fig(fig_day(), "An analyst's morning. The PIN is typed only when a sitting starts.")}
-<p style="font-size:9.8pt">A sitting ends after 15 minutes without activity, on sign-out, or when the token is removed. The next sign-in asks for the PIN again. This stops another person from signing with a token left in the computer.</p>
+{fig(fig_day(), "An analyst's morning. The PIN is typed at sign-in and after an idle lock, never for each signature.")}
+<p style="font-size:9.8pt">After 30 minutes without activity the token locks, but the officer stays signed in: the next signature simply asks for the PIN again. Every click, key or signature in the application restarts the 30 minutes, so an officer who keeps working is never asked; work in another program, such as the forensic tool, does not count. This stops another person from signing with a token left in the computer. Signing out or removing the token ends the sign-in.</p>
 <h2>4. Step 10: the report download, without a DSC</h2>
 {shot("sp-download", "Signing program · Step 10. The report is checked against the release block held by the Auditor server before it is saved.", w="70%")}
 <p style="font-size:9.8pt">Only two actions use no DSC: the report download and comments. They change no record, custody or decision, so a signature would add nothing. They are recorded with the officer's sign-in. The Auditor server refuses any other action sent without a DSC.</p></section>
@@ -361,7 +361,7 @@ def architecture():
 <h2>Situation 4: Someone with full control of the server changes a record</h2><p class="sit">No software can refuse a person who controls the machine itself. The change is normally detected within 60 seconds, the case is placed on hold, and the system will not release it. The gateway session shown on this screen is Phase 2.</p>
 {shot("audit-db", "Auditor · Situations 3 and 4: two commands refused with an alert, then a change detected.")}
 <h2>Situation 5: An analyst tries to open an item assigned to someone else</h2><p class="sit">Refused and recorded. An analyst sees only their own items, and an IO only their own cases.</p>
-<h2>Situation 6: An officer leaves the DSC token in the computer</h2><p class="sit">After 15 minutes without activity the sitting ends, and the PIN is needed again. Within those 15 minutes, someone else at that computer could click “Sign”; officers are told to take the token with them, and the computer's screen lock also applies.</p>
+<h2>Situation 6: An officer leaves the DSC token in the computer</h2><p class="sit">After 30 minutes without activity the token locks, and the PIN is needed again. Within those 30 minutes, someone else at that computer could click “Sign”; officers are told to take the token with them, and the computer's screen lock also applies.</p>
 <h2>Situation 7: Someone replaces a report file on the evidence storage</h2><p class="sit">The storage is write-once and refuses it. If a file still changed, its fingerprint would no longer match the ledger: this is checked before release, at the IO's download and in the nightly turn of checks.</p>
 <h2>What the system cannot do</h2>{ul(["It cannot <b>refuse</b> a person with full control of the main server. It detects the change. If that person also makes the server give the Auditor false answers, the change may stay hidden for longer, but the Auditor's copy cannot be changed from the main server, so a record that differs from it fails the check of the court package. Such a person could also read case data and lock PINs, and reading cannot be detected. For this reason the master password is sealed in two halves.", "The Auditor server holds case details, so its administrator could read them. That person is named by the organisation, and the disk and backups are encrypted.", "If the Auditor server's administrator and a main-server administrator act together, the checks can be defeated. The Lab Manager and the Auditor together could misuse the emergency account; its use is logged. The Super Admin and the Lab Manager together could register a false certificate; the officer is told.", "The Auditor server's administrator, alone, could move the clock of all servers or lift a hold. Their log is chained to the main server, so deleting it would show.", "A session action (a download or a comment) rests on the main server's record and the Auditor's receipt, not on the officer's signature. For this reason session actions never change a record, custody or decision.", "It shows that a record is unchanged since it was entered, unless the people named above act together. It does not show that the evidence was genuine before that."])}</section>
 

@@ -16,7 +16,7 @@ How to maintain this file:
 3. Runs entirely on the organisation's own servers with no outside network connection at run time; no cloud service, no public or third-party blockchain and no text-message service. <!-- NFR-OPS-01 | planned -->
 4. Six roles with separate rights: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor and Super Admin; each user holds exactly one role; access denied by default, with each function listing the roles allowed. <!-- FR-AUTH-02, FR-AUTH-03 | planned -->
 5. Sign-in with user ID, password, one-time code from an authenticator device and Digital Signature Certificate (DSC) check; no outside service used; every sign-in, including failed attempts, recorded. <!-- FR-AUTH-01, FR-AUTH-04 | planned -->
-6. A signing sitting ends, and the officer's DSC token is locked, after 15 minutes idle, on sign-out, or when the token is removed. <!-- FR-AUTH-05 | planned -->
+6. After 30 minutes idle the officer's DSC token is locked, but the officer stays signed in; the next signature asks for the PIN again. Sign-out or removing the token ends both the sign-in and the signing sitting. <!-- FR-AUTH-05 | planned -->
 7. A Lab Manager or Team Lead can hand duties to a named acting officer for fixed dates. The change is confirmed in two steps, ends by itself on the last date, and every action of the acting officer shows "acting for". The rules on self-review still apply. <!-- FR-AUTH-06 | planned P2 -->
 
 ## 2. Case and Evidence Intake
@@ -140,6 +140,6 @@ How to maintain this file:
 - **Certificates:** The wording of the certificates under Section 63 and Section 65B, and of the description of the ledger in court documents, needs the approval of the organisation's law officer before use.
 - **Storage:** Full forensic images are not stored in the default configuration; only their fingerprints are.
 - **Signing:** Each officer, and each administrator, needs a Class 3 DSC token. The system cannot sign on a person's behalf.
-- **Token left in the computer:** an officer who leaves the token plugged in leaves a 15-minute window in which someone else could click "Sign". The idle lock, the computer's screen lock and the rule that officers take the token when they leave the desk reduce this.
+- **Token left in the computer:** an officer who leaves the token plugged in leaves a 30-minute window in which someone else could click "Sign". The idle lock, the computer's screen lock and the rule that officers take the token when they leave the desk reduce this.
 - **Session actions:** a session action rests on the server's record and the Auditor's receipt, not on the officer's own signature. For that reason a session action never changes a record, custody or decision, and the Auditor refuses one that tries to.
 - **Phases:** Clauses marked planned P2 or P3 in the maintenance comments are delivered after the first version (P1).

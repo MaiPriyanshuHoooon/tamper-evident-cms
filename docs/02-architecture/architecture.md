@@ -29,7 +29,7 @@ flowchart TD
 - Every custody step and decision is signed with the officer's DSC. The only session actions are the report download at step 10 and comments. **Every action is added to the blockchain ledger** and receipted by the Auditor.
 - Step 6 is one signature for receipt, seal and (for an uploaded file) fingerprint. A device is imaged later, and a second signed block records its fingerprints.
 - Step 10: the IO downloads the report only through the signing program. It reads the release block and the item report blocks directly from the Auditor (read-only) and compares each report with the fingerprint named in the release block; a difference goes straight to the Auditor as an alert.
-- The token PIN is typed once per sitting, at sign-in, into the signing program on the officer's computer and never into the web page. Each signature is then one click on "Sign" after the content is shown. The sitting ends after 15 minutes idle, on sign-out or when the token is removed.
+- The token PIN is typed once per sitting, at sign-in, into the signing program on the officer's computer and never into the web page. Each signature is then one click on "Sign" after the content is shown. After 30 minutes idle the token locks and the next signature asks for the PIN again; the officer stays signed in. Sign-out or removing the token ends both.
 - **Steps 5 to 7 are done for each item.** Items of one case may go to different analysts.
 - **The reviewer is never the author.** Steps 8 and 9 are done by two different people.
 - The report is released in P1. The court package is added in P2.
@@ -98,7 +98,7 @@ What this does not do:
 - If that person also makes the main server give the Auditor false answers, the change stays hidden for longer. They cannot change the Auditor's copy or forge a receipt, so the false record fails the check of the court package ([ADR-011](adr/ADR-011-holes-found-in-design.md)).
 - The Auditor server's administrator alone can move the clock of all servers or lift a hold; their log is chained to the main server, so deleting it shows.
 - If the Auditor and an administrator work together, the checks can be defeated ([ADR-001](adr/ADR-001-own-server-ledger.md)).
-- A token left plugged in leaves a 15-minute window in which someone else could click "Sign" ([ADR-014](adr/ADR-014-verdicts-and-lighter-signing.md)).
+- A token left plugged in leaves a 30-minute window in which someone else could click "Sign" ([ADR-014](adr/ADR-014-verdicts-and-lighter-signing.md)).
 - A session action rests on the server's record and the Auditor's receipt, not on a signature. For that reason session actions never change a record, custody or decision, and the Auditor refuses one that tries to.
 
 ## 5. Administrator situations
