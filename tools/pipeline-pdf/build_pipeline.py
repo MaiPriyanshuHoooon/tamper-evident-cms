@@ -40,7 +40,7 @@ table{width:100%%;table-layout:fixed;border-collapse:collapse;font-size:9.6pt;ma
 .arr{text-align:center;font-size:10pt;margin:2pt 0 8pt}.arr svg{display:block;margin:0 auto 2pt}
 .feat{display:grid;grid-template-columns:1fr 1fr;gap:8pt;margin-top:8pt}.fb{border:1px solid #000;padding:8pt 11pt}.fb b{display:block;font-size:11pt;margin-bottom:3pt}.fb span{font-size:10pt}
 .box{border:1.5px solid #000;padding:8pt 11pt;margin:8pt 0}
-.gap{border-top:1px solid #000;padding-top:5pt;margin-top:8pt;break-inside:avoid;display:inline-block;width:100%%}.gap img.ui{width:auto!important;max-width:84%%;max-height:72mm}.gap .keep{margin-top:4pt}.gh{display:flex;justify-content:space-between;gap:12pt;break-after:avoid;font-size:10.8pt;margin-bottom:3pt}.gh span{white-space:nowrap;font-size:9.5pt}.gap p{font-size:10pt;margin:0 0 4pt;break-after:avoid}
+.glance{border:2px solid #000;padding:10pt 14pt 6pt;margin:8pt 0 12pt}.glance .gt{font-size:17pt;font-weight:700;margin-bottom:6pt}.glance ol{margin:0;padding-left:18pt}.glance li{font-size:11.5pt;font-weight:600;line-height:1.45;margin-bottom:7pt}.gap{border-top:1px solid #000;padding-top:5pt;margin-top:8pt;break-inside:avoid;display:inline-block;width:100%%}.gap img.ui{width:auto!important;max-width:84%%;max-height:72mm}.gap .keep{margin-top:4pt}.gh{display:flex;justify-content:space-between;gap:12pt;break-after:avoid;font-size:10.8pt;margin-bottom:3pt}.gh span{white-space:nowrap;font-size:9.5pt}.gap p{font-size:10pt;margin:0 0 4pt;break-after:avoid}
 h2.q{font-size:11.5pt;margin-top:14pt;border-left:3px solid #000;padding-left:7pt}""" % NAME
 def ul(items): return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 def tbl(heads, rows, widths, centre=()):
@@ -418,8 +418,7 @@ GAPS = [
 
 def gaps():
     n, body = 0, f"""<section>{h1("Gaps covered: review of the pipeline architecture")}
-<p>Section numbers refer to <b>CMS-Pipeline-Architecture-v2.pdf</b>. Phases: <b>1 MVP</b> · 2 Court and pilot · 3 Retention. This is the design; no software has been built yet.</p>
-<h2>At a glance</h2>{ul(["A change to the record is now found within about 60 seconds, not up to an hour later, and the case is held at once.", "An independent Auditor server keeps its own copy of every block, so a change made by any one person is found.", "Administrators can no longer see or change case records, and no one person can change a user's rights.", "Officers type their DSC PIN once per sitting; each signature is then one click.", "Legal and device details for the Section 63 certificate are recorded at intake; each item has its own analyst; items are returned and signed for."])}
+<div class="glance"><div class="gt">At a glance: the main changes</div><ol>{"".join(f"<li>{x}</li>" for x in ["A change to the record is now found within about 60 seconds, not up to an hour later, and the case is held at once.", "An independent Auditor server keeps its own copy of every block, so a change made by any one person is found.", "Administrators can no longer see or change case records, and no one person can change a user's rights.", "Officers type their DSC PIN once per sitting; each signature is then one click.", "Legal and device details for the Section 63 certificate are recorded at intake; each item has its own analyst; items are returned and signed for."])}</ol></div>
 <p>Of the {sum(len(i) for _, i in GAPS)} gaps below, {sum(g[2] == 1 for _, i in GAPS for g in i)} are closed in Phase 1 (MVP), {sum(g[2] == 2 for _, i in GAPS for g in i)} in Phase 2 and {sum(g[2] == 3 for _, i in GAPS for g in i)} in Phase 3.</p>"""
     for k, (group, items) in enumerate(GAPS):
         for j, (gap, cover, ph, sec, scr, cap) in enumerate(items):
