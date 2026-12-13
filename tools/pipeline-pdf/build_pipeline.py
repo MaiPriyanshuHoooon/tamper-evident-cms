@@ -40,7 +40,7 @@ table{width:100%%;table-layout:fixed;border-collapse:collapse;font-size:9.6pt;ma
 .arr{text-align:center;font-size:10pt;margin:2pt 0 8pt}.arr svg{display:block;margin:0 auto 2pt}
 .feat{display:grid;grid-template-columns:1fr 1fr;gap:8pt;margin-top:8pt}.fb{border:1px solid #000;padding:8pt 11pt}.fb b{display:block;font-size:11pt;margin-bottom:3pt}.fb span{font-size:10pt}
 .box{border:1.5px solid #000;padding:8pt 11pt;margin:8pt 0}
-.gap{border-top:1px solid #000;padding-top:6pt;margin-top:10pt;break-inside:avoid;display:inline-block;width:100%%}.gap .keep{margin-top:4pt}.gh{display:flex;justify-content:space-between;gap:12pt;break-after:avoid;font-size:10.8pt;margin-bottom:3pt}.gh span{white-space:nowrap;font-size:9.5pt}.gap p{font-size:10pt;margin:0 0 4pt;break-after:avoid}
+.gap{border-top:1px solid #000;padding-top:5pt;margin-top:8pt;break-inside:avoid;display:inline-block;width:100%%}.gap img.ui{width:auto!important;max-width:84%%;max-height:72mm}.gap .keep{margin-top:4pt}.gh{display:flex;justify-content:space-between;gap:12pt;break-after:avoid;font-size:10.8pt;margin-bottom:3pt}.gh span{white-space:nowrap;font-size:9.5pt}.gap p{font-size:10pt;margin:0 0 4pt;break-after:avoid}
 h2.q{font-size:11.5pt;margin-top:14pt;border-left:3px solid #000;padding-left:7pt}""" % NAME
 def ul(items): return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 def tbl(heads, rows, widths, centre=()):
@@ -418,22 +418,21 @@ GAPS = [
 
 def gaps():
     n, body = 0, f"""<section>{h1("Gaps covered: review of the pipeline architecture")}
-<p>The first version of the pipeline architecture was reviewed. This document shows <b>the main gaps</b> that were found, how the new design closes each one, and in which phase it is built. Some were found by the review, and some by our own check of the design; the second kind are marked. Where a screen of the application shows the answer, it is included.</p>
 <p>Section numbers refer to <b>CMS-Pipeline-Architecture-v2.pdf</b>. Phases: <b>1 MVP</b> · 2 Court and pilot · 3 Retention. This is the design; no software has been built yet.</p>
 <h2>At a glance</h2>{ul(["A change to the record is now found within about 60 seconds, not up to an hour later, and the case is held at once.", "An independent Auditor server keeps its own copy of every block, so a change made by any one person is found.", "Administrators can no longer see or change case records, and no one person can change a user's rights.", "Officers type their DSC PIN once per sitting; each signature is then one click.", "Legal and device details for the Section 63 certificate are recorded at intake; each item has its own analyst; items are returned and signed for."])}
 <p>Of the {sum(len(i) for _, i in GAPS)} gaps below, {sum(g[2] == 1 for _, i in GAPS for g in i)} are closed in Phase 1 (MVP), {sum(g[2] == 2 for _, i in GAPS for g in i)} in Phase 2 and {sum(g[2] == 3 for _, i in GAPS for g in i)} in Phase 3.</p>"""
     for k, (group, items) in enumerate(GAPS):
-        body += f'<h1 style="margin-top:{10 if k == 0 else 4}pt">{group}</h1>' if k == 0 else f'</section><section class="pb">{h1(group)}'
-        for gap, cover, ph, sec, scr, cap in items:
+        for j, (gap, cover, ph, sec, scr, cap) in enumerate(items):
             n += 1
-            body += (f'<div class="gap"><div class="gh"><b>{n}. {gap}</b><span>{PH[ph]}</span></div><p><b>Covered:</b> {cover} <i>(Section {sec})</i></p>'
+            head = f'<h1 style="margin:10pt 0 4pt">{group}</h1>' if j == 0 else ""
+            body += (f'<div class="gap">{head}<div class="gh"><b>{n}. {gap}</b><span>{PH[ph]}</span></div><p><b>Covered:</b> {cover} <i>(Section {sec})</i></p>'
                      + (shot(scr, cap, w="84%") if scr else "") + "</div>")
-    body += f"""</section><section class="pb">{h1("Points not taken up, and why")}
+    body += f"""<h1 style="margin-top:14pt">Points not taken up, and why</h1>
 <p>Every point was judged on its own merits for a system used inside a forensic laboratory, not accepted because it was raised.</p>
 <p>Records that belong to the laboratory's own quality system are not built into this system: the register of tools and calibration, analyst competence and training records, bench notes, separate review checklists, and corrective action. The analysts are already trained and authorised, every report already names the tool and version, and every review comment is already in the ledger.</p>
 <p>A second hash (MD5 or SHA-1) is not used for integrity, because both can be forged; the forensic tool's own log, which shows those values, is attached to each report. Very large uploads are not needed, because full device images stay on the laboratory's own storage and only their fingerprints enter the system. Storage tiers are a hardware decision. Court summonses, weighted workload and interim reports are not part of the custody record; priority already handles urgent cases.</p>
 <p>A third signature (the CISO's) to release a hold is not needed: two independent people, the Auditor and the Lab Manager, already sign, and the incident record can be printed for the CISO. Outside timestamp services are not used, because they need a network link out. A room staffed day and night is not needed, because a case on hold cannot be released until two people sign.</p>
-<p>Malkhana integration (custodian, vault location, barcodes) is left out on instruction; person-to-person handovers are still signed and recorded. Live links to ICJS, CCTNS or e-Sakshya are left out because the system has no outside network; FIR details are kept in separate fields, so the data is ready if a link is approved later.</p></section>"""
+<p>Live links to ICJS, CCTNS or e-Sakshya are left out because the system has no outside network; FIR details are kept in separate fields, so the data is ready if a link is approved later.</p></section>"""
     return body
 
 def write_pdf(name, body):
