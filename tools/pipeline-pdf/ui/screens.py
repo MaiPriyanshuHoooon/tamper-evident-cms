@@ -93,6 +93,7 @@ TL = [("ti-layout-dashboard", "Dashboard", ""), ("ti-user-plus", "Assign analyst
 AN = [("ti-layout-dashboard", "My queue", ""), ("ti-microscope", "Examinations", "2"), ("ti-file-pencil", "Reports", ""), ("sec", "Records"), ("ti-timeline", "Custody history", "")]
 AUD = [("ti-shield-check", "Integrity checks", ""), ("ti-link", "Blockchain ledger", ""), ("ti-alert-triangle", "Alerts", "!1"), ("ti-list-details", "Audit log", ""), ("ti-search", "Verify a case", ""), ("ti-file-report", "Audit reports", "")]
 SA = [("ti-users", "Users", ""), ("ti-id-badge", "Roles", ""), ("ti-server", "System health", ""), ("ti-database-export", "Backups", ""), ("sec", "Account"), ("ti-history", "My activity", "")]
+IO08 = [(x[0], x[1], "0") if x[1] in ("Items to collect", "Court packages") else x for x in IO]  # intake screens are on 08 Dec, before case 296 was released
 WHO = {"RS": ("R. Sharma", "Investigating Officer", IO, ""), "SM": ("S. Mehta", "Lab Manager", LM, "1"), "AV": ("A. Verma", "Team Lead", TL, ""), "PR": ("P. Rao", "Analyst", AN, ""), "NJ": ("N. Joshi", "Auditor", AUD, "1"), "VK": ("V. Kapoor", "Super Admin", SA, "")}
 READONLY = '<i class="ti ti-lock"></i>Read only · entries cannot be edited or deleted'
 
@@ -100,8 +101,9 @@ SCREENS = {}
 def shell(top, body):
     return f'''<!doctype html><html><head><meta charset="utf-8">{ICON}<style>{CSS}</style></head><body>
 <div class="top"><span class="emb"><i class="ti ti-shield-lock"></i></span><div class="pn">Blockchain Integrated Case Management System<small>Digital evidence and chain of custody</small></div>{top}</div>{body}</body></html>'''
-def page(name, ini, active, bc, title, hr, body):
-    user, role, menu, alerts = WHO[ini]
+def page(name, ini, active, bc, title, hr, body, menu=None):
+    user, role, menu0, alerts = WHO[ini]
+    menu = menu or menu0
     m = ""
     for it in menu:
         if it[0] == "sec": m += f'<div class="sec">{it[1]}</div>'; continue
@@ -128,11 +130,11 @@ page("io-dash", "RS", "Dashboard", "Home", "Dashboard", btn("New case", "ti-plus
 kp(("Open cases", "5"), ("On hold", "1"), ("Returned to me", "1"), ("Items to collect", "1")) +
 f'''<div class="grid">{card("My cases", "Latest activity first", tbl(["Case", "Title", "Priority", "Legal due date", "Status"], [tr([mono(a), f'<span style="font-weight:500">{b}</span>', c, d, st(k, t)], "al" if k == "hold" else "") for a, b, c, d, k, t in io]))}
 <div class="stack">{card("Items to collect", "Sign for receipt", row("ti-package", "296/2026 · Item A, CCTV recorder", "Re-sealed by the laboratory", '<i class="ti ti-chevron-right"></i>'))}
-{card("Reports ready", "Signed by the laboratory", row("ti-file-certificate", "296/2026 · Report", "Court package awaits its signatures", '<i class="ti ti-download"></i>') + row("ti-file-certificate", "280/2026 · Court package", "Report, custody history, Section 63 certificate", '<i class="ti ti-download"></i>'), "flex:1")}</div></div>''')
+{card("Reports ready", "Signed by the laboratory", row("ti-file-certificate", "296/2026 · Report", "Released 08 Dec 2026, 17:10", '<i class="ti ti-download"></i>') + row("ti-file-certificate", "280/2026 · Court package", "Report, custody history, Section 63 certificate", '<i class="ti ti-download"></i>'), "flex:1")}</div></div>''')
 
 doc = lambda n, h, ic="ti-file-text": row(ic, n, "SHA-256 " + h, st("ok", "Uploaded"), "sub mono")
 info = lambda ic, t: f'<div class="row"><i class="ti {ic}" style="font-size:19px;color:#0f2a4a"></i><div style="color:#3a3a3c;font-size:13.5px">{t}</div></div>'
-page("intake-a", "RS", "New case", "Home › New case", "Case details", '<span>Draft saved 10:41</span>' + btn("Save draft") + btn("Next: evidence items", "", True, "ti-arrow-right"),
+page("intake-a", "RS", "New case", "Home › New case", "Case details", '<span>Draft saved 10:41</span>' + btn("Save draft") + btn("Next: evidence items", "", True, "ti-arrow-right"), menu=IO08, body=
 steps(("1", "Case details", "on"), ("2", "Evidence items", ""), ("3", "Review and sign", "")) +
 f'''<div class="grid"><div class="stack">{card("Case information", "All fields required", '<div class="form c3">' +
  f("Case reference", "311/2026") + f("Date registered", "08 Dec 2026") + f("Unit", "Cyber Unit, Sector 17") + f("Investigating Officer", "Insp. R. Sharma") + f("Nature of offence", "Online bank fraud", "s2") +
@@ -149,7 +151,7 @@ f'''<div class="grid"><div class="stack">{card("Case information", "All fields r
 
 tiles = [("ti-device-mobile", "Mobile phone / tablet"), ("ti-device-laptop", "Computer / laptop"), ("ti-device-sd-card", "Storage media"), ("ti-device-cctv", "CCTV recorder"), ("ti-drone", "Drone"), ("ti-cpu", "SIM card"), ("ti-files", "Digital files"), ("ti-cloud", "Online account data")]
 sgl = lambda t: f'<span style="font-weight:500">{t}</span>'
-page("intake-b", "RS", "New case", "Home › New case › 311/2026", "Evidence items", btn("Back", "ti-arrow-left") + btn("Next: review and sign", "", True, "ti-arrow-right"),
+page("intake-b", "RS", "New case", "Home › New case › 311/2026", "Evidence items", btn("Back", "ti-arrow-left") + btn("Next: review and sign", "", True, "ti-arrow-right"), menu=IO08, body=
 steps(("✓", "Case details", "done"), ("2", "Evidence items", "on"), ("3", "Review and sign", "")) + '<div class="stack">' +
 card("Add an item", "Choose the type", '<div class="tiles" style="grid-template-columns:repeat(8,1fr)">' + "".join(f'<div class="tile {"on" if i == 0 else ""}" style="flex-direction:column;gap:7px;text-align:center;padding:13px 8px;font-size:13px"><i class="ti {ic}"></i>{t}</div>' for i, (ic, t) in enumerate(tiles)) + '</div>') +
 card("Items in this case", "3 items", tbl(["Mark", "Item", "Identification", "Seal number", "Received as", "Part A certificate from the source", "Status"], [
@@ -197,7 +199,7 @@ f'''<div class="grid"><div class="stack"><div class="card" style="overflow:hidde
 # ---------- custody timeline, case 318/2026
 tl = [("08 Dec 11:20:31", "1–2", "Case registered, 2 items", "R. Sharma · Investigating Officer", "48190"), ("08 Dec 16:05:14", "3–4", "Accepted, priority Critical", "S. Mehta · Lab Manager", "48205"), ("08 Dec 16:22:40", "5", "Items A, B assigned to P. Rao", "A. Verma · Team Lead", "48206"),
       ("09 Dec 09:02:05", "6", "Items A, B received, seals intact", "P. Rao · Analyst", "48221"), ("09 Dec 09:48:11", "6", "Item A image taken, fingerprint b42e…0c19", "P. Rao · Analyst", "48223")]
-todo_steps = [("7", "Examination and report, items A and B", "prog", "In progress"), ("8", "Technical review by the Team Lead", "wait", "Awaiting"), ("9", "Final review by the Lab Manager", "wait", "Awaiting"), ("10", "Report released to the Investigating Officer", "wait", "Awaiting"), ("11", "Items re-sealed by the analyst", "wait", "Awaiting"), ("12", "Investigating Officer signs for the returned items", "wait", "Awaiting")]
+todo_steps = [("6", "Item B image taken and verified", "wait", "Awaiting"), ("7", "Examination and report, items A and B", "prog", "In progress"), ("8", "Technical review by the Team Lead", "wait", "Awaiting"), ("9", "Final review by the Lab Manager", "wait", "Awaiting"), ("10", "Report released to the Investigating Officer", "wait", "Awaiting"), ("11", "Items re-sealed by the analyst", "wait", "Awaiting"), ("12", "Investigating Officer signs for the returned items", "wait", "Awaiting")]
 BLOCKCHAIN = card("Blockchain check", "", dl([("Case blocks", "5, none missing"), ("Chain", st("ok", "All links match")), ("Case tables", st("ok", "Match the ledger")), ("Auditor's copy", st("ok", "Matches")), ("Receipts", st("ok", "All received")), ("Hourly check", mono("09 Dec 2026 10:00:00"))], 110) + '<div style="margin-top:auto">' + note("ti-info-circle", "The case is checked against the ledger every time it is opened.") + '</div>', "display:flex;flex-direction:column")
 page("case-timeline", "SM", "Custody history", "Records › Custody history › 318/2026", "Case 318/2026 · Threat messages", st("ok", "Checked against the ledger on opening"),
 f'''<div class="grid" style="grid-template-columns:minmax(0,1fr) 330px;margin-bottom:18px">{card("Custody timeline", "Every custody step and decision is signed with DSC and added to the ledger", '<div class="tight">' + tbl(["Case block", "Date and time", "Step", "Action and officer", "Ledger block", "Auditor's receipt"], [tr([f"{i} of 5", mono(a), s, two(b, c + " · DSC signed"), mono("#" + e), st("ok", "Received")]) for i, (a, s, b, c, e) in enumerate(tl, 1)]) + '</div>')}
@@ -206,7 +208,7 @@ f'''<div class="grid" style="grid-template-columns:minmax(0,1fr) 330px;margin-bo
 {card("Files and fingerprints", "SHA-256", row("ti-file-text", "Request letter.pdf", "SHA-256 2d7a…9e10", sc="sub mono") + row("ti-photo", "Seal impression.jpg", "SHA-256 f03c…6b2d", sc="sub mono") + row("ti-device-floppy", "Item A image", "SHA-256 b42e…0c19", sc="sub mono") + note("ti-info-circle", "The image stays on the laboratory's own storage. Its fingerprint is in the ledger."))}</div>''')
 
 # ---------- Auditor: ledger and integrity checks
-bl = [("48223", "09 Dec 09:48:11", "318/2026", "Item A image taken, fingerprint b42e…0c19", "P. Rao", "a91c…3e07"), ("48222", "09 Dec 09:31:40", "305/2026", "Report signed", "S. Das", "e17d…a903"), ("48221", "09 Dec 09:02:05", "318/2026", "Items A, B received, seals intact", "P. Rao", "9b3a…71c4"), ("48220", "09 Dec 07:25:10", "311/2026", "Original restored, ALR-0091", "N. Joshi, S. Mehta", "6e55…d0b8"),
+bl = [("48223", "09 Dec 09:48:11", "318/2026", "Item A image taken, fingerprint b42e…0c19", "P. Rao", "a91c…3e07"), ("48222", "09 Dec 09:31:40", "305/2026", "Report signed", "S. Das", "e17d…a903"), ("48221", "09 Dec 09:02:05", "318/2026", "Items A, B received, seals intact", "P. Rao", "9b3a…71c4"), ("48220", "09 Dec 07:25:10", "311/2026", "Original restored, ALR-0091", "N. Joshi", "6e55…d0b8"),
       ("48219", "09 Dec 07:24:40", "311/2026", "Hold placed at 01:58:53, ALR-0091", "Auditor server", "2c7f…94a1"), ("48218", "08 Dec 18:44:52", "299/2026", "Case accepted", "S. Mehta", "50fe…c88d"), ("48217", "08 Dec 17:10:09", "296/2026", "Report released", "S. Mehta", "d2c1…0e77")]
 page("ledger", "NJ", "Blockchain ledger", "Oversight › Blockchain ledger", "Blockchain ledger", '<i class="ti ti-lock"></i>Add-only · a changed or removed block is detected',
 kp(("Blocks in ledger", "48,223"), ("Latest root", '<span class="mono" style="font-size:20px">4c08…5b2e</span>'), ("Hourly check, 10:00:00", "Matches"), ("Auditor receipts", "All received")) +
@@ -229,15 +231,15 @@ card("Blocks checked", "Recalculated on the Auditor server at 01:58:52", '<div s
  blk("#48187", "305/2026 · Item received", "points to 7c21…4f0a", st("mis", "Link broken"), True), blk("Ledger root", "Calculated ≠ Auditor's copy", "c8e2…77d1 ≠ 91aa…e3c0", st("mis", "Does not match"))]) + '</div>', "margin-bottom:18px") +
 f'''<div class="grid" style="grid-template-columns:1fr 1fr"><div class="stack">{card("Record that differs", "Case 311/2026, item A", tbl(["Field", "Ledger (Auditor's copy)", "Case table on the main server"], [tr(["Seal number", mono("CU-2231"), f'<span class="st bad"><i class="ti ti-alert-triangle"></i><span class="mono" style="font-weight:600;color:#1d1d1f">CU-2239</span></span>'])]))}
 {card("Alert details", "ALR-0091", dl([("Detected", mono("09 Dec 2026 01:58:49")), ("Detected by", "Database command log, sent live to the Auditor"), ("Confirmed by", "Immediate check, 01:58:52"), ("Case affected", "311/2026 · Online bank fraud"), ("Change made with", "Master account of the main server"), ("Now", "Original restored at 07:24:10. Release awaits the Lab Manager's signature.")], 130), "flex:1")}</div>
-{card("Linked activity and notices", "", row("ti-database", "Database session opened · R. Batra (Super Admin)", "01:52:03 · session GW-7741 · 10.20.4.22 · through the gateway", st("rev", "Linked")) + row("ti-ban", "SELECT on case 311/2026", "01:55:12 · no read right · alert ALR-0090 at 01:55:14", st("ref", "Refused")) + row("ti-ban", "UPDATE of item A's seal number", "01:57:30 · no write right · alert at 01:57:32", st("ref", "Refused")) +
+{card("Linked activity and notices", "", row("ti-database", "Database session opened · R. Batra (Super Admin)", "01:52:03 · session GW-7741 · 10.20.4.22 · through the gateway", st("rev", "Linked")) + row("ti-ban", "SELECT on case 311/2026", "01:55:12 · no read right · alert ALR-0090 at 01:55:14", st("ref", "Refused")) + row("ti-ban", "UPDATE of item A's seal number", "01:57:30 · no write right · added to ALR-0090", st("ref", "Refused")) +
  row("ti-server", "Same change made with full control of the server", "01:58:47 · master account", st("mis", "Detected")) + row("ti-player-pause", "Case 311/2026 placed on hold", "01:58:53 · automatic, on the Auditor server", st("hold", HOLD)) + row("ti-bell", "Lab Manager S. Mehta and Auditor N. Joshi alerted", "01:58:53 · shown in the application. Out of hours, shown at their next sign-in", st("wait", "Awaiting sign-in")))}</div>''')
 
 # ---------- incident and release of the hold
-ev = [("01:57:30", "Change refused", "UPDATE of item A's seal number by R. Batra. Alert at 01:57:32.", "ref", "Refused"), ("01:58:47", "Same change made with the master account", "Items table and block #48186, with full control of the main server.", "mis", "Detected"), ("01:58:52", "Immediate check", "Block #48186 and item A differ from the Auditor's copy.", "mis", "Mismatch"), ("01:58:53", "Hold placed by the Auditor server", "Recorded on the Auditor server.", "hold", HOLD),
-      ("07:24:10", "Original restored from the Auditor's copy", "Emergency account opened by Lab Manager and Auditor together. Blocks #48219, #48220.", "ok", "Restored"), ("07:24:30", "Immediate check", "Ledger root is again exactly the Auditor's value.", "ok", "Matches"), ("10:20", "Release signed by the Auditor", "N. Joshi, with DSC.", "ok", "Signed"), ("Now", "Release to be signed by the Lab Manager", "The case stays on hold until both have signed.", "wait", "Awaiting")]
+ev = [("01:57:30", "Change refused", "UPDATE of item A's seal number by R. Batra. Added to alert ALR-0090.", "ref", "Refused"), ("01:58:47", "Same change made with the master account", "Items table and block #48186, with full control of the main server.", "mis", "Detected"), ("01:58:52", "Immediate check", "Block #48186 and item A differ from the Auditor's copy.", "mis", "Mismatch"), ("01:58:53", "Hold placed by the Auditor server", "Recorded on the Auditor server.", "hold", HOLD),
+      ("07:24:10", "Original restored from the Auditor's copy", "Emergency account opened by Lab Manager and Auditor together.", "ok", "Restored"), ("07:24:30", "Immediate check", "Ledger root is again exactly the Auditor's value.", "ok", "Matches"), ("10:20", "Release signed by the Auditor", "N. Joshi, with DSC.", "ok", "Signed"), ("Now", "Release to be signed by the Lab Manager", "The case stays on hold until both have signed.", "wait", "Awaiting")]
 page("incident", "SM", "Alerts", "Alerts › ALR-0091", "Incident ALR-0091 · Release hold", st("hold", "Case 311/2026 on hold") + btn("Print record", "ti-printer"),
 f'''<div class="grid" style="grid-template-columns:minmax(0,1fr) 410px;margin-bottom:18px">{card("What happened", "09 Dec 2026", tbl(["Time", "Event", "Result"], [tr([mono(a), two(b, c), st(k, t)], "sel" if a == "Now" else "") for a, b, c, k, t in ev]))}
-<div class="stack">{card("Incident record", "Recorded by the Auditor", dl([("What changed", f'Item A, seal number: {mono("CU-2231")} changed to {mono("CU-2239")}'), ("Cause", "Master account of the main server. Who used it is under investigation. Session GW-7741 is linked."), ("Restored", "From the Auditor's copy"), ("Root calculated", mono("91aa…e3c0")), ("Auditor's copy", mono("91aa…e3c0")), ("Root now", st("ok", "Matches"))], 110))}
+<div class="stack">{card("Incident record", "Recorded by the Auditor", dl([("What changed", f'Item A, seal number: {mono("CU-2231")} changed to {mono("CU-2239")}'), ("Cause", "Master account of the main server, used during R. Batra's session GW-7741. Referred for inquiry."), ("Restored", "From the Auditor's copy"), ("Root calculated", mono("91aa…e3c0")), ("Auditor's copy", mono("91aa…e3c0")), ("Root now", st("ok", "Matches"))], 110))}
 {card("Signatures", "Both are needed", row("ti-user-check", "N. Joshi · Auditor", "Signed with DSC, 09 Dec 2026 10:20", st("ok", "Signed")) + row("ti-user", "S. Mehta · Lab Manager", "You", st("wait", "Awaiting")) +
  f'<div style="border-top:1px solid rgba(0,0,0,.06);padding:16px 18px 18px"><div style="display:flex;gap:10px;margin-bottom:14px;font-size:13.5px"><i class="ti ti-square-check" style="font-size:18px;color:#0f2a4a"></i><div>I have read this record. I agree that the original is restored and that work on the case may continue.</div></div>{btn("Sign with DSC and release the hold", "ti-usb", True, style="width:100%;justify-content:center")}</div>', "flex:1")}</div></div>
 {card("After both have signed", "", tick("ti-player-play", "Work on case 311/2026 can continue.", "", "#0f2a4a") + tick("ti-link", "The signatures are added to the ledger as a new block.", "", "#0f2a4a") + tick("ti-printer", "This incident will be printed in the court package.", "", "#0f2a4a"))}''')
@@ -278,7 +280,7 @@ def log(rows, sel, ip=True): return tbl(["Date and time", "User"] + ["IP address
 def filters(*fs): return '<div style="display:flex;gap:10px;margin-bottom:14px">' + ''.join(f'<div class="fi"><span>{a}</span>{b}</div>' for a, b in fs) + btn("Export signed copy", "ti-download", style="margin-left:auto") + '</div>'
 foot = lambda t: f'<div class="cs" style="padding:12px 18px;border-top:1px solid rgba(0,0,0,.05)">{t}</div>'
 page("audit-log", "NJ", "Audit log", "Oversight › Audit log", "Audit log", READONLY,
-filters(("Date", "09 Dec 2026"), ("Role", "All roles"), ("Result", "All")) +
+filters(("Date", "09 Dec 2026"), ("Role", "All roles"), ("Result", "Refused, alerts and incidents")) +
 f'''<div class="grid" style="grid-template-columns:minmax(0,1fr) 330px"><div class="card" style="overflow:hidden">{log(al, 1)}{foot("Latest entries first")}</div>
 <div class="card"><div class="ch"><div class="ct">Event details</div><div class="cs">EVT-2026-120914</div></div>{dl([("Date and time", mono("09 Dec 2026 11:47:12")), ("User", "V. Kapoor · Super Admin"), ("IP address", mono("10.20.4.15")), ("Requested", "Open case 311/2026"), ("Result", st("ref", "Refused")), ("Reason", "Admin accounts cannot see case records"), ("Shown to user", "Nothing from the case"), ("Recorded on", "Auditor server")])}
 {note("ti-lock", "Stored on the Auditor server. Admin accounts have no access.")}
@@ -306,6 +308,45 @@ f'''<div class="grid"><div class="card" style="display:grid;place-items:center;p
 {card("Recorded for every admin action", "", "".join(done(t) for t in ["Date, time and IP address", "Page or record requested", "Action requested and result", "Server and database sessions"]) + note("ti-eye", "Sent to the Auditor server at the same moment."))}</div>''')
 
 
+# ---------- signing program on the officer's own computer (not the web page)
+WIDTHS = {}
+WIN = '''<style>.win{background:#fff;border:1px solid rgba(0,0,0,.18);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden}
+.wt{height:40px;background:#e9ebee;border-bottom:1px solid rgba(0,0,0,.1);display:flex;align-items:center;gap:10px;padding:0 14px;font-size:13px;color:#3a3a3c}.wt b{font-weight:600}.wt .x{margin-left:auto;color:#86868b;font-size:16px}
+.wb{padding:20px 22px 22px}.wb h2{font-size:19px;font-weight:600;margin:0 0 4px;letter-spacing:-.02em}.wb .row{padding:10px 0}.wb .note{padding:12px 0 0;margin-top:6px}.wb dl{padding:6px 0 10px}
+.desk{background:#d9dde3;display:grid;place-items:center;padding:46px 0}</style>'''
+def win(title, body, w=520): return f'<div class="win" style="width:{w}px"><div class="wt"><i class="ti ti-signature" style="font-size:17px;color:#0f2a4a"></i><b>CMS Signing Program</b><span style="color:#86868b">· on this computer</span><span class="x"><i class="ti ti-x"></i></span></div><div class="wb"><h2>{title}</h2>{body}</div></div>'
+def desk(name, body, w=900):
+    WIDTHS[name] = w
+    SCREENS[name] = f'<!doctype html><html><head><meta charset="utf-8">{ICON}<style>{CSS}</style>{WIN}</head><body><div class="desk">{body}</div></body></html>'
+
+desk("sp-pin", win("Unlock your DSC token", f"""<div class="sub" style="font-size:13.5px;margin-bottom:8px">Asked once, when you sign in. Not asked again for each signature.</div>
+{row("ti-usb", "DSC token · P. Rao", "Class 3 · valid to Aug 2027")}
+{row("ti-login", "Requested by: sign-in to the Case Management System", "09 Dec 2026, 08:58")}
+<div style="margin-top:12px"><div style="font-size:12.5px;color:#6e6e73;margin-bottom:6px">Token PIN</div><div class="in" style="letter-spacing:5px">••••••</div></div>
+{btn("Unlock", "ti-lock-open", True, style="width:100%;justify-content:center;margin-top:16px;padding:11px")}
+{note("ti-shield-lock", "The PIN goes only to the token. It is never sent to the server or typed into the web page.")}
+<div class="sub" style="font-size:12.5px;margin-top:8px;line-height:1.5">The token stays unlocked for this sitting. It locks after 15 minutes idle, when you sign out, or when you remove the token.</div>"""))
+
+desk("sp-done", win("Signed", f"""{row("ti-circle-check", "Items received · Case 318/2026, items A and B", "Signed with your DSC at 09 Dec 2026, 09:02:05")}
+{row("ti-clock", "Sent to the Auditor server", "Shown as “Signed, awaiting Auditor” until the receipt arrives", st("ok", "Sent"))}
+{row("ti-shield-check", "Auditor's receipt received", "Ledger block #48221 · checked by this program", st("ok", "Received"))}
+{note("ti-info-circle", "If a receipt does not arrive within 5 minutes, this program warns you.")}""", 520), 800)
+
+desk("sp-download", win("Report download · Case 296/2026", f"""<div class="sub" style="font-size:13.5px;margin-bottom:6px">The report is checked on this computer before it is saved.</div>
+{row("ti-server", "Release block #48217, fetched directly from the Auditor server", "Released by S. Mehta · Lab Manager, 08 Dec 2026, 17:10", st("ok", "Signature valid"))}
+{row("ti-signature", "Report, item A: analyst's signature and the Auditor's receipts", "Signed by P. Rao · Analyst", st("ok", "Valid")) + row("ti-file-text", "Report, item A", "SHA-256 e5a0…1c3b, as named in the release block", st("ok", "Matches"))}
+{row("ti-folder", "Saved to Documents › CMS › 296-2026-report.pdf", "09 Dec 2026, 10:12")}
+{note("ti-info-circle", "A download changes no record, so it is a session action: recorded with your sign-in, without a DSC signature. If the report differed, it would not be saved, and the Auditor would be alerted.")}""", 600), 900)
+
+RECV = [("A", "Mobile phone", "CU-2244"), ("B", "SIM card", "CU-2245")]
+POP = win("You are about to sign", dl([("Action", "Items received (step 6)"), ("Case", "318/2026 · Threat messages"), ("Item A", "Mobile phone · seal CU-2244 intact"), ("Item B", "SIM card · seal CU-2245 intact"), ("Handed over by", "S. Mehta · Lab Manager"), ("Received by", "P. Rao · Analyst (you)"), ("Time", "09 Dec 2026, 09:02")], 120)
+          + '<div class="row" style="color:#3a3a3c"><i class="ti ti-lock-open" style="font-size:18px;color:#0f2a4a"></i><div>Token unlocked for this sitting. No PIN needed.</div></div>'
+          + '<div style="display:flex;gap:10px;margin-top:6px">' + btn("Cancel", style="flex:1;justify-content:center") + btn("Sign", "ti-signature", True, style="flex:1;justify-content:center") + '</div>'
+          + note("ti-info-circle", "Shown by the program on your computer, not by the web page."), 470)
+page("sp-sign", "PR", "Examinations", "Examinations › 318/2026", "Receive items · Case 318/2026", '<span>Threat messages · priority Critical</span>',
+WIN + f'''<div style="position:relative;min-height:560px"><div style="width:58%">{card("Items handed to you", "2 items", tbl(["Mark", "Item", "Seal number", "Seal", "Handed over by"], [tr([mono(m), sgl(d), mono(s), seg(["Intact", "Not intact"], "Intact"), "S. Mehta"]) for m, d, s in RECV]) + f'<div style="padding:14px 18px 18px;display:flex;align-items:center;gap:14px">{btn("Sign", "ti-usb", True)}<span class="sub" style="font-size:13px">Your signing program shows what you sign.</span></div>')}</div>
+<div style="position:absolute;right:0;top:20px">{POP}</div></div>''')
+
 # ---------- capture
 MEASURE = '''<script>document.fonts.ready.then(async()=>{await document.fonts.load('16px tabler-icons').catch(()=>0);
 const bad=[...document.querySelectorAll('html,.card,.in,.btn,.tile,td,.blk,.banner,.it')].filter(e=>e.scrollWidth>e.clientWidth+1&&e.clientWidth).map(e=>e.textContent.trim().slice(0,50));
@@ -315,13 +356,15 @@ document.body.setAttribute('data-m',JSON.stringify({h:document.body.scrollHeight
 def find_chrome():
     cands = [os.environ.get("CHROME"), *sorted(glob.glob(os.path.expanduser("~/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-mac-*/chrome-headless-shell")), reverse=True), "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
     return next((c for c in cands if c and os.path.exists(c)), None) or sys.exit("Chrome not found; set CHROME=/path/to/chrome")
+W = [WIDTH]
 def chrome(tmp, height, *args):
-    cmd = [find_chrome(), "--headless", "--hide-scrollbars", "--force-device-scale-factor=2", f"--window-size={WIDTH},{height}", "--virtual-time-budget=4000", "--use-mock-keychain", f"--user-data-dir={tmp}/profile", *args]
+    cmd = [find_chrome(), "--headless", "--hide-scrollbars", "--force-device-scale-factor=2", f"--window-size={W[0]},{height}", "--virtual-time-budget=4000", "--use-mock-keychain", f"--user-data-dir={tmp}/profile", *args]
     with open(os.path.join(tmp, "out"), "w+b") as out:  # a file, not a pipe: Chrome may hang after its work is done and hold a pipe open
         try: subprocess.run(cmd, stdout=out, stderr=subprocess.DEVNULL, timeout=40)
         except subprocess.TimeoutExpired: pass
         out.seek(0); return out.read().decode("utf-8", "replace")
 def capture(name, tmp):
+    W[0] = WIDTHS.get(name, WIDTH)
     src, png, shot = (os.path.join(tmp, name + e) for e in (".html", ".png", ".measure.html"))
     open(src, "w", encoding="utf-8").write(SCREENS[name])
     open(shot, "w", encoding="utf-8").write(SCREENS[name].replace("</body>", MEASURE + "</body>"))
@@ -333,7 +376,7 @@ def capture(name, tmp):
     chrome(tmp, height, f"--screenshot={png}", "file://" + src)
     if not os.path.exists(png): sys.exit(f"{name}: no picture was written")
     shutil.copyfile(png, os.path.join(OUT, name + ".png"))
-    print(f"{name}.png  {WIDTH * 2} x {height * 2}", *[f"CHECK clipped: {b!r}" for b in m["bad"]], sep="\n    ", flush=True)
+    print(f"{name}.png  {W[0] * 2} x {height * 2}", *[f"CHECK clipped: {b!r}" for b in m["bad"]], sep="\n    ", flush=True)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
