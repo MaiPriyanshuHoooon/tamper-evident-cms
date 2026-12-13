@@ -20,3 +20,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 14 | [Encrypting a single field](14-encrypting-a-single-field.md) | Device lock PIN |
 | 15 | [Sign what you see](15-sign-what-you-see.md) | Signing |
 | 16 | [Signing sittings and session actions](16-signing-sittings-and-session-actions.md) | Sign-in, every recorded action |
+| 17 | [Comparing with an independent copy](17-comparing-with-an-independent-copy.md) | Auditor server, 30-second check |
