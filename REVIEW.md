@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** F2.8 two-person user changes, with M1 F1.6 projection for the users table
-- **Next feature:** M2 security audit (security-auditor) of commits 2b8792a..HEAD, then M3. F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** M2 module review closed (code review fixed; security audit PASS after two re-audits)
+- **Next feature:** M3 — first not-✅ feature in `phases/P1-mvp/M3-*.md` (read its Notes first). M2 F2.5/F2.6 wait for D-8 (ADR-017); M2 is reviewed for everything else.
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -179,6 +179,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Question:** the two-person rule (FR-ADM-04) needs a Super Admin and a Lab Manager before anyone can be added. The docs do not say how the first ones are made.
 - **Chosen:** installation lasts until there is at least one active Super Admin, one active Lab Manager and one active Auditor. During it, each signer must be named, with the same role, by an installation proposal, and signs with the certificate named there. Only the Super Admin and the Lab Manager may propose their own record, and only during installation. A user ID may be named by only one installation proposal, and one certificate may belong to only one user. Every step is DSC-signed and checked at saving and again on rebuild. Example: Super Admin proposes self; Lab Manager proposes self; Super Admin proposes the Auditor; Lab Manager confirms the Auditor; the Auditor confirms the Super Admin and the Lab Manager (installation ends).
 - **After installation:** every signer must be an active user with the role they claim, and a proposal can be confirmed only while its proposer is active and still holds a role allowed to propose that change. Open installation proposals from anyone who never became active cannot be confirmed. During installation only Super Admin, Lab Manager and Auditor records may be proposed, and installation cannot end while anyone who proposed or confirmed one of its records is not an active user (security re-audit R1).
+- **Stalled installation (re-audit R5):** a mistake or an outsider's block can leave installation unable to end (it fails closed). Then the ledger is discarded and installation done again, before go-live. Run installation with only the installers able to reach the server.
 - **Risk:** whoever holds the first three certificates creates the first accounts, so installation must be done with the officers present and the first blocks checked by the Auditor.  **Undo cost:** low before go-live.
 
 ### [ ] D-8 · Which signing program on the officer's computer — 2026-12-15  ⚠ needs your decision
@@ -208,7 +209,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixes in progress
+### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94)
 - **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
 - **Security fixes:** S1, S2, S3, S5, S8 (`fix(identity): close security audit S1-S3, S5, S8`). Re-audit: S1–S3, S5, S8 closed; new blocking R1 (installation window lets two outside DSCs confirm an analyst) fixed in `fix(users): installation proposes only the three first roles and ends only with every participant active`; R2–R4 open (ceremony order, back-dated `saved_at` until M6 receipts, S5 guard only for nil check).
 - **Findings left open:** code review N1–N3, N7, N9, N11; security S4, S6, S7, S9–S13 (brute-force limits, timing, KeyUsage must close before the sign-in endpoint opens).

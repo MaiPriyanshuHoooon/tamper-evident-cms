@@ -77,5 +77,20 @@ New findings:
 
 **Re-audit verdict: FAIL.** R1 is blocking: one person can create an active account during the installation window.
 
+### Second re-audit of 7a53c94 (security-auditor, Opus): PASS
+Scope: `git diff b88bcbd..7a53c94 -- server/`. I re-ran the R1 attack and tried new attacks on the end condition: interleaving with the real ceremony, and an installer made inactive in the same ceremony. All were scratch tests, deleted afterwards, and no production code was changed. `make test` was run once afterwards: all Go packages and the web test passed.
+
+| # | Result |
+|---|---|
+| R1 | Closed. During installation an `analyst` record is refused. An outsider pair (X names himself `super_admin`, Y names himself `lab_manager`) can still confirm an `auditor` record W, but the block that would end installation is then refused, because X and Y took part and are not active (`users/project.go:193`). Nothing ends installation silently. |
+| Ordering | No silent route found. An outsider with three DSCs who interleaves with the real ceremony leaves two Lab Managers that cannot both become active by one block. The real final block and the outsider's final block are both refused. An outsider set completed before any real confirmation is the hijack D-9 already accepts, and it is loud: the real proposals are then refused. |
+
+New findings:
+| # | Severity | file:line | Finding and attack | Fixed in |
+|---|---|---|---|---|
+| R5 | Non-blocking | `users/project.go:149`, `:193` | **Installation can stall for ever, and it fails closed.** Proven three ways: the R1 outsider pair; the interleaving above; and a Super Admin record confirmed with `active: false` by mistake. Each time, every later block that would end installation is refused. The "one installation proposal per user_id" rule (`:149`) blocks the obvious repair (proposing X or the Super Admin again). The only remedy is a new ledger. Meanwhile, records already confirmed (for example the outsider's Auditor W) are active rows in `users`. Nothing is hidden, because the blocks show who signed. But D-9 should state that a stalled installation means discarding the ledger and installing again before go-live, and that installation runs with only the installers able to reach the server. Optional: refuse sign-in until installation has ended. | open (D-9) |
+
+**Second re-audit verdict: PASS.** No blocking finding remains open. The non-blocking findings S4, S6, S7, S9–S13, R2–R5 stay open as listed.
+
 ## User module review
 Not yet: waiting for Priyanshu.
