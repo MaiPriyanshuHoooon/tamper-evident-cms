@@ -25,7 +25,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F3.7 | Device details for the s.63 Schedule: make, model, colour, serial, IMEI / UIN / UID / MAC / Cloud ID | FR-ITEM-04 | Fields saved and in the block | `feat(cases): evidence items of 8 types with device details and condition at seizure; items table` |
 | ✅ | F3.8 | Condition at seizure and at arrival | FR-ITEM-06 | Both conditions are recorded | `feat(cases): evidence items of 8 types with device details and condition at seizure; items table` |
 | ✅ | F3.9 | Lock PIN, password or pattern encrypted; only the assigned analyst reveals it, with a signed block | FR-ITEM-05 | PIN in no block, log or export; others see “Held, hidden” | `feat(secrets): lock PIN sealed with AES-256-GCM; only the assigned analyst can reveal it` |
-| ⬜ | F3.10 | Submit with one DSC signature → one ledger block for the case and all its items | FR-CASE-03 | MVP scenario step 1 passes | — |
+| ✅ | F3.10 | Submit with one DSC signature → one ledger block for the case and all its items | FR-CASE-03 | MVP scenario step 1 passes | `feat(cases): submit a case and all items as one signed block; case tables rebuilt from blocks` |
 
 ## Module review
 - Code review: not run
@@ -37,4 +37,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F3.6–F3.8 were built as one change (D-12): they are fields of the same item record. Condition on arrival is recorded at acceptance (M4) with the same `ParseCondition`.
 - F3.9: the signed `secret.revealed` block that must come with each reveal is written by the M4 action pipeline, which calls `secrets.Reveal`. The key file is loaded with `secrets.LoadKey` at start (0400/0600 only).
 - Order: F3.5 (Part A flag at acceptance) needs the evidence items, so it is built after F3.6.
+- F3.10 extends M1 F1.6 to the case tables (`cases.Project`, `cases.Rebuild`). The technical-specification clauses for M3 stay *planned* until the intake screens and endpoints (M5) use this code end to end.
 - Extend M1 F1.6 `project` with the case blocks; build M1 F1.7 (corrections, SDS §3.5) once the case and item fields exist (D-6).

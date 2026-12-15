@@ -1,0 +1,433 @@
+package cases
+
+import (
+	"context"
+	"crypto/x509"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+)
+
+// ErrRefused means a case.registered block breaks the rules for registering a
+// case. A refusal of the data shape also wraps ErrInvalid.
+var ErrRefused = errors.New("cases: refused")
+
+const actionRegistered = "case.registered"
+
+// caseRefPattern is the case reference, such as 311/2026 (D-13).
+var caseRefPattern = regexp.MustCompile(`^[0-9]{1,6}/[0-9]{4}$`)
+
+// CaseRow is one row of the cases table.
+type CaseRow struct {
+	CaseRef, IO, Status string
+	Details             Details
+	LastBlock           int64
+}
+
+// FileRow is one row of the case_files table.
+type FileRow struct {
+	CaseRef, Mark string
+	Document      Document
+}
+
+// ItemRow is one row of the items table. Arrival and re-seal data are not set at registration.
+type ItemRow struct {
+	CaseRef, Status string
+	Item            Item
+	LastBlock       int64
+}
+
+// Tables are the working-copy rows built from case.registered blocks.
+type Tables struct {
+	Cases []CaseRow
+	Files []FileRow
+	Items []ItemRow
+}
+
+func refuse(n int64, format string, a ...any) error {
+	return fmt.Errorf("%w: block %d: %s", ErrRefused, n, fmt.Sprintf(format, a...))
+}
+
+// registration is one parsed case.registered block.
+type registration struct {
+	n         int64
+	caseRef   string
+	actor     string
+	role      string
+	env       ledger.Envelope
+	signature ledger.Signature
+	details   Details
+	docs      []Document
+	items     []Item
+}
+
+// parseRegistration reads a block. It returns nil for a block of another action.
+// It checks the form of the block and its data; it does not look at the database.
+func parseRegistration(b ledger.Block) (*registration, error) {
+	e, err := ledger.ParseEnvelope(b.Envelope)
+	if err != nil {
+		return nil, refuse(b.N, "%v", err)
+	}
+	var c struct {
+		Action string          `json:"action"`
+		Actor  string          `json:"actor"`
+		Case   string          `json:"case"`
+		Role   string          `json:"role"`
+		Data   json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(e.Content, &c); err != nil {
+		return nil, refuse(b.N, "content: %v", err)
+	}
+	if c.Action != actionRegistered {
+		return nil, nil
+	}
+	if c.Role != string(auth.IO) {
+		return nil, refuse(b.N, "only an io registers a case, not %q", c.Role)
+	}
+	if !caseRefPattern.MatchString(c.Case) {
+		return nil, refuse(b.N, "case reference %q must look like 311/2026", c.Case)
+	}
+	if len(e.Signatures) != 1 || e.Session != 0 {
+		return nil, refuse(b.N, "a case registration carries exactly one DSC signature")
+	}
+	if e.Signatures[0].By != c.Actor {
+		return nil, refuse(b.N, "signature is by %q, not the actor %q", e.Signatures[0].By, c.Actor)
+	}
+	r := &registration{n: b.N, caseRef: c.Case, actor: c.Actor, role: c.Role, env: e, signature: e.Signatures[0]}
+	if err := r.parseData(c.Data); err != nil {
+		return nil, fmt.Errorf("%w: block %d: %w", ErrRefused, b.N, err)
+	}
+	return r, nil
+}
+
+func (r *registration) parseData(data json.RawMessage) error {
+	m, err := readObject(data, "data", []string{"case", "documents", "items"}, nil)
+	if err != nil {
+		return err
+	}
+	now := r.env.SavedAt
+	if r.details, err = ParseDetails(m["case"], now); err != nil {
+		return err
+	}
+	if r.docs, err = ParseDocuments(m["documents"]); err != nil {
+		return err
+	}
+	if r.items, err = ParseItems(m["items"], now); err != nil {
+		return err
+	}
+	return CheckDocumentMarks(r.items, r.docs)
+}
+
+// tables builds the rows of the block. Register and Project both use it.
+func (r *registration) tables() Tables {
+	t := Tables{Cases: []CaseRow{{CaseRef: r.caseRef, IO: r.actor, Status: "registered", Details: r.details, LastBlock: r.n}}}
+	for _, d := range r.docs {
+		t.Files = append(t.Files, FileRow{CaseRef: r.caseRef, Mark: d.Mark, Document: d})
+	}
+	for _, it := range r.items {
+		t.Items = append(t.Items, ItemRow{CaseRef: r.caseRef, Status: "registered", Item: it, LastBlock: r.n})
+	}
+	return t
+}
+
+func (t *Tables) add(o Tables) {
+	t.Cases = append(t.Cases, o.Cases...)
+	t.Files = append(t.Files, o.Files...)
+	t.Items = append(t.Items, o.Items...)
+}
+
+// Project builds the case rows from the case.registered blocks, in order, and
+// refuses a block that breaks the rules. Other blocks are ignored. It does not
+// check hash links or signatures; Rebuild checks the signatures.
+func Project(blocks []ledger.Block) (Tables, error) {
+	t, _, err := project(blocks)
+	return t, err
+}
+
+func project(blocks []ledger.Block) (Tables, []*registration, error) {
+	var t Tables
+	var regs []*registration
+	seen := map[string]bool{}
+	for _, b := range blocks {
+		r, err := parseRegistration(b)
+		if err != nil {
+			return Tables{}, nil, err
+		}
+		if r == nil {
+			continue
+		}
+		if seen[r.caseRef] {
+			return Tables{}, nil, refuse(b.N, "case %s is already registered", r.caseRef)
+		}
+		seen[r.caseRef] = true
+		t.add(r.tables())
+		regs = append(regs, r)
+	}
+	return t, regs, nil
+}
+
+// Register saves a case.registered block: the case, its documents and all its
+// items, signed once by the io (FR-CASE-03). The block is refused unless the
+// actor is an active io whose registered certificate made a valid signature,
+// the case reference is new, and every document and photograph is a stored
+// file. The rows are written in the block's transaction.
+func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
+	return ledger.AppendChecked(ctx, conn, s, savedAt,
+		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+			r, err := parseRegistration(next)
+			if err != nil {
+				return err
+			}
+			if r == nil {
+				return refuse(next.N, "not a %s action", actionRegistered)
+			}
+			var role string
+			var active bool
+			var cert []byte
+			err = tx.QueryRowContext(ctx, `SELECT role, active, cert_sha256 FROM users WHERE user_id = $1`, r.actor).Scan(&role, &active, &cert)
+			if errors.Is(err, sql.ErrNoRows) || (err == nil && (!active || role != string(auth.IO))) {
+				return refuse(next.N, "%s is not an active io", r.actor)
+			}
+			if err != nil {
+				return fmt.Errorf("cases: read actor: %w", err)
+			}
+			if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, [32]byte(cert), savedAt); err != nil {
+				return refuse(next.N, "signature: %v", err)
+			}
+			var exists bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cases WHERE case_ref = $1)`, r.caseRef).Scan(&exists); err != nil {
+				return fmt.Errorf("cases: check case reference: %w", err)
+			}
+			if exists {
+				return refuse(next.N, "case %s is already registered", r.caseRef)
+			}
+			if err := CheckStored(ctx, tx, r.docs); err != nil {
+				return fmt.Errorf("%w: block %d: %w", ErrRefused, next.N, err)
+			}
+			if err := CheckStored(ctx, tx, photographDocs(r.items)); err != nil {
+				return fmt.Errorf("%w: block %d: photographs: %w", ErrRefused, next.N, err)
+			}
+			return insert(ctx, tx, r.tables())
+		})
+}
+
+// photographDocs lists every distinct condition photograph of the items, so one query can check them all.
+func photographDocs(items []Item) []Document {
+	var out []Document
+	seen := map[[32]byte]bool{}
+	for _, it := range items {
+		for _, p := range it.ConditionSeized.Photographs {
+			if !seen[p] {
+				seen[p] = true
+				out = append(out, Document{SHA256: p})
+			}
+		}
+	}
+	return out
+}
+
+// Rebuild fills empty cases, case_files and items tables from the ledger. It
+// refuses tables that are not empty, a case block that Project refuses, and a
+// case block whose signature fails auth.CheckSignature, at its saved_at, against
+// the certificate registered for its actor as of that block. Nothing is written then.
+func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("cases: rebuild: begin: %w", err)
+	}
+	defer tx.Rollback() // no-op after Commit
+	// Same lock as ledger saves, so no block is added while we read.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
+		return fmt.Errorf("cases: rebuild: lock: %w", err)
+	}
+	var found bool
+	if err := tx.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM cases) OR EXISTS (SELECT 1 FROM case_files) OR EXISTS (SELECT 1 FROM items)`).Scan(&found); err != nil {
+		return fmt.Errorf("cases: rebuild: %w", err)
+	}
+	if found {
+		return fmt.Errorf("%w: rebuild: the case tables are not empty", ErrRefused)
+	}
+	blocks, err := readBlocks(ctx, tx)
+	if err != nil {
+		return err
+	}
+	t, regs, err := project(blocks)
+	if err != nil {
+		return err
+	}
+	if err := verifyAll(ctx, blocks, regs, roots, lists); err != nil {
+		return err
+	}
+	if err := insert(ctx, tx, t); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("cases: rebuild: commit: %w", err)
+	}
+	return nil
+}
+
+// verifyAll checks the signature of each registration against the certificate
+// registered for its actor by the user blocks before it.
+//
+// limit: users.Project runs again over the user blocks each time one has been
+// added since the last registration, so the cost grows with users times
+// registrations. Fine for a few hundred user blocks (as users.Save). Upgrade
+// path: have users return the registered certificate of every block in one pass.
+func verifyAll(ctx context.Context, blocks []ledger.Block, regs []*registration, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	var userBlocks []ledger.Block
+	var current map[string]users.User
+	stale := true
+	next := 0
+	for _, b := range blocks {
+		if b.CaseRef == "" {
+			userBlocks = append(userBlocks, b)
+			stale = true
+			continue
+		}
+		if next >= len(regs) || regs[next].n != b.N {
+			continue // a block of another action
+		}
+		r := regs[next]
+		next++
+		if stale {
+			list, err := users.Project(userBlocks)
+			if err != nil {
+				return fmt.Errorf("%w: block %d: users: %w", ErrRefused, b.N, err)
+			}
+			current = make(map[string]users.User, len(list))
+			for _, u := range list {
+				current[u.UserID] = u
+			}
+			stale = false
+		}
+		u, ok := current[r.actor]
+		if !ok || !u.Active || string(u.Role) != r.role {
+			return refuse(b.N, "%s was not an active io at this block", r.actor)
+		}
+		if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, u.CertSHA256, r.env.SavedAt); err != nil {
+			return refuse(b.N, "signature: %v", err)
+		}
+	}
+	return nil
+}
+
+func readBlocks(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT n, coalesce(case_ref, ''), coalesce(case_seq, 0), action_id, alg, code, envelope FROM ledger_blocks ORDER BY n`)
+	if err != nil {
+		return nil, fmt.Errorf("cases: read blocks: %w", err)
+	}
+	defer rows.Close()
+	var blocks []ledger.Block
+	for rows.Next() {
+		var b ledger.Block
+		var code []byte
+		if err := rows.Scan(&b.N, &b.CaseRef, &b.CaseSeq, &b.ActionID, &b.Alg, &code, &b.Envelope); err != nil {
+			return nil, fmt.Errorf("cases: read blocks: %w", err)
+		}
+		copy(b.Code[:], code)
+		blocks = append(blocks, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("cases: read blocks: %w", err)
+	}
+	return blocks, nil
+}
+
+// insert writes the rows. Register and Rebuild both use it.
+func insert(ctx context.Context, tx *sql.Tx, t Tables) error {
+	for _, c := range t.Cases {
+		d := c.Details
+		firNo, firDate := refValues(d.FIR)
+		gdNo, gdDate := refValues(d.GD)
+		orderNo, orderDate := refValues(d.Order)
+		var dueDate, dueReason any
+		if d.DueDate != nil {
+			dueDate, dueReason = *d.DueDate, d.DueReason
+		}
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO cases (case_ref, registered_on, unit, io, offence, exam_required, fir_no, fir_date, gd_no, gd_date,
+			   order_no, order_date, police_station, sections, court, pending_before_2024_07_01, due_date, due_reason,
+			   priority_requested, priority_reason, priority_approved, status, last_block)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULL, $21, $22)`,
+			c.CaseRef, d.RegisteredOn, d.Unit, c.IO, d.Offence, d.ExamRequired, firNo, firDate, gdNo, gdDate,
+			orderNo, orderDate, d.PoliceStation, d.Sections, d.Court, d.PendingBefore20240701, dueDate, dueReason,
+			d.PriorityRequested, d.PriorityReason, c.Status, c.LastBlock)
+		if err != nil {
+			return fmt.Errorf("cases: write case %s: %w", c.CaseRef, err)
+		}
+	}
+	for _, f := range t.Files {
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO case_files (case_ref, mark, sha256, alg, kind, name) VALUES ($1, $2, $3, $4, $5, $6)`,
+			f.CaseRef, nullText(f.Mark), f.Document.SHA256[:], f.Document.Alg, f.Document.Kind, f.Document.Name)
+		if err != nil {
+			return fmt.Errorf("cases: write document of %s: %w", f.CaseRef, err)
+		}
+	}
+	for _, r := range t.Items {
+		it := r.Item
+		typeFields, err := json.Marshal(it.TypeFields) // map keys are sorted: one stable form
+		if err != nil {
+			return fmt.Errorf("cases: write item %s/%s: %w", r.CaseRef, it.Mark, err)
+		}
+		condition, err := json.Marshal(conditionJSON(it.ConditionSeized))
+		if err != nil {
+			return fmt.Errorf("cases: write item %s/%s: %w", r.CaseRef, it.Mark, err)
+		}
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO items (case_ref, mark, type, make, model, colour, serial_no, imei, uin, uid, mac, cloud_id, type_fields,
+			   seal_no, seized_on, seized_place, seized_by, condition_seized, condition_arrived, condition_resealed,
+			   lock_held, status, analyst, new_seal_no, kept_reason, last_block)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18::jsonb,
+			   NULL, NULL, $19, $20, NULL, NULL, NULL, $21)`,
+			r.CaseRef, it.Mark, it.Type, nullText(it.Make), nullText(it.Model), nullText(it.Colour), nullText(it.SerialNo),
+			nullText(it.IMEI), nullText(it.UIN), nullText(it.UID), nullText(it.MAC), nullText(it.CloudID), string(typeFields),
+			it.SealNo, it.SeizedAt, it.SeizedPlace, it.SeizedBy, string(condition),
+			it.LockHeld, r.Status, r.LastBlock)
+		if err != nil {
+			return fmt.Errorf("cases: write item %s/%s: %w", r.CaseRef, it.Mark, err)
+		}
+	}
+	return nil
+}
+
+func refValues(r *Ref) (no, date any) {
+	if r == nil {
+		return nil, nil
+	}
+	return r.No, r.Date
+}
+
+func nullText(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// conditionJSON is the stored form of a condition: fixed field names, photographs as hex.
+func conditionJSON(c Condition) any {
+	photos := make([]string, len(c.Photographs))
+	for i, p := range c.Photographs {
+		photos[i] = hex.EncodeToString(p[:])
+	}
+	return struct {
+		Power       string   `json:"power"`
+		Isolation   string   `json:"isolation"`
+		Battery     *int     `json:"battery,omitempty"`
+		Damage      string   `json:"damage,omitempty"`
+		SIMPresent  *bool    `json:"sim_present,omitempty"`
+		CardPresent *bool    `json:"card_present,omitempty"`
+		Photographs []string `json:"photographs"`
+	}{c.Power, c.Isolation, c.Battery, c.Damage, c.SIMPresent, c.CardPresent, photos}
+}
