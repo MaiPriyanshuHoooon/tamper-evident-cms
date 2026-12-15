@@ -52,7 +52,7 @@ func newSignInFixture(t *testing.T) signInFixture {
 
 func TestSignIn_AllFactorsGood_FR_AUTH_01(t *testing.T) {
 	f := newSignInFixture(t)
-	step, err := auth.SignIn(f.account, f.attempt, f.roots, f.now)
+	step, err := auth.SignIn(f.account, f.attempt, siChallenge, f.roots, f.now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestSignIn_EachFactorFailsAlone_FR_AUTH_01(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := newSignInFixture(t)
 			c.mod(&f)
-			step, err := auth.SignIn(f.account, f.attempt, f.roots, f.now)
+			step, err := auth.SignIn(f.account, f.attempt, siChallenge, f.roots, f.now)
 			if err == nil {
 				t.Fatal("sign-in succeeded")
 			}
@@ -121,8 +121,8 @@ func TestSignIn_RefusalDoesNotNameFactor_FR_AUTH_01(t *testing.T) {
 	f1.attempt.Password = "bad"
 	f2 := newSignInFixture(t)
 	f2.attempt.Code = "000000"
-	_, e1 := auth.SignIn(f1.account, f1.attempt, f1.roots, f1.now)
-	_, e2 := auth.SignIn(f2.account, f2.attempt, f2.roots, f2.now)
+	_, e1 := auth.SignIn(f1.account, f1.attempt, siChallenge, f1.roots, f1.now)
+	_, e2 := auth.SignIn(f2.account, f2.attempt, siChallenge, f2.roots, f2.now)
 	if e1 == nil || e2 == nil {
 		t.Fatal("expected refusals")
 	}
@@ -152,7 +152,7 @@ func TestSignIn_ErrorsNeverLeakSecrets_NFR_SEC_01(t *testing.T) {
 	for i, m := range mods {
 		f := newSignInFixture(t)
 		m(&f)
-		_, err := auth.SignIn(f.account, f.attempt, f.roots, f.now)
+		_, err := auth.SignIn(f.account, f.attempt, siChallenge, f.roots, f.now)
 		if err == nil {
 			t.Fatalf("case %d: succeeded", i)
 		}

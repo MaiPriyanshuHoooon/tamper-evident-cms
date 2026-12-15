@@ -61,7 +61,7 @@ func newRecFixture(t *testing.T) recFixture {
 }
 
 func (f recFixture) authenticate(userID string) (string, auth.Session, error) {
-	return f.secrets.Authenticate(context.Background(), f.app, userID, f.attempt, recIP, f.roots, f.now)
+	return f.secrets.Authenticate(context.Background(), f.app, userID, f.attempt, siChallenge, recIP, f.roots, f.now)
 }
 
 func (f recFixture) events(t *testing.T) [][]byte {

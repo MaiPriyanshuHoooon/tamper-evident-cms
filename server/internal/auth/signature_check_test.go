@@ -34,7 +34,14 @@ func newSigFixture(t *testing.T, kind string, from, to time.Time, revokedOn *tim
 	if revokedOn != nil {
 		entries = append(entries, revokedAt(o, *revokedOn))
 	}
-	h, err := lists.Store(context.Background(), ca.crl(t, testNow.Add(-time.Hour), 1, entries...))
+	// The list must have been held at the receipt time the test uses (B4: a list
+	// issued after receipt is never used). For a certificate already expired,
+	// receipt is inside its validity, so the list is issued when it starts.
+	issued := testNow.Add(-time.Hour)
+	if to.Before(issued) {
+		issued = from
+	}
+	h, err := lists.Store(context.Background(), ca.crl(t, issued, 1, entries...))
 	if err != nil {
 		t.Fatal(err)
 	}

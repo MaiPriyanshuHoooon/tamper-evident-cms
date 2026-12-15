@@ -18,8 +18,15 @@ var (
 // its SHA-256 fingerprint equals the one registered for the officer.
 // chain[1:] are intermediates.
 func CheckCertificate(chain []*x509.Certificate, roots *x509.CertPool, registered [32]byte, at time.Time) error {
+	_, err := verifiedChain(chain, roots, registered, at)
+	return err
+}
+
+// verifiedChain does the work of CheckCertificate and returns the path that
+// verified, leaf first. path[1] is the certificate that signed the leaf.
+func verifiedChain(chain []*x509.Certificate, roots *x509.CertPool, registered [32]byte, at time.Time) ([]*x509.Certificate, error) {
 	if len(chain) == 0 || chain[0] == nil {
-		return errNoChain
+		return nil, errNoChain
 	}
 	leaf := chain[0]
 	inter := x509.NewCertPool()
@@ -28,20 +35,20 @@ func CheckCertificate(chain []*x509.Certificate, roots *x509.CertPool, registere
 			inter.AddCert(c)
 		}
 	}
-	_, err := leaf.Verify(x509.VerifyOptions{
+	paths, err := leaf.Verify(x509.VerifyOptions{
 		Roots:         roots,
 		Intermediates: inter,
 		CurrentTime:   at,
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
 	})
 	if err != nil {
-		return fmt.Errorf("auth: verify certificate: %w", err)
+		return nil, fmt.Errorf("auth: verify certificate: %w", err)
 	}
 	got := sha256.Sum256(leaf.Raw)
 	if subtle.ConstantTimeCompare(got[:], registered[:]) != 1 {
-		return errNotRegistered
+		return nil, errNotRegistered
 	}
-	return nil
+	return paths[0], nil
 }
 
 // VerifySignature checks that sig is the officer's SHA-256 signature over msg,

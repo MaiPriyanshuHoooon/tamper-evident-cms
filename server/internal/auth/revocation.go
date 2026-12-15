@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
@@ -15,10 +16,11 @@ import (
 )
 
 var (
-	ErrRevoked           = errors.New("auth: certificate is revoked")
-	ErrBadRevocationList = errors.New("auth: revocation list is not signed by the issuer")
-	ErrNoRevocationList  = errors.New("auth: no usable revocation list")
-	errNoIssuer          = errors.New("auth: signature chain has no issuer certificate")
+	ErrRevoked             = errors.New("auth: certificate is revoked")
+	ErrBadRevocationList   = errors.New("auth: revocation list is not signed by the issuer")
+	ErrNoRevocationList    = errors.New("auth: no usable revocation list")
+	ErrStaleRevocationList = errors.New("auth: newest revocation list is past its next update")
+	errNoIssuer            = errors.New("auth: signature chain has no issuer certificate")
 )
 
 // RevocationLists is the add-only store of certificate revocation lists.
@@ -45,9 +47,14 @@ func (r *RevocationLists) Store(ctx context.Context, der []byte) ([32]byte, erro
 // Newest returns the most recently issued list for issuer whose signature
 // checks against issuer's key.
 func (r *RevocationLists) Newest(ctx context.Context, issuer *x509.Certificate) ([32]byte, *x509.RevocationList, error) {
+	return r.NewestAt(ctx, issuer, time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC))
+}
+
+// NewestAt is Newest limited to lists issued (ThisUpdate) at or before at.
+func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate, at time.Time) ([32]byte, *x509.RevocationList, error) {
 	rows, err := r.DB.QueryContext(ctx,
-		`SELECT sha256, body FROM revocation_lists WHERE issuer = $1 ORDER BY issued_on DESC`,
-		issuer.Subject.String())
+		`SELECT sha256, body FROM revocation_lists WHERE issuer = $1 AND issued_on <= $2 ORDER BY issued_on DESC`,
+		issuer.Subject.String(), at.UTC())
 	if err != nil {
 		return [32]byte{}, nil, fmt.Errorf("auth: query revocation lists: %w", err)
 	}
@@ -116,15 +123,16 @@ func CheckSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 		}
 		chain = append(chain, cert)
 	}
-	if err := CheckCertificate(chain, roots, registered, receivedAt); err != nil {
+	path, err := verifiedChain(chain, roots, registered, receivedAt)
+	if err != nil {
 		return err
 	}
-	if len(chain) < 2 {
+	if len(path) < 2 {
 		return errNoIssuer
 	}
-	leaf, issuer := chain[0], chain[1]
+	leaf, issuer := path[0], path[1]
 
-	revokedChecked := false
+	named := false
 	for _, hexHash := range s.CRLs {
 		raw, err := hex.DecodeString(hexHash)
 		if err != nil || len(raw) != sha256.Size {
@@ -136,16 +144,23 @@ func CheckSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 		if err != nil {
 			return err
 		}
-		if crl.Issuer.String() != issuer.Subject.String() || crl.CheckSignatureFrom(issuer) != nil {
-			continue
+		if bytes.Equal(crl.RawIssuer, issuer.RawSubject) && !crl.ThisUpdate.After(receivedAt) && crl.CheckSignatureFrom(issuer) == nil {
+			named = true
 		}
-		if err := CheckNotRevoked(leaf, issuer, crl, receivedAt); err != nil {
-			return err
-		}
-		revokedChecked = true
 	}
-	if !revokedChecked {
+	if !named {
 		return ErrNoRevocationList
+	}
+	// The newest list issued by then decides, whichever list the block names.
+	_, crl, err := lists.NewestAt(ctx, issuer, receivedAt)
+	if err != nil {
+		return err
+	}
+	if !crl.NextUpdate.IsZero() && crl.NextUpdate.Before(receivedAt) {
+		return ErrStaleRevocationList
+	}
+	if err := CheckNotRevoked(leaf, issuer, crl, receivedAt); err != nil {
+		return err
 	}
 
 	sig, err := base64.StdEncoding.DecodeString(s.Sig)

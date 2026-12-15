@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"crypto/x509"
 	"errors"
 	"time"
@@ -50,7 +51,7 @@ type Attempt struct {
 // SignIn checks all factors and returns the TOTP step used, which the caller
 // must store as the account's LastTOTPStep. On any failure it returns step 0
 // and an error for which errors.Is(err, ErrSignInRefused) is true.
-func SignIn(acct Account, a Attempt, roots *x509.CertPool, now time.Time) (int64, error) {
+func SignIn(acct Account, a Attempt, expected []byte, roots *x509.CertPool, now time.Time) (int64, error) {
 	if !acct.Active {
 		return 0, refuse("inactive")
 	}
@@ -64,7 +65,12 @@ func SignIn(acct Account, a Attempt, roots *x509.CertPool, now time.Time) (int64
 	if err := CheckCertificate(a.Chain, roots, acct.CertSHA256, now); err != nil {
 		return 0, refuse("certificate")
 	}
-	if err := VerifySignature(a.Chain[0], a.Challenge, a.ChallengeSig); err != nil {
+	// The signature must cover the challenge the server issued, not the one
+	// the caller sent, or an old (challenge, signature) pair could be replayed.
+	if len(expected) == 0 || subtle.ConstantTimeCompare(a.Challenge, expected) != 1 {
+		return 0, refuse("signature")
+	}
+	if err := VerifySignature(a.Chain[0], expected, a.ChallengeSig); err != nil {
 		return 0, refuse("signature")
 	}
 	return step, nil

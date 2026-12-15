@@ -30,10 +30,17 @@ func (s Secrets) gcm() (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
+const minTOTPSecret = 20 // 160 bits, RFC 4226
+
+var errShortTOTPSecret = errors.New("auth: TOTP secret is shorter than 20 bytes")
+
 // SetCredentials stores the Argon2id hash of password and the TOTP secret,
 // encrypted with AES-256-GCM under a fresh random nonce (nonce || ciphertext).
 // It replaces any earlier row and resets the last used TOTP step to 0.
 func (s Secrets) SetCredentials(ctx context.Context, db *sql.DB, userID, password string, totpSecret []byte) error {
+	if len(totpSecret) < minTOTPSecret {
+		return errShortTOTPSecret
+	}
 	hash, err := HashPassword(password)
 	if err != nil {
 		return err
@@ -78,7 +85,7 @@ func (s Secrets) decrypt(userID string, enc []byte) ([]byte, error) {
 // it records the used TOTP step, creates the session and queues a "signin ok"
 // event in one transaction. On a refusal it queues only the refusal event and
 // returns the refusal error. Other errors are returned as they are.
-func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a Attempt, ip string, roots *x509.CertPool, now time.Time) (string, Session, error) {
+func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a Attempt, expected []byte, ip string, roots *x509.CertPool, now time.Time) (string, Session, error) {
 	acct, role, found, err := s.load(ctx, db, userID)
 	if err != nil {
 		return "", Session{}, err
@@ -86,7 +93,7 @@ func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a 
 	if !found {
 		return "", Session{}, s.refused(ctx, db, userID, "", ip, now, refuse("password"))
 	}
-	step, err := SignIn(acct, a, roots, now)
+	step, err := SignIn(acct, a, expected, roots, now)
 	if err != nil {
 		return "", Session{}, s.refused(ctx, db, userID, role, ip, now, err)
 	}
