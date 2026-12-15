@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B1 / M2 Identity — in progress
 - **Last feature done:** F2.8 two-person user changes, with M1 F1.6 projection for the users table
-- **Next feature:** M2 module review (code-reviewer, then security-auditor) of F2.1–F2.4, F2.7, F2.8 and M1 F1.6. Then M3 (first not-✅ feature in `phases/P1-mvp/M3-*.md`). F2.5/F2.6 wait for D-8 (ADR-017).
+- **Next feature:** finish M2 code-review fixes (B1, B2, N4, N6 in `users`/`ledger` — tests written, code in progress), then the M2 security audit, then M3. F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -172,8 +172,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-10 · May the person being changed sign one step of their own change? — 2026-12-15
 - **Question:** code review N5. The spec does not forbid the user being changed (e.g. an Auditor being promoted) from confirming their own change, or the same certificate being registered to two users.  **Chosen for now:** not yet refused; recorded here. **Recommended:** refuse both (the target may sign neither step; a certificate fingerprint may belong to only one user).  **Undo cost:** low.
 
-### [ ] D-9 · How the first users are created at installation — 2026-12-15
-- **Question:** the two-person rule (FR-ADM-04) needs a Super Admin and a Lab Manager to exist before anyone can be added. The docs do not say how the first ones are made.  **Chosen:** while no user is active, the proposer and confirmer of a user change are not checked against the users table (they must still be two different people with the right roles and DSC signatures). From the first confirmed change on, both must be active users with those roles.  **Risk:** whoever saves the first blocks decides the first accounts, so installation must be done with two people present and the first blocks checked by the Auditor.  **Undo cost:** low before go-live.
+### [ ] D-9 · How the first users are created at installation — 2026-12-15 (tightened after code review B1/N4)
+- **Question:** the two-person rule (FR-ADM-04) needs a Super Admin and a Lab Manager before anyone can be added. The docs do not say how the first ones are made.
+- **Chosen:** installation lasts from the start of the ledger until the first confirmation is accepted. During it, each signer must be named, with the same role, by an installation proposal, and signs with the certificate named there. The Super Admin and the Lab Manager may each propose their own record (only during installation). A user ID may be named by only one installation proposal, and one certificate may belong to only one user. Every step is DSC-signed and the signature is checked at saving. Example: Super Admin proposes self; Lab Manager proposes self; Super Admin proposes the Auditor; Lab Manager confirms the Auditor (installation ends); the Auditor confirms the Super Admin and the Lab Manager.
+- **Also chosen:** a proposal made during installation can be confirmed afterwards even though its proposer is not yet active (otherwise installation cannot finish). After installation every signer must be an active user with the role they claim, and a proposal can be confirmed only while its proposer is active.
+- **Risk:** whoever holds the first two certificates creates the first accounts, so installation must be done with the officers present and the first blocks checked by the Auditor.  **Undo cost:** low before go-live.
 
 ### [ ] D-8 · Which signing program on the officer's computer — 2026-12-15  ⚠ needs your decision
 - **Question:** how the browser reaches the DSC USB token (ADR-004 left this open).  **Proposed:** our own small Go program `cms-signer` using the token's PKCS#11 driver, with its own window that shows what is signed ([ADR-017](docs/02-architecture/adr/ADR-017-signing-program.md), options compared there). Needs a PKCS#11 binding (new dependency).  **Not built:** F2.5, F2.6 and the sign-in endpoint wait for your answer, because this is hard to undo.  **Undo cost:** high once officers have it installed.
