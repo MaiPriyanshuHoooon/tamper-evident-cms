@@ -27,7 +27,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 	switch c.Action {
 	case actionAssigned:
 		return writeAssignment(ctx, tx, c, n, after)
-	case actionReceived, actionImaged, actionMismatch:
+	case actionReceived, actionImaged, actionMismatch, actionNotExamined:
 		return writeStep(ctx, tx, c, n, after)
 	case "case.rejected":
 		if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = 'rejected', last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
@@ -59,7 +59,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 }
 
 // Rebuild fills empty cases, case_files and items tables from the ledger in one transaction: the
-// registrations as cases.Rebuild does, then every case.accepted, case.rejected, items.assigned, items.received, item.imaged and item.mismatch block in ledger
+// registrations as cases.Rebuild does, then every case.accepted, case.rejected, items.assigned, items.received, item.imaged, item.mismatch and item.not_examined block in ledger
 // order. Each decision must pass what Apply checked: the actor held the role and the certificate
 // at that block (users.VerifiedHistory), the role may take the action, the data is valid for the
 // case, and the signature is valid. Nothing is written if any check fails or a table is not empty.
@@ -96,7 +96,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
 		cur := states[b.CaseRef]
-		decision := c.Action == "case.accepted" || c.Action == "case.rejected" || c.Action == actionAssigned || isStep(c.Action)
+		decision := hasContentCheck(c.Action)
 		if decision {
 			if err := checkDecision(ctx, tx, b, e, c, cur, history[b.CaseRef], h, roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
@@ -118,6 +118,16 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 		return fmt.Errorf("workflow: rebuild: commit: %w", err)
 	}
 	return nil
+}
+
+// hasContentCheck lists the actions that checkContent checks and writeDecision writes. A later
+// action with a content check is added here, in checkContent and in writeDecision.
+func hasContentCheck(action string) bool {
+	switch action {
+	case "case.accepted", "case.rejected", actionAssigned, actionNotExamined:
+		return true
+	}
+	return isStep(action)
 }
 
 // checkDecision repeats for a stored decision block the checks Apply made when it was saved.

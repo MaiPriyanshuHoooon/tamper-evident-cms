@@ -179,6 +179,8 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 	switch c.Action {
 	case actionReceived, actionImaged, actionMismatch:
 		return checkStep(c, prior)
+	case actionNotExamined:
+		return checkNotExamined(c.Data)
 	case actionAssigned:
 		return checkAssignment(ctx, c.Data, who)
 	case "case.rejected":

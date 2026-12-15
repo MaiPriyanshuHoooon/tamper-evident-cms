@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.5 receipt and fingerprint check
-- **Next feature:** M4 F4.6 "Not examined" after a mismatch (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.6 "Not examined"
+- **Next feature:** M4 F4.7 report per item with tool, version and log (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.6 — `feat(workflow): Lab Manager signs items "Not examined" after a mismatch, with a reason each`
+- **Built:** `workflow/notexamined.go` (strict parser); wired into the one content check, write hook and Rebuild (`hasContentCheck` now lists every action with a content check in one place). SRS: FR-WF-17, FR-WF-12, FR-LED-04.
+- **Read first:** `server/internal/workflow/notexamined.go`, D-21
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-21.
+- **Not done / uncertain:** the "done when" test marks the other item reported through the ledger state only; F4.7 (reports) must update `m1Reported` in `notexamined_test.go` when reports write rows.
 
 ### [ ] M4 · F4.5 — `feat(workflow): receipt with seal and fingerprint check, imaging fingerprints, signed mismatch record`
 - **Built:** `workflow/receipt.go`: strict parsers for `items.received`, `item.imaged`, `item.mismatch`; `checkStep` (shape → assigned analyst from the ledger → registered values from the registration block → comparison) shared by Apply and Rebuild; `ErrMismatch`, `ErrNotAssigned`; rows written through the one write hook. `cases.ReadHash` exported (one `{alg, sha256}` reader). SRS: FR-WF-05, FR-WF-09, FR-LED-04.
@@ -267,6 +274,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-21 · "Not examined" block — 2026-12-15
+- **Question:** building F4.6, the SRS/SDS say only that the Lab Manager signs "Not examined" with "the reason".  **Chosen:** one block may cover several items in mismatch, with one reason per item (`reasons: [{mark, reason}]`); it does not point back to the mismatch block (the state machine already requires the item to be in "mismatch"). Only the Lab Manager signs; an item "Not examined" counts as finished for the technical review (FR-WF-12, FR-WF-17).  **Undo cost:** low (one parser).
 
 ### [ ] D-20 · Receipt, imaging and mismatch details — 2026-12-15
 - **Question:** building F4.5, SDS §10 gives the steps but not the block fields.  **Chosen:**
