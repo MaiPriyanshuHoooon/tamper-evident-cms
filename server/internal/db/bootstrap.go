@@ -11,7 +11,7 @@ import (
 // the server, signed in as the PostgreSQL superuser, on the database the system
 // will use (SDS §2.7). It is safe to run again.
 //
-// It creates the database accounts (no passwords: they are set afterwards with
+// It creates the database accounts and the schema_migrations table (no passwords: they are set afterwards with
 // psql's \password, so that no password appears in a command log) and hands the
 // schema to cms_owner, which nobody can sign in as.
 func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
@@ -52,7 +52,8 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 				CREATE ROLE cms_emergency LOGIN;
 			END IF;
 		END $$`,
-		// A role made earlier by hand could have been given LOGIN or other powers: undo them.
+		// A role made earlier by hand could have been given LOGIN or other role
+		// attributes: undo them. limit: memberships granted by hand are not undone.
 		`ALTER ROLE cms_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`ALTER ROLE cms_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`ALTER ROLE cms_auditor_ro NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
@@ -66,6 +67,13 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 		`ALTER SCHEMA public OWNER TO cms_owner`,
 		`REVOKE ALL ON SCHEMA public FROM PUBLIC`,
 		`GRANT USAGE ON SCHEMA public TO cms_app, cms_auditor_ro, cms_backup`,
+		// Made here, under the lock, so that two migration runners never race to create it.
+		`CREATE TABLE IF NOT EXISTS schema_migrations (
+			version    text PRIMARY KEY,
+			alg        text NOT NULL CHECK (alg = 'SHA-256'),
+			sha256     text NOT NULL,
+			applied_at timestamptz NOT NULL)`,
+		`ALTER TABLE schema_migrations OWNER TO cms_owner`,
 	}
 	for _, s := range steps {
 		if _, err := c.ExecContext(ctx, s); err != nil {

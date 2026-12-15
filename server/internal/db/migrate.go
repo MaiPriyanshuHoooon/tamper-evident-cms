@@ -55,6 +55,10 @@ func load(fsys fs.FS) ([]migration, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read migration %s: %w", name, err)
 		}
+		// fs.ReadDir sorts by name, so a repeated number is always next to its twin.
+		if len(ms) > 0 && ms[len(ms)-1].version[:4] == name[:4] {
+			return nil, fmt.Errorf("migration %q: number %s is used twice", name, name[:4])
+		}
 		sum := sha256.Sum256(body)
 		ms = append(ms, migration{strings.TrimSuffix(name, ".sql"), string(body), hex.EncodeToString(sum[:])})
 	}
@@ -68,7 +72,8 @@ func load(fsys fs.FS) ([]migration, error) {
 //
 // Every change is made as cms_owner, so cms_owner owns every table. The caller
 // signs in as the emergency account (or, at installation, the superuser), which
-// may SET ROLE cms_owner (SDS §2.7).
+// may SET ROLE cms_owner (SDS §2.7). Bootstrap must have run first: it creates
+// the accounts and the schema_migrations table.
 func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) (err error) {
 	ms, err := load(fsys)
 	if err != nil {
@@ -82,14 +87,6 @@ func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) (err error) {
 	defer func() { err = errors.Join(err, discard(conn)) }()
 	if _, err := conn.ExecContext(ctx, `SET ROLE cms_owner`); err != nil {
 		return fmt.Errorf("migrate: act as table owner: %w", err)
-	}
-
-	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
-		version    text PRIMARY KEY,
-		alg        text NOT NULL CHECK (alg = 'SHA-256'),
-		sha256     text NOT NULL,
-		applied_at timestamptz NOT NULL)`); err != nil {
-		return fmt.Errorf("create schema_migrations: %w", err)
 	}
 
 	applied := map[string]string{}

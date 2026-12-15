@@ -159,3 +159,45 @@ func TestBootstrap_ReleasesItsLock(t *testing.T) {
 		t.Fatalf("%d advisory locks still held after Bootstrap", held)
 	}
 }
+
+func TestMigrate_RefusesRepeatedNumber(t *testing.T) {
+	_, conn := dbtest.New(t)
+	fsys := fstest.MapFS{
+		"0001_a.sql": {Data: []byte("SELECT 1;")},
+		"0001_b.sql": {Data: []byte("SELECT 2;")},
+	}
+	if err := db.Migrate(context.Background(), conn, fsys); err == nil {
+		t.Fatal("Migrate accepted two migrations numbered 0001; the order would depend on their names")
+	}
+}
+
+// In production the emergency account runs migrations (SDS §2.7).
+func TestMigrate_AsEmergencyAccount(t *testing.T) {
+	u, super := dbtest.New(t)
+	if err := db.Migrate(context.Background(), dbtest.As(t, u, "cms_emergency"), db.Migrations); err != nil {
+		t.Fatalf("migrate as cms_emergency: %v", err)
+	}
+	var owner string
+	if err := super.QueryRow(`SELECT tableowner FROM pg_tables WHERE tablename = 'ledger_blocks'`).Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	if owner != "cms_owner" {
+		t.Fatalf("ledger_blocks owned by %q, want cms_owner", owner)
+	}
+}
+
+func TestMigrate_TwoRunnersAtOnce(t *testing.T) {
+	u, super := dbtest.New(t)
+	errs := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { errs <- db.Migrate(context.Background(), dbtest.As(t, u, "cms_emergency"), twoMigrations()) }()
+	}
+	for i := 0; i < 2; i++ {
+		if err := <-errs; err != nil {
+			t.Errorf("runner %d: %v", i+1, err)
+		}
+	}
+	if got := count(t, super, "SELECT count(*) FROM t1"); got != 1 {
+		t.Fatalf("rows in t1 = %d, want 1: a migration ran twice", got)
+	}
+}
