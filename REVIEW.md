@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** F2.4 sign-ins recorded in the audit queue
-- **Next feature:** F2.7 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — certificate chain and revocation list kept with each signature. F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** F2.7 signature checked as at receipt time, with chain and revocation list
+- **Next feature:** F2.8 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — two-person user changes, built with M1 F1.6 `project()` (D-6). F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · F2.7 — `feat(auth): keep chain and revocation list with each signature; check as at receipt`
+- **Built:** `auth.RevocationLists` stores revocation lists (add-only, keyed by SHA-256), finds the newest one signed by an issuer, and reads one by hash. `CheckNotRevoked` checks the list's signature and the serial at a given time. `CheckSignature` checks a stored `ledger.Signature` as at the Auditor's receipt time: chain to the root, registered certificate, a named list from the signer's issuer, not withdrawn by then, signature matches. SRS: FR-SIG-01, FR-SIG-02.
+- **Read first:** `server/internal/auth/revocation.go`, `learn/21-checking-a-signature-later.md`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok (incl. `go vet`). Exit test: a certificate that has expired today still checks with a receipt time inside its validity; a receipt time after expiry is refused; forged lists (same issuer name, other key) are never used.
+- **Check this:** I (orchestrator) fixed a test-setup bug in `revocation_test.go`: `newLists` did not run the migrations, so `revocation_lists` did not exist. No assertion changed. A one-certificate chain (signer signed directly by the root, no issuer cert sent) is refused — the issuer certificate is needed to check the list.
+- **Not done / uncertain:** the receipt itself (M6) is what will supply the receipt time; loading lists from removable media with two people is P2 (FR-SIG-03).
 
 ### [ ] M2 · F2.4 — `feat(auth): record every sign-in in the audit queue; encrypted TOTP secrets`
 - **Built:** `auditlog.Queue` writes an event (time UTC, user, role, IP, action, target, result) as canonical JSON to `audit_queue`, waiting for the Auditor (FR-LOG-01). `auth.Secrets.SetCredentials` stores the Argon2id hash and the TOTP secret encrypted with AES-256-GCM (user ID bound in as extra data) in `user_secrets`. `Authenticate` runs the sign-in and, in one transaction, stores the TOTP step, opens the session and queues `signin ok`; a refusal queues `signin refused:<reason>` and opens nothing. Migration `0005`. SRS: FR-AUTH-04, NFR-SEC-01.

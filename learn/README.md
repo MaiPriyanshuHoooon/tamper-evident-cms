@@ -24,3 +24,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 18 | [Database migrations](18-database-migrations.md) | Database set-up, software updates |
 | 19 | [Add-only tables and database accounts](19-add-only-tables.md) | Ledger, database set-up |
 | 20 | [Proving that no outside connection is made](20-proving-no-outside-connection.md) | Network test (NFR-OPS-01) |
+| 21 | [Checking a signature after its certificate has expired](21-checking-a-signature-later.md) | FR-SIG-01, FR-SIG-02 |
