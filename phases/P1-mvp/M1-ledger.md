@@ -18,7 +18,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 |---|---|---|---|---|---|
 | ✅ | F1.1 | Canonical JSON and the block envelope: all fields, DSC signature and certificate, or the sign-in record number for a session action | FR-LED-01 | Every field of SDS §3.2 is in the block; same input gives the same bytes | `feat(ledger): canonical JSON, signed content and block envelope` |
 | ✅ | F1.2 | Block code = SHA-256 over the whole block and the previous code; algorithm name stored; times in UTC | FR-LED-02, NFR-INT-01, NFR-INT-02 | Changing any field changes the code; block 1 uses 32 zero bytes | `feat(ledger): block code is SHA-256 of the envelope, block row from envelope` |
-| ⬜ | F1.3 | Append under an advisory lock, one-time signing ID, case block numbers 1, 2, 3… | FR-LED-06 | 50 simultaneous signers are all saved, none refused, no gaps | — |
+| ✅ | F1.3 | Append under an advisory lock, one-time signing ID, case block numbers 1, 2, 3… | FR-LED-06 | 50 simultaneous signers are all saved, none refused, no gaps | `feat(ledger): append blocks under one advisory lock with one-time IDs` |
 | ⬜ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | FR-MRK-01 | RFC 6962 test vectors pass | — |
 | ⬜ | F1.5 | Inclusion and consistency proofs | FR-MRK-02 | Proofs verify; a changed block makes them fail | — |
 | ⬜ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | FR-LED-04 | Drop and rebuild gives identical tables | — |
@@ -29,4 +29,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
-- From the M0 code review (finding 6): F1.3 must revoke the advisory-lock functions from PUBLIC and grant them to `cms_app` alone (SDS §2.7), with a test that `cms_auditor_ro` cannot take the lock.
+- From the M0 code review (finding 6): advisory-lock functions revoked from PUBLIC and granted to `cms_app` alone — done in Bootstrap (`TestBootstrap_LockAndLargeObjectFunctionsNotPublic`).
+- F1.3 builds SDS §3.3 commit steps 2, 3, 5 and the insert of step 6. Still to come with later features: signature checks before the lock (M2), the re-checks under the lock and writing the projected rows (F1.6, M4), deleting the pending action (M4), sending to the Auditor (M6).

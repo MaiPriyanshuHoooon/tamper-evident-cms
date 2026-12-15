@@ -57,7 +57,7 @@ How to maintain this file:
 ## 4. Hash-Chained Ledger and Integrity
 1. Hash-chained ledger with one block per recorded action, holding the block number, the case's own running number, time, case, action, officer and role, every recorded field, file fingerprints, DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the code of the previous block. <!-- FR-LED-01 | planned -->
 2. Block code calculated as SHA-256 of the whole block, including the signature and certificate when present and the previous block's code; a change to any block breaks the link to every later block. <!-- FR-LED-02 | planned -->
-3. Ledger stored add-only; changes and deletions refused by the application and by database permissions. No person can sign in as the owner of the ledger tables. <!-- FR-LED-03 | planned -->
+3. Ledger stored add-only; changes and deletions refused by the application and by database permissions. No person can sign in as the owner of the ledger tables. <!-- FR-LED-03 | shipped -->
 4. The ledger is the master copy. Case tables are a working copy that can be rebuilt from the blocks, with identical result. <!-- FR-LED-04 | planned -->
 5. A mistake corrected only by a new DSC-signed block that names the earlier block and gives the reason. After acceptance, only free-text fields, and identity fields with the Lab Manager's second signature; nothing after release. Never a user, role, certificate, fingerprint, accepted seal number, decision or assignment. <!-- FR-LED-05 | planned -->
 6. Several officers can sign at the same time without any being refused; block numbers are given when saved. <!-- FR-LED-06 | planned -->

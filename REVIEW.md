@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M1 Ledger — in progress
-- **Last feature done:** F1.2 block code
-- **Next feature:** F1.3 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — append under an advisory lock, 50 signers at once
+- **Last feature done:** F1.3 append under an advisory lock
+- **Next feature:** F1.4 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — Merkle tree, RFC 6962
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M1 · F1.3 — `feat(ledger): append blocks under one advisory lock with one-time IDs`
+- **Built:** `ledger.Append` saves one block in one `READ COMMITTED` transaction: `pg_advisory_xact_lock(1)` as its own statement, then reads the head, refuses a used one-time ID (`ErrIDUsed`, also from the unique index), sets `n` = head + 1, `prev` = head's code (zeros for block 1), `case_seq` = the case's last + 1, inserts. Never updates or deletes. SRS: FR-LED-06, FR-LED-03 (code half: a test scans the package for UPDATE/DELETE/TRUNCATE on ledger tables).
+- **Read first:** `server/internal/ledger/append.go`, `server/internal/ledger/append_test.go`
+- **Try it:** `make test`, or `go test -run Concurrent -count=5 ./internal/ledger/` with `CMS_TEST_DB_URL` set
+- **Tests:** `make test` 6 runs in a row → all green. 50 goroutines as the real `cms_app` account: all saved, `n` 1..50, chain links checked, `case_seq` without gaps.
+- **Check this:** only SDS §3.3 steps 2, 3, 5 and the insert are built; the rest is listed in the M1 module notes. A failure while running `make test` in parallel packages was found and fixed (Debug notes).
+- **Not done / uncertain:** signature checks, re-checks under the lock and the projected rows come later.
 
 ### [ ] M1 · F1.2 — `feat(ledger): block code is SHA-256 of the envelope, block row from envelope`
 - **Built:** `ledger.Code` = SHA-256 of the exact envelope bytes; the envelope holds `prev`, the signatures or sign-in number, so the code covers them (FR-LED-02). `Block` is one `ledger_blocks` row; `NewBlock` builds it, copying `n`, case, `case_seq` and the one-time ID out of the envelope for search; `FromEnvelope` rebuilds it from stored bytes. `Alg` = "SHA-256" is stored with every code (NFR-INT-01); times are UTC with "Z" (NFR-INT-02).

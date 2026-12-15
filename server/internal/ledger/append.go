@@ -1,0 +1,106 @@
+package ledger
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// ErrIDUsed means the content's one-time ID is already in the ledger (FR-LED-06).
+var ErrIDUsed = errors.New("ledger: one-time id already used")
+
+// Signed is a finished action: the canonical content bytes plus either the
+// officer's DSC signatures or a sign-in session number (exactly one).
+type Signed struct {
+	Content    json.RawMessage
+	Signatures []Signature
+	Session    int64
+}
+
+// Append saves s as the next block (SDS 3.3, commit steps 2-6) and returns it.
+// Any failure rolls back, so nothing is saved.
+//
+// limit: one advisory lock means one block is saved at a time. That is enough
+// for about 50 users (SDS 3.3); the upgrade path is one lock per case.
+func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Block, error) {
+	var c struct {
+		Case string `json:"case"`
+		ID   string `json:"id"`
+	}
+	if err := json.Unmarshal(s.Content, &c); err != nil {
+		return Block{}, fmt.Errorf("ledger: append: content: %w", err)
+	}
+
+	tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return Block{}, fmt.Errorf("ledger: append: begin: %w", err)
+	}
+	defer tx.Rollback() // no-op after Commit
+
+	// The lock is taken before the head is read, so the head cannot move
+	// under us. It is released when the transaction ends.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
+		return Block{}, fmt.Errorf("ledger: append: lock: %w", err)
+	}
+
+	var n int64
+	var prev []byte
+	err = tx.QueryRowContext(ctx, `SELECT n, code FROM ledger_blocks ORDER BY n DESC LIMIT 1`).Scan(&n, &prev)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Block{}, fmt.Errorf("ledger: append: read head: %w", err)
+	}
+
+	var used bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks WHERE action_id = $1)`, c.ID).Scan(&used); err != nil {
+		return Block{}, fmt.Errorf("ledger: append: check id: %w", err)
+	}
+	if used {
+		return Block{}, fmt.Errorf("ledger: append: %w", ErrIDUsed)
+	}
+
+	e := Envelope{
+		N: n + 1, Content: s.Content, SavedAt: savedAt.UTC(),
+		Session: s.Session, Signatures: s.Signatures,
+	}
+	copy(e.Prev[:], prev) // stays all zeros for the first block
+	if c.Case != "" {
+		var last sql.NullInt64
+		err := tx.QueryRowContext(ctx, `SELECT max(case_seq) FROM ledger_blocks WHERE case_ref = $1`, c.Case).Scan(&last)
+		if err != nil {
+			return Block{}, fmt.Errorf("ledger: append: read case_seq: %w", err)
+		}
+		e.CaseSeq = last.Int64 + 1
+	}
+
+	b, err := NewBlock(e)
+	if err != nil {
+		return Block{}, err
+	}
+
+	var caseRef sql.NullString
+	var caseSeq sql.NullInt64
+	if b.CaseRef != "" {
+		caseRef = sql.NullString{String: b.CaseRef, Valid: true}
+		caseSeq = sql.NullInt64{Int64: b.CaseSeq, Valid: true}
+	}
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO ledger_blocks (n, case_ref, case_seq, action_id, alg, code, envelope) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		b.N, caseRef, caseSeq, b.ActionID, b.Alg, b.Code[:], b.Envelope)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && strings.Contains(pgErr.ConstraintName, "action_id") {
+			return Block{}, fmt.Errorf("ledger: append: %w", ErrIDUsed)
+		}
+		return Block{}, fmt.Errorf("ledger: append: insert: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Block{}, fmt.Errorf("ledger: append: commit: %w", err)
+	}
+	return b, nil
+}
