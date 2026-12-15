@@ -2,8 +2,6 @@ package ledger
 
 import (
 	"crypto/sha256"
-	"encoding/json"
-	"fmt"
 )
 
 // Alg names the hash algorithm; it is stored next to every hash (NFR-INT-01).
@@ -33,15 +31,12 @@ func NewBlock(e Envelope) (Block, error) {
 	if err != nil {
 		return Block{}, err
 	}
-	var c struct {
-		Case string `json:"case"`
-		ID   string `json:"id"`
-	}
-	if err := json.Unmarshal(e.Content, &c); err != nil {
-		return Block{}, fmt.Errorf("ledger: block content: %w", err)
+	caseRef, id, err := e.checkContent() // already passed inside Bytes; read once more for the copies
+	if err != nil {
+		return Block{}, err
 	}
 	return Block{
-		N: e.N, CaseRef: c.Case, CaseSeq: e.CaseSeq, ActionID: c.ID,
+		N: e.N, CaseRef: caseRef, CaseSeq: e.CaseSeq, ActionID: id,
 		Alg: Alg, Code: Code(raw), Envelope: raw,
 	}, nil
 }

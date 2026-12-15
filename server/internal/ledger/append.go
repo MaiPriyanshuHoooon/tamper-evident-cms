@@ -32,12 +32,9 @@ type Signed struct {
 // contention saved_at can be a second or so out of block order. Block order
 // (n) is the custody order; saved_at is only the time the caller made it.
 func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Block, error) {
-	var c struct {
-		Case string `json:"case"`
-		ID   string `json:"id"`
-	}
-	if err := json.Unmarshal(s.Content, &c); err != nil {
-		return Block{}, fmt.Errorf("ledger: append: content: %w", err)
+	caseRef, id, err := readContent(s.Content)
+	if err != nil {
+		return Block{}, fmt.Errorf("ledger: append: %w", err)
 	}
 
 	tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
@@ -60,7 +57,7 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 	}
 
 	var used bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks WHERE action_id = $1)`, c.ID).Scan(&used); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks WHERE action_id = $1)`, id).Scan(&used); err != nil {
 		return Block{}, fmt.Errorf("ledger: append: check id: %w", err)
 	}
 	if used {
@@ -72,9 +69,9 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 		Session: s.Session, Signatures: s.Signatures,
 	}
 	copy(e.Prev[:], prev) // stays all zeros for the first block
-	if c.Case != "" {
+	if caseRef != "" {
 		var last sql.NullInt64
-		err := tx.QueryRowContext(ctx, `SELECT max(case_seq) FROM ledger_blocks WHERE case_ref = $1`, c.Case).Scan(&last)
+		err := tx.QueryRowContext(ctx, `SELECT max(case_seq) FROM ledger_blocks WHERE case_ref = $1`, caseRef).Scan(&last)
 		if err != nil {
 			return Block{}, fmt.Errorf("ledger: append: read case_seq: %w", err)
 		}
@@ -86,15 +83,15 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 		return Block{}, err
 	}
 
-	var caseRef sql.NullString
+	var dbCaseRef sql.NullString
 	var caseSeq sql.NullInt64
 	if b.CaseRef != "" {
-		caseRef = sql.NullString{String: b.CaseRef, Valid: true}
+		dbCaseRef = sql.NullString{String: b.CaseRef, Valid: true}
 		caseSeq = sql.NullInt64{Int64: b.CaseSeq, Valid: true}
 	}
 	_, err = tx.ExecContext(ctx,
 		`INSERT INTO ledger_blocks (n, case_ref, case_seq, action_id, alg, code, envelope) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		b.N, caseRef, caseSeq, b.ActionID, b.Alg, b.Code[:], b.Envelope)
+		b.N, dbCaseRef, caseSeq, b.ActionID, b.Alg, b.Code[:], b.Envelope)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "ledger_blocks_action_id_key" {

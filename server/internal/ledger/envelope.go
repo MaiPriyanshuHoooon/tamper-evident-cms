@@ -174,7 +174,7 @@ func (e Envelope) Bytes() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ledger: envelope saved_at: %w", err)
 	}
-	if err := e.checkContent(); err != nil {
+	if _, _, err := e.checkContent(); err != nil {
 		return nil, err
 	}
 
@@ -207,77 +207,86 @@ func (e Envelope) Bytes() ([]byte, error) {
 	return append(out, '}'), nil
 }
 
-// checkContent requires canonical content, with "case" present exactly when case_seq is set.
-func (e Envelope) checkContent() error {
+// checkContent requires canonical content that meets the schema, with "case"
+// present exactly when case_seq is set. It returns the case and one-time ID.
+func (e Envelope) checkContent() (caseRef, id string, err error) {
 	canon, err := Canonical(e.Content)
 	if err != nil {
-		return fmt.Errorf("ledger: envelope content: %w", err)
+		return "", "", fmt.Errorf("ledger: envelope content: %w", err)
 	}
 	if !bytes.Equal(canon, e.Content) {
-		return errors.New("ledger: envelope content is not in canonical form")
+		return "", "", errors.New("ledger: envelope content is not in canonical form")
 	}
-	hasCase, err := checkContentSchema(e.Content)
-	if err != nil {
-		return err
+	if caseRef, id, err = readContent(e.Content); err != nil {
+		return "", "", err
 	}
-	if hasCase != (e.CaseSeq > 0) {
-		return errors.New("ledger: envelope case_seq is set exactly when the content names a case")
+	if (caseRef != "") != (e.CaseSeq > 0) {
+		return "", "", errors.New("ledger: envelope case_seq is set exactly when the content names a case")
 	}
-	return nil
+	return caseRef, id, nil
 }
 
 // checkContentSchema enforces the content schema of SDS 3.1 on canonical
 // content bytes and reports whether the content names a case.
-func checkContentSchema(content []byte) (hasCase bool, err error) {
-	var c struct {
-		Action json.RawMessage `json:"action"`
-		Actor  json.RawMessage `json:"actor"`
-		Case   json.RawMessage `json:"case"`
-		Data   json.RawMessage `json:"data"`
-		ID     json.RawMessage `json:"id"`
-		Role   json.RawMessage `json:"role"`
-		Time   json.RawMessage `json:"time"`
+// contentKeys are the only keys signed content may have (SDS §3.1); true marks
+// the required ones.
+var contentKeys = map[string]bool{"action": true, "actor": true, "case": false, "data": true, "id": true, "role": true, "time": true}
+
+// readContent checks signed content against the SDS §3.1 schema and returns
+// its case reference ("" for none) and one-time ID. It is the one place the
+// content is read: keys are matched exactly, because Go's struct decoding folds
+// case ("Case" and "caſe" both fill "case"), and a reader of the exact bytes
+// would then see another case than the ledger files the block under.
+func readContent(content []byte) (caseRef, id string, err error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(content, &m); err != nil {
+		return "", "", fmt.Errorf("ledger: envelope content: %w", err)
 	}
-	dec := json.NewDecoder(bytes.NewReader(content))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&c); err != nil {
-		return false, fmt.Errorf("ledger: envelope content: %w", err)
+	for k := range m {
+		if _, ok := contentKeys[k]; !ok {
+			return "", "", fmt.Errorf("ledger: envelope content: unknown key %q", k)
+		}
 	}
-	text := func(name string, raw json.RawMessage) (string, error) {
+	for k, required := range contentKeys {
+		if _, ok := m[k]; required && !ok {
+			return "", "", fmt.Errorf("ledger: envelope content: %s is missing", k)
+		}
+	}
+	text := func(name string) (string, error) {
+		raw := m[name]
 		var s string
 		if len(raw) == 0 || raw[0] != '"' || json.Unmarshal(raw, &s) != nil || s == "" {
 			return "", fmt.Errorf("ledger: envelope content: %s must be non-empty text", name)
 		}
 		return s, nil
 	}
-	for name, raw := range map[string]json.RawMessage{"action": c.Action, "actor": c.Actor, "role": c.Role} {
-		if _, err := text(name, raw); err != nil {
-			return false, err
+	for _, name := range []string{"action", "actor", "role"} {
+		if _, err := text(name); err != nil {
+			return "", "", err
 		}
 	}
-	if len(c.Case) > 0 {
-		if _, err := text("case", c.Case); err != nil {
-			return false, err
+	if _, ok := m["case"]; ok {
+		if caseRef, err = text("case"); err != nil {
+			return "", "", err
 		}
 	}
-	id, err := text("id", c.ID)
-	if err != nil {
-		return false, err
+	if id, err = text("id"); err != nil {
+		return "", "", err
 	}
 	if !isID(id) {
-		return false, errors.New("ledger: envelope content: id must be 32 lowercase hex characters")
+		return "", "", errors.New("ledger: envelope content: id must be 32 lowercase hex characters")
 	}
-	t, err := text("time", c.Time)
+	t, err := text("time")
 	if err != nil {
-		return false, err
+		return "", "", err
 	}
 	if parsed, err := time.Parse(timeLayout, t); err != nil || parsed.Format(timeLayout) != t {
-		return false, errors.New("ledger: envelope content: time must be UTC whole seconds with Z")
+		return "", "", errors.New("ledger: envelope content: time must be UTC whole seconds with Z")
 	}
-	if len(c.Data) == 0 || c.Data[0] != '{' {
-		return false, errors.New("ledger: envelope content: data must be an object")
+	if d := m["data"]; len(d) == 0 || d[0] != '{' {
+		return "", "", errors.New("ledger: envelope content: data must be an object")
 	}
-	return len(c.Case) > 0, nil
+	return caseRef, id, nil
 }
 
 func appendSignatures(out []byte, sigs []Signature) ([]byte, error) {

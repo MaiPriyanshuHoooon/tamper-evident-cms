@@ -29,6 +29,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
+- From the M1 security audit (finding 1): signed content is read only by `readContent`, with exact keys. `project` (F1.6) and every later reader of `data` must also read with exact keys (a map), never Go struct tags, which fold case.
 - **F1.6 and F1.7 wait for the first actions (D-6).** `project` needs real actions and working-copy tables; the first are the user blocks (`user.proposed`, `user.confirmed`, M2 F2.8) and the case blocks (M3). F1.6 is built with M2 F2.8 (users table) and extended in M3; F1.7 after M3/M4 give the correctable fields and states. M1's review covered F1.1–F1.5; F1.6 and F1.7 are reviewed with the module they land in.
 - From the M0 code review (finding 6): advisory-lock functions revoked from PUBLIC and granted to `cms_app` alone — done in Bootstrap (`TestBootstrap_LockAndLargeObjectFunctionsNotPublic`).
 - F1.3 builds SDS §3.3 commit steps 2, 3, 5 and the insert of step 6. Still to come with later features: signature checks before the lock (M2), the re-checks under the lock and writing the projected rows (F1.6, M4), deleting the pending action (M4), sending to the Auditor (M6).

@@ -55,6 +55,14 @@ func badContents() []badContent {
 		{"data null", `{"action":"x","actor":"a","data":null,` + okID + `,"role":"r",` + okTime + `}`, 0},
 		{"case empty", `{"action":"x","actor":"a","case":"","data":{},` + okID + `,"role":"r",` + okTime + `}`, 1},
 		{"case number", `{"action":"x","actor":"a","case":5,"data":{},` + okID + `,"role":"r",` + okTime + `}`, 1},
+		// Keys are matched exactly. Go's JSON reader folds case ("Case", and "caſe"
+		// with U+017F, both read as "case"), so a reader of the exact bytes would see
+		// one case and a folding reader another (M1 security audit, finding 1).
+		{"folded case key beside case", `{"action":"x","actor":"a","case":"B/2026","caſe":"A/2026","data":{},` + okID + `,"role":"r",` + okTime + `}`, 1},
+		{"Case in capitals, no case", `{"Case":"A/2026","action":"x","actor":"a","data":{},` + okID + `,"role":"r",` + okTime + `}`, 0},
+		{"Case in capitals, with case_seq", `{"Case":"A/2026","action":"x","actor":"a","data":{},` + okID + `,"role":"r",` + okTime + `}`, 1},
+		{"ID in capitals", `{"ID":"00112233445566778899aabbccddeeff","action":"x","actor":"a","data":{},"role":"r",` + okTime + `}`, 0},
+		{"Action beside action", `{"Action":"y","action":"x","actor":"a","data":{},` + okID + `,"role":"r",` + okTime + `}`, 0},
 	}
 }
 
