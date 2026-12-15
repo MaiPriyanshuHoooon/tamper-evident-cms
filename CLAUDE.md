@@ -17,8 +17,29 @@ Rules for Claude Code and every agent working in this repository. `AGENTS.md` po
 | **executor** | Sonnet | Writes the smallest production code that makes the tests pass | Edits, skips or weakens tests |
 | **code-reviewer** | Opus | Reviews the module diff for correctness and over-engineering | Rewrites the feature |
 | **security-auditor** | Opus | Security and evidence-integrity audit of the module | Approves anything with an open blocking finding |
+| **reader** | Haiku | Finds things in the repo and returns `file:line` + a short summary | Edits files |
 
 Agent definitions are in `.claude/agents/`. The full workflow is in `docs/06-process/workflow.md`.
+
+## 2a. Where to look: read the map, not the repo
+Tokens on Opus and Sonnet are expensive. **Never read the whole repository.**
+- **Always read first, every session:** this file, then `REVIEW.md` → *Where we are*. Nothing else until you know what the next task needs.
+- **To find anything** (a function, a requirement, where a rule is stated): send the **`reader` agent (Haiku)**. Read yourself only the exact lines it points to, and only when you are about to change them.
+- **Graph first:** if `graphify-out/` exists, `graphify query "<question>"` or `graphify-out/GRAPH_REPORT.md` answers structure questions before any search. Rebuild it at the end of each module with `/graphify . --update`.
+
+| You need | Read |
+|---|---|
+| Where the work stands, what is next | `REVIEW.md` → *Where we are* |
+| Which features a module has, its exit test | `docs/05-delivery/build-phases.md` (only your module's row) |
+| What a requirement says (FR-/NFR- ID) | `docs/01-requirements/SRS.md` (only that ID's row) |
+| How a part works inside | `docs/03-design/SDS.md` (only that section) |
+| How parts connect, deployment | `docs/02-architecture/architecture.md` |
+| Why a decision was made | `docs/02-architecture/adr/README.md`, then the one ADR |
+| A gap and how it is covered | `docs/01-requirements/gap-register.md` (one row) |
+| A screen | `docs/04-ui/ui-spec.md` + the one PNG in `docs/04-ui/mockups/` |
+| Test rules | `docs/06-process/tdd.md` |
+| Docs to update with a feature | §7 |
+| The approved pipeline (only when docs seem to disagree) | `docs/reference/CMS-Pipeline-Architecture-v2.pdf` |
 
 ## 3. Autonomous mode: the user reviews later, through `REVIEW.md`
 The user is away and reviews later. **Do not stop and wait for approval.** Keep building, and leave a clear trail in [`REVIEW.md`](REVIEW.md).
@@ -78,6 +99,7 @@ The same change that adds a feature also updates:
 | Building each ticket | `tdd` (one vertical slice; run tests once the feature is complete, §3) |
 | Hard bug | `diagnosing-bugs` (ends in a regression test) |
 | Module review | `code-review`, `ponytail-review`, `security-review` |
+| Map the repo as a graph (end of each module) | `graphify` (`.claude/skills/graphify/`) |
 
 Matt Pocock's skills are installed with `claude plugin install mattpocock-skills@claude-plugins-official`, then `/setup-matt-pocock-skills` is run once in this repository.
 

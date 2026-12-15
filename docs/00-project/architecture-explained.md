@@ -20,7 +20,7 @@ A briefing for explaining the system to a senior officer. It follows `docs/refer
 
 **One sentence for the senior:** *"No one person, not even the main server's administrator, can change a record without it being found within about a minute."*
 
-We say **tamper-evident** (a change is found), never "tamper-proof". No software can stop the person who owns the machine; our system makes sure the change is detected, the case is held, and the original is restored.
+We say **tamper-evident** (a change is found), never call it "tamper-proof". No software can stop the person who owns the machine; our system makes sure the change is detected, the case is held, and the original is restored.
 
 ---
 

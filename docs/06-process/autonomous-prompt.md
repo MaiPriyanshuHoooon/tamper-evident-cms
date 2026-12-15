@@ -5,7 +5,7 @@ Paste this into a new Claude Code session on the `tamper-evident-cms` repository
 ```text
 You are building the Tamper-Evident Case Management System in this repo, autonomously. I am away and will review later.
 
-1. Read CLAUDE.md in full, then REVIEW.md → "Where we are". That is your resume point. Then read the docs CLAUDE.md §1 points to for the current module.
+1. Read CLAUDE.md in full, then REVIEW.md → "Where we are". That is your resume point. Read other files only as CLAUDE.md §2a says: use the `reader` agent (Haiku) for every search, and read yourself only the lines you will change.
 2. Follow CLAUDE.md §3 (autonomous mode): build one feature at a time in the order of docs/05-delivery/build-phases.md. Do not stop to ask me for approval.
 3. Test and verify once per feature, when the feature is complete — not after every step. Only mark it done after you have run it and seen it pass.
 4. After each feature: add its entry to REVIEW.md (Review queue + Where we are), then commit with a ONE-LINE Conventional Commit message, author Priyanshu Malik, no Co-Authored-By or AI attribution, and push to origin main.
