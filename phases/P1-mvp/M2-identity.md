@@ -18,7 +18,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 |---|---|---|---|---|---|
 | ✅ | F2.1 | Users and the six roles: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin | FR-AUTH-02 | Each user has exactly one role | `feat(auth): six roles and the users working-copy table` |
 | ✅ | F2.2 | Sign-in: password (memory-hard hash) + authenticator code + DSC certificate check; no secrets in logs, URLs or errors | FR-AUTH-01, NFR-SEC-01 | Each factor missing or wrong is refused; logs hold no secret | `feat(auth): sign-in factor checks: Argon2id password, TOTP, DSC certificate and challenge` |
-| ⬜ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | FR-AUTH-03 | Every endpoint × every role test passes | — |
+| ✅ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | FR-AUTH-03 | Every endpoint × every role test passes | `feat(api): deny-by-default routes with role lists, database sessions and CSRF check` |
 | ⬜ | F2.4 | Every sign-in, including failures, in the audit log | FR-AUTH-04 | Failed and successful sign-ins are both recorded | — |
 | ⬜ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | FR-SIG-04, FR-SIG-05 | PIN never reaches the web page; a changed file is refused | — |
 | ⬜ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | FR-AUTH-05 | Next signature after idle asks for the PIN again | — |
@@ -30,5 +30,6 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
+- F2.3 built the route table, role check, sessions and CSRF check. "IO sees own cases, analyst own items" is checked per case and item, so it comes with the case and item endpoints (M3, M4), each with a test. Session idle expiry is not yet enforced (`last_seen` is kept).
 - F2.2 built the factor checks as pure functions (`auth.SignIn`). Still to come: storing `user_secrets` (password hash, TOTP secret encrypted, last TOTP step), the sign-in endpoint and session (F2.3), the audit event (F2.4), how the signing program sends the certificate chain and signed challenge (F2.5), revocation lists (F2.7), and brute-force limits per account and per IP (SDS §12).
 - Build M1 F1.6 (`project(blocks) → rows`, drop and rebuild gives identical tables) together with F2.8: the user blocks are the first actions it projects (D-6).

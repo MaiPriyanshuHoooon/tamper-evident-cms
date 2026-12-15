@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** F2.2 sign-in factor checks
-- **Next feature:** F2.3 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — deny-by-default role check on every endpoint. Read the M2 Notes (what F2.2 left for later).
+- **Last feature done:** F2.3 deny-by-default routes and sessions
+- **Next feature:** F2.4 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — every sign-in, failures too, in the audit log. Read the M2 Notes.
 - **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · F2.3 — `feat(api): deny-by-default routes with role lists, database sessions and CSRF check`
+- **Built:** `api.New` builds the web API from a route list; each route must name its roles (or be marked public), else it is refused at start. Unknown → 404, no session → 401, role not listed → 403, a write without the right `X-CSRF-Token` → 403. `auth.Sessions` keeps sessions in the database (migration `0004_sessions.sql`), storing only the SHA-256 of the token; the role is read from `users` at every request. First route: `GET /api/me`. SRS: FR-AUTH-03.
+- **Read first:** `server/internal/api/api.go`, `server/internal/auth/session.go`, `server/internal/api/api_test.go`
+- **Try it:** `make test`
+- **Tests:** `make test` → api, auth, db, ledger, merkle, netcheck ok; web 1 passed. The role matrix iterates `api.Routes()`, so every route added later is tested with every role automatically.
+- **Check this:** that `cms_auditor_ro` and `cms_backup` have no rights on `sessions` (session hashes are not theirs to read).
+- **Not done / uncertain:** own-case/own-item checks (M3, M4); setting the cookie with HttpOnly, Secure, SameSite=Strict comes with the sign-in endpoint; no idle expiry yet.
 
 ### [ ] M2 · F2.2 — `feat(auth): sign-in factor checks: Argon2id password, TOTP, DSC certificate and challenge`
 - **Built:** `HashPassword`/`CheckPassword` (Argon2id, m=64 MiB, t=3, p=2, PHC text; ADR-016, D-7); `TOTPCode`/`CheckTOTP` (RFC 6238, ±1 step, replay refused); `CheckCertificate` (registered fingerprint, dates, chain to the CA roots) and `VerifySignature` (RSA or ECDSA with SHA-256); `SignIn` runs all of them and gives one error, "sign-in refused", for every failure, with the reason kept for the audit log only. SRS: FR-AUTH-01, NFR-SEC-01.
