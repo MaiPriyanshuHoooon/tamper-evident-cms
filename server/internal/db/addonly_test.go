@@ -3,8 +3,13 @@ package db_test
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"maps"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
@@ -37,21 +42,31 @@ func migrated(t *testing.T) (string, *sql.DB) {
 }
 
 func changes(table string) []string {
-	return []string{
+	table = "public." + table // named in full, so an account without the schema is refused, not lost
+	qs := []string{
 		"UPDATE " + table + " SET alg = 'SHA-256'",
 		"DELETE FROM " + table,
 		"TRUNCATE " + table + " CASCADE",
 	}
+	if table != "public.ledger_blocks" { // receipts refers to ledger_blocks, so it can only be truncated with CASCADE
+		qs = append(qs, "TRUNCATE "+table)
+	}
+	return qs
 }
 
-func refused(t *testing.T, who string, conn *sql.DB, setRole string) {
+// refused tries every change on every add-only table as one account and expects
+// each to be refused for lack of rights (SQLSTATE 42501). For an account that
+// holds the table's rights (owner, superuser), the refusal must come from that
+// table's own add-only trigger, not from a foreign key or another table.
+func refused(t *testing.T, who string, conn *sql.DB, setRole string, byTrigger bool, super *sql.DB) {
 	t.Helper()
 	ctx := context.Background()
+	before := rowCounts(t, super)
 	for _, table := range addOnly {
 		for _, q := range changes(table) {
 			c, err := conn.Conn(ctx)
 			if err != nil {
-				t.Fatal(err)
+				t.Fatalf("%s: connect: %v", who, err)
 			}
 			if setRole != "" {
 				if _, err := c.ExecContext(ctx, "SET ROLE "+setRole); err != nil {
@@ -59,43 +74,73 @@ func refused(t *testing.T, who string, conn *sql.DB, setRole string) {
 				}
 			}
 			_, err = c.ExecContext(ctx, q)
+			c.Raw(func(any) error { return driver.ErrBadConn }) // never reuse a session that changed role
 			c.Close()
-			if err == nil {
+			var pgErr *pgconn.PgError
+			switch {
+			case err == nil:
 				t.Errorf("%s: %q succeeded; add-only tables must refuse it (FR-LED-03)", who, q)
+			case !errors.As(err, &pgErr) || pgErr.Code != "42501":
+				t.Errorf("%s: %q refused for the wrong reason: %v (want SQLSTATE 42501)", who, q, err)
+			case byTrigger && !strings.Contains(pgErr.Message, "table "+table+" is add-only"):
+				t.Errorf("%s: %q not refused by %s's own trigger: %v", who, q, table, err)
 			}
 		}
 	}
-	var n int
-	if err := conn.QueryRow("SELECT count(*) FROM ledger_blocks").Scan(&n); err == nil && n != 1 {
-		t.Errorf("%s: ledger_blocks has %d rows after refused changes, want 1", who, n)
+	if after := rowCounts(t, super); !maps.Equal(before, after) {
+		t.Errorf("%s: row counts changed from %v to %v", who, before, after)
 	}
 }
 
-func TestAddOnly_ChangesRefusedForEveryAccount_FR_LED_03(t *testing.T) {
-	u, super := migrated(t)
+func rowCounts(t *testing.T, super *sql.DB) map[string]int {
+	t.Helper()
+	counts := map[string]int{}
+	for _, table := range addOnly {
+		var n int
+		if err := super.QueryRow("SELECT count(*) FROM " + table).Scan(&n); err != nil {
+			t.Fatalf("count %s: %v", table, err)
+		}
+		if n == 0 {
+			t.Fatalf("%s is empty: the test needs a row to try to change", table)
+		}
+		counts[table] = n
+	}
+	return counts
+}
 
-	// A Super Admin's database account: health figures only (SDS §2.7). Its real
-	// creation comes with user administration (M7); here it is a plain login role
-	// in pg_monitor, to prove no right reaches it through PUBLIC.
+// adminAccount makes a stand-in for a Super Admin's database account: a plain
+// login role in pg_monitor. Its real creation comes with user administration (M7).
+func adminAccount(t *testing.T, super *sql.DB) string {
+	t.Helper()
+	const name = "cms_admin_test"
 	if _, err := super.Exec(`DO $$ BEGIN
 		IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_admin_test') THEN
 			CREATE ROLE cms_admin_test LOGIN IN ROLE pg_monitor;
 		END IF; END $$`); err != nil {
 		t.Fatal(err)
 	}
+	return name
+}
+
+func TestAddOnly_ChangesRefusedForEveryAccount_FR_LED_03(t *testing.T) {
+	u, super := migrated(t)
+
+	// A Super Admin's database account: health figures only (SDS §2.7). No right
+	// may reach it through PUBLIC.
+	admin := adminAccount(t, super)
 
 	// It may not even connect to the system's database: health figures are read
 	// from the server-wide views through the "postgres" database.
-	if err := dbtest.As(t, u, "cms_admin_test").Ping(); err == nil {
+	if err := dbtest.As(t, u, admin).Ping(); err == nil {
 		t.Error("cms_admin_test connected to the system's database; admin accounts get no right on it (FR-ADM-03)")
 	}
 	for _, who := range []string{"cms_app", "cms_auditor_ro", "cms_backup", "cms_emergency"} {
-		refused(t, who, dbtest.As(t, u, who), "")
+		refused(t, who, dbtest.As(t, u, who), "", false, super)
 	}
 	// The emergency account may act as the owner; the trigger still refuses.
-	refused(t, "cms_emergency as cms_owner", dbtest.As(t, u, "cms_emergency"), "cms_owner")
+	refused(t, "cms_emergency as cms_owner", dbtest.As(t, u, "cms_emergency"), "cms_owner", true, super)
 	// Even the database superuser (which no one may sign in as, SDS §2.7) is refused by the trigger.
-	refused(t, "superuser", super, "")
+	refused(t, "superuser", super, "", true, super)
 }
 
 func TestAddOnly_AppMayReadAndInsertOnly_FR_LED_03(t *testing.T) {
@@ -125,14 +170,8 @@ func TestAddOnly_AppMayReadAndInsertOnly_FR_LED_03(t *testing.T) {
 		}
 	}
 	// The Super Admin's account cannot even read the ledger.
-	if _, err := super.Exec(`DO $$ BEGIN
-		IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_admin_test') THEN
-			CREATE ROLE cms_admin_test LOGIN IN ROLE pg_monitor;
-		END IF; END $$`); err != nil {
-		t.Fatal(err)
-	}
 	var n int
-	if err := dbtest.As(t, u, "cms_admin_test").QueryRow("SELECT count(*) FROM ledger_blocks").Scan(&n); err == nil {
+	if err := dbtest.As(t, u, adminAccount(t, super)).QueryRow("SELECT count(*) FROM ledger_blocks").Scan(&n); err == nil {
 		t.Error("cms_admin_test could read ledger_blocks; admin accounts get no case or ledger rights (FR-ADM-03)")
 	}
 }

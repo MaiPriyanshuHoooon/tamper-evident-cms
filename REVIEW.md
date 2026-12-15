@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B0 / M0 Foundation — in progress
 - **Last feature done:** F0.5 network test — all M0 features built
-- **Next step:** M0 module review (code-reviewer, then security-auditor), then M1 Ledger [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md)
+- **Next step:** M0 module review in progress: code review FAIL (2 blocking findings), fixing them; then security audit, then M1 Ledger [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md)
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
