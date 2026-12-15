@@ -221,14 +221,23 @@ func noRepeats(v json.RawMessage, name string) error {
 
 func isNull(raw json.RawMessage) bool { return string(raw) == "null" }
 
-// text reads a JSON string that is 1 to 500 characters, not blank, with no control characters.
-func text(raw json.RawMessage, key string) (string, error) {
+// jsonString reads a JSON string value.
+func jsonString(raw json.RawMessage, key string) (string, error) {
 	if len(raw) == 0 || raw[0] != '"' {
 		return "", invalid(key, "must be text")
 	}
 	var s string
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return "", invalid(key, "%v", err)
+	}
+	return s, nil
+}
+
+// text reads a JSON string that is 1 to 500 characters, not blank, with no control characters.
+func text(raw json.RawMessage, key string) (string, error) {
+	s, err := jsonString(raw, key)
+	if err != nil {
+		return "", err
 	}
 	if strings.TrimSpace(s) == "" {
 		return "", invalid(key, "must not be empty")

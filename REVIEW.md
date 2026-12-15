@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M3 F3.3 queues sorted by legal due date within priority
-- **Next feature:** M3 F3.4 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — case documents fingerprinted on upload. M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** M3 F3.4 case documents with fingerprints
+- **Next feature:** M3 F3.6 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — evidence items of the 8 types (F3.5 Part A follows it, since it needs items). M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M3 · F3.4 — `feat(cases): case documents with fingerprint and algorithm; case_files table`
+- **Built:** `cases.ParseDocuments` reads the case's document list (request letter, seizure list, seal impression, source's Part A, other): each with its SHA-256 (lowercase hex) and the algorithm name `SHA-256`, exact keys, no repeated file; a Part A must name the item it belongs to. `cases.CheckStored` checks in one query that every document is in the write-once store. Migration 0009 `case_files` (foreign keys to `cases` and `files`, add-only for the app and by trigger). SRS: FR-CASE-02.
+- **Read first:** `server/internal/cases/documents.go`, `server/internal/db/migrations/0009_case_files.sql`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. FIPS 180-2 vectors through the real store; every key rule; table checks, keys and rights.
+- **Check this:** I (orchestrator) changed one line in `storage_test.go`: the superuser `TRUNCATE files` became `TRUNCATE files CASCADE`. The new foreign key from `case_files` made plain TRUNCATE fail on the key before the add-only trigger, so the test no longer proved the trigger exists; with CASCADE only the trigger can refuse it, and the test still asserts the trigger's own message. Stricter, not looser.
+- **Not done / uncertain:** saving the document rows from the signed block (F3.10).
 
 ### [ ] M3 · F3.3 — `feat(cases): queues sorted by legal due date within priority`
 - **Built:** `cases.Queue(statuses)` returns the cases in the given states with their legal due date and reason, ordered by priority (the Lab Manager's if set, else the one asked for), then due date (cases with none last), then registration date, then case reference. One query; an empty state list is refused, never read as "all". The due date is only ever what the officer entered. SRS: FR-CASE-05, FR-WF-03.

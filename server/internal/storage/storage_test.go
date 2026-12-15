@@ -351,7 +351,7 @@ func TestFilesTable_AddOnly_FR_LED_03(t *testing.T) {
 		for _, q := range []string{
 			"UPDATE public.files SET size = 4",
 			"DELETE FROM public.files",
-			"TRUNCATE public.files",
+			"TRUNCATE public.files CASCADE", // CASCADE passes the case_files foreign key, so only the trigger can refuse
 		} {
 			_, err := conn.Exec(q)
 			var pgErr *pgconn.PgError

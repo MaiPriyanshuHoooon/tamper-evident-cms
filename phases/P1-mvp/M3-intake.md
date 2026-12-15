@@ -19,7 +19,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F3.1 | Streamed SHA-256 hashing and write-once store, files named by fingerprint | FR-ITEM-03, NFR-PERF-03 | Memory does not grow with file size; a stored file cannot be replaced | `feat(storage): streamed SHA-256 and write-once file store named by fingerprint` |
 | ✅ | F3.2 | Case form with the legal fields: FIR / GD / court order, police station, sections, court, pending before 1 July 2024 | FR-CASE-01, FR-CASE-04 | Missing required fields are refused | `feat(cases): case details with legal fields read with exact keys; cases table` |
 | ✅ | F3.3 | Legal due date and reason, shown on every queue and sorted within priority | FR-CASE-05 | Queues sort by due date within each priority | `feat(cases): queues sorted by legal due date within priority` |
-| ⬜ | F3.4 | Case documents, each fingerprinted on upload | FR-CASE-02 | Each document has a SHA-256 with algorithm name | — |
+| ✅ | F3.4 | Case documents, each fingerprinted on upload | FR-CASE-02 | Each document has a SHA-256 with algorithm name | `feat(cases): case documents with fingerprint and algorithm; case_files table` |
 | ⬜ | F3.5 | Part A prompt for uploaded files; shown at acceptance when missing | FR-CRT-03 | Missing Part A is flagged at acceptance | — |
 | ⬜ | F3.6 | Evidence items of the 8 types, with mark, seal, seizure details and photographs | FR-ITEM-01, FR-ITEM-02 | All 8 types can be added with their fields | — |
 | ⬜ | F3.7 | Device details for the s.63 Schedule: make, model, colour, serial, IMEI / UIN / UID / MAC / Cloud ID | FR-ITEM-04 | Fields saved and in the block | — |
@@ -34,4 +34,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 ## Notes
 - F3.1: the 256 MiB memory test runs in `make test`; the SRS 10 GB test is run by hand before a release. FR-ITEM-03 stays *planned* in the technical specification until the upload endpoint uses the store. True write-once (no delete even by an administrator) is the NAS (ADR-012).
 - F3.2 builds the case details check (`cases.ParseDetails`) and the `cases` table. Writing the row from a signed `case.registered` block, and the case reference format, come with F3.10. `io` is not a form field: the officer is the block's actor.
+- Order: F3.5 (Part A flag at acceptance) needs the evidence items, so it is built after F3.6.
 - Extend M1 F1.6 `project` with the case blocks; build M1 F1.7 (corrections, SDS §3.5) once the case and item fields exist (D-6).
