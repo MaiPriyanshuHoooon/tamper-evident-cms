@@ -32,6 +32,16 @@ type Signed struct {
 // contention saved_at can be a second or so out of block order. Block order
 // (n) is the custody order; saved_at is only the time the caller made it.
 func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Block, error) {
+	return AppendChecked(ctx, conn, s, savedAt, nil)
+}
+
+// AppendChecked is Append with a check (SDS 3.4). After the lock, the head
+// read, the ID check and the case number, check gets the block about to be
+// inserted and the open transaction. It may read and write working-copy rows
+// there; they commit with the block. If check returns an error, nothing is
+// saved and that error is returned (wrapped, so errors.Is finds it).
+func AppendChecked(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time,
+	check func(ctx context.Context, tx *sql.Tx, next Block) error) (Block, error) {
 	caseRef, id, err := readContent(s.Content)
 	if err != nil {
 		return Block{}, fmt.Errorf("ledger: append: %w", err)
@@ -81,6 +91,12 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 	b, err := NewBlock(e)
 	if err != nil {
 		return Block{}, err
+	}
+
+	if check != nil {
+		if err := check(ctx, tx, b); err != nil {
+			return Block{}, fmt.Errorf("ledger: append: check: %w", err)
+		}
 	}
 
 	var dbCaseRef sql.NullString

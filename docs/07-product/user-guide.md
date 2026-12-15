@@ -74,7 +74,7 @@ Only custody and decision steps are signed. Only the report download and comment
 
 ## 7. Administrators
 *Planned (M2, M7; gateway in P2).*
-- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To change a user, role or certificate, **propose** the change; the Lab Manager must confirm it. You cannot open any case, and you cannot open your own activity log. Both are refused and recorded.
+- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To change a user, role or certificate, **propose** the change; the Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case, and you cannot open your own activity log. Both are refused and recorded.
 - Both need a DSC token.
 
 ## 8. Status words

@@ -25,3 +25,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 19 | [Add-only tables and database accounts](19-add-only-tables.md) | Ledger, database set-up |
 | 20 | [Proving that no outside connection is made](20-proving-no-outside-connection.md) | Network test (NFR-OPS-01) |
 | 21 | [Checking a signature after its certificate has expired](21-checking-a-signature-later.md) | FR-SIG-01, FR-SIG-02 |
+| 22 | [Two-person user changes and rebuilding the users table](22-two-person-user-changes.md) | FR-ADM-04, FR-LED-04 |

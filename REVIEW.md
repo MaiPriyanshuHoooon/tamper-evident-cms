@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** F2.7 signature checked as at receipt time, with chain and revocation list
-- **Next feature:** F2.8 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — two-person user changes, built with M1 F1.6 `project()` (D-6). F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** F2.8 two-person user changes, with M1 F1.6 projection for the users table
+- **Next feature:** M2 module review (code-reviewer, then security-auditor) of F2.1–F2.4, F2.7, F2.8 and M1 F1.6. Then M3 (first not-✅ feature in `phases/P1-mvp/M3-*.md`). F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,15 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · F2.8 + M1 F1.6 — `feat(users): two-person user changes as ledger blocks; users table rebuilt from blocks`
+- **Built:** `ledger.AppendChecked` runs a check inside the append transaction, under the ledger lock (ADR-018). Package `users`: `Project(blocks)` builds the users table from `user.proposed` / `user.confirmed` blocks (pure function); `Save` refuses a user change that breaks the rules and writes the changed row with its block; `Rebuild` fills an empty users table from the ledger. Migration `0006` makes `users.last_block` checked at commit. SRS: FR-ADM-04, FR-LED-04 (users table only).
+- **Rules:** Super Admin proposes, Lab Manager confirms; the Auditor confirms changes to a Lab Manager; a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor; the two must be different people; a proposal is confirmed once; a proposal overtaken by another change is refused; both steps must carry a DSC signature; actors must be active users with the role they claim, except during installation (D-9).
+- **Read first:** `server/internal/users/project.go`, `server/internal/users/users.go`, `server/internal/ledger/append.go`, `docs/02-architecture/adr/ADR-018-rows-written-with-their-block.md`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. Exit tests: one person alone refused, both steps are blocks; a varied history saved, users table emptied, rebuilt → identical rows.
+- **Check this:** D-9 (installation actors are not in the users table); the signatures are only checked to be present here — checking them against the registered certificate at saving is part of the M3 save pipeline. Telling the officer and the Auditor of a change (FR-ADM-04) comes with notifications.
+- **Not done / uncertain:** no HTTP endpoint or screen for user changes yet.
 
 ### [ ] M2 · F2.7 — `feat(auth): keep chain and revocation list with each signature; check as at receipt`
 - **Built:** `auth.RevocationLists` stores revocation lists (add-only, keyed by SHA-256), finds the newest one signed by an issuer, and reads one by hash. `CheckNotRevoked` checks the list's signature and the serial at a given time. `CheckSignature` checks a stored `ledger.Signature` as at the Auditor's receipt time: chain to the root, registered certificate, a named list from the signer's issuer, not withdrawn by then, signature matches. SRS: FR-SIG-01, FR-SIG-02.

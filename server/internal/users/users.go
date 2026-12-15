@@ -1,0 +1,124 @@
+package users
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+)
+
+// Save adds a user.proposed or user.confirmed block (SDS 10.3). The block is
+// refused unless the whole user history with it passes Project. A confirmation
+// writes the changed users row in the same transaction as the block.
+func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time) (ledger.Block, error) {
+	var c struct {
+		Action string `json:"action"`
+	}
+	if err := json.Unmarshal(s.Content, &c); err != nil {
+		return ledger.Block{}, fmt.Errorf("users: content: %w", err)
+	}
+	if c.Action != actionProposed && c.Action != actionConfirmed {
+		return ledger.Block{}, fmt.Errorf("users: %q is not a user action", c.Action)
+	}
+	return ledger.AppendChecked(ctx, conn, s, savedAt,
+		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+			// limit: every user block (case_ref NULL) is read and projected on each Save, so the cost
+			// grows with the ledger. Fine for about 50 users and a few hundred
+			// user blocks. Upgrade path: project from the users table plus the
+			// open proposals.
+			blocks, err := readBlocks(ctx, tx)
+			if err != nil {
+				return err
+			}
+			projected, err := Project(append(blocks, next))
+			if err != nil {
+				return err
+			}
+			if c.Action != actionConfirmed {
+				return nil
+			}
+			for _, u := range projected {
+				if u.LastBlock == next.N {
+					return upsert(ctx, tx, u)
+				}
+			}
+			return fmt.Errorf("users: block %d changed no user", next.N)
+		})
+}
+
+// Rebuild fills an empty users table from the ledger. It refuses a ledger that
+// Project refuses, and a table that is not empty.
+func Rebuild(ctx context.Context, conn *sql.DB) error {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("users: rebuild: begin: %w", err)
+	}
+	defer tx.Rollback() // no-op after Commit
+	// Same lock as ledger saves, so no block is added while we read.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
+		return fmt.Errorf("users: rebuild: lock: %w", err)
+	}
+	var found bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users)`).Scan(&found); err != nil {
+		return fmt.Errorf("users: rebuild: %w", err)
+	}
+	if found {
+		return fmt.Errorf("users: rebuild: the users table is not empty")
+	}
+	blocks, err := readBlocks(ctx, tx)
+	if err != nil {
+		return err
+	}
+	projected, err := Project(blocks)
+	if err != nil {
+		return err
+	}
+	for _, u := range projected {
+		if err := upsert(ctx, tx, u); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("users: rebuild: commit: %w", err)
+	}
+	return nil
+}
+
+func readBlocks(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT n, action_id, alg, code, envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n`)
+	if err != nil {
+		return nil, fmt.Errorf("users: read blocks: %w", err)
+	}
+	defer rows.Close()
+	var blocks []ledger.Block
+	for rows.Next() {
+		var b ledger.Block
+		var code []byte
+		if err := rows.Scan(&b.N, &b.ActionID, &b.Alg, &code, &b.Envelope); err != nil {
+			return nil, fmt.Errorf("users: read blocks: %w", err)
+		}
+		copy(b.Code[:], code)
+		blocks = append(blocks, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("users: read blocks: %w", err)
+	}
+	return blocks, nil
+}
+
+func upsert(ctx context.Context, tx *sql.Tx, u User) error {
+	_, err := tx.ExecContext(ctx,
+		`INSERT INTO users (user_id, name, role, cert_sha256, cert_alg, active, last_block)
+		 VALUES ($1, $2, $3, $4, 'SHA-256', $5, $6)
+		 ON CONFLICT (user_id) DO UPDATE SET
+		   name = EXCLUDED.name, role = EXCLUDED.role, cert_sha256 = EXCLUDED.cert_sha256,
+		   cert_alg = EXCLUDED.cert_alg, active = EXCLUDED.active, last_block = EXCLUDED.last_block`,
+		u.UserID, u.Name, string(u.Role), u.CertSHA256[:], u.Active, u.LastBlock)
+	if err != nil {
+		return fmt.Errorf("users: write %s: %w", u.UserID, err)
+	}
+	return nil
+}

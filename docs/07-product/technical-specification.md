@@ -96,7 +96,7 @@ How to maintain this file:
 2. The Super Admin has no right to read, create, change, approve, sign or delete case records; they see users, server health and backup status only. Attempts are refused and recorded. <!-- FR-ADM-01 | planned -->
 3. Administrators cannot open their own activity log. <!-- FR-ADM-02 | planned -->
 4. The Super Admin's database account may view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | planned -->
-5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | planned -->
+5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | shipped -->
 6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. <!-- FR-ADM-05 | planned -->
 7. One named person for the main server, who also carries out database upgrades and restores in a maintenance window and runs the restore drill, and one for the evidence storage; the master password sealed in two halves. <!-- FR-ADM-06 | planned -->
 8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->

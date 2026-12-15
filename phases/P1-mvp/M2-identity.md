@@ -23,7 +23,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⛔ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | FR-SIG-04, FR-SIG-05 | PIN never reaches the web page; a changed file is refused | — |
 | ⛔ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | FR-AUTH-05 | Next signature after idle asks for the PIN again | — |
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | FR-SIG-01, FR-SIG-02 | A signature still verifies after its certificate expires (receipt check tested in M6) | `feat(auth): keep chain and revocation list with each signature; check as at receipt` |
-| ⬜ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | FR-ADM-04 | One person alone is refused; both steps are blocks | — |
+| ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | FR-ADM-04 | One person alone is refused; both steps are blocks | `feat(users): two-person user changes as ledger blocks; users table rebuilt from blocks` |
 
 ## Module review
 - Code review: not run
