@@ -10,9 +10,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B2 / M3 Intake reviewed (PASS); next M4 Workflow
-- **Last feature done:** M3 F3.10, then the M3 review and audit fixes (S1–S3 in 036eaf9, a9df249, 6a58ed0)
-- **Next feature:** M4 workflow (`phases/P1-mvp/M4-workflow.md`), first feature not ✅. Before any caller of `storage.Open`: fix R1. When building secret reveal: S4 (decrypt only inside `AppendChecked`). M3 is reviewed (PASS).
+- **Phase / module:** B3 / M4 Workflow — in progress
+- **Last feature done:** M4 F4.1 state machine
+- **Next feature:** M4 F4.2 Lab Manager acceptance check (`phases/P1-mvp/M4-workflow.md`). Before any caller of `storage.Open`: fix M3 re-audit R1. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.1 — `feat(workflow): 12-step state machine worked out from the ledger, one block per action`
+- **Built:** package `workflow`: `Next` (one rules table, SDS §10), `StateOf` (replays a case's blocks), `Apply` (kind check, then under the ledger lock: state from the case's blocks, `Next`, active user with matching role, DSC signature checked as `Register` does; one block or none). `ledger.CaseBlocks` reads one case in order; `users.ActiveCert` is now shared by `cases.Register` and `Apply`. Plain `ledger.Append` now refuses every workflow action prefix (user., case., items., item., report., review., final., secret., record., comment.). SRS: FR-WF-01, FR-WF-09, FR-LED-04.
+- **Read first:** `server/internal/workflow/state.go` (rules table), `server/internal/workflow/apply.go`, D-16
+- **Tests:** `make test` → all packages ok (workflow: transition table over 17 states × 24 actions, replay, concurrency: exactly one of many conflicting actions saved)
+- **Check this:** D-16 transitions; the "Not examined counts as done" choice for closing a case.
+- **Not done / uncertain:** roles per action (F4.2 on); session actions do not yet check the sign-in record exists; `ActiveCert` reads the `users` working table (M3 audit S8). The workflow test PKI is a third copy (N10).
 
 ### [ ] M3 · F3.10 — `feat(cases): submit a case and all items as one signed block; case tables rebuilt from blocks`
 - **Built:** `cases.Register` saves a `case.registered` block signed by the IO: the case details, documents and items are checked (F3.2–F3.8), the IO must be an active IO user whose registered certificate made the signature, the case reference (D-13) must be new, and every document and photograph must be in the write-once store. The block and the case, document and item rows are saved in one transaction (ADR-018). `cases.Project` builds the same rows from the blocks, and `cases.Rebuild` refills empty case tables from the ledger after checking every signature. SRS: FR-CASE-03, FR-LED-04 (case tables). MVP scenario step 1 passes as a test.
@@ -232,6 +239,17 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-16 · Workflow transitions the SDS does not spell out — 2026-12-15
+- **Question:** building F4.1, SDS §10 left gaps in the 12-step state machine.  **Chosen** (the reading that refuses more):
+  - A fingerprint mismatch puts the item in a "mismatch" state; it counts as finished only once the Lab Manager signs "Not examined" (FR-WF-17).
+  - An uploaded file goes from assigned straight to verified on receipt (`data.upload`); a device goes assigned → received → verified.
+  - The case moves only along the SDS 10.2 arrows, one step per block. Technical review starts once every item is reported or "Not examined"; re-sealed and closed count "Not examined" items as done (otherwise such a case could never close — **check this with the lab**).
+  - The report download is allowed only after release; a correction is refused from release onward; a change of IO is allowed in every state except closed; comments in every state.
+  - A lock PIN can be revealed only for an item that is received or verified.
+  - The action names and the `data.items` / `data.upload` keys of action blocks are fixed by these tests.
+  - Every action needs an active user whose registered role matches the block's role. Which role may take which action is added from F4.2.
+  **Undo cost:** low before go-live (one rules table in `server/internal/workflow/state.go`).
 
 ### [ ] D-15 · What happens when a broken block is found in the ledger — 2026-12-15
 - **Question:** M3 re-audit R3: since the S2 fix every user change checks the whole chain, so one bad row (inserted by someone with database insert rights) stops all user changes, while case blocks can still be added after it and can never be rebuilt. No document says how the system recovers.  **Chosen for now:** nothing is changed automatically; the ledger is never edited. The system stops on a broken chain (it refuses user changes and rebuilds), which is the safe side: a broken chain is an incident, to be handled by the Auditor's hold and two-person release (M6). **Planned:** `AppendChecked` will check the last block before adding one and refuse every new block while it is broken (R3/R4), so case blocks also stop. **You decide:** the recovery procedure (who investigates, how the ledger is restored from the Auditor's copy or a backup).  **Undo cost:** low; it is a procedure, not data.

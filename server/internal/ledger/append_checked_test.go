@@ -261,3 +261,51 @@ func TestAppend_ActionsThatOnlyStartWithCaseStillAccepted_N1(t *testing.T) {
 		t.Fatalf("an action that only starts with 'case' was refused: %v", err)
 	}
 }
+
+// F4.1: the workflow actions (items., item., report., review., final., secret., record., comment.) are written
+// only by workflow.Apply, through a check that enforces the order of steps. A nil check refuses them all.
+var workflowActions = []string{
+	"case.accepted", "items.assigned", "item.mismatch", "report.submitted", "review.passed",
+	"final.approved", "secret.revealed", "record.corrected", "comment.added",
+}
+
+func TestAppendChecked_NilCheckRefusesWorkflowActions_F4_1(t *testing.T) {
+	conn := scratchDB(t)
+	for _, action := range workflowActions {
+		if _, err := ledger.AppendChecked(context.Background(), conn, caseActionSigned(t, action), fixedTime, nil); err == nil {
+			t.Errorf("AppendChecked with a nil check accepted %s", action)
+		}
+		if _, err := ledger.Append(context.Background(), conn, caseActionSigned(t, action), fixedTime); err == nil {
+			t.Errorf("Append accepted %s", action)
+		}
+	}
+	if n := countRows(t, conn); n != 0 {
+		t.Fatalf("%d blocks saved, want 0", n)
+	}
+}
+
+func TestAppendChecked_CheckAcceptsWorkflowActions_F4_1(t *testing.T) {
+	conn := scratchDB(t)
+	for _, action := range workflowActions {
+		if _, err := ledger.AppendChecked(context.Background(), conn, caseActionSigned(t, action), fixedTime,
+			func(context.Context, *sql.Tx, ledger.Block) error { return nil }); err != nil {
+			t.Errorf("AppendChecked with a check refused %s: %v", action, err)
+		}
+	}
+	if n := countRows(t, conn); n != len(workflowActions) {
+		t.Fatalf("%d blocks saved, want %d", n, len(workflowActions))
+	}
+}
+
+func TestAppend_NearMissesOfWorkflowPrefixesStillAccepted_F4_1(t *testing.T) {
+	conn := scratchDB(t)
+	near := []string{"itemsx.add", "reporting.add", "commentary.add", "casework.add"}
+	for _, action := range near {
+		if _, err := ledger.Append(context.Background(), conn, caseActionSigned(t, action), fixedTime); err != nil {
+			t.Errorf("%s was refused: %v", action, err)
+		}
+	}
+	if n := countRows(t, conn); n != len(near) {
+		t.Fatalf("%d blocks saved, want %d", n, len(near))
+	}
+}

@@ -23,6 +23,9 @@ type Signed struct {
 	Session    int64
 }
 
+// checkedPrefixes are the action name prefixes that only a package with its own check may write.
+var checkedPrefixes = []string{"user.", "case.", "items.", "item.", "report.", "review.", "final.", "secret.", "record.", "comment."}
+
 // Append saves s as the next block (SDS 3.3, commit steps 2-6) and returns it.
 // Any failure rolls back, so nothing is saved.
 //
@@ -45,12 +48,17 @@ func AppendChecked(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Tim
 	check func(ctx context.Context, tx *sql.Tx, next Block) error) (Block, error) {
 	// N6, S5, N1: user.* blocks change who may act and case.* blocks change the case tables, so only
 	// users.Save and cases.Register write them, through AppendChecked with their rules as the check.
+	// The other case actions are written only by workflow.Apply, which checks the order of steps.
 	if check == nil {
 		var c struct {
 			Action string `json:"action"`
 		}
-		if err := json.Unmarshal(s.Content, &c); err == nil && (strings.HasPrefix(c.Action, "user.") || strings.HasPrefix(c.Action, "case.")) {
-			return Block{}, fmt.Errorf("ledger: append: %q is written only by its own package", c.Action)
+		if err := json.Unmarshal(s.Content, &c); err == nil {
+			for _, p := range checkedPrefixes {
+				if strings.HasPrefix(c.Action, p) {
+					return Block{}, fmt.Errorf("ledger: append: %q is written only by its own package", c.Action)
+				}
+			}
 		}
 	}
 	caseRef, id, err := readContent(s.Content)

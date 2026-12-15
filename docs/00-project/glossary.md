@@ -55,6 +55,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Section 65B**: the Indian Evidence Act 1872 certificate for electronic records, used for a matter pending before 1 July 2024.
 - **Service account**: a database account used only by the system's own programs. A command from any other account raises a live alert.
 - **Signature checked as at signing time** [L 12]: a signature is checked against the certificate as it was when signed, so it can still be checked after the certificate expires.
+- **State (of a case or item)** [L 24]: the workflow step a case or one of its items has reached. It is worked out each time from the case's ledger blocks; no stored status column decides it.
 - **Storage A / B**: A keeps case files, uploads and reports (default). B also keeps full forensic images.
 - **Table owner (`cms_owner`)** [L 19]: the database account that owns every table. Nobody can sign in as it.
 - **Tamper-evident**: changes are detected. Our ledger is tamper-evident; never call it tamper-proof.

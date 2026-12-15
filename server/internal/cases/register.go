@@ -192,17 +192,14 @@ func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.T
 			if r == nil {
 				return refuse(next.N, "not a %s action", actionRegistered)
 			}
-			var role string
-			var active bool
-			var cert []byte
-			err = tx.QueryRowContext(ctx, `SELECT role, active, cert_sha256 FROM users WHERE user_id = $1`, r.actor).Scan(&role, &active, &cert)
-			if errors.Is(err, sql.ErrNoRows) || (err == nil && (!active || role != string(auth.IO))) {
+			role, cert, err := users.ActiveCert(ctx, tx, r.actor)
+			if errors.Is(err, users.ErrNotActive) || (err == nil && role != auth.IO) {
 				return refuse(next.N, "%s is not an active io", r.actor)
 			}
 			if err != nil {
 				return fmt.Errorf("cases: read actor: %w", err)
 			}
-			if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, [32]byte(cert), savedAt); err != nil {
+			if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, cert, savedAt); err != nil {
 				return refuse(next.N, "signature: %v", err)
 			}
 			if err := CheckStored(ctx, tx, r.docs); err != nil {

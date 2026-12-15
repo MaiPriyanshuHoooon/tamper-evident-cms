@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -136,4 +137,23 @@ func upsert(ctx context.Context, tx *sql.Tx, u User) error {
 		return fmt.Errorf("users: write %s: %w", u.UserID, err)
 	}
 	return nil
+}
+
+// ErrNotActive means the user does not exist or is not active.
+var ErrNotActive = errors.New("users: not an active user")
+
+// ActiveCert returns the role and the registered certificate fingerprint of an active
+// user. Cases and workflow check a signature against this certificate.
+func ActiveCert(ctx context.Context, tx *sql.Tx, userID string) (auth.Role, [32]byte, error) {
+	var role string
+	var active bool
+	var cert []byte
+	err := tx.QueryRowContext(ctx, `SELECT role, active, cert_sha256 FROM users WHERE user_id = $1`, userID).Scan(&role, &active, &cert)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !active) {
+		return "", [32]byte{}, ErrNotActive
+	}
+	if err != nil {
+		return "", [32]byte{}, fmt.Errorf("users: read %s: %w", userID, err)
+	}
+	return auth.Role(role), [32]byte(cert), nil
 }

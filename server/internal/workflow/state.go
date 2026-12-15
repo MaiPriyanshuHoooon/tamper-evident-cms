@@ -1,0 +1,247 @@
+package workflow
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+)
+
+// CaseState is the state of a case (SDS 10.2).
+type CaseState string
+
+const (
+	CaseNone          CaseState = ""
+	CaseSubmitted     CaseState = "submitted"
+	CaseRejected      CaseState = "rejected"
+	CaseAccepted      CaseState = "accepted"
+	CaseAssigned      CaseState = "assigned"
+	CaseInExamination CaseState = "in_examination"
+	CaseTechReview    CaseState = "tech_review"
+	CaseFinalReview   CaseState = "final_review"
+	CaseReleased      CaseState = "released"
+	CaseResealed      CaseState = "resealed"
+	CaseClosed        CaseState = "closed"
+)
+
+// ItemState is the state of one item (SDS 10.1).
+type ItemState string
+
+const (
+	ItemRegistered  ItemState = "registered"
+	ItemAssigned    ItemState = "assigned"
+	ItemReceived    ItemState = "received"
+	ItemVerified    ItemState = "verified"
+	ItemMismatch    ItemState = "mismatch"
+	ItemNotExamined ItemState = "not_examined"
+	ItemReported    ItemState = "reported"
+	ItemResealed    ItemState = "resealed"
+	ItemReturned    ItemState = "returned"
+	ItemKept        ItemState = "kept"
+)
+
+// State is a case and its items, keyed by item mark.
+type State struct {
+	Case  CaseState
+	Items map[string]ItemState
+}
+
+// Action is one action of SDS 10.3. Items names the items it covers; Upload is true
+// for the receipt of an uploaded file.
+type Action struct {
+	Name   string
+	Items  []string
+	Upload bool
+}
+
+// Kind tells how the block of an action is made (FR-WF-09, ADR-014).
+type Kind int
+
+const (
+	DSC     Kind = iota // signed by the officer's DSC
+	Session             // made with the sign-in session number
+)
+
+var (
+	ErrOutOfOrder    = errors.New("workflow: action is out of order")
+	ErrUnknownAction = errors.New("workflow: unknown action")
+	ErrUnknownItem   = errors.New("workflow: unknown or missing item")
+	ErrWrongKind     = errors.New("workflow: block is of the wrong kind for the action")
+)
+
+const actionRegistered = "case.registered"
+
+// rule is one row of the transition table: where an action is allowed and what it changes.
+type rule struct {
+	kind  Kind
+	cases []CaseState // the case states that allow the action
+	// Case-level action: toCase is the new case state; empty keeps it.
+	toCase CaseState
+	// Item action: every named item must be in one of from; it moves to to (empty keeps it,
+	// uploadTo replaces to for an uploaded file). derive then works out the new case state.
+	items    bool
+	from     []ItemState
+	to       ItemState
+	uploadTo ItemState
+	derive   func(prev CaseState, items map[string]ItemState) CaseState
+}
+
+var (
+	preRelease = []CaseState{CaseAccepted, CaseAssigned, CaseInExamination}
+	// everyCase is every state of a registered case; the generic actions use its prefixes.
+	everyCase = []CaseState{CaseSubmitted, CaseRejected, CaseAccepted, CaseAssigned, CaseInExamination,
+		CaseTechReview, CaseFinalReview, CaseReleased, CaseResealed, CaseClosed}
+	beforeRelease = everyCase[:7]
+	notClosed     = everyCase[:9]
+)
+
+var rules = map[string]rule{
+	actionRegistered:    {kind: DSC, cases: []CaseState{CaseNone}, toCase: CaseSubmitted},
+	"case.resubmitted":  {kind: DSC, cases: []CaseState{CaseRejected}, toCase: CaseSubmitted},
+	"case.rejected":     {kind: DSC, cases: []CaseState{CaseSubmitted}, toCase: CaseRejected},
+	"case.accepted":     {kind: DSC, cases: []CaseState{CaseSubmitted}, toCase: CaseAccepted},
+	"review.approved":   {kind: DSC, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
+	"report.released":   {kind: DSC, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
+	"report.downloaded": {kind: Session, cases: []CaseState{CaseReleased, CaseResealed}},
+	"case.io_changed":   {kind: DSC, cases: notClosed},
+	"comment.added":     {kind: Session, cases: everyCase},
+	"record.corrected":  {kind: DSC, cases: beforeRelease},
+
+	"items.assigned": {kind: DSC, cases: []CaseState{CaseAccepted}, items: true,
+		from: []ItemState{ItemRegistered}, to: ItemAssigned, derive: deriveExam},
+	"item.reassigned": {kind: DSC, cases: preRelease, items: true,
+		from: []ItemState{ItemAssigned, ItemReceived, ItemVerified}, to: ItemAssigned, derive: deriveExam},
+	"items.received": {kind: DSC, cases: preRelease, items: true,
+		from: []ItemState{ItemAssigned}, to: ItemReceived, uploadTo: ItemVerified, derive: inExamination},
+	"item.imaged": {kind: DSC, cases: []CaseState{CaseInExamination}, items: true,
+		from: []ItemState{ItemReceived}, to: ItemVerified, derive: deriveExam},
+	"item.mismatch": {kind: DSC, cases: preRelease, items: true,
+		from: []ItemState{ItemAssigned, ItemReceived}, to: ItemMismatch, derive: deriveExam},
+	"item.not_examined": {kind: DSC, cases: preRelease, items: true,
+		from: []ItemState{ItemMismatch}, to: ItemNotExamined, derive: deriveExam},
+	"report.signed": {kind: DSC, cases: []CaseState{CaseInExamination}, items: true,
+		from: []ItemState{ItemVerified}, to: ItemReported, derive: deriveExam},
+	"review.returned": {kind: DSC, cases: []CaseState{CaseTechReview}, items: true,
+		from: []ItemState{ItemReported}, to: ItemVerified, derive: inExamination},
+	"final.returned": {kind: DSC, cases: []CaseState{CaseFinalReview}, items: true,
+		from: []ItemState{ItemReported}, to: ItemVerified, derive: inExamination},
+	"item.reseal_assigned": {kind: DSC, cases: []CaseState{CaseReleased}, items: true,
+		from: []ItemState{ItemReported}},
+	"items.resealed": {kind: DSC, cases: []CaseState{CaseReleased}, items: true,
+		from: []ItemState{ItemReported}, to: ItemResealed, derive: deriveRelease},
+	"item.kept": {kind: DSC, cases: []CaseState{CaseReleased, CaseResealed}, items: true,
+		from: []ItemState{ItemReported, ItemResealed}, to: ItemKept, derive: deriveRelease},
+	"items.returned": {kind: DSC, cases: []CaseState{CaseResealed}, items: true,
+		from: []ItemState{ItemResealed}, to: ItemReturned, derive: deriveRelease},
+	"secret.revealed": {kind: DSC, cases: everyCase, items: true,
+		from: []ItemState{ItemReceived, ItemVerified}},
+}
+
+// inExamination moves the case into examination (an item is received, or returned by a review).
+func inExamination(CaseState, map[string]ItemState) CaseState { return CaseInExamination }
+
+// deriveExam works out the case state before release from its items (SDS 10.2): technical
+// review when every item is finished (reported, or not examined, FR-WF-12); assigned when
+// no item is left unassigned. Examination, once begun, is not left for assigned again.
+func deriveExam(prev CaseState, items map[string]ItemState) CaseState {
+	if allIn(items, ItemReported, ItemNotExamined) {
+		return CaseTechReview
+	}
+	if prev == CaseAccepted && !anyIn(items, ItemRegistered) {
+		return CaseAssigned
+	}
+	return prev
+}
+
+// deriveRelease moves a released case to resealed, and a resealed case to closed, one step at a time.
+// An item that was not examined has no further step, so it does not hold the case back.
+func deriveRelease(prev CaseState, items map[string]ItemState) CaseState {
+	switch {
+	case prev == CaseReleased && allIn(items, ItemResealed, ItemKept, ItemNotExamined):
+		return CaseResealed
+	case prev == CaseResealed && allIn(items, ItemReturned, ItemKept, ItemNotExamined):
+		return CaseClosed
+	}
+	return prev
+}
+
+func allIn(items map[string]ItemState, states ...ItemState) bool {
+	for _, s := range items {
+		if !slices.Contains(states, s) {
+			return false
+		}
+	}
+	return true
+}
+
+func anyIn(items map[string]ItemState, states ...ItemState) bool {
+	for _, s := range items {
+		if slices.Contains(states, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// KindOf tells whether an action is signed with the DSC or made in a session (SDS 10.3).
+func KindOf(name string) (Kind, error) {
+	r, ok := rules[name]
+	if !ok {
+		return 0, fmt.Errorf("%w: %q", ErrUnknownAction, name)
+	}
+	return r.kind, nil
+}
+
+// Next returns the state after an action, or a refusal. It is pure: s is not changed and the
+// result shares no map with it. Roles are not checked here.
+func Next(s State, a Action) (State, error) {
+	r, ok := rules[a.Name]
+	if !ok {
+		return State{}, fmt.Errorf("%w: %q", ErrUnknownAction, a.Name)
+	}
+	if !slices.Contains(r.cases, s.Case) {
+		return State{}, fmt.Errorf("%w: %s in case state %q", ErrOutOfOrder, a.Name, s.Case)
+	}
+	out := State{Case: s.Case, Items: maps.Clone(s.Items)}
+	switch {
+	case a.Name == actionRegistered:
+		if len(a.Items) == 0 {
+			return State{}, fmt.Errorf("%w: a case needs items", ErrUnknownItem)
+		}
+		out.Items = make(map[string]ItemState, len(a.Items))
+		for _, m := range a.Items {
+			if _, dup := out.Items[m]; dup || m == "" {
+				return State{}, fmt.Errorf("%w: item mark %q", ErrUnknownItem, m)
+			}
+			out.Items[m] = ItemRegistered
+		}
+	case r.items:
+		if len(a.Items) == 0 {
+			return State{}, fmt.Errorf("%w: %s names no item", ErrUnknownItem, a.Name)
+		}
+		for _, m := range a.Items {
+			if _, ok := s.Items[m]; !ok {
+				return State{}, fmt.Errorf("%w: %q", ErrUnknownItem, m)
+			}
+		}
+		to := r.to
+		if a.Upload && r.uploadTo != "" {
+			to = r.uploadTo
+		}
+		for _, m := range a.Items {
+			if !slices.Contains(r.from, s.Items[m]) {
+				return State{}, fmt.Errorf("%w: %s on item %q in state %q", ErrOutOfOrder, a.Name, m, s.Items[m])
+			}
+			if to != "" {
+				out.Items[m] = to
+			}
+		}
+		if r.derive != nil {
+			out.Case = r.derive(s.Case, out.Items)
+		}
+	}
+	if r.toCase != "" {
+		out.Case = r.toCase
+	}
+	return out, nil
+}
