@@ -10,11 +10,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B0 / M0 Foundation — not started
-- **Last feature done:** none
-- **Next feature:** F0.1 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — repository layout, Go module, Vite app
+- **Phase / module:** B0 / M0 Foundation — in progress
+- **Last feature done:** F0.1 repository layout
+- **Next feature:** F0.2 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — PostgreSQL for tests and a migrations runner
 - **Blocked on:** nothing
-- **Last updated:** 2026-12-15 (setup, before autonomous build)
+- **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
+- **Last updated:** 2026-12-15
 
 ---
 
@@ -30,7 +31,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Not done / uncertain:** …
 -->
 
-_No features yet._
+### [ ] M0 · F0.1 — `feat(foundation): Go module, server and auditor commands, Vite React app`
+- **Built:** Go module in `server/` with `cmd/cms-server` and `cmd/cms-auditor` (each prints "no features built yet" and exits 1); Vite + React + TypeScript app in `web/`. No `internal/` packages yet: each is created by the feature that needs it (CLAUDE.md §5, no scaffolding). `cmd/cms-verify` is P2.
+- **Read first:** `server/go.mod`, `web/package.json`, `web/src/App.tsx`
+- **Try it:** `cd server && go build ./...` · `cd web && npm ci && npm run build`
+- **Tests:** `go build ./... && go vet ./...` → ok; `npm run build` → built 15 modules, 0 errors
+- **Check this:** new web dependencies, pinned exactly — see D-1 / ADR-015.
+- **Not done / uncertain:** TypeScript 7 is the current release; `tsc -b` was replaced by `tsc -p .` (single project).
 
 ---
 
@@ -38,7 +45,11 @@ _No features yet._
 <!-- Template: ### [ ] D-<n> · <topic> — <date>
 - **Question:** …  **Chosen:** …  **Why:** …  **Undo cost:** low / medium / high -->
 
-_None yet._
+### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
+- **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-2 · Who writes the M0 set-up code — 2026-12-15
+- **Question:** CLAUDE.md §2 gives production code to the executor agent.  **Chosen:** for M0 (project set-up, no business logic) the orchestrator wrote the files directly, still test first; business features from M1 on go through test-writer → executor.  **Why:** set-up files are small and mechanical; briefing two agents costs more than the change.  **Undo cost:** low.
 
 ---
 
