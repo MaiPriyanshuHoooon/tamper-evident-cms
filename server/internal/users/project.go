@@ -5,6 +5,8 @@ package users
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -39,105 +41,187 @@ func refuse(n int64, format string, a ...any) error {
 
 // proposal is a user.proposed block that may still be confirmed.
 type proposal struct {
-	proposer  string
-	rec       User
-	version   int64 // the target's LastBlock when proposed; 0 if it did not exist
-	confirmed bool
+	proposer   string
+	rec        User
+	version    int64 // the target's LastBlock when proposed; 0 if it did not exist
+	confirmed  bool
+	installing bool // made during installation: its proposer need not be active
 }
 
 // Project builds the users from the blocks, in order, and refuses a block that
 // breaks the rules. Blocks of other actions are ignored. It does not check
-// hash links or signatures.
+// hash links or the signatures themselves; Save does (auth.CheckSignature).
 func Project(blocks []ledger.Block) ([]User, error) {
+	users, _, err := project(blocks)
+	return users, err
+}
+
+// project is Project, and also returns the certificate registered for the
+// actor of the last user block: the one its signature must be made with.
+//
+// Installation lasts from the start of the ledger until the first accepted
+// user.confirmed (D-9). Nobody is in the table yet, so an actor is trusted
+// only as far as an installation proposal names it, with its role and
+// certificate. Each user_id may be named by one installation proposal only.
+func project(blocks []ledger.Block) ([]User, [32]byte, error) {
+	var registered [32]byte
 	byID := map[string]User{}
 	proposals := map[string]*proposal{} // by the proposal's one-time ID
+	named := map[string]User{}          // installation proposals, by user_id
+	installing := true
 	for _, b := range blocks {
 		e, err := ledger.ParseEnvelope(b.Envelope)
 		if err != nil {
-			return nil, fmt.Errorf("users: block %d: %w", b.N, err)
+			return nil, registered, fmt.Errorf("users: block %d: %w", b.N, err)
 		}
 		var c struct {
 			Action string          `json:"action"`
 			Actor  string          `json:"actor"`
 			Role   string          `json:"role"`
 			ID     string          `json:"id"`
+			Case   string          `json:"case"`
 			Data   json.RawMessage `json:"data"`
 		}
 		if err := json.Unmarshal(e.Content, &c); err != nil {
-			return nil, fmt.Errorf("users: block %d: content: %w", b.N, err)
+			return nil, registered, fmt.Errorf("users: block %d: content: %w", b.N, err)
 		}
 		if c.Action != actionProposed && c.Action != actionConfirmed {
 			continue
 		}
-		if len(e.Signatures) == 0 || e.Session != 0 {
-			return nil, refuse(b.N, "user blocks must carry DSC signatures")
+		signer, err := checkSigned(b.N, e, c.Actor, c.Case)
+		if err != nil {
+			return nil, registered, err
 		}
-		if err := checkActor(b.N, byID, c.Actor, c.Role); err != nil {
-			return nil, err
+		var rec User
+		var proposalID string
+		if c.Action == actionProposed {
+			rec, err = parseProposal(b.N, c.Data)
+		} else {
+			proposalID, err = parseConfirmation(b.N, c.Data)
+		}
+		if err != nil {
+			return nil, registered, err
+		}
+		// A self-proposal is the only way the first two installation
+		// proposals can exist, so it is the one place the proposer role rule is skipped.
+		selfProposal := installing && c.Action == actionProposed && rec.UserID == c.Actor && string(rec.Role) == c.Role
+		registered, err = actorCert(b.N, installing, byID, named, c.Actor, c.Role, rec, selfProposal)
+		if err != nil {
+			return nil, registered, err
+		}
+		if signer != registered {
+			return nil, registered, refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor)
 		}
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
 		if c.Action == actionProposed {
-			rec, err := parseProposal(b.N, c.Data)
-			if err != nil {
-				return nil, err
+			if err := checkCertUnused(b.N, byID, named, installing, rec); err != nil {
+				return nil, registered, err
+			}
+			if _, dup := named[rec.UserID]; installing && dup {
+				return nil, registered, refuse(b.N, "installation already named %s", rec.UserID)
 			}
 			cur, exists := byID[rec.UserID]
-			if !proposerMayChange(role, cur, exists, rec) {
-				return nil, refuse(b.N, "%s may not propose this change", c.Role)
+			if !selfProposal && !proposerMayChange(role, cur, exists, rec) {
+				return nil, registered, refuse(b.N, "%s may not propose this change", c.Role)
 			}
-			proposals[c.ID] = &proposal{proposer: c.Actor, rec: rec, version: cur.LastBlock}
+			if installing {
+				named[rec.UserID] = rec
+			}
+			proposals[c.ID] = &proposal{proposer: c.Actor, rec: rec, version: cur.LastBlock, installing: installing}
 			continue
 		}
-		id, err := parseConfirmation(b.N, c.Data)
-		if err != nil {
-			return nil, err
-		}
-		p, ok := proposals[id]
+		p, ok := proposals[proposalID]
 		if !ok {
-			return nil, refuse(b.N, "no such proposal")
+			return nil, registered, refuse(b.N, "no such proposal")
 		}
 		if p.confirmed {
-			return nil, refuse(b.N, "proposal already confirmed")
+			return nil, registered, refuse(b.N, "proposal already confirmed")
 		}
 		cur := byID[p.rec.UserID] // zero value, LastBlock 0, when the user is new
 		if cur.LastBlock != p.version {
-			return nil, refuse(b.N, "proposal is stale: user %s changed after it", p.rec.UserID)
+			return nil, registered, refuse(b.N, "proposal is stale: user %s changed after it", p.rec.UserID)
 		}
 		if c.Actor == p.proposer {
-			return nil, refuse(b.N, "the proposer may not confirm")
+			return nil, registered, refuse(b.N, "the proposer may not confirm")
+		}
+		if !p.installing && !byID[p.proposer].Active {
+			return nil, registered, refuse(b.N, "proposer %s is no longer active", p.proposer)
 		}
 		if !confirmerMayChange(role, cur, p.rec) {
-			return nil, refuse(b.N, "%s may not confirm this change", c.Role)
+			return nil, registered, refuse(b.N, "%s may not confirm this change", c.Role)
 		}
 		p.confirmed = true
 		p.rec.LastBlock = b.N
 		byID[p.rec.UserID] = p.rec
+		installing = false
 	}
 	out := make([]User, 0, len(byID))
 	for _, u := range byID {
 		out = append(out, u)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UserID < out[j].UserID })
-	return out, nil
+	return out, registered, nil
 }
 
-// checkActor holds the actor to the table once any user is active. Before
-// that, the installation actors are not in the table (D-9) and only the role
-// rules apply.
-func checkActor(n int64, byID map[string]User, actor, role string) error {
-	anyActive := false
-	for _, u := range byID {
-		if u.Active {
-			anyActive = true
-			break
+// checkSigned holds a user block to its form: one DSC signature by the actor
+// (no session), no case (B2). It returns the SHA-256 of the signing certificate.
+func checkSigned(n int64, e ledger.Envelope, actor, caseRef string) ([32]byte, error) {
+	if len(e.Signatures) != 1 || e.Session != 0 {
+		return [32]byte{}, refuse(n, "user blocks must carry exactly one DSC signature")
+	}
+	sig := e.Signatures[0]
+	if sig.By != actor {
+		return [32]byte{}, refuse(n, "signature is by %q, not the actor %q", sig.By, actor)
+	}
+	if caseRef != "" {
+		return [32]byte{}, refuse(n, "user blocks belong to no case")
+	}
+	if len(sig.Certs) == 0 {
+		return [32]byte{}, refuse(n, "signature carries no certificate")
+	}
+	der, err := base64.StdEncoding.DecodeString(sig.Certs[0])
+	if err != nil {
+		return [32]byte{}, refuse(n, "signing certificate is not base64")
+	}
+	return sha256.Sum256(der), nil
+}
+
+// actorCert holds the actor to the rules for who may act and returns the
+// certificate registered for it. During installation the actor must be named
+// by an installation proposal (earlier, or rec when it is a self-proposal)
+// with the same role. Afterwards it must be an active user with that role.
+func actorCert(n int64, installing bool, byID, named map[string]User, actor, role string, rec User, self bool) ([32]byte, error) {
+	var u User
+	var ok bool
+	switch {
+	case self:
+		u, ok = rec, true
+	case installing:
+		u, ok = named[actor]
+		ok = ok && string(u.Role) == role
+	default:
+		u, ok = byID[actor]
+		ok = ok && u.Active && string(u.Role) == role
+	}
+	if !ok {
+		return [32]byte{}, refuse(n, "actor %s is not a named or active user with role %s", actor, role)
+	}
+	return u.CertSHA256, nil
+}
+
+// checkCertUnused refuses a proposal whose certificate belongs to another user
+// (projected, active or not, or named during installation): one person, one account.
+func checkCertUnused(n int64, byID, named map[string]User, installing bool, rec User) error {
+	others := []map[string]User{byID}
+	if installing {
+		others = append(others, named)
+	}
+	for _, m := range others {
+		for _, u := range m {
+			if u.UserID != rec.UserID && u.CertSHA256 == rec.CertSHA256 {
+				return refuse(n, "certificate already belongs to %s", u.UserID)
+			}
 		}
-	}
-	if !anyActive {
-		return nil
-	}
-	u, ok := byID[actor]
-	if !ok || !u.Active || string(u.Role) != role {
-		return refuse(n, "actor %s is not an active user with role %s", actor, role)
 	}
 	return nil
 }

@@ -2,7 +2,10 @@ package users_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/x509"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"reflect"
 	"testing"
@@ -17,23 +20,66 @@ import (
 
 var t0 = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 
-// actor is who signs a block: the content's Actor and Role.
+// RULES UNDER TEST (D-9, tightened; the users tests below are the spec).
+//
+// Every user.* block (user.proposed, user.confirmed):
+//   - carries exactly one DSC signature, Signatures[0].By == Content.Actor, no session;
+//   - has an empty Content.Case (B2);
+//   - is signed with the certificate registered for the actor: the SHA-256 of the
+//     first certificate in Signatures[0].Certs (std base64 DER) equals the actor's
+//     registered cert_sha256 (B1). Project checks this fingerprint; Save also
+//     runs auth.CheckSignature(ctx, lists, sig, content, roots, registered, savedAt).
+//
+// INSTALLATION lasts from the start of the ledger until the first user.confirmed
+// block is accepted (not "while no user is active"; if that first confirmation
+// makes an inactive record, nobody is active and nothing more is accepted).
+// During installation:
+//   - the actor must be named by an installation user.proposed block, earlier
+//     or the one being saved: a proposal whose record has user_id == Actor and
+//     role == Content.Role. That proposal's cert_sha256 is the actor's registered
+//     certificate for the signature check;
+//   - an installation proposal may not name a user_id that an earlier
+//     installation proposal already named (one name, one role, one certificate);
+//   - a SELF-PROPOSAL (record user_id == Actor and role == Content.Role) is
+//     accepted without the proposer role rule. This is the only way the first
+//     two proposals can exist (a Super Admin target needs a Lab Manager
+//     proposer and a Lab Manager target needs a Super Admin proposer);
+//   - any other proposal needs the normal proposer role rule;
+//   - confirmations keep the normal confirmer role rule and proposer != confirmer.
+// A confirmation of a proposal made DURING installation does not need its
+// proposer to be active (otherwise installation deadlocks: Super Admin and Lab
+// Manager each need the other active to propose the other).
+//
+// AFTER installation, the actor must be an active projected user with
+// role == Content.Role, and its registered certificate is its cert_sha256. A
+// proposal made after installation can be confirmed only while its proposer is
+// still an active user (N4).
+//
+// ONE CERTIFICATE, ONE USER: a proposal's cert_sha256 may not equal the
+// certificate of another user_id, projected (active or not) or named by an
+// earlier installation proposal. So one person cannot hold two accounts.
+//
+// Installation sequence used by every test (blocks 1-6; LastBlock sa 5, au 4, lm 6):
+//   1 u-sa proposes u-sa (super_admin)   self-proposal
+//   2 u-lm proposes u-lm (lab_manager)   self-proposal
+//   3 u-sa proposes u-au (auditor)
+//   4 u-lm confirms 3                    first confirmation, installation ends
+//   5 u-au confirms 1
+//   6 u-au confirms 2
+
+// actor is who signs a block: the content's Actor and Role, and the number of
+// the officer certificate that signs.
 type actor struct {
 	ID   string
 	Role auth.Role
+	Cert byte
 }
 
-// Installation actors: not in any table, accepted only while no user is active (D-9).
+// The three installation users. Their certificate numbers match their records.
 var (
-	bootSA = actor{"boot-sa", auth.SuperAdmin}
-	bootLM = actor{"boot-lm", auth.LabManager}
-)
-
-// Actors that exist after install().
-var (
-	sa = actor{"u-sa", auth.SuperAdmin}
-	lm = actor{"u-lm", auth.LabManager}
-	au = actor{"u-au", auth.Auditor}
+	sa = actor{"u-sa", auth.SuperAdmin, 1}
+	lm = actor{"u-lm", auth.LabManager, 2}
+	au = actor{"u-au", auth.Auditor, 3}
 )
 
 // rec is the full new record carried by a user.proposed block.
@@ -41,26 +87,14 @@ type rec struct {
 	ID     string
 	Name   string
 	Role   auth.Role
-	Cert   byte // the certificate fingerprint is 32 bytes counting up from this
+	Cert   byte // the registered certificate is officer certificate number Cert
 	Active bool
 }
 
-func certOf(b byte) [32]byte {
-	var c [32]byte
-	for i := range c {
-		c[i] = b + byte(i)
-	}
-	return c
-}
+// certOf is the SHA-256 fingerprint of officer certificate n.
+func certOf(n byte) [32]byte { return sha256.Sum256(pki().officerCert(n).cert.Raw) }
 
-func hexOf(c [32]byte) string {
-	const digits = "0123456789abcdef"
-	out := make([]byte, 0, 64)
-	for _, b := range c {
-		out = append(out, digits[b>>4], digits[b&15])
-	}
-	return string(out)
-}
+func hexOf(c [32]byte) string { return hex.EncodeToString(c[:]) }
 
 func (r rec) data() map[string]any {
 	return map[string]any{
@@ -71,23 +105,29 @@ func (r rec) data() map[string]any {
 
 func confirmData(proposal string) map[string]any { return map[string]any{"proposal": proposal} }
 
-// mk builds a finished user action. It returns the signed action and its one-time ID.
+// selfRec is the record an installation actor proposes for itself.
+func selfRec(a actor, name string) rec { return rec{a.ID, name, a.Role, a.Cert, true} }
+
+// mk builds a finished user action, really signed by the actor's certificate
+// over the content bytes. It returns the signed action and its one-time ID.
 func mk(t testing.TB, action string, a actor, data map[string]any) (ledger.Signed, string) {
+	t.Helper()
+	return mkContent(t, a, ledger.Content{Action: action, Actor: a.ID, Data: data, Role: string(a.Role), Time: t0})
+}
+
+// mkContent signs c (its ID is filled in) with the actor's certificate.
+func mkContent(t testing.TB, a actor, c ledger.Content) (ledger.Signed, string) {
 	t.Helper()
 	id, err := ledger.NewID()
 	if err != nil {
 		t.Fatal(err)
 	}
-	content, err := ledger.Content{
-		Action: action, Actor: a.ID, Data: data, ID: id, Role: string(a.Role), Time: t0,
-	}.Bytes()
+	c.ID = id
+	content, err := c.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Placeholder signature: checking it is M3's job, not users'.
-	return ledger.Signed{Content: content, Signatures: []ledger.Signature{{
-		By: a.ID, Certs: []string{"AAAA"}, CRLs: []string{"BBBB"}, Sig: "CCCC",
-	}}}, id
+	return ledger.Signed{Content: content, Signatures: []ledger.Signature{sign(t, a.Cert, a.ID, content)}}, id
 }
 
 var (
@@ -101,6 +141,7 @@ type env struct {
 	t     *testing.T
 	super *sql.DB
 	app   *sql.DB
+	lists *auth.RevocationLists
 	ctx   context.Context
 }
 
@@ -110,11 +151,15 @@ func newEnv(t *testing.T) env {
 	if err := db.Migrate(context.Background(), super, db.Migrations); err != nil {
 		t.Fatal(err)
 	}
-	return env{t: t, super: super, app: dbtest.As(t, u, "cms_app"), ctx: context.Background()}
+	app := dbtest.As(t, u, "cms_app")
+	if _, err := (&auth.RevocationLists{DB: super}).Store(context.Background(), pki().crl); err != nil {
+		t.Fatal(err)
+	}
+	return env{t: t, super: super, app: app, lists: &auth.RevocationLists{DB: app}, ctx: context.Background()}
 }
 
 func (e env) save(s ledger.Signed) (ledger.Block, error) {
-	return users.Save(e.ctx, e.app, s, t0)
+	return users.Save(e.ctx, e.app, s, t0, pki().pool, e.lists)
 }
 
 func (e env) propose(a actor, r rec) (string, ledger.Block, error) {
@@ -154,13 +199,14 @@ func (e env) change(p, c actor, r rec) ledger.Block {
 	return e.mustConfirm(c, e.mustPropose(p, r))
 }
 
-// install adds the Super Admin, Lab Manager and Auditor (SDS 10.3, D-9).
+// install adds the Super Admin, Lab Manager and Auditor (SDS 10.3, D-9), as
+// described at the top of this file.
 func (e env) install() {
 	e.t.Helper()
-	p1 := e.mustPropose(bootLM, rec{"u-sa", "Super Admin", auth.SuperAdmin, 1, true})
-	p2 := e.mustPropose(bootSA, rec{"u-lm", "Lab Manager", auth.LabManager, 2, true})
-	p3 := e.mustPropose(bootSA, rec{"u-au", "Auditor", auth.Auditor, 3, true})
-	e.mustConfirm(bootLM, p3)
+	p1 := e.mustPropose(sa, selfRec(sa, "Super Admin"))
+	p2 := e.mustPropose(lm, selfRec(lm, "Lab Manager"))
+	p3 := e.mustPropose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	e.mustConfirm(lm, p3)
 	e.mustConfirm(au, p1)
 	e.mustConfirm(au, p2)
 }
@@ -319,7 +365,7 @@ func TestSave_InactiveProposerRefused_FR_ADM_04(t *testing.T) {
 	e.change(lm, au, rec{"u-sa2", "Second Super Admin", auth.SuperAdmin, 4, true})
 	e.change(lm, au, rec{"u-sa2", "Second Super Admin", auth.SuperAdmin, 4, false})
 	blocks := blockCount(t, e.app)
-	_, _, err := e.propose(actor{"u-sa2", auth.SuperAdmin}, analyst)
+	_, _, err := e.propose(actor{"u-sa2", auth.SuperAdmin, 4}, analyst)
 	if !errors.Is(err, users.ErrRefused) {
 		t.Fatalf("want ErrRefused, got %v", err)
 	}
@@ -486,8 +532,10 @@ func TestRebuild_RefusesLedgerThatBreaksTheRules_FR_LED_04(t *testing.T) {
 	e.install()
 	// A block that Save would refuse, put in the ledger directly by the
 	// generic Append. Rebuild must not turn it into a user.
+	// Only AppendChecked may write user.* blocks (N6), so use it with a check that accepts.
 	s, _ := mk(t, "user.confirmed", sa, confirmData("00000000000000000000000000000000"))
-	if _, err := ledger.Append(e.ctx, e.app, s, t0); err != nil {
+	accept := func(context.Context, *sql.Tx, ledger.Block) error { return nil }
+	if _, err := ledger.AppendChecked(e.ctx, e.app, s, t0, accept); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.super.Exec(`DELETE FROM users`); err != nil {
@@ -499,4 +547,107 @@ func TestRebuild_RefusesLedgerThatBreaksTheRules_FR_LED_04(t *testing.T) {
 	if n := len(snapshot(t, e.app)); n != 0 {
 		t.Fatalf("%d users written from a broken ledger, want 0", n)
 	}
+}
+
+// ---------- B1 and B2 at Save: the signature is really checked ----------
+
+func (e env) refusedAndNothingSaved(s ledger.Signed, roots *x509.CertPool) {
+	e.t.Helper()
+	blocks, before := blockCount(e.t, e.app), snapshot(e.t, e.app)
+	if _, err := users.Save(e.ctx, e.app, s, t0, roots, e.lists); err == nil {
+		e.t.Fatal("Save accepted a block that must be refused")
+	}
+	if blockCount(e.t, e.app) != blocks || !reflect.DeepEqual(snapshot(e.t, e.app), before) {
+		e.t.Fatal("a refused block must save nothing")
+	}
+}
+
+func TestSave_JunkSignatureRefused_B1(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	s, _ := mk(t, "user.proposed", sa, analyst.data())
+	s.Signatures[0].Sig = "CCCC"
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_SignatureOverOtherContentRefused_B1(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	other, _ := mk(t, "user.proposed", sa, analyst2.data())
+	s, _ := mk(t, "user.proposed", sa, analyst.data())
+	s.Signatures = other.Signatures // a genuine signature, but over other bytes
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_ValidSignatureByUnregisteredCertificateRefused_B1(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	s, _ := mk(t, "user.proposed", actor{"u-sa", auth.SuperAdmin, 50}, analyst.data())
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_MismatchedByRefused_B1(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	s, _ := mk(t, "user.proposed", sa, analyst.data())
+	s.Signatures[0].By = "u-au"
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_OnePersonSignsBothStepsRefused_B1(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	p := e.mustPropose(sa, rec{"u-lm", "Renamed", auth.LabManager, 2, true})
+	// The Lab Manager (certificate 2) also signs the Auditor's confirmation.
+	s, _ := mk(t, "user.confirmed", actor{"u-au", auth.Auditor, 2}, confirmData(p))
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_ChainToUntrustedRootRefused_B1(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	s, _ := mk(t, "user.proposed", sa, analyst.data())
+	e.refusedAndNothingSaved(s, otherRoots(t))
+}
+
+func TestSave_NoRevocationListNamedRefused_B1(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	s, _ := mk(t, "user.proposed", sa, analyst.data())
+	s.Signatures[0].CRLs = nil
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_InstallationBlocksAreSignatureChecked_B1(t *testing.T) {
+	e := newEnv(t)
+	s, _ := mk(t, "user.proposed", sa, selfRec(sa, "Super Admin").data())
+	s.Signatures[0].Sig = "CCCC"
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_UserBlockWithCaseRefused_B2(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	s, _ := mkContent(t, sa, ledger.Content{Action: "user.proposed", Actor: "u-sa", Case: "CASE-1",
+		Data: analyst.data(), Role: "super_admin", Time: t0})
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_ProposerNoLongerActiveCannotBeConfirmed_N4(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	p := e.mustPropose(sa, analyst)
+	e.change(lm, au, rec{"u-sa", "Super Admin", auth.SuperAdmin, 1, false})
+	s, _ := mk(t, "user.confirmed", lm, confirmData(p))
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+func TestSave_InstallationEndsAtFirstConfirmation_D9(t *testing.T) {
+	e := newEnv(t)
+	e.mustPropose(sa, selfRec(sa, "Super Admin"))
+	e.mustPropose(lm, selfRec(lm, "Lab Manager"))
+	p3 := e.mustPropose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	e.mustConfirm(lm, p3)
+	s, _ := mk(t, "user.proposed", sa, analyst.data()) // u-sa is named but not yet active
+	e.refusedAndNothingSaved(s, pki().pool)
 }

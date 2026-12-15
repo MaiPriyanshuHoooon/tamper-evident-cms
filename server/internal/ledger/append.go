@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -32,6 +33,14 @@ type Signed struct {
 // contention saved_at can be a second or so out of block order. Block order
 // (n) is the custody order; saved_at is only the time the caller made it.
 func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Block, error) {
+	// N6: user.* blocks change who may act, so only users.Save writes them,
+	// through AppendChecked with its rules as the check.
+	var c struct {
+		Action string `json:"action"`
+	}
+	if err := json.Unmarshal(s.Content, &c); err == nil && strings.HasPrefix(c.Action, "user.") {
+		return Block{}, fmt.Errorf("ledger: append: %q is written only by the users package", c.Action)
+	}
 	return AppendChecked(ctx, conn, s, savedAt, nil)
 }
 

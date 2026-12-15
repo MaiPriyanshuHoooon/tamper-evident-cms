@@ -1,6 +1,7 @@
 package users_test
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -25,10 +26,22 @@ func (c *chain) lastProposalID() string { return c.proposals[len(c.proposals)-1]
 
 func (c *chain) add(s ledger.Signed) ledger.Block {
 	c.t.Helper()
-	b, err := ledger.NewBlock(ledger.Envelope{
+	e := ledger.Envelope{
 		N: int64(len(c.blocks) + 1), Content: s.Content, SavedAt: t0,
 		Signatures: s.Signatures, Session: s.Session,
-	})
+	}
+	// A block whose content names a case carries case_seq (ledger rule), so
+	// a case-carrying user block (B2) reaches Project as the ledger would hold it.
+	var probe struct {
+		Case string `json:"case"`
+	}
+	if err := json.Unmarshal(s.Content, &probe); err != nil {
+		c.t.Fatal(err)
+	}
+	if probe.Case != "" {
+		e.CaseSeq = 1
+	}
+	b, err := ledger.NewBlock(e)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -60,10 +73,10 @@ func (c *chain) change(p, cf actor, r rec) int64 { return c.confirm(cf, c.propos
 // install is the same installation sequence as env.install: blocks 1-6.
 func (c *chain) install() {
 	c.t.Helper()
-	p1 := c.propose(bootLM, rec{"u-sa", "Super Admin", auth.SuperAdmin, 1, true})
-	p2 := c.propose(bootSA, rec{"u-lm", "Lab Manager", auth.LabManager, 2, true})
-	p3 := c.propose(bootSA, rec{"u-au", "Auditor", auth.Auditor, 3, true})
-	c.confirm(bootLM, p3)
+	p1 := c.propose(sa, selfRec(sa, "Super Admin"))
+	p2 := c.propose(lm, selfRec(lm, "Lab Manager"))
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.confirm(lm, p3)
 	c.confirm(au, p1)
 	c.confirm(au, p2)
 }
@@ -258,19 +271,19 @@ func TestProject_Refusals_FR_ADM_04(t *testing.T) {
 				c.change(lm, au, rec{"u-sa2", "Second", auth.SuperAdmin, 4, true})
 				c.change(lm, au, rec{"u-sa2", "Second", auth.SuperAdmin, 4, false})
 			},
-			func(c *chain) { c.propose(actor{"u-sa2", auth.SuperAdmin}, analyst) }},
+			func(c *chain) { c.propose(actor{"u-sa2", auth.SuperAdmin, 4}, analyst) }},
 		{"proposer is not a known user once users exist", nil,
-			func(c *chain) { c.propose(actor{"ghost", auth.SuperAdmin}, analyst) }},
+			func(c *chain) { c.propose(actor{"ghost", auth.SuperAdmin, 50}, analyst) }},
 		{"installation actor is refused once a user is active", nil,
-			func(c *chain) { c.propose(bootSA, analyst) }},
+			func(c *chain) { c.propose(actor{"boot-sa", auth.SuperAdmin, 51}, analyst) }},
 		{"proposer claims a role the record does not have", nil,
-			func(c *chain) { c.propose(actor{"u-lm", auth.SuperAdmin}, analyst) }},
+			func(c *chain) { c.propose(actor{"u-lm", auth.SuperAdmin, 2}, analyst) }},
 		{"confirmer claims a role the record does not have",
 			func(c *chain) { c.propose(sa, analyst) },
-			func(c *chain) { c.confirm(actor{"u-au", auth.LabManager}, c.lastID()) }},
+			func(c *chain) { c.confirm(actor{"u-au", auth.LabManager, 3}, c.lastID()) }},
 		{"confirmer is not a known user once users exist",
 			func(c *chain) { c.propose(sa, analyst) },
-			func(c *chain) { c.confirm(actor{"ghost", auth.LabManager}, c.lastID()) }},
+			func(c *chain) { c.confirm(actor{"ghost", auth.LabManager, 50}, c.lastID()) }},
 		{"session proposal", nil, func(c *chain) {
 			s, _ := mk(c.t, "user.proposed", sa, analyst.data())
 			s.Signatures, s.Session = nil, 3
@@ -300,31 +313,207 @@ func TestProject_Refusals_FR_ADM_04(t *testing.T) {
 	}
 }
 
-// Installation: actors are not checked against the table while no user is active (D-9).
-func TestProject_SameActorRefusedDuringInstallation_FR_ADM_04(t *testing.T) {
+func refused(t *testing.T, c *chain) {
+	t.Helper()
+	if _, err := c.project(); !errors.Is(err, users.ErrRefused) {
+		t.Fatalf("want ErrRefused, got %v", err)
+	}
+}
+
+func unknown(id string, role auth.Role, cert byte) actor { return actor{id, role, cert} }
+
+// ---------- B1: signatures bind the block to the registered certificate ----------
+
+func TestProject_SignatureByMustBeActor_B1(t *testing.T) {
 	c := &chain{t: t}
-	p := c.propose(actor{"boot-x", auth.SuperAdmin}, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.install()
+	s, _ := mk(t, "user.proposed", sa, analyst.data())
+	s.Signatures[0].By = "u-au"
+	c.add(s)
+	refused(t, c)
+}
+
+func TestProject_ExactlyOneSignature_B1(t *testing.T) {
+	c := &chain{t: t}
+	c.install()
+	s, _ := mk(t, "user.proposed", sa, analyst.data())
+	s.Signatures = append(s.Signatures, s.Signatures[0])
+	c.add(s)
+	refused(t, c)
+}
+
+func TestProject_CertificateNotTheRegisteredOne_B1(t *testing.T) {
+	c := &chain{t: t}
+	c.install()
+	// A genuine signature by officer certificate 50, filed under u-sa.
+	s, _ := mk(t, "user.proposed", actor{"u-sa", auth.SuperAdmin, 50}, analyst.data())
+	c.add(s)
+	refused(t, c)
+}
+
+func TestProject_BadCertificateEncodingRefused_B1(t *testing.T) {
+	for name, certs := range map[string][]string{"none": nil, "not base64": {"%%%"}} {
+		t.Run(name, func(t *testing.T) {
+			c := &chain{t: t}
+			c.install()
+			s, _ := mk(t, "user.proposed", sa, analyst.data())
+			s.Signatures[0].Certs = certs
+			c.add(s)
+			refused(t, c)
+		})
+	}
+}
+
+// One person holding certificate 2 (the Lab Manager's) signs the Auditor's step too.
+func TestProject_OnePersonTwoNamesAfterInstallation_B1(t *testing.T) {
+	c := &chain{t: t}
+	c.install()
+	p := c.propose(sa, analyst)
 	c.mustProject()
-	c.confirm(actor{"boot-x", auth.LabManager}, p) // right role, same person
-	if _, err := c.project(); !errors.Is(err, users.ErrRefused) {
-		t.Fatalf("want ErrRefused, got %v", err)
-	}
+	s, _ := mk(t, "user.confirmed", actor{"u-lm", auth.LabManager, 2}, confirmData(p))
+	c.add(s)
+	c.mustProject() // the Lab Manager's own step is fine
+	p2 := c.propose(sa, rec{"u-lm", "Renamed", auth.LabManager, 2, true})
+	s, _ = mk(t, "user.confirmed", actor{"u-au", auth.Auditor, 2}, confirmData(p2)) // same person as u-lm
+	c.add(s)
+	refused(t, c)
 }
 
-func TestProject_InstallationActorsNotInTable_FR_ADM_04(t *testing.T) {
+// During installation one person with one certificate cannot register two accounts.
+func TestProject_OneCertificateTwoAccountsInInstallation_B1(t *testing.T) {
 	c := &chain{t: t}
-	c.install() // boot-sa, boot-lm are in no table; this must be accepted
-	if len(c.mustProject()) != 3 {
-		t.Fatal("installation failed")
-	}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.mustProject()
+	c.propose(actor{"u-lm", auth.LabManager, 1}, rec{"u-lm", "Lab Manager", auth.LabManager, 1, true})
+	refused(t, c)
 }
 
-func TestProject_InstallationStillChecksRoles_FR_ADM_04(t *testing.T) {
+func TestProject_CertificateOfAnotherUserRefusedAfterInstallation_B1(t *testing.T) {
 	c := &chain{t: t}
-	c.propose(actor{"boot-an", auth.Analyst}, rec{"u-au", "Auditor", auth.Auditor, 3, true})
-	if _, err := c.project(); !errors.Is(err, users.ErrRefused) {
-		t.Fatalf("want ErrRefused, got %v", err)
+	c.install()
+	c.propose(sa, rec{"u-an", "Analyst One", auth.Analyst, 2, true}) // certificate 2 is u-lm's
+	refused(t, c)
+}
+
+// ---------- B2: user blocks belong to no case ----------
+
+func TestProject_UserBlockWithCaseRefused_B2(t *testing.T) {
+	c := &chain{t: t}
+	c.install()
+	s, _ := mkContent(t, sa, ledger.Content{Action: "user.proposed", Actor: "u-sa", Case: "CASE-1",
+		Data: analyst.data(), Role: "super_admin", Time: t0})
+	c.add(s)
+	refused(t, c)
+}
+
+// ---------- D-9 tightened, N4: installation ----------
+
+func TestProject_InstallationActorMustBeNamed_D9(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(unknown("ghost", auth.SuperAdmin, 50), rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	refused(t, c)
+}
+
+func TestProject_InstallationActorNamedWithOtherRole_D9(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.mustProject()
+	c.propose(actor{"u-sa", auth.LabManager, 1}, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	refused(t, c)
+}
+
+func TestProject_InstallationSelfProposalMustUseOwnCertificate_D9(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(actor{"u-sa", auth.SuperAdmin, 9}, selfRec(sa, "Super Admin")) // names cert 1, signed with 9
+	refused(t, c)
+}
+
+func TestProject_InstallationNonSelfProposalKeepsRoleRule_D9(t *testing.T) {
+	c := &chain{t: t}
+	an := actor{"u-an", auth.Analyst, 10}
+	c.propose(an, selfRec(an, "Analyst One")) // self-proposal: no proposer role rule
+	c.mustProject()
+	c.propose(an, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	refused(t, c)
+}
+
+func TestProject_InstallationConfirmerMustBeNamed_D9(t *testing.T) {
+	c := &chain{t: t}
+	p := c.propose(sa, selfRec(sa, "Super Admin"))
+	c.mustProject()
+	_ = p
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.confirm(unknown("ghost", auth.LabManager, 50), p3)
+	refused(t, c)
+}
+
+func TestProject_InstallationConfirmerCertificateMustMatch_D9(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.propose(lm, selfRec(lm, "Lab Manager"))
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.mustProject()
+	c.confirm(actor{"u-lm", auth.LabManager, 9}, p3)
+	refused(t, c)
+}
+
+func TestProject_InstallationNameUsedOnce_D9(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.mustProject()
+	c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.mustProject()
+	// the same name proposed again, as another role: one person could then be both
+	c.propose(sa, rec{"u-sa", "Super Admin", auth.LabManager, 1, true})
+	refused(t, c)
+}
+
+func TestProject_InstallationEndsAtFirstConfirmation_D9(t *testing.T) {
+	setup := func(t *testing.T) *chain {
+		c := &chain{t: t}
+		c.propose(sa, selfRec(sa, "Super Admin"))
+		c.propose(lm, selfRec(lm, "Lab Manager"))
+		p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+		c.confirm(lm, p3) // installation ends here; only u-au is active
+		c.mustProject()
+		return c
 	}
+	t.Run("a named but inactive actor is refused", func(t *testing.T) {
+		c := setup(t)
+		c.propose(sa, analyst)
+		refused(t, c)
+	})
+	t.Run("a new self-proposal is refused", func(t *testing.T) {
+		c := setup(t)
+		x := actor{"u-x", auth.SuperAdmin, 7}
+		c.propose(x, selfRec(x, "X"))
+		refused(t, c)
+	})
+}
+
+// The first confirmation makes an inactive record: nobody is active, and
+// installation is still over.
+func TestProject_InstallationEndsEvenIfNobodyIsActive_D9(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.propose(lm, selfRec(lm, "Lab Manager"))
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, false})
+	c.confirm(lm, p3)
+	c.mustProject()
+	c.propose(sa, analyst)
+	refused(t, c)
+}
+
+// ---------- N4: a proposal is confirmed only while its proposer is active ----------
+
+func TestProject_ProposerMustStillBeActiveToBeConfirmed_N4(t *testing.T) {
+	c := &chain{t: t}
+	c.install()
+	p := c.propose(sa, analyst)
+	c.change(lm, au, rec{"u-sa", "Super Admin", auth.SuperAdmin, 1, false}) // u-sa is switched off
+	c.mustProject()
+	c.confirm(lm, p)
+	refused(t, c)
 }
 
 // FR-ADM-04 / SDS 10.3: the data of both actions is exact.

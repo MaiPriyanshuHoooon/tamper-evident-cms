@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B1 / M2 Identity — in progress
 - **Last feature done:** F2.8 two-person user changes, with M1 F1.6 projection for the users table
-- **Next feature:** finish M2 code-review fixes (B1, B2, N4, N6 in `users`/`ledger` — tests written, code in progress), then the M2 security audit, then M3. F2.5/F2.6 wait for D-8 (ADR-017).
+- **Next feature:** M2 security audit (security-auditor) of commits 2b8792a..HEAD, then M3. F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15

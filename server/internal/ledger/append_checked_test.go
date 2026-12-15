@@ -155,3 +155,47 @@ func TestAppendChecked_NilCheckBehavesLikeAppend_FR_LED_04(t *testing.T) {
 		t.Fatalf("numbers %d, %d, want 1, 2", a.N, b.N)
 	}
 }
+
+// N6: only users.Save, through AppendChecked, may write user.* blocks.
+func userSigned(t *testing.T, action string) ledger.Signed {
+	t.Helper()
+	id, err := ledger.NewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := ledger.Content{Action: action, Actor: "officer-1", Data: map[string]any{},
+		ID: id, Role: "io", Time: fixedTime}.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ledger.Signed{Content: content, Signatures: []ledger.Signature{{
+		By: "officer-1", Certs: []string{"AAAA"}, CRLs: []string{"BBBB"}, Sig: "CCCC"}}}
+}
+
+func TestAppend_RefusesUserActions_N6(t *testing.T) {
+	conn := scratchDB(t)
+	for _, action := range []string{"user.proposed", "user.confirmed", "user.anything"} {
+		if _, err := ledger.Append(context.Background(), conn, userSigned(t, action), fixedTime); err == nil {
+			t.Errorf("Append accepted %s", action)
+		}
+	}
+	if n := countRows(t, conn); n != 0 {
+		t.Fatalf("%d blocks saved, want 0", n)
+	}
+}
+
+func TestAppend_OtherActionsStillAccepted_N6(t *testing.T) {
+	conn := scratchDB(t)
+	if _, err := ledger.Append(context.Background(), conn, userSigned(t, "usernote.add"), fixedTime); err != nil {
+		t.Fatalf("an action that only starts with 'user' was refused: %v", err)
+	}
+}
+
+func TestAppendChecked_AcceptsUserActions_N6(t *testing.T) {
+	conn := scratchDB(t)
+	_, err := ledger.AppendChecked(context.Background(), conn, userSigned(t, "user.proposed"), fixedTime,
+		func(context.Context, *sql.Tx, ledger.Block) error { return nil })
+	if err != nil {
+		t.Fatalf("AppendChecked with a check must accept user actions: %v", err)
+	}
+}

@@ -2,18 +2,22 @@ package users
 
 import (
 	"context"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // Save adds a user.proposed or user.confirmed block (SDS 10.3). The block is
-// refused unless the whole user history with it passes Project. A confirmation
-// writes the changed users row in the same transaction as the block.
-func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time) (ledger.Block, error) {
+// refused unless the whole user history with it passes Project and its
+// signature passes auth.CheckSignature against the actor's registered
+// certificate. A confirmation writes the changed users row in the same
+// transaction as the block.
+func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
 	var c struct {
 		Action string `json:"action"`
 	}
@@ -33,9 +37,12 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time)
 			if err != nil {
 				return err
 			}
-			projected, err := Project(append(blocks, next))
+			projected, registered, err := project(append(blocks, next))
 			if err != nil {
 				return err
+			}
+			if err := auth.CheckSignature(ctx, lists, s.Signatures[0], s.Content, roots, registered, savedAt); err != nil {
+				return fmt.Errorf("%w: block %d: signature: %w", ErrRefused, next.N, err)
 			}
 			if c.Action != actionConfirmed {
 				return nil
