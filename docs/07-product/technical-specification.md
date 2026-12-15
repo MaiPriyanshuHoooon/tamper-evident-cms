@@ -61,10 +61,10 @@ How to maintain this file:
 4. The ledger is the master copy. Case tables are a working copy that can be rebuilt from the blocks, with identical result. <!-- FR-LED-04 | planned -->
 5. A mistake corrected only by a new DSC-signed block that names the earlier block and gives the reason. After acceptance, only free-text fields, and identity fields with the Lab Manager's second signature; nothing after release. Never a user, role, certificate, fingerprint, accepted seal number, decision or assignment. <!-- FR-LED-05 | planned -->
 6. Several officers can sign at the same time without any being refused; block numbers are given when saved. <!-- FR-LED-06 | shipped -->
-7. With every signature, the signer's full certificate chain and the newest revocation list held at that moment. <!-- FR-SIG-01 | shipped -->
+7. With every signature, the signer's full certificate chain and the newest revocation list held at that moment. <!-- FR-SIG-01 | planned -->
 8. Merkle tree over all ledger blocks to RFC 6962, with inclusion proofs for single blocks and consistency proofs showing that the ledger has only been added to. <!-- FR-MRK-01, FR-MRK-02 | shipped -->
 9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | planned P2 -->
-10. Signatures checked as at the time the Auditor received them, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | shipped -->
+10. Signatures checked as at the time the Auditor received them, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned -->
 11. New revocation lists accepted on removable media as a recorded two-person step; a warning when the newest is more than 7 days old. <!-- FR-SIG-03 | planned P2 -->
 12. The signing program on the officer's computer shows what is about to be signed, opens files with its own picker and works out their fingerprint itself, refuses to sign if it differs, checks each Auditor receipt and warns when one is missing after 5 minutes, and checks the report received at step 10. It reaches the Auditor server directly, read-only, to check receipts. <!-- FR-SIG-04 | planned -->
 13. The DSC PIN asked for once per sitting, at sign-in, in the signing program only and never in the web page. After that, each DSC signature is one click on "Sign" after the content has been shown. Nothing is signed that the officer was not shown. <!-- FR-SIG-05 | planned -->
@@ -96,7 +96,7 @@ How to maintain this file:
 2. The Super Admin has no right to read, create, change, approve, sign or delete case records; they see users, server health and backup status only. Attempts are refused and recorded. <!-- FR-ADM-01 | planned -->
 3. Administrators cannot open their own activity log. <!-- FR-ADM-02 | planned -->
 4. The Super Admin's database account may view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | planned -->
-5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | shipped -->
+5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | planned -->
 6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. <!-- FR-ADM-05 | planned -->
 7. One named person for the main server, who also carries out database upgrades and restores in a maintenance window and runs the restore drill, and one for the evidence storage; the master password sealed in two halves. <!-- FR-ADM-06 | planned -->
 8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->

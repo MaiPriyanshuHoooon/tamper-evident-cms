@@ -30,6 +30,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
+- Technical specification: FR-SIG-01, FR-SIG-02 and FR-ADM-04 stay *planned* until wired in end to end (code review N10): attaching the chain and list at signing waits for F2.5; the receipt check is wired in M6; telling the officer and the Auditor of a user change comes with notifications.
 - **F2.5 and F2.6 wait for the owner's approval of ADR-017** (signing program; D-8). The sign-in HTTP endpoint waits with them, because the signing program signs the sign-in challenge.
 - F2.4: sign-ins go to `audit_queue` (sending to the Auditor's `audit_log` is M6). Open: an unknown user is refused faster than a wrong password (timing could show which IDs exist) — fix in the M2 review or with brute-force limits; the TOTP key file loading at start is still to build.
 - F2.3 built the route table, role check, sessions and CSRF check. "IO sees own cases, analyst own items" is checked per case and item, so it comes with the case and item endpoints (M3, M4), each with a test. Session idle expiry is not yet enforced (`last_seen` is kept).

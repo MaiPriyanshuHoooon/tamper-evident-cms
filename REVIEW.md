@@ -169,6 +169,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-10 · May the person being changed sign one step of their own change? — 2026-12-15
+- **Question:** code review N5. The spec does not forbid the user being changed (e.g. an Auditor being promoted) from confirming their own change, or the same certificate being registered to two users.  **Chosen for now:** not yet refused; recorded here. **Recommended:** refuse both (the target may sign neither step; a certificate fingerprint may belong to only one user).  **Undo cost:** low.
+
 ### [ ] D-9 · How the first users are created at installation — 2026-12-15
 - **Question:** the two-person rule (FR-ADM-04) needs a Super Admin and a Lab Manager to exist before anyone can be added. The docs do not say how the first ones are made.  **Chosen:** while no user is active, the proposer and confirmer of a user change are not checked against the users table (they must still be two different people with the right roles and DSC signatures). From the first confirmed change on, both must be active users with those roles.  **Risk:** whoever saves the first blocks decides the first accounts, so installation must be done with two people present and the first blocks checked by the Auditor.  **Undo cost:** low before go-live.
 
