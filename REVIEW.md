@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M2 module review closed (code review fixed; security audit PASS after two re-audits)
-- **Next feature:** M3 — first not-✅ feature in `phases/P1-mvp/M3-*.md` (read its Notes first). M2 F2.5/F2.6 wait for D-8 (ADR-017); M2 is reviewed for everything else.
+- **Last feature done:** M3 F3.1 streamed hashing and write-once file store
+- **Next feature:** M3 F3.2 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — case form with legal fields. M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M3 · F3.1 — `feat(storage): streamed SHA-256 and write-once file store named by fingerprint`
+- **Built:** package `storage`: `Put` streams an upload into a temporary file while hashing, refuses too-large files and types not allowed, makes it read-only and links it to its fingerprint name without ever replacing a file; a file already there is re-hashed (same → reused, different → `ErrMismatch`). `Open`, `Verify`. Add-only table `files` (migration 0007). SRS: FR-ITEM-03, NFR-PERF-03.
+- **Read first:** `server/internal/storage/storage.go`, `learn/23-write-once-file-store.md`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. FIPS 180-2 "abc" vector; 256 MiB stream allocates under 16 MiB; a planted file with other content is never overwritten; files table refuses UPDATE/DELETE/TRUNCATE for every role.
+- **Check this:** the allowed type list (`AllowedTypes`: PDF, JPEG, PNG, octet-stream) and the size limit are set by the caller — the upload endpoint will fix the values. A failed database insert after the file is linked leaves the file without a row until the same bytes are sent again.
+- **Not done / uncertain:** the 10 GB test from the SRS (run by hand before release); the nightly copy to the second store (ADR-012) is deployment.
 
 ### [ ] M2 · F2.8 + M1 F1.6 — `feat(users): two-person user changes as ledger blocks; users table rebuilt from blocks`
 - **Built:** `ledger.AppendChecked` runs a check inside the append transaction, under the ledger lock (ADR-018). Package `users`: `Project(blocks)` builds the users table from `user.proposed` / `user.confirmed` blocks (pure function); `Save` refuses a user change that breaks the rules and writes the changed row with its block; `Rebuild` fills an empty users table from the ledger. Migration `0006` makes `users.last_block` checked at commit. SRS: FR-ADM-04, FR-LED-04 (users table only).
