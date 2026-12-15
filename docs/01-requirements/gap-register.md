@@ -1,6 +1,6 @@
 # Gap register
 
-Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architecture.pdf`), and what the design does about it.
+Every point raised about the first pipeline (now replaced by `../reference/CMS-Pipeline-Architecture-v2.pdf`), and what the design does about it.
 - **G** = raised in the external review of 2026-12-09. **S** = found by our own review of 2026-12-11.
 - **Decision:** *Fixed* (design changed) · *Fixed differently* (problem solved another way, with the reason) · *Planned* (designed now, built in a later phase) · *Dropped* (judged not needed in a forensic laboratory's custody system, with the reason; ADR-014) · *Left out* (outside the scope, with the reason).
 - **Phase:** P1 = MVP, P2 = court and pilot, P3 = retention. See [SRS.md](SRS.md).

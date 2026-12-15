@@ -1,6 +1,6 @@
 # Architecture: the pipeline
 
-This is the architecture of `../reference/CMS-Pipeline-Architecture.pdf` with the decisions made since:
+This is the architecture of `../reference/CMS-Pipeline-Architecture-v2.pdf`. It includes these decisions made after the first pipeline:
 - **Merkle trees** ([ADR-002](adr/ADR-002-merkle-trees.md)), 2026-12-09.
 - **The review of 2026-12-11** ([ADR-006](adr/ADR-006-ledger-is-master-copy.md) to [ADR-013](adr/ADR-013-second-attack-and-check.md)). What was found and why is in the [gap register](../01-requirements/gap-register.md).
 
@@ -161,7 +161,7 @@ See [ADR-009](adr/ADR-009-incident-and-hold-release.md).
 **Not used:** Hyperledger, Fabric, Ethereum, consensus, tokens, public chains, cloud services. No SMS. No outside network.
 
 ## 9. Deployment
-The default is **Option 1** of `../reference/CMS-Hardware-Requirement.pdf`:
+The default is **Option 1** of the hardware requirement (two servers; PDF removed from the repository on 2026-12-15):
 - **Server 1:** application, database, ledger and access gateway.
 - **Auditor server:** a separate machine. It now holds whole blocks. Blocks are text and contain no evidence files, so they are small. It is also the clock for all servers.
 - **Storage:** a write-once NAS, copied every night to a second write-once store. Device images stay on the laboratory's own storage; only their fingerprint is in the ledger.

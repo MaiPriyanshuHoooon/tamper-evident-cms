@@ -4,7 +4,7 @@ Rules for Claude Code and every agent working in this repository. `AGENTS.md` po
 
 ## 1. What we are building
 **Tamper-Evident Case Management System**: a web application for a police organisation's own forensic facility. It records the chain of custody of digital evidence. Every action is added to a hash-chained ledger with Merkle trees; custody and decision actions are signed by the officer with a DSC. A separate Auditor server keeps its own copy and checks the ledger continuously.
-- Architecture: `docs/02-architecture/architecture.md` (matches `docs/reference/CMS-Pipeline-Architecture.pdf`).
+- Architecture: `docs/02-architecture/architecture.md` (matches `docs/reference/CMS-Pipeline-Architecture-v2.pdf`, the only pipeline reference).
 - Requirements: `docs/01-requirements/SRS.md`. Internal design: `docs/03-design/SDS.md`. UI: `docs/04-ui/ui-spec.md`.
 - Stack: **Go** (server, Auditor, offline verifier), **PostgreSQL**, **React + TypeScript** (web). See `docs/02-architecture/adr/`.
 - **Not used, never add:** Hyperledger, Fabric, Ethereum, consensus, tokens, public chains, cloud services. The system runs on the organisation's own servers with no outside network.

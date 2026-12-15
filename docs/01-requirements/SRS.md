@@ -15,7 +15,7 @@ Why each requirement was added after the first review, and why some points were 
 - **Scope:** see [../00-project/vision-and-scope.md](../00-project/vision-and-scope.md).
 - **Terms:** see [../00-project/glossary.md](../00-project/glossary.md).
 - **References:**
-  - `../reference/CMS-Pipeline-Architecture.pdf` and `../reference/CMS-Hardware-Requirement.pdf`
+  - `../reference/CMS-Pipeline-Architecture-v2.pdf` and `../reference/CMS-Gaps-Covered.pdf`
   - IT Act 2000 (DSC; s.79A Examiner of Electronic Evidence)
   - Bharatiya Sakshya Adhiniyam 2023 (BSA), s.63 and its Schedule, and s.170(2); Indian Evidence Act 1872, s.65B
   - ISO/IEC 17025:2017 clause 7.11 (validation of the system itself)

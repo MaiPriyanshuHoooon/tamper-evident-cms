@@ -56,7 +56,7 @@ Details: [../05-delivery/build-phases.md](../05-delivery/build-phases.md).
 
 ## Out of scope
 - Forensic analysis itself: imaging, parsing and password recovery stay in the lab's forensic tools.
-- Storing full forensic images. Storage option A is the default; option B is a deployment choice (see `reference/CMS-Hardware-Requirement.pdf`).
+- Storing full forensic images. Storage option A is the default; option B is a deployment choice.
 - Public or third-party blockchains, cloud hosting and mobile apps.
 - Evidence store-room integration, a custodian role, shelf tracking and barcodes.
 - Live links to outside police systems. The FIR details are stored in separate fields, so data is ready if a link is approved later.
