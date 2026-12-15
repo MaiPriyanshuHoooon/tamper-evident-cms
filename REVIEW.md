@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M1 Ledger — in progress
-- **Last feature done:** F1.3 append under an advisory lock
-- **Next feature:** F1.4 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — Merkle tree, RFC 6962
+- **Last feature done:** F1.4 Merkle tree root
+- **Next feature:** F1.5 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — inclusion and consistency proofs
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M1 · F1.4 — `feat(merkle): RFC 6962 Merkle tree root over block codes`
+- **Built:** `merkle.LeafHash` = SHA-256(0x00 ‖ code), `NodeHash` = SHA-256(0x01 ‖ left ‖ right), `Root` splits at the largest power of two below n (RFC 6962 §2.1). No database access; recalculated, never stored (SDS §4). SRS: FR-MRK-01.
+- **Read first:** `server/internal/merkle/merkle.go`, `server/internal/merkle/merkle_test.go`
+- **Try it:** `cd server && go test -v ./internal/merkle/`
+- **Tests:** `make test` → all Go packages ok, web 1 passed. Vectors: the Certificate Transparency reference roots for 1–8 leaves, recomputed independently in Python (hashlib) by the test-writer — all matched.
+- **Check this:** —
+- **Not done / uncertain:** pinpointing a changed block (compare two trees) is in the checks (M6).
 
 ### [ ] M1 · F1.3 — `feat(ledger): append blocks under one advisory lock with one-time IDs`
 - **Built:** `ledger.Append` saves one block in one `READ COMMITTED` transaction: `pg_advisory_xact_lock(1)` as its own statement, then reads the head, refuses a used one-time ID (`ErrIDUsed`, also from the unique index), sets `n` = head + 1, `prev` = head's code (zeros for block 1), `case_seq` = the case's last + 1, inserts. Never updates or deletes. SRS: FR-LED-06, FR-LED-03 (code half: a test scans the package for UPDATE/DELETE/TRUNCATE on ledger tables).
