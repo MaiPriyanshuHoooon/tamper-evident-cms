@@ -169,6 +169,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-11 · How long a sign-in session lasts on the server — 2026-12-15
+- **Question:** security audit S3: sessions never expired. The docs say the sign-in ends on sign-out or token removal (FR-AUTH-05), and that a 30-minute token idle lock keeps the officer signed in, but give no server limit.  **Chosen:** a session ends 12 hours after sign-in, or after 2 hours with no request, whichever is first. Both are constants in `server/internal/auth/session.go`.  **Undo cost:** low (two constants).
+
 ### [ ] D-10 · May the person being changed sign one step of their own change? — 2026-12-15
 - **Question:** code review N5. The spec does not forbid the user being changed (e.g. an Auditor being promoted) from confirming their own change, or the same certificate being registered to two users.  **Chosen for now:** not yet refused; recorded here. **Recommended:** refuse both (the target may sign neither step; a certificate fingerprint may belong to only one user).  **Undo cost:** low.
 
@@ -204,6 +207,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Module reviews
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
+
+### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixes in progress
+- **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
+- **In progress:** security S1 (installation loophole), S2 (Rebuild must verify signatures), S3 (sessions never expire), S5, S8.
+- **Findings left open:** code review N1–N3, N7, N9, N11; security S4, S6, S7, S9–S13 (brute-force limits, timing, KeyUsage must close before the sign-in endpoint opens).
+- **Full record:** [`docs/08-reviews/M2-identity.md`](docs/08-reviews/M2-identity.md)
 
 ### [ ] M1 Ledger (F1.1–F1.5) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS
 - **Findings fixed (commit):** content schema not enforced (`fix(ledger): enforce the signed content schema…`); folded JSON keys could file a signed block under another case (`fix(ledger): read signed content with exact keys…`); invalid UTF-8, exact constraint name, `limit:` comments, tech-spec clauses.
