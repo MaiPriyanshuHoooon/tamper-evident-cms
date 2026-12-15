@@ -90,7 +90,7 @@ Rules for writing it:
   - Use the `reader` agent (Haiku) to find things.
   - Use one Sonnet subagent per module to draft that module's files. Then check its `file:line` entries yourself with grep.
   - Do not read the whole repository in the main session.
-- Plain English, as `CLAUDE.md` §10 asks. Short sentences. Never say "tamper-proof".
+- Plain English, as `CLAUDE.md` §10 asks. Short sentences. Say "tamper-evident", never claim more.
 - Do one module at a time, M0 → M3. Commit each module as its own one-line commit, for example `docs(walkthrough): M1 ledger features`, and push to `origin main`. The author is Priyanshu Malik only; no AI attribution (`CLAUDE.md` §8).
 
 ## 3. Keep it up to date from now on
