@@ -225,6 +225,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-14 · Optional fields are left out, never sent as empty (null) — 2026-12-15
+- **Question:** found while building F3.10: the ledger's canonical form refuses `null` (so a block's bytes have one form only), but the case, document and item checks built in F3.2–F3.8 expected optional fields as `null`. A real block could never have passed them.  **Chosen:** an optional field with no value is left out of the block; an explicit `null` is refused; required fields must be present. The ledger rule is unchanged (it is also what the Auditor and the offline verifier check).  **Effect:** the F3.2–F3.8 tests were changed to this rule (optional key missing → accepted; `null` → refused); every other rule is unchanged.  **Undo cost:** low before go-live.
+
 ### [ ] D-13 · Case reference format — 2026-12-15
 - **Question:** no document defines the laboratory's case reference; the examples are "311/2026" and "318/2026".  **Chosen:** 1 to 6 digits, a slash, then the 4-digit year (e.g. `311/2026`). Strict, so look-alike characters cannot make two references that read the same.  **Undo cost:** low before go-live; a wider format can be allowed later, a narrower one cannot.
 
