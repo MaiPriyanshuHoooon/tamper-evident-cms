@@ -22,6 +22,7 @@ Read in this order. Each document has one job, and none repeats another; they li
 | 7 | [07-product/technical-specification.md](07-product/technical-specification.md) | Tender-style specification, updated as features ship | Tender format |
 | 7 | [07-product/user-guide.md](07-product/user-guide.md) | How each role uses the system | — |
 | 8 | [08-reviews/](08-reviews/) | One review and audit record per module | — |
+| — | [../phases/](../phases/README.md) | Build checklist: one folder per phase, one file per module, features with ticks | Matches `05-delivery/build-phases.md` |
 | — | [reference/](reference/) | Reference PDFs: `CMS-Pipeline-Architecture-v2.pdf` (the pipeline, with UI screens), `CMS-Gaps-Covered.pdf` (gaps and how each is covered), `CMS-Architecture-Explained.pdf` (plain-English walkthrough) | — |
 
 **Precedence when documents disagree:** `CLAUDE.md` → `reference/` PDFs → ADRs → SRS → SDS → everything else. Fix the losing document in the same change.

@@ -1,0 +1,27 @@
+# M11 · Retention
+
+**Phase:** [Phase 3 · Retention](README.md) · **Build step:** B7 Retention
+
+## What it is
+A retention period for each case, and erasure of files only after that period or on a court order, with two signatures.
+
+## Where
+- **Code:** `server/internal/cases/`, `server/internal/storage/`
+- **Read first:** SDS §2.6 (later tables); NIST SP 800-88
+- **Exit test:** Erasure with one signature is refused; the ledger record and fingerprints stay.
+
+## Features
+
+Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) · ⛔ blocked (see `REVIEW.md` → Debug notes)
+
+| Status | ID | Feature | SRS | Done when | Commit |
+|---|---|---|---|---|---|
+| ⬜ | F11.1 | Retention period kept for each case | FR-RET-02 | Period shown and in the block | — |
+| ⬜ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | FR-RET-02 | One signature is refused; ledger and fingerprints stay | — |
+
+## Module review
+- Code review: not run
+- Security audit: not run
+
+## Notes
+_None yet._

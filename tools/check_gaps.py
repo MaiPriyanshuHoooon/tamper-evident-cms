@@ -63,6 +63,26 @@ for p in docs:
     for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", read(p)):
         if "://" not in target and not os.path.exists(os.path.join(os.path.dirname(p), target)): bad.append(f"{p}: broken link {target}")
 
+# 6. phases/: every requirement is in a module file of its SRS phase, and in the same module as build-phases.md
+PDIR = {"P1": "phases/P1-mvp", "P2": "phases/P2-court-and-pilot", "P3": "phases/P3-retention"}
+where = {}
+for d in PDIR.values():
+    for f in glob.glob(f"{d}/M*.md"):
+        for i in set(re.findall(r"(?:FR|NFR)-[A-Z]+-\d+", read(f))):
+            where.setdefault(i, set()).add((d, os.path.basename(f).split("-")[0]))
+bp = {}
+for line in read("docs/05-delivery/build-phases.md").splitlines():
+    mm = re.search(r"\| (M\d+) [^|]+\|", line)
+    if mm:
+        for i in re.findall(r"(?:FR|NFR)-[A-Z]+-\d+", line.split("|")[-2]): bp[i] = mm.group(1)
+for i, p in req.items():
+    locs = where.get(i, set())
+    if len(locs) != 1: bad.append(f"phases/: {i} is in {len(locs)} modules, expected 1"); continue
+    d, mod = next(iter(locs))
+    if PDIR.get(p) != d: bad.append(f"phases/: {i} is in {d}, but the SRS says {p}")
+    if bp.get(i) != mod: bad.append(f"phases/: {i} is in {mod}, but build-phases.md puts it in {bp.get(i)}")
+bad += [f"phases/: {i} is not in the SRS" for i in where if i not in req]
+
 print(f"{len(req)} requirements, {len(gaps)} gaps, {len(docs)} documents checked")
 print("\n".join(f"  FAIL {b}" for b in bad) or "  all checks pass")
 sys.exit(bool(bad))

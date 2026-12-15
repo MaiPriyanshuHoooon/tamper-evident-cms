@@ -3,7 +3,7 @@
 Claude builds this project on its own while Priyanshu is away. Every feature, decision and problem is logged here. Priyanshu reads this file to review, learn and debug.
 
 - **Agents:** update this file with every commit (CLAUDE.md §3). Add new entries at the top of each section.
-- **Priyanshu:** start with *Where we are*, then work down the *Review queue*. Tick `[x]` when you have reviewed an entry.
+- **Priyanshu:** start with *Where we are*, then work down the *Review queue*. Tick `[x]` when you have reviewed an entry. Overall progress, phase by phase: [`phases/README.md`](phases/README.md).
 
 ---
 
@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B0 / M0 Foundation — not started
 - **Last feature done:** none
-- **Next feature:** M0 — repository layout, Go module, Vite app, PostgreSQL for tests, migrations, `make test`
+- **Next feature:** F0.1 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — repository layout, Go module, Vite app
 - **Blocked on:** nothing
 - **Last updated:** 2026-12-15 (setup, before autonomous build)
 
@@ -21,7 +21,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Review queue
 <!-- One entry per feature, newest first. Template:
 
-### [ ] <module> · <feature> — `<commit hash>`
+### [ ] <module> · <feature> — `<one-line commit message>`
 - **Built:** one or two lines. SRS IDs: …
 - **Read first:** the 1–3 files that hold the core logic (path:line)
 - **Try it:** one command or screen

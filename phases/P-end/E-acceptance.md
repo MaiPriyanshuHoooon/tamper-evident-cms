@@ -1,0 +1,32 @@
+# E · Final acceptance
+
+**Phase:** [End phase · Final acceptance and handover](README.md) · **Build step:** —
+
+## What it is
+Checks the finished system as a whole, not feature by feature.
+
+## Where
+- **Code:** Whole repository
+- **Read first:** `docs/05-delivery/mvp.md` §3, `docs/07-product/technical-specification.md`
+- **Exit test:** All rows ticked.
+
+## Features
+
+Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) · ⛔ blocked (see `REVIEW.md` → Debug notes)
+
+| Status | ID | Feature | SRS | Done when | Commit |
+|---|---|---|---|---|---|
+| ⬜ | E.1 | Every SRS requirement has a passing test (traceability table in `docs/08-reviews/`) | — | No requirement without a test | — |
+| ⬜ | E.2 | Full MVP acceptance scenario re-run end to end | — | All 13 steps pass | — |
+| ⬜ | E.3 | Whole-system code review and security audit | — | No open blocking finding | — |
+| ⬜ | E.4 | Documents true: technical specification all shipped, user guide, glossary, `learn/` | — | `tools/check_gaps.py` passes | — |
+| ⬜ | E.5 | Reference PDFs rebuilt with the new name (needs the user's approval first) | — | Logged in *Decisions to confirm* | — |
+| ⬜ | E.6 | Install from the guide on a clean machine; tag `v1.0` | — | Tag pushed | — |
+| ⬜ | E.7 | Priyanshu's final review of `REVIEW.md` | — | Every entry ticked | — |
+
+## Module review
+- Code review: not run
+- Security audit: not run
+
+## Notes
+_None yet._

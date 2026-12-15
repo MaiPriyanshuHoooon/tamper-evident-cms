@@ -23,13 +23,17 @@ Agent definitions are in `.claude/agents/`. The full workflow is in `docs/06-pro
 
 ## 2a. Where to look: read the map, not the repo
 Tokens on Opus and Sonnet are expensive. **Never read the whole repository.**
-- **Always read first, every session:** this file, then `REVIEW.md` → *Where we are*. Nothing else until you know what the next task needs.
+- **Always read first, every session:** this file, then `REVIEW.md` → *Where we are*, then the **one module file** in `phases/` it points to. Nothing else until you know what the next task needs.
+- **`phases/` is the build checklist:** one folder per phase, one file per module, a table of features with status, SRS IDs, "done when" and commit. Build from it; keep its ticks true. Keep its folder structure: new planning goes in the module file it belongs to, never in new files elsewhere.
+- **The v2 pipeline PDF is the source of truth** for architecture, system overview, pipeline, data flow, tech stack and what to take care of. The docs in `docs/` say the same in text form and are cheaper to read; open the PDF only when the docs seem to disagree or are silent.
 - **To find anything** (a function, a requirement, where a rule is stated): send the **`reader` agent (Haiku)**. Read yourself only the exact lines it points to, and only when you are about to change them.
 - **Graph first:** if `graphify-out/` exists, `graphify query "<question>"` or `graphify-out/GRAPH_REPORT.md` answers structure questions before any search. Rebuild it at the end of each module with `/graphify . --update`.
 
 | You need | Read |
 |---|---|
 | Where the work stands, what is next | `REVIEW.md` → *Where we are* |
+| The features of the module you are building, their status | `phases/<phase>/<module>.md` |
+| Which phase/module is next, overall progress | `phases/README.md` |
 | Which features a module has, its exit test | `docs/05-delivery/build-phases.md` (only your module's row) |
 | What a requirement says (FR-/NFR- ID) | `docs/01-requirements/SRS.md` (only that ID's row) |
 | How a part works inside | `docs/03-design/SDS.md` (only that section) |
@@ -43,9 +47,9 @@ Tokens on Opus and Sonnet are expensive. **Never read the whole repository.**
 
 ## 3. Autonomous mode: the user reviews later, through `REVIEW.md`
 The user is away and reviews later. **Do not stop and wait for approval.** Keep building, and leave a clear trail in [`REVIEW.md`](REVIEW.md).
-1. Build **one feature** (one ticket) at a time, in the order of `docs/05-delivery/build-phases.md`. Start at the first module not marked done in `REVIEW.md` → *Where we are*.
+1. Build **one feature** (one ticket) at a time, top to bottom in the module file in `phases/`. Start at the first feature not marked ✅ (`REVIEW.md` → *Where we are* names it).
 2. **Test and verify once, when the feature is complete**, not after every step. Run the full suite (`make test`) and the feature's exit check, and see it pass. Never mark anything done that was not run and seen to pass.
-3. When the feature passes: add its entry to `REVIEW.md` → *Review queue*, update *Where we are*, then **commit and push** (§8).
+3. When the feature passes: set it to ✅ in the `phases/` module file with its one-line commit message in the *Commit* column (a commit cannot hold its own hash; `git log --grep` finds it), add its entry to `REVIEW.md` → *Review queue*, update *Where we are*, then **commit and push** (§8). Mark the module ✅ in its phase `README.md` after the module review, and the phase ✅ in `phases/README.md` when all its modules are.
 4. **Code review and security audit are per module, not per feature.** At the end of each module: code-reviewer, then security-auditor. Fix every blocking finding (each fix its own commit), record the result in `docs/08-reviews/` and in `REVIEW.md` → *Module reviews*, then go on to the next module.
 5. **A decision only the user can make** (spec unclear, spec and test disagree, a new dependency): choose the safest option that fits the docs, record it in `REVIEW.md` → *Decisions to confirm*, and continue. If the choice would be hard to undo, build the parts that do not depend on it first.
 6. **Context:** `REVIEW.md` → *Where we are* is the resume point. Keep it current before every commit, so a compacted or new session can continue from it alone. When the context grows long, let it compact (or run `/compact`); nothing important may live only in the conversation.

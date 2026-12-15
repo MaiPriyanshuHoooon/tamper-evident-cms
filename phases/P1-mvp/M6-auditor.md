@@ -1,0 +1,41 @@
+# M6 · Auditor and protection
+
+**Phase:** [Phase 1 · MVP](README.md) · **Build step:** B4 Auditor and protection
+
+## What it is
+The independent check. A separate server with its own credentials keeps every whole block, gives signed receipts, compares every 30 seconds, raises a live alert from the database's command log, holds a case on a mismatch, and releases it only with two signatures.
+
+## Where
+- **Code:** `server/cmd/cms-auditor/`, `server/internal/auditor/`, `check/`, `dblog/`, `incident/`
+- **Read first:** SDS §3.6 (receipts), §5 (checks), §6 (live alert), §7 (hold and release), §2.5; ADR-003, ADR-009, ADR-013; `learn/05`, `learn/11`, `learn/17`
+- **Exit test:** MVP scenario steps 7–11.
+
+## Features
+
+Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) · ⛔ blocked (see `REVIEW.md` → Debug notes)
+
+| Status | ID | Feature | SRS | Done when | Commit |
+|---|---|---|---|---|---|
+| ⬜ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | FR-AUD-01, NFR-SEC-02 | Auditor shares no credential with the main server | — |
+| ⬜ | F6.2 | Auditor checks signer, action, state and time before storing a block | FR-AUD-11 | A back-dated or not-allowed block is refused | — |
+| ⬜ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | FR-AUD-10 | A changed row is found within 30 seconds | — |
+| ⬜ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | FR-AUD-02, NFR-PERF-02 | 100,000 blocks checked in under 5 minutes | — |
+| ⬜ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | FR-AUD-03 | The exact block and record are named | — |
+| ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | FR-ALR-02 | Any non-service command raises an alert | — |
+| ⬜ | F6.7 | Check on demand, and at once after a live alert | FR-AUD-04 | Alert triggers a check | — |
+| ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | FR-AUD-05 | A changed file blocks the release | — |
+| ⬜ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | FR-AUD-06 | MVP scenario step 11 passes | — |
+| ⬜ | F6.10 | Nightly file check, every file at least once in 30 days | FR-AUD-07 | Rotation covers every file | — |
+| ⬜ | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | FR-ALR-01, FR-ALR-03 | MVP scenario step 8 passes | — |
+| ⬜ | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | FR-ALR-04 | MVP scenario steps 9–10 pass | — |
+| ⬜ | F6.13 | Auditor is the clock for all servers; alert on more than 60 seconds' difference | FR-AUD-08 | A drifted clock raises an alert | — |
+| ⬜ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | FR-AUD-09, FR-DASH-03 | Matches `checks.png`, `ledger.png`, `alert.png`, `incident.png`, `audit-log.png` | — |
+| ⬜ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | FR-AUD-12 | A changed report is refused at download | — |
+| ⬜ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | — |
+
+## Module review
+- Code review: not run
+- Security audit: not run
+
+## Notes
+_None yet._

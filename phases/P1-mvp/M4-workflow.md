@@ -1,0 +1,38 @@
+# M4 · Workflow (steps 3–12)
+
+**Phase:** [Phase 1 · MVP](README.md) · **Build step:** B3 Workflow
+
+## What it is
+The 12-step state machine, kept per item for steps 5–7 and 11–12. Every action is exactly one block in the same transaction. Custody and decision actions carry a DSC signature; the report download and comments are session actions (ADR-014).
+
+## Where
+- **Code:** `server/internal/workflow/`
+- **Read first:** SDS §10 (state machine); `docs/02-architecture/architecture.md` §1; ADR-010, ADR-014
+- **Exit test:** MVP scenario steps 2, 3 and 12.
+
+## Features
+
+Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) · ⛔ blocked (see `REVIEW.md` → Debug notes)
+
+| Status | ID | Feature | SRS | Done when | Commit |
+|---|---|---|---|---|---|
+| ⬜ | F4.1 | 12-step state machine; out-of-order actions refused; one block per action in the same transaction | FR-WF-01, FR-WF-09 | Every out-of-order action is refused; no action without a block | — |
+| ⬜ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | FR-WF-02 | Reject needs a reason; both outcomes are blocks | — |
+| ⬜ | F4.3 | Priority Critical / Urgent / Routine, with the IO's request kept beside it | FR-WF-03 | Both priorities shown | — |
+| ⬜ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | FR-WF-04 | Items of one case go to different analysts | — |
+| ⬜ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | FR-WF-05 | Mismatch is refused and flagged | — |
+| ⬜ | F4.6 | Lab Manager signs an item “Not examined” after a fingerprint mismatch | FR-WF-17 | Counts as finished for the technical review | — |
+| ⬜ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | FR-WF-06 | Report without tool/version is refused | — |
+| ⬜ | F4.8 | Technical review only when every item is reported; no self-review; technical and final review with returns | FR-WF-07, FR-WF-11, FR-WF-12 | MVP scenario step 3 passes | — |
+| ⬜ | F4.9 | Release of all item reports to the IO as one case report | FR-WF-08 | One release block | — |
+| ⬜ | F4.10 | A case on hold refuses every workflow action | FR-WF-10 | Every action on a held case is refused | — |
+| ⬜ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | FR-WF-13 | Re-seal is a signed block | — |
+| ⬜ | F4.12 | Step 12: IO signs for each returned item; case closes | FR-WF-14 | MVP scenario step 12 passes | — |
+| ⬜ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | FR-WF-18 | Both changes are signed blocks | — |
+
+## Module review
+- Code review: not run
+- Security audit: not run
+
+## Notes
+_None yet._

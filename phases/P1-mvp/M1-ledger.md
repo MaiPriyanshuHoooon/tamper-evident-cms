@@ -1,0 +1,32 @@
+# M1 · Ledger
+
+**Phase:** [Phase 1 · MVP](README.md) · **Build step:** B1 Ledger and sign-in
+
+## What it is
+The heart of the system: every action becomes a block, each block carries the SHA-256 code of the block before it, and a Merkle tree over the block codes lets one changed block be found quickly. The ledger is the master copy; the case tables are rebuilt from it.
+
+## Where
+- **Code:** `server/internal/ledger/`, `server/internal/merkle/`
+- **Read first:** SDS §3 (ledger), §4 (Merkle), §2.2–2.3; `learn/03`, `learn/04`, `learn/10`
+- **Exit test:** RFC 6962 test vectors pass; 50 simultaneous signers all saved; drop and rebuild gives identical tables; changing any field changes the code.
+
+## Features
+
+Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) · ⛔ blocked (see `REVIEW.md` → Debug notes)
+
+| Status | ID | Feature | SRS | Done when | Commit |
+|---|---|---|---|---|---|
+| ⬜ | F1.1 | Canonical JSON and the block envelope: all fields, DSC signature and certificate, or the sign-in record number for a session action | FR-LED-01 | Every field of SDS §3.2 is in the block; same input gives the same bytes | — |
+| ⬜ | F1.2 | Block code = SHA-256 over the whole block and the previous code; algorithm name stored; times in UTC | FR-LED-02, NFR-INT-01, NFR-INT-02 | Changing any field changes the code; block 1 uses 32 zero bytes | — |
+| ⬜ | F1.3 | Append under an advisory lock, one-time signing ID, case block numbers 1, 2, 3… | FR-LED-06 | 50 simultaneous signers are all saved, none refused, no gaps | — |
+| ⬜ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | FR-MRK-01 | RFC 6962 test vectors pass | — |
+| ⬜ | F1.5 | Inclusion and consistency proofs | FR-MRK-02 | Proofs verify; a changed block makes them fail | — |
+| ⬜ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | FR-LED-04 | Drop and rebuild gives identical tables | — |
+| ⬜ | F1.7 | Correction only as a new block naming the earlier block and the reason | FR-LED-05 | Old block unchanged; correction refused where SDS §3.5 refuses it | — |
+
+## Module review
+- Code review: not run
+- Security audit: not run
+
+## Notes
+_None yet._

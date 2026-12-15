@@ -1,0 +1,33 @@
+# M2 · Identity and signing
+
+**Phase:** [Phase 1 · MVP](README.md) · **Build step:** B1 Ledger and sign-in
+
+## What it is
+Who may do what. Sign-in needs password, authenticator code and DSC certificate. Six roles, each allowed only its own actions. The signing program on the officer's computer asks for the PIN once per sitting and shows exactly what is signed.
+
+## Where
+- **Code:** `server/internal/auth/`, `server/internal/dsc/`, the signing program (chosen by ADR in F2.5)
+- **Read first:** SDS §8 (signatures), §3.7 (sittings), §11, §12; ADR-008, ADR-014; `learn/02`, `learn/12`, `learn/13`, `learn/16`
+- **Exit test:** Every endpoint × every role is tested; one person alone changing a certificate is refused.
+
+## Features
+
+Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) · ⛔ blocked (see `REVIEW.md` → Debug notes)
+
+| Status | ID | Feature | SRS | Done when | Commit |
+|---|---|---|---|---|---|
+| ⬜ | F2.1 | Users and the six roles: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin | FR-AUTH-02 | Each user has exactly one role | — |
+| ⬜ | F2.2 | Sign-in: password (memory-hard hash) + authenticator code + DSC certificate check; no secrets in logs, URLs or errors | FR-AUTH-01, NFR-SEC-01 | Each factor missing or wrong is refused; logs hold no secret | — |
+| ⬜ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | FR-AUTH-03 | Every endpoint × every role test passes | — |
+| ⬜ | F2.4 | Every sign-in, including failures, in the audit log | FR-AUTH-04 | Failed and successful sign-ins are both recorded | — |
+| ⬜ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | FR-SIG-04, FR-SIG-05 | PIN never reaches the web page; a changed file is refused | — |
+| ⬜ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | FR-AUTH-05 | Next signature after idle asks for the PIN again | — |
+| ⬜ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | FR-SIG-01, FR-SIG-02 | A signature still verifies after its certificate expires (receipt check tested in M6) | — |
+| ⬜ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | FR-ADM-04 | One person alone is refused; both steps are blocks | — |
+
+## Module review
+- Code review: not run
+- Security audit: not run
+
+## Notes
+_None yet._

@@ -1,6 +1,6 @@
 # Build phases
 
-Each phase is one or more **modules**, and each module is a list of **features** (tickets).
+Each phase is one or more **modules**, and each module is a list of **features** (tickets). **The working checklist, feature by feature with ticks, is [`../../phases/`](../../phases/README.md).** This page is the summary; `tools/check_gaps.py` checks the two agree.
 - **After every feature:** tests green, entry in `REVIEW.md`, commit and push (autonomous mode, CLAUDE.md §3; see [../06-process/workflow.md](../06-process/workflow.md)).
 - **After every module:** code review, security audit, findings fixed and recorded in `REVIEW.md`. The user reviews later from `REVIEW.md`.
 - **Before every phase:** the user gave a standing go-ahead for all phases on 2026-12-15 (autonomous mode).

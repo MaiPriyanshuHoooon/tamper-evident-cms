@@ -1,0 +1,32 @@
+# M7 · Admin limits
+
+**Phase:** [Phase 1 · MVP](README.md) · **Build step:** B4 Auditor and protection
+
+## What it is
+No single person controls the record. Administrators cannot read or change any case, cannot see their own activity log, and their database account sees health figures only.
+
+## Where
+- **Code:** `server/internal/auditlog/`, `server/internal/db/` (accounts and grants)
+- **Read first:** SDS §2.5, §2.7, §12; ADR-007; `learn/07`, `learn/08`
+- **Exit test:** MVP scenario steps 4–6.
+
+## Features
+
+Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) · ⛔ blocked (see `REVIEW.md` → Debug notes)
+
+| Status | ID | Feature | SRS | Done when | Commit |
+|---|---|---|---|---|---|
+| ⬜ | F7.1 | Add-only audit log of every action and attempt, stored on the Auditor server | FR-LOG-01 | Every attempt is logged with user, role, IP, time, result | — |
+| ⬜ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | FR-ADM-01 | MVP scenario step 4 passes | — |
+| ⬜ | F7.3 | Admins refused access to their own activity log | FR-ADM-02 | Refused and logged | — |
+| ⬜ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | FR-ADM-03 | MVP scenario step 6 passes | — |
+| ⬜ | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | FR-ADM-05 | Documented and checked in the install guide | — |
+| ⬜ | F7.6 | One named person for the main server and one for evidence storage | FR-ADM-06 | Documented in the install guide | — |
+| ⬜ | F7.7 | Evidence files copied every night to a second write-once store | NFR-AVL-02 | Copy job runs and is checked | — |
+
+## Module review
+- Code review: not run
+- Security audit: not run
+
+## Notes
+_None yet._
