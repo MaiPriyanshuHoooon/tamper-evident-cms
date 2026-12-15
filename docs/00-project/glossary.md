@@ -30,6 +30,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Incident record**: what changed, when, by which account, the cause and how it was restored. Signed by the Auditor and the Lab Manager to release a hold. Printed in the court package (P2).
 - **Inclusion proof** [L 04]: about log₂ n hashes proving one block is in the ledger tree.
 - **Integrity alert / on hold**: what a mismatch causes. The Lab Manager and Auditor are alerted in the application, and the Auditor holds the case. Work stops until the incident is released.
+- **Internal address** [L 20]: an address of the organisation's own network: this machine, the private IPv4 ranges or IPv6 unique local addresses. The programs may connect only to these.
 - **Live alert**: an alert within 60 seconds when the database's own command log shows a sign-in or command that is not from a service account.
 - **Live standby** [L 08]: a second server that copies every change and takes over if the main server fails.
 - **Master copy** [L 10]: the ledger. It holds every recorded field; the case tables are a working copy that can be rebuilt from it.

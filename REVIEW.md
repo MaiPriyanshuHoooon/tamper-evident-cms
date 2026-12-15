@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B0 / M0 Foundation — in progress
-- **Last feature done:** F0.4 add-only rights and database accounts
-- **Next feature:** F0.5 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — test that no outside network connection is made
+- **Last feature done:** F0.5 network test — all M0 features built
+- **Next step:** M0 module review (code-reviewer, then security-auditor), then M1 Ledger [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md)
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M0 · F0.5 — `test(netcheck): trace every program and fail on any outside connection`
+- **Built:** `netcheck.Trace` runs a program under `strace -f` and returns every `connect`/`sendto`/`sendmsg` address that is not internal (loopback, RFC 1918, IPv6 ULA; link-local is *not* internal). `TestPrograms_NoOutsideConnection_NFR_OPS_01` builds every program in `server/cmd/` and traces it. SRS: NFR-OPS-01.
+- **Read first:** `server/internal/netcheck/netcheck.go`, `server/internal/netcheck/netcheck_test.go`
+- **Try it:** `cd server && go test -v ./internal/netcheck/`
+- **Tests:** `make test` → Go ok (db, netcheck: 4 tests), web 1 passed. Check of the checker: a test program's UDP connect to 8.8.8.8 is caught (no packet is sent); adding a dial to 9.9.9.9 in `cms-server` made the program test fail.
+- **Check this:** the list of internal ranges in `Internal`; that the programs are traced for long enough once they run as services (now they exit at once).
+- **Not done / uncertain:** the programs have no features yet, so this proves little today (`limit:` comment in the test). Linux only (needs `strace`). The web app is not traced; it makes no requests yet, and once it does, the browser can reach only the server.
 
 ### [ ] M0 · F0.4 — `feat(db): database accounts, add-only rights and triggers on ledger tables`
 - **Built:** `db.Bootstrap` (run once at installation as the superuser) creates `cms_owner` (NOLOGIN), `cms_app`, `cms_auditor_ro`, `cms_backup`, `cms_emergency` (member of `cms_owner` with `INHERIT FALSE`, so it must `SET ROLE`), hands the database and schema `public` to `cms_owner` and takes rights away from `PUBLIC`. `db.Migrate` now runs every migration as `cms_owner`. Migration `0002`: `cms_app` gets SELECT + INSERT only, Auditor and backup SELECT only; a trigger refuses UPDATE, DELETE and TRUNCATE on `ledger_blocks`, `receipts`, `revocation_lists`, `schema_migrations`. SRS: FR-LED-03.

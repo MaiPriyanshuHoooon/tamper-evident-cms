@@ -42,7 +42,7 @@ Makefile                 make test, make build
 ```
 
 ## Build and test
-Needs Go 1.25 or later, Node 22 and PostgreSQL 16 (or Docker).
+Needs Go 1.25 or later, Node 22, PostgreSQL 16 (or Docker) and `strace` (Linux; used by the network test).
 - `make test` starts a throwaway test database (`tools/test-db.sh`) and runs every Go and web test. It exits non-zero if any test fails.
 - `make build` builds the Go programs and the web app.
 - `make test-db-stop` stops the test database.
