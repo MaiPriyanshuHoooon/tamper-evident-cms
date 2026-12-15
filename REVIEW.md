@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M1 Ledger — in progress
-- **Last feature done:** F1.1 canonical JSON and block envelope
-- **Next feature:** F1.2 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — block code = SHA-256 of the envelope
+- **Last feature done:** F1.2 block code
+- **Next feature:** F1.3 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — append under an advisory lock, 50 signers at once
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M1 · F1.2 — `feat(ledger): block code is SHA-256 of the envelope, block row from envelope`
+- **Built:** `ledger.Code` = SHA-256 of the exact envelope bytes; the envelope holds `prev`, the signatures or sign-in number, so the code covers them (FR-LED-02). `Block` is one `ledger_blocks` row; `NewBlock` builds it, copying `n`, case, `case_seq` and the one-time ID out of the envelope for search; `FromEnvelope` rebuilds it from stored bytes. `Alg` = "SHA-256" is stored with every code (NFR-INT-01); times are UTC with "Z" (NFR-INT-02).
+- **Read first:** `server/internal/ledger/block.go`, `server/internal/ledger/block_test.go`
+- **Try it:** `cd server && go test -v -run 'Code|Block' ./internal/ledger/`
+- **Tests:** `make test` → all Go packages ok, web 1 passed. Vectors: FIPS 180-2 "abc"; a fixed envelope hashed with `sha256sum` in the shell; 17 one-field changes each change the code.
+- **Check this:** that the copied columns can never disagree with the envelope — the checks (M6) must compare them, as SDS §2.2 says.
+- **Not done / uncertain:** —
 
 ### [ ] M1 · F1.1 — `feat(ledger): canonical JSON, signed content and block envelope`
 - **Built:** `ledger.Canonical` (RFC 8785 subset: objects, arrays, text, yes/no, whole numbers within ±(2^53−1); refuses null, fractions, duplicate keys, bad UTF-8). `Content` = what the officer signs (SDS §3.1), with a 16-byte one-time ID from `NewID`. `Envelope` = the block (SDS §3.2): signed content embedded byte for byte, `prev`, `n`, `case_seq`, `saved_at` (UTC, whole seconds), and either signatures (signer, certificate chain, revocation-list fingerprints) or a session sign-in record number. `ParseEnvelope` refuses any byte that is not the canonical form. SRS: FR-LED-01. Tests written by the test-writer agent, code by the executor agent.

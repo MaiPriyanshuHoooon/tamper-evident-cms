@@ -17,7 +17,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
 | ✅ | F1.1 | Canonical JSON and the block envelope: all fields, DSC signature and certificate, or the sign-in record number for a session action | FR-LED-01 | Every field of SDS §3.2 is in the block; same input gives the same bytes | `feat(ledger): canonical JSON, signed content and block envelope` |
-| ⬜ | F1.2 | Block code = SHA-256 over the whole block and the previous code; algorithm name stored; times in UTC | FR-LED-02, NFR-INT-01, NFR-INT-02 | Changing any field changes the code; block 1 uses 32 zero bytes | — |
+| ✅ | F1.2 | Block code = SHA-256 over the whole block and the previous code; algorithm name stored; times in UTC | FR-LED-02, NFR-INT-01, NFR-INT-02 | Changing any field changes the code; block 1 uses 32 zero bytes | `feat(ledger): block code is SHA-256 of the envelope, block row from envelope` |
 | ⬜ | F1.3 | Append under an advisory lock, one-time signing ID, case block numbers 1, 2, 3… | FR-LED-06 | 50 simultaneous signers are all saved, none refused, no gaps | — |
 | ⬜ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | FR-MRK-01 | RFC 6962 test vectors pass | — |
 | ⬜ | F1.5 | Inclusion and consistency proofs | FR-MRK-02 | Proofs verify; a changed block makes them fail | — |
