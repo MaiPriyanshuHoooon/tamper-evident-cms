@@ -17,7 +17,7 @@ Every point raised about the first pipeline (`../reference/CMS-Pipeline-Architec
 | G-05 | No procedure to clear an incident and release a hold | Fixed | Restore from the Auditor's copy, incident record, two signatures (Auditor and Lab Manager). Every incident is printed in the court package | FR-ALR-03, FR-ALR-04, FR-ALR-05 | P1 |
 | G-06 | SMS contradicts "no outside network" | Fixed | No SMS. One-time codes come from an authenticator device; alerts appear in the application | FR-AUTH-01, FR-ALR-01 | P1 |
 | G-07 | DSC certificates expire before trials end | Fixed | Certificate and revocation list are kept with each signature from the first day; signatures are checked as at the time the Auditor received them. New revocation lists arrive from P2 (G-41) | FR-SIG-01, FR-SIG-02 | P1 |
-| G-08 | "Blockchain" could be over-claimed in court | Planned | Court documents say "hash-chained, add-only ledger with an independent auditor". The product name stays | FR-CRT-04 | P2 |
+| G-08 | "Blockchain" could be over-claimed in court | Planned | Court documents say "hash-chained, add-only ledger with an independent auditor". The product was renamed "Tamper-Evident Case Management System" on 2026-12-15 | FR-CRT-04 | P2 |
 | G-09 | Super Admin can see case contents | Fixed | Administrator accounts see no case content. A person with full control of a server can still read data; this is stated as a limit | FR-ADM-01 | P1 |
 | G-10 | Privilege changes need two people | Fixed | Super Admin proposes, Lab Manager confirms; both signed | FR-ADM-04 | P1 |
 | G-11 | Device PIN or pattern kept in plain text | Fixed | Encrypted; only the assigned analyst can reveal it; every reveal signed and recorded; 3 × 3 pattern grid | FR-ITEM-05 | P1 |

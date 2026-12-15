@@ -11,7 +11,7 @@ Layout follows IEEE/ISO/IEC 29148. Every requirement has an **ID**, a **phase** 
 Why each requirement was added after the first review, and why some points were dropped, is in [gap-register.md](gap-register.md). The lighter signing rule is in ADR-014.
 
 ## 1. Introduction
-- **Purpose:** state what the Blockchain Integrated Case Management System shall do.
+- **Purpose:** state what the Tamper-Evident Case Management System shall do.
 - **Scope:** see [../00-project/vision-and-scope.md](../00-project/vision-and-scope.md).
 - **Terms:** see [../00-project/glossary.md](../00-project/glossary.md).
 - **References:**
@@ -83,7 +83,7 @@ Why each requirement was added after the first review, and why some points were 
 | FR-WF-18 | Let the Lab Manager and a new IO sign a change of IO for a case, and let the Team Lead give re-sealing to another analyst when the first is absent | P1 | Test |
 | FR-WF-16 | Allow the Lab Manager to reopen a released case for an amended report. The old report stays, and the new version states what changed | P2 | Test |
 
-### 3.4 Blockchain ledger and Merkle trees (LED, MRK)
+### 3.4 Hash-chained ledger and Merkle trees (LED, MRK)
 | ID | The system shall | Phase | Check |
 |---|---|---|---|
 | FR-LED-01 | Store one block per recorded action with: block number, the case's own running number, time (UTC), case, action, actor, role, all recorded fields, file fingerprints, DSC signature and signer's certificate (or, for a session action, the non-secret number of the sign-in record), previous code, code | P1 | Test |
@@ -144,7 +144,7 @@ Why each requirement was added after the first review, and why some points were 
 |---|---|---|---|
 | FR-DASH-01 | Show each role its dashboard as in `../04-ui/ui-spec.md` | P1 | UI test |
 | FR-DASH-02 | Show a case's custody timeline: each step, officer, signature status, where saved, ledger block | P1 | UI test |
-| FR-DASH-03 | Auditor screens: integrity checks, blockchain ledger, alerts, incidents, audit log | P1 | UI test |
+| FR-DASH-03 | Auditor screens: integrity checks, hash-chained ledger, alerts, incidents, audit log | P1 | UI test |
 | FR-DASH-04 | Show the Lab Manager turnaround time, time spent at each step, and rejections by unit with reasons | P2 | Test |
 
 ### 3.9 Court package and verifier (CRT, VER)

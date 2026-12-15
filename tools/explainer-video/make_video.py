@@ -35,7 +35,7 @@ img.shot{max-width:100%;max-height:820px;border:2px solid #111;display:block;mar
 """
 
 def page(body, top, n, total):
-    return f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div style="zoom:1.32"><div class="top">{html.escape(top)}</div>{body}</div><div class="foot"><span>Blockchain Integrated Case Management System</span><span>{n} / {total}</span></div></body></html>'
+    return f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div style="zoom:1.32"><div class="top">{html.escape(top)}</div>{body}</div><div class="foot"><span>Tamper-Evident Case Management System</span><span>{n} / {total}</span></div></body></html>'
 
 def run(cmd, **kw):
     r = subprocess.run(cmd, capture_output=True, text=True, **kw)

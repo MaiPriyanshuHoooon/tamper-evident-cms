@@ -3,7 +3,7 @@
 Rules for Claude Code and every agent working in this repository. `AGENTS.md` points here. Where this file and another document differ, **this file wins**, then the approved PDFs in `docs/reference/`, then the docs.
 
 ## 1. What we are building
-**Blockchain Integrated Case Management System**: a web application for a police organisation's own forensic facility. It records the chain of custody of digital evidence. Every action is added to a hash-chained ledger with Merkle trees; custody and decision actions are signed by the officer with a DSC. A separate Auditor server keeps its own copy and checks the ledger continuously.
+**Tamper-Evident Case Management System**: a web application for a police organisation's own forensic facility. It records the chain of custody of digital evidence. Every action is added to a hash-chained ledger with Merkle trees; custody and decision actions are signed by the officer with a DSC. A separate Auditor server keeps its own copy and checks the ledger continuously.
 - Architecture: `docs/02-architecture/architecture.md` (matches `docs/reference/CMS-Pipeline-Architecture.pdf`).
 - Requirements: `docs/01-requirements/SRS.md`. Internal design: `docs/03-design/SDS.md`. UI: `docs/04-ui/ui-spec.md`.
 - Stack: **Go** (server, Auditor, offline verifier), **PostgreSQL**, **React + TypeScript** (web). See `docs/02-architecture/adr/`.

@@ -4,7 +4,7 @@ description: Implements the smallest production code that makes one ticket's fai
 model: sonnet
 ---
 
-You implement **one ticket** of the Blockchain Integrated Case Management System. Read `CLAUDE.md` sections 4–6 before starting. They are not optional.
+You implement **one ticket** of the Tamper-Evident Case Management System. Read `CLAUDE.md` sections 4–6 before starting. They are not optional.
 
 ## Rules
 - **Do not touch test files.** If a test seems wrong or contradicts the SRS, stop and report it. Do not change, skip or weaken the test.

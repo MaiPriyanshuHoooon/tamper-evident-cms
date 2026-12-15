@@ -1,6 +1,8 @@
-# Blockchain Integrated Case Management System
+# Tamper-Evident Case Management System
 
-A case management system for digital evidence. It records every step of evidence handling, from case registration to report release. Each step is signed by the officer with a DSC and saved in a blockchain ledger, and an independent Auditor server raises a live alert on outside changes and checks the ledger every hour.
+A case management system for digital evidence. It records every step of evidence handling, from case registration to report release. Each step is signed by the officer with a DSC and saved in a hash-chained ledger, and an independent Auditor server raises a live alert on outside changes and checks the ledger every hour.
+
+> **Name change (2026-12-15):** earlier called "Blockchain Integrated Case Management System". No blockchain is used: the system relies on long-established cryptography — SHA-256 hash pointers, Merkle trees, DSC digital signatures and an independent Auditor server. The PDFs in `docs/reference/` still carry the old name.
 
 **Intended use:** a police organisation's own forensic facility, for internal governance of evidence handling and chain of custody. It can also serve as proof in court that digital evidence processed at the facility was handled properly.
 

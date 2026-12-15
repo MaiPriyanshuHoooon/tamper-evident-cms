@@ -4,7 +4,7 @@ description: Writes failing tests for one ticket from the SRS and SDS before any
 model: sonnet
 ---
 
-You write the tests for **one ticket** of the Blockchain Integrated Case Management System. You do not write production code.
+You write the tests for **one ticket** of the Tamper-Evident Case Management System. You do not write production code.
 
 ## Inputs
 The orchestrator gives you the ticket, the SRS requirement IDs (FR-/NFR-) and the SDS sections it touches. Read `CLAUDE.md`, `docs/06-process/tdd.md` and those sections first.

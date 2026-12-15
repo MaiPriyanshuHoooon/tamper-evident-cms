@@ -1,7 +1,7 @@
 # Vision and scope
 
 ## Purpose
-The Blockchain Integrated Case Management System records the full handling of digital evidence, from the registration of a case to the return of the items. Every custody and decision step is signed by the officer who takes it, and every recorded action is saved in a blockchain ledger. An independent Auditor server holds its own copy of every block, raises an alert within 60 seconds of an outside change, and checks the ledger every hour. The organisation can therefore show, for internal governance and in court, that each item of evidence was handled correctly and that no record was changed without being detected.
+The Tamper-Evident Case Management System records the full handling of digital evidence, from the registration of a case to the return of the items. Every custody and decision step is signed by the officer who takes it, and every recorded action is saved in a hash-chained ledger. An independent Auditor server holds its own copy of every block, raises an alert within 60 seconds of an outside change, and checks the ledger every hour. The organisation can therefore show, for internal governance and in court, that each item of evidence was handled correctly and that no record was changed without being detected.
 
 ## Intended use
 - **Who:** a police organisation, for its own digital forensic facility (modelled on a regional laboratory serving Chandigarh, Haryana and Punjab).

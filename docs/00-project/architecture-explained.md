@@ -15,7 +15,7 @@ A briefing for explaining the system to a senior officer. It follows `docs/refer
 | Part | What it does | Everyday comparison |
 |---|---|---|
 | **1. Officer's DSC signature** | Each custody step and decision is signed with the officer's own Class 3 DSC | Signing a paper register, but the signature cannot be copied |
-| **2. Blockchain ledger** | Every action becomes a "block". Each block carries the code (SHA-256) of the block before it, so the blocks form a chain | Numbered register pages, where each page repeats a code from the page before |
+| **2. Hash-chained ledger** | Every action becomes a "block". Each block carries the code (SHA-256) of the block before it, so the blocks form a chain | Numbered register pages, where each page repeats a code from the page before |
 | **3. Auditor server** | A second, separate machine, looked after by a different person, keeps its own copy of every block and checks the main server all the time | An outside auditor who keeps a photocopy of every page |
 
 **One sentence for the senior:** *"No one person, not even the main server's administrator, can change a record without it being found within about a minute."*
@@ -125,7 +125,7 @@ sequenceDiagram
 
 ---
 
-## Part 5. The blockchain ledger, in simple terms
+## Part 5. The hash-chained ledger, in simple terms
 
 ### SHA-256 (the fingerprint)
 - Any file or text goes in; a 64-character code comes out.
@@ -320,7 +320,7 @@ Each feature is built test-first and stops for review; each module gets a code r
 ## Part 11. Questions your senior may ask
 
 **"Is this a real blockchain?"**
-It is a hash-chained ledger with Merkle trees, the same building blocks as other blockchains. It has no consensus or tokens, because there is one organisation and one writer. Its independence comes from the Auditor server. In court we call it "a hash-chained, add-only ledger with an independent auditor", and we do not overstate it.
+No. It is a hash-chained ledger with Merkle trees, the same building blocks blockchains use. The product was renamed "Tamper-Evident Case Management System" for this reason. It has no consensus or tokens, because there is one organisation and one writer. Its independence comes from the Auditor server. In court we call it "a hash-chained, add-only ledger with an independent auditor", and we do not overstate it.
 
 **"Can the system administrator change a record?"**
 They cannot even read case data: the database refuses them. Someone with full control of the machine could force a change, but it is found within about 60 seconds, the case is held, and the original is restored from the Auditor's copy. The incident is printed in the court package.

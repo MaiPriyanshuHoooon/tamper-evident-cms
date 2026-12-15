@@ -7,7 +7,7 @@ Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the 
 
 ## 1. Layout
 - **Top bar:** 58 px high, navy `#0f2a4a`.
-  - Left: an emblem (a circle with a gold `#c9a227` ring) and "Blockchain Integrated Case Management System", with the subtitle "Digital evidence and chain of custody".
+  - Left: an emblem (a circle with a gold `#c9a227` ring) and "Tamper-Evident Case Management System", with the subtitle "Digital evidence and chain of custody".
   - Right: alerts bell with count, help, then user initials, name and role.
 - **Left menu:** white, 228 px wide, items differ by role (§3). Active item: background `rgba(15,42,74,.07)`, navy text, semibold. Counts are right-aligned, in a red pill only for alerts.
 - **Page:** background `#f5f5f7`. Breadcrumb (12.5 px, grey), then the page title (26 px, semibold) with actions on the right.
@@ -52,7 +52,7 @@ Phases are those of [../01-requirements/SRS.md](../01-requirements/SRS.md).
 | Assign analyst | Team Lead | P1 | `tl-dash.png` | Analysts with their open items, one analyst selector for each item, "the reviewer is never the author", items of several cases may be listed, one "Sign" click, one signed block per case |
 | My queue | Analyst | P1 | `an-dash.png` | Items (not cases) by priority and due date, next-step checklist, tool and version, "Reveal lock PIN · Sign" (a DSC click) |
 | Integrity checks | Auditor | P1 | `checks.png` | Time, type (hourly or immediate), blocks, root calculated, Auditor's copy, result |
-| Blockchain ledger | Auditor | P1 | `ledger.png` | Latest blocks with previous code and block code, latest root, Auditor receipts |
+| Hash-chained ledger | Auditor | P1 | `ledger.png` | Latest blocks with previous code and block code, latest root, Auditor receipts |
 | Ledger mismatch alert | Auditor | P1 | `alert.png` | Live alert and immediate check, the changed block pinpointed, the record that differs, linked activity. The hold is automatic; out of hours the alert is shown at the next sign-in |
 | Audit log | Auditor | P1 | `audit-log.png`, `audit-db.png` | Filters, events with result, event details, read-only note |
 | Users | Super Admin | P1 | `superadmin.png` | No case content. "Case records are not available to admin accounts", users, a proposed change awaiting the Lab Manager, permissions list |

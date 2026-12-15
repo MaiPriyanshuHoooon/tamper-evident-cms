@@ -67,7 +67,7 @@ Only custody and decision steps are signed. Only the report download and comment
 ## 6. Auditor
 *Planned (M6, M7).* You sign in on the Auditor server, which works even if the main server is down.
 - **Integrity checks:** the hourly result for the whole ledger, and immediate checks.
-- **Blockchain ledger:** the latest blocks and their codes.
+- **Hash-chained ledger:** the latest blocks and their codes.
 - **Alerts:** a live alert within 60 seconds of any database command that is not from a service account, with the changed block, the case affected and linked activity. An alert raised out of hours is shown at your next sign-in.
 - **Incidents:** the record of what changed and how it was restored. Sign it to release a hold. The Lab Manager signs too.
 - **Audit log:** every action and attempt, read-only. You can export a signed copy.

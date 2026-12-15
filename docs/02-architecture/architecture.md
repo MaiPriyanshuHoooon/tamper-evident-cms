@@ -26,7 +26,7 @@ flowchart TD
   S10 --> S11[11. Analyst re-seals items<br/>NEW]
   S11 --> S12[12. IO signs for returned items<br/>NEW: the case closes]
 ```
-- Every custody step and decision is signed with the officer's DSC. The only session actions are the report download at step 10 and comments. **Every action is added to the blockchain ledger** and receipted by the Auditor.
+- Every custody step and decision is signed with the officer's DSC. The only session actions are the report download at step 10 and comments. **Every action is added to the hash-chained ledger** and receipted by the Auditor.
 - Step 6 is one signature for receipt, seal and (for an uploaded file) fingerprint. A device is imaged later, and a second signed block records its fingerprints.
 - Step 10: the IO downloads the report only through the signing program. It reads the release block and the item report blocks directly from the Auditor (read-only) and compares each report with the fingerprint named in the release block; a difference goes straight to the Auditor as an alert.
 - The token PIN is typed once per sitting, at sign-in, into the signing program on the officer's computer and never into the web page. Each signature is then one click on "Sign" after the content is shown. After 30 minutes idle the token locks and the next signature asks for the PIN again; the officer stays signed in. Sign-out or removing the token ends both.
@@ -43,7 +43,7 @@ flowchart TB
   subgraph MAIN [Server 1]
     GW[Access gateway, P2<br/>records every session]
     APP[Application server<br/>Go API + React web]
-    DB[(Database<br/>blockchain ledger = the master copy<br/>case tables = a working copy)]
+    DB[(Database<br/>hash-chained ledger = the master copy<br/>case tables = a working copy)]
     GW -->|users, server health only| APP
     APP -->|block and rows together| DB
     GW -. case data: refused .-x DB
@@ -64,7 +64,7 @@ flowchart TB
 | Part | Holds | Who can write |
 |---|---|---|
 | Application server | The API and the web UI | — |
-| Blockchain ledger | One block for each action. **This is the master copy** | The application only, add-only |
+| Hash-chained ledger | One block for each action. **This is the master copy** | The application only, add-only |
 | Case tables | Cases, items, users. A **working copy** built from the blocks | The application only, in the same transaction as the block |
 | Evidence storage | Uploaded files (write-once), named by SHA-256 | The application only, once per file |
 | Auditor server | Its own copy of every **whole block**; receipts, checkpoints, holds, incidents, the audit log, the database command log. Its own screens. It is the clock for all servers | The Auditor service only |
@@ -73,7 +73,7 @@ flowchart TB
 
 Administrators see users, server health and backup status. They have **no path to case data** ([ADR-007](adr/ADR-007-admins-no-case-content.md)).
 
-## 3. How the blockchain is used
+## 3. How the hash-chained ledger is used
 1. **Block for each action.** A block holds **every recorded field**, the officer's DSC signature and certificate (or, for a session action, the number of the sign-in record and the mark "session"), the file fingerprints and the previous block's code.
 2. **Hash chain.** Block code = SHA-256 of the whole block. Changing anything in a block, including the signature, changes its code and breaks the link after it.
 3. **Master copy.** The case tables are built from the blocks. If the two differ, the blocks are right.

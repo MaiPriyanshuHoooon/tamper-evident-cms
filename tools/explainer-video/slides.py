@@ -57,7 +57,7 @@ def chain(changed=False):
 # ---------- video 1: the pipeline as it stands
 P = "Part 1 · The pipeline"
 V1 = [
- (P, '<h1 style="font-size:76px;margin-top:180px">Blockchain Integrated Case Management System</h1><p class="big">Part 1: how the pipeline works today (version 2)</p>',
+ (P, '<h1 style="font-size:76px;margin-top:180px">Tamper-Evident Case Management System</h1><p class="big">Part 1: how the pipeline works today (version 2)</p>',
   "Hello Priyanshu. This video explains the pipeline of the case management system, as it stands in version 2. Part 2 goes through every point of the review, with my own judgement on each. Part 3 covers the holes we found ourselves, and a proposal to remove most of the signing friction. Nothing in parts 2 and 3 has been changed yet. It waits for your approval."),
  (P, bullets("What the system is for", ["A forensic laboratory receives digital evidence from investigating officers.", "Every handling of that evidence must be recorded: who, what, when.", "In court, the defence may say the record was changed later.", "The system makes such a change <b>detectable</b>, and shows who signed each step."], True),
   "First, what the system is for. A forensic laboratory receives digital evidence, such as phones, hard disks and C C T V footage, from investigating officers. Every handling of that evidence must be recorded: who did what, and when. This is the chain of custody. In court, the defence may argue that the record was changed later. The system's job is to make any such change detectable, and to show which officer signed each step. Note the word detectable. We never claim it is impossible to change."),

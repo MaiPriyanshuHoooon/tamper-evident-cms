@@ -1,4 +1,4 @@
-# Blockchain Integrated Case Management System · Technical Specifications
+# Tamper-Evident Case Management System · Technical Specifications
 <!-- subtitle: Digital evidence and chain of custody -->
 
 <!--
@@ -54,8 +54,8 @@ How to maintain this file:
 18. Change of IO signed by the Lab Manager and the new IO; re-sealing given to another analyst when the first is absent. <!-- FR-WF-18 | planned -->
 19. Custody timeline per case showing each step, the officer, the signature status, where the record is saved and its ledger block. <!-- FR-DASH-02 | planned -->
 
-## 4. Blockchain Ledger and Integrity
-1. Blockchain ledger with one block per recorded action, holding the block number, the case's own running number, time, case, action, officer and role, every recorded field, file fingerprints, DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the code of the previous block. <!-- FR-LED-01 | planned -->
+## 4. Hash-Chained Ledger and Integrity
+1. Hash-chained ledger with one block per recorded action, holding the block number, the case's own running number, time, case, action, officer and role, every recorded field, file fingerprints, DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the code of the previous block. <!-- FR-LED-01 | planned -->
 2. Block code calculated as SHA-256 of the whole block, including the signature and certificate when present and the previous block's code; a change to any block breaks the link to every later block. <!-- FR-LED-02 | planned -->
 3. Ledger stored add-only; changes and deletions refused by the application and by database permissions. No person can sign in as the owner of the ledger tables. <!-- FR-LED-03 | planned -->
 4. The ledger is the master copy. Case tables are a working copy that can be rebuilt from the blocks, with identical result. <!-- FR-LED-04 | planned -->
@@ -103,7 +103,7 @@ How to maintain this file:
 
 ## 7. Presentation, Reporting and Court Package
 1. Dashboard for each role as in the user-interface specification. <!-- FR-DASH-01 | planned -->
-2. Auditor screens: integrity checks, blockchain ledger, alerts, incidents and audit log. <!-- FR-DASH-03 | planned -->
+2. Auditor screens: integrity checks, hash-chained ledger, alerts, incidents and audit log. <!-- FR-DASH-03 | planned -->
 3. Status shown as plain text with an icon; refused, mismatch and on-hold states marked in red. <!-- NFR-USE-01 | planned -->
 4. Lab Manager view of turnaround time, time spent at each step, and rejections by unit with reasons. <!-- FR-DASH-04 | planned P2 -->
 5. Court package per case: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed Auditor checkpoint, file fingerprints, incidents and certificates. <!-- FR-CRT-01 | planned P2 -->

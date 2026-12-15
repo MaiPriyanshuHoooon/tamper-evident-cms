@@ -16,7 +16,7 @@ from build_tech_spec import find_chrome  # noqa: E402
 
 UI = os.path.join(ROOT, "docs/04-ui/mockups")
 OUT = os.path.join(ROOT, "docs/reference")
-NAME = "Blockchain Integrated Case Management System"
+NAME = "Tamper-Evident Case Management System"
 
 # ---------- drawing helpers (black and white)
 DA = ' stroke-dasharray="4 3"'
@@ -79,7 +79,7 @@ def fig_workflow():
     for i, (k, a, b, st) in enumerate(steps):
         y = top + i * G; pos.append((X[k], y)); o += box(X[k] - W / 2, y, W, H, [a, b], fs=10.6)
         o.append(f'<line x1="{X[k] + W / 2}" y1="{y + H / 2}" x2="{SX - 55}" y2="{y + H / 2}" stroke="#000" stroke-width=".5" stroke-dasharray="1 2"/>')
-        o += box(SX - 55, y + 5, 110, 28, [f"{st} + Blockchain"], bold0=False, fs=9.5)
+        o += box(SX - 55, y + 5, 110, 28, [f"{st} + Ledger"], bold0=False, fs=9.5)
     for i in range(11):
         (x1, y1), (x2, y2) = pos[i], pos[i + 1]; m = y1 + H + 7
         o.append(ln(f"M{x1} {y1 + H} L{x1} {m} L{x2} {m} L{x2} {y2 - 1}"))
@@ -139,7 +139,7 @@ def fig_system():
     o.append(ln("M235 56 L235 74")); o += box(125, 76, 220, 38, ["Sign-in", "password + one-time code + DSC"], fs=11)
     o += ['<rect x="8" y="126" width="454" height="166" fill="none" stroke="#000" stroke-width=".7"/>', tx(16, 142, "Main server", 10.5, "start", 700)]
     o.append(ln("M235 114 L235 138")); o += box(115, 140, 240, 42, ["Application server", "all actions pass through here"])
-    for x, lab in [(20, ["Blockchain ledger", "master copy of", "every action"]), (175, ["Database", "working copy of", "case records"]), (330, ["Evidence storage", "files, write-once"])]:
+    for x, lab in [(20, ["Hash-chained ledger", "master copy of", "every action"]), (175, ["Database", "working copy of", "case records"]), (330, ["Evidence storage", "files, write-once"])]:
         o.append(ln(f"M235 182 L235 200 L{x + 60} 200 L{x + 60} 222")); o += box(x, 224, 120, 56, lab, fs=11)
     o += box(520, 8, 150, 34, ["Auditor"], fs=10.5); o.append(ln("M595 42 L595 138"))
     o += box(520, 140, 150, 140, ["Auditor server", "separate machine", "", "copy of every block", "live alerts, holds", "hourly check", "clock, audit log"], fs=11.5)
@@ -209,7 +209,7 @@ def fig_check():
 P1, P2, P12 = "Phase 1 (MVP)", "Phase 2", "Phases 1 and 2"
 
 FEATURES = [("Chain of custody", "Every handover is recorded, from registration until the item is returned."), ("Evidence integrity", "SHA-256 fingerprint of each file at entry, and of each device image when it is made. Stored files are checked again before release and in nightly turns; device images, which stay on laboratory storage, when used."),
-            ("Tamper-evident record", "Blockchain ledger. A change is refused, or normally found within 60 seconds."), ("Signed by the officer", "Every custody step and decision signed with the officer's own DSC; PIN once per sitting."),
+            ("Tamper-evident record", "Hash-chained ledger. A change is refused, or normally found within 60 seconds."), ("Signed by the officer", "Every custody step and decision signed with the officer's own DSC; PIN once per sitting."),
             ("No single control", "Administrator accounts cannot read or change a case. User changes need two people."), ("Independent audit", "The Auditor, on a separate server, keeps a copy of every block."),
             ("Court-ready", "Court package with full history and the Section 63 certificate, Parts A and B."), ("Own servers", "Runs in the organisation's data centre. No outside network.")]
 
@@ -221,7 +221,7 @@ SIGNS = [("1–2", "IO", "Registers the case and its items, and submits", "DSC: 
 
 BUILD = [("Phase 1 · MVP", "B0–B4", [
     ("B0 Setup", ["Project, database and test tools set up.", "The database refuses any change to a ledger block; no person can sign in as the owner of the tables.", "A test proves that the system makes no outside network connection."]),
-    ("B1 Ledger and sign-in", ["The blockchain ledger: blocks, block codes, Merkle tree, corrections as new blocks.", "Several officers can sign at the same moment.", "Sign-in with password, one-time code and DSC. Six roles, each allowed only its own actions.", "The signing program: PIN once per sitting, shows what is signed, one click on “Sign”.", "Changes to users, roles and certificates need two people."]),
+    ("B1 Ledger and sign-in", ["The hash-chained ledger: blocks, block codes, Merkle tree, corrections as new blocks.", "Several officers can sign at the same moment.", "Sign-in with password, one-time code and DSC. Six roles, each allowed only its own actions.", "The signing program: PIN once per sitting, shows what is signed, one click on “Sign”.", "Changes to users, roles and certificates need two people."]),
     ("B2 Intake (steps 1–2)", ["Case form with FIR, police station, sections, court and legal due date.", "Evidence items with device details, condition at seizure and photographs.", "File fingerprints worked out on the officer's own computer; files kept on write-once storage.", "Lock PIN or pattern kept encrypted.", "The IO signs once for the case and all its items."]),
     ("B3 Workflow (steps 3–12)", ["Acceptance or rejection, priority, an analyst for each item.", "Receipt, imaging, report, technical and final review, release.", "Re-seal and return of items; the case closes.", "Every dashboard and the custody timeline."]),
     ("B4 Auditor and protection", ["Separate Auditor server with its own copy of every block and signed receipts.", "Comparison every 30 seconds, live alert, check on use, hourly check, nightly file check.", "Hold, restore and two-signature release; the incident record.", "Administrators blocked from case records; audit log on the Auditor server.", "The IO's report check at download; encrypted backups."])],
@@ -261,7 +261,7 @@ def build():
 def architecture():
     b = f"""<section>{h1("1. Purpose")}
 <p>The {NAME} records the full handling of digital evidence, from the registration of a case until the report is released and the items are returned.</p>
-<p>Every action is saved in a blockchain ledger, and every custody step and decision is signed by the officer who takes it. An independent Auditor server receives every entry and checks the whole record. The organisation can therefore show, for internal governance and in court, who recorded each step and when, and that a later change to the record can be detected. The limits are stated in Section 10. The system is built in three phases (Section 14); where a section belongs to one phase, its top right says so.</p>
+<p>Every action is saved in a hash-chained ledger, and every custody step and decision is signed by the officer who takes it. An independent Auditor server receives every entry and checks the whole record. The organisation can therefore show, for internal governance and in court, who recorded each step and when, and that a later change to the record can be detected. The limits are stated in Section 10. The system is built in three phases (Section 14); where a section belongs to one phase, its top right says so.</p>
 <div style="height:8pt"></div>{h1("2. Key features")}<div class="feat">{"".join(f'<div class="fb"><b>{a}</b><span>{c}</span></div>' for a, c in FEATURES)}</div></section>
 
 <section class="pb">{h1("3. Roles", P1)}
@@ -302,7 +302,7 @@ def architecture():
 {ul(["The legal due date is entered by the IO, and every queue sorts by it within each priority. It is not calculated, because special laws set different periods.", "Device details match the Section 63 certificate: make, model, colour, serial number, and IMEI, UIN, UID, MAC or Cloud ID.", "The condition of the device is recorded at seizure and at arrival: power, network isolation (flight mode, shielded bag), battery, damage, SIM and memory card. Photographs are required both times.", "The lock PIN or pattern is encrypted. In the application, only the analyst assigned to the item can see it, and each time is signed and recorded.", "When files are uploaded, the source's signed Part A certificate is asked for.", "Full device images stay on the laboratory's own storage. Only their fingerprints are in the ledger.", "The officer's own computer works out the SHA-256 fingerprint of each uploaded file, and will not sign if the server's value differs. For a sealed device, the fingerprint taken at imaging is compared with the one taken at verification, and a mismatch is recorded."])}
 <div style="height:8pt"></div>{shot("intake-a", "Investigating Officer · Case details, with the legal details and due date.")}{shot("intake-b", "Investigating Officer · Evidence items, with device details and condition.")}</section>
 
-<section class="pb">{h1("7. Blockchain ledger and detection of changes", P1)}
+<section class="pb">{h1("7. Hash-chained ledger and detection of changes", P1)}
 <p>Every action is saved as a <b>block</b>. A block holds the details of the action, the file fingerprints, the officer's DSC signature, and the code of the block before it. The <b>ledger is the master copy</b>; the database tables are a working copy that is compared with it.</p>
 {fig(fig_chain(), "How a changed block is found")}
 {shot("alert", "Auditor · Block #48186 was changed at 01:58:47; alert at 01:58:49, confirmed at 01:58:52. The gateway session shown is Phase 2.", arr("If a change gets through, the Auditor sees:"))}
@@ -359,7 +359,7 @@ def architecture():
 {shot("login", "Sign-in for all users: password, one-time code and DSC. The DSC PIN is typed in the signing program, not on this page.", w="62%")}{shot("io-dash", "Investigating Officer · Dashboard.")}
 {shot("tl-dash", "Team Lead · Assigns an analyst to each item and signs with DSC.")}{shot("an-dash", "Analyst · Own queue, sorted by priority and due date. The Lab Manager dashboard is Screen %d." % screens["labmanager"])}
 <h2>Where each action is saved</h2>
-{shot("case-timeline", "Case custody timeline: each step with its signature, and its ledger block.")}{shot("ledger", "Auditor · Blockchain ledger. Each block holds the code of the block before it.")}</section>
+{shot("case-timeline", "Case custody timeline: each step with its signature, and its ledger block.")}{shot("ledger", "Auditor · Hash-chained ledger. Each block holds the code of the block before it.")}</section>
 
 <section class="pb">{h1("12. Court package and return of items", P12)}
 <h2>Court package (Phase 2)</h2>
