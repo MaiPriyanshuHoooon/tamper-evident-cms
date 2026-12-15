@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M3 F3.2 case details with legal fields; cases table
-- **Next feature:** M3 F3.3 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — legal due date on every queue, sorted within priority. M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** M3 F3.3 queues sorted by legal due date within priority
+- **Next feature:** M3 F3.4 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — case documents fingerprinted on upload. M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M3 · F3.3 — `feat(cases): queues sorted by legal due date within priority`
+- **Built:** `cases.Queue(statuses)` returns the cases in the given states with their legal due date and reason, ordered by priority (the Lab Manager's if set, else the one asked for), then due date (cases with none last), then registration date, then case reference. One query; an empty state list is refused, never read as "all". The due date is only ever what the officer entered. SRS: FR-CASE-05, FR-WF-03.
+- **Read first:** `server/internal/cases/queue.go`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. Mixed priorities and dates, approved priority overriding the request, ties, missing due dates, status filter.
+- **Check this:** no index yet (`limit:` comment names the upgrade).
+- **Not done / uncertain:** the queue screens (M5) and their endpoints.
 
 ### [ ] M3 · F3.2 — `feat(cases): case details with legal fields read with exact keys; cases table`
 - **Built:** `cases.ParseDetails` checks the case form (`data.case` of a `case.registered` block): registration date, unit, offence, examination required, FIR / GD / court order (at least one, each number with its date), police station, sections of law, court, "pending before 1 July 2024" (a yes/no answer, never worked out from a date), legal due date with reason (both or neither), priority requested with reason. Keys are read exactly (no case folding, no repeats, no extra keys); text is checked for length, control characters and valid UTF-8; dates are exact `YYYY-MM-DD` and checked against today in IST. Migration 0008 creates `cases` per SDS §2.3 with CHECK rules and no defaults. SRS: FR-CASE-01, FR-CASE-04 (and the fields of FR-CASE-05, FR-WF-03).
