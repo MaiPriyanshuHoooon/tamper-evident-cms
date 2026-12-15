@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M3 F3.1 streamed hashing and write-once file store
-- **Next feature:** M3 F3.2 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — case form with legal fields. M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** M3 F3.2 case details with legal fields; cases table
+- **Next feature:** M3 F3.3 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — legal due date on every queue, sorted within priority. M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M3 · F3.2 — `feat(cases): case details with legal fields read with exact keys; cases table`
+- **Built:** `cases.ParseDetails` checks the case form (`data.case` of a `case.registered` block): registration date, unit, offence, examination required, FIR / GD / court order (at least one, each number with its date), police station, sections of law, court, "pending before 1 July 2024" (a yes/no answer, never worked out from a date), legal due date with reason (both or neither), priority requested with reason. Keys are read exactly (no case folding, no repeats, no extra keys); text is checked for length, control characters and valid UTF-8; dates are exact `YYYY-MM-DD` and checked against today in IST. Migration 0008 creates `cases` per SDS §2.3 with CHECK rules and no defaults. SRS: FR-CASE-01, FR-CASE-04 (and the fields of FR-CASE-05, FR-WF-03).
+- **Read first:** `server/internal/cases/details.go`, `server/internal/db/migrations/0008_cases.sql`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. Each missing, unknown, repeated or folded key refused; half legal pairs and half due pairs refused; IST date boundary tested; table CHECKs hold even for the superuser; `cms_app` cannot delete.
+- **Check this:** text limit of 500 characters per field (my choice; the docs give none); a due date before the registration date is allowed (the docs are silent).
+- **Not done / uncertain:** saving the case (F3.10), the case reference format (F3.10), the form screen (M5).
 
 ### [ ] M3 · F3.1 — `feat(storage): streamed SHA-256 and write-once file store named by fingerprint`
 - **Built:** package `storage`: `Put` streams an upload into a temporary file while hashing, refuses too-large files and types not allowed, makes it read-only and links it to its fingerprint name without ever replacing a file; a file already there is re-hashed (same → reused, different → `ErrMismatch`). `Open`, `Verify`. Add-only table `files` (migration 0007). SRS: FR-ITEM-03, NFR-PERF-03.
