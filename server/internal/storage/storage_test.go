@@ -226,10 +226,10 @@ func TestPut_TypeRefused_FR_ITEM_03(t *testing.T) {
 	}
 }
 
-func TestAllowedTypes_IncludeBasics_FR_ITEM_03(t *testing.T) {
+func TestAllowed_IncludeBasics_FR_ITEM_03(t *testing.T) {
 	for _, mt := range []string{"application/pdf", "image/jpeg", "image/png", "application/octet-stream"} {
-		if !storage.AllowedTypes[mt] {
-			t.Errorf("%s is not in AllowedTypes", mt)
+		if !storage.Allowed(mt) {
+			t.Errorf("%s is not allowed", mt)
 		}
 	}
 }

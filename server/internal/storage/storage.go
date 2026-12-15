@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"os"
 	"path/filepath"
@@ -26,13 +27,16 @@ var (
 	ErrMismatch = errors.New("storage: stored file does not match its fingerprint")
 )
 
-// AllowedTypes lists the media types accepted for evidence.
-var AllowedTypes = map[string]bool{
+// allowedTypes lists the media types accepted for evidence.
+var allowedTypes = map[string]bool{
 	"application/pdf":          true,
 	"image/jpeg":               true,
 	"image/png":                true,
 	"application/octet-stream": true,
 }
+
+// Allowed reports whether mediaType is accepted for evidence.
+func Allowed(mediaType string) bool { return allowedTypes[mediaType] }
 
 // File is one stored evidence file.
 type File struct {
@@ -57,7 +61,7 @@ const selectFile = `SELECT alg, size, media_type, path, stored_at FROM files WHE
 
 // Put streams r to disk, hashing as it goes. It never replaces a stored file.
 func (s *Store) Put(ctx context.Context, r io.Reader, mediaType string, maxSize int64, now time.Time) (File, error) {
-	if !AllowedTypes[mediaType] {
+	if !Allowed(mediaType) {
 		return File{}, ErrType
 	}
 	tmp, err := os.CreateTemp(s.Dir, ".put-*")
@@ -102,32 +106,68 @@ func (s *Store) Put(ctx context.Context, r io.Reader, mediaType string, maxSize 
 	if _, err := s.DB.ExecContext(ctx, insertFile, sum[:], f.Size, f.MediaType, f.Path, f.StoredAt); err != nil {
 		return File{}, err
 	}
-	return s.row(ctx, sum)
+	got, err := s.row(ctx, sum)
+	if err != nil {
+		return File{}, err
+	}
+	// An older row for the same fingerprint stays (add-only); it must say what this call wrote.
+	if got.Alg != f.Alg || got.Size != f.Size || got.MediaType != f.MediaType || got.Path != f.Path {
+		return File{}, fmt.Errorf("%w: %s: the stored record differs from the file", ErrMismatch, name)
+	}
+	return got, nil
 }
 
-// Open returns the stored content and its row. The caller closes the reader.
+// Open returns the stored content and its row. The path comes from the fingerprint, never from the
+// row. The reader hashes as it streams and returns ErrMismatch at the end if the bytes have changed.
+// The caller closes the reader.
 func (s *Store) Open(ctx context.Context, sha [32]byte) (io.ReadCloser, File, error) {
 	f, err := s.row(ctx, sha)
 	if err != nil {
 		return nil, File{}, err
 	}
-	rc, err := os.Open(filepath.Join(s.Dir, f.Path))
+	fh, err := os.Open(s.pathOf(sha))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, File{}, ErrNotFound
 	}
 	if err != nil {
 		return nil, File{}, err
 	}
-	return rc, f, nil
+	return &verifyReader{f: fh, h: sha256.New(), want: sha}, f, nil
+}
+
+// verifyReader hashes what it reads and reports ErrMismatch at EOF when the hash is not want.
+type verifyReader struct {
+	f    *os.File
+	h    hash.Hash
+	want [32]byte
+}
+
+func (v *verifyReader) Read(p []byte) (int, error) {
+	n, err := v.f.Read(p)
+	v.h.Write(p[:n]) // hash.Hash.Write never fails
+	if err == io.EOF {
+		var got [32]byte
+		v.h.Sum(got[:0])
+		if got != v.want {
+			return n, fmt.Errorf("%w: %s", ErrMismatch, hex.EncodeToString(v.want[:]))
+		}
+	}
+	return n, err
+}
+
+func (v *verifyReader) Close() error { return v.f.Close() }
+
+// pathOf is where the file with this fingerprint lives: Dir and the hex fingerprint, nothing else.
+func (s *Store) pathOf(sha [32]byte) string {
+	return filepath.Join(s.Dir, hex.EncodeToString(sha[:]))
 }
 
 // Verify re-hashes the stored file and reports ErrMismatch if it has changed.
 func (s *Store) Verify(ctx context.Context, sha [32]byte) error {
-	f, err := s.row(ctx, sha)
-	if err != nil {
+	if _, err := s.row(ctx, sha); err != nil {
 		return err
 	}
-	err = s.check(filepath.Join(s.Dir, f.Path), sha)
+	err := s.check(s.pathOf(sha), sha)
 	if errors.Is(err, os.ErrNotExist) {
 		return ErrNotFound
 	}

@@ -113,7 +113,7 @@ func TestCaseFiles_KindChecked_FR_CASE_02(t *testing.T) {
 	for i, k := range kinds {
 		sha := "decode(repeat('0" + string(rune('1'+i)) + "', 32), 'hex')"
 		if _, err := app.Exec(`INSERT INTO files (sha256, alg, size, media_type, path, stored_at)
-			VALUES (` + sha + `, 'SHA-256', 1, 'application/pdf', 'p` + k + `', now())`); err != nil {
+			VALUES (` + sha + `, 'SHA-256', 1, 'application/pdf', encode(` + sha + `, 'hex'), now())`); err != nil {
 			t.Fatal(err)
 		}
 		if err := insertCaseFile(app, cfRef, "NULL", sha, cfAlg, "'"+k+"'", cfName); err != nil {

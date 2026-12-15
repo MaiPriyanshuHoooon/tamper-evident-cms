@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B1 / M2 Identity — in progress
 - **Last feature done:** M3 F3.10 case submitted as one signed block (all M3 features built)
-- **Next feature:** fix M3 security audit S1, S2 (S3 fixed: photographs are `{"alg":"SHA-256","sha256":…}`; tests first, one fix commit each), re-audit, then M4 (`phases/P1-mvp/M4-workflow.md`). M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Next feature:** fix M3 security audit S2 (S1 fixed: migration 0013 path = fingerprint, Put compares the row, Open/Verify build the path and Open re-hashes while streaming; S3 fixed: photographs are `{"alg":"SHA-256","sha256":…}`; tests first, one fix commit each), re-audit, then M4 (`phases/P1-mvp/M4-workflow.md`). M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -285,7 +285,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] M3 Intake (F3.1–F3.10) — code review: FAIL → fixed, security audit: FAIL (S1–S3 blocking, not yet fixed)
 - **Findings fixed (commit):** B1 forged case block with NULL columns skipped the signature check; B2 roles taken from unchecked user blocks; N1, N2, N3, N5, N7 (`fix(cases): close M3 review B1, B2, N1–N3, N5, N7`). New API `users.VerifiedHistory` / `History.At`; migration 0012.
 - **Findings left open:** N4 (Seal ignores lock_held), N6 (photograph fingerprints lack an algorithm name), N8 (media-type mismatch, mutable AllowedTypes), N9 (Rebuild relies on the Auditor's chain check), N10 (duplicated test PKI). Full record: `docs/08-reviews/M3-intake.md`.
-- **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8), S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9), S3 (photograph fingerprints have no algorithm name; was N6) — fixed. Orchestrator note: in `audit_s3_test.go` the "alg not text" case uses `int64(256)` (the ledger accepts only int64 numbers) and the "alg null" case stops at the ledger, which refuses null content before Register or Project can see it (D-14). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixes are handed to the MacBook session (`docs/06-process/handoff-walkthrough-prompt.md`).
+- **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8) — fixed, S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9), S3 (photograph fingerprints have no algorithm name; was N6) — fixed. Orchestrator note: in `audit_s3_test.go` the "alg not text" case uses `int64(256)` (the ledger accepts only int64 numbers) and the "alg null" case stops at the ledger, which refuses null content before Register or Project can see it (D-14). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixes are handed to the MacBook session (`docs/06-process/handoff-walkthrough-prompt.md`).
 
 ### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94)
 - **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
@@ -308,6 +308,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Debug notes
 <!-- Template: ### <date> · <symptom>
 - **Failed:** …  **Tried:** …  **Likely cause:** …  **Status:** open / fixed in <commit> -->
+
+### 2026-12-15 · `TestCheckSignature_ForgedNewerListIgnored_FR_SIG_01` failed once
+- **Failed:** once, in one `make test` run before the S1 commit; the error text was not captured (only the `--- FAIL` line).
+- **Tried:** 200 runs of the test alone and 3 full `go test ./...` runs: all passed.
+- **Likely cause:** unknown. The test stores a list from a second CA with the same name and a new random key; a rare key or serial collision in the test fixture, or list ordering by issue time, are candidates. Not related to S1 (no auth code changed).
+- **Status:** open. Next time it fails, keep the full output (`go test -count=500 -run ForgedNewerListIgnored ./internal/auth/ -v`).
 
 ### 2026-12-15 · `make test` failed now and then: "tuple concurrently updated" in bootstrap
 - **Failed:** 2 of 4 runs, in the `db` or `ledger` package's set-up.  **Tried:** ran the suite 6 times after the fix: all green.  **Likely cause:** Go runs test packages at the same time; each bootstraps its own database, but accounts belong to the whole PostgreSQL server, and advisory locks are per database, so Bootstrap's lock did not keep them apart. One test also adds a stray membership on purpose, which another package's bootstrap could see.  **Status:** fixed in `fix(db): serialise test bootstraps across packages with a server-wide test lock` (`dbtest.LockServer`).
