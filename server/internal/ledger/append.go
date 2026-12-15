@@ -39,43 +39,78 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 	return AppendChecked(ctx, conn, s, savedAt, nil)
 }
 
+// CheckFunc is the check of AppendChecked: it gets the block about to be inserted and the open transaction.
+type CheckFunc func(ctx context.Context, tx *sql.Tx, next Block) error
+
 // AppendChecked is Append with a check (SDS 3.4). After the lock, the head
 // read, the ID check and the case number, check gets the block about to be
 // inserted and the open transaction. It may read and write working-copy rows
 // there; they commit with the block. If check returns an error, nothing is
 // saved and that error is returned (wrapped, so errors.Is finds it).
-func AppendChecked(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time,
-	check func(ctx context.Context, tx *sql.Tx, next Block) error) (Block, error) {
+func AppendChecked(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time, check CheckFunc) (Block, error) {
+	bs, err := AppendAllChecked(ctx, conn, []Signed{s}, savedAt, check)
+	if err != nil {
+		return Block{}, err
+	}
+	return bs[0], nil
+}
+
+// AppendAllChecked saves several blocks, in the order given, in one transaction under one
+// lock: all are saved or none. Each block gets check as AppendChecked gives it, after the
+// earlier blocks of the list are in the transaction, so the check of a block sees them.
+// A nil check is refused for the same actions as in AppendChecked. limit: the whole list
+// holds the one advisory lock, so a long list holds up every other writer.
+func AppendAllChecked(ctx context.Context, conn *sql.DB, list []Signed, savedAt time.Time, check CheckFunc) ([]Block, error) {
+	if len(list) == 0 {
+		return nil, errors.New("ledger: append: no block")
+	}
 	// N6, S5, N1: user.* blocks change who may act and case.* blocks change the case tables, so only
 	// users.Save and cases.Register write them, through AppendChecked with their rules as the check.
 	// The other case actions are written only by workflow.Apply, which checks the order of steps.
 	if check == nil {
-		var c struct {
-			Action string `json:"action"`
-		}
-		if err := json.Unmarshal(s.Content, &c); err == nil {
-			for _, p := range checkedPrefixes {
-				if strings.HasPrefix(c.Action, p) {
-					return Block{}, fmt.Errorf("ledger: append: %q is written only by its own package", c.Action)
+		for _, s := range list {
+			var c struct {
+				Action string `json:"action"`
+			}
+			if err := json.Unmarshal(s.Content, &c); err == nil {
+				for _, p := range checkedPrefixes {
+					if strings.HasPrefix(c.Action, p) {
+						return nil, fmt.Errorf("ledger: append: %q is written only by its own package", c.Action)
+					}
 				}
 			}
 		}
 	}
-	caseRef, id, err := readContent(s.Content)
-	if err != nil {
-		return Block{}, fmt.Errorf("ledger: append: %w", err)
-	}
-
 	tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return Block{}, fmt.Errorf("ledger: append: begin: %w", err)
+		return nil, fmt.Errorf("ledger: append: begin: %w", err)
 	}
 	defer tx.Rollback() // no-op after Commit
 
 	// The lock is taken before the head is read, so the head cannot move
 	// under us. It is released when the transaction ends.
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
-		return Block{}, fmt.Errorf("ledger: append: lock: %w", err)
+		return nil, fmt.Errorf("ledger: append: lock: %w", err)
+	}
+	out := make([]Block, 0, len(list))
+	for _, s := range list {
+		b, err := appendLocked(ctx, tx, s, savedAt, check)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("ledger: append: commit: %w", err)
+	}
+	return out, nil
+}
+
+// appendLocked inserts s as the next block inside tx, which holds the ledger lock.
+func appendLocked(ctx context.Context, tx *sql.Tx, s Signed, savedAt time.Time, check CheckFunc) (Block, error) {
+	caseRef, id, err := readContent(s.Content)
+	if err != nil {
+		return Block{}, fmt.Errorf("ledger: append: %w", err)
 	}
 
 	var n int64
@@ -133,9 +168,6 @@ func AppendChecked(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Tim
 			return Block{}, fmt.Errorf("ledger: append: %w", ErrIDUsed)
 		}
 		return Block{}, fmt.Errorf("ledger: append: insert: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return Block{}, fmt.Errorf("ledger: append: commit: %w", err)
 	}
 	return b, nil
 }

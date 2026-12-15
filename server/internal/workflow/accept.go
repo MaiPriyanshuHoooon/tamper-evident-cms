@@ -171,9 +171,12 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 }
 
 // checkContent refuses a decision whose data is wrong for the case it is made on. For an
-// acceptance the marks must be exactly the case's items, and every photograph a stored file.
-func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State) error {
+// acceptance the marks must be exactly the case's items, and every photograph a stored file. For an
+// assignment every analyst must be an active analyst, as who tells.
+func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, who roleLookup) error {
 	switch c.Action {
+	case actionAssigned:
+		return checkAssignment(ctx, c.Data, who)
 	case "case.rejected":
 		_, err := ParseRejection(c.Data)
 		return err

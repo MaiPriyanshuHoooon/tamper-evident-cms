@@ -144,6 +144,8 @@ var (
 	io = actor{"u-io", auth.IO, 30}
 	tl = actor{"u-tl", auth.TeamLead, 31}
 	an = actor{"u-an", auth.Analyst, 32}
+	// an2 is a second analyst, for the tests where items of one case go to different analysts (F4.4).
+	an2 = actor{"u-an2", auth.Analyst, 33}
 )
 
 type env struct {
@@ -207,6 +209,8 @@ func newEnv(t *testing.T) env {
 	e.userBlock("user.confirmed", lm, map[string]any{"proposal": p5})
 	p6 := e.userBlock("user.proposed", sa, userRec(an, "Analyst"))
 	e.userBlock("user.confirmed", lm, map[string]any{"proposal": p6})
+	p7 := e.userBlock("user.proposed", sa, userRec(an2, "Analyst Two"))
+	e.userBlock("user.confirmed", lm, map[string]any{"proposal": p7})
 	return e
 }
 

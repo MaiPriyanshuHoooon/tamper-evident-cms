@@ -18,10 +18,14 @@ import (
 // case.rejected. Apply and Rebuild both use it, so a rebuild gives the rows the live writes gave.
 // Other actions write nothing. When the case has no working row nothing is written: the working
 // tables are a projection of the ledger and Rebuild recreates them from the block.
-// limit: only the two decisions of F4.3 are written; each later workflow action that changes a
+// For items.assigned it writes the analyst and status of each item and the case status, which is
+// the state the block leads to (after).
+// limit: only the decisions of F4.3 and F4.4 are written; each later workflow action that changes a
 // working row needs its own case here, and so the same call in Apply and in Rebuild.
-func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64) error {
+func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
 	switch c.Action {
+	case actionAssigned:
+		return writeAssignment(ctx, tx, c, n, after)
 	case "case.rejected":
 		if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = 'rejected', last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
 			return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
@@ -52,7 +56,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64) error {
 }
 
 // Rebuild fills empty cases, case_files and items tables from the ledger in one transaction: the
-// registrations as cases.Rebuild does, then every case.accepted and case.rejected block in ledger
+// registrations as cases.Rebuild does, then every case.accepted, case.rejected and items.assigned block in ledger
 // order. Each decision must pass what Apply checked: the actor held the role and the certificate
 // at that block (users.VerifiedHistory), the role may take the action, the data is valid for the
 // case, and the signature is valid. Nothing is written if any check fails or a table is not empty.
@@ -88,17 +92,22 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
 		cur := states[b.CaseRef]
-		if c.Action == "case.accepted" || c.Action == "case.rejected" {
+		decision := c.Action == "case.accepted" || c.Action == "case.rejected" || c.Action == actionAssigned
+		if decision {
 			if err := checkDecision(ctx, tx, b, e, c, cur, h, roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
-			if err := writeDecision(ctx, tx, c, b.N); err != nil {
+		}
+		after, err := Next(cur, a)
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+		if decision {
+			if err := writeDecision(ctx, tx, c, b.N, after); err != nil {
 				return err
 			}
 		}
-		if states[b.CaseRef], err = Next(cur, a); err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
+		states[b.CaseRef] = after
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("workflow: rebuild: commit: %w", err)
@@ -119,7 +128,7 @@ func checkDecision(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Env
 	if err := CheckRole(c.Action, u.Role); err != nil {
 		return err
 	}
-	if err := checkContent(ctx, tx, c, cur); err != nil {
+	if err := checkContent(ctx, tx, c, cur, historyRoles(h, b.N)); err != nil {
 		return err
 	}
 	sig := e.Signatures[0]
@@ -130,4 +139,12 @@ func checkDecision(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Env
 		return fmt.Errorf("%w: signature: %w", cases.ErrRefused, err)
 	}
 	return nil
+}
+
+// historyRoles looks users up as they were just before block n.
+func historyRoles(h users.History, n int64) roleLookup {
+	return func(_ context.Context, id string) (auth.Role, bool, error) {
+		u, ok := h.At(n, id)
+		return u.Role, ok && u.Active, nil
+	}
 }

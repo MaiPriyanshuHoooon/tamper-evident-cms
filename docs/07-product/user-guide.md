@@ -53,7 +53,7 @@ Only custody and decision steps are signed. Only the report download and comment
 
 ## 4. Team Lead
 *Planned (M4).*
-- **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block.
+- **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
 - **Technical review:** available when every item has a signed report. Approve, or return with a reason. You cannot review a report you wrote.
 
 ## 5. Analyst

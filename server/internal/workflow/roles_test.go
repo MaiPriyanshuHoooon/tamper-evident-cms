@@ -117,7 +117,7 @@ func TestApply_ActionOtherRolesOwnRefusedForLabManager_FR_WF_02(t *testing.T) {
 	e.mustApply(dsc(t, lm, caseRef, "case.accepted", acceptData()))
 	// items.assigned is the Team Lead's (SDS 10.3): the Lab Manager is refused though the state allows it.
 	e.refused(dsc(t, lm, caseRef, "items.assigned", itemsData("M-1")), workflow.ErrRole)
-	e.mustApply(dsc(t, tl, caseRef, "items.assigned", itemsData("M-1")))
+	e.mustApply(dsc(t, tl, caseRef, "items.assigned", assignData("M-1", an.ID)))
 }
 
 // An out-of-order action stays ErrOutOfOrder whoever signs it: the state is checked before the role.

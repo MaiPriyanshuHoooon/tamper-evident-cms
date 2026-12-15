@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.3 priorities
-- **Next feature:** M4 F4.4 assign an analyst to each item (`phases/P1-mvp/M4-workflow.md`). Before any caller of `storage.Open`: fix M3 re-audit R1. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.4 analyst assignment
+- **Next feature:** M4 F4.5 receipt, seal and fingerprint check (`phases/P1-mvp/M4-workflow.md`). Before any caller of `storage.Open`: fix M3 re-audit R1. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.4 — `feat(workflow): assign an analyst to each item; one click covers several cases, one block per case, all or nothing`
+- **Built:** `workflow.ParseAssignment`, `ApplyAll`; `ledger.AppendAllChecked` (several checked blocks in one transaction under the one lock; `AppendChecked` is now its one-block case). Apply split into `precheck` + `blockCheck`, shared by Apply and ApplyAll. Rebuild re-checks each assignment with the analyst's role and status at that block. SRS: FR-WF-04, FR-LED-04.
+- **Read first:** `server/internal/workflow/assign.go`, `server/internal/ledger/append.go`, D-19
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-19. Orchestrator test correction (assertion kept): `TestApplyAll_EmptyClickAndOtherActionsRefused` expected the case row status `submitted`; the row word for a new case is `registered` (the state-machine word is `submitted`, see D-18), so it now expects `registered`.
+- **Not done / uncertain:** reassignment is F4.13.
 
 ### [ ] M4 · F4.3 — `feat(workflow): approved priority and arrival condition written from the acceptance block; workflow rebuild`
 - **Built:** `workflow.writeDecision` (one write used by Apply and Rebuild): accept sets status, `priority_approved`, item `condition_arrived`; reject sets status. `workflow.Rebuild` rebuilds registrations (`cases.BeginRebuild` + `cases.RebuildRegistrations`, split out of `cases.Rebuild`) and then every decision, re-checking role, content and signature at each block; one transaction. `cases.ConditionJSON` exported. SRS: FR-WF-03, FR-ITEM-06, FR-LED-04.
@@ -253,6 +260,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-19 · Assigning analysts: block shape and the one-click rule — 2026-12-15
+- **Question:** building F4.4, FR-WF-04 says one click may cover items of several cases, one block per case; the docs do not say what happens when one case in the click is refused, nor the block's shape.  **Chosen:**
+  - One `items.assigned` block per case lists the item marks and, beside them, one `{mark, analyst}` per item, so items of one case can go to different analysts in one block.
+  - Each analyst named must be an active analyst at that block (refused otherwise).
+  - One click is all-or-nothing: if any case in it is refused, no block is saved for any case (`workflow.ApplyAll`, new `ledger.AppendAllChecked`). Two blocks for one case in one click are refused; the signing program merges a case's items into one block.
+  - The item row gets `status = assigned` and its analyst; the case row moves to `assigned` once every item is assigned.
+  **Undo cost:** low; per-case partial saves would change two tests.
 
 ### [ ] D-18 · Priorities and case status in the working tables — 2026-12-15
 - **Question:** building F4.3, the docs say only that the IO's priority is "kept and shown beside" the Lab Manager's.  **Chosen:** the queue sorts by the approved priority when there is one, else the requested one (built in F3.3). Acceptance and rejection also set `cases.status` to `accepted` / `rejected`, because the queue filters on it. **Check this:** the table calls a new case `registered` while the state machine calls it `submitted` — an existing naming mismatch, harmless but worth aligning. If a case's working row is missing, Apply still saves the block and writes no row; the rebuild recreates the rows from the ledger.  **Undo cost:** low.

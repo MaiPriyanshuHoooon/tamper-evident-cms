@@ -355,7 +355,7 @@ func TestApply_DSCActionAfterFullPathBuildsTheStateFromTheLedger_FR_LED_04(t *te
 	e.register(caseRef, "M-1", "M-2")
 	for _, s := range []ledger.Signed{
 		dsc(t, lm, caseRef, "case.accepted", acceptData("M-1", "M-2")),
-		dsc(t, tl, caseRef, "items.assigned", itemsData("M-1", "M-2")),
+		dsc(t, tl, caseRef, "items.assigned", assignData("M-1", an.ID, "M-2", an.ID)),
 		dsc(t, an, caseRef, "items.received", itemsData("M-1")),
 		dsc(t, an, caseRef, "item.imaged", itemsData("M-1")),
 		dsc(t, an, caseRef, "items.received", map[string]any{"items": []any{"M-2"}, "upload": true}),
