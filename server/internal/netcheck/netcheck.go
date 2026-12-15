@@ -59,46 +59,37 @@ func Outside(log string) []string {
 	return out
 }
 
-// Result is what one traced run showed.
-type Result struct {
-	Outside  []string // addresses outside the internal network, as host:port
-	ExitCode int      // the program's exit code; -1 if it was still running at the deadline
-}
-
 // Trace runs the program under strace until it exits or ctx ends, and returns
-// every outside address it tried to reach (connect, sendto, sendmsg).
-func Trace(ctx context.Context, name string, args ...string) (Result, error) {
+// every outside address it tried to reach (connect, sendto, sendmsg, sendmmsg).
+// The program's own exit code is not its concern; but if strace did not see the
+// program start, nothing was watched and Trace returns an error.
+func Trace(ctx context.Context, name string, args ...string) ([]string, error) {
 	strace, err := exec.LookPath("strace")
 	if err != nil {
-		return Result{}, fmt.Errorf("strace is needed for the network test (Linux): %w", err)
+		return nil, fmt.Errorf("strace is needed for the network test (Linux): %w", err)
 	}
 	f, err := os.CreateTemp("", "netcheck-*.log")
 	if err != nil {
-		return Result{}, fmt.Errorf("trace %s: %w", name, err)
+		return nil, fmt.Errorf("trace %s: %w", name, err)
 	}
 	logFile := f.Name()
 	f.Close()
 	defer os.Remove(logFile)
 
-	argv := append([]string{"-f", "-qq", "--kill-on-exit", "-e", "trace=connect,sendto,sendmsg", "-o", logFile, "--", name}, args...)
-	cmd := exec.CommandContext(ctx, strace, argv...)
-	runErr := cmd.Run()
-
-	res := Result{ExitCode: 0}
+	argv := append([]string{"-f", "-qq", "--kill-on-exit", "-e", "trace=execve,connect,sendto,sendmsg,sendmmsg", "-o", logFile, "--", name}, args...)
+	runErr := exec.CommandContext(ctx, strace, argv...).Run()
 	var exit *exec.ExitError
-	switch {
-	case runErr == nil:
-	case ctx.Err() != nil:
-		res.ExitCode = -1
-	case errors.As(runErr, &exit):
-		res.ExitCode = exit.ExitCode()
-	default:
-		return Result{}, fmt.Errorf("trace %s: %w", name, runErr)
+	if runErr != nil && ctx.Err() == nil && !errors.As(runErr, &exit) {
+		return nil, fmt.Errorf("trace %s: %w", name, runErr)
 	}
 	b, err := os.ReadFile(logFile)
 	if err != nil {
-		return Result{}, fmt.Errorf("trace %s: read strace log: %w", name, err)
+		return nil, fmt.Errorf("trace %s: read strace log: %w", name, err)
 	}
-	res.Outside = Outside(string(b))
-	return res, nil
+	log := string(b)
+	started := regexp.MustCompile(`execve\("` + regexp.QuoteMeta(name) + `", .*\) = 0`)
+	if !started.MatchString(log) {
+		return nil, fmt.Errorf("trace %s: strace did not see the program start, so nothing was watched (%v)", name, runErr)
+	}
+	return Outside(log), nil
 }

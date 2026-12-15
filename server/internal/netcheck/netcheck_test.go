@@ -71,20 +71,26 @@ func TestTrace_SeesOutsideDialAndIgnoresInternal(t *testing.T) {
 	dialer := build(t, "./internal/netcheck/testdata/dialer")
 	ctx := context.Background()
 
-	r, err := netcheck.Trace(ctx, dialer, "8.8.8.8:53")
+	outside, err := netcheck.Trace(ctx, dialer, "8.8.8.8:53")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(r.Outside, "8.8.8.8:53") {
-		t.Fatalf("Trace missed a connect to 8.8.8.8:53: outside = %v", r.Outside)
+	if !slices.Contains(outside, "8.8.8.8:53") {
+		t.Fatalf("Trace missed a connect to 8.8.8.8:53: outside = %v", outside)
 	}
 
-	r, err = netcheck.Trace(ctx, dialer, "127.0.0.1:53")
+	outside, err = netcheck.Trace(ctx, dialer, "127.0.0.1:53")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Outside) != 0 {
-		t.Fatalf("Trace flagged an internal address: %v", r.Outside)
+	if len(outside) != 0 {
+		t.Fatalf("Trace flagged an internal address: %v", outside)
+	}
+}
+
+func TestTrace_FailsWhenNothingWasWatched(t *testing.T) {
+	if _, err := netcheck.Trace(context.Background(), filepath.Join(t.TempDir(), "no-such-program")); err == nil {
+		t.Fatal("Trace of a program that never started returned no error; an unwatched run must not pass")
 	}
 }
 
@@ -103,13 +109,13 @@ func TestPrograms_NoOutsideConnection_NFR_OPS_01(t *testing.T) {
 	for _, e := range entries {
 		bin := build(t, "./cmd/"+e.Name())
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		r, err := netcheck.Trace(ctx, bin)
+		outside, err := netcheck.Trace(ctx, bin)
 		cancel()
 		if err != nil {
 			t.Fatalf("%s: %v", e.Name(), err)
 		}
-		if len(r.Outside) != 0 {
-			t.Errorf("%s connected outside the internal network: %v (NFR-OPS-01)", e.Name(), r.Outside)
+		if len(outside) != 0 {
+			t.Errorf("%s connected outside the internal network: %v (NFR-OPS-01)", e.Name(), outside)
 		}
 	}
 }
