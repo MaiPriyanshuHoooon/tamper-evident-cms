@@ -10,9 +10,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B1 / M1 Ledger — not started (M0 Foundation ✅, reviewed)
-- **Last feature done:** M0 module review; all findings fixed
-- **Next feature:** first ⬜ feature in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) (F1.1). Read its Notes first (advisory-lock rights are done in Bootstrap now).
+- **Phase / module:** B1 / M1 Ledger — in progress
+- **Last feature done:** F1.1 canonical JSON and block envelope
+- **Next feature:** F1.2 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — block code = SHA-256 of the envelope
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M1 · F1.1 — `feat(ledger): canonical JSON, signed content and block envelope`
+- **Built:** `ledger.Canonical` (RFC 8785 subset: objects, arrays, text, yes/no, whole numbers within ±(2^53−1); refuses null, fractions, duplicate keys, bad UTF-8). `Content` = what the officer signs (SDS §3.1), with a 16-byte one-time ID from `NewID`. `Envelope` = the block (SDS §3.2): signed content embedded byte for byte, `prev`, `n`, `case_seq`, `saved_at` (UTC, whole seconds), and either signatures (signer, certificate chain, revocation-list fingerprints) or a session sign-in record number. `ParseEnvelope` refuses any byte that is not the canonical form. SRS: FR-LED-01. Tests written by the test-writer agent, code by the executor agent.
+- **Read first:** `server/internal/ledger/envelope.go`, `server/internal/ledger/canonical.go`, `server/internal/ledger/envelope_test.go`
+- **Try it:** `cd server && go test -v -run Envelope ./internal/ledger/`
+- **Tests:** `make test` → db, ledger (21 tests, many table subtests), netcheck ok; web 1 passed. Expected bytes are written out by hand in the tests; the key-sort vector is from RFC 8785 §3.2.3.
+- **Check this:** the `"kind":"dsc"|"session"` key (D-4); that the content is never re-encoded (`Envelope.Bytes` appends the raw bytes).
+- **Not done / uncertain:** a lone UTF-16 surrogate escape (`\ud800`) is turned into U+FFFD by Go's JSON reader instead of being refused (`limit:` in `canonical.go`); `ParseEnvelope` still refuses such stored bytes, since they would not match their canonical form. Sign-in record number 0 cannot be used (0 means "not a session action"). Storing blocks is F1.3, so the tech-spec clause stays *planned*.
 
 ### [ ] M0 · F0.5 — `test(netcheck): trace every program and fail on any outside connection`
 - **Built:** `netcheck.Trace` runs a program under `strace -f` and returns every `connect`/`sendto`/`sendmsg` address that is not internal (loopback, RFC 1918, IPv6 ULA; link-local is *not* internal). `TestPrograms_NoOutsideConnection_NFR_OPS_01` builds every program in `server/cmd/` and traces it. SRS: NFR-OPS-01.
@@ -79,6 +87,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-4 · Every envelope names its kind — 2026-12-15
+- **Question:** SDS §3.2 shows `"kind":"session"` for a session action but no kind in the DSC example.  **Chosen:** every envelope carries `"kind"`: `"dsc"` or `"session"`, inside the hashed bytes.  **Why:** the Auditor must refuse a session block for a DSC action (§3.6 step 4); an explicit kind in every block cannot be confused by a missing key.  **Undo cost:** low now, high once real blocks exist.
 
 ### [ ] D-3 · Super Admin's database account cannot connect to the system's database — 2026-12-15
 - **Question:** SDS §2.7 gives the Super Admin's account `pg_monitor` and no rights on any table. Should it be allowed to connect to the system's database at all?  **Chosen:** no. `CONNECT` on the system's database is granted only to `cms_app`, `cms_auditor_ro`, `cms_backup` and `cms_emergency`; health figures are read through the `postgres` database, which sees the same server-wide views.  **Why:** least access; no table, function or sequence of the system can be reached even if a grant is later made to `PUBLIC` by mistake.  **Undo cost:** low (one `GRANT CONNECT`).
