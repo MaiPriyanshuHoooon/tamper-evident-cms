@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M3 F3.5 missing Part A flagged
-- **Next feature:** M3 F3.9 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — lock PIN encrypted, revealed only by the assigned analyst. M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** M3 F3.9 lock PIN sealed; reveal only by the assigned analyst
+- **Next feature:** M3 F3.10 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — submit the case and all items as one signed block, writing the case, document and item rows (extends F1.6 projection). M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M3 · F3.9 — `feat(secrets): lock PIN sealed with AES-256-GCM; only the assigned analyst can reveal it`
+- **Built:** package `secrets`: `LoadKey` reads the 32-byte key from a file that only its owner can read (0400 or 0600; no symlink); the key prints only its short ID. `Seal` encrypts an item's lock PIN, password or pattern with AES-256-GCM, a fresh nonce, and the case and mark bound in, into `item_secrets` (migration 0011), once per item. `Reveal` gives the value only to an analyst who is the item's assigned analyst; everyone else is refused before anything is decrypted. `Display` shows "Held, hidden". The Auditor's database account has no access to the table. SRS: FR-ITEM-05.
+- **Read first:** `server/internal/secrets/secrets.go`, `learn/14-encrypting-a-single-field.md`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. Round trip for the assigned analyst; every other role and person refused; ciphertext moved to another item fails; wrong key fails; key file rules; printing the key leaks nothing; the PIN is in no row text.
+- **Check this:** the signed `secret.revealed` block is not yet written (M4 pipeline); Go cannot guarantee wiping memory (`limit:`).
+- **Not done / uncertain:** the pattern grid and keyboard alternative (M5 screen).
 
 ### [ ] M3 · F3.5 — `feat(cases): flag digital files without the source's Part A`
 - **Built:** `cases.MissingPartA` lists the uploaded-file items (type `digital_files`) that have no Part A from the source; `cases.CheckDocumentMarks` refuses a document that names an item not in the case. A missing Part A does not stop the IO from submitting; it is shown at acceptance. SRS: FR-CRT-03.
