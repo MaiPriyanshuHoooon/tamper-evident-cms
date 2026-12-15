@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 )
 
@@ -13,12 +14,13 @@ import (
 // It creates the database accounts (no passwords: they are set afterwards with
 // psql's \password, so that no password appears in a command log) and hands the
 // schema to cms_owner, which nobody can sign in as.
-func Bootstrap(ctx context.Context, conn *sql.DB) error {
+func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 	c, err := conn.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("bootstrap: %w", err)
 	}
-	defer c.Close()
+	// Closing the session releases its lock; it is never pooled.
+	defer func() { err = errors.Join(err, discard(c)) }()
 
 	var name string
 	if err := c.QueryRowContext(ctx, `SELECT current_database()`).Scan(&name); err != nil {
@@ -29,7 +31,6 @@ func Bootstrap(ctx context.Context, conn *sql.DB) error {
 	if _, err := c.ExecContext(ctx, `SELECT pg_advisory_lock(hashtext('cms bootstrap'))`); err != nil {
 		return fmt.Errorf("bootstrap: lock: %w", err)
 	}
-	defer c.ExecContext(context.Background(), `SELECT pg_advisory_unlock(hashtext('cms bootstrap'))`)
 
 	db := quoteIdent(name)
 	steps := []string{

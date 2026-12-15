@@ -127,3 +127,35 @@ func TestMigrate_RealMigrationsApplyToCleanDatabase(t *testing.T) {
 		t.Fatalf("apply the real migrations: %v", err)
 	}
 }
+
+// The session Migrate used acts as cms_owner; it must never go back to the pool.
+func TestMigrate_LeavesNoSessionActingAsOwner(t *testing.T) {
+	_, conn := dbtest.New(t)
+	conn.SetMaxOpenConns(1)
+	if err := db.Migrate(context.Background(), conn, db.Migrations); err != nil {
+		t.Fatal(err)
+	}
+	var user string
+	if err := conn.QueryRow("SELECT current_user").Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if user == "cms_owner" {
+		t.Fatal("a pooled session still acts as cms_owner after Migrate")
+	}
+}
+
+// Bootstrap's server-wide lock must not stay held by a pooled session.
+func TestBootstrap_ReleasesItsLock(t *testing.T) {
+	_, conn := dbtest.New(t)
+	conn.SetMaxOpenConns(1)
+	if err := db.Bootstrap(context.Background(), conn); err != nil {
+		t.Fatal(err)
+	}
+	var held int
+	if err := conn.QueryRow("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted").Scan(&held); err != nil {
+		t.Fatal(err)
+	}
+	if held != 0 {
+		t.Fatalf("%d advisory locks still held after Bootstrap", held)
+	}
+}

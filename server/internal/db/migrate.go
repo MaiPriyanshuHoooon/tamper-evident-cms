@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"regexp"
@@ -68,7 +69,7 @@ func load(fsys fs.FS) ([]migration, error) {
 // Every change is made as cms_owner, so cms_owner owns every table. The caller
 // signs in as the emergency account (or, at installation, the superuser), which
 // may SET ROLE cms_owner (SDS §2.7).
-func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) error {
+func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) (err error) {
 	ms, err := load(fsys)
 	if err != nil {
 		return err
@@ -77,12 +78,11 @@ func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) error {
 	if err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
-	defer conn.Close()
+	// The session acts as the owner; it is closed at the end, never pooled.
+	defer func() { err = errors.Join(err, discard(conn)) }()
 	if _, err := conn.ExecContext(ctx, `SET ROLE cms_owner`); err != nil {
 		return fmt.Errorf("migrate: act as table owner: %w", err)
 	}
-	// The session goes back to the pool; it must not keep the owner's role.
-	defer conn.ExecContext(context.Background(), `RESET ROLE`)
 
 	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version    text PRIMARY KEY,
