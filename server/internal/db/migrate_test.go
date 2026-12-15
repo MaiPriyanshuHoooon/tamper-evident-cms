@@ -152,7 +152,7 @@ func TestBootstrap_ReleasesItsLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	var held int
-	if err := conn.QueryRow("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted").Scan(&held); err != nil {
+	if err := conn.QueryRow("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())").Scan(&held); err != nil {
 		t.Fatal(err)
 	}
 	if held != 0 {

@@ -246,3 +246,53 @@ func TestOwner_NobodySignsInAsTableOwner_FR_LED_03(t *testing.T) {
 		}
 	}
 }
+
+// SDS §2.7: advisory-lock functions belong to cms_app alone; large objects to no one.
+func TestBootstrap_LockAndLargeObjectFunctionsNotPublic(t *testing.T) {
+	u, _ := migrated(t)
+	if _, err := dbtest.As(t, u, "cms_app").Exec("SELECT pg_try_advisory_xact_lock(1)"); err != nil {
+		t.Errorf("cms_app cannot take an advisory lock: %v", err)
+	}
+	// Only "try" and transaction-scoped forms, so a wrongly granted lock can never block the test.
+	ro := dbtest.As(t, u, "cms_auditor_ro")
+	for _, q := range []string{"SELECT pg_try_advisory_xact_lock(2)", "SELECT pg_try_advisory_lock_shared(3)", "SELECT lo_create(0)"} {
+		if _, err := ro.Exec(q); err == nil {
+			t.Errorf("cms_auditor_ro ran %q; it must be refused", q)
+		}
+	}
+}
+
+// A function added by a later migration must not be callable by everyone.
+func TestMigrate_NewFunctionsNotPublic(t *testing.T) {
+	u, super := migrated(t)
+	c, err := super.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for _, q := range []string{"SET ROLE cms_owner", "CREATE FUNCTION later_fn() RETURNS int LANGUAGE sql AS 'SELECT 1'", "RESET ROLE"} {
+		if _, err := c.ExecContext(context.Background(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if _, err := dbtest.As(t, u, "cms_app").Exec("SELECT public.later_fn()"); err == nil {
+		t.Error("cms_app could call a new function by default; EXECUTE must be granted explicitly")
+	}
+}
+
+// An account made a member of cms_owner by hand before installation would keep
+// the owner's power to drop the triggers: Bootstrap must refuse to go on.
+func TestBootstrap_RefusesUnexpectedOwnerMembers(t *testing.T) {
+	_, super := dbtest.New(t)
+	if _, err := super.Exec("GRANT cms_owner TO cms_backup"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := super.Exec("REVOKE cms_owner FROM cms_backup"); err != nil {
+			t.Errorf("clean up: %v", err)
+		}
+	})
+	if err := db.Bootstrap(context.Background(), super); err == nil {
+		t.Fatal("Bootstrap accepted cms_backup as a member of cms_owner")
+	}
+}

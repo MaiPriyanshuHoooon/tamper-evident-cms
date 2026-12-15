@@ -29,4 +29,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
-_None yet._
+- From the M0 code review (finding 6): F1.3 must revoke the advisory-lock functions from PUBLIC and grant them to `cms_app` alone (SDS §2.7), with a test that `cms_auditor_ro` cannot take the lock.

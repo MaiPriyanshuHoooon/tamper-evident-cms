@@ -53,7 +53,7 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 			END IF;
 		END $$`,
 		// A role made earlier by hand could have been given LOGIN or other role
-		// attributes: undo them. limit: memberships granted by hand are not undone.
+		// attributes: undo them. Memberships made by hand are refused at the end.
 		`ALTER ROLE cms_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`ALTER ROLE cms_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`ALTER ROLE cms_auditor_ro NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
@@ -74,11 +74,62 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 			sha256     text NOT NULL,
 			applied_at timestamptz NOT NULL)`,
 		`ALTER TABLE schema_migrations OWNER TO cms_owner`,
+		// A function a later migration adds is callable only where it is granted.
+		`ALTER DEFAULT PRIVILEGES FOR ROLE cms_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`,
+		// Advisory locks order the ledger appends: only cms_app may take them, so a
+		// read-only account cannot stall the appends. Large objects are not used.
+		`DO $$
+		DECLARE f regprocedure;
+		BEGIN
+			FOR f IN SELECT p.oid::regprocedure FROM pg_proc p
+				WHERE p.pronamespace = 'pg_catalog'::regnamespace
+				  AND (p.proname LIKE 'pg\_advisory%' OR p.proname LIKE 'pg\_try\_advisory%'
+				       OR p.proname LIKE 'lo\_%' OR p.proname IN ('loread', 'lowrite'))
+			LOOP
+				EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
+				IF f::text LIKE 'pg\_%advisory%' THEN
+					EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO cms_app', f);
+				END IF;
+			END LOOP;
+		END $$`,
 	}
 	for _, s := range steps {
 		if _, err := c.ExecContext(ctx, s); err != nil {
 			return fmt.Errorf("bootstrap: %w\n%s", err, s)
 		}
+	}
+	return checkMemberships(ctx, c)
+}
+
+// checkMemberships refuses an installation where a system account holds a
+// membership Bootstrap did not give: one made by hand earlier could carry the
+// owner's power to drop the add-only triggers. The only memberships allowed are
+// cms_emergency in cms_owner (SET only, no INHERIT, no ADMIN) and the Super
+// Admin accounts (cms_admin_*) in pg_monitor.
+func checkMemberships(ctx context.Context, c *sql.Conn) error {
+	rows, err := c.QueryContext(ctx, `SELECT m.rolname, r.rolname
+		FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+		WHERE (r.rolname LIKE 'cms\_%' OR m.rolname LIKE 'cms\_%')
+		  AND NOT (m.rolname = 'cms_emergency' AND r.rolname = 'cms_owner'
+		           AND NOT a.admin_option AND NOT a.inherit_option AND a.set_option)
+		  AND NOT (m.rolname LIKE 'cms\_admin\_%' AND r.rolname = 'pg_monitor' AND NOT a.admin_option)`)
+	if err != nil {
+		return fmt.Errorf("bootstrap: check memberships: %w", err)
+	}
+	defer rows.Close()
+	var bad []string
+	for rows.Next() {
+		var member, role string
+		if err := rows.Scan(&member, &role); err != nil {
+			return fmt.Errorf("bootstrap: check memberships: %w", err)
+		}
+		bad = append(bad, member+" in "+role)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("bootstrap: check memberships: %w", err)
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("bootstrap: unexpected account memberships %v: revoke them, then run again", bad)
 	}
 	return nil
 }
