@@ -13,6 +13,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **BSA Section 63**: the Bharatiya Sakshya Adhiniyam 2023 certificate needed to admit electronic records in court, in Part A (by the person in charge of the source) and Part B (by the expert). It includes hash values. See also *Section 65B*.
 - **Canonical JSON (RFC 8785)**: one fixed way to write JSON (sorted keys, no spaces), so equal content always gives equal bytes and equal hashes.
 - **CAPA (corrective and preventive action)** (P3): the record of non-conforming work: what happened, the cause, the fix and its closure.
+- **Case reference**: the laboratory's number for a case, such as 311/2026: up to six digits, a slash and the year (D-13).
 - **Case block number**: each case's own running number for its blocks (1, 2, 3…). The Auditor signs the count, so a missing block is visible.
 - **Case Merkle tree / case root** [L 04] (P2): a small Merkle tree over one case's block codes; its root goes into the court package.
 - **Chain of custody**: the unbroken record of who held or handled evidence, when and why.
@@ -22,9 +23,11 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
 - **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
 - **Executor**: the Sonnet subagent that writes production code to pass the tests. It never edits tests.
+- **Exhibit mark**: the label of an evidence item within its case, such as M-1. Unique in the case, even ignoring capitals.
 - **Field encryption** [L 14]: a device's lock PIN is encrypted with a key kept outside the database and backups, and never enters the ledger.
 - **Fingerprint (SHA-256)** [L 01]: a 64-character value calculated from a file; any change to the file changes it.
 - **Hash chain** [L 03]: records where each holds the previous one's hash, so a change breaks every later link.
+- **Held, hidden**: what the system shows instead of a device's lock PIN, password or pattern. Only the analyst assigned to the item can reveal it.
 - **Hold** [L 05]: a state kept on the Auditor server, not in the main database. The main server asks before every step. It is released only when the Auditor and the Lab Manager both sign.
 - **Hourly check** [L 05]: the Auditor recalculates the chain, the Merkle root and every new signature, compares the case tables with the ledger, and compares all with its own copy.
 - **Incident record**: what changed, when, by which account, the cause and how it was restored. Signed by the Auditor and the Lab Manager to release a hold. Printed in the court package (P2).
@@ -59,6 +62,5 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Test-writer**: the Sonnet subagent that writes failing tests before any code.
 - **Signing sitting** [L 16]: the period in which the DSC token stays unlocked: from typing the PIN until 30 minutes idle, sign-out or removal of the token. The PIN is typed into the signing program at sign-in, and again after an idle lock; the officer stays signed in.
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.
-- **Write-once storage** [L 23]: storage where a file, once saved, cannot be changed, replaced or deleted. Files are named by their fingerprint.
 - **Two-person rule** [L 13]: a change to a user, role or certificate needs two signed steps by two people. Releasing a hold and erasing files do too.
-- **Write-once storage (WORM)** [L 06]: storage that refuses any change or replacement once a file is saved.
+- **Write-once storage (WORM)** [L 06, L 23]: storage that refuses any change or replacement once a file is saved. Files are named by their fingerprint.
