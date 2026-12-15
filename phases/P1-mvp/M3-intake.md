@@ -32,4 +32,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
-_None yet._
+- Extend M1 F1.6 `project` with the case blocks; build M1 F1.7 (corrections, SDS §3.5) once the case and item fields exist (D-6).

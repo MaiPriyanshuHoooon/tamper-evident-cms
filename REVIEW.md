@@ -12,8 +12,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B1 / M1 Ledger — in progress
 - **Last feature done:** F1.5 Merkle proofs
-- **Next feature:** F1.6 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — `project(blocks) → rows`, drop and rebuild gives identical tables
-- **Blocked on:** nothing
+- **Next step:** M1 module review of F1.1–F1.5 (code-reviewer, then security-auditor); then M2 Identity [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) F2.1. F1.6/F1.7 wait for the first actions (D-6).
+- **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
 
@@ -119,6 +119,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-6 · `project` and corrections are built with the first actions — 2026-12-15
+- **Question:** M1 lists F1.6 (`project(blocks) → rows`) and F1.7 (corrections), but no action or working-copy table exists yet; they come with M2 (users) and M3 (cases).  **Chosen:** F1.6 is built together with M2 F2.8 (the user blocks) and extended in M3; F1.7 after M3/M4. Marked ⛔ in M1 with the reason; notes added to M2 and M3.  **Why:** building them now would mean designing M2–M4's tables and actions early, inside the ledger module (no speculative code, CLAUDE.md §5).  **Undo cost:** low.
 
 ### [ ] D-5 · A Merkle proof does not by itself fix the tree size — 2026-12-15
 - **Question:** the test-writer's tests expected any wrong tree size to fail verification. The executor showed that, by RFC 9162, a proof binds the size only through the shape of its path: e.g. leaf 6's proof for size 11 also verifies for sizes 10, 12, 16 against the same root.  **Chosen:** follow the RFC (spec wins, CLAUDE.md §4). The orchestrator changed the two "wrong size" sub-cases to: every size whose proof has another length must be refused. The size is bound by the Auditor's signed checkpoint (size, root, signature, SDS §2.5), which the checks (M6) must compare.  **Why:** no correct verifier can pass the original cases; the safety comes from the signed size.  **Undo cost:** low.

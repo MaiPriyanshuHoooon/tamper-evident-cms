@@ -21,13 +21,14 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F1.3 | Append under an advisory lock, one-time signing ID, case block numbers 1, 2, 3… | FR-LED-06 | 50 simultaneous signers are all saved, none refused, no gaps | `feat(ledger): append blocks under one advisory lock with one-time IDs` |
 | ✅ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | FR-MRK-01 | RFC 6962 test vectors pass | `feat(merkle): RFC 6962 Merkle tree root over block codes` |
 | ✅ | F1.5 | Inclusion and consistency proofs | FR-MRK-02 | Proofs verify; a changed block makes them fail | `feat(merkle): inclusion and consistency proofs with RFC 9162 verification` |
-| ⬜ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | FR-LED-04 | Drop and rebuild gives identical tables | — |
-| ⬜ | F1.7 | Correction only as a new block naming the earlier block and the reason | FR-LED-05 | Old block unchanged; correction refused where SDS §3.5 refuses it | — |
+| ⛔ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | FR-LED-04 | Drop and rebuild gives identical tables | — |
+| ⛔ | F1.7 | Correction only as a new block naming the earlier block and the reason | FR-LED-05 | Old block unchanged; correction refused where SDS §3.5 refuses it | — |
 
 ## Module review
 - Code review: not run
 - Security audit: not run
 
 ## Notes
+- **F1.6 and F1.7 wait for the first actions (D-6).** `project` needs real actions and working-copy tables; the first are the user blocks (`user.proposed`, `user.confirmed`, M2 F2.8) and the case blocks (M3). F1.6 is built with M2 F2.8 (users table) and extended in M3; F1.7 after M3/M4 give the correctable fields and states. M1's review covered F1.1–F1.5; F1.6 and F1.7 are reviewed with the module they land in.
 - From the M0 code review (finding 6): advisory-lock functions revoked from PUBLIC and granted to `cms_app` alone — done in Bootstrap (`TestBootstrap_LockAndLargeObjectFunctionsNotPublic`).
 - F1.3 builds SDS §3.3 commit steps 2, 3, 5 and the insert of step 6. Still to come with later features: signature checks before the lock (M2), the re-checks under the lock and writing the projected rows (F1.6, M4), deleting the pending action (M4), sending to the Auditor (M6).
