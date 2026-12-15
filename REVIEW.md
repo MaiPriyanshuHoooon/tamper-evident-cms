@@ -12,8 +12,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B1 / M2 Identity — in progress
 - **Last feature done:** F2.4 sign-ins recorded in the audit queue
-- **Next feature:** F2.5 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — signing program, ADR first. Read the M2 Notes.
-- **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
+- **Next feature:** F2.7 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — certificate chain and revocation list kept with each signature. F2.5/F2.6 wait for D-8 (ADR-017).
+- **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
 
@@ -151,6 +151,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-8 · Which signing program on the officer's computer — 2026-12-15  ⚠ needs your decision
+- **Question:** how the browser reaches the DSC USB token (ADR-004 left this open).  **Proposed:** our own small Go program `cms-signer` using the token's PKCS#11 driver, with its own window that shows what is signed ([ADR-017](docs/02-architecture/adr/ADR-017-signing-program.md), options compared there). Needs a PKCS#11 binding (new dependency).  **Not built:** F2.5, F2.6 and the sign-in endpoint wait for your answer, because this is hard to undo.  **Undo cost:** high once officers have it installed.
 
 ### [ ] D-7 · Password hash dependency: Argon2id from golang.org/x/crypto — 2026-12-15
 - **Question:** NFR-SEC-01 needs a memory-hard password hash; Go's standard library has none.  **Chosen:** `golang.org/x/crypto/argon2` v0.61.0 (Go project's own library), [ADR-016](docs/02-architecture/adr/ADR-016-password-hash.md), status Proposed. It needs Go 1.26, so the module now says `go 1.26.0`.  **Why:** writing a password hash ourselves is not allowed (CLAUDE.md §5); x/crypto is the standard choice. Newest release taken for its security fixes.  **Undo cost:** low (one file; stored hashes name their algorithm).

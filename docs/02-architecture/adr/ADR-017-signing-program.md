@@ -1,0 +1,23 @@
+# ADR-017: The signing program on the officer's computer
+
+**Status:** Proposed, 2026-12-15. Not built until the project owner approves (`REVIEW.md` → *Decisions to confirm*, D-8). M2 F2.5 and F2.6 wait for it.
+
+## Context
+- ADR-004 left open how the browser reaches the officer's DSC USB token. SDS §3.7 and §11 say what the program must do: show the content it signs, take the PIN once per sitting, lock after 30 minutes idle, pick files itself and fingerprint them, keep a list of what it signed and check the Auditor's receipts, and at step 10 compare the report with the release block fetched from the Auditor.
+- A web page cannot reach a USB token by itself. Some local program is needed.
+- Tokens used in India (CCA chain) come with PKCS#11 drivers for Windows; most officers use Windows PCs.
+
+## Options
+| Option | For | Against |
+|---|---|---|
+| **A. Our own small Go program (`cms-signer`)**, its own window, talking to the token through the vendor's PKCS#11 driver | Shows the content in its own window, not the web page; one code base with the server (canonical JSON, ledger, receipts checks reused); one file to install | Needs a PKCS#11 binding for Go (cgo, e.g. `github.com/miekg/pkcs11`) — a new dependency; a native window toolkit or a local web page served by the program |
+| B. A third-party "DSC signer" utility already used by government portals | Officers may have it already | Signs what the web page sends without showing our content in its own window, so "sign what you see" (FR-SIG-04) cannot be met; closed source; no receipt checks |
+| C. Windows certificate store (CNG) through the token's minidriver | No PKCS#11 binding | Windows only; idle lock and PIN-once rules depend on each driver |
+
+## Recommendation
+Option A. The browser talks to `cms-signer` only on `127.0.0.1`, through a pairing made once per sign-in. The program's own window shows the content and the files it fingerprinted, and has the "Sign" button. The PIN is typed into the program, never into the page.
+
+## Consequences
+- New dependency (PKCS#11 binding), needing its own approval under ADR-015's rule.
+- A second program to install and update on each officer's computer.
+- The sign-in challenge (F2.2 `Attempt.Challenge`) is signed by `cms-signer` with the token, so the sign-in endpoint is built with F2.5.
