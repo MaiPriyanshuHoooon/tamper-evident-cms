@@ -19,5 +19,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [013](ADR-013-second-attack-and-check.md) | Faults found by the second attack and the second check of the PDFs; amends 012 | Accepted 2026-12-12 |
 | [014](ADR-014-verdicts-and-lighter-signing.md) | Verdicts on the review points, three phases, lighter signing, six roles; amends 008, 011, 012, 013 | Accepted 2026-12-12 |
 | [015](ADR-015-build-and-test-dependencies.md) | Build and test dependencies: pgx driver, Vite toolchain, Vitest | Proposed 2026-12-15 |
+| [016](ADR-016-password-hash.md) | Password hash: Argon2id from golang.org/x/crypto | Proposed 2026-12-15 |
 
 Template: copy any ADR and keep the four headings.

@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** F2.1 six roles and users table
-- **Next feature:** F2.2 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — sign-in: password (memory-hard hash), authenticator code, DSC certificate. Needs a new dependency for the password hash (see D-7 when written).
+- **Last feature done:** F2.2 sign-in factor checks
+- **Next feature:** F2.3 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — deny-by-default role check on every endpoint. Read the M2 Notes (what F2.2 left for later).
 - **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · F2.2 — `feat(auth): sign-in factor checks: Argon2id password, TOTP, DSC certificate and challenge`
+- **Built:** `HashPassword`/`CheckPassword` (Argon2id, m=64 MiB, t=3, p=2, PHC text; ADR-016, D-7); `TOTPCode`/`CheckTOTP` (RFC 6238, ±1 step, replay refused); `CheckCertificate` (registered fingerprint, dates, chain to the CA roots) and `VerifySignature` (RSA or ECDSA with SHA-256); `SignIn` runs all of them and gives one error, "sign-in refused", for every failure, with the reason kept for the audit log only. SRS: FR-AUTH-01, NFR-SEC-01.
+- **Read first:** `server/internal/auth/signin.go`, `server/internal/auth/password.go`, `server/internal/auth/totp.go`, `server/internal/auth/dsc.go`
+- **Try it:** `cd server && go test -v ./internal/auth/`
+- **Tests:** `make test` → all ok. RFC 6238 vectors recomputed independently in Python; test CA and officer certificates (RSA and ECDSA) made at test time; every single-factor failure tested; error text checked to hold no password, code or secret.
+- **Check this:** D-7 — new dependency `golang.org/x/crypto` (only `argon2`). Its current release needs **Go 1.26**, so `go.mod` moved from 1.25 to 1.26 (an older x/crypto, v0.55, would keep 1.25). Revocation lists are not yet checked (F2.7).
+- **Not done / uncertain:** storage, endpoint, session, audit event and brute-force limits — listed in the M2 Notes.
 
 ### [ ] M2 · F2.1 — `feat(auth): six roles and the users working-copy table`
 - **Built:** `auth.Role` with exactly six roles (`io`, `lab_manager`, `team_lead`, `analyst`, `auditor`, `super_admin`) and `ParseRole` (exact match only). Migration `0003_users.sql`: working-copy table `users` (SDS §2.3) — one row per user, so one role; CHECK on the six roles, 32-byte certificate fingerprint with `cert_alg` = SHA-256, `last_block` must be a real block, no defaults. `cms_app` may read, insert and update; Auditor and backup read only. SRS: FR-AUTH-02.
@@ -127,6 +135,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-7 · Password hash dependency: Argon2id from golang.org/x/crypto — 2026-12-15
+- **Question:** NFR-SEC-01 needs a memory-hard password hash; Go's standard library has none.  **Chosen:** `golang.org/x/crypto/argon2` v0.61.0 (Go project's own library), [ADR-016](docs/02-architecture/adr/ADR-016-password-hash.md), status Proposed. It needs Go 1.26, so the module now says `go 1.26.0`.  **Why:** writing a password hash ourselves is not allowed (CLAUDE.md §5); x/crypto is the standard choice. Newest release taken for its security fixes.  **Undo cost:** low (one file; stored hashes name their algorithm).
 
 ### [ ] D-6 · `project` and corrections are built with the first actions — 2026-12-15
 - **Question:** M1 lists F1.6 (`project(blocks) → rows`) and F1.7 (corrections), but no action or working-copy table exists yet; they come with M2 (users) and M3 (cases).  **Chosen:** F1.6 is built together with M2 F2.8 (the user blocks) and extended in M3; F1.7 after M3/M4. Marked ⛔ in M1 with the reason; notes added to M2 and M3.  **Why:** building them now would mean designing M2–M4's tables and actions early, inside the ledger module (no speculative code, CLAUDE.md §5).  **Undo cost:** low.
