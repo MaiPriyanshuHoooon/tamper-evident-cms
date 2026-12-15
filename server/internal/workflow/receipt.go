@@ -471,9 +471,14 @@ func writeStep(ctx context.Context, tx *sql.Tx, c content, n int64, after State)
 			return fmt.Errorf("workflow: write item %s/%s: %w", c.Case, mark, err)
 		}
 	}
+	return writeCase(ctx, tx, c.Case, n, after)
+}
+
+// writeCase sets the status and last block of the case to the state Next gave.
+func writeCase(ctx context.Context, tx *sql.Tx, caseRef string, n int64, after State) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = $2, last_block = $3 WHERE case_ref = $1`,
-		c.Case, string(after.Case), n); err != nil {
-		return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
+		caseRef, string(after.Case), n); err != nil {
+		return fmt.Errorf("workflow: write case %s: %w", caseRef, err)
 	}
 	return nil
 }

@@ -16,9 +16,9 @@ var (
 	reasonKeys      = []string{"mark", "reason"}
 )
 
-// checkNotExamined refuses the data of item.not_examined (FR-WF-17) unless it is exactly
-// {"items": marks, "reasons": [{"mark", "reason"}, ...]} with one non-blank reason for each mark.
-func checkNotExamined(data json.RawMessage) (err error) {
+// checkReasons refuses the data of item.not_examined (FR-WF-17), review.returned and final.returned (FR-WF-07)
+// unless it is exactly {"items": marks, "reasons": [{"mark", "reason"}, ...]} with one non-blank reason for each mark.
+func checkReasons(data json.RawMessage) (err error) {
 	defer func() { err = invalid(err) }()
 	if !utf8.Valid(data) {
 		return fmt.Errorf("%w: data is not valid UTF-8", ErrInvalid)

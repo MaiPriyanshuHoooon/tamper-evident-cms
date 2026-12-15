@@ -27,8 +27,10 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 	switch c.Action {
 	case actionAssigned:
 		return writeAssignment(ctx, tx, c, n, after)
-	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport:
+	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport, actionReviewReturned, actionFinalReturned:
 		return writeStep(ctx, tx, c, n, after)
+	case actionReviewApproved:
+		return writeCase(ctx, tx, c.Case, n, after)
 	case "case.rejected":
 		if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = 'rejected', last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
 			return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
@@ -124,7 +126,8 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 // action with a content check is added here, in checkContent and in writeDecision.
 func hasContentCheck(action string) bool {
 	switch action {
-	case "case.accepted", "case.rejected", actionAssigned, actionNotExamined, actionReport:
+	case "case.accepted", "case.rejected", actionAssigned, actionNotExamined, actionReport,
+		actionReviewApproved, actionReviewReturned, actionFinalReturned, actionReleased:
 		return true
 	}
 	return isStep(action)

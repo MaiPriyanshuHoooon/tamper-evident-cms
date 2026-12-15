@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.7 reports
-- **Next feature:** M4 F4.8 technical and final review (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.8 reviews
+- **Next feature:** M4 F4.9 release to the IO (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.8 — `feat(workflow): technical and final review with returns; no one reviews their own work`
+- **Built:** `workflow/review.go`: `ErrSelfReview`, one self-review check keyed by action (reads the case's earlier blocks), `review.approved` (`{}`), returns reuse the reasons parser (`checkReasons`, renamed from the not-examined parser). Rows: approve moves the case to final review; a return sends the named items back to verified and the case to examination. Rebuild repeats every check. MVP step 3 has its own test. SRS: FR-WF-07, FR-WF-11, FR-WF-12.
+- **Read first:** `server/internal/workflow/review.go`, D-23
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-23. Orchestrator correction: one test case expected `ErrInvalid` for a return block with no `items` key, unlike the same case for not-examined and reports (`ErrUnknownItem`, the state machine sees no item first). The executor had added a special rule for the two return actions to satisfy it; I removed that rule and aligned the test entry with the others (the block is still refused, with no block saved).
+- **Not done / uncertain:** `report.released` gets only the self-review check now; its data and rows are F4.9.
 
 ### [ ] M4 · F4.7 — `feat(workflow): signed report per item naming tool and version, with the tool's log`
 - **Built:** `workflow/report.go`: strict parser; only the analyst assigned in the ledger may sign; report and log must be stored files; item becomes reported. Re-checked in Rebuild. SRS: FR-WF-06, FR-LED-04.
@@ -281,6 +288,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-23 · Reviews, returns and self-review — 2026-12-15
+- **Question:** building F4.8, the SRS says no one reviews their own work (FR-WF-11) but roles never overlap, and the review blocks' fields are not given.  **Chosen:**
+  - Self-review can only happen when a person's role changes during a case (two-person role change). It is read from the ledger: anyone who signed a report in the case may not do its technical review; anyone who signed a report or a technical review (approve or return) may not do its final review or release.
+  - Approve holds no data. A return (technical or final) names the items and one reason per item; those items go back to the analyst ("verified") and the technical review is done again.
+  - Final approval is the release (F4.9), which already carries the self-review check.
+  **Undo cost:** low.
 
 ### [ ] D-22 · What a report block holds — 2026-12-15
 - **Question:** building F4.7, SDS 10.3 names "tool and version" but not the block's shape.  **Chosen:** one `report.signed` block may report several items of the signing analyst, one entry per item: the report file and the tool's log file (each `{alg, sha256}` and a stored file), one tool name and one tool version. No findings or summary field (the report file holds them). No `reports` table yet: the report's file is found from its block. **You decide:** whether several tools per item are needed, and whether P1 needs the SDS `reports` table (for the case report, FR-WF-08, and the M5 screens).  **Undo cost:** low before go-live.

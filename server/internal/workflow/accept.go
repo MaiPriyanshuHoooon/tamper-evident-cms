@@ -179,8 +179,18 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 	switch c.Action {
 	case actionReceived, actionImaged, actionMismatch:
 		return checkStep(c, prior)
-	case actionNotExamined:
-		return checkNotExamined(c.Data)
+	case actionNotExamined, actionReviewReturned, actionFinalReturned:
+		if err := checkReasons(c.Data); err != nil {
+			return err
+		}
+		return checkSelfReview(c, prior)
+	case actionReviewApproved:
+		if err := checkApproved(c.Data); err != nil {
+			return err
+		}
+		return checkSelfReview(c, prior)
+	case actionReleased:
+		return checkSelfReview(c, prior)
 	case actionReport:
 		return checkReport(ctx, tx, c, prior)
 	case actionAssigned:
