@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B0 / M0 Foundation — in progress
-- **Last feature done:** F0.2 test database and migrations runner
-- **Next feature:** F0.3 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — `make test` runs Go and web tests
+- **Last feature done:** F0.3 `make test`
+- **Next feature:** F0.4 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — add-only grants on ledger tables, nobody signs in as the table owner
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M0 · F0.3 — `feat(build): make test runs Go and web tests against the test database`
+- **Built:** root `Makefile`: `make test` = `go vet` + `go test ./...` against the test database, then `vitest run`. `make build`, `make test-db-stop`. One web smoke test renders `<App/>` with `react-dom/server` (no DOM library needed) and checks it never says "tamper-proof".
+- **Read first:** `Makefile`, `web/src/App.test.tsx`
+- **Try it:** `make test`
+- **Tests:** `make test` → Go ok (7 tests), web 1 passed; exit 0. Broke the web test on purpose → exit 2; broke the database start (bad `PG_BIN`) → exit 2.
+- **Check this:** the database URL is taken with `url=$(…) &&` in the recipe, so a failed database start stops the run (an `export X=$(…)` would hide it).
+- **Not done / uncertain:** —
 
 ### [ ] M0 · F0.2 — `feat(db): test PostgreSQL script, migrations runner, ledger tables`
 - **Built:** `tools/test-db.sh start|stop` starts a throwaway PostgreSQL 16 (Docker if a daemon answers, else a local `initdb` cluster on a Unix socket, no TCP port) and prints its URL. `db.Migrate` applies `NNNN_name.sql` files in order, one transaction each, records each file's SHA-256 in `schema_migrations`, and refuses to run if an applied file was changed or removed. First migration: `ledger_blocks`, `receipts`, `revocation_lists` (SDS §2.2). `dbtest.New` gives each test its own empty database and fails (never skips) when `CMS_TEST_DB_URL` is unset.

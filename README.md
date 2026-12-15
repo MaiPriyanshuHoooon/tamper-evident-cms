@@ -35,6 +35,14 @@ docs/
   08-reviews/            one review and audit record per module
   reference/             approved PDFs: pipeline architecture, hardware requirement
 learn/                   one concept per file
-tools/                   documentation build scripts
+server/                  Go module: cmd/cms-server, cmd/cms-auditor, internal/ packages
+web/                     React + TypeScript app (Vite)
+tools/                   documentation checks, test database script
+Makefile                 make test, make build
 ```
-Code folders (`server/`, `web/`, `verifier/`) are created in phase B0, not before.
+
+## Build and test
+Needs Go 1.25 or later, Node 22 and PostgreSQL 16 (or Docker).
+- `make test` starts a throwaway test database (`tools/test-db.sh`) and runs every Go and web test. It exits non-zero if any test fails.
+- `make build` builds the Go programs and the web app.
+- `make test-db-stop` stops the test database.
