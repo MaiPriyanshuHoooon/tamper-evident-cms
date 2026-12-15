@@ -1,5 +1,7 @@
 # Workflow: who does what, and the gates
 
+> **Autonomous mode (CLAUDE.md §3) is in force.** The two STOP boxes below are replaced by an entry in `REVIEW.md`; work continues without waiting. The user reviews later.
+
 ```mermaid
 flowchart TD
   P[Phase go-ahead from user] --> G[Orchestrator, Opus:<br/>grill-me, to-spec, to-tickets]

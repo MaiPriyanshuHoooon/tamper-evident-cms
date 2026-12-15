@@ -1,9 +1,9 @@
 # Build phases
 
 Each phase is one or more **modules**, and each module is a list of **features** (tickets).
-- **After every feature:** tests green, then stop for the user's review ([../06-process/workflow.md](../06-process/workflow.md)).
-- **After every module:** code review, security audit, then the user's module review.
-- **Before every phase:** the user gives the go-ahead.
+- **After every feature:** tests green, entry in `REVIEW.md`, commit and push (autonomous mode, CLAUDE.md §3; see [../06-process/workflow.md](../06-process/workflow.md)).
+- **After every module:** code review, security audit, findings fixed and recorded in `REVIEW.md`. The user reviews later from `REVIEW.md`.
+- **Before every phase:** the user gave a standing go-ahead for all phases on 2026-12-15 (autonomous mode).
 
 Requirement phases (P) are set in [../01-requirements/SRS.md](../01-requirements/SRS.md). Build phases (B) are the order of work.
 
@@ -34,5 +34,5 @@ Each requirement ID is listed in one row only. Its phase here is its phase in th
 ## Order inside a module
 1. `grill-me`: settle open questions with the user.
 2. `to-spec` → `to-tickets`: one ticket per feature, each with SRS IDs.
-3. For each ticket: test-writer → executor → **stop for user review** → commit.
-4. code-reviewer → security-auditor → record in `../08-reviews/` → **stop for the user's module review**.
+3. For each ticket: test-writer → executor → tests run once at the end → `REVIEW.md` entry → commit and push.
+4. code-reviewer → security-auditor → record in `../08-reviews/` and `REVIEW.md` → next module.

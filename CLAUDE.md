@@ -20,12 +20,15 @@ Rules for Claude Code and every agent working in this repository. `AGENTS.md` po
 
 Agent definitions are in `.claude/agents/`. The full workflow is in `docs/06-process/workflow.md`.
 
-## 3. The user is the reviewer: stop after every feature
-1. Build **one feature** (one ticket) at a time: tests first, then code.
-2. When its tests pass, **stop**. Report what was built, the test output, how to try it and what is not done. **Ask the user to review.**
-3. Do not start the next feature until the user approves. Changes the user asks for are made before moving on.
-4. At the end of each **module** (a group of features, see `docs/05-delivery/build-phases.md`): code-reviewer, then security-auditor, then **stop for the user's module review**. Record the result in `docs/08-reviews/`.
-5. Never mark anything done that was not run and seen to pass.
+## 3. Autonomous mode: the user reviews later, through `REVIEW.md`
+The user is away and reviews later. **Do not stop and wait for approval.** Keep building, and leave a clear trail in [`REVIEW.md`](REVIEW.md).
+1. Build **one feature** (one ticket) at a time, in the order of `docs/05-delivery/build-phases.md`. Start at the first module not marked done in `REVIEW.md` → *Where we are*.
+2. **Test and verify once, when the feature is complete**, not after every step. Run the full suite (`make test`) and the feature's exit check, and see it pass. Never mark anything done that was not run and seen to pass.
+3. When the feature passes: add its entry to `REVIEW.md` → *Review queue*, update *Where we are*, then **commit and push** (§8).
+4. **Code review and security audit are per module, not per feature.** At the end of each module: code-reviewer, then security-auditor. Fix every blocking finding (each fix its own commit), record the result in `docs/08-reviews/` and in `REVIEW.md` → *Module reviews*, then go on to the next module.
+5. **A decision only the user can make** (spec unclear, spec and test disagree, a new dependency): choose the safest option that fits the docs, record it in `REVIEW.md` → *Decisions to confirm*, and continue. If the choice would be hard to undo, build the parts that do not depend on it first.
+6. **Context:** `REVIEW.md` → *Where we are* is the resume point. Keep it current before every commit, so a compacted or new session can continue from it alone. When the context grows long, let it compact (or run `/compact`); nothing important may live only in the conversation.
+7. **Blocked** (a tool will not install, tests fail and the cause is unclear): record it in `REVIEW.md` → *Debug notes* with what failed, what was tried and the likely cause, then work on the next item that is not blocked.
 
 ## 4. Rules against workarounds (non-negotiable)
 - **Never make a test pass by cheating:** no special-casing test inputs, no hard-coded expected outputs, no reading test fixtures from production code, no `if testing` branches.
@@ -63,16 +66,16 @@ The same change that adds a feature also updates:
 - An ADR in `docs/02-architecture/adr/` for any design decision
 
 ## 8. Git
-- One commit per feature or fix, in Conventional Commits format (`feat(ledger): …`, `fix(intake): …`, `test(…)`, `docs(…)`).
+- One commit per feature or fix. The message is **one line** in Conventional Commits format (`feat(ledger): …`, `fix(intake): …`, `test(…)`, `docs(…)`). No body.
 - Author: Priyanshu Malik only. **Never add Claude, Co-Authored-By or any AI attribution.**
-- Local repository only. Never push unless the user asks.
+- **Push to `origin main` after every commit.** Remote: https://github.com/MaiPriyanshuHoooon/tamper-evident-cms (public, so never commit secrets, keys, real case data or `.env` files).
 
 ## 9. Skills to use
 | When | Skill |
 |---|---|
 | Before planning a phase: get every decision out of the user | `grill-me` / `grill-with-docs` |
 | Phase plan → spec → small tickets | `to-spec`, `to-tickets` |
-| Building each ticket | `tdd` (red → green → refactor, one vertical slice) |
+| Building each ticket | `tdd` (one vertical slice; run tests once the feature is complete, §3) |
 | Hard bug | `diagnosing-bugs` (ends in a regression test) |
 | Module review | `code-review`, `ponytail-review`, `security-review` |
 

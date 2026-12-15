@@ -5,7 +5,7 @@ Every feature is built **red → green → refactor**, one vertical slice at a t
 1. **Red:** the test-writer writes tests from the SRS IDs and runs them. They must fail because the behaviour is missing.
 2. **Green:** the executor writes the smallest code that passes. Test files are not touched.
 3. **Refactor:** tidy the code with the tests staying green.
-4. **Stop:** the user reviews.
+4. **Record:** add the feature to `REVIEW.md` for the user to review later (CLAUDE.md §3).
 
 ## What to test
 | Layer | How |
