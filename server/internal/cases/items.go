@@ -329,10 +329,28 @@ func battery(raw json.RawMessage) (*int, error) {
 	return &n, nil
 }
 
-// photographs reads a list of one or more different fingerprints.
+// photograph reads one photograph object {"alg":"SHA-256","sha256":"<hex>"}, like a document's hash.
+func photograph(raw json.RawMessage) ([32]byte, error) {
+	var h [32]byte
+	m, err := readObject(raw, "photographs", []string{"alg", "sha256"}, nil)
+	if err != nil {
+		return h, err
+	}
+	alg, err := jsonString(m["alg"], "alg")
+	if err != nil {
+		return h, err
+	}
+	if alg != "SHA-256" {
+		return h, invalid("alg", "must be SHA-256")
+	}
+	err = fingerprint(m["sha256"], "sha256", &h)
+	return h, err
+}
+
+// photographs reads a list of one or more different photograph objects.
 func photographs(raw json.RawMessage) ([][32]byte, error) {
 	if len(raw) == 0 || raw[0] != '[' {
-		return nil, invalid("photographs", "must be a list of fingerprints")
+		return nil, invalid("photographs", "must be a list of photograph objects")
 	}
 	elems, err := readList(raw, "photographs")
 	if err != nil {
@@ -344,9 +362,9 @@ func photographs(raw json.RawMessage) ([][32]byte, error) {
 	out := make([][32]byte, 0, len(elems))
 	seen := map[[32]byte]bool{}
 	for _, el := range elems {
-		var h [32]byte
-		if err := fingerprint(el, "photographs", &h); err != nil {
-			return nil, err
+		h, err := photograph(el)
+		if err != nil {
+			return nil, wrapKey(err, "photographs")
 		}
 		if seen[h] {
 			return nil, invalid("photographs", "a fingerprint appears twice")

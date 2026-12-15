@@ -413,19 +413,23 @@ func nullText(s string) any {
 	return s
 }
 
-// conditionJSON is the stored form of a condition: fixed field names, photographs as hex.
+// conditionJSON is the stored form of a condition: fixed field names, photographs as {alg, sha256} objects.
 func conditionJSON(c Condition) any {
-	photos := make([]string, len(c.Photographs))
+	type photo struct {
+		Alg    string `json:"alg"`
+		SHA256 string `json:"sha256"`
+	}
+	photos := make([]photo, len(c.Photographs))
 	for i, p := range c.Photographs {
-		photos[i] = hex.EncodeToString(p[:])
+		photos[i] = photo{"SHA-256", hex.EncodeToString(p[:])}
 	}
 	return struct {
-		Power       string   `json:"power"`
-		Isolation   string   `json:"isolation"`
-		Battery     *int     `json:"battery,omitempty"`
-		Damage      string   `json:"damage,omitempty"`
-		SIMPresent  *bool    `json:"sim_present,omitempty"`
-		CardPresent *bool    `json:"card_present,omitempty"`
-		Photographs []string `json:"photographs"`
+		Power       string  `json:"power"`
+		Isolation   string  `json:"isolation"`
+		Battery     *int    `json:"battery,omitempty"`
+		Damage      string  `json:"damage,omitempty"`
+		SIMPresent  *bool   `json:"sim_present,omitempty"`
+		CardPresent *bool   `json:"card_present,omitempty"`
+		Photographs []photo `json:"photographs"`
 	}{c.Power, c.Isolation, c.Battery, c.Damage, c.SIMPresent, c.CardPresent, photos}
 }

@@ -22,7 +22,7 @@ const (
 
 func cond() obj {
 	return obj{"power": "off", "isolation": "shielded_bag", "battery": 40,
-		"sim_present": true, "card_present": false, "photographs": []any{abcHex}}
+		"sim_present": true, "card_present": false, "photographs": []any{ph(abcHex)}}
 }
 
 func itemObj(mark, typ string) obj {
@@ -403,7 +403,7 @@ func TestParseCondition_BatteryIntegerZeroToHundred_FR_ITEM_06(t *testing.T) {
 		c["battery"] = v
 		refusesCond(t, c, "battery")
 	}
-	_, err := cases.ParseCondition(json.RawMessage(`{"power":"on","isolation":"none","battery":50.5,"photographs":["` + abcHex + `"]}`))
+	_, err := cases.ParseCondition(json.RawMessage(`{"power":"on","isolation":"none","battery":50.5,"photographs":[{"alg":"SHA-256","sha256":"` + abcHex + `"}]}`))
 	if err == nil {
 		t.Error("50.5 accepted")
 	}
@@ -433,16 +433,16 @@ func TestParseCondition_PhotographsRequired_FR_ITEM_06(t *testing.T) {
 		c["photographs"] = v
 		refusesCond(t, c, "photographs")
 	}
-	bad := []any{"", strings.Repeat("a", 63), strings.Repeat("a", 65), strings.Repeat("g", 64), strings.ToUpper(abcHex), 5, nil}
+	bad := []any{ph(""), ph(strings.Repeat("a", 63)), ph(strings.Repeat("a", 65)), ph(strings.Repeat("g", 64)), ph(strings.ToUpper(abcHex)), 5, nil}
 	for _, h := range bad {
 		c := cond()
 		c["photographs"] = []any{h}
 		refusesCond(t, c, "photographs")
 	}
 	c := cond()
-	c["photographs"] = []any{abcHex, abcHex}
+	c["photographs"] = []any{ph(abcHex), ph(abcHex)}
 	refusesCond(t, c, "photographs")
-	c["photographs"] = []any{abcHex, abcdbcHex}
+	c["photographs"] = []any{ph(abcHex), ph(abcdbcHex)}
 	got, err := cases.ParseCondition(rawJSON(t, c))
 	if err != nil || len(got.Photographs) != 2 || hex.EncodeToString(got.Photographs[1][:]) != abcdbcHex {
 		t.Errorf("two photographs: %v, %v", got.Photographs, err)

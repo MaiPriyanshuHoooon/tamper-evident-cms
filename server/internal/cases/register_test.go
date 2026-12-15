@@ -258,7 +258,7 @@ func (e env) storeFiles() {
 
 func regCond(photo string) obj {
 	return obj{"power": "off", "isolation": "shielded_bag", "battery": int64(40),
-		"sim_present": true, "card_present": false, "photographs": []any{photo}}
+		"sim_present": true, "card_present": false, "photographs": []any{ph(photo)}}
 }
 
 func regItem(mark, typ, photo string) obj {
