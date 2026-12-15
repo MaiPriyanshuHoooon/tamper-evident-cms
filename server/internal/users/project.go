@@ -104,16 +104,27 @@ func (h History) At(n int64, actor string) (User, bool) {
 // VerifiedHistory applies the Project rules to the blocks and checks the
 // signature of every user block with auth.CheckSignature, at its saved_at,
 // against the certificate registered for its actor (S2). Blocks of other
-// actions are ignored. A refusal wraps ErrRefused. It does not read the
+// actions are ignored. blocks must be ALL ledger blocks: ledger.CheckChain runs first. A refusal wraps ErrRefused. It does not read the
 // database.
 func VerifiedHistory(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (History, error) {
 	p, err := verified(ctx, blocks, roots, lists)
 	return History{records: p.history}, err
 }
 
+// checkChain runs ledger.CheckChain over all blocks. A refusal wraps ErrRefused.
+func checkChain(blocks []ledger.Block) error {
+	if err := ledger.CheckChain(blocks); err != nil {
+		return fmt.Errorf("%w: %w", ErrRefused, err)
+	}
+	return nil
+}
+
 // verified is project plus the signature check of every user block. Rebuild
 // and VerifiedHistory both use it.
 func verified(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (projection, error) {
+	if err := checkChain(blocks); err != nil {
+		return projection{}, err
+	}
 	p, err := project(blocks)
 	if err != nil {
 		return projection{}, err

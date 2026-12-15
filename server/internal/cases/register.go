@@ -259,8 +259,8 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	if err != nil {
 		return err
 	}
-	if err := checkColumns(blocks); err != nil {
-		return err
+	if err := ledger.CheckChain(blocks); err != nil {
+		return fmt.Errorf("%w: %w", ErrRefused, err)
 	}
 	t, regs, err := project(blocks)
 	if err != nil {
@@ -274,27 +274,6 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("cases: rebuild: commit: %w", err)
-	}
-	return nil
-}
-
-// checkColumns refuses a block whose case_ref or case_seq column differs from its envelope. The
-// envelope is what the hash covers, so every later step classifies blocks by it, not by the columns.
-func checkColumns(blocks []ledger.Block) error {
-	for _, b := range blocks {
-		e, err := ledger.ParseEnvelope(b.Envelope)
-		if err != nil {
-			return refuse(b.N, "%v", err)
-		}
-		var c struct {
-			Case string `json:"case"`
-		}
-		if err := json.Unmarshal(e.Content, &c); err != nil {
-			return refuse(b.N, "content: %v", err)
-		}
-		if b.CaseRef != c.Case || b.CaseSeq != e.CaseSeq {
-			return refuse(b.N, "case_ref and case_seq columns differ from the envelope")
-		}
 	}
 	return nil
 }

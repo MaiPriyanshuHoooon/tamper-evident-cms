@@ -29,7 +29,7 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 	}
 	return ledger.AppendChecked(ctx, conn, s, savedAt,
 		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
-			// limit: every user block (case_ref NULL) is read and projected on each Save, so the cost
+			// limit: every block is read (the chain check needs all) and projected on each Save, so the cost
 			// grows with the ledger. Fine for about 50 users and a few hundred
 			// user blocks. Upgrade path: project from the users table plus the
 			// open proposals.
@@ -37,7 +37,11 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 			if err != nil {
 				return err
 			}
-			p, err := project(append(blocks, next))
+			blocks = append(blocks, next)
+			if err := checkChain(blocks); err != nil {
+				return err
+			}
+			p, err := project(blocks)
 			if err != nil {
 				return err
 			}
@@ -96,7 +100,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 }
 
 func readBlocks(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT n, action_id, alg, code, envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n`)
+	rows, err := tx.QueryContext(ctx, `SELECT n, action_id, alg, code, envelope, case_ref, case_seq FROM ledger_blocks ORDER BY n`)
 	if err != nil {
 		return nil, fmt.Errorf("users: read blocks: %w", err)
 	}
@@ -105,10 +109,13 @@ func readBlocks(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
 	for rows.Next() {
 		var b ledger.Block
 		var code []byte
-		if err := rows.Scan(&b.N, &b.ActionID, &b.Alg, &code, &b.Envelope); err != nil {
+		var caseRef sql.NullString
+		var caseSeq sql.NullInt64
+		if err := rows.Scan(&b.N, &b.ActionID, &b.Alg, &code, &b.Envelope, &caseRef, &caseSeq); err != nil {
 			return nil, fmt.Errorf("users: read blocks: %w", err)
 		}
 		copy(b.Code[:], code)
+		b.CaseRef, b.CaseSeq = caseRef.String, caseSeq.Int64
 		blocks = append(blocks, b)
 	}
 	if err := rows.Err(); err != nil {
