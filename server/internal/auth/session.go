@@ -40,9 +40,20 @@ func tokenHash(token string) []byte {
 	return h[:]
 }
 
+// rowQuerier is satisfied by *sql.DB and *sql.Tx.
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 // Create starts a session for an active user and returns the secret token,
 // which the caller sets in the cookie. It is never stored or logged.
 func (s Sessions) Create(ctx context.Context, userID, ip string, now time.Time) (string, Session, error) {
+	return createSession(ctx, s.DB, userID, ip, now)
+}
+
+// createSession is the one session insert; Create and Authenticate (in a
+// transaction) both use it.
+func createSession(ctx context.Context, q rowQuerier, userID, ip string, now time.Time) (string, Session, error) {
 	token, err := random32()
 	if err != nil {
 		return "", Session{}, err
@@ -52,7 +63,7 @@ func (s Sessions) Create(ctx context.Context, userID, ip string, now time.Time) 
 		return "", Session{}, err
 	}
 	var role string
-	err = s.DB.QueryRowContext(ctx, `
+	err = q.QueryRowContext(ctx, `
 		INSERT INTO sessions (id_hash, user_id, created, last_seen, ip, csrf)
 		SELECT $1, user_id, $2, $2, $3, $4 FROM users WHERE user_id = $5 AND active
 		RETURNING (SELECT role FROM users WHERE user_id = $5)`,

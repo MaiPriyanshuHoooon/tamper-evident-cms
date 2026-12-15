@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** F2.3 deny-by-default routes and sessions
-- **Next feature:** F2.4 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — every sign-in, failures too, in the audit log. Read the M2 Notes.
+- **Last feature done:** F2.4 sign-ins recorded in the audit queue
+- **Next feature:** F2.5 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — signing program, ADR first. Read the M2 Notes.
 - **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · F2.4 — `feat(auth): record every sign-in in the audit queue; encrypted TOTP secrets`
+- **Built:** `auditlog.Queue` writes an event (time UTC, user, role, IP, action, target, result) as canonical JSON to `audit_queue`, waiting for the Auditor (FR-LOG-01). `auth.Secrets.SetCredentials` stores the Argon2id hash and the TOTP secret encrypted with AES-256-GCM (user ID bound in as extra data) in `user_secrets`. `Authenticate` runs the sign-in and, in one transaction, stores the TOTP step, opens the session and queues `signin ok`; a refusal queues `signin refused:<reason>` and opens nothing. Migration `0005`. SRS: FR-AUTH-04, NFR-SEC-01.
+- **Read first:** `server/internal/auth/secrets.go`, `server/internal/auditlog/auditlog.go`, `server/internal/db/migrations/0005_user_secrets_audit_queue.sql`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. Every refusal reason gives exactly one queued event and no session; events and stored rows are checked to hold no password, code or TOTP secret; a code race gives one session only.
+- **Check this:** the timing difference between an unknown user and a wrong password (M2 Notes); the encryption key is a parameter for now (`limit:` — load from a 0600 file at start).
+- **Not done / uncertain:** sign-in HTTP endpoint and cookie (with F2.5, which fixes how the challenge is signed); brute-force limits.
 
 ### [ ] M2 · F2.3 — `feat(api): deny-by-default routes with role lists, database sessions and CSRF check`
 - **Built:** `api.New` builds the web API from a route list; each route must name its roles (or be marked public), else it is refused at start. Unknown → 404, no session → 401, role not listed → 403, a write without the right `X-CSRF-Token` → 403. `auth.Sessions` keeps sessions in the database (migration `0004_sessions.sql`), storing only the SHA-256 of the token; the role is read from `users` at every request. First route: `GET /api/me`. SRS: FR-AUTH-03.
