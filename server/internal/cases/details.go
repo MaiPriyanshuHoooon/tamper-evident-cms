@@ -90,10 +90,9 @@ func ParseDetails(raw json.RawMessage, now time.Time) (Details, error) {
 	if d.Sections, err = sections(m["sections"]); err != nil {
 		return d, err
 	}
-	if string(m["pending_before_2024_07_01"]) != "true" && string(m["pending_before_2024_07_01"]) != "false" {
-		return d, invalid("pending_before_2024_07_01", "must be true or false")
+	if d.PendingBefore20240701, err = boolean(m["pending_before_2024_07_01"], "pending_before_2024_07_01"); err != nil {
+		return d, err
 	}
-	d.PendingBefore20240701 = string(m["pending_before_2024_07_01"]) == "true"
 
 	dueDateNull, dueReasonNull := isNull(m["due_date"]), isNull(m["due_reason"])
 	switch {
@@ -220,6 +219,17 @@ func noRepeats(v json.RawMessage, name string) error {
 }
 
 func isNull(raw json.RawMessage) bool { return string(raw) == "null" }
+
+// boolean reads a JSON true or false.
+func boolean(raw json.RawMessage, key string) (bool, error) {
+	switch string(raw) {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	}
+	return false, invalid(key, "must be true or false")
+}
 
 // jsonString reads a JSON string value.
 func jsonString(raw json.RawMessage, key string) (string, error) {

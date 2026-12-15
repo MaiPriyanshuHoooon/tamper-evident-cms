@@ -28,23 +28,9 @@ func ParseDocuments(raw json.RawMessage) ([]Document, error) {
 	if !utf8.Valid(raw) {
 		return nil, invalid("documents", "not valid UTF-8")
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('[') {
-		return nil, invalid("documents", "must be a JSON list")
-	}
-	var elems []json.RawMessage
-	for dec.More() {
-		var v json.RawMessage
-		if err := dec.Decode(&v); err != nil {
-			return nil, invalid("documents", "%v", err)
-		}
-		elems = append(elems, v)
-	}
-	if _, err := dec.Token(); err != nil {
-		return nil, invalid("documents", "%v", err)
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return nil, invalid("documents", "data after the list")
+	elems, err := readList(raw, "documents")
+	if err != nil {
+		return nil, err
 	}
 
 	docs := make([]Document, 0, len(elems))
@@ -64,6 +50,30 @@ func ParseDocuments(raw json.RawMessage) ([]Document, error) {
 	return docs, nil
 }
 
+// readList reads one JSON list into its elements. It refuses anything that is
+// not a list and data after the list.
+func readList(raw []byte, name string) ([]json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('[') {
+		return nil, invalid(name, "must be a JSON list")
+	}
+	var elems []json.RawMessage
+	for dec.More() {
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return nil, invalid(name, "%v", err)
+		}
+		elems = append(elems, v)
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, invalid(name, "%v", err)
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, invalid(name, "data after the list")
+	}
+	return elems, nil
+}
+
 func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	var d Document
 	m, err := readObject(raw, name, documentKeys)
@@ -81,7 +91,7 @@ func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	if d.Name, err = text(m["name"], "name"); err != nil {
 		return d, err
 	}
-	if err = fingerprint(m["sha256"], &d.SHA256); err != nil {
+	if err = fingerprint(m["sha256"], "sha256", &d.SHA256); err != nil {
 		return d, err
 	}
 	if d.Alg, err = jsonString(m["alg"], "alg"); err != nil {
@@ -106,14 +116,14 @@ func parseDocument(raw json.RawMessage, name string) (Document, error) {
 }
 
 // fingerprint reads 64 lower-case hexadecimal characters into dst.
-func fingerprint(raw json.RawMessage, dst *[32]byte) error {
-	s, err := jsonString(raw, "sha256")
+func fingerprint(raw json.RawMessage, key string, dst *[32]byte) error {
+	s, err := jsonString(raw, key)
 	if err != nil {
 		return err
 	}
 	b, err := hex.DecodeString(s)
 	if err != nil || len(b) != len(dst) || hex.EncodeToString(b) != s {
-		return invalid("sha256", "must be 64 lower-case hexadecimal characters")
+		return invalid(key, "must be 64 lower-case hexadecimal characters")
 	}
 	copy(dst[:], b)
 	return nil

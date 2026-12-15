@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M3 F3.4 case documents with fingerprints
-- **Next feature:** M3 F3.6 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — evidence items of the 8 types (F3.5 Part A follows it, since it needs items). M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** M3 F3.6–F3.8 evidence items, device details, condition at seizure
+- **Next feature:** M3 F3.5 (Part A flag at acceptance), then F3.9 (lock PIN) in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md). M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M3 · F3.6 + F3.7 + F3.8 — `feat(cases): evidence items of 8 types with device details and condition at seizure; items table`
+- **Built:** `cases.ParseItems` reads the case's evidence items: one of the 8 types, mark (unique in the case, even ignoring capitals), seal number, seizure time (with time zone, kept in UTC), place and officer, device details for the s.63 Schedule (make, model, colour, serial, IMEI with check digit, UIN, UID, MAC, Cloud ID), per-type fields, condition at seizure (power, network isolation, battery, damage, SIM and card present, at least one photograph) and "lock held: yes/no". Any field named like a PIN, password or pattern is refused, so the code itself can never reach a block. `ParseCondition` is reused for the condition on arrival. Migration 0010 `items` per SDS §2.3. SRS: FR-ITEM-01, FR-ITEM-02, FR-ITEM-04, FR-ITEM-06 (seizure half).
+- **Read first:** `server/internal/cases/items.go`, `server/internal/db/migrations/0010_items.sql`, D-12
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok. All 8 types; IMEI check digit; MAC form; mark rules; PIN-like keys refused; condition rules; table checks and rights.
+- **Check this:** D-12 choices (type codes, mark format, required device fields). I (orchestrator) fixed one test line: a duplicate-key case in `type_fields` passed a bare item object where a list is required, so it was refused for the wrong reason; it is now wrapped in `[ ]` and still asserts the refusal names the repeated key.
+- **Not done / uncertain:** photographs are not yet checked against the file store (F3.10 does that with `CheckStored`); condition on arrival is recorded at acceptance (M4).
 
 ### [ ] M3 · F3.4 — `feat(cases): case documents with fingerprint and algorithm; case_files table`
 - **Built:** `cases.ParseDocuments` reads the case's document list (request letter, seizure list, seal impression, source's Part A, other): each with its SHA-256 (lowercase hex) and the algorithm name `SHA-256`, exact keys, no repeated file; a Part A must name the item it belongs to. `cases.CheckStored` checks in one query that every document is in the write-once store. Migration 0009 `case_files` (foreign keys to `cases` and `files`, add-only for the app and by trigger). SRS: FR-CASE-02.
