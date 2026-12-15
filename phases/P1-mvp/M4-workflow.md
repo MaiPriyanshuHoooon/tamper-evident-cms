@@ -22,7 +22,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | FR-WF-04 | Items of one case go to different analysts | `feat(workflow): assign an analyst to each item; one click covers several cases, one block per case, all or nothing` |
 | ✅ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | FR-WF-05 | Mismatch is refused and flagged | `feat(workflow): receipt with seal and fingerprint check, imaging fingerprints, signed mismatch record` |
 | ✅ | F4.6 | Lab Manager signs an item “Not examined” after a fingerprint mismatch | FR-WF-17 | Counts as finished for the technical review | `feat(workflow): Lab Manager signs items "Not examined" after a mismatch, with a reason each` |
-| ⬜ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | FR-WF-06 | Report without tool/version is refused | — |
+| ✅ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | FR-WF-06 | Report without tool/version is refused | `feat(workflow): signed report per item naming tool and version, with the tool's log` |
 | ⬜ | F4.8 | Technical review only when every item is reported; no self-review; technical and final review with returns | FR-WF-07, FR-WF-11, FR-WF-12 | MVP scenario step 3 passes | — |
 | ⬜ | F4.9 | Release of all item reports to the IO as one case report | FR-WF-08 | One release block | — |
 | ⬜ | F4.10 | A case on hold refuses every workflow action | FR-WF-10 | Every action on a held case is refused | — |
@@ -41,3 +41,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F4.4: block shape and the all-or-nothing click are D-19.
 - F4.5: block fields and the "refused and flagged" reading are D-20.
 - F4.6: D-21.
+- F4.7: D-22.

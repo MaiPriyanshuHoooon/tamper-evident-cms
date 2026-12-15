@@ -181,6 +181,8 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 		return checkStep(c, prior)
 	case actionNotExamined:
 		return checkNotExamined(c.Data)
+	case actionReport:
+		return checkReport(ctx, tx, c, prior)
 	case actionAssigned:
 		return checkAssignment(ctx, c.Data, who)
 	case "case.rejected":

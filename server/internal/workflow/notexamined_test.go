@@ -46,11 +46,11 @@ import (
 // workflow.Rebuild writes the same rows from the stored blocks and, for this action too, repeats what Apply checked: a DSC
 // block, signed by a Lab Manager active at that block, valid data, a valid signature. Nothing is written if one check fails.
 //
-// report.signed (F4.7) is not built: these tests send it with the data the current rules accept (itemsData), as
-// TestApply_DSCActionAfterFullPathBuildsTheStateFromTheLedger_FR_LED_04 does. It writes no working row yet, so only the
-// state (StateOf) is asserted for a reported item.
+// report.signed (F4.7) is built: these tests send it with valid report data (goodReport, report_test.go) and the files it
+// names stored (storeReportFiles).
 //
-// EXISTING TESTS CHANGED: none.
+// EXISTING TESTS CHANGED (F4.7, setup only): m1Reported and TestApply_NotExaminedIsOutOfOrderForAnItemThatIsNotInMismatch_FR_WF_17
+// send goodReport("M-1") instead of itemsData("M-1") and store the report files first.
 
 const (
 	neWhy  = "Fingerprint of the file differs from the registered one; the file cannot be relied on."
@@ -88,12 +88,13 @@ func (e env) bothMismatched(ref string) (b1, b2 ledger.Block) {
 	return b1, b2
 }
 
-// m1Reported takes M-1 through receipt, imaging and the report, so that only M-2 is unfinished (report.signed is F4.7).
+// m1Reported takes M-1 through receipt, imaging and the report, so that only M-2 is unfinished.
 func (e env) m1Reported(ref string) {
 	e.t.Helper()
+	e.storeReportFiles()
 	e.mustApply(dsc(e.t, an, ref, "items.received", recvData(false, devEntry("M-1"))))
 	e.mustApply(dsc(e.t, an, ref, "item.imaged", imagedData("M-1", photoABC, photoABC)))
-	e.mustApply(dsc(e.t, an, ref, "report.signed", itemsData("M-1")))
+	e.mustApply(dsc(e.t, an, ref, "report.signed", goodReport("M-1")))
 }
 
 // ---------- the happy path ----------
@@ -226,7 +227,8 @@ func TestApply_NotExaminedIsOutOfOrderForAnItemThatIsNotInMismatch_FR_WF_17(t *t
 	run("received", dsc(t, lm, recvA, "item.not_examined", notM1), workflow.ErrOutOfOrder)
 	e.mustApply(dsc(t, an, recvA, "item.imaged", imagedData("M-1", photoABC, photoABC)))
 	run("verified", dsc(t, lm, recvA, "item.not_examined", notM1), workflow.ErrOutOfOrder)
-	e.mustApply(dsc(t, an, recvA, "report.signed", itemsData("M-1")))
+	e.storeReportFiles()
+	e.mustApply(dsc(t, an, recvA, "report.signed", goodReport("M-1")))
 	run("reported", dsc(t, lm, recvA, "item.not_examined", notM1), workflow.ErrOutOfOrder)
 
 	e.mustApply(dsc(t, lm, recvA, "item.not_examined", notM2))

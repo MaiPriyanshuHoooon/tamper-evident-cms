@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.6 "Not examined"
-- **Next feature:** M4 F4.7 report per item with tool, version and log (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.7 reports
+- **Next feature:** M4 F4.8 technical and final review (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.7 — `feat(workflow): signed report per item naming tool and version, with the tool's log`
+- **Built:** `workflow/report.go`: strict parser; only the analyst assigned in the ledger may sign; report and log must be stored files; item becomes reported. Re-checked in Rebuild. SRS: FR-WF-06, FR-LED-04.
+- **Read first:** `server/internal/workflow/report.go`, D-22
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-22 (one tool per item; no reports table).
+- **Not done / uncertain:** nothing checks that the report and the log are different files or their media type.
 
 ### [ ] M4 · F4.6 — `feat(workflow): Lab Manager signs items "Not examined" after a mismatch, with a reason each`
 - **Built:** `workflow/notexamined.go` (strict parser); wired into the one content check, write hook and Rebuild (`hasContentCheck` now lists every action with a content check in one place). SRS: FR-WF-17, FR-WF-12, FR-LED-04.
@@ -274,6 +281,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-22 · What a report block holds — 2026-12-15
+- **Question:** building F4.7, SDS 10.3 names "tool and version" but not the block's shape.  **Chosen:** one `report.signed` block may report several items of the signing analyst, one entry per item: the report file and the tool's log file (each `{alg, sha256}` and a stored file), one tool name and one tool version. No findings or summary field (the report file holds them). No `reports` table yet: the report's file is found from its block. **You decide:** whether several tools per item are needed, and whether P1 needs the SDS `reports` table (for the case report, FR-WF-08, and the M5 screens).  **Undo cost:** low before go-live.
 
 ### [ ] D-21 · "Not examined" block — 2026-12-15
 - **Question:** building F4.6, the SRS/SDS say only that the Lab Manager signs "Not examined" with "the reason".  **Chosen:** one block may cover several items in mismatch, with one reason per item (`reasons: [{mark, reason}]`); it does not point back to the mismatch block (the state machine already requires the item to be in "mismatch"). Only the Lab Manager signs; an item "Not examined" counts as finished for the technical review (FR-WF-12, FR-WF-17).  **Undo cost:** low (one parser).
