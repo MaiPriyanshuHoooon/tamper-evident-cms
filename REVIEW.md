@@ -10,9 +10,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M3 F3.10 case submitted as one signed block (all M3 features built)
-- **Next feature:** M3 security re-audit of the S1–S3 fixes (a9df249, 036eaf9 and the S2 commit), then M4 (`phases/P1-mvp/M4-workflow.md`). S1–S3 are fixed: S2 added `ledger.CheckChain`, called by `cases.Rebuild`, `users.Rebuild`, `users.Save` and `users.VerifiedHistory`.
+- **Phase / module:** B2 / M3 Intake reviewed (PASS); next M4 Workflow
+- **Last feature done:** M3 F3.10, then the M3 review and audit fixes (S1–S3 in 036eaf9, a9df249, 6a58ed0)
+- **Next feature:** M4 workflow (`phases/P1-mvp/M4-workflow.md`), first feature not ✅. Before any caller of `storage.Open`: fix R1. When building secret reveal: S4 (decrypt only inside `AppendChecked`). M3 is reviewed (PASS).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -233,6 +233,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-15 · What happens when a broken block is found in the ledger — 2026-12-15
+- **Question:** M3 re-audit R3: since the S2 fix every user change checks the whole chain, so one bad row (inserted by someone with database insert rights) stops all user changes, while case blocks can still be added after it and can never be rebuilt. No document says how the system recovers.  **Chosen for now:** nothing is changed automatically; the ledger is never edited. The system stops on a broken chain (it refuses user changes and rebuilds), which is the safe side: a broken chain is an incident, to be handled by the Auditor's hold and two-person release (M6). **Planned:** `AppendChecked` will check the last block before adding one and refuse every new block while it is broken (R3/R4), so case blocks also stop. **You decide:** the recovery procedure (who investigates, how the ledger is restored from the Auditor's copy or a backup).  **Undo cost:** low; it is a procedure, not data.
+
 ### [ ] D-14 · Optional fields are left out, never sent as empty (null) — 2026-12-15
 - **Question:** found while building F3.10: the ledger's canonical form refuses `null` (so a block's bytes have one form only), but the case, document and item checks built in F3.2–F3.8 expected optional fields as `null`. A real block could never have passed them.  **Chosen:** an optional field with no value is left out of the block; an explicit `null` is refused; required fields must be present. The ledger rule is unchanged (it is also what the Auditor and the offline verifier check).  **Effect:** the F3.2–F3.8 tests were changed to this rule (optional key missing → accepted; `null` → refused); every other rule is unchanged.  **Undo cost:** low before go-live.
 
@@ -282,10 +285,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M3 Intake (F3.1–F3.10) — code review: FAIL → fixed, security audit: FAIL (S1–S3 blocking, not yet fixed)
+### [ ] M3 Intake (F3.1–F3.10) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (re-audit of 6a58ed0)
 - **Findings fixed (commit):** B1 forged case block with NULL columns skipped the signature check; B2 roles taken from unchecked user blocks; N1, N2, N3, N5, N7 (`fix(cases): close M3 review B1, B2, N1–N3, N5, N7`). New API `users.VerifiedHistory` / `History.At`; migration 0012.
 - **Findings left open:** N4 (Seal ignores lock_held), N6 (photograph fingerprints lack an algorithm name), N8 (media-type mismatch, mutable AllowedTypes), N9 (Rebuild relies on the Auditor's chain check), N10 (duplicated test PKI). Full record: `docs/08-reviews/M3-intake.md`.
-- **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8) — fixed, S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9) — fixed, S3 (photograph fingerprints have no algorithm name; was N6) — fixed. Orchestrator note: in `audit_s3_test.go` the "alg not text" case uses `int64(256)` (the ledger accepts only int64 numbers) and the "alg null" case stops at the ledger, which refuses null content before Register or Project can see it (D-14). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixes are handed to the MacBook session (`docs/06-process/handoff-walkthrough-prompt.md`).
+- **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8) — fixed, S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9) — fixed, S3 (photograph fingerprints have no algorithm name; was N6) — fixed. Orchestrator note: in `audit_s3_test.go` the "alg not text" case uses `int64(256)` (the ledger accepts only int64 numbers) and the "alg null" case stops at the ledger, which refuses null content before Register or Project can see it (D-14). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixed in 036eaf9 (S3), a9df249 (S1), 6a58ed0 (S2).
+- **Re-audit:** PASS. New non-blocking: R1 (`Open` reader checks the hash only at EOF; a read by length then Close does not check — blocking if the first caller reads by length), R2 (a row with the right path but wrong size or type stays; Register only checks the row exists), R3 (one bad row stops all user changes; see D-15), R4 (Save hashes the whole ledger under the lock; Rebuild checks the chain twice).
 
 ### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94)
 - **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
