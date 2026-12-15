@@ -63,7 +63,7 @@ revocation_lists(sha256 PRIMARY KEY, alg, issuer, issued_on, body)
 
 ### 2.3 Main database: working copy (built from blocks)
 ```
-users(user_id, name, role, cert_sha256, active, last_block)
+users(user_id, name, role, cert_sha256, cert_alg, active, last_block)
 user_changes(id, user_id, change, proposed_block, confirmed_block NULL)   -- FR-ADM-04
 cases(case_ref, registered_on, unit, io, offence, exam_required,
       fir_no, fir_date, gd_no, gd_date, order_no, order_date,             -- at least one pair

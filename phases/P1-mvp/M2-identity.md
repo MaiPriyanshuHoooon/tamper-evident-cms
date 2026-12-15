@@ -16,7 +16,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
-| ⬜ | F2.1 | Users and the six roles: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin | FR-AUTH-02 | Each user has exactly one role | — |
+| ✅ | F2.1 | Users and the six roles: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin | FR-AUTH-02 | Each user has exactly one role | `feat(auth): six roles and the users working-copy table` |
 | ⬜ | F2.2 | Sign-in: password (memory-hard hash) + authenticator code + DSC certificate check; no secrets in logs, URLs or errors | FR-AUTH-01, NFR-SEC-01 | Each factor missing or wrong is refused; logs hold no secret | — |
 | ⬜ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | FR-AUTH-03 | Every endpoint × every role test passes | — |
 | ⬜ | F2.4 | Every sign-in, including failures, in the audit log | FR-AUTH-04 | Failed and successful sign-ins are both recorded | — |

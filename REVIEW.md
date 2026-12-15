@@ -10,9 +10,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B1 / M2 Identity — not started (M1 F1.1–F1.5 ✅ and reviewed; F1.6/F1.7 wait, D-6)
-- **Last feature done:** M1 module review (F1.1–F1.5); all blocking findings fixed
-- **Next feature:** F2.1 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md). Read its Notes: M1 F1.6 (`project`) is built with F2.8.
+- **Phase / module:** B1 / M2 Identity — in progress
+- **Last feature done:** F2.1 six roles and users table
+- **Next feature:** F2.2 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) — sign-in: password (memory-hard hash), authenticator code, DSC certificate. Needs a new dependency for the password hash (see D-7 when written).
 - **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · F2.1 — `feat(auth): six roles and the users working-copy table`
+- **Built:** `auth.Role` with exactly six roles (`io`, `lab_manager`, `team_lead`, `analyst`, `auditor`, `super_admin`) and `ParseRole` (exact match only). Migration `0003_users.sql`: working-copy table `users` (SDS §2.3) — one row per user, so one role; CHECK on the six roles, 32-byte certificate fingerprint with `cert_alg` = SHA-256, `last_block` must be a real block, no defaults. `cms_app` may read, insert and update; Auditor and backup read only. SRS: FR-AUTH-02.
+- **Read first:** `server/internal/auth/role.go`, `server/internal/db/migrations/0003_users.sql`, `server/internal/db/users_test.go`
+- **Try it:** `make test`
+- **Tests:** `make test` → auth, db, ledger, merkle, netcheck ok; web 1 passed.
+- **Check this:** the role names used inside blocks (`lab_manager` etc.); SDS §2.3 now lists `cert_alg` (added to match "algorithm beside every hash").
+- **Not done / uncertain:** rows are written only by `project` from user blocks — built with F2.8 (D-6). The tech-spec clause (§1.4) also covers deny-by-default (FR-AUTH-03), so it stays *planned*.
 
 ### [ ] M1 · F1.5 — `feat(merkle): inclusion and consistency proofs with RFC 9162 verification`
 - **Built:** `InclusionProof`/`ConsistencyProof` (RFC 6962 §2.1.1–2.1.2) and `VerifyInclusion`/`VerifyConsistency` (RFC 9162 §2.1.3.2, §2.1.4.2). Errors, never panics, on bad sizes. SRS: FR-MRK-02.
