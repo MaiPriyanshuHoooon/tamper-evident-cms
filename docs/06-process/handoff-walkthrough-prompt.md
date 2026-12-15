@@ -39,10 +39,10 @@ You are continuing work on the Tamper-Evident Case Management System in this rep
       - S1 (a `files` row must name its own fingerprint; `Open` re-hashes while streaming) in a9df249;
       - S2 (`ledger.CheckChain` runs before every rebuild and every user change) in 6a58ed0.
     - Re-audit: PASS. Open, non-blocking:
-      - R1 (`Open` checks the hash only at end of file; fix before the first caller of `Open`);
-      - R2 (a row with the right path but wrong size/type stays);
-      - R3 (one bad row stops all user changes; decision D-15);
-      - R4 (cost of checking the whole chain on every save);
+      - re-audit finding 1 (`Open` checks the hash only at end of file; fix before the first caller of `Open`);
+      - finding 2 (a row with the right path but wrong size/type stays);
+      - finding 3 (one bad row stops all user changes; decision D-15);
+      - finding 4 (cost of checking the whole chain on every save);
       - S4 (in M4, `Reveal` must decrypt only inside `AppendChecked`);
       - S5–S10, N4, N10.
 - **Next:** M4 workflow (`phases/P1-mvp/M4-workflow.md`), then M1 F1.7. The cloud session may already have started M4; see `REVIEW.md`.
