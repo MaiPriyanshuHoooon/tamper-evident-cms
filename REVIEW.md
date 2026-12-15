@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B1 / M1 Ledger — in progress
 - **Last feature done:** F1.5 Merkle proofs
-- **Next step:** M1 module review of F1.1–F1.5 (code-reviewer, then security-auditor); then M2 Identity [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) F2.1. F1.6/F1.7 wait for the first actions (D-6).
+- **Next step:** M1 module review: code review FAIL (1 blocking: content schema) — fixed; next the security audit of M1, then M2 Identity [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) F2.1. F1.6/F1.7 wait for the first actions (D-6).
 - **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15

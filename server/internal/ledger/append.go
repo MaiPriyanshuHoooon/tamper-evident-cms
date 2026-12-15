@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -28,6 +27,10 @@ type Signed struct {
 //
 // limit: one advisory lock means one block is saved at a time. That is enough
 // for about 50 users (SDS 3.3); the upgrade path is one lock per case.
+//
+// limit: savedAt is fixed by the caller before the lock is taken, so under
+// contention saved_at can be a second or so out of block order. Block order
+// (n) is the custody order; saved_at is only the time the caller made it.
 func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Block, error) {
 	var c struct {
 		Case string `json:"case"`
@@ -94,7 +97,7 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 		b.N, caseRef, caseSeq, b.ActionID, b.Alg, b.Code[:], b.Envelope)
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" && strings.Contains(pgErr.ConstraintName, "action_id") {
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "ledger_blocks_action_id_key" {
 			return Block{}, fmt.Errorf("ledger: append: %w", ErrIDUsed)
 		}
 		return Block{}, fmt.Errorf("ledger: append: insert: %w", err)

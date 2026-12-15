@@ -16,6 +16,9 @@ func splitPoint(n int) int {
 	return 1 << (bits.Len(uint(n-1)) - 1)
 }
 
+// limit: proofs recompute subtree hashes from all leaves, so one proof costs
+// O(n log n) hashing. The upgrade path is to cache subtree hashes per checkpoint.
+//
 // InclusionProof returns the audit path for leaves[index] (RFC 6962 section
 // 2.1.1, PATH). The proof is empty for a single-leaf tree.
 func InclusionProof(leaves [][]byte, index int) ([][32]byte, error) {

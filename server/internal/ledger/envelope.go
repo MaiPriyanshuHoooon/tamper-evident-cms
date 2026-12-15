@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+	"unicode/utf8"
 )
 
 const timeLayout = "2006-01-02T15:04:05Z"
@@ -48,6 +49,11 @@ func (c Content) Bytes() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ledger: content time: %w", err)
 	}
+	for name, v := range map[string]string{"action": c.Action, "actor": c.Actor, "role": c.Role, "case": c.Case} {
+		if !utf8.ValidString(v) {
+			return nil, fmt.Errorf("ledger: content %s is not valid UTF-8", name)
+		}
+	}
 	data := c.Data
 	if data == nil {
 		data = map[string]any{}
@@ -73,7 +79,12 @@ func (c Content) Bytes() ([]byte, error) {
 // (int64), booleans, lists and objects. A float64 is refused even when whole.
 func checkData(v any) error {
 	switch v := v.(type) {
-	case string, bool:
+	case string:
+		if !utf8.ValidString(v) {
+			return errors.New("text is not valid UTF-8")
+		}
+		return nil
+	case bool:
 		return nil
 	case int64:
 		if v > maxSafeInt || v < -maxSafeInt {
@@ -88,7 +99,10 @@ func checkData(v any) error {
 		}
 		return nil
 	case map[string]any:
-		for _, e := range v {
+		for k, e := range v {
+			if !utf8.ValidString(k) {
+				return errors.New("key is not valid UTF-8")
+			}
 			if err := checkData(e); err != nil {
 				return err
 			}
@@ -202,14 +216,68 @@ func (e Envelope) checkContent() error {
 	if !bytes.Equal(canon, e.Content) {
 		return errors.New("ledger: envelope content is not in canonical form")
 	}
-	var members map[string]json.RawMessage
-	if err := json.Unmarshal(e.Content, &members); err != nil {
-		return fmt.Errorf("ledger: envelope content must be an object: %w", err)
+	hasCase, err := checkContentSchema(e.Content)
+	if err != nil {
+		return err
 	}
-	if _, hasCase := members["case"]; hasCase != (e.CaseSeq > 0) {
+	if hasCase != (e.CaseSeq > 0) {
 		return errors.New("ledger: envelope case_seq is set exactly when the content names a case")
 	}
 	return nil
+}
+
+// checkContentSchema enforces the content schema of SDS 3.1 on canonical
+// content bytes and reports whether the content names a case.
+func checkContentSchema(content []byte) (hasCase bool, err error) {
+	var c struct {
+		Action json.RawMessage `json:"action"`
+		Actor  json.RawMessage `json:"actor"`
+		Case   json.RawMessage `json:"case"`
+		Data   json.RawMessage `json:"data"`
+		ID     json.RawMessage `json:"id"`
+		Role   json.RawMessage `json:"role"`
+		Time   json.RawMessage `json:"time"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(content))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil {
+		return false, fmt.Errorf("ledger: envelope content: %w", err)
+	}
+	text := func(name string, raw json.RawMessage) (string, error) {
+		var s string
+		if len(raw) == 0 || raw[0] != '"' || json.Unmarshal(raw, &s) != nil || s == "" {
+			return "", fmt.Errorf("ledger: envelope content: %s must be non-empty text", name)
+		}
+		return s, nil
+	}
+	for name, raw := range map[string]json.RawMessage{"action": c.Action, "actor": c.Actor, "role": c.Role} {
+		if _, err := text(name, raw); err != nil {
+			return false, err
+		}
+	}
+	if len(c.Case) > 0 {
+		if _, err := text("case", c.Case); err != nil {
+			return false, err
+		}
+	}
+	id, err := text("id", c.ID)
+	if err != nil {
+		return false, err
+	}
+	if !isID(id) {
+		return false, errors.New("ledger: envelope content: id must be 32 lowercase hex characters")
+	}
+	t, err := text("time", c.Time)
+	if err != nil {
+		return false, err
+	}
+	if parsed, err := time.Parse(timeLayout, t); err != nil || parsed.Format(timeLayout) != t {
+		return false, errors.New("ledger: envelope content: time must be UTC whole seconds with Z")
+	}
+	if len(c.Data) == 0 || c.Data[0] != '{' {
+		return false, errors.New("ledger: envelope content: data must be an object")
+	}
+	return len(c.Case) > 0, nil
 }
 
 func appendSignatures(out []byte, sigs []Signature) ([]byte, error) {
