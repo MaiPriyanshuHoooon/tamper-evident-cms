@@ -190,6 +190,9 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 		}
 		return checkSelfReview(c, prior)
 	case actionReleased:
+		if err := checkReleased(c.Data, cur, prior); err != nil {
+			return err
+		}
 		return checkSelfReview(c, prior)
 	case actionReport:
 		return checkReport(ctx, tx, c, prior)

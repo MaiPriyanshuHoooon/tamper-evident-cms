@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.8 reviews
-- **Next feature:** M4 F4.9 release to the IO (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.9 release
+- **Next feature:** M4 F4.10 a case on hold refuses every workflow action (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.9 — `feat(workflow): one signed release of the latest report of every item to the IO`
+- **Built:** `checkReleased` in `workflow/review.go`: every item once, each reported item's latest signed report fingerprint read from the ledger, not-examined items marked; self-review as F4.8. Case row becomes released. The IO's download is a session block after release. Rebuild repeats every check. SRS: FR-WF-08, FR-LED-04.
+- **Read first:** `server/internal/workflow/review.go` (`checkReleased`), D-24
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-24 (no combined case-report file).
+- **Not done / uncertain:** the download block's data is not fixed yet (SDS 5.2 says it records the fingerprints the signing program computed).
 
 ### [ ] M4 · F4.8 — `feat(workflow): technical and final review with returns; no one reviews their own work`
 - **Built:** `workflow/review.go`: `ErrSelfReview`, one self-review check keyed by action (reads the case's earlier blocks), `review.approved` (`{}`), returns reuse the reasons parser (`checkReasons`, renamed from the not-examined parser). Rows: approve moves the case to final review; a return sends the named items back to verified and the case to examination. Rebuild repeats every check. MVP step 3 has its own test. SRS: FR-WF-07, FR-WF-11, FR-WF-12.
@@ -288,6 +295,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-24 · What the release holds — 2026-12-15
+- **Question:** building F4.9, FR-WF-08 says all item reports are released to the IO "as one case report"; no document names a combined file.  **Chosen:** the case report is the set of item reports. One `report.released` block lists every item of the case once: a reported item with the fingerprint of its latest signed report (an older report, for example one replaced after a return, is refused); an item "Not examined" with a `not_examined: true` marker. Items stay "reported" until re-seal (F4.11). **You decide:** whether a single combined case-report file (for example a PDF) is wanted; it would be added as one more stored file in the release block.  **Undo cost:** low before go-live.
 
 ### [ ] D-23 · Reviews, returns and self-review — 2026-12-15
 - **Question:** building F4.8, the SRS says no one reviews their own work (FR-WF-11) but roles never overlap, and the review blocks' fields are not given.  **Chosen:**

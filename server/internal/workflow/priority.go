@@ -21,7 +21,7 @@ import (
 // For items.assigned it writes the analyst and status of each item and the case status, which is
 // the state the block leads to (after). A receipt, an imaging and a mismatch write the status of the items they
 // name and of the case, the same way.
-// limit: only the decisions of F4.3 and F4.4 are written; each later workflow action that changes a
+// limit: only the decisions of F4.3 to F4.9 are written; each later workflow action that changes a
 // working row needs its own case here, and so the same call in Apply and in Rebuild.
 func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
 	switch c.Action {
@@ -29,7 +29,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 		return writeAssignment(ctx, tx, c, n, after)
 	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport, actionReviewReturned, actionFinalReturned:
 		return writeStep(ctx, tx, c, n, after)
-	case actionReviewApproved:
+	case actionReviewApproved, actionReleased:
 		return writeCase(ctx, tx, c.Case, n, after)
 	case "case.rejected":
 		if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = 'rejected', last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
@@ -61,7 +61,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 }
 
 // Rebuild fills empty cases, case_files and items tables from the ledger in one transaction: the
-// registrations as cases.Rebuild does, then every case.accepted, case.rejected, items.assigned, items.received, item.imaged, item.mismatch, item.not_examined and report.signed block in ledger
+// registrations as cases.Rebuild does, then every case.accepted, case.rejected, items.assigned, items.received, item.imaged, item.mismatch, item.not_examined, report.signed, review.approved, review.returned, final.returned and report.released block in ledger
 // order. Each decision must pass what Apply checked: the actor held the role and the certificate
 // at that block (users.VerifiedHistory), the role may take the action, the data is valid for the
 // case, and the signature is valid. Nothing is written if any check fails or a table is not empty.

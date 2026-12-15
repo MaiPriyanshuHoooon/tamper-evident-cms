@@ -363,10 +363,10 @@ func TestApply_TheFinalReviewIsRefusedToAnAuthorAndToTheTechnicalReviewer_FR_WF_
 
 	ret := returnData(returnReason("M-1", retWhy1))
 	e.refusedRows(dsc(t, tlLM, recvA, "final.returned", ret), workflow.ErrSelfReview)            // did the technical review
-	e.refusedRows(dsc(t, tlLM, recvA, "report.released", approveData()), workflow.ErrSelfReview) // the same rule for release (F4.9 data)
+	e.refusedRows(dsc(t, tlLM, recvA, "report.released", goodRelease()), workflow.ErrSelfReview) // the same rule for release
 	e.refusedRows(dsc(t, tlLM, recvB, "final.returned", ret), workflow.ErrSelfReview)            // only returned items in B: still a technical reviewer
 	e.refusedRows(dsc(t, anLM, recvA, "final.returned", ret), workflow.ErrSelfReview)            // wrote the report of M-1
-	e.refusedRows(dsc(t, anLM, recvA, "report.released", approveData()), workflow.ErrSelfReview)
+	e.refusedRows(dsc(t, anLM, recvA, "report.released", goodRelease()), workflow.ErrSelfReview)
 	// The Lab Manager who did neither takes the final review.
 	b := e.applied(dsc(t, lm, recvA, "final.returned", ret), ret)
 	e.wantCase(recvA, "in_examination", b.N)
