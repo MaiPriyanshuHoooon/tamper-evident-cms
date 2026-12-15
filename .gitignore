@@ -4,3 +4,9 @@
 graphify-out/cache/
 web/node_modules/
 web/dist/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx

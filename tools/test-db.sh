@@ -6,10 +6,12 @@
 #   tools/test-db.sh stop
 set -euo pipefail
 cmd=${1:-start}
-dir=${CMS_TEST_PG_DIR:-/tmp/cms-test-pg}
+dir=${CMS_TEST_PG_DIR:-${XDG_RUNTIME_DIR:-/tmp}/cms-test-pg-$(id -u)}
 port=54329
 name=cms-test-pg
 
+# limit: the Docker test database trusts every sign-in on 127.0.0.1:$port, so on
+# a shared machine any local user can use it; run tests on a personal machine.
 if docker info >/dev/null 2>&1; then
   case $cmd in
     start)
@@ -31,14 +33,22 @@ as_pg() { if [ "$(id -u)" = 0 ]; then runuser -u postgres -- "$@"; else "$@"; fi
 
 case $cmd in
   start)
-    if [ ! -f "$dir/data/PG_VERSION" ]; then
-      mkdir -p "$dir"
+    # The test cluster trusts every local sign-in, so its folder must be private:
+    # refuse a link or a folder someone else made (it could hold their settings).
+    owner=$([ "$(id -u)" = 0 ] && echo postgres || id -un)
+    if [ ! -e "$dir" ]; then
+      mkdir -m 700 "$dir"
       [ "$(id -u)" = 0 ] && chown postgres "$dir"
+    fi
+    if [ -L "$dir" ] || [ ! -d "$dir" ] || [ "$(stat -c %U "$dir")" != "$owner" ] || [ "$(stat -c %a "$dir")" != 700 ]; then
+      echo "test-db: $dir must be a folder of $owner with mode 700, not a link" >&2; exit 1
+    fi
+    if [ ! -f "$dir/data/PG_VERSION" ]; then
       as_pg "$bin/initdb" -D "$dir/data" -U postgres --auth=trust -E UTF8 --locale=C >/dev/null
     fi
     if ! as_pg "$bin/pg_ctl" -D "$dir/data" status >/dev/null 2>&1; then
       as_pg "$bin/pg_ctl" -D "$dir/data" -l "$dir/log" -w \
-        -o "-c listen_addresses='' -c unix_socket_directories=$dir -p $port -c fsync=off" start >/dev/null
+        -o "-c listen_addresses='' -c unix_socket_directories=$dir -c unix_socket_permissions=0700 -p $port -c fsync=off" start >/dev/null
     fi
     echo "postgres://postgres@/postgres?host=$dir&port=$port&sslmode=disable" ;;
   stop) if as_pg "$bin/pg_ctl" -D "$dir/data" status >/dev/null 2>&1; then as_pg "$bin/pg_ctl" -D "$dir/data" -m fast stop >/dev/null; fi ;;
