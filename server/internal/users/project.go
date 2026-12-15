@@ -81,6 +81,8 @@ func Project(blocks []ledger.Block) ([]User, error) {
 // Admin, Lab Manager and Auditor all exist (D-9). Until then an actor is
 // trusted only as far as an installation proposal names it, with its role and
 // certificate. Each user_id may be named by one installation proposal only.
+// Installation proposes only super_admin, lab_manager or auditor records, and
+// ends only when every proposer and confirmer of its records is an active user (R1).
 // A self-proposal skips the proposer role rule, for super_admin and
 // lab_manager only (S1a). After installation, confirming any proposal needs
 // its proposer to be active and still a valid proposer for the target (S1b, S8).
@@ -90,6 +92,7 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 	proposals := map[string]*proposal{} // by the proposal's one-time ID
 	named := map[string]User{}          // installation proposals, by user_id
 	installing := true
+	var installActors []string // proposer and confirmer of each record confirmed during installation
 	for _, b := range blocks {
 		e, err := ledger.ParseEnvelope(b.Envelope)
 		if err != nil {
@@ -140,6 +143,9 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 			if err := checkCertUnused(b.N, byID, named, installing, rec); err != nil {
 				return nil, nil, err
 			}
+			if installing && rec.Role != auth.SuperAdmin && rec.Role != auth.LabManager && rec.Role != auth.Auditor {
+				return nil, nil, refuse(b.N, "installation may propose only super_admin, lab_manager or auditor, not %s", rec.Role)
+			}
 			if _, dup := named[rec.UserID]; installing && dup {
 				return nil, nil, refuse(b.N, "installation already named %s", rec.UserID)
 			}
@@ -180,7 +186,15 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 		p.rec.LastBlock = b.N
 		byID[p.rec.UserID] = p.rec
 		if installing {
-			installing = !rolesActive(byID)
+			installActors = append(installActors, p.proposer, c.Actor)
+			if rolesActive(byID) {
+				for _, a := range installActors {
+					if !byID[a].Active {
+						return nil, nil, refuse(b.N, "installation cannot end: %s took part but is not an active user", a)
+					}
+				}
+				installing = false
+			}
 		}
 	}
 	out := make([]User, 0, len(byID))

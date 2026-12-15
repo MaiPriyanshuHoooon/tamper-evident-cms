@@ -46,7 +46,15 @@ var t0 = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 //     Manager proposer and a Lab Manager target needs a Super Admin proposer,
 //     so this is the only way the first two proposals can exist;
 //   - any other proposal needs the normal proposer role rule;
-//   - confirmations keep the normal confirmer role rule and proposer != confirmer.
+//   - confirmations keep the normal confirmer role rule and proposer != confirmer;
+//   - (a, R1) a user.proposed is accepted only when the proposed record's role is
+//     super_admin, lab_manager or auditor. Any other role (analyst, team_lead)
+//     is refused during installation, whoever proposes it;
+//   - (b, R1) the confirmation that ENDS installation (after it an active
+//     super_admin, lab_manager and auditor all exist) is refused if any record
+//     confirmed during installation was proposed or confirmed by an actor who is
+//     not an active user at that moment. So outsiders who only named themselves
+//     cannot leave an account behind in a finished installation.
 //
 // AFTER installation, the actor must be an active projected user with
 // role == Content.Role, and its registered certificate is its cert_sha256.
@@ -714,5 +722,52 @@ func TestRebuild_UntrustedRootRefused_S2(t *testing.T) {
 	}
 	if n := len(snapshot(t, e.app)); n != 0 {
 		t.Fatalf("%d users written, want 0", n)
+	}
+}
+
+// R1 attack at Save: outsiders X and Y name themselves, X proposes an analyst. Refused, nothing saved.
+func TestSave_InstallationOutsiderAnalystProposalRefused_R1a(t *testing.T) {
+	e := newEnv(t)
+	e.mustPropose(sa, selfRec(sa, "Super Admin"))
+	e.mustPropose(lm, selfRec(lm, "Lab Manager"))
+	x := actor{"u-x", auth.SuperAdmin, 7}
+	y := actor{"u-y", auth.LabManager, 8}
+	e.mustPropose(x, selfRec(x, "X"))
+	e.mustPropose(y, selfRec(y, "Y"))
+	s, _ := mk(t, "user.proposed", x, rec{"u-w", "W", auth.Analyst, 10, true}.data())
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+// R1 (b) at Save: the confirmation that would end installation is refused because
+// the extra auditor was proposed and confirmed by outsiders; nothing is saved.
+func TestSave_InstallationEndRefusedWhenOutsidersConfirmedAccount_R1b(t *testing.T) {
+	e := newEnv(t)
+	x := actor{"u-x", auth.SuperAdmin, 7}
+	y := actor{"u-y", auth.LabManager, 8}
+	p1 := e.mustPropose(sa, selfRec(sa, "Super Admin"))
+	p2 := e.mustPropose(lm, selfRec(lm, "Lab Manager"))
+	e.mustPropose(x, selfRec(x, "X"))
+	e.mustPropose(y, selfRec(y, "Y"))
+	px := e.mustPropose(x, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true})
+	e.mustConfirm(y, px)
+	p3 := e.mustPropose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	e.mustConfirm(lm, p3)
+	e.mustConfirm(au, p1)
+	s, _ := mk(t, "user.confirmed", au, confirmData(p2)) // would end installation
+	e.refusedAndNothingSaved(s, pki().pool)
+	if _, ok := find(snapshot(t, e.app), "u-lm"); ok {
+		t.Fatal("u-lm must not be active: installation must not end")
+	}
+}
+
+// R1 (b) at Save, positive: the plain sequence ends installation with all three active.
+func TestSave_InstallationEndsWhenAllActorsBecameActive_R1b(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	got := snapshot(t, e.app)
+	for _, id := range []string{"u-sa", "u-lm", "u-au"} {
+		if r, ok := find(got, id); !ok || !r.Active {
+			t.Fatalf("%s must be active", id)
+		}
 	}
 }

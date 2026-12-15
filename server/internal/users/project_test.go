@@ -509,7 +509,7 @@ func installUntilAuditor(t *testing.T) *chain {
 func TestProject_InstallationLastsUntilThreeRolesActive_D9(t *testing.T) {
 	t.Run("an active Auditor alone does not end it", func(t *testing.T) {
 		c := installUntilAuditor(t)
-		c.propose(sa, analyst) // u-sa is only named, and may still act
+		c.propose(sa, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true}) // u-sa is only named, and may still act
 		x := actor{"u-x", auth.SuperAdmin, 7}
 		c.propose(x, selfRec(x, "X")) // a new self-proposal is still allowed
 		c.mustProject()
@@ -539,7 +539,7 @@ func TestProject_InactiveAuditorDoesNotEndInstallation_D9(t *testing.T) {
 	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, false})
 	c.confirm(lm, p3)
 	c.mustProject()
-	c.propose(sa, analyst) // sa is still named, installation still on
+	c.propose(sa, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true}) // sa is still named, installation still on
 	c.mustProject()
 }
 
@@ -549,8 +549,8 @@ func TestProject_InstallationProposalOfNeverActiveProposerRefused_S1b(t *testing
 	sa2 := actor{"u-sa2", auth.SuperAdmin, 4}
 	c.propose(sa, selfRec(sa, "Super Admin"))
 	c.propose(lm, selfRec(lm, "Lab Manager"))
-	c.propose(sa2, selfRec(sa2, "Second Super Admin")) // named, never confirmed
-	p := c.propose(sa2, analyst)                       // installation proposal by a proposer who never becomes active
+	c.propose(sa2, selfRec(sa2, "Second Super Admin"))                        // named, never confirmed
+	p := c.propose(sa2, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true}) // installation proposal by a proposer who never becomes active
 	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
 	c.confirm(lm, p3)
 	c.confirm(au, c.proposals[0])
@@ -566,12 +566,12 @@ func TestProject_InstallationProposalOfActiveProposerConfirmedAfterwards_S1b(t *
 	c.propose(sa, selfRec(sa, "Super Admin"))
 	c.propose(lm, selfRec(lm, "Lab Manager"))
 	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
-	pAn := c.propose(sa, analyst) // made during installation
+	pAn := c.propose(sa, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true}) // made during installation
 	c.confirm(lm, p3)
 	c.confirm(au, c.proposals[0])
 	c.confirm(au, c.proposals[1])
 	c.confirm(lm, pAn) // after installation; u-sa is active and still a Super Admin
-	if byID(t, c.mustProject(), "u-an").Role != auth.Analyst {
+	if byID(t, c.mustProject(), "u-x2").Role != auth.Auditor {
 		t.Fatal("change not applied")
 	}
 }
@@ -673,4 +673,106 @@ func TestProject_InvalidConfirmationData_FR_ADM_04(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ---------- R1: installation accepts only the three bootstrap roles, and ends only on active actors ----------
+
+// outsiders are one person with two DSCs: X names himself Super Admin, Y names
+// himself Lab Manager, so each can propose for or confirm the other's actions.
+var (
+	outX = actor{"u-x", auth.SuperAdmin, 7}
+	outY = actor{"u-y", auth.LabManager, 8}
+)
+
+// R1 (a): during installation a proposal is accepted only for a super_admin, lab_manager or auditor record.
+func TestProject_InstallationProposalOfOtherRoleRefused_R1a(t *testing.T) {
+	for _, r := range []auth.Role{auth.Analyst, auth.TeamLead} {
+		t.Run("named Super Admin proposes "+string(r), func(t *testing.T) {
+			c := &chain{t: t}
+			c.propose(sa, selfRec(sa, "Super Admin"))
+			c.propose(lm, selfRec(lm, "Lab Manager"))
+			c.mustProject()
+			c.propose(sa, rec{"u-w", "W", r, 10, true})
+			refused(t, c)
+		})
+	}
+}
+
+// R1 attack: outsiders X (Super Admin) and Y (Lab Manager) name themselves, then X proposes an analyst.
+// Rule (a) refuses the analyst proposal itself.
+func TestProject_InstallationOutsidersCannotProposeAnalyst_R1a(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.propose(lm, selfRec(lm, "Lab Manager"))
+	c.propose(outX, selfRec(outX, "X"))
+	c.propose(outY, selfRec(outY, "Y"))
+	c.mustProject()
+	c.propose(outX, rec{"u-w", "W", auth.Analyst, 10, true})
+	refused(t, c)
+}
+
+// R1 (b): the block that ends installation is refused when an account confirmed
+// during installation was proposed and confirmed by actors who never became active.
+func TestProject_InstallationEndRefusedWhenOutsidersConfirmedAccount_R1b(t *testing.T) {
+	c := &chain{t: t}
+	p1 := c.propose(sa, selfRec(sa, "Super Admin"))
+	p2 := c.propose(lm, selfRec(lm, "Lab Manager"))
+	c.propose(outX, selfRec(outX, "X"))
+	c.propose(outY, selfRec(outY, "Y"))
+	px := c.propose(outX, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true})
+	c.confirm(outY, px) // u-x2 active, by actors who are only named
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.confirm(lm, p3)
+	c.confirm(au, p1)
+	c.mustProject()   // installation is still open: u-lm is only named
+	c.confirm(au, p2) // would end installation: u-x and u-y are not active
+	refused(t, c)
+}
+
+// R1 (b), the other side: a confirmer who never became active is refused the same way.
+func TestProject_InstallationEndRefusedWhenConfirmerNeverActive_R1b(t *testing.T) {
+	c := &chain{t: t}
+	p1 := c.propose(sa, selfRec(sa, "Super Admin"))
+	p2 := c.propose(lm, selfRec(lm, "Lab Manager"))
+	c.propose(outY, selfRec(outY, "Y"))
+	px := c.propose(sa, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true})
+	c.confirm(outY, px) // proposer u-sa becomes active; confirmer u-y never does
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.confirm(lm, p3)
+	c.confirm(au, p1)
+	c.mustProject()
+	c.confirm(au, p2)
+	refused(t, c)
+}
+
+// R1 (b), positive: the plain D-9 sequence ends installation with all three active,
+// also when the real officers confirmed an extra auditor during it.
+func TestProject_InstallationEndsWhenAllActorsBecameActive_R1b(t *testing.T) {
+	t.Run("plain sequence", func(t *testing.T) {
+		c := &chain{t: t}
+		c.install()
+		us := c.mustProject()
+		for _, id := range []string{"u-sa", "u-lm", "u-au"} {
+			if !byID(t, us, id).Active {
+				t.Fatalf("%s must be active", id)
+			}
+		}
+	})
+	t.Run("extra auditor confirmed by the real officers", func(t *testing.T) {
+		c := &chain{t: t}
+		p1 := c.propose(sa, selfRec(sa, "Super Admin"))
+		p2 := c.propose(lm, selfRec(lm, "Lab Manager"))
+		px := c.propose(sa, rec{"u-x2", "Extra Auditor", auth.Auditor, 11, true})
+		c.confirm(lm, px)
+		p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+		c.confirm(lm, p3)
+		c.confirm(au, p1)
+		c.confirm(au, p2)
+		us := c.mustProject()
+		for _, id := range []string{"u-sa", "u-lm", "u-au", "u-x2"} {
+			if !byID(t, us, id).Active {
+				t.Fatalf("%s must be active", id)
+			}
+		}
+	})
 }
