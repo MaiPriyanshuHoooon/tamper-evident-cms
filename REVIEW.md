@@ -10,9 +10,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B0 / M0 Foundation — in progress
-- **Last feature done:** F0.5 network test — all M0 features built
-- **Next step:** M0 module review in progress: code review FAIL (2 blocking findings), fixing them; then security audit, then M1 Ledger [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md)
+- **Phase / module:** B1 / M1 Ledger — not started (M0 Foundation ✅, reviewed)
+- **Last feature done:** M0 module review; all findings fixed
+- **Next feature:** first ⬜ feature in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) (F1.1). Read its Notes first (advisory-lock rights are done in Bootstrap now).
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -92,7 +92,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-_None yet._
+### [ ] M0 Foundation — code review: FAIL → fixed, security audit: PASS
+- **Findings fixed (commit):** add-only test passed with `ledger_blocks` triggers removed (`fix(db): add-only test must see…`); swallowed `RESET ROLE`/unlock errors (`fix(db): close owner and lock sessions…`); network test could pass unwatched (`fix(netcheck): …`); migration race and repeated numbers (`fix(db): create schema_migrations at bootstrap…`); stray memberships, PUBLIC lock and large-object functions, default EXECUTE on new functions (`fix(db): bootstrap refuses stray memberships…`); test database folder and socket made private, `.gitignore` for keys (`fix(tools): …`).
+- **Findings left open:** the emergency account can switch off the triggers by design — its live alert is M6 (noted there). Docker test mode trusts 127.0.0.1. The network test proves little until the programs run.
+- **Full record:** [`docs/08-reviews/M0-foundation.md`](docs/08-reviews/M0-foundation.md)
 
 ---
 
@@ -100,7 +103,8 @@ _None yet._
 <!-- Template: ### <date> · <symptom>
 - **Failed:** …  **Tried:** …  **Likely cause:** …  **Status:** open / fixed in <commit> -->
 
-_None yet._
+### 2026-12-15 · A test run hung on an advisory lock
+- **Failed:** a new test took a session advisory lock as `cms_auditor_ro` (allowed before the fix) and then waited for the same lock as `cms_app`.  **Tried:** changed the test to the "try" and transaction-scoped lock forms only, so a wrongly granted lock can never block it.  **Likely cause:** test design.  **Status:** fixed in `fix(db): bootstrap refuses stray memberships…`. Orphan sessions in the test cluster were ended by hand.
 
 ---
 

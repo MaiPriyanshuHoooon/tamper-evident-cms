@@ -38,4 +38,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
-_None yet._
+- From the M0 security audit (finding 1): the emergency account can, by design, act as the table owner and switch off the add-only triggers. The live alert on its use (SDS §6) is the control; it must exist before any real use, with a test that signing in as `cms_emergency` raises an alert.

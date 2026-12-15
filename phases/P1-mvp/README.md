@@ -12,7 +12,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | Module | Build step | Features | Exit test |
 |---|---|---|---|---|
-| ⬜ | [M0 Foundation](M0-foundation.md) | B0 Setup | 5 | `make test` runs; an `UPDATE` on a ledger table fails; no outside connection is made. |
+| ✅ | [M0 Foundation](M0-foundation.md) | B0 Setup | 5 | `make test` runs; an `UPDATE` on a ledger table fails; no outside connection is made. |
 | ⬜ | [M1 Ledger](M1-ledger.md) | B1 Ledger and sign-in | 7 | RFC 6962 test vectors pass; 50 simultaneous signers all saved; drop and rebuild gives identical tables; changing any field changes the code. |
 | ⬜ | [M2 Identity and signing](M2-identity.md) | B1 Ledger and sign-in | 8 | Every endpoint × every role is tested; one person alone changing a certificate is refused. |
 | ⬜ | [M3 Intake (steps 1–2)](M3-intake.md) | B2 Intake | 10 | MVP scenario step 1 (`docs/05-delivery/mvp.md` §3). |

@@ -23,8 +23,9 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F0.5 | Test that no outside network connection is made at run time | NFR-OPS-01 | Test fails if any program dials a non-internal address | `test(netcheck): trace every program and fail on any outside connection` |
 
 ## Module review
-- Code review: not run
-- Security audit: not run
+- Code review: CHANGES REQUIRED → 2 blocking findings fixed (2026-12-15)
+- Security audit: PASS, non-blocking findings fixed (2026-12-15)
+- Record: [`docs/08-reviews/M0-foundation.md`](../../docs/08-reviews/M0-foundation.md)
 
 ## Notes
 _None yet._
