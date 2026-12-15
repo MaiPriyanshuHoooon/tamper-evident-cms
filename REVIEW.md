@@ -10,9 +10,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B1 / M1 Ledger — in progress
-- **Last feature done:** F1.5 Merkle proofs
-- **Next step:** M1 module review: code review FAIL (1 blocking: content schema) — fixed; next the security audit of M1, then M2 Identity [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md) F2.1. F1.6/F1.7 wait for the first actions (D-6).
+- **Phase / module:** B1 / M2 Identity — not started (M1 F1.1–F1.5 ✅ and reviewed; F1.6/F1.7 wait, D-6)
+- **Last feature done:** M1 module review (F1.1–F1.5); all blocking findings fixed
+- **Next feature:** F2.1 in [`phases/P1-mvp/M2-identity.md`](phases/P1-mvp/M2-identity.md). Read its Notes: M1 F1.6 (`project`) is built with F2.8.
 - **Blocked on:** nothing. M1 F1.6/F1.7 are deferred by order, not blocked (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -140,6 +140,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Module reviews
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
+
+### [ ] M1 Ledger (F1.1–F1.5) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS
+- **Findings fixed (commit):** content schema not enforced (`fix(ledger): enforce the signed content schema…`); folded JSON keys could file a signed block under another case (`fix(ledger): read signed content with exact keys…`); invalid UTF-8, exact constraint name, `limit:` comments, tech-spec clauses.
+- **Findings left open:** `saved_at` before the lock (noted in M6); `case_seq` 32-bit column. F1.6/F1.7 not yet built (D-6).
+- **Full record:** [`docs/08-reviews/M1-ledger.md`](docs/08-reviews/M1-ledger.md)
 
 ### [ ] M0 Foundation — code review: FAIL → fixed, security audit: PASS
 - **Findings fixed (commit):** add-only test passed with `ledger_blocks` triggers removed (`fix(db): add-only test must see…`); swallowed `RESET ROLE`/unlock errors (`fix(db): close owner and lock sessions…`); network test could pass unwatched (`fix(netcheck): …`); migration race and repeated numbers (`fix(db): create schema_migrations at bootstrap…`); stray memberships, PUBLIC lock and large-object functions, default EXECUTE on new functions (`fix(db): bootstrap refuses stray memberships…`); test database folder and socket made private, `.gitignore` for keys (`fix(tools): …`).
