@@ -9,7 +9,7 @@ You are continuing work on the Tamper-Evident Case Management System in this rep
 ## 0. Get up to date first
 1. `git pull origin main`. All work is on `main` and is pushed.
 2. Read `CLAUDE.md` in full. It is the rulebook and it wins over everything else. Then read `REVIEW.md` → *Where we are*, *Decisions to confirm* and *Module reviews*, and `phases/README.md`.
-3. Check whether `docs/08-reviews/M3-intake.md` has a **Security audit** section and whether `REVIEW.md` → *Module reviews* → M3 shows its result. The cloud session started that audit last. If it is not recorded, run it again yourself (`security-auditor` agent, scope `git diff f0cac9d^..HEAD -- server/`), fix the blocking findings, record the result, then continue.
+3. The M3 security audit is done and recorded: **FAIL**, with three blocking findings (S1–S3). They are not fixed yet. See §1 and `docs/08-reviews/M3-intake.md` → *Security audit*.
 4. **Test setup on the Mac.**
    - `tools/test-db.sh` uses Docker when a Docker daemon is running. Otherwise it uses a local PostgreSQL 16 (`brew install postgresql@16` and put its `bin` folder on `PATH`).
    - Go 1.26 and Node are needed.
@@ -32,12 +32,25 @@ You are continuing work on the Tamper-Evident Case Management System in this rep
   - **M0 foundation:** ✅.
   - **M1 ledger:** F1.1–F1.6 ✅. F1.7 (corrections) is not built yet.
   - **M2 identity:** F2.1–F2.4, F2.7 and F2.8 ✅. The code review is fixed and the security audit passed after two re-audits. F2.5 and F2.6 are ⛔ waiting for my decision **D-8** (signing program, ADR-017).
-  - **M3 intake:** F3.1–F3.10 ✅. The code review failed with B1 and B2; these and N1–N3, N5 and N7 are fixed in `fix(cases): close M3 review B1, B2, N1–N3, N5, N7`. N4, N6 and N8–N10 are still open. The security audit was the last step in progress.
-- **Next after M3:** M4 workflow (`phases/P1-mvp/M4-workflow.md`), then M1 F1.7.
+  - **M3 intake:** F3.1–F3.10 ✅. The code review failed with B1 and B2; these and N1–N3, N5 and N7 are fixed in `fix(cases): close M3 review B1, B2, N1–N3, N5, N7`.
+  - **The M3 security audit FAILED.** These three blocking findings are **not fixed yet**:
+    - **S1** (`storage/storage.go`, migration 0007): a `files` row inserted first can point a fingerprint at another path. `Put` returns that row without comparing it, and `Open` never re-hashes. Proposed fix:
+      - a migration adding `CHECK (path = encode(sha256,'hex'))`
+      - `Put` returns `ErrMismatch` when the stored row differs from what it wrote
+      - `Open`/`Verify` build the path from the fingerprint
+      - `Open` hashes while it streams and returns `ErrMismatch` at the end
+      - `AllowedTypes` becomes unexported
+    - **S2** (`cases/register.go` Rebuild): no chain check, so a row whose `n`, `prev`, `code` (= SHA-256 of the envelope) or `action_id` contradicts its envelope is accepted. Proposed fix: one chain check in `ledger`, called by both `cases.Rebuild` and `users.VerifiedHistory`/`users.Rebuild`.
+    - **S3** (`cases/items.go`, `register.go`): condition photographs are fingerprints with no algorithm name. Proposed fix: `{"alg":"SHA-256","sha256":…}` like documents, and any other alg refused. Blocks are permanent, so fix the format before any real registration.
+  - Non-blocking: S4–S10 and code review N4 and N10.
+    - **S4 must be settled in M4:** `Reveal` must decrypt only inside `AppendChecked`, after its signed block is in the transaction.
+- **Next:** fix S1, S2 and S3. For each, the `test-writer` writes failing tests first (the audit record names the test for each), the `executor` makes them pass, and each fix is its own commit. Then re-run the `security-auditor` on M3 and record the result. Then M4 workflow (`phases/P1-mvp/M4-workflow.md`), then M1 F1.7.
 - **Decisions D-1 to D-14** are in `REVIEW.md` → *Decisions to confirm*. They are waiting for me; walk me through them when I ask.
 - **Known open security items** that must be closed before the sign-in endpoint is built: M2 S4, S6, S7, S9–S13 (brute-force limits, timing, KeyUsage). The 10 GB hashing test is run by hand only.
 
 ## 2. The task: a walkthrough of every feature
+Do this first, before the S1–S3 fixes, so I can review the code as it is now. Make the S1–S3 fixes after I have read the M3 walkthrough, and update the walkthrough files they touch in the same commits.
+
 Make a new top-level folder `walkthrough/` that mirrors `phases/`. Use one folder per phase, one folder per module and **one file per feature**:
 
 ```

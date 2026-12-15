@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B1 / M2 Identity — in progress
 - **Last feature done:** M3 F3.10 case submitted as one signed block (all M3 features built)
-- **Next feature:** M3 security audit (security-auditor) of commits f0cac9d..HEAD. The code review blocking findings B1, B2 and N1–N3, N5, N7 are fixed; N4, N6, N8–N10 are open. Then M4 (`phases/P1-mvp/M4-workflow.md`). M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Next feature:** fix M3 security audit S1, S2, S3 (tests first, one fix commit each), re-audit, then M4 (`phases/P1-mvp/M4-workflow.md`). M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -282,9 +282,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M3 Intake (F3.1–F3.10) — code review: FAIL → fixed, security audit: pending
+### [ ] M3 Intake (F3.1–F3.10) — code review: FAIL → fixed, security audit: FAIL (S1–S3 blocking, not yet fixed)
 - **Findings fixed (commit):** B1 forged case block with NULL columns skipped the signature check; B2 roles taken from unchecked user blocks; N1, N2, N3, N5, N7 (`fix(cases): close M3 review B1, B2, N1–N3, N5, N7`). New API `users.VerifiedHistory` / `History.At`; migration 0012.
 - **Findings left open:** N4 (Seal ignores lock_held), N6 (photograph fingerprints lack an algorithm name), N8 (media-type mismatch, mutable AllowedTypes), N9 (Rebuild relies on the Auditor's chain check), N10 (duplicated test PKI). Full record: `docs/08-reviews/M3-intake.md`.
+- **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8), S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9), S3 (photograph fingerprints have no algorithm name; was N6). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixes are handed to the MacBook session (`docs/06-process/handoff-walkthrough-prompt.md`).
 
 ### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94)
 - **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
