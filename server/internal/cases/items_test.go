@@ -21,7 +21,7 @@ const (
 )
 
 func cond() obj {
-	return obj{"power": "off", "isolation": "shielded_bag", "battery": 40, "damage": nil,
+	return obj{"power": "off", "isolation": "shielded_bag", "battery": 40,
 		"sim_present": true, "card_present": false, "photographs": []any{abcHex}}
 }
 
@@ -29,8 +29,8 @@ func itemObj(mark, typ string) obj {
 	return obj{
 		"mark": mark, "type": typ, "seal_no": "S-1001",
 		"seized_at": "2026-12-10T09:30:00+05:30", "seized_place": "Residence", "seized_by": "SI R. Kumar",
-		"make": "Acme", "model": "X1", "colour": nil, "serial_no": "SN-1", "imei": nil, "uin": nil,
-		"uid": nil, "mac": nil, "cloud_id": nil, "type_fields": obj{}, "condition_seized": cond(), "lock_held": false,
+		"make": "Acme", "model": "X1", "serial_no": "SN-1",
+		"type_fields": obj{}, "condition_seized": cond(), "lock_held": false,
 	}
 }
 
@@ -125,20 +125,18 @@ func TestParseItems_FullItemGivesTheValues_FR_ITEM_02(t *testing.T) {
 	}
 }
 
-func TestParseItems_NullDeviceFieldsGiveEmptyText_FR_ITEM_04(t *testing.T) {
+func TestParseItems_OmittedOptionalFieldsGiveEmptyText_FR_ITEM_04(t *testing.T) {
 	it, err := parseOne(t, itemObj("M-1", "mobile"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if it.Colour != "" || it.IMEI != "" || it.UIN != "" || it.UID != "" || it.MAC != "" || it.CloudID != "" {
-		t.Errorf("null fields not empty: %+v", it)
+		t.Errorf("omitted fields not empty: %+v", it)
 	}
 }
 
 func TestParseItems_ExactKeysOnly_FR_ITEM_02(t *testing.T) {
-	keys := []string{"mark", "type", "seal_no", "seized_at", "seized_place", "seized_by", "make", "model", "colour",
-		"serial_no", "imei", "uin", "uid", "mac", "cloud_id", "type_fields", "condition_seized", "lock_held"}
-	for _, k := range keys {
+	for _, k := range []string{"mark", "type", "seal_no", "seized_at", "seized_place", "seized_by", "type_fields", "condition_seized", "lock_held"} {
 		it := itemObj("M-1", "mobile")
 		delete(it, k)
 		refusesItem(t, it, k)
@@ -203,7 +201,27 @@ func TestParseItems_SeizedAtRules_FR_ITEM_02(t *testing.T) {
 	}
 }
 
-func TestParseItems_DeviceFieldsNullOrText_FR_ITEM_04(t *testing.T) {
+func TestParseItems_NullIsRefusedForOptionalFields_D_14(t *testing.T) {
+	for _, k := range []string{"make", "model", "colour", "serial_no", "imei", "uin", "uid", "mac", "cloud_id"} {
+		for _, typ := range []string{"mobile", "digital_files"} {
+			it := itemObj("M-1", typ)
+			it[k] = nil
+			refusesItem(t, it, k)
+		}
+	}
+}
+
+func TestParseItems_OptionalKeysMayBeOmitted_D_14(t *testing.T) {
+	for _, k := range []string{"colour", "serial_no", "imei", "uin", "uid", "mac", "cloud_id"} {
+		it := itemObj("M-1", "mobile")
+		delete(it, k)
+		if _, err := parseOne(t, it); err != nil {
+			t.Errorf("%s omitted: %v", k, err)
+		}
+	}
+}
+
+func TestParseItems_DeviceFieldsOmittedOrText_FR_ITEM_04(t *testing.T) {
 	for _, k := range []string{"make", "model", "colour", "serial_no", "uin", "uid", "cloud_id"} {
 		for _, v := range []any{5, true, "  ", strings.Repeat("a", 501), "x\ny"} {
 			refusesItem(t, itemWith(k, v), k)
@@ -212,9 +230,10 @@ func TestParseItems_DeviceFieldsNullOrText_FR_ITEM_04(t *testing.T) {
 	// make and model are optional for sim, digital_files, online_account.
 	for _, typ := range []string{"sim", "digital_files", "online_account"} {
 		o := itemObj("M-1", typ)
-		o["make"], o["model"] = nil, nil
+		delete(o, "make")
+		delete(o, "model")
 		if _, err := parseOne(t, o); err != nil {
-			t.Errorf("%s with null make and model: %v", typ, err)
+			t.Errorf("%s without make and model: %v", typ, err)
 		}
 	}
 }
@@ -223,7 +242,7 @@ func TestParseItems_MakeAndModelRequiredForDevices_FR_ITEM_04(t *testing.T) {
 	for _, typ := range []string{"mobile", "computer", "storage_media", "cctv", "drone"} {
 		for _, k := range []string{"make", "model"} {
 			o := itemObj("M-1", typ)
-			o[k] = nil
+			delete(o, k)
 			refusesItem(t, o, k)
 		}
 	}
@@ -312,15 +331,26 @@ func TestParseCondition_ValidGivesTheValues_FR_ITEM_06(t *testing.T) {
 	}
 }
 
-func TestParseCondition_NullsGiveNilAndEmpty_FR_ITEM_06(t *testing.T) {
+func TestParseCondition_OmittedKeysGiveNilAndEmpty_FR_ITEM_06(t *testing.T) {
 	c := cond()
-	c["battery"], c["sim_present"], c["card_present"] = nil, nil, nil
+	delete(c, "battery")
+	delete(c, "sim_present")
+	delete(c, "card_present")
+	delete(c, "damage")
 	got, err := cases.ParseCondition(rawJSON(t, c))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Battery != nil || got.SIMPresent != nil || got.CardPresent != nil || got.Damage != "" {
 		t.Errorf("condition = %+v", got)
+	}
+}
+
+func TestParseCondition_NullIsRefusedForOptionalKeys_D_14(t *testing.T) {
+	for _, k := range []string{"battery", "damage", "sim_present", "card_present"} {
+		c := cond()
+		c[k] = nil
+		refusesCond(t, c, k)
 	}
 }
 
@@ -373,13 +403,13 @@ func TestParseCondition_BatteryIntegerZeroToHundred_FR_ITEM_06(t *testing.T) {
 		c["battery"] = v
 		refusesCond(t, c, "battery")
 	}
-	_, err := cases.ParseCondition(json.RawMessage(`{"power":"on","isolation":"none","battery":50.5,"damage":null,"sim_present":null,"card_present":null,"photographs":["` + abcHex + `"]}`))
+	_, err := cases.ParseCondition(json.RawMessage(`{"power":"on","isolation":"none","battery":50.5,"photographs":["` + abcHex + `"]}`))
 	if err == nil {
 		t.Error("50.5 accepted")
 	}
 }
 
-func TestParseCondition_DamageNullOrText_FR_ITEM_06(t *testing.T) {
+func TestParseCondition_DamageOmittedOrText_FR_ITEM_06(t *testing.T) {
 	for _, v := range []any{"", "  ", 5, true, strings.Repeat("a", 501)} {
 		c := cond()
 		c["damage"] = v
@@ -387,7 +417,7 @@ func TestParseCondition_DamageNullOrText_FR_ITEM_06(t *testing.T) {
 	}
 }
 
-func TestParseCondition_PresenceFlagsNullOrBool_FR_ITEM_06(t *testing.T) {
+func TestParseCondition_PresenceFlagsOmittedOrBool_FR_ITEM_06(t *testing.T) {
 	for _, k := range []string{"sim_present", "card_present"} {
 		for _, v := range []any{"true", 1, "yes"} {
 			c := cond()
@@ -420,7 +450,7 @@ func TestParseCondition_PhotographsRequired_FR_ITEM_06(t *testing.T) {
 }
 
 func TestParseCondition_ExactKeys_FR_ITEM_06(t *testing.T) {
-	for _, k := range []string{"power", "isolation", "battery", "damage", "sim_present", "card_present", "photographs"} {
+	for _, k := range []string{"power", "isolation", "photographs"} {
 		c := cond()
 		delete(c, k)
 		refusesCond(t, c, k)

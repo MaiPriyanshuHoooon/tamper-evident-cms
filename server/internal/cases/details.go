@@ -48,18 +48,21 @@ func invalid(key, format string, args ...any) error {
 	return fmt.Errorf("%w: %s: %s", ErrInvalid, key, fmt.Sprintf(format, args...))
 }
 
-var detailKeys = []string{"registered_on", "unit", "offence", "exam_required", "fir", "gd", "order",
-	"police_station", "sections", "court", "pending_before_2024_07_01", "due_date", "due_reason",
-	"priority_requested", "priority_reason"}
+var (
+	detailKeys = []string{"registered_on", "unit", "offence", "exam_required",
+		"police_station", "sections", "court", "pending_before_2024_07_01", "priority_requested", "priority_reason"}
+	detailOptional = []string{"fir", "gd", "order", "due_date", "due_reason"}
+)
 
 // ParseDetails reads the details object. Keys are matched exactly (Go's struct
-// decoding folds case, so none is used): unknown, missing and repeated keys are refused.
+// decoding folds case, so none is used): unknown, missing required and repeated keys are refused.
+// An optional key with no value is left out; an explicit null is refused (D-14).
 func ParseDetails(raw json.RawMessage, now time.Time) (Details, error) {
 	var d Details
 	if !utf8.Valid(raw) {
 		return d, invalid("details", "not valid UTF-8 (police_station and other text must be UTF-8)")
 	}
-	m, err := readObject(raw, "details", detailKeys)
+	m, err := readObject(raw, "details", detailKeys, detailOptional)
 	if err != nil {
 		return d, err
 	}
@@ -94,12 +97,12 @@ func ParseDetails(raw json.RawMessage, now time.Time) (Details, error) {
 		return d, err
 	}
 
-	dueDateNull, dueReasonNull := isNull(m["due_date"]), isNull(m["due_reason"])
+	dueDateGiven, dueReasonGiven := m["due_date"] != nil, m["due_reason"] != nil
 	switch {
-	case dueDateNull && dueReasonNull:
-	case dueDateNull:
+	case !dueDateGiven && !dueReasonGiven:
+	case !dueDateGiven:
 		return d, invalid("due_date", "is required when due_reason is given")
-	case dueReasonNull:
+	case !dueReasonGiven:
 		return d, invalid("due_reason", "is required when due_date is given")
 	default:
 		s, err := str("due_date")
@@ -126,9 +129,10 @@ func ParseDetails(raw json.RawMessage, now time.Time) (Details, error) {
 	return d, nil
 }
 
-// readObject reads one JSON object whose keys are exactly want. It refuses
-// repeated keys, unknown keys, missing keys and data after the object.
-func readObject(raw []byte, name string, want []string) (map[string]json.RawMessage, error) {
+// readObject reads one JSON object. Every key in required must be present;
+// keys in optional may be left out, and then have no entry in the result. It
+// refuses repeated keys, unknown keys, null values and data after the object.
+func readObject(raw []byte, name string, required, optional []string) (map[string]json.RawMessage, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return nil, invalid(name, "must be a JSON object")
@@ -147,6 +151,9 @@ func readObject(raw []byte, name string, want []string) (map[string]json.RawMess
 		if err := dec.Decode(&v); err != nil {
 			return nil, invalid(key, "%v", err)
 		}
+		if isNull(v) {
+			return nil, invalid(key, "must not be null; leave the key out when there is no value")
+		}
 		if err := noRepeats(v, key); err != nil {
 			return nil, err
 		}
@@ -159,7 +166,10 @@ func readObject(raw []byte, name string, want []string) (map[string]json.RawMess
 		return nil, invalid(name, "data after the object")
 	}
 	known := map[string]bool{}
-	for _, k := range want {
+	for _, k := range required {
+		known[k] = true
+	}
+	for _, k := range optional {
 		known[k] = true
 	}
 	for k := range m {
@@ -167,7 +177,7 @@ func readObject(raw []byte, name string, want []string) (map[string]json.RawMess
 			return nil, invalid(k, "is not a known key")
 		}
 	}
-	for _, k := range want {
+	for _, k := range required {
 		if _, ok := m[k]; !ok {
 			return nil, invalid(k, "is missing")
 		}
@@ -272,12 +282,12 @@ func date(s, key string) (time.Time, error) {
 	return t, nil
 }
 
-// ref reads a legal number: null, or {"no", "date"} with the date not after registration.
+// ref reads a legal number: absent (nil), or {"no", "date"} with the date not after registration.
 func ref(raw json.RawMessage, key string, registeredOn time.Time) (*Ref, error) {
-	if isNull(raw) {
+	if raw == nil {
 		return nil, nil
 	}
-	m, err := readObject(raw, key, []string{"no", "date"})
+	m, err := readObject(raw, key, []string{"no", "date"}, nil)
 	if err != nil {
 		return nil, wrapKey(err, key)
 	}

@@ -35,9 +35,11 @@ type Item struct {
 }
 
 var (
-	itemKeys = []string{"mark", "type", "seal_no", "seized_at", "seized_place", "seized_by", "make", "model", "colour",
-		"serial_no", "imei", "uin", "uid", "mac", "cloud_id", "type_fields", "condition_seized", "lock_held"}
-	conditionKeys = []string{"power", "isolation", "battery", "damage", "sim_present", "card_present", "photographs"}
+	itemKeys = []string{"mark", "type", "seal_no", "seized_at", "seized_place", "seized_by",
+		"type_fields", "condition_seized", "lock_held"}
+	itemOptional      = []string{"make", "model", "colour", "serial_no", "imei", "uin", "uid", "mac", "cloud_id"}
+	conditionKeys     = []string{"power", "isolation", "photographs"}
+	conditionOptional = []string{"battery", "damage", "sim_present", "card_present"}
 
 	markPattern     = regexp.MustCompile(`^[A-Za-z0-9/._-]{1,32}$`)
 	imeiPattern     = regexp.MustCompile(`^[0-9]{15}$`)
@@ -81,7 +83,7 @@ func ParseItems(raw json.RawMessage, now time.Time) ([]Item, error) {
 
 func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 	var it Item
-	m, err := readObject(raw, name, itemKeys)
+	m, err := readObject(raw, name, itemKeys, itemOptional)
 	if err != nil {
 		return it, err
 	}
@@ -147,7 +149,7 @@ func ParseCondition(raw json.RawMessage) (Condition, error) {
 	if !utf8.Valid(raw) {
 		return c, invalid("condition", "not valid UTF-8")
 	}
-	m, err := readObject(raw, "condition", conditionKeys)
+	m, err := readObject(raw, "condition", conditionKeys, conditionOptional)
 	if err != nil {
 		return c, err
 	}
@@ -185,22 +187,22 @@ func ParseCondition(raw json.RawMessage) (Condition, error) {
 	return c, nil
 }
 
-// optText reads null as empty text, or text as text.
+// optText reads an absent key as empty text, or text as text.
 func optText(raw json.RawMessage, key string) (string, error) {
-	if isNull(raw) {
+	if raw == nil {
 		return "", nil
 	}
 	return text(raw, key)
 }
 
-// optBool reads null as nil, or true or false.
+// optBool reads an absent key as nil, or true or false.
 func optBool(raw json.RawMessage, key string) (*bool, error) {
-	if isNull(raw) {
+	if raw == nil {
 		return nil, nil
 	}
 	b, err := boolean(raw, key)
 	if err != nil {
-		return nil, invalid(key, "must be true, false or null")
+		return nil, invalid(key, "must be true or false")
 	}
 	return &b, nil
 }
@@ -221,9 +223,9 @@ func seizedAt(raw json.RawMessage, now time.Time) (time.Time, error) {
 	return t.UTC(), nil
 }
 
-// imei reads null, or 15 digits whose last digit passes the Luhn check.
+// imei reads an absent key, or 15 digits whose last digit passes the Luhn check.
 func imei(raw json.RawMessage) (string, error) {
-	if isNull(raw) {
+	if raw == nil {
 		return "", nil
 	}
 	s, err := jsonString(raw, "imei")
@@ -251,9 +253,9 @@ func luhnValid(digits string) bool {
 	return sum%10 == 0
 }
 
-// mac reads null, or six hexadecimal pairs separated by ':', as lower case.
+// mac reads an absent key, or six hexadecimal pairs separated by ':', as lower case.
 func mac(raw json.RawMessage) (string, error) {
-	if isNull(raw) {
+	if raw == nil {
 		return "", nil
 	}
 	s, err := jsonString(raw, "mac")
@@ -308,17 +310,17 @@ func secretKey(k string) bool {
 	return false
 }
 
-// battery reads null, or a whole number from 0 to 100 (a fraction is refused by the number's text).
+// battery reads an absent key, or a whole number from 0 to 100 (a fraction is refused by the number's text).
 func battery(raw json.RawMessage) (*int, error) {
-	if isNull(raw) {
+	if raw == nil {
 		return nil, nil
 	}
 	if !intPattern.Match(raw) {
-		return nil, invalid("battery", "must be a whole number from 0 to 100, or null")
+		return nil, invalid("battery", "must be a whole number from 0 to 100")
 	}
 	n, err := strconv.Atoi(string(raw))
 	if err != nil || n < 0 || n > 100 {
-		return nil, invalid("battery", "must be a whole number from 0 to 100, or null")
+		return nil, invalid("battery", "must be a whole number from 0 to 100")
 	}
 	return &n, nil
 }

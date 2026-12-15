@@ -22,8 +22,13 @@ const abcHex = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 // FIPS 180-2 Appendix B.1: SHA-256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq").
 const abcdbcHex = "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
 
+// doc builds a document. A nil mark means "no mark": the key is omitted (D-14, see details_test.go).
 func doc(kind, name, sha string, mark any) obj {
-	return obj{"kind": kind, "name": name, "sha256": sha, "alg": "SHA-256", "mark": mark}
+	d := obj{"kind": kind, "name": name, "sha256": sha, "alg": "SHA-256"}
+	if mark != nil {
+		d["mark"] = mark
+	}
+	return d
 }
 
 func validDocs() []any {
@@ -124,22 +129,39 @@ func TestParseDocuments_UnknownKeyRefused_FR_CASE_02(t *testing.T) {
 }
 
 func TestParseDocuments_MissingKeyRefused_FR_CASE_02(t *testing.T) {
-	for _, k := range []string{"kind", "name", "sha256", "alg", "mark"} {
+	for _, k := range []string{"kind", "name", "sha256", "alg"} {
 		d := doc("other", "x", abcHex, nil)
 		delete(d, k)
 		refusesDocList(t, []any{d}, k)
 	}
 }
 
+func TestParseDocuments_OmittedMarkAcceptedWhereOptional_FR_CASE_02(t *testing.T) {
+	for _, k := range []string{"request_letter", "seizure_list", "seal_impression", "other"} {
+		docs, err := cases.ParseDocuments(rawJSON(t, []any{doc(k, "x", abcHex, nil)}))
+		if err != nil || len(docs) != 1 || docs[0].Mark != "" {
+			t.Errorf("%s without a mark: %+v, %v", k, docs, err)
+		}
+	}
+}
+
+func TestParseDocuments_NullMarkRefused_D_14(t *testing.T) {
+	for _, k := range []string{"request_letter", "seizure_list", "seal_impression", "other", "source_part_a"} {
+		d := doc(k, "x", abcHex, nil)
+		d["mark"] = nil
+		refusesDocList(t, []any{d}, "mark")
+	}
+}
+
 func TestParseDocuments_RepeatedKeyRefused_FR_CASE_02(t *testing.T) {
-	raw := `[{"kind":"other","kind":"other","name":"x","sha256":"` + abcHex + `","alg":"SHA-256","mark":null}]`
+	raw := `[{"kind":"other","kind":"other","name":"x","sha256":"` + abcHex + `","alg":"SHA-256"}]`
 	refusesDocs(t, raw, "kind")
 }
 
 func TestParseDocuments_FoldedKeyCaseRefused_FR_CASE_02(t *testing.T) {
-	raw := `[{"Kind":"other","name":"x","sha256":"` + abcHex + `","alg":"SHA-256","mark":null}]`
+	raw := `[{"Kind":"other","name":"x","sha256":"` + abcHex + `","alg":"SHA-256"}]`
 	refusesDocs(t, raw, "Kind")
-	raw = `[{"kind":"other","name":"x","SHA256":"` + abcHex + `","alg":"SHA-256","mark":null}]`
+	raw = `[{"kind":"other","name":"x","SHA256":"` + abcHex + `","alg":"SHA-256"}]`
 	refusesDocs(t, raw, "SHA256")
 }
 
@@ -150,7 +172,7 @@ func TestParseDocuments_TrailingDataRefused_FR_CASE_02(t *testing.T) {
 }
 
 func TestParseDocuments_NotUTF8Refused_FR_CASE_02(t *testing.T) {
-	raw := `[{"kind":"other","name":"` + "\xff" + `","sha256":"` + abcHex + `","alg":"SHA-256","mark":null}]`
+	raw := `[{"kind":"other","name":"` + "\xff" + `","sha256":"` + abcHex + `","alg":"SHA-256"}]`
 	refusesDocs(t, raw, "documents")
 }
 
@@ -209,7 +231,7 @@ func TestParseDocuments_MarkRules_FR_CASE_02(t *testing.T) {
 	for _, k := range []string{"request_letter", "seizure_list", "seal_impression"} {
 		refusesDocList(t, []any{doc(k, "p", abcHex, "M-1")}, "mark")
 	}
-	// A mark is null or text, with the text rules.
+	// A mark is text with the text rules (null is refused: see TestParseDocuments_NullMarkRefused_D_14).
 	for _, m := range []any{"", "   ", strings.Repeat("a", 501), "a\tb", 5, true} {
 		refusesDocList(t, []any{doc("source_part_a", "p", abcHex, m)}, "mark")
 		refusesDocList(t, []any{doc("other", "p", abcHex, m)}, "mark")

@@ -10,6 +10,17 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 )
 
+// D-14, THE NULL RULE for every case parser (ParseDetails, ParseDocuments, ParseItems, ParseCondition).
+// The ledger refuses null in signed content, so content never holds null:
+//   - an optional key is OMITTED when it has no value; an explicit JSON null is refused (ErrInvalid naming the key);
+//   - a required key that is missing is refused;
+//   - unknown, repeated and case-folded keys are refused.
+//
+// Optional keys: details fir, gd, order (at least one present), due_date and due_reason (both present or both omitted);
+// documents mark (required for source_part_a, absent for request_letter, seizure_list and seal_impression, optional for other);
+// items make and model (required for the five physical types), colour, serial_no, imei, uin, uid, mac, cloud_id;
+// condition battery, damage, sim_present, card_present.
+//
 // "now" is 2026-12-15 20:00 UTC = 2026-12-16 01:30 IST. The IST date is the
 // "today" that registered_on is checked against (times are shown in IST, CLAUDE.md §6).
 var now = time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)
@@ -23,8 +34,6 @@ func valid() obj {
 		"offence":                   "Cheating by personation",
 		"exam_required":             "Extract chats and call records",
 		"fir":                       obj{"no": "123/2026", "date": "2026-12-01"},
-		"gd":                        nil,
-		"order":                     nil,
 		"police_station":            "Central PS",
 		"sections":                  []any{"BNS 318", "BNS 319"},
 		"court":                     "CJM Court, Lucknow",
@@ -34,6 +43,14 @@ func valid() obj {
 		"priority_requested":        "urgent",
 		"priority_reason":           "Suspect is in custody",
 	}
+}
+
+// drop removes keys from o (an omitted optional key means "no value", D-14).
+func drop(o obj, keys ...string) obj {
+	for _, k := range keys {
+		delete(o, k)
+	}
+	return o
 }
 
 func with(k string, v any) obj { o := valid(); o[k] = v; return o }
@@ -88,7 +105,7 @@ func TestParseDetails_FullObjectGivesTheValues_FR_CASE_01(t *testing.T) {
 		t.Errorf("FIR = %+v", d.FIR)
 	}
 	if d.GD != nil || d.Order != nil {
-		t.Errorf("GD = %+v, Order = %+v, want nil for null", d.GD, d.Order)
+		t.Errorf("GD = %+v, Order = %+v, want nil for omitted keys", d.GD, d.Order)
 	}
 	if len(d.Sections) != 2 || d.Sections[0] != "BNS 318" || d.Sections[1] != "BNS 319" {
 		t.Errorf("Sections = %v", d.Sections)
@@ -128,14 +145,17 @@ func TestParseDetails_PendingNeverInferredFromFIRDate_FR_CRT_02(t *testing.T) {
 }
 
 func TestParseDetails_EveryRequiredKeyMissingIsRefusedByName_FR_CASE_01(t *testing.T) {
-	for k := range valid() {
+	for _, k := range []string{"registered_on", "unit", "offence", "exam_required", "police_station", "sections", "court",
+		"pending_before_2024_07_01", "priority_requested", "priority_reason"} {
 		refusesObj(t, without(k), k)
 	}
 }
 
-func TestParseDetails_NullWhereValueRequiredIsRefused_FR_CASE_01(t *testing.T) {
-	for _, k := range []string{"registered_on", "unit", "offence", "exam_required", "police_station", "sections", "court",
-		"pending_before_2024_07_01", "priority_requested", "priority_reason"} {
+func TestParseDetails_NullIsRefusedForEveryKey_FR_CASE_01(t *testing.T) {
+	for k := range valid() {
+		refusesObj(t, with(k, nil), k)
+	}
+	for _, k := range []string{"gd", "order"} { // optional keys that valid() omits
 		refusesObj(t, with(k, nil), k)
 	}
 }
@@ -206,11 +226,11 @@ func TestParseDetails_DuplicateKeyIsRefused_FR_CASE_01(t *testing.T) {
 
 func TestParseDetails_AtLeastOneLegalNumber_FR_CASE_04(t *testing.T) {
 	o := valid()
-	o["fir"], o["gd"], o["order"] = nil, nil, nil
+	drop(o, "fir", "gd", "order")
 	refusesObj(t, o, "fir")
 	for _, k := range []string{"fir", "gd", "order"} {
 		o := valid()
-		o["fir"], o["gd"], o["order"] = nil, nil, nil
+		drop(o, "fir", "gd", "order")
 		o[k] = obj{"no": "77/2026", "date": "2026-12-02"}
 		d, err := parse(t, o)
 		if err != nil {
@@ -350,7 +370,7 @@ func TestParseDetails_PendingMustBeJSONBool_FR_CRT_02(t *testing.T) {
 
 func TestParseDetails_DueDateAndReasonTogether_FR_CASE_05(t *testing.T) {
 	o := valid()
-	o["due_date"], o["due_reason"] = nil, nil
+	drop(o, "due_date", "due_reason")
 	d, err := parse(t, o)
 	if err != nil {
 		t.Fatalf("no due date: %v", err)
@@ -359,11 +379,13 @@ func TestParseDetails_DueDateAndReasonTogether_FR_CASE_05(t *testing.T) {
 		t.Errorf("due = %v %q, want none", d.DueDate, d.DueReason)
 	}
 	o = valid()
-	o["due_reason"] = nil
+	drop(o, "due_reason")
 	refusesObj(t, o, "due_reason")
 	o = valid()
-	o["due_date"] = nil
+	drop(o, "due_date")
 	refusesObj(t, o, "due_date")
+	refusesObj(t, with("due_date", nil), "due_date")
+	refusesObj(t, with("due_reason", nil), "due_reason")
 	refusesObj(t, with("due_reason", ""), "due_reason")
 	refusesObj(t, with("due_reason", "   "), "due_reason")
 }

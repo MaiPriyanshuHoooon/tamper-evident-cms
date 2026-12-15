@@ -20,7 +20,7 @@ type Document struct {
 	Mark       string
 }
 
-var documentKeys = []string{"kind", "name", "sha256", "alg", "mark"}
+var documentKeys = []string{"kind", "name", "sha256", "alg"}
 
 // ParseDocuments reads the documents list. Each element is matched exactly like
 // the details object: unknown, missing and repeated keys are refused. A refusal names the element, as documents[i].
@@ -76,7 +76,7 @@ func readList(raw []byte, name string) ([]json.RawMessage, error) {
 
 func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	var d Document
-	m, err := readObject(raw, name, documentKeys)
+	m, err := readObject(raw, name, documentKeys, []string{"mark"})
 	if err != nil {
 		return d, err
 	}
@@ -100,7 +100,7 @@ func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	if d.Alg != "SHA-256" {
 		return d, invalid("alg", "must be SHA-256")
 	}
-	hasMark := !isNull(m["mark"])
+	hasMark := m["mark"] != nil
 	if hasMark {
 		if d.Mark, err = text(m["mark"], "mark"); err != nil {
 			return d, err
@@ -110,7 +110,7 @@ func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	case d.Kind == "source_part_a" && !hasMark:
 		return d, invalid("mark", "is required for source_part_a")
 	case hasMark && d.Kind != "source_part_a" && d.Kind != "other":
-		return d, invalid("mark", "must be null for %s", d.Kind)
+		return d, invalid("mark", "must be left out for %s", d.Kind)
 	}
 	return d, nil
 }
