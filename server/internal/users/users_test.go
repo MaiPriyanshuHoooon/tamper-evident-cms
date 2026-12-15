@@ -20,20 +20,20 @@ import (
 
 var t0 = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 
-// RULES UNDER TEST (D-9, tightened; the users tests below are the spec).
+// RULES UNDER TEST (D-9, tightened again by the M2 security audit S1, S8; the users tests below are the spec).
 //
 // Every user.* block (user.proposed, user.confirmed):
 //   - carries exactly one DSC signature, Signatures[0].By == Content.Actor, no session;
 //   - has an empty Content.Case (B2);
 //   - is signed with the certificate registered for the actor: the SHA-256 of the
 //     first certificate in Signatures[0].Certs (std base64 DER) equals the actor's
-//     registered cert_sha256 (B1). Project checks this fingerprint; Save also
-//     runs auth.CheckSignature(ctx, lists, sig, content, roots, registered, savedAt).
+//     registered cert_sha256 (B1). Project checks this fingerprint; Save and
+//     Rebuild also run auth.CheckSignature(ctx, lists, sig, content, roots,
+//     registered, savedAt) at the block's saved_at (S2).
 //
-// INSTALLATION lasts from the start of the ledger until the first user.confirmed
-// block is accepted (not "while no user is active"; if that first confirmation
-// makes an inactive record, nobody is active and nothing more is accepted).
-// During installation:
+// INSTALLATION lasts from the start of the ledger until there is at least one
+// active super_admin, one active lab_manager and one active auditor. During
+// installation the bootstrap rules apply:
 //   - the actor must be named by an installation user.proposed block, earlier
 //     or the one being saved: a proposal whose record has user_id == Actor and
 //     role == Content.Role. That proposal's cert_sha256 is the actor's registered
@@ -41,19 +41,20 @@ var t0 = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 //   - an installation proposal may not name a user_id that an earlier
 //     installation proposal already named (one name, one role, one certificate);
 //   - a SELF-PROPOSAL (record user_id == Actor and role == Content.Role) is
-//     accepted without the proposer role rule. This is the only way the first
-//     two proposals can exist (a Super Admin target needs a Lab Manager
-//     proposer and a Lab Manager target needs a Super Admin proposer);
+//     accepted without the proposer role rule, but only for the roles
+//     super_admin and lab_manager (S1a). A Super Admin target needs a Lab
+//     Manager proposer and a Lab Manager target needs a Super Admin proposer,
+//     so this is the only way the first two proposals can exist;
 //   - any other proposal needs the normal proposer role rule;
 //   - confirmations keep the normal confirmer role rule and proposer != confirmer.
-// A confirmation of a proposal made DURING installation does not need its
-// proposer to be active (otherwise installation deadlocks: Super Admin and Lab
-// Manager each need the other active to propose the other).
 //
 // AFTER installation, the actor must be an active projected user with
-// role == Content.Role, and its registered certificate is its cert_sha256. A
-// proposal made after installation can be confirmed only while its proposer is
-// still an active user (N4).
+// role == Content.Role, and its registered certificate is its cert_sha256.
+// Confirming ANY proposal (also one made during installation) needs its
+// proposer, at confirmation time, to be an active projected user whose
+// projected role is still a valid proposer role for that target: super_admin,
+// or lab_manager when the target is or becomes a super_admin (S1b, S8, N4).
+// There is no "installation proposals are exempt" rule.
 //
 // ONE CERTIFICATE, ONE USER: a proposal's cert_sha256 may not equal the
 // certificate of another user_id, projected (active or not) or named by an
@@ -63,9 +64,9 @@ var t0 = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 //   1 u-sa proposes u-sa (super_admin)   self-proposal
 //   2 u-lm proposes u-lm (lab_manager)   self-proposal
 //   3 u-sa proposes u-au (auditor)
-//   4 u-lm confirms 3                    first confirmation, installation ends
-//   5 u-au confirms 1
-//   6 u-au confirms 2
+//   4 u-lm confirms 3                    u-au active
+//   5 u-au confirms 1                    u-sa active
+//   6 u-au confirms 2                    u-lm active: all three roles active, installation ends
 
 // actor is who signs a block: the content's Actor and Role, and the number of
 // the officer certificate that signs.
@@ -156,6 +157,11 @@ func newEnv(t *testing.T) env {
 		t.Fatal(err)
 	}
 	return env{t: t, super: super, app: app, lists: &auth.RevocationLists{DB: app}, ctx: context.Background()}
+}
+
+// rebuild runs Rebuild with the test PKI roots and revocation lists.
+func (e env) rebuild(conn *sql.DB) error {
+	return users.Rebuild(e.ctx, conn, pki().pool, e.lists)
 }
 
 func (e env) save(s ledger.Signed) (ledger.Block, error) {
@@ -482,7 +488,7 @@ func TestRebuild_ReproducesUsersTable_FR_LED_04(t *testing.T) {
 	if _, err := e.super.Exec(`DELETE FROM users`); err != nil {
 		t.Fatal(err)
 	}
-	if err := users.Rebuild(e.ctx, e.super); err != nil {
+	if err := e.rebuild(e.super); err != nil {
 		t.Fatal(err)
 	}
 	if after := snapshot(t, e.super); !reflect.DeepEqual(before, after) {
@@ -497,7 +503,7 @@ func TestRebuild_AsApplicationAccount_FR_LED_04(t *testing.T) {
 	if _, err := e.super.Exec(`DELETE FROM users`); err != nil {
 		t.Fatal(err)
 	}
-	if err := users.Rebuild(e.ctx, e.app); err != nil {
+	if err := e.rebuild(e.app); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(before, snapshot(t, e.super)) {
@@ -509,7 +515,7 @@ func TestRebuild_RefusesWhenUsersNotEmpty_FR_LED_04(t *testing.T) {
 	e := newEnv(t)
 	e.install()
 	before := snapshot(t, e.app)
-	if err := users.Rebuild(e.ctx, e.app); err == nil {
+	if err := e.rebuild(e.app); err == nil {
 		t.Fatal("Rebuild must refuse a table that is not empty")
 	}
 	if !reflect.DeepEqual(before, snapshot(t, e.app)) {
@@ -519,7 +525,7 @@ func TestRebuild_RefusesWhenUsersNotEmpty_FR_LED_04(t *testing.T) {
 
 func TestRebuild_EmptyLedgerLeavesTableEmpty_FR_LED_04(t *testing.T) {
 	e := newEnv(t)
-	if err := users.Rebuild(e.ctx, e.app); err != nil {
+	if err := e.rebuild(e.app); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(snapshot(t, e.app)); n != 0 {
@@ -541,7 +547,7 @@ func TestRebuild_RefusesLedgerThatBreaksTheRules_FR_LED_04(t *testing.T) {
 	if _, err := e.super.Exec(`DELETE FROM users`); err != nil {
 		t.Fatal(err)
 	}
-	if err := users.Rebuild(e.ctx, e.app); !errors.Is(err, users.ErrRefused) {
+	if err := e.rebuild(e.app); !errors.Is(err, users.ErrRefused) {
 		t.Fatalf("want ErrRefused, got %v", err)
 	}
 	if n := len(snapshot(t, e.app)); n != 0 {
@@ -642,12 +648,71 @@ func TestSave_ProposerNoLongerActiveCannotBeConfirmed_N4(t *testing.T) {
 	e.refusedAndNothingSaved(s, pki().pool)
 }
 
-func TestSave_InstallationEndsAtFirstConfirmation_D9(t *testing.T) {
+// S1: installation lasts until a super_admin, a lab_manager and an auditor are all active.
+func TestSave_InstallationEndsWhenThreeRolesActive_D9(t *testing.T) {
 	e := newEnv(t)
-	e.mustPropose(sa, selfRec(sa, "Super Admin"))
-	e.mustPropose(lm, selfRec(lm, "Lab Manager"))
+	p1 := e.mustPropose(sa, selfRec(sa, "Super Admin"))
+	p2 := e.mustPropose(lm, selfRec(lm, "Lab Manager"))
 	p3 := e.mustPropose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
 	e.mustConfirm(lm, p3)
-	s, _ := mk(t, "user.proposed", sa, analyst.data()) // u-sa is named but not yet active
+	e.mustConfirm(au, p1)
+	// u-lm is still only named: installation goes on, so a new Super Admin may self-propose.
+	x := actor{"u-x", auth.SuperAdmin, 7}
+	e.mustPropose(x, selfRec(x, "X"))
+	e.mustConfirm(au, p2) // all three roles active: installation ends
+	y := actor{"u-y", auth.SuperAdmin, 8}
+	s, _ := mk(t, "user.proposed", y, selfRec(y, "Y").data())
 	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+// S1a at Save: an analyst may not self-propose during installation.
+func TestSave_InstallationAnalystSelfProposalRefused_S1a(t *testing.T) {
+	e := newEnv(t)
+	an := actor{"u-an", auth.Analyst, 10}
+	s, _ := mk(t, "user.proposed", an, selfRec(an, "Analyst One").data())
+	e.refusedAndNothingSaved(s, pki().pool)
+}
+
+// ---------- S2: Rebuild verifies every user block's signature ----------
+
+// A ledger whose user blocks have real certificates but junk signatures, put
+// in by AppendChecked with an accepting check (which bypasses Save), must not
+// become users.
+func TestRebuild_JunkSignaturesRefused_S2(t *testing.T) {
+	e := newEnv(t)
+	e.install()
+	accept := func(context.Context, *sql.Tx, ledger.Block) error { return nil }
+	sp, pid := mk(t, "user.proposed", sa, analyst.data())
+	sp.Signatures[0].Sig = "CCCC"
+	if _, err := ledger.AppendChecked(e.ctx, e.app, sp, t0, accept); err != nil {
+		t.Fatal(err)
+	}
+	sc, _ := mk(t, "user.confirmed", lm, confirmData(pid))
+	sc.Signatures[0].Sig = "CCCC"
+	if _, err := ledger.AppendChecked(e.ctx, e.app, sc, t0, accept); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.super.Exec(`DELETE FROM users`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.rebuild(e.app); !errors.Is(err, users.ErrRefused) {
+		t.Fatalf("want ErrRefused, got %v", err)
+	}
+	if n := len(snapshot(t, e.app)); n != 0 {
+		t.Fatalf("%d users written from forged blocks, want 0", n)
+	}
+}
+
+func TestRebuild_UntrustedRootRefused_S2(t *testing.T) {
+	e := newEnv(t)
+	buildHistory(e)
+	if _, err := e.super.Exec(`DELETE FROM users`); err != nil {
+		t.Fatal(err)
+	}
+	if err := users.Rebuild(e.ctx, e.app, otherRoots(t), e.lists); !errors.Is(err, users.ErrRefused) {
+		t.Fatalf("want ErrRefused, got %v", err)
+	}
+	if n := len(snapshot(t, e.app)); n != 0 {
+		t.Fatalf("%d users written, want 0", n)
+	}
 }

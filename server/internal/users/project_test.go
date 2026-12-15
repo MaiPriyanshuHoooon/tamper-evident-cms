@@ -70,7 +70,7 @@ func (c *chain) confirm(a actor, proposal string) int64 {
 
 func (c *chain) change(p, cf actor, r rec) int64 { return c.confirm(cf, c.propose(p, r)) }
 
-// install is the same installation sequence as env.install: blocks 1-6.
+// install is the same installation sequence as env.install: blocks 1-6 (installation ends at block 6, when all three roles are active).
 func (c *chain) install() {
 	c.t.Helper()
 	p1 := c.propose(sa, selfRec(sa, "Super Admin"))
@@ -430,11 +430,37 @@ func TestProject_InstallationSelfProposalMustUseOwnCertificate_D9(t *testing.T) 
 
 func TestProject_InstallationNonSelfProposalKeepsRoleRule_D9(t *testing.T) {
 	c := &chain{t: t}
-	an := actor{"u-an", auth.Analyst, 10}
-	c.propose(an, selfRec(an, "Analyst One")) // self-proposal: no proposer role rule
+	c.propose(lm, selfRec(lm, "Lab Manager")) // self-proposal: no proposer role rule
 	c.mustProject()
-	c.propose(an, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.propose(lm, rec{"u-au", "Auditor", auth.Auditor, 3, true}) // a Lab Manager may not propose an Auditor
 	refused(t, c)
+}
+
+// S1a: during installation only super_admin and lab_manager may propose their own record.
+func TestProject_InstallationSelfProposalOnlyForSuperAdminAndLabManager_S1a(t *testing.T) {
+	for _, r := range []auth.Role{auth.Analyst, auth.Auditor, auth.TeamLead} {
+		t.Run(string(r), func(t *testing.T) {
+			c := &chain{t: t}
+			x := actor{"u-x", r, 10}
+			c.propose(x, selfRec(x, "X"))
+			refused(t, c)
+		})
+	}
+	t.Run("ghost analyst after a Super Admin was named", func(t *testing.T) {
+		c := &chain{t: t}
+		c.propose(sa, selfRec(sa, "Super Admin"))
+		c.mustProject()
+		an := actor{"ghost", auth.Analyst, 50}
+		c.propose(an, selfRec(an, "Ghost"))
+		refused(t, c)
+	})
+	for _, a := range []actor{sa, lm} {
+		t.Run("allowed for "+string(a.Role), func(t *testing.T) {
+			c := &chain{t: t}
+			c.propose(a, selfRec(a, "Officer"))
+			c.mustProject()
+		})
+	}
 }
 
 func TestProject_InstallationConfirmerMustBeNamed_D9(t *testing.T) {
@@ -468,39 +494,107 @@ func TestProject_InstallationNameUsedOnce_D9(t *testing.T) {
 	refused(t, c)
 }
 
-func TestProject_InstallationEndsAtFirstConfirmation_D9(t *testing.T) {
-	setup := func(t *testing.T) *chain {
-		c := &chain{t: t}
-		c.propose(sa, selfRec(sa, "Super Admin"))
-		c.propose(lm, selfRec(lm, "Lab Manager"))
-		p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
-		c.confirm(lm, p3) // installation ends here; only u-au is active
+// installation until the Auditor is active (blocks 1-4): u-sa and u-lm are named only.
+func installUntilAuditor(t *testing.T) *chain {
+	c := &chain{t: t}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.propose(lm, selfRec(lm, "Lab Manager"))
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.confirm(lm, p3)
+	c.mustProject()
+	return c
+}
+
+// Installation lasts until a super_admin, a lab_manager and an auditor are all active.
+func TestProject_InstallationLastsUntilThreeRolesActive_D9(t *testing.T) {
+	t.Run("an active Auditor alone does not end it", func(t *testing.T) {
+		c := installUntilAuditor(t)
+		c.propose(sa, analyst) // u-sa is only named, and may still act
+		x := actor{"u-x", auth.SuperAdmin, 7}
+		c.propose(x, selfRec(x, "X")) // a new self-proposal is still allowed
 		c.mustProject()
-		return c
-	}
-	t.Run("a named but inactive actor is refused", func(t *testing.T) {
-		c := setup(t)
-		c.propose(sa, analyst)
-		refused(t, c)
 	})
-	t.Run("a new self-proposal is refused", func(t *testing.T) {
-		c := setup(t)
+	t.Run("Super Admin and Auditor active, Lab Manager only named", func(t *testing.T) {
+		c := installUntilAuditor(t)
+		c.confirm(au, c.proposals[0]) // u-sa active
+		x := actor{"u-x", auth.SuperAdmin, 7}
+		c.propose(x, selfRec(x, "X"))
+		c.mustProject()
+	})
+	t.Run("all three active ends it", func(t *testing.T) {
+		c := &chain{t: t}
+		c.install()
+		c.mustProject()
 		x := actor{"u-x", auth.SuperAdmin, 7}
 		c.propose(x, selfRec(x, "X"))
 		refused(t, c)
 	})
 }
 
-// The first confirmation makes an inactive record: nobody is active, and
-// installation is still over.
-func TestProject_InstallationEndsEvenIfNobodyIsActive_D9(t *testing.T) {
+// An inactive confirmed record does not count: installation is not over.
+func TestProject_InactiveAuditorDoesNotEndInstallation_D9(t *testing.T) {
 	c := &chain{t: t}
 	c.propose(sa, selfRec(sa, "Super Admin"))
 	c.propose(lm, selfRec(lm, "Lab Manager"))
 	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, false})
 	c.confirm(lm, p3)
 	c.mustProject()
-	c.propose(sa, analyst)
+	c.propose(sa, analyst) // sa is still named, installation still on
+	c.mustProject()
+}
+
+// S1b: an installation-era proposal whose proposer never became active cannot be confirmed afterwards.
+func TestProject_InstallationProposalOfNeverActiveProposerRefused_S1b(t *testing.T) {
+	c := &chain{t: t}
+	sa2 := actor{"u-sa2", auth.SuperAdmin, 4}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.propose(lm, selfRec(lm, "Lab Manager"))
+	c.propose(sa2, selfRec(sa2, "Second Super Admin")) // named, never confirmed
+	p := c.propose(sa2, analyst)                       // installation proposal by a proposer who never becomes active
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	c.confirm(lm, p3)
+	c.confirm(au, c.proposals[0])
+	c.confirm(au, c.proposals[1]) // installation ends: u-sa, u-lm, u-au active
+	c.mustProject()
+	c.confirm(lm, p)
+	refused(t, c)
+}
+
+// The bootstrap proposals made by the actors who do become active are still confirmable.
+func TestProject_InstallationProposalOfActiveProposerConfirmedAfterwards_S1b(t *testing.T) {
+	c := &chain{t: t}
+	c.propose(sa, selfRec(sa, "Super Admin"))
+	c.propose(lm, selfRec(lm, "Lab Manager"))
+	p3 := c.propose(sa, rec{"u-au", "Auditor", auth.Auditor, 3, true})
+	pAn := c.propose(sa, analyst) // made during installation
+	c.confirm(lm, p3)
+	c.confirm(au, c.proposals[0])
+	c.confirm(au, c.proposals[1])
+	c.confirm(lm, pAn) // after installation; u-sa is active and still a Super Admin
+	if byID(t, c.mustProject(), "u-an").Role != auth.Analyst {
+		t.Fatal("change not applied")
+	}
+}
+
+// ---------- S8: the proposer must still hold a valid proposer role at confirmation ----------
+
+func TestProject_DemotedSuperAdminProposalRefused_S8(t *testing.T) {
+	c := &chain{t: t}
+	c.install()
+	p := c.propose(sa, analyst)                                         // open proposal
+	c.change(lm, au, rec{"u-sa", "Super Admin", auth.Analyst, 1, true}) // u-sa demoted, still active
+	c.mustProject()
+	c.confirm(lm, p)
+	refused(t, c)
+}
+
+func TestProject_DemotedLabManagerProposalForSuperAdminRefused_S8(t *testing.T) {
+	c := &chain{t: t}
+	c.install()
+	p := c.propose(lm, rec{"u-sa", "Renamed", auth.SuperAdmin, 1, true}) // open: a Lab Manager's proposal about a Super Admin
+	c.change(sa, au, rec{"u-lm", "Lab Manager", auth.Analyst, 2, true})  // u-lm demoted, still active
+	c.mustProject()
+	c.confirm(au, p)
 	refused(t, c)
 }
 

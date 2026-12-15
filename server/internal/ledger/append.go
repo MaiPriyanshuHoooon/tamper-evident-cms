@@ -33,14 +33,6 @@ type Signed struct {
 // contention saved_at can be a second or so out of block order. Block order
 // (n) is the custody order; saved_at is only the time the caller made it.
 func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Block, error) {
-	// N6: user.* blocks change who may act, so only users.Save writes them,
-	// through AppendChecked with its rules as the check.
-	var c struct {
-		Action string `json:"action"`
-	}
-	if err := json.Unmarshal(s.Content, &c); err == nil && strings.HasPrefix(c.Action, "user.") {
-		return Block{}, fmt.Errorf("ledger: append: %q is written only by the users package", c.Action)
-	}
 	return AppendChecked(ctx, conn, s, savedAt, nil)
 }
 
@@ -51,6 +43,16 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 // saved and that error is returned (wrapped, so errors.Is finds it).
 func AppendChecked(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time,
 	check func(ctx context.Context, tx *sql.Tx, next Block) error) (Block, error) {
+	// N6, S5: user.* blocks change who may act, so only users.Save writes them,
+	// through AppendChecked with its rules as the check.
+	if check == nil {
+		var c struct {
+			Action string `json:"action"`
+		}
+		if err := json.Unmarshal(s.Content, &c); err == nil && strings.HasPrefix(c.Action, "user.") {
+			return Block{}, fmt.Errorf("ledger: append: %q is written only by the users package", c.Action)
+		}
+	}
 	caseRef, id, err := readContent(s.Content)
 	if err != nil {
 		return Block{}, fmt.Errorf("ledger: append: %w", err)

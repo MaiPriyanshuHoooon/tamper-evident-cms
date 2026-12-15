@@ -5,7 +5,9 @@ package users
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -41,11 +43,27 @@ func refuse(n int64, format string, a ...any) error {
 
 // proposal is a user.proposed block that may still be confirmed.
 type proposal struct {
-	proposer   string
-	rec        User
-	version    int64 // the target's LastBlock when proposed; 0 if it did not exist
-	confirmed  bool
-	installing bool // made during installation: its proposer need not be active
+	proposer  string
+	rec       User
+	version   int64 // the target's LastBlock when proposed; 0 if it did not exist
+	confirmed bool
+}
+
+// userBlock is one accepted user block with the certificate registered for its
+// actor: the one its signature must verify against (S2).
+type userBlock struct {
+	n          int64
+	env        ledger.Envelope
+	registered [32]byte
+}
+
+// verify runs auth.CheckSignature on the block's one signature, at its saved_at.
+// Save and Rebuild both use it.
+func (b userBlock) verify(ctx context.Context, lists *auth.RevocationLists, roots *x509.CertPool) error {
+	if err := auth.CheckSignature(ctx, lists, b.env.Signatures[0], b.env.Content, roots, b.registered, b.env.SavedAt); err != nil {
+		return fmt.Errorf("%w: block %d: signature: %w", ErrRefused, b.n, err)
+	}
+	return nil
 }
 
 // Project builds the users from the blocks, in order, and refuses a block that
@@ -56,15 +74,18 @@ func Project(blocks []ledger.Block) ([]User, error) {
 	return users, err
 }
 
-// project is Project, and also returns the certificate registered for the
-// actor of the last user block: the one its signature must be made with.
+// project is Project, and also returns every user block with the certificate
+// registered for its actor.
 //
-// Installation lasts from the start of the ledger until the first accepted
-// user.confirmed (D-9). Nobody is in the table yet, so an actor is trusted
-// only as far as an installation proposal names it, with its role and
+// Installation lasts from the start of the ledger until an active Super
+// Admin, Lab Manager and Auditor all exist (D-9). Until then an actor is
+// trusted only as far as an installation proposal names it, with its role and
 // certificate. Each user_id may be named by one installation proposal only.
-func project(blocks []ledger.Block) ([]User, [32]byte, error) {
-	var registered [32]byte
+// A self-proposal skips the proposer role rule, for super_admin and
+// lab_manager only (S1a). After installation, confirming any proposal needs
+// its proposer to be active and still a valid proposer for the target (S1b, S8).
+func project(blocks []ledger.Block) ([]User, []userBlock, error) {
+	var checked []userBlock
 	byID := map[string]User{}
 	proposals := map[string]*proposal{} // by the proposal's one-time ID
 	named := map[string]User{}          // installation proposals, by user_id
@@ -72,7 +93,7 @@ func project(blocks []ledger.Block) ([]User, [32]byte, error) {
 	for _, b := range blocks {
 		e, err := ledger.ParseEnvelope(b.Envelope)
 		if err != nil {
-			return nil, registered, fmt.Errorf("users: block %d: %w", b.N, err)
+			return nil, nil, fmt.Errorf("users: block %d: %w", b.N, err)
 		}
 		var c struct {
 			Action string          `json:"action"`
@@ -83,14 +104,14 @@ func project(blocks []ledger.Block) ([]User, [32]byte, error) {
 			Data   json.RawMessage `json:"data"`
 		}
 		if err := json.Unmarshal(e.Content, &c); err != nil {
-			return nil, registered, fmt.Errorf("users: block %d: content: %w", b.N, err)
+			return nil, nil, fmt.Errorf("users: block %d: content: %w", b.N, err)
 		}
 		if c.Action != actionProposed && c.Action != actionConfirmed {
 			continue
 		}
 		signer, err := checkSigned(b.N, e, c.Actor, c.Case)
 		if err != nil {
-			return nil, registered, err
+			return nil, nil, err
 		}
 		var rec User
 		var proposalID string
@@ -100,67 +121,85 @@ func project(blocks []ledger.Block) ([]User, [32]byte, error) {
 			proposalID, err = parseConfirmation(b.N, c.Data)
 		}
 		if err != nil {
-			return nil, registered, err
+			return nil, nil, err
 		}
-		// A self-proposal is the only way the first two installation
-		// proposals can exist, so it is the one place the proposer role rule is skipped.
-		selfProposal := installing && c.Action == actionProposed && rec.UserID == c.Actor && string(rec.Role) == c.Role
-		registered, err = actorCert(b.N, installing, byID, named, c.Actor, c.Role, rec, selfProposal)
+		// A self-proposal is the only way the first two installation proposals
+		// can exist, so it is the one place the proposer role rule is skipped.
+		selfProposal := installing && c.Action == actionProposed && rec.UserID == c.Actor && string(rec.Role) == c.Role &&
+			(rec.Role == auth.SuperAdmin || rec.Role == auth.LabManager)
+		registered, err := actorCert(b.N, installing, byID, named, c.Actor, c.Role, rec, selfProposal)
 		if err != nil {
-			return nil, registered, err
+			return nil, nil, err
 		}
 		if signer != registered {
-			return nil, registered, refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor)
+			return nil, nil, refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor)
 		}
+		checked = append(checked, userBlock{n: b.N, env: e, registered: registered})
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
 		if c.Action == actionProposed {
 			if err := checkCertUnused(b.N, byID, named, installing, rec); err != nil {
-				return nil, registered, err
+				return nil, nil, err
 			}
 			if _, dup := named[rec.UserID]; installing && dup {
-				return nil, registered, refuse(b.N, "installation already named %s", rec.UserID)
+				return nil, nil, refuse(b.N, "installation already named %s", rec.UserID)
 			}
 			cur, exists := byID[rec.UserID]
 			if !selfProposal && !proposerMayChange(role, cur, exists, rec) {
-				return nil, registered, refuse(b.N, "%s may not propose this change", c.Role)
+				return nil, nil, refuse(b.N, "%s may not propose this change", c.Role)
 			}
 			if installing {
 				named[rec.UserID] = rec
 			}
-			proposals[c.ID] = &proposal{proposer: c.Actor, rec: rec, version: cur.LastBlock, installing: installing}
+			proposals[c.ID] = &proposal{proposer: c.Actor, rec: rec, version: cur.LastBlock}
 			continue
 		}
 		p, ok := proposals[proposalID]
 		if !ok {
-			return nil, registered, refuse(b.N, "no such proposal")
+			return nil, nil, refuse(b.N, "no such proposal")
 		}
 		if p.confirmed {
-			return nil, registered, refuse(b.N, "proposal already confirmed")
+			return nil, nil, refuse(b.N, "proposal already confirmed")
 		}
 		cur := byID[p.rec.UserID] // zero value, LastBlock 0, when the user is new
 		if cur.LastBlock != p.version {
-			return nil, registered, refuse(b.N, "proposal is stale: user %s changed after it", p.rec.UserID)
+			return nil, nil, refuse(b.N, "proposal is stale: user %s changed after it", p.rec.UserID)
 		}
 		if c.Actor == p.proposer {
-			return nil, registered, refuse(b.N, "the proposer may not confirm")
+			return nil, nil, refuse(b.N, "the proposer may not confirm")
 		}
-		if !p.installing && !byID[p.proposer].Active {
-			return nil, registered, refuse(b.N, "proposer %s is no longer active", p.proposer)
+		if !installing {
+			prop := byID[p.proposer]
+			if !prop.Active || !proposerMayChange(prop.Role, cur, cur.LastBlock != 0, p.rec) {
+				return nil, nil, refuse(b.N, "proposer %s is no longer an active user who may propose this change", p.proposer)
+			}
 		}
 		if !confirmerMayChange(role, cur, p.rec) {
-			return nil, registered, refuse(b.N, "%s may not confirm this change", c.Role)
+			return nil, nil, refuse(b.N, "%s may not confirm this change", c.Role)
 		}
 		p.confirmed = true
 		p.rec.LastBlock = b.N
 		byID[p.rec.UserID] = p.rec
-		installing = false
+		if installing {
+			installing = !rolesActive(byID)
+		}
 	}
 	out := make([]User, 0, len(byID))
 	for _, u := range byID {
 		out = append(out, u)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UserID < out[j].UserID })
-	return out, registered, nil
+	return out, checked, nil
+}
+
+// rolesActive reports whether an active Super Admin, Lab Manager and Auditor all exist.
+func rolesActive(byID map[string]User) bool {
+	have := map[auth.Role]bool{}
+	for _, u := range byID {
+		if u.Active {
+			have[u.Role] = true
+		}
+	}
+	return have[auth.SuperAdmin] && have[auth.LabManager] && have[auth.Auditor]
 }
 
 // checkSigned holds a user block to its form: one DSC signature by the actor

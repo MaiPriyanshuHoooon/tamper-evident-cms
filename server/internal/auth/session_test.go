@@ -271,3 +271,83 @@ func TestSessions_Rights_FR_AUTH_03(t *testing.T) {
 		t.Errorf("sessions table missing (err %v)", err)
 	}
 }
+
+// ---------- S3 / D-11: sessions expire ----------
+
+func TestSessionLifetimes_D11(t *testing.T) {
+	if auth.SessionMaxAge != 12*time.Hour {
+		t.Errorf("SessionMaxAge = %v, want 12h", auth.SessionMaxAge)
+	}
+	if auth.SessionIdle != 2*time.Hour {
+		t.Errorf("SessionIdle = %v, want 2h", auth.SessionIdle)
+	}
+}
+
+func lastSeen(t *testing.T, app *sql.DB) time.Time {
+	t.Helper()
+	var ls time.Time
+	if err := app.QueryRow(`SELECT last_seen FROM sessions`).Scan(&ls); err != nil {
+		t.Fatal(err)
+	}
+	return ls.UTC()
+}
+
+func newSession(t *testing.T) (auth.Sessions, *sql.DB, string) {
+	t.Helper()
+	_, app := sessionDB(t)
+	addUser(t, app, "u-1", "analyst", true)
+	s := auth.Sessions{DB: app}
+	token, _, err := s.Create(context.Background(), "u-1", "10.0.0.5", sessNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, app, token
+}
+
+func TestSessions_AbsoluteLifetimeEvenIfActive_FR_AUTH_03(t *testing.T) {
+	s, _, token := newSession(t)
+	for h := 1; h <= 11; h++ { // used every hour, so never idle
+		if _, err := s.Lookup(context.Background(), token, sessNow.Add(time.Duration(h)*time.Hour)); err != nil {
+			t.Fatalf("Lookup at %dh: %v", h, err)
+		}
+	}
+	if _, err := s.Lookup(context.Background(), token, sessNow.Add(12*time.Hour+time.Minute)); !errors.Is(err, auth.ErrNoSession) {
+		t.Errorf("Lookup after 12h err = %v, want ErrNoSession", err)
+	}
+}
+
+func TestSessions_IdleTooLongRefused_FR_AUTH_03(t *testing.T) {
+	s, _, token := newSession(t)
+	if _, err := s.Lookup(context.Background(), token, sessNow.Add(2*time.Hour+time.Minute)); !errors.Is(err, auth.ErrNoSession) {
+		t.Errorf("Lookup after 2h idle err = %v, want ErrNoSession", err)
+	}
+}
+
+func TestSessions_JustInsideIdleAcceptedAndRefreshed_FR_AUTH_03(t *testing.T) {
+	s, app, token := newSession(t)
+	at := sessNow.Add(time.Hour + 59*time.Minute)
+	if _, err := s.Lookup(context.Background(), token, at); err != nil {
+		t.Fatalf("Lookup at 1h59m idle: %v", err)
+	}
+	if got := lastSeen(t, app); !got.Equal(at) {
+		t.Errorf("last_seen = %v, want %v", got, at)
+	}
+	// Only the refresh makes a second 1h59m gap acceptable (3h58m after creation).
+	if _, err := s.Lookup(context.Background(), token, at.Add(time.Hour+59*time.Minute)); err != nil {
+		t.Errorf("Lookup 1h59m after the refresh: %v", err)
+	}
+}
+
+func TestSessions_ExpiredSessionNotRefreshedByLookup_FR_AUTH_03(t *testing.T) {
+	s, app, token := newSession(t)
+	if _, err := s.Lookup(context.Background(), token, sessNow.Add(2*time.Hour+30*time.Minute)); !errors.Is(err, auth.ErrNoSession) {
+		t.Fatalf("err = %v, want ErrNoSession", err)
+	}
+	if got := lastSeen(t, app); !got.Equal(sessNow) {
+		t.Errorf("a refused Lookup moved last_seen to %v", got)
+	}
+	// If the refused Lookup had refreshed last_seen, this one would be accepted.
+	if _, err := s.Lookup(context.Background(), token, sessNow.Add(4*time.Hour)); !errors.Is(err, auth.ErrNoSession) {
+		t.Errorf("expired session usable after a refresh attempt: err = %v", err)
+	}
+}

@@ -15,6 +15,13 @@ import (
 // active user. It does not say which of those failed.
 var ErrNoSession = errors.New("auth: no session")
 
+// Session lifetimes (D-11): a session ends this long after it was created, or
+// after this long without use.
+const (
+	SessionMaxAge = 12 * time.Hour
+	SessionIdle   = 2 * time.Hour
+)
+
 // Session is what a request needs to know about the signed-in user. Role is
 // read from the users table on every Lookup, so a role change applies at once.
 type Session struct {
@@ -81,7 +88,8 @@ func createSession(ctx context.Context, q rowQuerier, userID, ip string, now tim
 	return token, Session{UserID: userID, Role: r, CSRF: csrf}, nil
 }
 
-// Lookup finds the live session for token, joins the user's current role and
+// Lookup finds the live session for token (not past SessionMaxAge or SessionIdle; the
+// check is in the UPDATE, so an expired row is not refreshed), joins the user's current role and
 // active flag, and records now as its last use.
 func (s Sessions) Lookup(ctx context.Context, token string, now time.Time) (Session, error) {
 	var sess Session
@@ -90,8 +98,9 @@ func (s Sessions) Lookup(ctx context.Context, token string, now time.Time) (Sess
 		UPDATE sessions s SET last_seen = $2
 		FROM users u
 		WHERE s.id_hash = $1 AND u.user_id = s.user_id AND u.active
+		  AND $2 - s.created <= make_interval(secs => $3) AND $2 - s.last_seen <= make_interval(secs => $4)
 		RETURNING s.user_id, u.role, s.csrf`,
-		tokenHash(token), now.UTC()).Scan(&sess.UserID, &role, &sess.CSRF)
+		tokenHash(token), now.UTC(), SessionMaxAge.Seconds(), SessionIdle.Seconds()).Scan(&sess.UserID, &role, &sess.CSRF)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, ErrNoSession
 	}

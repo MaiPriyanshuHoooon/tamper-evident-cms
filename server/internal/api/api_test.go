@@ -16,8 +16,6 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 )
 
-var apiNow = time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
-
 // apiDB returns a migrated database as cms_app with one user per role (u-<role>) and one block.
 func apiDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -47,7 +45,7 @@ type login struct {
 
 func loginAs(t *testing.T, s auth.Sessions, r auth.Role) login {
 	t.Helper()
-	tok, sess, err := s.Create(context.Background(), "u-"+string(r), "10.0.0.5", apiNow)
+	tok, sess, err := s.Create(context.Background(), "u-"+string(r), "10.0.0.5", time.Now()) // the router looks sessions up at time.Now(); sessions expire (D-11)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -199,3 +199,16 @@ func TestAppendChecked_AcceptsUserActions_N6(t *testing.T) {
 		t.Fatalf("AppendChecked with a check must accept user actions: %v", err)
 	}
 }
+
+// S5: AppendChecked with no check refuses user.* exactly like Append.
+func TestAppendChecked_NilCheckRefusesUserActions_S5(t *testing.T) {
+	conn := scratchDB(t)
+	for _, action := range []string{"user.proposed", "user.confirmed", "user.anything"} {
+		if _, err := ledger.AppendChecked(context.Background(), conn, userSigned(t, action), fixedTime, nil); err == nil {
+			t.Errorf("AppendChecked with a nil check accepted %s", action)
+		}
+	}
+	if n := countRows(t, conn); n != 0 {
+		t.Fatalf("%d blocks saved, want 0", n)
+	}
+}

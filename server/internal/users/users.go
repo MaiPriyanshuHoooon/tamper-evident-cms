@@ -37,12 +37,12 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 			if err != nil {
 				return err
 			}
-			projected, registered, err := project(append(blocks, next))
+			projected, checked, err := project(append(blocks, next))
 			if err != nil {
 				return err
 			}
-			if err := auth.CheckSignature(ctx, lists, s.Signatures[0], s.Content, roots, registered, savedAt); err != nil {
-				return fmt.Errorf("%w: block %d: signature: %w", ErrRefused, next.N, err)
+			if err := checked[len(checked)-1].verify(ctx, lists, roots); err != nil { // the last user block is next
+				return err
 			}
 			if c.Action != actionConfirmed {
 				return nil
@@ -57,8 +57,9 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 }
 
 // Rebuild fills an empty users table from the ledger. It refuses a ledger that
-// Project refuses, and a table that is not empty.
-func Rebuild(ctx context.Context, conn *sql.DB) error {
+// Project refuses, a user block whose signature fails auth.CheckSignature at
+// its saved_at (S2), and a table that is not empty. Nothing is written then.
+func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *auth.RevocationLists) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("users: rebuild: begin: %w", err)
@@ -79,9 +80,14 @@ func Rebuild(ctx context.Context, conn *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	projected, err := Project(blocks)
+	projected, checked, err := project(blocks)
 	if err != nil {
 		return err
+	}
+	for _, b := range checked {
+		if err := b.verify(ctx, lists, roots); err != nil {
+			return err
+		}
 	}
 	for _, u := range projected {
 		if err := upsert(ctx, tx, u); err != nil {
