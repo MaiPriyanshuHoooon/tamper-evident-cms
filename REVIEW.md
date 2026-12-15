@@ -210,7 +210,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixes in progress
 - **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
-- **Security fixes:** S1, S2, S3, S5, S8 (`fix(identity): close security audit S1-S3, S5, S8`). Re-audit pending.
+- **Security fixes:** S1, S2, S3, S5, S8 (`fix(identity): close security audit S1-S3, S5, S8`). Re-audit: S1–S3, S5, S8 closed; new blocking R1 (installation window lets two outside DSCs confirm an analyst) — fix in progress; R2–R4 open (ceremony order, back-dated `saved_at` until M6 receipts, S5 guard only for nil check).
 - **Findings left open:** code review N1–N3, N7, N9, N11; security S4, S6, S7, S9–S13 (brute-force limits, timing, KeyUsage must close before the sign-in endpoint opens).
 - **Full record:** [`docs/08-reviews/M2-identity.md`](docs/08-reviews/M2-identity.md)
 

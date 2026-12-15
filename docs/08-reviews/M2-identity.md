@@ -54,5 +54,28 @@ Checked and found sound: content and envelope parsing (canonical form, duplicate
 - S5: `ledger.AppendChecked` with no check refuses `user.*` like `Append`.
 - S8: covered by the S1 confirmation rule (proposer role is checked again at confirmation).
 
+### Re-audit of dbe1b4b (security-auditor, Opus): FAIL
+Scope: `git diff 723eb3f..dbe1b4b -- server/`. The earlier attacks were run again as scratch tests against HEAD, with new attacks on the installation end condition and on the signature check in Rebuild. The scratch tests were deleted afterwards and no production code was changed. `make test` was run once afterwards: all Go packages and the web test passed.
+
+Earlier findings, checked again:
+| # | Result |
+|---|---|
+| S1a | Closed. An `analyst` self-proposal is refused. |
+| S1b | Closed. A `lab_manager` self-proposal left open after installation, then confirmed by the Auditor, is refused because its proposer is not active. |
+| S2 | Closed. Junk signatures with the real certificates: Rebuild refuses with an ECDSA verification failure and writes nothing. |
+| S3 | Closed by reading the code: the absolute and idle limits are in the `WHERE` of the `UPDATE` (`auth/session.go:101`), so an expired row is neither returned nor refreshed. The new session tests cover it. |
+| S5 | Closed. `AppendChecked(…, nil)` refuses `user.proposed`. |
+| S8 | Closed. A Super Admin demoted to analyst: their open proposal is refused. |
+
+New findings:
+| # | Severity | file:line | Finding and attack | Fixed in |
+|---|---|---|---|---|
+| R1 | Blocking | `users/project.go:170`, `:183`, `:238` | **Installation now stays open across several confirmations. During it, anyone who names themselves can confirm accounts with no proposer check, and the real ceremony then finishes normally, so the extra account is easy to miss.** Proven, while the real officers are partway through the D-9 sequence: outsider X names himself `super_admin`, Y names himself `lab_manager` (two DSCs, one person). X proposes analyst `u-w`, and Y confirms it. The confirmation is accepted because during installation the actor needs only to be named (`:238`) and the proposer is not checked (`:170`). The ceremony then completes (`:183`), and `u-w` stays active although X and Y never became users. One person has made an active account, against FR-ADM-04 and against D-9's own rule that proposals from people who never became active cannot be confirmed. Before dbe1b4b, this confirmation would have ended installation at once and broken the real ceremony, which would have been noticed; the new end condition makes it silent. Fix (one option): during installation accept only proposals whose record role is `super_admin`, `lab_manager` or `auditor`. When installation ends, refuse the block if any account confirmed during installation was proposed or confirmed by a named actor who is not then active. | open |
+| R2 | Non-blocking | `users/project.go:183` | The order of confirmations decides who ends installation. Proven: the Auditor confirms an outsider's `lab_manager` self-proposal while installation is open. The Auditor then confirms the real Super Admin, which ends installation, and the real Lab Manager's proposal is refused afterwards because its proposer is not active. This needs the Auditor's signature, so it is a ceremony hazard and not a one-person attack. D-9 should require that the confirmation screen names the proposer. Related accepted risk, confirmed by test: one person with three DSCs can complete installation alone and lock out the real installers (D-9 "Risk"). | open (D-9) |
+| R3 | Non-blocking | `users/project.go:62-63` | Rebuild checks each signature at the block's own `saved_at`, and whoever writes the block sets that value. A forger holding a revoked or expired private key could back-date `saved_at` into the certificate's valid period. Rebuild must use the Auditor's receipt time once M6 provides it, as S10 and FR-SIG-02 already say. | open (M6) |
+| R4 | Non-blocking | `ledger/append.go:47-55` | The S5 guard applies only to a nil check. Any caller that passes a check which accepts everything still writes `user.*` blocks. It is safe today because only `users.Save` passes a check; keep it that way. | open |
+
+**Re-audit verdict: FAIL.** R1 is blocking: one person can create an active account during the installation window.
+
 ## User module review
 Not yet: waiting for Priyanshu.
