@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M2 Identity — in progress
-- **Last feature done:** M3 F3.6–F3.8 evidence items, device details, condition at seizure
-- **Next feature:** M3 F3.5 (Part A flag at acceptance), then F3.9 (lock PIN) in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md). M2 F2.5/F2.6 wait for D-8 (ADR-017).
+- **Last feature done:** M3 F3.5 missing Part A flagged
+- **Next feature:** M3 F3.9 in [`phases/P1-mvp/M3-intake.md`](phases/P1-mvp/M3-intake.md) — lock PIN encrypted, revealed only by the assigned analyst. M2 F2.5/F2.6 wait for D-8 (ADR-017).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M3 · F3.5 — `feat(cases): flag digital files without the source's Part A`
+- **Built:** `cases.MissingPartA` lists the uploaded-file items (type `digital_files`) that have no Part A from the source; `cases.CheckDocumentMarks` refuses a document that names an item not in the case. A missing Part A does not stop the IO from submitting; it is shown at acceptance. SRS: FR-CRT-03.
+- **Read first:** `server/internal/cases/parta.go`
+- **Try it:** `make test`
+- **Tests:** `make test` → all ok.
+- **Check this:** only `digital_files` items are flagged (my reading of "files the IO uploads, such as bank CCTV clips"); a CCTV recorder seized as a device is not.
+- **Not done / uncertain:** the prompt on the upload screen (M5) and the flag on the acceptance screen (M4/M5).
 
 ### [ ] M3 · F3.6 + F3.7 + F3.8 — `feat(cases): evidence items of 8 types with device details and condition at seizure; items table`
 - **Built:** `cases.ParseItems` reads the case's evidence items: one of the 8 types, mark (unique in the case, even ignoring capitals), seal number, seizure time (with time zone, kept in UTC), place and officer, device details for the s.63 Schedule (make, model, colour, serial, IMEI with check digit, UIN, UID, MAC, Cloud ID), per-type fields, condition at seizure (power, network isolation, battery, damage, SIM and card present, at least one photograph) and "lock held: yes/no". Any field named like a PIN, password or pattern is refused, so the code itself can never reach a block. `ParseCondition` is reused for the condition on arrival. Migration 0010 `items` per SDS §2.3. SRS: FR-ITEM-01, FR-ITEM-02, FR-ITEM-04, FR-ITEM-06 (seizure half).
