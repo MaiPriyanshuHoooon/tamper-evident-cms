@@ -46,6 +46,8 @@ const (
 type State struct {
 	Case  CaseState
 	Items map[string]ItemState
+	// Held is set by StateOf from the hold blocks of the ledger (FR-WF-10). Next never returns it.
+	Held bool
 }
 
 // Action is one action of SDS 10.3. Items names the items it covers; Upload is true
@@ -70,6 +72,7 @@ var (
 	ErrUnknownItem   = errors.New("workflow: unknown or missing item")
 	ErrWrongKind     = errors.New("workflow: block is of the wrong kind for the action")
 	ErrRole          = errors.New("workflow: the role may not take this action")
+	ErrHeld          = errors.New("workflow: the case is on hold")
 )
 
 const actionRegistered = "case.registered"
@@ -189,6 +192,11 @@ func anyIn(items map[string]ItemState, states ...ItemState) bool {
 	return false
 }
 
+// Actions lists every action of the rules table, sorted. The hold actions are not in it.
+func Actions() []string {
+	return slices.Sorted(maps.Keys(rules))
+}
+
 // KindOf tells whether an action is signed with the DSC or made in a session (SDS 10.3).
 func KindOf(name string) (Kind, error) {
 	r, ok := rules[name]
@@ -213,11 +221,15 @@ func CheckRole(action string, role auth.Role) error {
 }
 
 // Next returns the state after an action, or a refusal. It is pure: s is not changed and the
-// result shares no map with it. Roles are not checked here.
+// result shares no map with it. Roles are not checked here. A held case refuses every action of
+// the table with ErrHeld, before the case state is checked (FR-WF-10).
 func Next(s State, a Action) (State, error) {
 	r, ok := rules[a.Name]
 	if !ok {
 		return State{}, fmt.Errorf("%w: %q", ErrUnknownAction, a.Name)
+	}
+	if s.Held {
+		return State{}, fmt.Errorf("%w: %s", ErrHeld, a.Name)
 	}
 	if !slices.Contains(r.cases, s.Case) {
 		return State{}, fmt.Errorf("%w: %s in case state %q", ErrOutOfOrder, a.Name, s.Case)

@@ -93,11 +93,20 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 		if err != nil {
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
+		cur := states[b.CaseRef]
+		if held, ok := holdStep(cur, c, e); ok { // a hold block writes no row
+			states[b.CaseRef] = held
+			history[b.CaseRef] = append(history[b.CaseRef], b)
+			continue
+		}
 		a, err := c.action()
 		if err != nil {
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
-		cur := states[b.CaseRef]
+		if cur.Held { // Apply would have refused this block; Next gives the reason
+			_, err := Next(cur, a)
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
 		decision := hasContentCheck(c.Action)
 		if decision {
 			if err := checkDecision(ctx, tx, b, e, c, cur, history[b.CaseRef], h, roots, lists); err != nil {

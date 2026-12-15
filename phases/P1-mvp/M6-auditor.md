@@ -38,5 +38,6 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
+- From M4 F4.10 (blocking for M6): the workflow accepts `hold.released` by its shape only (two signatures by two different signers; `workflow/project.go` `holdStep`). The Auditor route that writes hold blocks must check the incident record and that the two signers are the Auditor and the Lab Manager with valid signatures, and must be the only way these blocks are written. Whole-ledger holds (no case) are not built yet.
 - From the M1 security audit (finding 2): `ledger.Append` takes `saved_at` from the caller before the lock, so under load a block may carry a `saved_at` a moment earlier than the receipt of the block before it. If the §3.6 step 6 check raises false "late" alerts, change `Append` to read an injected clock after the lock.
 - From the M0 security audit (finding 1): the emergency account can, by design, act as the table owner and switch off the add-only triggers. The live alert on its use (SDS §6) is the control; it must exist before any real use, with a test that signing in as `cms_emergency` raises an alert.
