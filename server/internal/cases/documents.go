@@ -134,6 +134,17 @@ func fingerprint(raw json.RawMessage, key string, dst *[32]byte) error {
 func CheckStored(ctx context.Context, q interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, docs []Document) error {
+	names := make([]string, len(docs))
+	for i := range docs {
+		names[i] = fmt.Sprintf("documents[%d]", i)
+	}
+	return checkStored(ctx, q, docs, names)
+}
+
+// checkStored is CheckStored with the name to report for each document.
+func checkStored(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, docs []Document, names []string) error {
 	if len(docs) == 0 {
 		return nil
 	}
@@ -159,7 +170,7 @@ func CheckStored(ctx context.Context, q interface {
 	}
 	for i, d := range docs {
 		if !have[d.SHA256] {
-			return invalid(fmt.Sprintf("documents[%d]", i), "fingerprint %s is not a stored file", hex.EncodeToString(d.SHA256[:]))
+			return invalid(names[i], "fingerprint %s is not a stored file", hex.EncodeToString(d.SHA256[:]))
 		}
 	}
 	return nil

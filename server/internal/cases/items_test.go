@@ -480,3 +480,27 @@ func TestParseItems_ConditionSeizedRequiredAndChecked_FR_ITEM_06(t *testing.T) {
 	c["power"] = "standby"
 	refusesItem(t, itemWith("condition_seized", c), "power")
 }
+
+// N3 (M3 review): the PIN-like key guard also refuses passcode, passwd, pwd, code and unlock as
+// underscore-separated words, and the whole keys lock_code, lockcode and passcode.
+func TestParseItems_MorePINLikeKeysRefused_N3(t *testing.T) {
+	for _, k := range []string{"passcode", "passwd", "pwd", "code", "unlock", "lock_code", "lockcode",
+		"screen_unlock", "device_passcode", "my_pwd", "unlock_method", "sim_passwd"} {
+		refusesItem(t, itemWith("type_fields", obj{k: "1234"}), k)
+		it := itemObj("M-1", "mobile")
+		it[k] = "1234"
+		refusesItem(t, it, k)
+		c := cond()
+		c[k] = "1234"
+		refusesItem(t, itemWith("condition_seized", c), k)
+	}
+}
+
+// Control for N3: keys that only contain these letters inside a longer word stay accepted.
+func TestParseItems_OrdinaryKeysStillAccepted_N3(t *testing.T) {
+	for _, k := range []string{"barcode", "unlocked", "pinned", "operator", "colour_family"} {
+		if _, err := parseOne(t, itemWith("type_fields", obj{k: "x"})); err != nil {
+			t.Errorf("%s: %v", k, err)
+		}
+	}
+}

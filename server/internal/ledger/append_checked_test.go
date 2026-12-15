@@ -212,3 +212,52 @@ func TestAppendChecked_NilCheckRefusesUserActions_S5(t *testing.T) {
 		t.Fatalf("%d blocks saved, want 0", n)
 	}
 }
+
+// N1 (M3 review): case.* blocks change the case tables, so only their package's
+// check may write them. A nil check refuses any action that starts with "case.",
+// as it does for "user.". An action that only starts with "case" stays accepted.
+func caseActionSigned(t *testing.T, action string) ledger.Signed {
+	t.Helper()
+	id, err := ledger.NewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := ledger.Content{Action: action, Actor: "officer-1", Case: "311/2026", Data: map[string]any{},
+		ID: id, Role: "io", Time: fixedTime}.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ledger.Signed{Content: content, Signatures: []ledger.Signature{{
+		By: "officer-1", Certs: []string{"AAAA"}, CRLs: []string{"BBBB"}, Sig: "CCCC"}}}
+}
+
+func TestAppendChecked_NilCheckRefusesCaseActions_N1(t *testing.T) {
+	conn := scratchDB(t)
+	for _, action := range []string{"case.registered", "case.anything"} {
+		if _, err := ledger.AppendChecked(context.Background(), conn, caseActionSigned(t, action), fixedTime, nil); err == nil {
+			t.Errorf("AppendChecked with a nil check accepted %s", action)
+		}
+		if _, err := ledger.Append(context.Background(), conn, caseActionSigned(t, action), fixedTime); err == nil {
+			t.Errorf("Append accepted %s", action)
+		}
+	}
+	if n := countRows(t, conn); n != 0 {
+		t.Fatalf("%d blocks saved, want 0", n)
+	}
+}
+
+func TestAppendChecked_CheckAcceptsCaseActions_N1(t *testing.T) {
+	conn := scratchDB(t)
+	_, err := ledger.AppendChecked(context.Background(), conn, caseActionSigned(t, "case.registered"), fixedTime,
+		func(context.Context, *sql.Tx, ledger.Block) error { return nil })
+	if err != nil {
+		t.Fatalf("AppendChecked with a check must accept case actions: %v", err)
+	}
+}
+
+func TestAppend_ActionsThatOnlyStartWithCaseStillAccepted_N1(t *testing.T) {
+	conn := scratchDB(t)
+	if _, err := ledger.Append(context.Background(), conn, caseActionSigned(t, "casework.add"), fixedTime); err != nil {
+		t.Fatalf("an action that only starts with 'case' was refused: %v", err)
+	}
+}

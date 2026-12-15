@@ -95,6 +95,9 @@ func parseRegistration(b ledger.Block) (*registration, error) {
 	if !caseRefPattern.MatchString(c.Case) {
 		return nil, refuse(b.N, "case reference %q must look like 311/2026", c.Case)
 	}
+	if e.CaseSeq != 1 {
+		return nil, refuse(b.N, "a registration must be the first block of its case, not number %d", e.CaseSeq)
+	}
 	if len(e.Signatures) != 1 || e.Session != 0 {
 		return nil, refuse(b.N, "a case registration carries exactly one DSC signature")
 	}
@@ -202,36 +205,32 @@ func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.T
 			if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, [32]byte(cert), savedAt); err != nil {
 				return refuse(next.N, "signature: %v", err)
 			}
-			var exists bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cases WHERE case_ref = $1)`, r.caseRef).Scan(&exists); err != nil {
-				return fmt.Errorf("cases: check case reference: %w", err)
-			}
-			if exists {
-				return refuse(next.N, "case %s is already registered", r.caseRef)
-			}
 			if err := CheckStored(ctx, tx, r.docs); err != nil {
 				return fmt.Errorf("%w: block %d: %w", ErrRefused, next.N, err)
 			}
-			if err := CheckStored(ctx, tx, photographDocs(r.items)); err != nil {
-				return fmt.Errorf("%w: block %d: photographs: %w", ErrRefused, next.N, err)
+			if err := checkPhotographs(ctx, tx, r.items); err != nil {
+				return fmt.Errorf("%w: block %d: %w", ErrRefused, next.N, err)
 			}
 			return insert(ctx, tx, r.tables())
 		})
 }
 
-// photographDocs lists every distinct condition photograph of the items, so one query can check them all.
-func photographDocs(items []Item) []Document {
-	var out []Document
+// checkPhotographs refuses an item whose condition photograph is not a stored file, naming the
+// item and its photographs. One query checks every distinct photograph.
+func checkPhotographs(ctx context.Context, tx *sql.Tx, items []Item) error {
+	var docs []Document
+	var names []string
 	seen := map[[32]byte]bool{}
-	for _, it := range items {
+	for i, it := range items {
 		for _, p := range it.ConditionSeized.Photographs {
 			if !seen[p] {
 				seen[p] = true
-				out = append(out, Document{SHA256: p})
+				docs = append(docs, Document{SHA256: p})
+				names = append(names, fmt.Sprintf("items[%d] photographs", i))
 			}
 		}
 	}
-	return out
+	return checkStored(ctx, tx, docs, names)
 }
 
 // Rebuild fills empty cases, case_files and items tables from the ledger. It
@@ -260,6 +259,9 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	if err != nil {
 		return err
 	}
+	if err := checkColumns(blocks); err != nil {
+		return err
+	}
 	t, regs, err := project(blocks)
 	if err != nil {
 		return err
@@ -276,46 +278,42 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	return nil
 }
 
-// verifyAll checks the signature of each registration against the certificate
-// registered for its actor by the user blocks before it.
-//
-// limit: users.Project runs again over the user blocks each time one has been
-// added since the last registration, so the cost grows with users times
-// registrations. Fine for a few hundred user blocks (as users.Save). Upgrade
-// path: have users return the registered certificate of every block in one pass.
-func verifyAll(ctx context.Context, blocks []ledger.Block, regs []*registration, roots *x509.CertPool, lists *auth.RevocationLists) error {
-	var userBlocks []ledger.Block
-	var current map[string]users.User
-	stale := true
-	next := 0
+// checkColumns refuses a block whose case_ref or case_seq column differs from its envelope. The
+// envelope is what the hash covers, so every later step classifies blocks by it, not by the columns.
+func checkColumns(blocks []ledger.Block) error {
 	for _, b := range blocks {
-		if b.CaseRef == "" {
-			userBlocks = append(userBlocks, b)
-			stale = true
-			continue
+		e, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			return refuse(b.N, "%v", err)
 		}
-		if next >= len(regs) || regs[next].n != b.N {
-			continue // a block of another action
+		var c struct {
+			Case string `json:"case"`
 		}
-		r := regs[next]
-		next++
-		if stale {
-			list, err := users.Project(userBlocks)
-			if err != nil {
-				return fmt.Errorf("%w: block %d: users: %w", ErrRefused, b.N, err)
-			}
-			current = make(map[string]users.User, len(list))
-			for _, u := range list {
-				current[u.UserID] = u
-			}
-			stale = false
+		if err := json.Unmarshal(e.Content, &c); err != nil {
+			return refuse(b.N, "content: %v", err)
 		}
-		u, ok := current[r.actor]
+		if b.CaseRef != c.Case || b.CaseSeq != e.CaseSeq {
+			return refuse(b.N, "case_ref and case_seq columns differ from the envelope")
+		}
+	}
+	return nil
+}
+
+// verifyAll checks each registration against the user history: its actor must be an active io, with the
+// certificate registered for it just before the block, and the signature must pass auth.CheckSignature.
+// users.VerifiedHistory has already checked every user block's own signature.
+func verifyAll(ctx context.Context, blocks []ledger.Block, regs []*registration, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	h, err := users.VerifiedHistory(ctx, blocks, roots, lists)
+	if err != nil {
+		return fmt.Errorf("%w: users: %w", ErrRefused, err)
+	}
+	for _, r := range regs {
+		u, ok := h.At(r.n, r.actor)
 		if !ok || !u.Active || string(u.Role) != r.role {
-			return refuse(b.N, "%s was not an active io at this block", r.actor)
+			return refuse(r.n, "%s was not an active io at this block", r.actor)
 		}
 		if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, u.CertSHA256, r.env.SavedAt); err != nil {
-			return refuse(b.N, "signature: %v", err)
+			return refuse(r.n, "signature: %v", err)
 		}
 	}
 	return nil

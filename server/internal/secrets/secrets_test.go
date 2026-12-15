@@ -277,10 +277,8 @@ func TestSecrets_CiphertextMovedToAnotherItemFailsToDecrypt_FR_ITEM_05(t *testin
 		}
 	}
 	// Swap M-1's nonce and ciphertext into M-2's row, as superuser (an attacker with the database).
-	if _, err := e.super.Exec(`UPDATE item_secrets d SET nonce = s.nonce, ciphertext = s.ciphertext
-		FROM item_secrets s WHERE d.mark = 'M-2' AND s.mark = 'M-1'`); err != nil {
-		t.Fatal(err)
-	}
+	e.tamper(t, `UPDATE item_secrets d SET nonce = s.nonce, ciphertext = s.ciphertext
+		FROM item_secrets s WHERE d.mark = 'M-2' AND s.mark = 'M-1'`)
 	got, err := secrets.Reveal(ctx, e.app, k, "C-2026-0001", "M-2", "u-an-1", auth.Analyst)
 	if err == nil {
 		t.Fatal("moved ciphertext decrypted")
@@ -313,9 +311,7 @@ func TestSecrets_TamperedCiphertextFails_FR_ITEM_05(t *testing.T) {
 	if err := secrets.Seal(ctx, e.app, k, "C-2026-0001", "M-1", []byte(pin)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.super.Exec(`UPDATE item_secrets SET ciphertext = set_byte(ciphertext, 0, get_byte(ciphertext, 0) # 1)`); err != nil {
-		t.Fatal(err)
-	}
+	e.tamper(t, `UPDATE item_secrets SET ciphertext = set_byte(ciphertext, 0, get_byte(ciphertext, 0) # 1)`)
 	if _, err := secrets.Reveal(ctx, e.app, k, "C-2026-0001", "M-1", "u-an-1", auth.Analyst); err == nil {
 		t.Error("changed ciphertext decrypted")
 	}
@@ -468,3 +464,41 @@ func TestSecretsTable_Constraints_FR_ITEM_05(t *testing.T) {
 // cases.ParseItems; see TestParseItems_PINLikeKeysRefused_FR_ITEM_05 in
 // internal/cases/items_test.go. The signed secret.revealed block is written by
 // the caller through the M4 action pipeline and is not tested here.
+
+// tamper simulates an attacker with the database: as superuser it pauses the add-only
+// trigger of item_secrets (N5), runs q, and puts the trigger back.
+func (e env) tamper(t *testing.T, q string) {
+	t.Helper()
+	for _, stmt := range []string{`ALTER TABLE item_secrets DISABLE TRIGGER USER`, q, `ALTER TABLE item_secrets ENABLE TRIGGER USER`} {
+		if _, err := e.super.Exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+}
+
+// N5 (M3 review): item_secrets is add-only by trigger as well as by grants, like files and
+// case_files: even the superuser is refused, with the refuse_change message.
+func TestSecretsTable_AddOnlyByTrigger_N5(t *testing.T) {
+	e, k := newEnv(t), newKey(t)
+	if err := secrets.Seal(ctx, e.app, k, "C-2026-0001", "M-1", []byte(pin)); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`UPDATE item_secrets SET key_id = 'x'`,
+		`DELETE FROM item_secrets`,
+		`TRUNCATE item_secrets`,
+	} {
+		_, err := e.super.Exec(q)
+		if err == nil {
+			t.Errorf("superuser: %q succeeded", q)
+			continue
+		}
+		if !strings.Contains(err.Error(), "table item_secrets is add-only") {
+			t.Errorf("superuser: %q: err = %v, want the refuse_change message", q, err)
+		}
+	}
+	var n int
+	if err := e.super.QueryRow(`SELECT count(*) FROM item_secrets`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("rows = %d, %v; want 1", n, err)
+	}
+}

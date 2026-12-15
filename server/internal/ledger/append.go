@@ -43,14 +43,14 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 // saved and that error is returned (wrapped, so errors.Is finds it).
 func AppendChecked(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time,
 	check func(ctx context.Context, tx *sql.Tx, next Block) error) (Block, error) {
-	// N6, S5: user.* blocks change who may act, so only users.Save writes them,
-	// through AppendChecked with its rules as the check.
+	// N6, S5, N1: user.* blocks change who may act and case.* blocks change the case tables, so only
+	// users.Save and cases.Register write them, through AppendChecked with their rules as the check.
 	if check == nil {
 		var c struct {
 			Action string `json:"action"`
 		}
-		if err := json.Unmarshal(s.Content, &c); err == nil && strings.HasPrefix(c.Action, "user.") {
-			return Block{}, fmt.Errorf("ledger: append: %q is written only by the users package", c.Action)
+		if err := json.Unmarshal(s.Content, &c); err == nil && (strings.HasPrefix(c.Action, "user.") || strings.HasPrefix(c.Action, "case.")) {
+			return Block{}, fmt.Errorf("ledger: append: %q is written only by its own package", c.Action)
 		}
 	}
 	caseRef, id, err := readContent(s.Content)

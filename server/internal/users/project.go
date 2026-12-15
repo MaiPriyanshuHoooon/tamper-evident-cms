@@ -70,12 +70,64 @@ func (b userBlock) verify(ctx context.Context, lists *auth.RevocationLists, root
 // breaks the rules. Blocks of other actions are ignored. It does not check
 // hash links or the signatures themselves; Save does (auth.CheckSignature).
 func Project(blocks []ledger.Block) ([]User, error) {
-	users, _, err := project(blocks)
-	return users, err
+	p, err := project(blocks)
+	return p.users, err
+}
+
+// projection is the result of project: the final users, every user block with
+// the certificate registered for its actor, and the record each confirming
+// block put in force, in block order.
+type projection struct {
+	users   []User
+	checked []userBlock
+	history []User
+}
+
+// History is the record of every user after each confirming block, built by
+// VerifiedHistory from signature-checked user blocks only.
+type History struct {
+	records []User // in block order; LastBlock is the confirming block
+}
+
+// At returns the record of user actor as of just before block n: the last
+// record put in force by a block numbered below n. It is false when the user
+// did not exist then.
+func (h History) At(n int64, actor string) (User, bool) {
+	for i := len(h.records) - 1; i >= 0; i-- {
+		if r := h.records[i]; r.LastBlock < n && r.UserID == actor {
+			return r, true
+		}
+	}
+	return User{}, false
+}
+
+// VerifiedHistory applies the Project rules to the blocks and checks the
+// signature of every user block with auth.CheckSignature, at its saved_at,
+// against the certificate registered for its actor (S2). Blocks of other
+// actions are ignored. A refusal wraps ErrRefused. It does not read the
+// database.
+func VerifiedHistory(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (History, error) {
+	p, err := verified(ctx, blocks, roots, lists)
+	return History{records: p.history}, err
+}
+
+// verified is project plus the signature check of every user block. Rebuild
+// and VerifiedHistory both use it.
+func verified(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (projection, error) {
+	p, err := project(blocks)
+	if err != nil {
+		return projection{}, err
+	}
+	for _, b := range p.checked {
+		if err := b.verify(ctx, lists, roots); err != nil {
+			return projection{}, err
+		}
+	}
+	return p, nil
 }
 
 // project is Project, and also returns every user block with the certificate
-// registered for its actor.
+// registered for its actor and the history of confirmed records.
 //
 // Installation lasts from the start of the ledger until an active Super
 // Admin, Lab Manager and Auditor all exist (D-9). Until then an actor is
@@ -86,8 +138,9 @@ func Project(blocks []ledger.Block) ([]User, error) {
 // A self-proposal skips the proposer role rule, for super_admin and
 // lab_manager only (S1a). After installation, confirming any proposal needs
 // its proposer to be active and still a valid proposer for the target (S1b, S8).
-func project(blocks []ledger.Block) ([]User, []userBlock, error) {
+func project(blocks []ledger.Block) (projection, error) {
 	var checked []userBlock
+	var history []User
 	byID := map[string]User{}
 	proposals := map[string]*proposal{} // by the proposal's one-time ID
 	named := map[string]User{}          // installation proposals, by user_id
@@ -96,7 +149,7 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 	for _, b := range blocks {
 		e, err := ledger.ParseEnvelope(b.Envelope)
 		if err != nil {
-			return nil, nil, fmt.Errorf("users: block %d: %w", b.N, err)
+			return projection{}, fmt.Errorf("users: block %d: %w", b.N, err)
 		}
 		var c struct {
 			Action string          `json:"action"`
@@ -107,14 +160,14 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 			Data   json.RawMessage `json:"data"`
 		}
 		if err := json.Unmarshal(e.Content, &c); err != nil {
-			return nil, nil, fmt.Errorf("users: block %d: content: %w", b.N, err)
+			return projection{}, fmt.Errorf("users: block %d: content: %w", b.N, err)
 		}
 		if c.Action != actionProposed && c.Action != actionConfirmed {
 			continue
 		}
 		signer, err := checkSigned(b.N, e, c.Actor, c.Case)
 		if err != nil {
-			return nil, nil, err
+			return projection{}, err
 		}
 		var rec User
 		var proposalID string
@@ -124,7 +177,7 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 			proposalID, err = parseConfirmation(b.N, c.Data)
 		}
 		if err != nil {
-			return nil, nil, err
+			return projection{}, err
 		}
 		// A self-proposal is the only way the first two installation proposals
 		// can exist, so it is the one place the proposer role rule is skipped.
@@ -132,26 +185,26 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 			(rec.Role == auth.SuperAdmin || rec.Role == auth.LabManager)
 		registered, err := actorCert(b.N, installing, byID, named, c.Actor, c.Role, rec, selfProposal)
 		if err != nil {
-			return nil, nil, err
+			return projection{}, err
 		}
 		if signer != registered {
-			return nil, nil, refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor)
+			return projection{}, refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor)
 		}
 		checked = append(checked, userBlock{n: b.N, env: e, registered: registered})
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
 		if c.Action == actionProposed {
 			if err := checkCertUnused(b.N, byID, named, installing, rec); err != nil {
-				return nil, nil, err
+				return projection{}, err
 			}
 			if installing && rec.Role != auth.SuperAdmin && rec.Role != auth.LabManager && rec.Role != auth.Auditor {
-				return nil, nil, refuse(b.N, "installation may propose only super_admin, lab_manager or auditor, not %s", rec.Role)
+				return projection{}, refuse(b.N, "installation may propose only super_admin, lab_manager or auditor, not %s", rec.Role)
 			}
 			if _, dup := named[rec.UserID]; installing && dup {
-				return nil, nil, refuse(b.N, "installation already named %s", rec.UserID)
+				return projection{}, refuse(b.N, "installation already named %s", rec.UserID)
 			}
 			cur, exists := byID[rec.UserID]
 			if !selfProposal && !proposerMayChange(role, cur, exists, rec) {
-				return nil, nil, refuse(b.N, "%s may not propose this change", c.Role)
+				return projection{}, refuse(b.N, "%s may not propose this change", c.Role)
 			}
 			if installing {
 				named[rec.UserID] = rec
@@ -161,36 +214,37 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 		}
 		p, ok := proposals[proposalID]
 		if !ok {
-			return nil, nil, refuse(b.N, "no such proposal")
+			return projection{}, refuse(b.N, "no such proposal")
 		}
 		if p.confirmed {
-			return nil, nil, refuse(b.N, "proposal already confirmed")
+			return projection{}, refuse(b.N, "proposal already confirmed")
 		}
 		cur := byID[p.rec.UserID] // zero value, LastBlock 0, when the user is new
 		if cur.LastBlock != p.version {
-			return nil, nil, refuse(b.N, "proposal is stale: user %s changed after it", p.rec.UserID)
+			return projection{}, refuse(b.N, "proposal is stale: user %s changed after it", p.rec.UserID)
 		}
 		if c.Actor == p.proposer {
-			return nil, nil, refuse(b.N, "the proposer may not confirm")
+			return projection{}, refuse(b.N, "the proposer may not confirm")
 		}
 		if !installing {
 			prop := byID[p.proposer]
 			if !prop.Active || !proposerMayChange(prop.Role, cur, cur.LastBlock != 0, p.rec) {
-				return nil, nil, refuse(b.N, "proposer %s is no longer an active user who may propose this change", p.proposer)
+				return projection{}, refuse(b.N, "proposer %s is no longer an active user who may propose this change", p.proposer)
 			}
 		}
 		if !confirmerMayChange(role, cur, p.rec) {
-			return nil, nil, refuse(b.N, "%s may not confirm this change", c.Role)
+			return projection{}, refuse(b.N, "%s may not confirm this change", c.Role)
 		}
 		p.confirmed = true
 		p.rec.LastBlock = b.N
 		byID[p.rec.UserID] = p.rec
+		history = append(history, p.rec)
 		if installing {
 			installActors = append(installActors, p.proposer, c.Actor)
 			if rolesActive(byID) {
 				for _, a := range installActors {
 					if !byID[a].Active {
-						return nil, nil, refuse(b.N, "installation cannot end: %s took part but is not an active user", a)
+						return projection{}, refuse(b.N, "installation cannot end: %s took part but is not an active user", a)
 					}
 				}
 				installing = false
@@ -202,7 +256,7 @@ func project(blocks []ledger.Block) ([]User, []userBlock, error) {
 		out = append(out, u)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UserID < out[j].UserID })
-	return out, checked, nil
+	return projection{users: out, checked: checked, history: history}, nil
 }
 
 // rolesActive reports whether an active Super Admin, Lab Manager and Auditor all exist.

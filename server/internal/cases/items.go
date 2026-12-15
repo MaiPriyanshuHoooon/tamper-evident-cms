@@ -299,11 +299,15 @@ func typeFields(raw json.RawMessage) (map[string]string, error) {
 }
 
 // secretKey reports whether a key names a lock secret: any of its
-// underscore-separated words is pin, password or pattern.
+// underscore-separated words is pin, password, passcode, passwd, pwd, pattern, code or unlock,
+// or the whole key is lockcode.
 func secretKey(k string) bool {
+	if k == "lockcode" {
+		return true
+	}
 	for _, w := range strings.Split(k, "_") {
 		switch w {
-		case "pin", "password", "pattern":
+		case "pin", "password", "passcode", "passwd", "pwd", "pattern", "code", "unlock":
 			return true
 		}
 	}

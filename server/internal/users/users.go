@@ -37,17 +37,17 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 			if err != nil {
 				return err
 			}
-			projected, checked, err := project(append(blocks, next))
+			p, err := project(append(blocks, next))
 			if err != nil {
 				return err
 			}
-			if err := checked[len(checked)-1].verify(ctx, lists, roots); err != nil { // the last user block is next
+			if err := p.checked[len(p.checked)-1].verify(ctx, lists, roots); err != nil { // the last user block is next
 				return err
 			}
 			if c.Action != actionConfirmed {
 				return nil
 			}
-			for _, u := range projected {
+			for _, u := range p.users {
 				if u.LastBlock == next.N {
 					return upsert(ctx, tx, u)
 				}
@@ -80,16 +80,11 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	if err != nil {
 		return err
 	}
-	projected, checked, err := project(blocks)
+	p, err := verified(ctx, blocks, roots, lists)
 	if err != nil {
 		return err
 	}
-	for _, b := range checked {
-		if err := b.verify(ctx, lists, roots); err != nil {
-			return err
-		}
-	}
-	for _, u := range projected {
+	for _, u := range p.users {
 		if err := upsert(ctx, tx, u); err != nil {
 			return err
 		}
