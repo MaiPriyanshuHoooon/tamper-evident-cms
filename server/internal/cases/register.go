@@ -235,30 +235,62 @@ func checkPhotographs(ctx context.Context, tx *sql.Tx, items []Item) error {
 // case block whose signature fails auth.CheckSignature, at its saved_at, against
 // the certificate registered for its actor as of that block. Nothing is written then.
 func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *auth.RevocationLists) error {
-	tx, err := conn.BeginTx(ctx, nil)
+	tx, blocks, err := BeginRebuild(ctx, conn)
 	if err != nil {
-		return fmt.Errorf("cases: rebuild: begin: %w", err)
+		return err
 	}
 	defer tx.Rollback() // no-op after Commit
+	if err := RebuildRegistrations(ctx, tx, blocks, roots, lists); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("cases: rebuild: commit: %w", err)
+	}
+	return nil
+}
+
+// BeginRebuild starts the transaction of a rebuild. It takes the ledger lock, so no block is added
+// while the rows are rebuilt, refuses working tables that are not empty, and returns every block
+// after ledger.CheckChain has passed. The caller must roll the transaction back or commit it.
+func BeginRebuild(ctx context.Context, conn *sql.DB) (*sql.Tx, []ledger.Block, error) {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cases: rebuild: begin: %w", err)
+	}
+	blocks, err := beginRebuild(ctx, tx)
+	if err != nil {
+		tx.Rollback()
+		return nil, nil, err
+	}
+	return tx, blocks, nil
+}
+
+func beginRebuild(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
 	// Same lock as ledger saves, so no block is added while we read.
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
-		return fmt.Errorf("cases: rebuild: lock: %w", err)
+		return nil, fmt.Errorf("cases: rebuild: lock: %w", err)
 	}
 	var found bool
 	if err := tx.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM cases) OR EXISTS (SELECT 1 FROM case_files) OR EXISTS (SELECT 1 FROM items)`).Scan(&found); err != nil {
-		return fmt.Errorf("cases: rebuild: %w", err)
+		return nil, fmt.Errorf("cases: rebuild: %w", err)
 	}
 	if found {
-		return fmt.Errorf("%w: rebuild: the case tables are not empty", ErrRefused)
+		return nil, fmt.Errorf("%w: rebuild: the case tables are not empty", ErrRefused)
 	}
 	blocks, err := readBlocks(ctx, tx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := ledger.CheckChain(blocks); err != nil {
-		return fmt.Errorf("%w: %w", ErrRefused, err)
+		return nil, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
+	return blocks, nil
+}
+
+// RebuildRegistrations writes the rows of every case.registered block into tx, after the checks
+// described at Rebuild. Package workflow calls it inside its own rebuild transaction.
+func RebuildRegistrations(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) error {
 	t, regs, err := project(blocks)
 	if err != nil {
 		return err
@@ -266,13 +298,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	if err := verifyAll(ctx, blocks, regs, roots, lists); err != nil {
 		return err
 	}
-	if err := insert(ctx, tx, t); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("cases: rebuild: commit: %w", err)
-	}
-	return nil
+	return insert(ctx, tx, t)
 }
 
 // verifyAll checks each registration against the user history: its actor must be an active io, with the
@@ -354,7 +380,7 @@ func insert(ctx context.Context, tx *sql.Tx, t Tables) error {
 		if err != nil {
 			return fmt.Errorf("cases: write item %s/%s: %w", r.CaseRef, it.Mark, err)
 		}
-		condition, err := json.Marshal(conditionJSON(it.ConditionSeized))
+		condition, err := json.Marshal(ConditionJSON(it.ConditionSeized))
 		if err != nil {
 			return fmt.Errorf("cases: write item %s/%s: %w", r.CaseRef, it.Mark, err)
 		}
@@ -389,8 +415,8 @@ func nullText(s string) any {
 	return s
 }
 
-// conditionJSON is the stored form of a condition: fixed field names, photographs as {alg, sha256} objects.
-func conditionJSON(c Condition) any {
+// ConditionJSON is the stored form of a condition (condition_seized and condition_arrived): fixed field names, photographs as {alg, sha256} objects.
+func ConditionJSON(c Condition) any {
 	type photo struct {
 		Alg    string `json:"alg"`
 		SHA256 string `json:"sha256"`

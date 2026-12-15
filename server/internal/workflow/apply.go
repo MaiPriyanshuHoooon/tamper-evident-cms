@@ -90,7 +90,7 @@ func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time
 			if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, cert, savedAt); err != nil {
 				return fmt.Errorf("workflow: signature: %w", err)
 			}
-			return nil
+			return writeDecision(ctx, tx, c, next.N)
 		})
 }
 

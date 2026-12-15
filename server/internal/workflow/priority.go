@@ -1,0 +1,133 @@
+package workflow
+
+import (
+	"context"
+	"crypto/x509"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+)
+
+// writeDecision writes the working rows of an accepted decision block n (FR-WF-03, FR-ITEM-06): the
+// approved priority and the condition of each item on arrival for case.accepted, the status for
+// case.rejected. Apply and Rebuild both use it, so a rebuild gives the rows the live writes gave.
+// Other actions write nothing. When the case has no working row nothing is written: the working
+// tables are a projection of the ledger and Rebuild recreates them from the block.
+// limit: only the two decisions of F4.3 are written; each later workflow action that changes a
+// working row needs its own case here, and so the same call in Apply and in Rebuild.
+func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64) error {
+	switch c.Action {
+	case "case.rejected":
+		if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = 'rejected', last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
+			return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
+		}
+	case "case.accepted":
+		a, err := ParseAcceptance(c.Data)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE cases SET status = 'accepted', priority_approved = $2, last_block = $3 WHERE case_ref = $1`,
+			c.Case, a.Priority, n); err != nil {
+			return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
+		}
+		for _, it := range a.Items {
+			cond, err := json.Marshal(cases.ConditionJSON(it.Condition))
+			if err != nil {
+				return fmt.Errorf("workflow: write item %s/%s: %w", c.Case, it.Mark, err)
+			}
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE items SET condition_arrived = $3::jsonb, last_block = $4 WHERE case_ref = $1 AND mark = $2`,
+				c.Case, it.Mark, string(cond), n); err != nil {
+				return fmt.Errorf("workflow: write item %s/%s: %w", c.Case, it.Mark, err)
+			}
+		}
+	}
+	return nil
+}
+
+// Rebuild fills empty cases, case_files and items tables from the ledger in one transaction: the
+// registrations as cases.Rebuild does, then every case.accepted and case.rejected block in ledger
+// order. Each decision must pass what Apply checked: the actor held the role and the certificate
+// at that block (users.VerifiedHistory), the role may take the action, the data is valid for the
+// case, and the signature is valid. Nothing is written if any check fails or a table is not empty.
+// limit: later workflow actions that change working rows need the same hook here as in Apply.
+func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	tx, blocks, err := cases.BeginRebuild(ctx, conn)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // no-op after Commit
+	if err := cases.RebuildRegistrations(ctx, tx, blocks, roots, lists); err != nil {
+		return err
+	}
+	h, err := users.VerifiedHistory(ctx, blocks, roots, lists)
+	if err != nil {
+		return fmt.Errorf("%w: users: %w", cases.ErrRefused, err)
+	}
+	states := map[string]State{} // state of each case before the block being read
+	for _, b := range blocks {
+		if b.CaseRef == "" {
+			continue
+		}
+		e, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+		c, err := parseContent(e.Content)
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+		a, err := c.action()
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+		cur := states[b.CaseRef]
+		if c.Action == "case.accepted" || c.Action == "case.rejected" {
+			if err := checkDecision(ctx, tx, b, e, c, cur, h, roots, lists); err != nil {
+				return fmt.Errorf("workflow: block %d: %w", b.N, err)
+			}
+			if err := writeDecision(ctx, tx, c, b.N); err != nil {
+				return err
+			}
+		}
+		if states[b.CaseRef], err = Next(cur, a); err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("workflow: rebuild: commit: %w", err)
+	}
+	return nil
+}
+
+// checkDecision repeats for a stored decision block the checks Apply made when it was saved.
+func checkDecision(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Envelope, c content, cur State,
+	h users.History, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	if err := checkKind(DSC, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
+		return fmt.Errorf("%w: %s", err, c.Action)
+	}
+	u, ok := h.At(b.N, c.Actor)
+	if !ok || !u.Active || string(u.Role) != c.Role {
+		return fmt.Errorf("%w: %s was not an active %s at this block", cases.ErrRefused, c.Actor, c.Role)
+	}
+	if err := CheckRole(c.Action, u.Role); err != nil {
+		return err
+	}
+	if err := checkContent(ctx, tx, c, cur); err != nil {
+		return err
+	}
+	sig := e.Signatures[0]
+	if sig.By != c.Actor {
+		return fmt.Errorf("%w: signature is by %q, not the actor %q", cases.ErrRefused, sig.By, c.Actor)
+	}
+	if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, u.CertSHA256, e.SavedAt); err != nil {
+		return fmt.Errorf("%w: signature: %w", cases.ErrRefused, err)
+	}
+	return nil
+}

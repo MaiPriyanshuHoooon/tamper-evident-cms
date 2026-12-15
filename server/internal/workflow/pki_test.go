@@ -149,6 +149,7 @@ var (
 type env struct {
 	t     *testing.T
 	app   *sql.DB
+	super *sql.DB // the database owner, only to drop the working rows in rebuild tests
 	lists *auth.RevocationLists
 	ctx   context.Context
 	store *storage.Store
@@ -191,7 +192,7 @@ func newEnv(t *testing.T) env {
 	if _, err := (&auth.RevocationLists{DB: super}).Store(context.Background(), pki().crl); err != nil {
 		t.Fatal(err)
 	}
-	e := env{t: t, app: app, lists: &auth.RevocationLists{DB: app}, ctx: context.Background(),
+	e := env{t: t, super: super, app: app, lists: &auth.RevocationLists{DB: app}, ctx: context.Background(),
 		store: &storage.Store{Dir: t.TempDir(), DB: app}}
 	e.storePhotos()
 	p1 := e.userBlock("user.proposed", sa, userRec(sa, "Super Admin"))
