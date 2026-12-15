@@ -83,3 +83,5 @@ Scope: the three fix commits 036eaf9 (S3), a9df249 (S1) and 6a58ed0 (S2), read t
 Findings still open from the first audit: S4 (gate for M4), S5, S6 (M6), S7, S8, S9, S10, N10.
 
 **Verdict: PASS.** S1, S2 and S3 are closed, and no new finding is blocking. R1 becomes blocking if the first caller of `Open` reads by length without checking `Close`. S4 becomes blocking if M4 wires the reveal any other way.
+
+**Re-audit R1 fixed** in `fix(storage): closing a file checks the rest of it (M3 re-audit R1)`: `Close` streams the unread rest through the hash and returns `ErrMismatch` unless the whole file matched.

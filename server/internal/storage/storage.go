@@ -135,27 +135,53 @@ func (s *Store) Open(ctx context.Context, sha [32]byte) (io.ReadCloser, File, er
 	return &verifyReader{f: fh, h: sha256.New(), want: sha}, f, nil
 }
 
-// verifyReader hashes what it reads and reports ErrMismatch at EOF when the hash is not want.
+// verifyReader hashes what it reads. It reports ErrMismatch at EOF when the hash is not want, and Close
+// does the same for whatever was not read, so a caller that stops early still gets the check.
 type verifyReader struct {
-	f    *os.File
-	h    hash.Hash
-	want [32]byte
+	f       *os.File
+	h       hash.Hash
+	want    [32]byte
+	checked bool // the whole file has been hashed and compared once
 }
 
 func (v *verifyReader) Read(p []byte) (int, error) {
 	n, err := v.f.Read(p)
 	v.h.Write(p[:n]) // hash.Hash.Write never fails
 	if err == io.EOF {
-		var got [32]byte
-		v.h.Sum(got[:0])
-		if got != v.want {
-			return n, fmt.Errorf("%w: %s", ErrMismatch, hex.EncodeToString(v.want[:]))
+		if cerr := v.compare(); cerr != nil {
+			return n, cerr
 		}
 	}
 	return n, err
 }
 
-func (v *verifyReader) Close() error { return v.f.Close() }
+// compare checks the hash of everything read so far against want, once.
+func (v *verifyReader) compare() error {
+	if v.checked {
+		return nil
+	}
+	v.checked = true
+	var got [32]byte
+	v.h.Sum(got[:0])
+	if got != v.want {
+		return fmt.Errorf("%w: %s", ErrMismatch, hex.EncodeToString(v.want[:]))
+	}
+	return nil
+}
+
+// Close hashes the rest of the file (streaming) and returns ErrMismatch unless the whole content matched.
+func (v *verifyReader) Close() error {
+	var err error
+	if !v.checked {
+		if _, err = io.Copy(v.h, v.f); err == nil {
+			err = v.compare()
+		}
+	}
+	if cerr := v.f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
 
 // pathOf is where the file with this fingerprint lives: Dir and the hex fingerprint, nothing else.
 func (s *Store) pathOf(sha [32]byte) string {
