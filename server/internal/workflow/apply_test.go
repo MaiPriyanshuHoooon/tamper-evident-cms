@@ -25,7 +25,7 @@ import (
 //   - a session action (report.downloaded, comment.added) needs a session number and no signature; a DSC-signed
 //     one is refused with ErrWrongKind;
 //   - case.registered is never written by Apply (cases.Register writes it): ErrUnknownAction.
-// A refusal leaves no block. The content's "case" must be set. Roles are not checked in F4.1.
+// A refusal leaves no block. The content's "case" must be set. Roles per action are checked from F4.2 (see roles_test.go).
 //
 // The case is registered in these tests by a permissive AppendChecked (the registration rules are F3.10's tests);
 // the cases tables are not needed because the state comes from the ledger only.
@@ -140,7 +140,7 @@ func TestApply_InOrderActionSavesExactlyOneBlock_FR_WF_09(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1", "M-2")
 	before := e.countBlocks()
-	b := e.mustApply(dsc(t, lm, caseRef, "case.accepted", map[string]any{}))
+	b := e.mustApply(dsc(t, lm, caseRef, "case.accepted", acceptData("M-1", "M-2")))
 	if got := e.countBlocks(); got != before+1 {
 		t.Fatalf("blocks %d -> %d, want exactly one more", before, got)
 	}
@@ -158,8 +158,8 @@ func TestApply_OutOfOrderActionSavesNoBlock_FR_WF_01(t *testing.T) {
 	// Submitted: assignment needs acceptance first.
 	e.refused(dsc(t, lm, caseRef, "items.assigned", itemsData("M-1")), workflow.ErrOutOfOrder)
 	// Repeating an action that already happened.
-	e.mustApply(dsc(t, lm, caseRef, "case.accepted", map[string]any{}))
-	e.refused(dsc(t, lm, caseRef, "case.accepted", map[string]any{}), workflow.ErrOutOfOrder)
+	e.mustApply(dsc(t, lm, caseRef, "case.accepted", acceptData()))
+	e.refused(dsc(t, lm, caseRef, "case.accepted", acceptData()), workflow.ErrOutOfOrder)
 	if got := e.stateOf(caseRef); got.Case != workflow.CaseAccepted {
 		t.Fatalf("a refusal changed the state: %+v", got)
 	}
@@ -167,13 +167,13 @@ func TestApply_OutOfOrderActionSavesNoBlock_FR_WF_01(t *testing.T) {
 
 func TestApply_ActionOnACaseThatIsNotRegisteredRefused_FR_WF_01(t *testing.T) {
 	e := newEnv(t)
-	e.refused(dsc(t, lm, "999/2026", "case.accepted", map[string]any{}), workflow.ErrOutOfOrder)
+	e.refused(dsc(t, lm, "999/2026", "case.accepted", acceptData()), workflow.ErrOutOfOrder)
 }
 
 func TestApply_UnknownItemRefusedAndNoBlock_FR_WF_01(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1")
-	e.mustApply(dsc(t, lm, caseRef, "case.accepted", map[string]any{}))
+	e.mustApply(dsc(t, lm, caseRef, "case.accepted", acceptData()))
 	e.refused(dsc(t, lm, caseRef, "items.assigned", itemsData("M-9")), workflow.ErrUnknownItem)
 }
 
@@ -190,7 +190,7 @@ func TestApply_RegistrationIsNotWrittenHere_FR_WF_01(t *testing.T) {
 
 func TestApply_ContentWithoutACaseRefused_FR_WF_01(t *testing.T) {
 	e := newEnv(t)
-	e.refused(dsc(t, lm, "", "case.accepted", map[string]any{}), nil)
+	e.refused(dsc(t, lm, "", "case.accepted", acceptData()), nil)
 }
 
 // Two actions that race: the second sees the first's block because the check runs under the ledger lock.
@@ -198,8 +198,8 @@ func TestApply_TwoConflictingActionsExactlyOneSucceeds_FR_WF_01(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1")
 	before := e.countBlocks()
-	reject := dsc(t, lm, caseRef, "case.rejected", map[string]any{"reason": "no seal list"})
-	accept := dsc(t, lm, caseRef, "case.accepted", map[string]any{})
+	reject := dsc(t, lm, caseRef, "case.rejected", rejectData())
+	accept := dsc(t, lm, caseRef, "case.accepted", acceptData())
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	for i, s := range []ledger.Signed{reject, accept} {
@@ -237,7 +237,7 @@ func TestApply_ManyIdenticalActionsExactlyOneSucceeds_FR_WF_01(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, n)
 	for i := range errs {
-		s := dsc(t, lm, caseRef, "case.accepted", map[string]any{}) // each has its own one-time ID
+		s := dsc(t, lm, caseRef, "case.accepted", acceptData()) // each has its own one-time ID
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -266,13 +266,13 @@ func TestApply_ManyIdenticalActionsExactlyOneSucceeds_FR_WF_01(t *testing.T) {
 func TestApply_DSCActionSentAsSessionBlockRefused_FR_WF_09(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1")
-	e.refused(sess(t, lm, caseRef, "case.accepted", map[string]any{}), workflow.ErrWrongKind)
+	e.refused(sess(t, lm, caseRef, "case.accepted", acceptData()), workflow.ErrWrongKind)
 }
 
 func TestApply_DSCActionWithNoSignatureRefused_FR_WF_09(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1")
-	s := dsc(t, lm, caseRef, "case.accepted", map[string]any{})
+	s := dsc(t, lm, caseRef, "case.accepted", acceptData())
 	s.Signatures = nil
 	e.refused(s, workflow.ErrWrongKind)
 }
@@ -329,7 +329,7 @@ func TestApply_SessionActionOnUnregisteredCaseRefused_FR_WF_01(t *testing.T) {
 func TestApply_SignatureOverOtherBytesRefused_FR_WF_09(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1")
-	s := dsc(t, lm, caseRef, "case.accepted", map[string]any{})
+	s := dsc(t, lm, caseRef, "case.accepted", acceptData())
 	other := content(t, lm, caseRef, "case.accepted", map[string]any{"changed": true})
 	s.Signatures = []ledger.Signature{sign(t, lm.Cert, lm.ID, other)}
 	e.refused(s, nil)
@@ -338,7 +338,7 @@ func TestApply_SignatureOverOtherBytesRefused_FR_WF_09(t *testing.T) {
 func TestApply_SignatureOfAnotherOfficersCertificateRefused_FR_WF_09(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1")
-	s := dsc(t, lm, caseRef, "case.accepted", map[string]any{})
+	s := dsc(t, lm, caseRef, "case.accepted", acceptData())
 	s.Signatures = []ledger.Signature{sign(t, io.Cert, lm.ID, s.Content)} // lm's name, the io's key
 	e.refused(s, nil)
 }
@@ -347,19 +347,19 @@ func TestApply_ActorWhoIsNotAUserRefused_FR_WF_09(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1")
 	ghost := actor{"u-ghost", lm.Role, 2}
-	e.refused(dsc(t, ghost, caseRef, "case.accepted", map[string]any{}), nil)
+	e.refused(dsc(t, ghost, caseRef, "case.accepted", acceptData()), nil)
 }
 
 func TestApply_DSCActionAfterFullPathBuildsTheStateFromTheLedger_FR_LED_04(t *testing.T) {
 	e := newEnv(t)
 	e.register(caseRef, "M-1", "M-2")
 	for _, s := range []ledger.Signed{
-		dsc(t, lm, caseRef, "case.accepted", map[string]any{}),
-		dsc(t, lm, caseRef, "items.assigned", itemsData("M-1", "M-2")),
-		dsc(t, lm, caseRef, "items.received", itemsData("M-1")),
-		dsc(t, lm, caseRef, "item.imaged", itemsData("M-1")),
-		dsc(t, lm, caseRef, "items.received", map[string]any{"items": []any{"M-2"}, "upload": true}),
-		dsc(t, lm, caseRef, "report.signed", itemsData("M-1", "M-2")),
+		dsc(t, lm, caseRef, "case.accepted", acceptData("M-1", "M-2")),
+		dsc(t, tl, caseRef, "items.assigned", itemsData("M-1", "M-2")),
+		dsc(t, an, caseRef, "items.received", itemsData("M-1")),
+		dsc(t, an, caseRef, "item.imaged", itemsData("M-1")),
+		dsc(t, an, caseRef, "items.received", map[string]any{"items": []any{"M-2"}, "upload": true}),
+		dsc(t, an, caseRef, "report.signed", itemsData("M-1", "M-2")),
 	} {
 		e.mustApply(s)
 	}
@@ -378,7 +378,7 @@ func TestApply_CasesAreIndependent_FR_WF_01(t *testing.T) {
 	e := newEnv(t)
 	e.register("311/2026", "M-1")
 	e.register("312/2026", "M-1")
-	e.mustApply(dsc(t, lm, "311/2026", "case.accepted", map[string]any{}))
+	e.mustApply(dsc(t, lm, "311/2026", "case.accepted", acceptData()))
 	// 312/2026 is still Submitted: assignment is out of order there.
 	e.refused(dsc(t, lm, "312/2026", "items.assigned", itemsData("M-1")), workflow.ErrOutOfOrder)
 }

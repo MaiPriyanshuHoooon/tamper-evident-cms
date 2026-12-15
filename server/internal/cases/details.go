@@ -62,11 +62,11 @@ func ParseDetails(raw json.RawMessage, now time.Time) (Details, error) {
 	if !utf8.Valid(raw) {
 		return d, invalid("details", "not valid UTF-8 (police_station and other text must be UTF-8)")
 	}
-	m, err := readObject(raw, "details", detailKeys, detailOptional)
+	m, err := ReadObject(raw, "details", detailKeys, detailOptional)
 	if err != nil {
 		return d, err
 	}
-	str := func(k string) (string, error) { return text(m[k], k) }
+	str := func(k string) (string, error) { return Text(m[k], k) }
 
 	if s, err := str("registered_on"); err != nil {
 		return d, err
@@ -93,7 +93,7 @@ func ParseDetails(raw json.RawMessage, now time.Time) (Details, error) {
 	if d.Sections, err = sections(m["sections"]); err != nil {
 		return d, err
 	}
-	if d.PendingBefore20240701, err = boolean(m["pending_before_2024_07_01"], "pending_before_2024_07_01"); err != nil {
+	if d.PendingBefore20240701, err = Boolean(m["pending_before_2024_07_01"], "pending_before_2024_07_01"); err != nil {
 		return d, err
 	}
 
@@ -129,10 +129,10 @@ func ParseDetails(raw json.RawMessage, now time.Time) (Details, error) {
 	return d, nil
 }
 
-// readObject reads one JSON object. Every key in required must be present;
+// ReadObject reads one JSON object. Every key in required must be present;
 // keys in optional may be left out, and then have no entry in the result. It
 // refuses repeated keys, unknown keys, null values and data after the object.
-func readObject(raw []byte, name string, required, optional []string) (map[string]json.RawMessage, error) {
+func ReadObject(raw []byte, name string, required, optional []string) (map[string]json.RawMessage, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return nil, invalid(name, "must be a JSON object")
@@ -230,8 +230,8 @@ func noRepeats(v json.RawMessage, name string) error {
 
 func isNull(raw json.RawMessage) bool { return string(raw) == "null" }
 
-// boolean reads a JSON true or false.
-func boolean(raw json.RawMessage, key string) (bool, error) {
+// Boolean reads a JSON true or false.
+func Boolean(raw json.RawMessage, key string) (bool, error) {
 	switch string(raw) {
 	case "true":
 		return true, nil
@@ -241,8 +241,8 @@ func boolean(raw json.RawMessage, key string) (bool, error) {
 	return false, invalid(key, "must be true or false")
 }
 
-// jsonString reads a JSON string value.
-func jsonString(raw json.RawMessage, key string) (string, error) {
+// JSONString reads a JSON string value.
+func JSONString(raw json.RawMessage, key string) (string, error) {
 	if len(raw) == 0 || raw[0] != '"' {
 		return "", invalid(key, "must be text")
 	}
@@ -253,9 +253,9 @@ func jsonString(raw json.RawMessage, key string) (string, error) {
 	return s, nil
 }
 
-// text reads a JSON string that is 1 to 500 characters, not blank, with no control characters.
-func text(raw json.RawMessage, key string) (string, error) {
-	s, err := jsonString(raw, key)
+// Text reads a JSON string that is 1 to 500 characters, not blank, with no control characters.
+func Text(raw json.RawMessage, key string) (string, error) {
+	s, err := JSONString(raw, key)
 	if err != nil {
 		return "", err
 	}
@@ -287,15 +287,15 @@ func ref(raw json.RawMessage, key string, registeredOn time.Time) (*Ref, error) 
 	if raw == nil {
 		return nil, nil
 	}
-	m, err := readObject(raw, key, []string{"no", "date"}, nil)
+	m, err := ReadObject(raw, key, []string{"no", "date"}, nil)
 	if err != nil {
 		return nil, wrapKey(err, key)
 	}
-	no, err := text(m["no"], key+".no")
+	no, err := Text(m["no"], key+".no")
 	if err != nil {
 		return nil, wrapKey(err, key)
 	}
-	ds, err := text(m["date"], key+".date")
+	ds, err := Text(m["date"], key+".date")
 	if err != nil {
 		return nil, wrapKey(err, key)
 	}
@@ -328,7 +328,7 @@ func sections(raw json.RawMessage) ([]string, error) {
 	out := make([]string, 0, len(items))
 	seen := map[string]bool{}
 	for _, it := range items {
-		s, err := text(it, "sections")
+		s, err := Text(it, "sections")
 		if err != nil {
 			return nil, err
 		}

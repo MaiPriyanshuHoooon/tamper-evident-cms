@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 )
 
 // CaseState is the state of a case (SDS 10.2).
@@ -67,6 +69,7 @@ var (
 	ErrUnknownAction = errors.New("workflow: unknown action")
 	ErrUnknownItem   = errors.New("workflow: unknown or missing item")
 	ErrWrongKind     = errors.New("workflow: block is of the wrong kind for the action")
+	ErrRole          = errors.New("workflow: the role may not take this action")
 )
 
 const actionRegistered = "case.registered"
@@ -75,6 +78,9 @@ const actionRegistered = "case.registered"
 type rule struct {
 	kind  Kind
 	cases []CaseState // the case states that allow the action
+	// roles may take the action (SDS 10.3 "Who"); empty means any role, for the actions whose
+	// per-case rule is not in this table: comment.added and record.corrected.
+	roles []auth.Role
 	// Case-level action: toCase is the new case state; empty keeps it.
 	toCase CaseState
 	// Item action: every named item must be in one of from; it moves to to (empty keeps it,
@@ -96,44 +102,44 @@ var (
 )
 
 var rules = map[string]rule{
-	actionRegistered:    {kind: DSC, cases: []CaseState{CaseNone}, toCase: CaseSubmitted},
-	"case.resubmitted":  {kind: DSC, cases: []CaseState{CaseRejected}, toCase: CaseSubmitted},
-	"case.rejected":     {kind: DSC, cases: []CaseState{CaseSubmitted}, toCase: CaseRejected},
-	"case.accepted":     {kind: DSC, cases: []CaseState{CaseSubmitted}, toCase: CaseAccepted},
-	"review.approved":   {kind: DSC, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
-	"report.released":   {kind: DSC, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
-	"report.downloaded": {kind: Session, cases: []CaseState{CaseReleased, CaseResealed}},
-	"case.io_changed":   {kind: DSC, cases: notClosed},
+	actionRegistered:    {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseNone}, toCase: CaseSubmitted},
+	"case.resubmitted":  {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseRejected}, toCase: CaseSubmitted},
+	"case.rejected":     {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseRejected},
+	"case.accepted":     {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseAccepted},
+	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
+	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
+	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseReleased, CaseResealed}},
+	"case.io_changed":   {kind: DSC, roles: []auth.Role{auth.LabManager, auth.IO}, cases: notClosed},
 	"comment.added":     {kind: Session, cases: everyCase},
 	"record.corrected":  {kind: DSC, cases: beforeRelease},
 
-	"items.assigned": {kind: DSC, cases: []CaseState{CaseAccepted}, items: true,
+	"items.assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseAccepted}, items: true,
 		from: []ItemState{ItemRegistered}, to: ItemAssigned, derive: deriveExam},
-	"item.reassigned": {kind: DSC, cases: preRelease, items: true,
+	"item.reassigned": {kind: DSC, roles: []auth.Role{auth.TeamLead, auth.Analyst}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned, ItemReceived, ItemVerified}, to: ItemAssigned, derive: deriveExam},
-	"items.received": {kind: DSC, cases: preRelease, items: true,
+	"items.received": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned}, to: ItemReceived, uploadTo: ItemVerified, derive: inExamination},
-	"item.imaged": {kind: DSC, cases: []CaseState{CaseInExamination}, items: true,
+	"item.imaged": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: []CaseState{CaseInExamination}, items: true,
 		from: []ItemState{ItemReceived}, to: ItemVerified, derive: deriveExam},
-	"item.mismatch": {kind: DSC, cases: preRelease, items: true,
+	"item.mismatch": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned, ItemReceived}, to: ItemMismatch, derive: deriveExam},
-	"item.not_examined": {kind: DSC, cases: preRelease, items: true,
+	"item.not_examined": {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: preRelease, items: true,
 		from: []ItemState{ItemMismatch}, to: ItemNotExamined, derive: deriveExam},
-	"report.signed": {kind: DSC, cases: []CaseState{CaseInExamination}, items: true,
+	"report.signed": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: []CaseState{CaseInExamination}, items: true,
 		from: []ItemState{ItemVerified}, to: ItemReported, derive: deriveExam},
-	"review.returned": {kind: DSC, cases: []CaseState{CaseTechReview}, items: true,
+	"review.returned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, items: true,
 		from: []ItemState{ItemReported}, to: ItemVerified, derive: inExamination},
-	"final.returned": {kind: DSC, cases: []CaseState{CaseFinalReview}, items: true,
+	"final.returned": {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, items: true,
 		from: []ItemState{ItemReported}, to: ItemVerified, derive: inExamination},
-	"item.reseal_assigned": {kind: DSC, cases: []CaseState{CaseReleased}, items: true,
+	"item.reseal_assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseReleased}, items: true,
 		from: []ItemState{ItemReported}},
-	"items.resealed": {kind: DSC, cases: []CaseState{CaseReleased}, items: true,
+	"items.resealed": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: []CaseState{CaseReleased}, items: true,
 		from: []ItemState{ItemReported}, to: ItemResealed, derive: deriveRelease},
-	"item.kept": {kind: DSC, cases: []CaseState{CaseReleased, CaseResealed}, items: true,
+	"item.kept": {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseReleased, CaseResealed}, items: true,
 		from: []ItemState{ItemReported, ItemResealed}, to: ItemKept, derive: deriveRelease},
-	"items.returned": {kind: DSC, cases: []CaseState{CaseResealed}, items: true,
+	"items.returned": {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseResealed}, items: true,
 		from: []ItemState{ItemResealed}, to: ItemReturned, derive: deriveRelease},
-	"secret.revealed": {kind: DSC, cases: everyCase, items: true,
+	"secret.revealed": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: everyCase, items: true,
 		from: []ItemState{ItemReceived, ItemVerified}},
 }
 
@@ -190,6 +196,20 @@ func KindOf(name string) (Kind, error) {
 		return 0, fmt.Errorf("%w: %q", ErrUnknownAction, name)
 	}
 	return r.kind, nil
+}
+
+// CheckRole refuses a role that SDS 10.3 does not name for the action. Admin and Auditor roles
+// are in no list, so they never act on a case record (CLAUDE.md 6). comment.added and
+// record.corrected have no list yet: they need the case's officers, which is a later feature.
+func CheckRole(action string, role auth.Role) error {
+	r, ok := rules[action]
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrUnknownAction, action)
+	}
+	if len(r.roles) > 0 && !slices.Contains(r.roles, role) {
+		return fmt.Errorf("%w: %q for role %q", ErrRole, action, role)
+	}
+	return nil
 }
 
 // Next returns the state after an action, or a refusal. It is pure: s is not changed and the

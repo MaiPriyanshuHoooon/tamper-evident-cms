@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"math/big"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
@@ -133,13 +135,15 @@ type actor struct {
 	Cert byte
 }
 
-// The state machine does not check roles in F4.1 (that is F4.2 onward), so the tests sign with the
-// users below whatever the action; the signature and the actor's registered certificate are real.
+// One user of each role; the signature and the actor's registered certificate are real.
+// Since F4.2 each action is refused unless the actor's role may take it (SDS 10.3).
 var (
 	sa = actor{"u-sa", auth.SuperAdmin, 1}
 	lm = actor{"u-lm", auth.LabManager, 2}
 	au = actor{"u-au", auth.Auditor, 3}
 	io = actor{"u-io", auth.IO, 30}
+	tl = actor{"u-tl", auth.TeamLead, 31}
+	an = actor{"u-an", auth.Analyst, 32}
 )
 
 type env struct {
@@ -147,6 +151,7 @@ type env struct {
 	app   *sql.DB
 	lists *auth.RevocationLists
 	ctx   context.Context
+	store *storage.Store
 }
 
 func userSigned(t testing.TB, action string, a actor, data map[string]any) (ledger.Signed, string) {
@@ -186,7 +191,9 @@ func newEnv(t *testing.T) env {
 	if _, err := (&auth.RevocationLists{DB: super}).Store(context.Background(), pki().crl); err != nil {
 		t.Fatal(err)
 	}
-	e := env{t: t, app: app, lists: &auth.RevocationLists{DB: app}, ctx: context.Background()}
+	e := env{t: t, app: app, lists: &auth.RevocationLists{DB: app}, ctx: context.Background(),
+		store: &storage.Store{Dir: t.TempDir(), DB: app}}
+	e.storePhotos()
 	p1 := e.userBlock("user.proposed", sa, userRec(sa, "Super Admin"))
 	p2 := e.userBlock("user.proposed", lm, userRec(lm, "Lab Manager"))
 	p3 := e.userBlock("user.proposed", sa, userRec(au, "Auditor"))
@@ -195,5 +202,24 @@ func newEnv(t *testing.T) env {
 	e.userBlock("user.confirmed", au, map[string]any{"proposal": p2})
 	p4 := e.userBlock("user.proposed", sa, userRec(io, "Investigating Officer"))
 	e.userBlock("user.confirmed", lm, map[string]any{"proposal": p4})
+	p5 := e.userBlock("user.proposed", sa, userRec(tl, "Team Lead"))
+	e.userBlock("user.confirmed", lm, map[string]any{"proposal": p5})
+	p6 := e.userBlock("user.proposed", sa, userRec(an, "Analyst"))
+	e.userBlock("user.confirmed", lm, map[string]any{"proposal": p6})
 	return e
+}
+
+// storePhotos puts the files that acceptData's photographs name into the write-once store, as the cases
+// tests store their files (inputs: the texts below; digests in accept_test.go).
+func (e env) storePhotos() {
+	e.t.Helper()
+	for text, want := range map[string]string{"abc": photoABC, "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq": photoABCDBC} {
+		f, err := e.store.Put(e.ctx, strings.NewReader(text), "application/pdf", 1<<20, now)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		if got := hex.EncodeToString(f.SHA256[:]); got != want {
+			e.t.Fatalf("stored %s, want %s", got, want)
+		}
+	}
 }

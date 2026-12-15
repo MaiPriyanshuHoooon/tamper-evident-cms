@@ -17,7 +17,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
 | ✅ | F4.1 | 12-step state machine; out-of-order actions refused; one block per action in the same transaction | FR-WF-01, FR-WF-09 | Every out-of-order action is refused; no action without a block | `feat(workflow): 12-step state machine worked out from the ledger, one block per action` |
-| ⬜ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | FR-WF-02 | Reject needs a reason; both outcomes are blocks | — |
+| ✅ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | FR-WF-02 | Reject needs a reason; both outcomes are blocks | `feat(workflow): Lab Manager acceptance check with arrival condition, reject with reason; roles per action` |
 | ⬜ | F4.3 | Priority Critical / Urgent / Routine, with the IO's request kept beside it | FR-WF-03 | Both priorities shown | — |
 | ⬜ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | FR-WF-04 | Items of one case go to different analysts | — |
 | ⬜ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | FR-WF-05 | Mismatch is refused and flagged | — |
@@ -36,3 +36,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Notes
 - F4.1: transitions the SDS leaves open are D-16. Roles per action start with F4.2.
+- F4.2: acceptance fields are D-17. The arrival condition is in the block but not yet in `items.condition_arrived`.

@@ -24,8 +24,9 @@ func parseContent(raw []byte) (content, error) {
 	return c, nil
 }
 
-// action reads the items of a block's data: item marks as text, or for a registration
-// the "mark" of each item. data.upload marks an uploaded file.
+// action reads the items of a block's data, only for the actions that name items: item marks as
+// text, or for a registration the "mark" of each item. Other actions keep their own data (case.accepted
+// holds objects under "items"). data.upload marks an uploaded file.
 func (c content) action() (Action, error) {
 	var d struct {
 		Items  []json.RawMessage `json:"items"`
@@ -35,6 +36,9 @@ func (c content) action() (Action, error) {
 		return Action{}, fmt.Errorf("workflow: data of %s: %w", c.Action, err)
 	}
 	a := Action{Name: c.Action, Upload: d.Upload}
+	if r := rules[c.Action]; !r.items && c.Action != actionRegistered {
+		return a, nil
+	}
 	for _, raw := range d.Items {
 		var mark string
 		if c.Action == actionRegistered {

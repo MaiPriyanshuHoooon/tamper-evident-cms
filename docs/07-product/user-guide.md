@@ -43,7 +43,7 @@ Only custody and decision steps are signed. Only the report download and comment
 
 ## 3. Lab Manager
 *Planned (M4, M5).*
-- **Incoming cases:** check seals, documents and condition, and who handed the items over → accept with a priority, or reject with a reason. Your priority is shown beside the one the IO asked for.
+- **Incoming cases:** check seals, documents and condition, and who handed the items over → accept with a priority, or reject with a reason. Your priority is shown beside the one the IO asked for. When you accept, you record the condition of every item on arrival, with at least one photograph each. A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting. Only the Lab Manager can accept or reject.
 - **Final review:** approve and release, or return with a reason. You cannot do the final review if you did the technical review.
 - **Integrity alert:** shown at the top of the dashboard. An alert raised out of hours is shown at your next sign-in. The case is on hold. It is released only when you and the Auditor have both signed the incident record.
 - **Hold release:** read the incident record, then sign. The case stays on hold until the Auditor has signed too.

@@ -112,7 +112,7 @@ func parseRegistration(b ledger.Block) (*registration, error) {
 }
 
 func (r *registration) parseData(data json.RawMessage) error {
-	m, err := readObject(data, "data", []string{"case", "documents", "items"}, nil)
+	m, err := ReadObject(data, "data", []string{"case", "documents", "items"}, nil)
 	if err != nil {
 		return err
 	}

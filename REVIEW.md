@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.1 state machine
-- **Next feature:** M4 F4.2 Lab Manager acceptance check (`phases/P1-mvp/M4-workflow.md`). Before any caller of `storage.Open`: fix M3 re-audit R1. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.2 acceptance check
+- **Next feature:** M4 F4.3 priority (`phases/P1-mvp/M4-workflow.md`). Before any caller of `storage.Open`: fix M3 re-audit R1. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.2 — `feat(workflow): Lab Manager acceptance check with arrival condition, reject with reason; roles per action`
+- **Built:** `workflow.CheckRole` (one roles column in the rules table, SDS 10.3); `ParseAcceptance` / `ParseRejection` (strict, reuse the cases readers, now exported); Apply checks state → user → role → content (accept: the case's items exactly, photographs stored) → signature. F4.1 fix: `data.items` is read as marks only for item actions and registration. SRS: FR-WF-02, FR-ITEM-06, FR-AUTH-03.
+- **Read first:** `server/internal/workflow/accept.go`, `server/internal/workflow/state.go` (roles), D-17
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-17 field choices. Orchestrator test corrections (assertions kept): `TestApply_GoodAcceptSavesOneBlockAndCaseIsAccepted` now accepts both registered items `M-1`, `M-2` (it sent only `M-1`, against the exact-items rule); the "null reason" Apply subtest now checks that the ledger refuses to build such content (null cannot be signed, D-14) instead of calling Apply.
+- **Not done / uncertain:** arrival condition not yet written to `items.condition_arrived`.
 
 ### [ ] M4 · F4.1 — `feat(workflow): 12-step state machine worked out from the ledger, one block per action`
 - **Built:** package `workflow`: `Next` (one rules table, SDS §10), `StateOf` (replays a case's blocks), `Apply` (kind check, then under the ledger lock: state from the case's blocks, `Next`, active user with matching role, DSC signature checked as `Register` does; one block or none). `ledger.CaseBlocks` reads one case in order; `users.ActiveCert` is now shared by `cases.Register` and `Apply`. Plain `ledger.Append` now refuses every workflow action prefix (user., case., items., item., report., review., final., secret., record., comment.). SRS: FR-WF-01, FR-WF-09, FR-LED-04.
@@ -239,6 +246,17 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-17 · What the acceptance block holds — 2026-12-15
+- **Question:** building F4.2, the docs do not list the acceptance fields.  **Chosen:**
+  - Checks are for the whole case: seals intact, documents present, condition as described (yes/no each), optional notes. A "no" is recorded, not refused.
+  - Handed over by / received by: a name, with optional rank and ID.
+  - The accept block holds only the Lab Manager's priority; the IO's requested priority stays in the registration block and both are shown side by side (FR-WF-03).
+  - Condition on arrival (SDS 10.3, FR-ITEM-06): every item of the case exactly once, in the same form as the condition at seizure, each photograph a stored file. Writing it into `items.condition_arrived` is not done yet (comes with the workflow working tables).
+  - A reject holds only the reason (SDS 10.3).
+  - A missing Part A is shown at acceptance but not recorded in the block (FR-CRT-03 says "shown").
+  - Roles per action follow SDS 10.3; comments and corrections stay open to any role until the features that know the case's officers.
+  **Undo cost:** low before go-live.
 
 ### [ ] D-16 · Workflow transitions the SDS does not spell out — 2026-12-15
 - **Question:** building F4.1, SDS §10 left gaps in the 12-step state machine.  **Chosen** (the reading that refuses more):

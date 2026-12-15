@@ -18,7 +18,8 @@ import (
 // so two actions that race cannot both pass. A DSC action carries exactly one signature,
 // checked against the actor's registered certificate; a session action carries a sign-in
 // session number and no signature (ADR-014). case.registered is written by cases.Register.
-// Roles are not checked here.
+// The role of the actor must be one SDS 10.3 names for the action (CheckRole), and the data of a
+// decision must be valid (checkContent). The checks run in that order, then the signature.
 func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
 	// The kind is checked first: the ledger itself refuses a block with neither signature nor session.
 	pre, err := parseContent(s.Content)
@@ -72,6 +73,12 @@ func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time
 			}
 			if string(role) != c.Role {
 				return fmt.Errorf("workflow: %s is a %s, not a %s", c.Actor, role, c.Role)
+			}
+			if err := CheckRole(c.Action, role); err != nil {
+				return err
+			}
+			if err := checkContent(ctx, tx, c, cur); err != nil {
+				return err
 			}
 			if kind == Session {
 				return nil

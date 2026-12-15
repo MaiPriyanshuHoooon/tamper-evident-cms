@@ -56,7 +56,7 @@ func ParseItems(raw json.RawMessage, now time.Time) ([]Item, error) {
 	if !utf8.Valid(raw) {
 		return nil, invalid("items", "not valid UTF-8")
 	}
-	elems, err := readList(raw, "items")
+	elems, err := ReadList(raw, "items")
 	if err != nil {
 		return nil, err
 	}
@@ -83,17 +83,17 @@ func ParseItems(raw json.RawMessage, now time.Time) ([]Item, error) {
 
 func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 	var it Item
-	m, err := readObject(raw, name, itemKeys, itemOptional)
+	m, err := ReadObject(raw, name, itemKeys, itemOptional)
 	if err != nil {
 		return it, err
 	}
-	if it.Mark, err = jsonString(m["mark"], "mark"); err != nil {
+	if it.Mark, err = JSONString(m["mark"], "mark"); err != nil {
 		return it, err
 	}
 	if !markPattern.MatchString(it.Mark) {
 		return it, invalid("mark", "must be 1 to 32 characters of letters, digits and / . _ -")
 	}
-	if it.Type, err = jsonString(m["type"], "type"); err != nil {
+	if it.Type, err = JSONString(m["type"], "type"); err != nil {
 		return it, err
 	}
 	deviceType := false
@@ -105,7 +105,7 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 		return it, invalid("type", "must be mobile, computer, storage_media, cctv, drone, sim, digital_files or online_account")
 	}
 	for k, dst := range map[string]*string{"seal_no": &it.SealNo, "seized_place": &it.SeizedPlace, "seized_by": &it.SeizedBy} {
-		if *dst, err = text(m[k], k); err != nil {
+		if *dst, err = Text(m[k], k); err != nil {
 			return it, err
 		}
 	}
@@ -137,7 +137,7 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 	if it.ConditionSeized, err = ParseCondition(m["condition_seized"]); err != nil {
 		return it, wrapKey(err, "condition_seized")
 	}
-	if it.LockHeld, err = boolean(m["lock_held"], "lock_held"); err != nil {
+	if it.LockHeld, err = Boolean(m["lock_held"], "lock_held"); err != nil {
 		return it, err
 	}
 	return it, nil
@@ -149,11 +149,11 @@ func ParseCondition(raw json.RawMessage) (Condition, error) {
 	if !utf8.Valid(raw) {
 		return c, invalid("condition", "not valid UTF-8")
 	}
-	m, err := readObject(raw, "condition", conditionKeys, conditionOptional)
+	m, err := ReadObject(raw, "condition", conditionKeys, conditionOptional)
 	if err != nil {
 		return c, err
 	}
-	if c.Power, err = jsonString(m["power"], "power"); err != nil {
+	if c.Power, err = JSONString(m["power"], "power"); err != nil {
 		return c, err
 	}
 	switch c.Power {
@@ -161,7 +161,7 @@ func ParseCondition(raw json.RawMessage) (Condition, error) {
 	default:
 		return c, invalid("power", "must be on, off or not_applicable")
 	}
-	if c.Isolation, err = jsonString(m["isolation"], "isolation"); err != nil {
+	if c.Isolation, err = JSONString(m["isolation"], "isolation"); err != nil {
 		return c, err
 	}
 	switch c.Isolation {
@@ -192,7 +192,7 @@ func optText(raw json.RawMessage, key string) (string, error) {
 	if raw == nil {
 		return "", nil
 	}
-	return text(raw, key)
+	return Text(raw, key)
 }
 
 // optBool reads an absent key as nil, or true or false.
@@ -200,7 +200,7 @@ func optBool(raw json.RawMessage, key string) (*bool, error) {
 	if raw == nil {
 		return nil, nil
 	}
-	b, err := boolean(raw, key)
+	b, err := Boolean(raw, key)
 	if err != nil {
 		return nil, invalid(key, "must be true or false")
 	}
@@ -209,7 +209,7 @@ func optBool(raw json.RawMessage, key string) (*bool, error) {
 
 // seizedAt reads an RFC 3339 time with an explicit offset, as UTC, not after now.
 func seizedAt(raw json.RawMessage, now time.Time) (time.Time, error) {
-	s, err := text(raw, "seized_at")
+	s, err := Text(raw, "seized_at")
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -228,7 +228,7 @@ func imei(raw json.RawMessage) (string, error) {
 	if raw == nil {
 		return "", nil
 	}
-	s, err := jsonString(raw, "imei")
+	s, err := JSONString(raw, "imei")
 	if err != nil {
 		return "", err
 	}
@@ -258,7 +258,7 @@ func mac(raw json.RawMessage) (string, error) {
 	if raw == nil {
 		return "", nil
 	}
-	s, err := jsonString(raw, "mac")
+	s, err := JSONString(raw, "mac")
 	if err != nil {
 		return "", err
 	}
@@ -289,7 +289,7 @@ func typeFields(raw json.RawMessage) (map[string]string, error) {
 		if secretKey(k) {
 			return nil, invalid(k, "a lock PIN, password or pattern must never be recorded; use lock_held")
 		}
-		s, err := text(v, k)
+		s, err := Text(v, k)
 		if err != nil {
 			return nil, err
 		}
@@ -332,11 +332,11 @@ func battery(raw json.RawMessage) (*int, error) {
 // photograph reads one photograph object {"alg":"SHA-256","sha256":"<hex>"}, like a document's hash.
 func photograph(raw json.RawMessage) ([32]byte, error) {
 	var h [32]byte
-	m, err := readObject(raw, "photographs", []string{"alg", "sha256"}, nil)
+	m, err := ReadObject(raw, "photographs", []string{"alg", "sha256"}, nil)
 	if err != nil {
 		return h, err
 	}
-	alg, err := jsonString(m["alg"], "alg")
+	alg, err := JSONString(m["alg"], "alg")
 	if err != nil {
 		return h, err
 	}
@@ -352,7 +352,7 @@ func photographs(raw json.RawMessage) ([][32]byte, error) {
 	if len(raw) == 0 || raw[0] != '[' {
 		return nil, invalid("photographs", "must be a list of photograph objects")
 	}
-	elems, err := readList(raw, "photographs")
+	elems, err := ReadList(raw, "photographs")
 	if err != nil {
 		return nil, err
 	}

@@ -28,7 +28,7 @@ func ParseDocuments(raw json.RawMessage) ([]Document, error) {
 	if !utf8.Valid(raw) {
 		return nil, invalid("documents", "not valid UTF-8")
 	}
-	elems, err := readList(raw, "documents")
+	elems, err := ReadList(raw, "documents")
 	if err != nil {
 		return nil, err
 	}
@@ -50,9 +50,9 @@ func ParseDocuments(raw json.RawMessage) ([]Document, error) {
 	return docs, nil
 }
 
-// readList reads one JSON list into its elements. It refuses anything that is
+// ReadList reads one JSON list into its elements. It refuses anything that is
 // not a list and data after the list.
-func readList(raw []byte, name string) ([]json.RawMessage, error) {
+func ReadList(raw []byte, name string) ([]json.RawMessage, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('[') {
 		return nil, invalid(name, "must be a JSON list")
@@ -76,11 +76,11 @@ func readList(raw []byte, name string) ([]json.RawMessage, error) {
 
 func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	var d Document
-	m, err := readObject(raw, name, documentKeys, []string{"mark"})
+	m, err := ReadObject(raw, name, documentKeys, []string{"mark"})
 	if err != nil {
 		return d, err
 	}
-	if d.Kind, err = jsonString(m["kind"], "kind"); err != nil {
+	if d.Kind, err = JSONString(m["kind"], "kind"); err != nil {
 		return d, err
 	}
 	switch d.Kind {
@@ -88,13 +88,13 @@ func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	default:
 		return d, invalid("kind", "must be request_letter, seizure_list, seal_impression, source_part_a or other")
 	}
-	if d.Name, err = text(m["name"], "name"); err != nil {
+	if d.Name, err = Text(m["name"], "name"); err != nil {
 		return d, err
 	}
 	if err = fingerprint(m["sha256"], "sha256", &d.SHA256); err != nil {
 		return d, err
 	}
-	if d.Alg, err = jsonString(m["alg"], "alg"); err != nil {
+	if d.Alg, err = JSONString(m["alg"], "alg"); err != nil {
 		return d, err
 	}
 	if d.Alg != "SHA-256" {
@@ -102,7 +102,7 @@ func parseDocument(raw json.RawMessage, name string) (Document, error) {
 	}
 	hasMark := m["mark"] != nil
 	if hasMark {
-		if d.Mark, err = text(m["mark"], "mark"); err != nil {
+		if d.Mark, err = Text(m["mark"], "mark"); err != nil {
 			return d, err
 		}
 	}
@@ -117,7 +117,7 @@ func parseDocument(raw json.RawMessage, name string) (Document, error) {
 
 // fingerprint reads 64 lower-case hexadecimal characters into dst.
 func fingerprint(raw json.RawMessage, key string, dst *[32]byte) error {
-	s, err := jsonString(raw, key)
+	s, err := JSONString(raw, key)
 	if err != nil {
 		return err
 	}
