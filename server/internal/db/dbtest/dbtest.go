@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
 	"net/url"
 	"os"
@@ -60,7 +61,10 @@ func New(t testing.TB) (string, *sql.DB) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	if err := db.Bootstrap(context.Background(), conn); err != nil {
+	unlock := lockServer(t, adm)
+	err = db.Bootstrap(context.Background(), conn)
+	unlock()
+	if err != nil {
 		t.Fatal(err)
 	}
 	return u, conn
@@ -93,4 +97,35 @@ func As(t testing.TB, raw, user string) *sql.DB {
 	}
 	t.Cleanup(func() { conn.Close() })
 	return conn
+}
+
+// LockServer keeps every other test, in any package, from bootstrapping or
+// changing accounts until this test ends. Accounts belong to the whole server,
+// and test packages run at the same time.
+func LockServer(t testing.TB) {
+	t.Helper()
+	adm, err := sql.Open("pgx", AdminURL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock := lockServer(t, adm)
+	t.Cleanup(func() { unlock(); adm.Close() })
+}
+
+// lockServer takes a session lock in the admin database, which every test
+// shares, and returns the function that ends it. Ending the session releases
+// the lock, so nothing is left to unlock if a test fails.
+func lockServer(t testing.TB, adm *sql.DB) func() {
+	t.Helper()
+	c, err := adm.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ExecContext(context.Background(), `SELECT pg_advisory_lock(hashtext('cms test server'))`); err != nil {
+		c.Close()
+		t.Fatalf("lock test server: %v", err)
+	}
+	return func() {
+		c.Raw(func(any) error { return driver.ErrBadConn }) // close the session: releases the lock
+	}
 }

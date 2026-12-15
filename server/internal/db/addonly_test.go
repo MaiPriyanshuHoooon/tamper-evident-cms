@@ -284,6 +284,7 @@ func TestMigrate_NewFunctionsNotPublic(t *testing.T) {
 // the owner's power to drop the triggers: Bootstrap must refuse to go on.
 func TestBootstrap_RefusesUnexpectedOwnerMembers(t *testing.T) {
 	_, super := dbtest.New(t)
+	dbtest.LockServer(t) // the stray membership must not be seen by another package's bootstrap
 	if _, err := super.Exec("GRANT cms_owner TO cms_backup"); err != nil {
 		t.Fatal(err)
 	}

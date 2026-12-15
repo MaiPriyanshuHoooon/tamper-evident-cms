@@ -122,6 +122,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <date> · <symptom>
 - **Failed:** …  **Tried:** …  **Likely cause:** …  **Status:** open / fixed in <commit> -->
 
+### 2026-12-15 · `make test` failed now and then: "tuple concurrently updated" in bootstrap
+- **Failed:** 2 of 4 runs, in the `db` or `ledger` package's set-up.  **Tried:** ran the suite 6 times after the fix: all green.  **Likely cause:** Go runs test packages at the same time; each bootstraps its own database, but accounts belong to the whole PostgreSQL server, and advisory locks are per database, so Bootstrap's lock did not keep them apart. One test also adds a stray membership on purpose, which another package's bootstrap could see.  **Status:** fixed in `fix(db): serialise test bootstraps across packages with a server-wide test lock` (`dbtest.LockServer`).
+
 ### 2026-12-15 · A test run hung on an advisory lock
 - **Failed:** a new test took a session advisory lock as `cms_auditor_ro` (allowed before the fix) and then waited for the same lock as `cms_app`.  **Tried:** changed the test to the "try" and transaction-scoped lock forms only, so a wrongly granted lock can never block it.  **Likely cause:** test design.  **Status:** fixed in `fix(db): bootstrap refuses stray memberships…`. Orphan sessions in the test cluster were ended by hand.
 

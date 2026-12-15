@@ -26,8 +26,9 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 	if err := c.QueryRowContext(ctx, `SELECT current_database()`).Scan(&name); err != nil {
 		return fmt.Errorf("bootstrap: %w", err)
 	}
-	// Accounts belong to the whole PostgreSQL server; this lock keeps two
-	// bootstraps at once (parallel test packages) from creating the same one.
+	// Two bootstraps of the same database at once wait for each other here.
+	// Advisory locks belong to one database, so bootstraps of different
+	// databases on one server (only tests do that) use dbtest.LockServer.
 	if _, err := c.ExecContext(ctx, `SELECT pg_advisory_lock(hashtext('cms bootstrap'))`); err != nil {
 		return fmt.Errorf("bootstrap: lock: %w", err)
 	}
