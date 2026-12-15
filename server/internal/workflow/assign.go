@@ -39,22 +39,12 @@ func ParseAssignment(data json.RawMessage) (out []Assignee, err error) {
 	if err != nil {
 		return nil, err
 	}
-	marks, err := cases.ReadList(m["items"], "items")
+	marks, err := parseMarks(m["items"])
 	if err != nil {
 		return nil, err
 	}
-	if len(marks) == 0 {
-		return nil, fmt.Errorf("%w: items needs at least one item", ErrInvalid)
-	}
 	listed := make(map[string]bool, len(marks))
-	for i, raw := range marks {
-		mark, err := cases.Text(raw, fmt.Sprintf("items[%d]", i))
-		if err != nil {
-			return nil, err
-		}
-		if listed[mark] {
-			return nil, fmt.Errorf("%w: items: mark %q appears twice", ErrInvalid, mark)
-		}
+	for _, mark := range marks {
 		listed[mark] = true
 	}
 	elems, err := cases.ReadList(m["assignments"], "assignments")
@@ -87,6 +77,31 @@ func ParseAssignment(data json.RawMessage) (out []Assignee, err error) {
 	}
 	if len(out) != len(marks) {
 		return nil, fmt.Errorf("%w: every item needs exactly one analyst", ErrInvalid)
+	}
+	return out, nil
+}
+
+// parseMarks reads the "items" of a block: one or more different item marks.
+func parseMarks(raw json.RawMessage) ([]string, error) {
+	elems, err := cases.ReadList(raw, "items")
+	if err != nil {
+		return nil, err
+	}
+	if len(elems) == 0 {
+		return nil, fmt.Errorf("%w: items needs at least one item", ErrInvalid)
+	}
+	out := make([]string, 0, len(elems))
+	seen := make(map[string]bool, len(elems))
+	for i, el := range elems {
+		mark, err := cases.Text(el, fmt.Sprintf("items[%d]", i))
+		if err != nil {
+			return nil, err
+		}
+		if seen[mark] {
+			return nil, fmt.Errorf("%w: items: mark %q appears twice", ErrInvalid, mark)
+		}
+		seen[mark] = true
+		out = append(out, mark)
 	}
 	return out, nil
 }

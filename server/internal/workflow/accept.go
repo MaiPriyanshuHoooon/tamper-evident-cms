@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // ErrInvalid wraps every refusal of a block's data.
@@ -172,9 +173,12 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 
 // checkContent refuses a decision whose data is wrong for the case it is made on. For an
 // acceptance the marks must be exactly the case's items, and every photograph a stored file. For an
-// assignment every analyst must be an active analyst, as who tells.
-func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, who roleLookup) error {
+// assignment every analyst must be an active analyst, as who tells. For a receipt, an imaging and a
+// mismatch the analyst and the registered values are read from prior, the blocks of the case before this one.
+func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior []ledger.Block, who roleLookup) error {
 	switch c.Action {
+	case actionReceived, actionImaged, actionMismatch:
+		return checkStep(c, prior)
 	case actionAssigned:
 		return checkAssignment(ctx, c.Data, who)
 	case "case.rejected":

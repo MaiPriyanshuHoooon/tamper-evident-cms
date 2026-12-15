@@ -20,7 +20,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | FR-WF-02 | Reject needs a reason; both outcomes are blocks | `feat(workflow): Lab Manager acceptance check with arrival condition, reject with reason; roles per action` |
 | ✅ | F4.3 | Priority Critical / Urgent / Routine, with the IO's request kept beside it | FR-WF-03 | Both priorities shown | `feat(workflow): approved priority and arrival condition written from the acceptance block; workflow rebuild` |
 | ✅ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | FR-WF-04 | Items of one case go to different analysts | `feat(workflow): assign an analyst to each item; one click covers several cases, one block per case, all or nothing` |
-| ⬜ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | FR-WF-05 | Mismatch is refused and flagged | — |
+| ✅ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | FR-WF-05 | Mismatch is refused and flagged | `feat(workflow): receipt with seal and fingerprint check, imaging fingerprints, signed mismatch record` |
 | ⬜ | F4.6 | Lab Manager signs an item “Not examined” after a fingerprint mismatch | FR-WF-17 | Counts as finished for the technical review | — |
 | ⬜ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | FR-WF-06 | Report without tool/version is refused | — |
 | ⬜ | F4.8 | Technical review only when every item is reported; no self-review; technical and final review with returns | FR-WF-07, FR-WF-11, FR-WF-12 | MVP scenario step 3 passes | — |
@@ -39,3 +39,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F4.2: acceptance fields are D-17. The arrival condition is written to `items.condition_arrived` by F4.3.
 - F4.3: `workflow.Rebuild` is the full rebuild from now on (registrations + workflow decisions); D-18.
 - F4.4: block shape and the all-or-nothing click are D-19.
+- F4.5: block fields and the "refused and flagged" reading are D-20.

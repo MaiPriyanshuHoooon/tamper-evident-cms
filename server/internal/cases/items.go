@@ -329,10 +329,11 @@ func battery(raw json.RawMessage) (*int, error) {
 	return &n, nil
 }
 
-// photograph reads one photograph object {"alg":"SHA-256","sha256":"<hex>"}, like a document's hash.
-func photograph(raw json.RawMessage) ([32]byte, error) {
+// ReadHash reads one hash object {"alg":"SHA-256","sha256":"<hex>"}, as a photograph or a document has it.
+// name is what a refusal calls the object.
+func ReadHash(raw json.RawMessage, name string) ([32]byte, error) {
 	var h [32]byte
-	m, err := ReadObject(raw, "photographs", []string{"alg", "sha256"}, nil)
+	m, err := ReadObject(raw, name, []string{"alg", "sha256"}, nil)
 	if err != nil {
 		return h, err
 	}
@@ -362,7 +363,7 @@ func photographs(raw json.RawMessage) ([][32]byte, error) {
 	out := make([][32]byte, 0, len(elems))
 	seen := map[[32]byte]bool{}
 	for _, el := range elems {
-		h, err := photograph(el)
+		h, err := ReadHash(el, "photographs")
 		if err != nil {
 			return nil, wrapKey(err, "photographs")
 		}

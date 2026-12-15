@@ -91,7 +91,7 @@ func blockCheck(kind Kind, savedAt time.Time, roots *x509.CertPool, lists *auth.
 		if err := CheckRole(c.Action, role); err != nil {
 			return err
 		}
-		if err := checkContent(ctx, tx, c, cur, liveRoles(tx)); err != nil {
+		if err := checkContent(ctx, tx, c, cur, blocks, liveRoles(tx)); err != nil {
 			return err
 		}
 		if kind == Session {

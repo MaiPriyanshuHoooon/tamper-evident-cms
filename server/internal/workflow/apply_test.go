@@ -352,13 +352,14 @@ func TestApply_ActorWhoIsNotAUserRefused_FR_WF_09(t *testing.T) {
 
 func TestApply_DSCActionAfterFullPathBuildsTheStateFromTheLedger_FR_LED_04(t *testing.T) {
 	e := newEnv(t)
-	e.register(caseRef, "M-1", "M-2")
+	e.storeEvidenceFile() // F4.5: M-2 is an uploaded file, so the case is registered for real (receipt_test.go)
+	e.registerRecv(caseRef)
 	for _, s := range []ledger.Signed{
 		dsc(t, lm, caseRef, "case.accepted", acceptData("M-1", "M-2")),
 		dsc(t, tl, caseRef, "items.assigned", assignData("M-1", an.ID, "M-2", an.ID)),
-		dsc(t, an, caseRef, "items.received", itemsData("M-1")),
-		dsc(t, an, caseRef, "item.imaged", itemsData("M-1")),
-		dsc(t, an, caseRef, "items.received", map[string]any{"items": []any{"M-2"}, "upload": true}),
+		dsc(t, an, caseRef, "items.received", recvData(false, devEntry("M-1"))),
+		dsc(t, an, caseRef, "item.imaged", imagedData("M-1", photoABC, photoABC)),
+		dsc(t, an, caseRef, "items.received", recvData(true, fileEntry("M-2", fileSHA))),
 		dsc(t, an, caseRef, "report.signed", itemsData("M-1", "M-2")),
 	} {
 		e.mustApply(s)

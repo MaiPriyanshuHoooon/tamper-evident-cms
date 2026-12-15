@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.4 analyst assignment
-- **Next feature:** M4 F4.5 receipt, seal and fingerprint check (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.5 receipt and fingerprint check
+- **Next feature:** M4 F4.6 "Not examined" after a mismatch (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.5 — `feat(workflow): receipt with seal and fingerprint check, imaging fingerprints, signed mismatch record`
+- **Built:** `workflow/receipt.go`: strict parsers for `items.received`, `item.imaged`, `item.mismatch`; `checkStep` (shape → assigned analyst from the ledger → registered values from the registration block → comparison) shared by Apply and Rebuild; `ErrMismatch`, `ErrNotAssigned`; rows written through the one write hook. `cases.ReadHash` exported (one `{alg, sha256}` reader). SRS: FR-WF-05, FR-WF-09, FR-LED-04.
+- **Read first:** `server/internal/workflow/receipt.go`, D-20
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-20, especially where an uploaded file's registered fingerprint comes from.
+- **Not done / uncertain:** reassignment (F4.13) must extend the assigned-analyst lookup (`limit:` comment). The workflow tests take about 30 s now (a new database per data-table case).
 
 ### [ ] M4 · F4.4 — `feat(workflow): assign an analyst to each item; one click covers several cases, one block per case, all or nothing`
 - **Built:** `workflow.ParseAssignment`, `ApplyAll`; `ledger.AppendAllChecked` (several checked blocks in one transaction under the one lock; `AppendChecked` is now its one-block case). Apply split into `precheck` + `blockCheck`, shared by Apply and ApplyAll. Rebuild re-checks each assignment with the analyst's role and status at that block. SRS: FR-WF-04, FR-LED-04.
@@ -260,6 +267,16 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-20 · Receipt, imaging and mismatch details — 2026-12-15
+- **Question:** building F4.5, SDS §10 gives the steps but not the block fields.  **Chosen:**
+  - "Refused and flagged" (SDS 10.3): a receipt or imaging whose seal number or fingerprint does not match is refused, nothing is saved; the analyst then signs `item.mismatch`, which records the registered and the found values and puts the item in "mismatch".
+  - A broken seal with the right number is recorded, not refused (as D-17).
+  - The registered seal and fingerprint are read from the signed registration block, not from the working tables. Registration has no field for an uploaded file's fingerprint, so it is taken from the case document of kind `other` whose mark is the item's mark. **Check this:** a dedicated per-item fingerprint field at registration would be clearer.
+  - "Upload" (one-signature receipt with fingerprint) only for items of type `digital_files`, and always for them.
+  - Imaging records the image fingerprint and the verification fingerprint, each with its algorithm name; tool and version come with the report (FR-WF-06).
+  - Only the analyst named in the latest assignment block may receive, image or flag the item; the working table's analyst column is not trusted.
+  **Undo cost:** low before go-live.
 
 ### [ ] D-19 · Assigning analysts: block shape and the one-click rule — 2026-12-15
 - **Question:** building F4.4, FR-WF-04 says one click may cover items of several cases, one block per case; the docs do not say what happens when one case in the click is refused, nor the block's shape.  **Chosen:**

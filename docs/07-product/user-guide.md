@@ -59,7 +59,7 @@ Only custody and decision steps are signed. Only the report download and comment
 ## 5. Analyst
 *Planned (M4).*
 - **My queue:** your items, sorted by priority and then by legal due date.
-- **Receive:** confirm the seals and condition. One signature covers receipt, seal check and, for an uploaded file, the fingerprint check. For a device, a second signature records the fingerprints when imaging ends. A mismatch stops the step.
+- **Receive:** confirm the seals and condition. One signature covers receipt, seal check and, for an uploaded file, the fingerprint check. For a device, a second signature records the fingerprints when imaging ends. A mismatch stops the step: nothing is saved, and you then sign a mismatch record that shows the registered and the found value. A broken seal with the right seal number is recorded, not refused. Only the analyst assigned to the item can receive it.
 - **Lock PIN:** select **Reveal** on your own item only. The reveal is a signed click and is recorded.
 - **Report:** upload the report for each of your items, name the tool and version, attach the tool's own log, and sign with your DSC.
 - **Re-seal:** after release, re-seal each item and record the new seal number, condition and photograph.
