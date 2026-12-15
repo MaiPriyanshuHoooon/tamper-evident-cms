@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B1 / M1 Ledger — in progress
-- **Last feature done:** F1.4 Merkle tree root
-- **Next feature:** F1.5 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — inclusion and consistency proofs
+- **Last feature done:** F1.5 Merkle proofs
+- **Next feature:** F1.6 in [`phases/P1-mvp/M1-ledger.md`](phases/P1-mvp/M1-ledger.md) — `project(blocks) → rows`, drop and rebuild gives identical tables
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M1 · F1.5 — `feat(merkle): inclusion and consistency proofs with RFC 9162 verification`
+- **Built:** `InclusionProof`/`ConsistencyProof` (RFC 6962 §2.1.1–2.1.2) and `VerifyInclusion`/`VerifyConsistency` (RFC 9162 §2.1.3.2, §2.1.4.2). Errors, never panics, on bad sizes. SRS: FR-MRK-02.
+- **Read first:** `server/internal/merkle/proof.go`, `server/internal/merkle/proof_test.go`
+- **Try it:** `cd server && go test -v -run Proof ./internal/merkle/`
+- **Tests:** `make test` → all ok. Vectors computed independently in Python (hashlib); every proof for sizes 1–40 verifies; tampered leaf, proof element, index, root and history each fail. Removing the verifier's final size check → 48 test failures.
+- **Check this:** D-5 — the orchestrator narrowed two test cases ("wrong size") that no RFC verifier can meet.
+- **Not done / uncertain:** —
 
 ### [ ] M1 · F1.4 — `feat(merkle): RFC 6962 Merkle tree root over block codes`
 - **Built:** `merkle.LeafHash` = SHA-256(0x00 ‖ code), `NodeHash` = SHA-256(0x01 ‖ left ‖ right), `Root` splits at the largest power of two below n (RFC 6962 §2.1). No database access; recalculated, never stored (SDS §4). SRS: FR-MRK-01.
@@ -111,6 +119,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-5 · A Merkle proof does not by itself fix the tree size — 2026-12-15
+- **Question:** the test-writer's tests expected any wrong tree size to fail verification. The executor showed that, by RFC 9162, a proof binds the size only through the shape of its path: e.g. leaf 6's proof for size 11 also verifies for sizes 10, 12, 16 against the same root.  **Chosen:** follow the RFC (spec wins, CLAUDE.md §4). The orchestrator changed the two "wrong size" sub-cases to: every size whose proof has another length must be refused. The size is bound by the Auditor's signed checkpoint (size, root, signature, SDS §2.5), which the checks (M6) must compare.  **Why:** no correct verifier can pass the original cases; the safety comes from the signed size.  **Undo cost:** low.
 
 ### [ ] D-4 · Every envelope names its kind — 2026-12-15
 - **Question:** SDS §3.2 shows `"kind":"session"` for a session action but no kind in the DSC example.  **Chosen:** every envelope carries `"kind"`: `"dsc"` or `"session"`, inside the hashed bytes.  **Why:** the Auditor must refuse a session block for a DSC action (§3.6 step 4); an explicit kind in every block cannot be confused by a missing key.  **Undo cost:** low now, high once real blocks exist.
