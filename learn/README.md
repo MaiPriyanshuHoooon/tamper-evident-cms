@@ -22,3 +22,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 16 | [Signing sittings and session actions](16-signing-sittings-and-session-actions.md) | Sign-in, every recorded action |
 | 17 | [Comparing with an independent copy](17-comparing-with-an-independent-copy.md) | Auditor server, 30-second check |
 | 18 | [Database migrations](18-database-migrations.md) | Database set-up, software updates |
+| 19 | [Add-only tables and database accounts](19-add-only-tables.md) | Ledger, database set-up |

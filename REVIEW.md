@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B0 / M0 Foundation — in progress
-- **Last feature done:** F0.3 `make test`
-- **Next feature:** F0.4 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — add-only grants on ledger tables, nobody signs in as the table owner
+- **Last feature done:** F0.4 add-only rights and database accounts
+- **Next feature:** F0.5 in [`phases/P1-mvp/M0-foundation.md`](phases/P1-mvp/M0-foundation.md) — test that no outside network connection is made
 - **Blocked on:** nothing
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M0 · F0.4 — `feat(db): database accounts, add-only rights and triggers on ledger tables`
+- **Built:** `db.Bootstrap` (run once at installation as the superuser) creates `cms_owner` (NOLOGIN), `cms_app`, `cms_auditor_ro`, `cms_backup`, `cms_emergency` (member of `cms_owner` with `INHERIT FALSE`, so it must `SET ROLE`), hands the database and schema `public` to `cms_owner` and takes rights away from `PUBLIC`. `db.Migrate` now runs every migration as `cms_owner`. Migration `0002`: `cms_app` gets SELECT + INSERT only, Auditor and backup SELECT only; a trigger refuses UPDATE, DELETE and TRUNCATE on `ledger_blocks`, `receipts`, `revocation_lists`, `schema_migrations`. SRS: FR-LED-03.
+- **Read first:** `server/internal/db/bootstrap.go`, `server/internal/db/migrations/0002_add_only_rights.sql`, `server/internal/db/addonly_test.go`
+- **Try it:** `make test`, or `go test -run FR_LED_03 ./internal/db/` with `CMS_TEST_DB_URL` set
+- **Tests:** `make test` → Go ok (10 tests), web 1 passed. Mutation checks: removing the row trigger → 15 refused-change assertions fail; adding UPDATE to `cms_app`'s grant → rights test fails.
+- **Check this:** that no account other than `cms_emergency` can act as `cms_owner`; that the test-only Super Admin account (`cms_admin_test`, made by the test) is refused even a connection (D-3).
+- **Not done / uncertain:** the "in code" half of FR-LED-03 (the app never issues UPDATE/DELETE on the ledger) comes with the ledger module M1, so the tech-spec clause stays *planned*. No command yet calls `Bootstrap`/`Migrate` outside tests; an install command comes with the server. Account passwords and `pg_hba.conf` (no `postgres` sign-in, TLS certificate for the Auditor) are deployment steps, not yet written.
 
 ### [ ] M0 · F0.3 — `feat(build): make test runs Go and web tests against the test database`
 - **Built:** root `Makefile`: `make test` = `go vet` + `go test ./...` against the test database, then `vitest run`. `make build`, `make test-db-stop`. One web smoke test renders `<App/>` with `react-dom/server` (no DOM library needed) and checks it never says "tamper-proof".
@@ -63,6 +71,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-3 · Super Admin's database account cannot connect to the system's database — 2026-12-15
+- **Question:** SDS §2.7 gives the Super Admin's account `pg_monitor` and no rights on any table. Should it be allowed to connect to the system's database at all?  **Chosen:** no. `CONNECT` on the system's database is granted only to `cms_app`, `cms_auditor_ro`, `cms_backup` and `cms_emergency`; health figures are read through the `postgres` database, which sees the same server-wide views.  **Why:** least access; no table, function or sequence of the system can be reached even if a grant is later made to `PUBLIC` by mistake.  **Undo cost:** low (one `GRANT CONNECT`).
 
 ### [ ] D-2 · Who writes the M0 set-up code — 2026-12-15
 - **Question:** CLAUDE.md §2 gives production code to the executor agent.  **Chosen:** for M0 (project set-up, no business logic) the orchestrator wrote the files directly, still test first; business features from M1 on go through test-writer → executor.  **Why:** set-up files are small and mechanical; briefing two agents costs more than the change.  **Undo cost:** low.

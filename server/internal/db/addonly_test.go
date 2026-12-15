@@ -1,0 +1,209 @@
+package db_test
+
+import (
+	"context"
+	"database/sql"
+	"strings"
+	"testing"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
+)
+
+// The add-only tables of the main database (SDS §2.2): the master copy.
+var addOnly = []string{"ledger_blocks", "receipts", "revocation_lists", "schema_migrations"}
+
+// migrated returns a database with every real migration applied and one row in
+// each add-only table, plus its URL.
+func migrated(t *testing.T) (string, *sql.DB) {
+	t.Helper()
+	u, conn := dbtest.New(t)
+	ctx := context.Background()
+	if err := db.Migrate(ctx, conn, db.Migrations); err != nil {
+		t.Fatal(err)
+	}
+	app := dbtest.As(t, u, "cms_app")
+	code := strings.Repeat("a", 64)
+	for _, q := range []string{
+		`INSERT INTO ledger_blocks (n, case_ref, case_seq, action_id, alg, code, envelope) VALUES (1, NULL, NULL, 'a-1', 'SHA-256', decode('` + code + `', 'hex'), '\x7b7d')`,
+		`INSERT INTO receipts (n, alg, code, received_at, sig) VALUES (1, 'SHA-256', decode('` + code + `', 'hex'), '2026-12-15T00:00:00Z', '\x00')`,
+		`INSERT INTO revocation_lists (sha256, alg, issuer, issued_on, body) VALUES (decode('` + code + `', 'hex'), 'SHA-256', 'CA', '2026-12-15T00:00:00Z', '\x00')`,
+	} {
+		if _, err := app.Exec(q); err != nil {
+			t.Fatalf("cms_app insert: %v\n%s", err, q)
+		}
+	}
+	return u, conn
+}
+
+func changes(table string) []string {
+	return []string{
+		"UPDATE " + table + " SET alg = 'SHA-256'",
+		"DELETE FROM " + table,
+		"TRUNCATE " + table + " CASCADE",
+	}
+}
+
+func refused(t *testing.T, who string, conn *sql.DB, setRole string) {
+	t.Helper()
+	ctx := context.Background()
+	for _, table := range addOnly {
+		for _, q := range changes(table) {
+			c, err := conn.Conn(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if setRole != "" {
+				if _, err := c.ExecContext(ctx, "SET ROLE "+setRole); err != nil {
+					t.Fatalf("%s: SET ROLE %s: %v", who, setRole, err)
+				}
+			}
+			_, err = c.ExecContext(ctx, q)
+			c.Close()
+			if err == nil {
+				t.Errorf("%s: %q succeeded; add-only tables must refuse it (FR-LED-03)", who, q)
+			}
+		}
+	}
+	var n int
+	if err := conn.QueryRow("SELECT count(*) FROM ledger_blocks").Scan(&n); err == nil && n != 1 {
+		t.Errorf("%s: ledger_blocks has %d rows after refused changes, want 1", who, n)
+	}
+}
+
+func TestAddOnly_ChangesRefusedForEveryAccount_FR_LED_03(t *testing.T) {
+	u, super := migrated(t)
+
+	// A Super Admin's database account: health figures only (SDS §2.7). Its real
+	// creation comes with user administration (M7); here it is a plain login role
+	// in pg_monitor, to prove no right reaches it through PUBLIC.
+	if _, err := super.Exec(`DO $$ BEGIN
+		IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_admin_test') THEN
+			CREATE ROLE cms_admin_test LOGIN IN ROLE pg_monitor;
+		END IF; END $$`); err != nil {
+		t.Fatal(err)
+	}
+
+	// It may not even connect to the system's database: health figures are read
+	// from the server-wide views through the "postgres" database.
+	if err := dbtest.As(t, u, "cms_admin_test").Ping(); err == nil {
+		t.Error("cms_admin_test connected to the system's database; admin accounts get no right on it (FR-ADM-03)")
+	}
+	for _, who := range []string{"cms_app", "cms_auditor_ro", "cms_backup", "cms_emergency"} {
+		refused(t, who, dbtest.As(t, u, who), "")
+	}
+	// The emergency account may act as the owner; the trigger still refuses.
+	refused(t, "cms_emergency as cms_owner", dbtest.As(t, u, "cms_emergency"), "cms_owner")
+	// Even the database superuser (which no one may sign in as, SDS §2.7) is refused by the trigger.
+	refused(t, "superuser", super, "")
+}
+
+func TestAddOnly_AppMayReadAndInsertOnly_FR_LED_03(t *testing.T) {
+	u, super := migrated(t)
+	rights := map[string]string{"cms_app": "INSERT,SELECT", "cms_auditor_ro": "SELECT", "cms_backup": "SELECT"}
+	for _, table := range addOnly {
+		for who, want := range rights {
+			if table == "schema_migrations" && who == "cms_app" {
+				want = "SELECT"
+			}
+			var got string
+			err := super.QueryRow(`SELECT coalesce(string_agg(privilege_type, ',' ORDER BY privilege_type), '')
+				FROM information_schema.role_table_grants WHERE table_name = $1 AND grantee = $2`, table, who).Scan(&got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != want {
+				t.Errorf("%s on %s: rights %q, want %q", who, table, got, want)
+			}
+		}
+		var public int
+		if err := super.QueryRow(`SELECT count(*) FROM information_schema.role_table_grants WHERE table_name = $1 AND grantee = 'PUBLIC'`, table).Scan(&public); err != nil {
+			t.Fatal(err)
+		}
+		if public != 0 {
+			t.Errorf("%s: PUBLIC holds %d rights, want none", table, public)
+		}
+	}
+	// The Super Admin's account cannot even read the ledger.
+	if _, err := super.Exec(`DO $$ BEGIN
+		IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_admin_test') THEN
+			CREATE ROLE cms_admin_test LOGIN IN ROLE pg_monitor;
+		END IF; END $$`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := dbtest.As(t, u, "cms_admin_test").QueryRow("SELECT count(*) FROM ledger_blocks").Scan(&n); err == nil {
+		t.Error("cms_admin_test could read ledger_blocks; admin accounts get no case or ledger rights (FR-ADM-03)")
+	}
+}
+
+func TestOwner_NobodySignsInAsTableOwner_FR_LED_03(t *testing.T) {
+	u, super := migrated(t)
+
+	for _, table := range append(addOnly, "pg_namespace:public") {
+		var owner string
+		var err error
+		if table == "pg_namespace:public" {
+			err = super.QueryRow(`SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname = 'public'`).Scan(&owner)
+		} else {
+			err = super.QueryRow(`SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = $1`, table).Scan(&owner)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if owner != "cms_owner" {
+			t.Errorf("%s is owned by %q, want cms_owner", table, owner)
+		}
+	}
+
+	var canLogin bool
+	if err := super.QueryRow(`SELECT rolcanlogin FROM pg_roles WHERE rolname = 'cms_owner'`).Scan(&canLogin); err != nil {
+		t.Fatal(err)
+	}
+	if canLogin {
+		t.Error("cms_owner can log in; it must be NOLOGIN")
+	}
+	owner := dbtest.As(t, u, "cms_owner")
+	if err := owner.Ping(); err == nil {
+		t.Error("signed in as cms_owner; no one may sign in as the table owner")
+	}
+
+	// Only the emergency account may act as the owner, and only by an explicit SET ROLE.
+	rows, err := super.Query(`SELECT m.rolname, a.inherit_option
+		FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+		WHERE r.rolname = 'cms_owner'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var members []string
+	for rows.Next() {
+		var name string
+		var inherit bool
+		if err := rows.Scan(&name, &inherit); err != nil {
+			t.Fatal(err)
+		}
+		if inherit {
+			t.Errorf("%s inherits cms_owner's rights; it must SET ROLE explicitly", name)
+		}
+		members = append(members, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(members) != 1 || members[0] != "cms_emergency" {
+		t.Errorf("members of cms_owner = %v, want only cms_emergency", members)
+	}
+
+	// The app is not the owner and cannot change the tables' structure.
+	app := dbtest.As(t, u, "cms_app")
+	for _, q := range []string{
+		"ALTER TABLE ledger_blocks DISABLE TRIGGER USER",
+		"DROP TABLE ledger_blocks CASCADE",
+		"CREATE TABLE sneaky (x int)",
+	} {
+		if _, err := app.Exec(q); err == nil {
+			t.Errorf("cms_app ran %q; it must not change the schema", q)
+		}
+	}
+}

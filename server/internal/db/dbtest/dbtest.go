@@ -6,6 +6,7 @@
 package dbtest
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver for database/sql
 )
 
@@ -26,8 +28,9 @@ func AdminURL(t testing.TB) string {
 	return u
 }
 
-// New creates an empty database, returns its URL and a connection to it as the
-// admin account, and drops it when the test ends.
+// New creates an empty database, prepared as at installation (db.Bootstrap),
+// returns its URL and a connection to it as the admin account, and drops it
+// when the test ends.
 func New(t testing.TB) (string, *sql.DB) {
 	t.Helper()
 	admin := AdminURL(t)
@@ -52,12 +55,15 @@ func New(t testing.TB) (string, *sql.DB) {
 	})
 
 	u := WithDatabase(t, admin, name)
-	db, err := sql.Open("pgx", u)
+	conn, err := sql.Open("pgx", u)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
-	return u, db
+	t.Cleanup(func() { conn.Close() })
+	if err := db.Bootstrap(context.Background(), conn); err != nil {
+		t.Fatal(err)
+	}
+	return u, conn
 }
 
 // WithDatabase returns raw with its database name replaced.
@@ -69,4 +75,22 @@ func WithDatabase(t testing.TB, raw, name string) string {
 	}
 	u.Path = "/" + name
 	return u.String()
+}
+
+// As returns a connection to the database at raw, signed in as user.
+// The test server trusts local sign-ins, so no password is needed; whether the
+// account may sign in at all is still PostgreSQL's decision (LOGIN / NOLOGIN).
+func As(t testing.TB, raw, user string) *sql.DB {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse test database URL: %v", err)
+	}
+	u.User = url.User(user)
+	conn, err := sql.Open("pgx", u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	return conn
 }

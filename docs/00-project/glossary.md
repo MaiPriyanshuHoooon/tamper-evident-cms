@@ -4,6 +4,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 
 - **Access gateway** [L 07]: the only route for administrators into servers and the database; records every session and command and copies them to the Auditor.
 - **Acting officer** (P2): a named person who holds a Lab Manager's or Team Lead's duties for fixed dates. Every action shows "acting for".
+- **Add-only table** [L 19]: a table where rows can only be added. No account may change or delete a row, and a trigger refuses it even for the owner.
 - **ADR (architecture decision record)**: a short file recording one design decision, its context and consequences (`docs/02-architecture/adr/`).
 - **Audit log**: the read-only record of every action and attempt (who, role, IP, time, result), stored on the Auditor server.
 - **Auditor server** [L 05]: a separate machine with its own administrator and credentials. It keeps every whole block, answers each with a signed receipt, raises a live alert, checks the ledger every hour, keeps the hold on a case and is the clock for all servers.
@@ -19,6 +20,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.
 - **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
+- **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
 - **Executor**: the Sonnet subagent that writes production code to pass the tests. It never edits tests.
 - **Field encryption** [L 14]: a device's lock PIN is encrypted with a key kept outside the database and backups, and never enters the ledger.
 - **Fingerprint (SHA-256)** [L 01]: a 64-character value calculated from a file; any change to the file changes it.
@@ -50,6 +52,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Service account**: a database account used only by the system's own programs. A command from any other account raises a live alert.
 - **Signature checked as at signing time** [L 12]: a signature is checked against the certificate as it was when signed, so it can still be checked after the certificate expires.
 - **Storage A / B**: A keeps case files, uploads and reports (default). B also keeps full forensic images.
+- **Table owner (`cms_owner`)** [L 19]: the database account that owns every table. Nobody can sign in as it.
 - **Tamper-evident**: changes are detected. Our ledger is tamper-evident; never call it tamper-proof.
 - **TDD (test-driven development)** [L 09]: write a failing test, make it pass with the least code, then tidy.
 - **Test-writer**: the Sonnet subagent that writes failing tests before any code.

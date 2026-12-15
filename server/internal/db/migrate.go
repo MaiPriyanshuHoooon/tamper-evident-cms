@@ -64,11 +64,26 @@ func load(fsys fs.FS) ([]migration, error) {
 // Migrate applies every migration in fsys that the database has not yet had,
 // each in its own transaction. It refuses to run when an applied migration has
 // been changed or removed, because the schema would then differ from the code.
-func Migrate(ctx context.Context, conn *sql.DB, fsys fs.FS) error {
+//
+// Every change is made as cms_owner, so cms_owner owns every table. The caller
+// signs in as the emergency account (or, at installation, the superuser), which
+// may SET ROLE cms_owner (SDS §2.7).
+func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) error {
 	ms, err := load(fsys)
 	if err != nil {
 		return err
 	}
+	conn, err := pool.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `SET ROLE cms_owner`); err != nil {
+		return fmt.Errorf("migrate: act as table owner: %w", err)
+	}
+	// The session goes back to the pool; it must not keep the owner's role.
+	defer conn.ExecContext(context.Background(), `RESET ROLE`)
+
 	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version    text PRIMARY KEY,
 		alg        text NOT NULL CHECK (alg = 'SHA-256'),
@@ -120,7 +135,7 @@ func Migrate(ctx context.Context, conn *sql.DB, fsys fs.FS) error {
 	return nil
 }
 
-func apply(ctx context.Context, conn *sql.DB, m migration) error {
+func apply(ctx context.Context, conn *sql.Conn, m migration) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("migration %s: %w", m.version, err)
