@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.10 held case
-- **Next feature:** M4 F4.11 re-seal each item (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.11 re-seal and keep
+- **Next feature:** M4 F4.12 IO signs for each returned item; case closes (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-15
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.11 — `feat(workflow): re-seal each item with a new seal, impression and condition; Lab Manager may keep an item with a reason`
+- **Built:** `workflow/reseal.go`: `items.resealed` (strict; assigned analyst from the ledger; new seal differs from the registered one; not for uploaded files; impression and photographs stored) and `item.kept` (reasons parser). Rows: `new_seal_no`, `condition_resealed`, `kept_reason`, status. Rebuild repeats every check. SRS: FR-WF-13.
+- **Read first:** `server/internal/workflow/reseal.go`, D-26
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-26, especially uploaded files at release.
+- **Not done / uncertain:** `report.go` turns a database error from the stored-file check into "invalid data"; `reseal.go` and acceptance pass database errors through. Left for the module review.
 
 ### [ ] M4 · F4.10 — `feat(workflow): a held case refuses every workflow action until a two-signature release`
 - **Built:** `workflow.ErrHeld`, `State.Held`, `Actions()`; `Next` refuses every action on a held state before any other check; one `holdStep` read by `StateOf` and `Rebuild`; Rebuild refuses an action block after an unreleased hold. SRS: FR-WF-10, FR-LED-04.
@@ -302,6 +309,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-26 · Re-seal and keeping — 2026-12-16
+- **Question:** building F4.11, SDS row 11 names the re-seal fields but not their rules.  **Chosen:**
+  - The analyst assigned to the item (from the ledger) re-seals it in one block, which may cover several of their items: a new seal number, a photograph of the seal impression and the condition with at least one photograph (all photographs stored files). The seal impression is kept in the block only (no column).
+  - The new seal number must differ from the one at registration (the old seal was broken to examine the item).
+  - The Lab Manager may sign "kept" with a reason per item (`item.kept`, step 11).
+  - **Differs from the SDS:** the SDS says uploaded files "become Kept on release, with no action". The state machine does not do that yet: an uploaded file cannot be re-sealed, so the Lab Manager signs "kept" for it before the case can move on. Nothing is lost; to follow the SDS exactly, the release would move uploaded files to kept. **You decide.**
+  **Undo cost:** low.
 
 ### [ ] D-25 · Holds as seen by the workflow — 2026-12-15
 - **Question:** building F4.10, placing and releasing holds belongs to the Auditor (M6), but the workflow must already refuse actions on a held case.  **Chosen:** the hold is read from the case's ledger blocks (`hold.placed`, `incident.restored`, `hold.released`, SDS 7 and 10.3). While held, every workflow action is refused (comments and report downloads too: SDS 10.3 says "every action except the three hold actions"); a restore does not lift the hold; a release needs two signatures by two different people. The workflow never writes hold blocks itself. **Limit, blocking for M6:** the release is checked here only by its shape; M6 must check the incident record and that the signers are the Auditor and the Lab Manager with valid signatures (noted in `phases/P1-mvp/M6-auditor.md`). No hold column in `cases` (SDS 2.1).  **Undo cost:** low.

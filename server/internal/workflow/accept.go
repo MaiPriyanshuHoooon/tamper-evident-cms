@@ -196,6 +196,10 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 		return checkSelfReview(c, prior)
 	case actionReport:
 		return checkReport(ctx, tx, c, prior)
+	case actionResealed:
+		return checkReseal(ctx, tx, c, prior)
+	case actionKept:
+		return checkKept(c.Data)
 	case actionAssigned:
 		return checkAssignment(ctx, c.Data, who)
 	case "case.rejected":

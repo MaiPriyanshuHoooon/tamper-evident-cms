@@ -31,6 +31,10 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 		return writeStep(ctx, tx, c, n, after)
 	case actionReviewApproved, actionReleased:
 		return writeCase(ctx, tx, c.Case, n, after)
+	case actionResealed:
+		return writeReseal(ctx, tx, c, n, after)
+	case actionKept:
+		return writeKept(ctx, tx, c, n, after)
 	case "case.rejected":
 		if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = 'rejected', last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
 			return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
@@ -136,7 +140,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 func hasContentCheck(action string) bool {
 	switch action {
 	case "case.accepted", "case.rejected", actionAssigned, actionNotExamined, actionReport,
-		actionReviewApproved, actionReviewReturned, actionFinalReturned, actionReleased:
+		actionReviewApproved, actionReviewReturned, actionFinalReturned, actionReleased, actionResealed, actionKept:
 		return true
 	}
 	return isStep(action)
