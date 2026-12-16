@@ -29,6 +29,8 @@ if docker info >/dev/null 2>&1; then
 fi
 
 bin=${PG_BIN:-$(ls -d /usr/lib/postgresql/16/bin 2>/dev/null || dirname "$(command -v initdb)")}
+# st U|a <path>: owner or octal mode; GNU stat (Linux) or BSD stat (macOS).
+st() { if stat -c %U / >/dev/null 2>&1; then stat -c "%$1" "$2"; else stat -f "%$([ "$1" = U ] && echo Su || echo Lp)" "$2"; fi; }
 as_pg() { if [ "$(id -u)" = 0 ]; then runuser -u postgres -- "$@"; else "$@"; fi; }
 
 case $cmd in
@@ -40,7 +42,7 @@ case $cmd in
       mkdir -m 700 "$dir"
       [ "$(id -u)" = 0 ] && chown postgres "$dir"
     fi
-    if [ -L "$dir" ] || [ ! -d "$dir" ] || [ "$(stat -c %U "$dir")" != "$owner" ] || [ "$(stat -c %a "$dir")" != 700 ]; then
+    if [ -L "$dir" ] || [ ! -d "$dir" ] || [ "$(st U "$dir")" != "$owner" ] || [ "$(st a "$dir")" != 700 ]; then
       echo "test-db: $dir must be a folder of $owner with mode 700, not a link" >&2; exit 1
     fi
     if [ ! -f "$dir/data/PG_VERSION" ]; then

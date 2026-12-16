@@ -490,6 +490,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <date> · <symptom>
 - **Failed:** …  **Tried:** …  **Likely cause:** …  **Status:** open / fixed in <commit> -->
 
+### 2026-12-16 · netcheck tests fail on the Mac (no `strace`)
+- **Failed:** `TestTrace_SeesOutsideDialAndIgnoresInternal` and `TestPrograms_NoOutsideConnection_NFR_OPS_01`: `strace` not found. Every other package passes on the Mac (Go 1.27, PostgreSQL 16, local cluster).
+- **Tried:** nothing; the tests are not changed. `strace` is Linux only.
+- **Likely cause:** the check traces system calls with `strace`. Run these two on Linux or in CI; a macOS equivalent (`dtruss`) would need an ADR.
+- **Status:** open. `tools/test-db.sh` now also works with macOS `stat`.
+
+
 ### 2026-12-15 · `TestCheckSignature_ForgedNewerListIgnored_FR_SIG_01` failed once
 - **Failed:** once, in one `make test` run before the S1 commit; the error text was not captured (only the `--- FAIL` line).
 - **Tried:** 200 runs of the test alone and 3 full `go test ./...` runs: all passed.
