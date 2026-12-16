@@ -35,6 +35,16 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 		return writeReseal(ctx, tx, c, n, after)
 	case actionKept:
 		return writeKept(ctx, tx, c, n, after)
+	case actionResealAssigned: // the analyst is read from the ledger; no row changes but the case's last block
+		return writeCase(ctx, tx, c.Case, n, after)
+	case actionIOChanged:
+		_, newIO, err := parseIOChange(c.Data)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE cases SET io = $2, last_block = $3 WHERE case_ref = $1`, c.Case, newIO, n); err != nil {
+			return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
+		}
 	case "case.rejected":
 		if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = 'rejected', last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
 			return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
@@ -140,7 +150,8 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 func hasContentCheck(action string) bool {
 	switch action {
 	case "case.accepted", "case.rejected", actionAssigned, actionNotExamined, actionReport,
-		actionReviewApproved, actionReviewReturned, actionFinalReturned, actionReleased, actionResealed, actionKept, actionReturned:
+		actionReviewApproved, actionReviewReturned, actionFinalReturned, actionReleased, actionResealed, actionKept, actionReturned,
+		actionResealAssigned, actionIOChanged:
 		return true
 	}
 	return isStep(action)
@@ -149,8 +160,11 @@ func hasContentCheck(action string) bool {
 // checkDecision repeats for a stored decision block the checks Apply made when it was saved.
 func checkDecision(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Envelope, c content, cur State, prior []ledger.Block,
 	h users.History, roots *x509.CertPool, lists *auth.RevocationLists) error {
-	if err := checkKind(DSC, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
+	if err := checkKind(c.Action, DSC, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
 		return fmt.Errorf("%w: %s", err, c.Action)
+	}
+	if err := checkSignerCount(c.Action, len(e.Signatures)); err != nil {
+		return err
 	}
 	u, ok := h.At(b.N, c.Actor)
 	if !ok || !u.Active || string(u.Role) != c.Role {
@@ -162,12 +176,15 @@ func checkDecision(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Env
 	if err := checkContent(ctx, tx, c, cur, prior, historyRoles(h, b.N)); err != nil {
 		return err
 	}
-	sig := e.Signatures[0]
-	if sig.By != c.Actor {
-		return fmt.Errorf("%w: signature is by %q, not the actor %q", cases.ErrRefused, sig.By, c.Actor)
+	certOf := func(id string) ([32]byte, error) {
+		s, ok := h.At(b.N, id)
+		if !ok || !s.Active {
+			return [32]byte{}, fmt.Errorf("%s was not an active user at this block", id)
+		}
+		return s.CertSHA256, nil
 	}
-	if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, u.CertSHA256, e.SavedAt); err != nil {
-		return fmt.Errorf("%w: signature: %w", cases.ErrRefused, err)
+	if err := checkSignatures(ctx, lists, c, e, roots, e.SavedAt, certOf); err != nil {
+		return fmt.Errorf("%w: %w", cases.ErrRefused, err)
 	}
 	return nil
 }

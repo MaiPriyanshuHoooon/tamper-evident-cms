@@ -42,7 +42,7 @@ func precheck(s ledger.Signed) (Kind, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := checkKind(kind, s); err != nil {
+	if err := checkKind(pre.Action, kind, s); err != nil {
 		return 0, fmt.Errorf("%w: %s", err, pre.Action)
 	}
 	return kind, nil
@@ -78,6 +78,11 @@ func blockCheck(kind Kind, savedAt time.Time, roots *x509.CertPool, lists *auth.
 		if err != nil {
 			return err
 		}
+		if kind == DSC {
+			if err := checkSignerCount(c.Action, len(e.Signatures)); err != nil {
+				return err
+			}
+		}
 		role, cert, err := users.ActiveCert(ctx, tx, c.Actor)
 		if errors.Is(err, users.ErrNotActive) {
 			return fmt.Errorf("workflow: %s is not an active user", c.Actor)
@@ -97,12 +102,15 @@ func blockCheck(kind Kind, savedAt time.Time, roots *x509.CertPool, lists *auth.
 		if kind == Session {
 			return nil
 		}
-		sig := e.Signatures[0]
-		if sig.By != c.Actor {
-			return fmt.Errorf("workflow: signature is by %q, not the actor %q", sig.By, c.Actor)
+		certOf := func(id string) ([32]byte, error) {
+			if id == c.Actor {
+				return cert, nil
+			}
+			_, cert, err := users.ActiveCert(ctx, tx, id)
+			return cert, err
 		}
-		if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, cert, savedAt); err != nil {
-			return fmt.Errorf("workflow: signature: %w", err)
+		if err := checkSignatures(ctx, lists, c, e, roots, savedAt, certOf); err != nil {
+			return err
 		}
 		return writeDecision(ctx, tx, c, next.N, after)
 	}
@@ -119,15 +127,63 @@ func liveRoles(tx *sql.Tx) roleLookup {
 	}
 }
 
-// checkKind refuses a DSC action without exactly one signature (or with a session number),
-// and a session action with a signature or without a session number.
-func checkKind(k Kind, s ledger.Signed) error {
-	ok := len(s.Signatures) == 1 && s.Session == 0
+// checkKind refuses a DSC action without the number of signatures its rule wants or with a session number, and a
+// session action with a signature or without a session number. An action with more than one signer (case.io_changed)
+// is only refused here when it has no signature at all: the hold and the state of the case are refused before
+// anything else, so the exact count is checked after the state, by checkSignerCount.
+func checkKind(action string, k Kind, s ledger.Signed) error {
+	want := max(rules[action].signers, 1)
+	ok := s.Session == 0 && (len(s.Signatures) == want || (want > 1 && len(s.Signatures) > 0))
 	if k == Session {
 		ok = len(s.Signatures) == 0 && s.Session > 0
 	}
 	if !ok {
 		return ErrWrongKind
+	}
+	return nil
+}
+
+// checkSignerCount refuses a DSC block of the action with a number of signatures other than its rule wants.
+func checkSignerCount(action string, n int) error {
+	if n != max(rules[action].signers, 1) {
+		return fmt.Errorf("%w: %s has %d signatures", ErrWrongKind, action, n)
+	}
+	return nil
+}
+
+// signersOf lists who must sign a DSC block of c, in order: the actor, and for case.io_changed the new IO.
+// c has passed checkContent, so the data of case.io_changed is valid.
+func signersOf(c content) ([]string, error) {
+	if c.Action != actionIOChanged {
+		return []string{c.Actor}, nil
+	}
+	_, newIO, err := parseIOChange(c.Data)
+	return []string{c.Actor, newIO}, err
+}
+
+// checkSignatures checks the signatures of a DSC block, over the same content bytes: each is by the signer
+// signersOf names for its place and verifies against that signer's registered certificate, certOf, at savedAt.
+// Apply (with the users table) and Rebuild (with the users as at the block) both call it.
+func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content, e ledger.Envelope, roots *x509.CertPool,
+	savedAt time.Time, certOf func(id string) ([32]byte, error)) error {
+	signers, err := signersOf(c)
+	if err != nil {
+		return err
+	}
+	for i, sig := range e.Signatures {
+		if sig.By != signers[i] {
+			if i == 0 {
+				return fmt.Errorf("workflow: signature is by %q, not the actor %q", sig.By, signers[i])
+			}
+			return fmt.Errorf("%w: signature %d is by %q, not %q", ErrInvalid, i+1, sig.By, signers[i])
+		}
+		cert, err := certOf(sig.By)
+		if err != nil {
+			return fmt.Errorf("workflow: signature: %w", err)
+		}
+		if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, cert, savedAt); err != nil {
+			return fmt.Errorf("workflow: signature: %w", err)
+		}
 	}
 	return nil
 }

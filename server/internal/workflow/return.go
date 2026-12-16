@@ -94,10 +94,10 @@ func parseReturns(data json.RawMessage) (seals map[string]string, err error) {
 	return seals, nil
 }
 
-// checkIO refuses an actor who is not the IO of the case, as the actor of its case.registered block says (not the
-// cases.io working copy).
-// limit: case.io_changed (F4.13) will have to be read here too.
+// checkIO refuses an actor who is not the IO of the case: the new IO of its latest case.io_changed block, else the
+// actor of its case.registered block (not the cases.io working copy).
 func checkIO(actor string, prior []ledger.Block) error {
+	io, registered := "", false
 	for _, b := range prior {
 		e, err := ledger.ParseEnvelope(b.Envelope)
 		if err != nil {
@@ -107,14 +107,22 @@ func checkIO(actor string, prior []ledger.Block) error {
 		if err != nil {
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
-		if c.Action == actionRegistered {
-			if c.Actor != actor {
-				return fmt.Errorf("%w: %q is not the IO of the case", ErrNotIO, actor)
+		switch c.Action {
+		case actionRegistered:
+			io, registered = c.Actor, true
+		case actionIOChanged:
+			if _, io, err = parseIOChange(c.Data); err != nil {
+				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
-			return nil
 		}
 	}
-	return fmt.Errorf("workflow: the case has no registration block")
+	if !registered {
+		return fmt.Errorf("workflow: the case has no registration block")
+	}
+	if io != actor {
+		return fmt.Errorf("%w: %q is not the IO of the case", ErrNotIO, actor)
+	}
+	return nil
 }
 
 // latestSeals maps each item mark to the new seal number of its latest items.resealed block.

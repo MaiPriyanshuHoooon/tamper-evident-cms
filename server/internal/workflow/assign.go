@@ -119,12 +119,8 @@ func checkAssignment(ctx context.Context, data json.RawMessage, who roleLookup) 
 			continue
 		}
 		seen[a.Analyst] = true
-		role, active, err := who(ctx, a.Analyst)
-		if err != nil {
+		if err := checkUserRole(ctx, who, a.Analyst, auth.Analyst); err != nil {
 			return err
-		}
-		if !active || role != auth.Analyst {
-			return fmt.Errorf("%w: %q is not an active analyst", ErrInvalid, a.Analyst)
 		}
 	}
 	return nil

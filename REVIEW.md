@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.12 return to the IO and case close
-- **Next feature:** M4 F4.13 change of IO; re-sealing given to another analyst (`phases/P1-mvp/M4-workflow.md`). It must extend the IO lookup in `return.go` (`checkIO`, see its `limit:` comment) and the assigned-analyst lookup. Then the M4 module review. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.13 change of IO and re-sealing by another analyst (all M4 features built)
+- **Next feature:** M4 module review (code-reviewer, then security-auditor; record in `docs/08-reviews/M4-workflow.md`). Open items for it are listed under F4.11–F4.13 in the Review queue. Then M1 F1.7 corrections, then M5. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Last updated:** 2026-12-16
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.13 — `feat(workflow): Lab Manager and new IO jointly sign a change of IO; Team Lead names another analyst for re-sealing`
+- **Built:** `workflow/iochange.go`. `item.reseal_assigned` (Team Lead; one active analyst per block; a reason per item; no change of state). `case.io_changed` (one block, two signatures over the same bytes: the Lab Manager, then the new IO; not on a closed case; sets `cases.io`). The analyst lookup (`receipt.go` `assignedAnalysts`) and the IO lookup (`return.go` `checkIO`) read these blocks from the ledger. `apply.go` `checkSignatures` is now the one signature check for Apply and Rebuild, for one or two signers. SRS: FR-WF-18.
+- **Read first:** `server/internal/workflow/iochange.go`, `apply.go` (`checkSignerCount`, `checkSignatures`), D-28
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-28. The exact count of two signatures is checked under the lock, after the hold and state checks, so a held case still says "on hold".
+- **Not done / uncertain:** the `rules` row for `case.io_changed` still lists the IO role (pinned by `roles_test.go`), but the content check allows only the Lab Manager as first signer; reconcile in the module review. `item.reassigned` is still not read by the analyst lookup.
 
 ### [ ] M4 · F4.12 — `feat(workflow): IO signs for each returned item against its new seal; case closes when every item is back or kept`
 - **Built:** `workflow/return.go`: `items.returned` (strict; `handed_over_by`; one seal number per item). Only the IO, the signer of `case.registered` read from the ledger, may sign (`ErrNotIO`). Each seal number must match the latest re-seal in the ledger (`ErrMismatch`). `deriveRelease` in `state.go` closes the case as soon as every item is returned, kept or not examined. Rebuild now runs the state check before the content check, as Apply does. SRS: FR-WF-14.
@@ -316,6 +323,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-28 · Change of IO and re-sealing by another analyst — 2026-12-16
+- **Question:** building F4.13, the SDS names the signers and "the reason", but no shapes or rules.  **Chosen:**
+  - `item.reseal_assigned`: the Team Lead names one active analyst for one or more items of the case, with a reason per item, only at the re-seal step. The item's analyst column is not changed; the ledger records who may re-seal. The latest naming wins.
+  - `case.io_changed`: one block signed by the Lab Manager first and the new IO second, over the same content, with the reason. Allowed in every state except closed. The latest change wins; a change back to a former IO is allowed.
+  - "The old IO loses access" is enforced for the signed return (`items.returned`). Session actions such as comments and report downloads do not yet check the IO; that comes with the screens and access checks (FR-AUTH-03).
+  - Not decided: naming the analyst the item already has, or changing to the current IO. Both are accepted as written.
+  **Undo cost:** low.
 
 ### [ ] D-27 · Return to the IO and closing the case — 2026-12-16
 - **Question:** building F4.12, FR-WF-14 says the IO signs for each returned item and the case closes when every item is returned or kept; the details are not given.  **Chosen:**

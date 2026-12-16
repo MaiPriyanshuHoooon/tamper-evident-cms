@@ -48,6 +48,7 @@ Only custody and decision steps are signed. Only the report download and comment
 - **Final review:** approve and release, or return with a reason. You cannot do the final review if you did the technical review.
 - **Integrity alert:** shown at the top of the dashboard. An alert raised out of hours is shown at your next sign-in. The case is on hold. It is released only when you and the Auditor have both signed the incident record.
 - **Hold release:** read the incident record, then sign. The case stays on hold until the Auditor has signed too.
+- **Change of IO:** when a case moves to another Investigating Officer, you and the new IO both sign one record with the reason. From then on only the new IO can sign for the case; the old IO is refused. It is not allowed on a closed case.
 - **User changes:** the Super Admin proposes a change to a user, role or certificate. Check it and confirm with your DSC.
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report** (P2): reopen a released case. The old report stays.
@@ -55,6 +56,7 @@ Only custody and decision steps are signed. Only the report download and comment
 ## 4. Team Lead
 *Planned (M4).*
 - **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
+- **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, name another active analyst for the item, with a reason per item, and sign. Only the named analyst can then re-seal it.
 - **Technical review:** available when every item has a signed report. Approve, or return with a reason. You cannot review a report you wrote.
 
 ## 5. Analyst

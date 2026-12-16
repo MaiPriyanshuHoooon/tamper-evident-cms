@@ -79,8 +79,11 @@ const actionRegistered = "case.registered"
 
 // rule is one row of the transition table: where an action is allowed and what it changes.
 type rule struct {
-	kind  Kind
-	cases []CaseState // the case states that allow the action
+	kind Kind
+	// signers is the number of signatures a DSC block of the action carries; zero means one.
+	// case.io_changed has two: the Lab Manager and the new IO.
+	signers int
+	cases   []CaseState // the case states that allow the action
 	// roles may take the action (SDS 10.3 "Who"); empty means any role, for the actions whose
 	// per-case rule is not in this table: comment.added and record.corrected.
 	roles []auth.Role
@@ -112,7 +115,7 @@ var rules = map[string]rule{
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
 	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
 	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseReleased, CaseResealed}},
-	"case.io_changed":   {kind: DSC, roles: []auth.Role{auth.LabManager, auth.IO}, cases: notClosed},
+	"case.io_changed":   {kind: DSC, signers: 2, roles: []auth.Role{auth.LabManager, auth.IO}, cases: notClosed},
 	"comment.added":     {kind: Session, cases: everyCase},
 	"record.corrected":  {kind: DSC, cases: beforeRelease},
 

@@ -28,7 +28,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F4.10 | A case on hold refuses every workflow action | FR-WF-10 | Every action on a held case is refused | `feat(workflow): a held case refuses every workflow action until a two-signature release` |
 | ✅ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | FR-WF-13 | Re-seal is a signed block | `feat(workflow): re-seal each item with a new seal, impression and condition; Lab Manager may keep an item with a reason` |
 | ✅ | F4.12 | Step 12: IO signs for each returned item; case closes | FR-WF-14 | MVP scenario step 12 passes | `feat(workflow): IO signs for each returned item against its new seal; case closes when every item is back or kept` |
-| ⬜ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | FR-WF-18 | Both changes are signed blocks | — |
+| ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | FR-WF-18 | Both changes are signed blocks | `feat(workflow): Lab Manager and new IO jointly sign a change of IO; Team Lead names another analyst for re-sealing` |
 
 ## Module review
 - Code review: not run
@@ -47,3 +47,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F4.10: D-25; the release check by role and signature is M6.
 - F4.11: D-26 (uploaded files at release differ from the SDS).
 - F4.12: D-27.
+- F4.13: D-28.

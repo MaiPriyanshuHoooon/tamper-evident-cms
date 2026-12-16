@@ -31,7 +31,12 @@ func checkReasons(data json.RawMessage) (err error) {
 	if err != nil {
 		return err
 	}
-	elems, err := cases.ReadList(m["reasons"], "reasons")
+	return checkReasonList(marks, m["reasons"])
+}
+
+// checkReasonList refuses reasons unless it holds one non-blank reason for each of marks.
+func checkReasonList(marks []string, raw json.RawMessage) error {
+	elems, err := cases.ReadList(raw, "reasons")
 	if err != nil {
 		return err
 	}

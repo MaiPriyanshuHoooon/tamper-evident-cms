@@ -333,8 +333,8 @@ func checkAnalyst(actor string, marks []string, prior []ledger.Block) error {
 	return nil
 }
 
-// assignedAnalysts maps each item mark to the analyst of its latest items.assigned block.
-// limit: item.reassigned (F4.13) will have to be read here too.
+// assignedAnalysts maps each item mark to the analyst of its latest items.assigned or item.reseal_assigned block.
+// limit: item.reassigned is not read here yet.
 func assignedAnalysts(prior []ledger.Block) (map[string]string, error) {
 	by := map[string]string{}
 	for _, b := range prior {
@@ -345,6 +345,16 @@ func assignedAnalysts(prior []ledger.Block) (map[string]string, error) {
 		c, err := parseContent(e.Content)
 		if err != nil {
 			return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+		if c.Action == actionResealAssigned {
+			marks, analyst, err := parseResealAssigned(c.Data)
+			if err != nil {
+				return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
+			}
+			for _, m := range marks {
+				by[m] = analyst
+			}
+			continue
 		}
 		if c.Action != actionAssigned {
 			continue

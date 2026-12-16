@@ -204,6 +204,10 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 		return checkReturn(c, prior)
 	case actionAssigned:
 		return checkAssignment(ctx, c.Data, who)
+	case actionResealAssigned:
+		return checkResealAssigned(ctx, c.Data, who)
+	case actionIOChanged:
+		return checkIOChange(ctx, c, who)
 	case "case.rejected":
 		_, err := ParseRejection(c.Data)
 		return err
