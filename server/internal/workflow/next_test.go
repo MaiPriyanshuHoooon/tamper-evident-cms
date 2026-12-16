@@ -189,7 +189,8 @@ func fixtures() []fixture {
 		move{act("items.resealed", "M-1"), st(workflow.CaseReleased, two(workflow.ItemResealed, workflow.ItemReported))},
 		move{act("items.resealed", "M-1", "M-2"), st(workflow.CaseResealed, both(workflow.ItemResealed))},
 		move{act("item.kept", "M-1"), st(workflow.CaseReleased, two(workflow.ItemKept, workflow.ItemReported))},
-		move{act("item.kept", "M-1", "M-2"), st(workflow.CaseResealed, both(workflow.ItemKept))})
+		// Changed for FR-WF-14 in F4.12: nothing is left to return, so keeping the last item closes the case (was: CaseResealed).
+		move{act("item.kept", "M-1", "M-2"), st(workflow.CaseClosed, both(workflow.ItemKept))})
 
 	releasedOne := st(workflow.CaseReleased, two(workflow.ItemResealed, workflow.ItemReported))
 	add("released_one_resealed", releasedOne, false, true,

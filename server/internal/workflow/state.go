@@ -162,14 +162,16 @@ func deriveExam(prev CaseState, items map[string]ItemState) CaseState {
 	return prev
 }
 
-// deriveRelease moves a released case to resealed, and a resealed case to closed, one step at a time.
-// An item that was not examined has no further step, so it does not hold the case back.
+// deriveRelease works out the case state after release from its items: closed when nothing is left to return
+// (every item is returned, kept or not examined, FR-WF-14), resealed when the items are re-sealed or kept and
+// some still wait to be returned, otherwise unchanged. An item that was not examined has no further step, so it
+// does not hold the case back.
 func deriveRelease(prev CaseState, items map[string]ItemState) CaseState {
 	switch {
+	case allIn(items, ItemReturned, ItemKept, ItemNotExamined):
+		return CaseClosed
 	case prev == CaseReleased && allIn(items, ItemResealed, ItemKept, ItemNotExamined):
 		return CaseResealed
-	case prev == CaseResealed && allIn(items, ItemReturned, ItemKept, ItemNotExamined):
-		return CaseClosed
 	}
 	return prev
 }

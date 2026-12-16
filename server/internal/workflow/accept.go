@@ -200,6 +200,8 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 		return checkReseal(ctx, tx, c, prior)
 	case actionKept:
 		return checkKept(c.Data)
+	case actionReturned:
+		return checkReturn(c, prior)
 	case actionAssigned:
 		return checkAssignment(ctx, c.Data, who)
 	case "case.rejected":

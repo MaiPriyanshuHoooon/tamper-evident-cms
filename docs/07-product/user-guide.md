@@ -39,7 +39,8 @@ Only custody and decision steps are signed. Only the report download and comment
 *Planned (M4; court package in P2).*
 1. **My cases** or **Reports ready** → download the report. The download goes only through your signing program. It checks each report against the fingerprint named in the release record, and shows you any difference.
 2. **Court packages** → download the package for the released case. The system checks the case and its files first, and refuses if they do not match.
-3. When the laboratory returns an item, check the seal and sign for it. The case closes when every item is signed for.
+3. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who registered the case can sign. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
+4. The case closes when every item is returned, kept by the laboratory with a signed reason, or marked not examined.
 
 ## 3. Lab Manager
 *Planned (M4, M5).*

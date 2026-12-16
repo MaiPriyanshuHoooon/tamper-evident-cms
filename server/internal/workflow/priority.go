@@ -27,7 +27,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after St
 	switch c.Action {
 	case actionAssigned:
 		return writeAssignment(ctx, tx, c, n, after)
-	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport, actionReviewReturned, actionFinalReturned:
+	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport, actionReviewReturned, actionFinalReturned, actionReturned:
 		return writeStep(ctx, tx, c, n, after)
 	case actionReviewApproved, actionReleased:
 		return writeCase(ctx, tx, c.Case, n, after)
@@ -111,15 +111,15 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 			_, err := Next(cur, a)
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
+		after, err := Next(cur, a) // first, as Apply does: a block out of order is refused as such
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
 		decision := hasContentCheck(c.Action)
 		if decision {
 			if err := checkDecision(ctx, tx, b, e, c, cur, history[b.CaseRef], h, roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
-		}
-		after, err := Next(cur, a)
-		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
 		if decision {
 			if err := writeDecision(ctx, tx, c, b.N, after); err != nil {
@@ -140,7 +140,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 func hasContentCheck(action string) bool {
 	switch action {
 	case "case.accepted", "case.rejected", actionAssigned, actionNotExamined, actionReport,
-		actionReviewApproved, actionReviewReturned, actionFinalReturned, actionReleased, actionResealed, actionKept:
+		actionReviewApproved, actionReviewReturned, actionFinalReturned, actionReleased, actionResealed, actionKept, actionReturned:
 		return true
 	}
 	return isStep(action)

@@ -11,11 +11,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.11 re-seal and keep
-- **Next feature:** M4 F4.12 IO signs for each returned item; case closes (`phases/P1-mvp/M4-workflow.md`). When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
+- **Last feature done:** M4 F4.12 return to the IO and case close
+- **Next feature:** M4 F4.13 change of IO; re-sealing given to another analyst (`phases/P1-mvp/M4-workflow.md`). It must extend the IO lookup in `return.go` (`checkIO`, see its `limit:` comment) and the assigned-analyst lookup. Then the M4 module review. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
-- **Last updated:** 2026-12-15
+- **Last updated:** 2026-12-16
 
 ---
 
@@ -30,6 +30,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.12 — `feat(workflow): IO signs for each returned item against its new seal; case closes when every item is back or kept`
+- **Built:** `workflow/return.go`: `items.returned` (strict; `handed_over_by`; one seal number per item). Only the IO, the signer of `case.registered` read from the ledger, may sign (`ErrNotIO`). Each seal number must match the latest re-seal in the ledger (`ErrMismatch`). `deriveRelease` in `state.go` closes the case as soon as every item is returned, kept or not examined. Rebuild now runs the state check before the content check, as Apply does. SRS: FR-WF-14.
+- **Read first:** `server/internal/workflow/return.go`, `state.go` (`deriveRelease`), D-27
+- **Tests:** `make test` → all packages ok
+- **Check this:** D-27: a case whose items are all kept now closes without a return block; one test expectation in `next_test.go` was changed for this.
+- **Not done / uncertain:** a released case whose items are all "not examined" (none kept) still cannot close (D-27).
 
 ### [ ] M4 · F4.11 — `feat(workflow): re-seal each item with a new seal, impression and condition; Lab Manager may keep an item with a reason`
 - **Built:** `workflow/reseal.go`: `items.resealed` (strict; assigned analyst from the ledger; new seal differs from the registered one; not for uploaded files; impression and photographs stored) and `item.kept` (reasons parser). Rows: `new_seal_no`, `condition_resealed`, `kept_reason`, status. Rebuild repeats every check. SRS: FR-WF-13.
@@ -309,6 +316,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-27 · Return to the IO and closing the case — 2026-12-16
+- **Question:** building F4.12, FR-WF-14 says the IO signs for each returned item and the case closes when every item is returned or kept; the details are not given.  **Chosen:**
+  - Only the officer who registered the case may sign the return (`ErrNotIO`). A change of IO is F4.13 and will extend this.
+  - The block names each item with the seal number the IO sees, and who handed the items over. The seal number must equal the new seal from the re-seal block in the ledger; otherwise the return is refused. No condition or "received by" field is recorded on return.
+  - The case closes in the block where nothing is left to return: every item returned, kept or not examined. So a case whose items are all kept closes when the last item is kept, with no return block. This changed one F4.1 test expectation (`next_test.go`, all kept gave "resealed", now "closed"); the spec wins.
+  - **Gap:** a released case whose items are all "not examined", with none kept, has no action left and stays released. **You decide:** whether the release should close such a case.
+  **Undo cost:** low.
 
 ### [ ] D-26 · Re-seal and keeping — 2026-12-16
 - **Question:** building F4.11, SDS row 11 names the re-seal fields but not their rules.  **Chosen:**
