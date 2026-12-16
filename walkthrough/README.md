@@ -49,8 +49,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F3.6 | Evidence items of the 8 types, with mark, seal, seizure details and photographs | [F3.6-evidence-items.md](P1-mvp/M3-intake/F3.6-evidence-items.md) |
 | ✅ | F3.7 | Device details for the s.63 Schedule: make, model, colour, serial, IMEI / UIN / UID / MAC / Cloud ID | [F3.7-device-details.md](P1-mvp/M3-intake/F3.7-device-details.md) |
 | ✅ | F3.8 | Condition at seizure and at arrival | [F3.8-condition.md](P1-mvp/M3-intake/F3.8-condition.md) |
-| ✅ | F3.9 | Lock PIN, password or pattern encrypted; only the assigned analyst reveals it, with a signed block | missing |
-| ✅ | F3.10 | Submit with one DSC signature → one ledger block for the case and all its items | missing |
+| ✅ | F3.9 | Lock PIN, password or pattern encrypted; only the assigned analyst reveals it, with a signed block | [F3.9-lock-pin.md](P1-mvp/M3-intake/F3.9-lock-pin.md) |
+| ✅ | F3.10 | Submit with one DSC signature → one ledger block for the case and all its items | [F3.10-submit-one-block.md](P1-mvp/M3-intake/F3.10-submit-one-block.md) |
 
 ## P1-mvp / M4-workflow
 
@@ -60,9 +60,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | [F4.2-acceptance-check.md](P1-mvp/M4-workflow/F4.2-acceptance-check.md) |
 | ✅ | F4.3 | Priority Critical / Urgent / Routine, with the IO's request kept beside it | [F4.3-priority.md](P1-mvp/M4-workflow/F4.3-priority.md) |
 | ✅ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | [F4.4-assign-analyst.md](P1-mvp/M4-workflow/F4.4-assign-analyst.md) |
-| ✅ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | missing |
-| ✅ | F4.6 | Lab Manager signs an item “Not examined” after a fingerprint mismatch | missing |
-| ✅ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | missing |
+| ✅ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | [F4.5-receipt-and-fingerprint-check.md](P1-mvp/M4-workflow/F4.5-receipt-and-fingerprint-check.md) |
+| ✅ | F4.6 | Lab Manager signs an item “Not examined” after a fingerprint mismatch | [F4.6-not-examined.md](P1-mvp/M4-workflow/F4.6-not-examined.md) |
+| ✅ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | [F4.7-signed-report.md](P1-mvp/M4-workflow/F4.7-signed-report.md) |
 | ✅ | F4.8 | Technical review only when every item is reported; no self-review; technical and final review with returns | [F4.8-technical-and-final-review.md](P1-mvp/M4-workflow/F4.8-technical-and-final-review.md) |
 | ✅ | F4.9 | Release of all item reports to the IO as one case report | [F4.9-release-to-io.md](P1-mvp/M4-workflow/F4.9-release-to-io.md) |
 | ✅ | F4.10 | A case on hold refuses every workflow action | [F4.10-held-case.md](P1-mvp/M4-workflow/F4.10-held-case.md) |
