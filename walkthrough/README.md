@@ -19,9 +19,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F1.1 | Canonical JSON and the block envelope: all fields, DSC signature and certificate, or the sign-in record number for a session action | [F1.1-canonical-json.md](P1-mvp/M1-ledger/F1.1-canonical-json.md) |
 | ✅ | F1.2 | Block code = SHA-256 over the whole block and the previous code; algorithm name stored; times in UTC | [F1.2-block-code.md](P1-mvp/M1-ledger/F1.2-block-code.md) |
 | ✅ | F1.3 | Append under an advisory lock, one-time signing ID, case block numbers 1, 2, 3… | [F1.3-append.md](P1-mvp/M1-ledger/F1.3-append.md) |
-| ✅ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | missing |
-| ✅ | F1.5 | Inclusion and consistency proofs | missing |
-| ✅ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | missing |
+| ✅ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | [F1.4-merkle-tree.md](P1-mvp/M1-ledger/F1.4-merkle-tree.md) |
+| ✅ | F1.5 | Inclusion and consistency proofs | [F1.5-merkle-proofs.md](P1-mvp/M1-ledger/F1.5-merkle-proofs.md) |
+| ✅ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | [F1.6-project-rebuild.md](P1-mvp/M1-ledger/F1.6-project-rebuild.md) |
 | ⛔ | F1.7 | Correction only as a new block naming the earlier block and the reason | not built |
 
 ## P1-mvp / M2-identity
@@ -31,11 +31,11 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F2.1 | Users and the six roles: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin | [F2.1-users-and-roles.md](P1-mvp/M2-identity/F2.1-users-and-roles.md) |
 | ✅ | F2.2 | Sign-in: password (memory-hard hash) + authenticator code + DSC certificate check; no secrets in logs, URLs or errors | [F2.2-sign-in-factors.md](P1-mvp/M2-identity/F2.2-sign-in-factors.md) |
 | ✅ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | [F2.3-deny-by-default-routes.md](P1-mvp/M2-identity/F2.3-deny-by-default-routes.md) |
-| ✅ | F2.4 | Every sign-in, including failures, in the audit log | missing |
+| ✅ | F2.4 | Every sign-in, including failures, in the audit log | [F2.4-sign-in-audit.md](P1-mvp/M2-identity/F2.4-sign-in-audit.md) |
 | ⛔ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | not built |
 | ⛔ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | not built |
-| ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | missing |
-| ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | missing |
+| ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | [F2.7-signatures-over-time.md](P1-mvp/M2-identity/F2.7-signatures-over-time.md) |
+| ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | [F2.8-two-person-user-changes.md](P1-mvp/M2-identity/F2.8-two-person-user-changes.md) |
 
 ## P1-mvp / M3-intake
 
@@ -46,9 +46,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F3.3 | Legal due date and reason, shown on every queue and sorted within priority | [F3.3-due-date-queue.md](P1-mvp/M3-intake/F3.3-due-date-queue.md) |
 | ✅ | F3.4 | Case documents, each fingerprinted on upload | [F3.4-case-documents.md](P1-mvp/M3-intake/F3.4-case-documents.md) |
 | ✅ | F3.5 | Part A prompt for uploaded files; shown at acceptance when missing | [F3.5-part-a-flag.md](P1-mvp/M3-intake/F3.5-part-a-flag.md) |
-| ✅ | F3.6 | Evidence items of the 8 types, with mark, seal, seizure details and photographs | missing |
-| ✅ | F3.7 | Device details for the s.63 Schedule: make, model, colour, serial, IMEI / UIN / UID / MAC / Cloud ID | missing |
-| ✅ | F3.8 | Condition at seizure and at arrival | missing |
+| ✅ | F3.6 | Evidence items of the 8 types, with mark, seal, seizure details and photographs | [F3.6-evidence-items.md](P1-mvp/M3-intake/F3.6-evidence-items.md) |
+| ✅ | F3.7 | Device details for the s.63 Schedule: make, model, colour, serial, IMEI / UIN / UID / MAC / Cloud ID | [F3.7-device-details.md](P1-mvp/M3-intake/F3.7-device-details.md) |
+| ✅ | F3.8 | Condition at seizure and at arrival | [F3.8-condition.md](P1-mvp/M3-intake/F3.8-condition.md) |
 | ✅ | F3.9 | Lock PIN, password or pattern encrypted; only the assigned analyst reveals it, with a signed block | missing |
 | ✅ | F3.10 | Submit with one DSC signature → one ledger block for the case and all its items | missing |
 
@@ -57,18 +57,18 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
 | ✅ | F4.1 | 12-step state machine; out-of-order actions refused; one block per action in the same transaction | [F4.1-state-machine.md](P1-mvp/M4-workflow/F4.1-state-machine.md) |
-| ✅ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | missing |
-| ✅ | F4.3 | Priority Critical / Urgent / Routine, with the IO's request kept beside it | missing |
-| ✅ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | missing |
+| ✅ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | [F4.2-acceptance-check.md](P1-mvp/M4-workflow/F4.2-acceptance-check.md) |
+| ✅ | F4.3 | Priority Critical / Urgent / Routine, with the IO's request kept beside it | [F4.3-priority.md](P1-mvp/M4-workflow/F4.3-priority.md) |
+| ✅ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | [F4.4-assign-analyst.md](P1-mvp/M4-workflow/F4.4-assign-analyst.md) |
 | ✅ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | missing |
 | ✅ | F4.6 | Lab Manager signs an item “Not examined” after a fingerprint mismatch | missing |
 | ✅ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | missing |
 | ✅ | F4.8 | Technical review only when every item is reported; no self-review; technical and final review with returns | [F4.8-technical-and-final-review.md](P1-mvp/M4-workflow/F4.8-technical-and-final-review.md) |
 | ✅ | F4.9 | Release of all item reports to the IO as one case report | [F4.9-release-to-io.md](P1-mvp/M4-workflow/F4.9-release-to-io.md) |
 | ✅ | F4.10 | A case on hold refuses every workflow action | [F4.10-held-case.md](P1-mvp/M4-workflow/F4.10-held-case.md) |
-| ✅ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | missing |
-| ✅ | F4.12 | Step 12: IO signs for each returned item; case closes | missing |
-| ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | missing |
+| ✅ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | [F4.11-reseal.md](P1-mvp/M4-workflow/F4.11-reseal.md) |
+| ✅ | F4.12 | Step 12: IO signs for each returned item; case closes | [F4.12-return-and-close.md](P1-mvp/M4-workflow/F4.12-return-and-close.md) |
+| ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | [F4.13-change-of-io-and-resealer.md](P1-mvp/M4-workflow/F4.13-change-of-io-and-resealer.md) |
 
 ## P1-mvp / M5-screens
 
