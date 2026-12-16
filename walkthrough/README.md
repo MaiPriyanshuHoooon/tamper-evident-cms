@@ -1,0 +1,151 @@
+# Walkthrough index
+
+One file per built feature: the algorithm, then where it lives in the code. Mirrors `phases/`. Rebuild this page with `python3 tools/walkthrough-index.py`.
+
+## P1-mvp / M0-foundation
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ✅ | F0.1 | Repository layout as in SDS §1: Go module, `cmd/cms-server`, `cmd/cms-auditor`, Vite React app | [F0.1-repository-layout.md](P1-mvp/M0-foundation/F0.1-repository-layout.md) |
+| ✅ | F0.2 | PostgreSQL for tests (Docker, or a local install where Docker is missing) and a migrations runner | [F0.2-test-database-and-migrations.md](P1-mvp/M0-foundation/F0.2-test-database-and-migrations.md) |
+| ✅ | F0.3 | `make test`: one command runs Go and web tests | [F0.3-make-test.md](P1-mvp/M0-foundation/F0.3-make-test.md) |
+| ✅ | F0.4 | Add-only grants on ledger tables; no person can sign in as the table owner | [F0.4-add-only-ledger-tables.md](P1-mvp/M0-foundation/F0.4-add-only-ledger-tables.md) |
+| ✅ | F0.5 | Test that no outside network connection is made at run time | [F0.5-no-outside-network.md](P1-mvp/M0-foundation/F0.5-no-outside-network.md) |
+
+## P1-mvp / M1-ledger
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ✅ | F1.1 | Canonical JSON and the block envelope: all fields, DSC signature and certificate, or the sign-in record number for a session action | [F1.1-canonical-json.md](P1-mvp/M1-ledger/F1.1-canonical-json.md) |
+| ✅ | F1.2 | Block code = SHA-256 over the whole block and the previous code; algorithm name stored; times in UTC | [F1.2-block-code.md](P1-mvp/M1-ledger/F1.2-block-code.md) |
+| ✅ | F1.3 | Append under an advisory lock, one-time signing ID, case block numbers 1, 2, 3… | [F1.3-append.md](P1-mvp/M1-ledger/F1.3-append.md) |
+| ✅ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | missing |
+| ✅ | F1.5 | Inclusion and consistency proofs | missing |
+| ✅ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | missing |
+| ⛔ | F1.7 | Correction only as a new block naming the earlier block and the reason | not built |
+
+## P1-mvp / M2-identity
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ✅ | F2.1 | Users and the six roles: IO, Lab Manager, Team Lead, Analyst, Auditor, Super Admin | [F2.1-users-and-roles.md](P1-mvp/M2-identity/F2.1-users-and-roles.md) |
+| ✅ | F2.2 | Sign-in: password (memory-hard hash) + authenticator code + DSC certificate check; no secrets in logs, URLs or errors | [F2.2-sign-in-factors.md](P1-mvp/M2-identity/F2.2-sign-in-factors.md) |
+| ✅ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | [F2.3-deny-by-default-routes.md](P1-mvp/M2-identity/F2.3-deny-by-default-routes.md) |
+| ✅ | F2.4 | Every sign-in, including failures, in the audit log | missing |
+| ⛔ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | not built |
+| ⛔ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | not built |
+| ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | missing |
+| ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | missing |
+
+## P1-mvp / M3-intake
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ✅ | F3.1 | Streamed SHA-256 hashing and write-once store, files named by fingerprint | [F3.1-streamed-store.md](P1-mvp/M3-intake/F3.1-streamed-store.md) |
+| ✅ | F3.2 | Case form with the legal fields: FIR / GD / court order, police station, sections, court, pending before 1 July 2024 | [F3.2-case-form.md](P1-mvp/M3-intake/F3.2-case-form.md) |
+| ✅ | F3.3 | Legal due date and reason, shown on every queue and sorted within priority | [F3.3-due-date-queue.md](P1-mvp/M3-intake/F3.3-due-date-queue.md) |
+| ✅ | F3.4 | Case documents, each fingerprinted on upload | [F3.4-case-documents.md](P1-mvp/M3-intake/F3.4-case-documents.md) |
+| ✅ | F3.5 | Part A prompt for uploaded files; shown at acceptance when missing | [F3.5-part-a-flag.md](P1-mvp/M3-intake/F3.5-part-a-flag.md) |
+| ✅ | F3.6 | Evidence items of the 8 types, with mark, seal, seizure details and photographs | missing |
+| ✅ | F3.7 | Device details for the s.63 Schedule: make, model, colour, serial, IMEI / UIN / UID / MAC / Cloud ID | missing |
+| ✅ | F3.8 | Condition at seizure and at arrival | missing |
+| ✅ | F3.9 | Lock PIN, password or pattern encrypted; only the assigned analyst reveals it, with a signed block | missing |
+| ✅ | F3.10 | Submit with one DSC signature → one ledger block for the case and all its items | missing |
+
+## P1-mvp / M4-workflow
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ✅ | F4.1 | 12-step state machine; out-of-order actions refused; one block per action in the same transaction | [F4.1-state-machine.md](P1-mvp/M4-workflow/F4.1-state-machine.md) |
+| ✅ | F4.2 | Lab Manager acceptance check (seals, documents, condition), handed over / received by, accept or reject with reason | missing |
+| ✅ | F4.3 | Priority Critical / Urgent / Routine, with the IO's request kept beside it | missing |
+| ✅ | F4.4 | Assign an analyst to each item; one click may cover items of several cases, one block per case | missing |
+| ✅ | F4.5 | Receipt, seal and fingerprint check in one signature; device image fingerprints in a second block | missing |
+| ✅ | F4.6 | Lab Manager signs an item “Not examined” after a fingerprint mismatch | missing |
+| ✅ | F4.7 | Report per item naming the tool and version, with the tool's log, DSC-signed | missing |
+| ✅ | F4.8 | Technical review only when every item is reported; no self-review; technical and final review with returns | [F4.8-technical-and-final-review.md](P1-mvp/M4-workflow/F4.8-technical-and-final-review.md) |
+| ✅ | F4.9 | Release of all item reports to the IO as one case report | [F4.9-release-to-io.md](P1-mvp/M4-workflow/F4.9-release-to-io.md) |
+| ✅ | F4.10 | A case on hold refuses every workflow action | [F4.10-held-case.md](P1-mvp/M4-workflow/F4.10-held-case.md) |
+| ✅ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | missing |
+| ✅ | F4.12 | Step 12: IO signs for each returned item; case closes | missing |
+| ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | missing |
+
+## P1-mvp / M5-screens
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ⬜ | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | not built |
+| ⬜ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | not built |
+| ⬜ | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | not built |
+| ⬜ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | not built |
+
+## P1-mvp / M6-auditor
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ⬜ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | not built |
+| ⬜ | F6.2 | Auditor checks signer, action, state and time before storing a block | not built |
+| ⬜ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | not built |
+| ⬜ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | not built |
+| ⬜ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | not built |
+| ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | not built |
+| ⬜ | F6.7 | Check on demand, and at once after a live alert | not built |
+| ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | not built |
+| ⬜ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | not built |
+| ⬜ | F6.10 | Nightly file check, every file at least once in 30 days | not built |
+| ⬜ | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | not built |
+| ⬜ | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | not built |
+| ⬜ | F6.13 | Auditor is the clock for all servers; alert on more than 60 seconds' difference | not built |
+| ⬜ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | not built |
+| ⬜ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | not built |
+| ⬜ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | not built |
+
+## P1-mvp / M7-admin-limits
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ⬜ | F7.1 | Add-only audit log of every action and attempt, stored on the Auditor server | not built |
+| ⬜ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | not built |
+| ⬜ | F7.3 | Admins refused access to their own activity log | not built |
+| ⬜ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | not built |
+| ⬜ | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | not built |
+| ⬜ | F7.6 | One named person for the main server and one for evidence storage | not built |
+| ⬜ | F7.7 | Evidence files copied every night to a second write-once store | not built |
+
+## P2-court-and-pilot / M10-pilot-readiness
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ⬜ | F10.1 | Acting officer for fixed dates, confirmed by two people | not built |
+| ⬜ | F10.2 | Reopen a released case for an amended report; the old one stays | not built |
+| ⬜ | F10.3 | Lab Manager figures: turnaround, time per step, rejections by unit | not built |
+| ⬜ | F10.4 | Signed validation record of this system | not built |
+| ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | not built |
+
+## P2-court-and-pilot / M8-court-package
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ⬜ | F8.1 | Case Merkle tree over each case's block codes | not built |
+| ⬜ | F8.2 | Case block count signed by the Auditor, so a missing block is visible | not built |
+| ⬜ | F8.3 | Court package export with every incident printed | not built |
+| ⬜ | F8.4 | Certificate pre-filled: BSA s.63 Parts A and B, or s.65B for older matters | not built |
+| ⬜ | F8.5 | Court wording: “hash-chained, add-only ledger with an independent auditor”, nothing more | not built |
+| ⬜ | F8.6 | Revocation lists brought in on removable media as a two-person step | not built |
+| ⬜ | F8.7 | `cms-verify`: offline verifier, one program file | not built |
+
+## P2-court-and-pilot / M9-operations
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ⬜ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | not built |
+| ⬜ | F9.2 | Nightly encrypted backup and a tested restore drill | not built |
+| ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
+| ⬜ | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
+
+## P3-retention / M11-retention
+
+| Status | ID | Feature | Walkthrough |
+|---|---|---|---|
+| ⬜ | F11.1 | Retention period kept for each case | not built |
+| ⬜ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | not built |

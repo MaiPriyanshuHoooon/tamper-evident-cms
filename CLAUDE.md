@@ -88,6 +88,7 @@ The same change that adds a feature also updates:
 - `docs/07-product/user-guide.md` (how a user does it)
 - `docs/00-project/glossary.md` (new terms)
 - `learn/` (one new file per new concept)
+- `walkthrough/<phase>/<module>/<feature>.md` (algorithm + where in the code), and its row in `walkthrough/README.md` (`python3 tools/walkthrough-index.py`)
 - An ADR in `docs/02-architecture/adr/` for any design decision
 
 ## 8. Git
