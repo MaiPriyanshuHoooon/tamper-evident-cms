@@ -20,7 +20,7 @@ You are continuing work on the Tamper-Evident Case Management System in this rep
 - **Packages in `server/internal/`:**
   - `ledger`: canonical JSON, the block envelope, block code = SHA-256, `Append`/`AppendChecked` under an advisory lock.
   - `merkle`: RFC 6962 tree, inclusion and consistency proofs.
-  - `db`: migrations 0001–0012, database roles (cms_owner, cms_app, cms_auditor_ro, cms_backup, cms_emergency) and add-only triggers.
+  - `db`: migrations 0001–0013, database roles (cms_owner, cms_app, cms_auditor_ro, cms_backup, cms_emergency) and add-only triggers.
   - `auth`: Argon2id passwords, TOTP, sign-in bound to a server challenge, sessions (12 h maximum, 2 h idle), certificate chain and revocation lists, `CheckSignature` as at the time of receipt.
   - `auditlog`: sign-in audit log.
   - `users`: six roles, two-person user changes, the installation rule, `VerifiedHistory`.
@@ -28,6 +28,12 @@ You are continuing work on the Tamper-Evident Case Management System in this rep
   - `cases`: case details, documents, the queue, items and conditions, Part A checks, and `Register` (one DSC-signed `case.registered` block) plus `Rebuild`.
   - `secrets`: lock PIN sealed with AES-256-GCM, bound to its item.
   - `netcheck` and `api`.
+  - `workflow` (M4): the case and item state machine, read from the ledger. Its parts:
+    - `state.go`: the `rules` table (action → kind, roles, allowed states, number of signers, derive function), `Next`, `StateOf`.
+    - `apply.go`: `Apply` / `ApplyAll`. A first check before the lock (`precheck`), then, under the ledger lock, state, active user, role, content check and signatures (`checkSignerCount`, `checkSignatures`, one or two signers).
+    - `accept.go` (`checkContent` dispatch), `priority.go` (`writeDecision`, `writeStep`, `writeCase`, `Rebuild`, `hasContentCheck`), `project.go`.
+    - One file per step: `assign.go`, `receipt.go`, `notexamined.go`, `report.go`, `review.go`, `reseal.go`, `return.go`, `iochange.go`. Holds are read in the state code.
+    - `Rebuild` replays every case block through the same checks and must give the same rows as live.
 - **Modules done:**
   - **M0 foundation:** ✅.
   - **M1 ledger:** F1.1–F1.6 ✅. F1.7 (corrections) is not built yet.
@@ -45,8 +51,19 @@ You are continuing work on the Tamper-Evident Case Management System in this rep
       - finding 4 (cost of checking the whole chain on every save);
       - S4 (in M4, `Reveal` must decrypt only inside `AppendChecked`);
       - S5–S10, N4, N10.
-- **Next:** M4 workflow (`phases/P1-mvp/M4-workflow.md`), then M1 F1.7. The cloud session may already have started M4; see `REVIEW.md`.
-- **Decisions D-1 to D-15** are in `REVIEW.md` → *Decisions to confirm*. They are waiting for me; walk me through them when I ask.
+  - **M4 workflow:** F4.1–F4.13 ✅ (all 13 built, `make test` green). **The M4 module review has not been run yet.**
+    - F4.1 state machine; F4.2 acceptance; F4.3 priorities and `Rebuild`; F4.4 assignment (`ApplyAll`, `ledger.AppendAllChecked`); F4.5 receipt, imaging and mismatch; F4.6 not examined; F4.7 reports; F4.8 reviews; F4.9 release; F4.10 holds as the workflow sees them; F4.11 re-seal and keep; F4.12 return to the IO and case close; F4.13 change of IO and re-sealing by another analyst.
+    - Open items for the M4 review, all in `REVIEW.md` → *Review queue*:
+      - `report.go` turns database errors from the stored-file check into "invalid data"; other files pass them through.
+      - The `rules` row for `case.io_changed` lists the IO role, but only the Lab Manager may sign first (`roles_test.go` pins the role).
+      - `secret.revealed` has no content check yet (M3 audit S4).
+      - `comment.added` and `record.corrected` have wide roles. Session actions do not check the IO yet.
+      - The workflow tests are slow (about 75 s).
+      - The hold release is checked only by shape; M6 must check its signers (noted in `phases/P1-mvp/M6-auditor.md`).
+- **Progress:** 40 of 95 features (42%); Phase 1: 40 of 70 (57%). M0 and M3 complete and reviewed; M4 built, review pending.
+- **Next:** the M4 module review (code-reviewer, then security-auditor, record in `docs/08-reviews/M4-workflow.md`), then M1 F1.7, then M5. See `REVIEW.md` → *Where we are*.
+- **Decisions D-1 to D-28** are in `REVIEW.md` → *Decisions to confirm*. They are waiting for me; walk me through them when I ask. D-8 blocks M2 F2.5/F2.6. D-26 (uploaded files at release) and D-27 (a case whose items are all "not examined") need my answer.
+- **Process the cloud session used:** for each feature the test-writer wrote failing tests first; the executor wrote the code; the main session reviewed the diff, ran `make test`, updated the docs and committed. Where a test setup was wrong, the main session corrected it and recorded why in `REVIEW.md`; assertions were not loosened. One flaky test (`TestCheckSignature_ForgedNewerListIgnored`, failed once, not reproduced) is in *Debug notes*.
 - **Known open security items** that must be closed before the sign-in endpoint is built: M2 S4, S6, S7, S9–S13 (brute-force limits, timing, KeyUsage). The 10 GB hashing test is run by hand only.
 
 ## 2. The task: a walkthrough of every feature
@@ -92,7 +109,7 @@ Rules for writing it:
   - Use one Sonnet subagent per module to draft that module's files. Then check its `file:line` entries yourself with grep.
   - Do not read the whole repository in the main session.
 - Plain English, as `CLAUDE.md` §10 asks. Short sentences. Say "tamper-evident", never claim more.
-- Do one module at a time, M0 → M3, then every later module with ✅ features. Commit each module as its own one-line commit, for example `docs(walkthrough): M1 ledger features`, and push to `origin main`. The author is Priyanshu Malik only; no AI attribution (`CLAUDE.md` §8).
+- Do one module at a time, M0 → M4, then every later module with ✅ features. Commit each module as its own one-line commit, for example `docs(walkthrough): M1 ledger features`, and push to `origin main`. The author is Priyanshu Malik only; no AI attribution (`CLAUDE.md` §8).
 
 ## 3. Keep it up to date from now on
 - In the same change as the first walkthrough commit, add one bullet to `CLAUDE.md` §7: "`walkthrough/<phase>/<module>/<feature>.md` (algorithm + where in the code), and its row in `walkthrough/README.md`."
