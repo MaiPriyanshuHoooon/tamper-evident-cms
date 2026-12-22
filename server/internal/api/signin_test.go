@@ -12,12 +12,14 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"log"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -34,8 +36,11 @@ import (
 //	type api.Config struct{ DB *sql.DB; Secrets auth.Secrets; Roots *x509.CertPool; Origin string; Now func() time.Time }
 //	func api.Routes(api.Config) []api.Route
 //
-// Limits (SDS §12 names none, so these are the ones chosen): 5 failures for one typed user ID, or 20 from one
-// IP address, within 15 minutes. An attempt refused for the limit is recorded but does not count.
+// Limits (SDS §12 names none, so these are the ones chosen), each within 15 minutes:
+//   - an attempt that does not prove the token: 5 failures for one typed user ID, or 20 from one IP address;
+//   - an attempt that does (a fresh, unused challenge of this server signed by the user's registered
+//     certificate, checked as auth.SignIn checks it): not stopped by those two, but 5 failures for the account.
+// An attempt refused for a limit is recorded but does not count. A success clears the account's counts.
 
 const (
 	origin   = "https://cms.test"
@@ -50,6 +55,7 @@ const (
 type signer struct {
 	key   *ecdsa.PrivateKey
 	chain [][]byte // leaf, then the CA
+	sib   *signer  // another officer's certificate of the same CA
 }
 
 func (s signer) sign(t *testing.T, msg []byte) []byte {
@@ -92,7 +98,14 @@ func issueChain(t *testing.T) (signer, *x509.CertPool) {
 	}
 	pool := x509.NewCertPool()
 	pool.AddCert(parsed)
-	return signer{key: key, chain: [][]byte{leafDER, caDER}}, pool
+	sibKey := newKey()
+	sibDER, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(3),
+		Subject: pkix.Name{CommonName: "Another Officer"}, NotBefore: ca.NotBefore, NotAfter: ca.NotAfter,
+		KeyUsage: x509.KeyUsageDigitalSignature}, parsed, sibKey.Public(), caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signer{key: key, chain: [][]byte{leafDER, caDER}, sib: &signer{key: sibKey, chain: [][]byte{sibDER, caDER}}}, pool
 }
 
 type signInEnv struct {
@@ -399,6 +412,35 @@ func TestSignIn_ChallengeLastsTenMinutes_FR_AUTH_01(t *testing.T) {
 	e.wantCode(e.post(addrA, e.form(c)), http.StatusUnauthorized, "after 10 minutes")
 }
 
+// When the whole store is full, a new challenge is refused; none already given is pushed out.
+func TestChallenge_TotalCapRefusesNewOnes_FR_AUTH_01(t *testing.T) {
+	e := newSignInEnv(t)
+	officers := e.challenge(addrB)
+	ask := func(i int) int {
+		addr := fmt.Sprintf("10.%d.%d.%d", 1+i>>16, i>>8&255, i&255)
+		return e.send(req{method: "POST", path: "/api/sign-in/challenge", addr: addr}).Code
+	}
+	full := 0
+	for i := 0; i < 100_000 && full == 0; i++ {
+		switch code := ask(i); code {
+		case http.StatusOK:
+		case http.StatusTooManyRequests:
+			full = i
+		default:
+			t.Fatalf("request %d: status %d", i, code)
+		}
+	}
+	if full == 0 {
+		t.Fatal("100000 challenges from different addresses were all kept: no total cap")
+	}
+	if code := ask(200_000); code != http.StatusTooManyRequests {
+		t.Errorf("a new address on a full store: status %d, want 429", code)
+	}
+	e.wantCode(e.post(addrB, e.form(officers)), http.StatusNoContent, "a challenge given before the store filled")
+	e.advance(10*time.Minute + time.Second)
+	e.wantCode(e.attempt(addrB, officer, password), http.StatusNoContent, "after the old challenges expired")
+}
+
 // The store of challenges is bounded, and one address filling it does not stop another from signing in.
 func TestChallenge_BoundedAndAFloodDoesNotLockOthersOut_FR_AUTH_01(t *testing.T) {
 	e := newSignInEnv(t)
@@ -408,7 +450,7 @@ func TestChallenge_BoundedAndAFloodDoesNotLockOthersOut_FR_AUTH_01(t *testing.T)
 	for i := 0; i < 10000; i++ {
 		switch code := e.send(req{method: "POST", path: "/api/sign-in/challenge", addr: addrA}).Code; code {
 		case http.StatusOK:
-		case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		case http.StatusTooManyRequests:
 			refused++
 		default:
 			t.Fatalf("flood request %d: status %d", i, code)
@@ -457,32 +499,18 @@ func TestSignInEndpoints_ForeignOriginContentTypeFieldsAndSizeRefused_FR_AUTH_01
 	refused(signIn(extra, jsonType), "unknown field")
 	refused(signIn([]byte("not json"), jsonType), "not JSON")
 
-	f := e.form(e.challenge(addrA))
-	f["password"] = strings.Repeat("x", 100<<10)
-	b, err := json.Marshal(f)
-	if err != nil {
-		t.Fatal(err)
+	// The limit is 32 KiB. The padding is inside the object, so it has to be read.
+	sized := func(n int) []byte {
+		b := bytes.TrimSuffix(good(), []byte("}"))
+		return append(append(b, bytes.Repeat([]byte(" "), n-len(b)-1)...), '}')
 	}
-	rec := signIn(b, jsonType)
-	if rec.Code < 400 || rec.Code > 499 {
-		t.Errorf("a 100 KiB body: status %d, want a refusal", rec.Code)
-	}
+	refused(signIn(sized(32<<10+1), jsonType), "32 KiB and one byte")
 	if e.count("sessions") != 0 {
 		t.Fatal("a refused request made a session")
 	}
 
-	// Controls: the server's own Origin, a charset parameter, and a long but real certificate chain.
-	e.advance(30 * time.Second)
-	f = e.form(e.challenge(addrA))
-	long := append([][]byte{}, e.off.chain...)
-	for n := 0; n < 16<<10; n += len(e.off.chain[1]) {
-		long = append(long, e.off.chain[1])
-	}
-	f["chain"] = long
-	if b, err = json.Marshal(f); err != nil {
-		t.Fatal(err)
-	}
-	e.wantCode(signIn(b, map[string]string{"Content-Type": "application/json; charset=utf-8", "Origin": origin}), http.StatusNoContent, "own origin, long chain")
+	// Controls: exactly 32 KiB with the server's own Origin and a charset parameter.
+	e.wantCode(signIn(sized(32<<10), map[string]string{"Content-Type": "application/json; charset=utf-8", "Origin": origin}), http.StatusNoContent, "exactly 32 KiB, own origin")
 	if code := e.send(req{method: "POST", path: "/api/sign-in/challenge", header: map[string]string{"Origin": origin}}).Code; code != http.StatusOK {
 		t.Errorf("challenge with our own Origin = %d", code)
 	}
@@ -558,10 +586,31 @@ func TestSignIn_AuditQueueFailureRefusesTheSignIn_FR_AUTH_04(t *testing.T) {
 	}
 }
 
+// fail makes n attempts by the holder of the officer's token, with a wrong password.
 func (e *signInEnv) fail(n int, addr, user string) {
 	e.t.Helper()
 	for i := 0; i < n; i++ {
 		e.wantCode(e.attempt(addr, user, wrongPw), http.StatusUnauthorized, "failure within the limit")
+	}
+}
+
+// outsiderForm is a wrong password without the token: the signature is over other text.
+func (e *signInEnv) outsiderForm(c challenge, user string) map[string]any {
+	e.t.Helper()
+	f := e.form(c)
+	f["user_id"], f["password"], f["signature"] = user, wrongPw, e.off.sign(e.t, []byte("not the challenge"))
+	return f
+}
+
+func (e *signInEnv) outsider(addr, user string) *httptest.ResponseRecorder {
+	e.t.Helper()
+	return e.post(addr, e.outsiderForm(e.challenge(addr), user))
+}
+
+func (e *signInEnv) outsiderFails(n int, addr, user string) {
+	e.t.Helper()
+	for i := 0; i < n; i++ {
+		e.wantCode(e.outsider(addr, user), http.StatusUnauthorized, "outsider within the limit")
 	}
 }
 
@@ -573,52 +622,129 @@ func (e *signInEnv) wantLimited(rec *httptest.ResponseRecorder, retryAfter, what
 	}
 }
 
-func TestSignInLimit_PerAccountAfterFiveFailures_FR_AUTH_01(t *testing.T) {
+func TestSignInLimit_PerAccountAfterFiveFailuresWithoutTheToken_FR_AUTH_01(t *testing.T) {
 	e := newSignInEnv(t)
-	e.fail(5, addrA, officer)
-	e.wantLimited(e.attempt(addrA, officer, password), "900", "right password at once")
+	e.outsiderFails(5, addrA, officer)
+	e.wantLimited(e.outsider(addrA, officer), "900", "sixth attempt")
 	ev := e.events()
 	if len(ev) != 6 || ev[5]["result"] != "refused:limit" || ev[5]["user_id"] != officer || ev[5]["ip"] != addrA || ev[5]["action"] != "signin" {
 		t.Errorf("the limited attempt is not recorded once: %v", ev)
 	}
 	e.advance(5 * time.Minute)
-	e.wantLimited(e.attempt(addrB, officer, password), "600", "from another address, 5 minutes later")
-	if e.count("sessions") != 0 {
-		t.Error("a limited attempt signed in")
+	e.wantLimited(e.outsider(addrB, officer), "600", "from another address, 5 minutes later")
+}
+
+// Nobody without the token can keep an officer out, from the officer's own address or another.
+func TestSignInLimit_OutsidersFailuresDoNotStopTheTokenHolder_FR_AUTH_01(t *testing.T) {
+	for name, addr := range map[string]string{"same address": addrA, "another address": addrB} {
+		t.Run(name, func(t *testing.T) {
+			e := newSignInEnv(t)
+			e.outsiderFails(5, addr, officer)
+			for _, user := range []string{"a", "b", "c"} { // with the 5 above, the address's 20
+				e.outsiderFails(5, addr, user)
+			}
+			e.wantCode(e.outsider(addr, officer), http.StatusTooManyRequests, "the outsider is limited")
+			e.fail(4, addrA, officer) // from the officer's own machine
+			e.wantCode(e.attempt(addrA, officer, password), http.StatusNoContent, "the officer")
+		})
 	}
 }
 
-// Attempts made while limited do not extend the limit, so nobody can hold an officer out by going on trying.
-func TestSignInLimit_EndsByItselfWhileAttemptsGoOn_FR_AUTH_01(t *testing.T) {
+// What merely looks like the token gives no exemption from the limit.
+func TestSignInLimit_ReplayedOrForeignSignatureGivesNoExemption_FR_AUTH_01(t *testing.T) {
+	rogue, _ := issueChain(t)
 	e := newSignInEnv(t)
-	e.fail(5, addrA, officer)
+	used := e.challenge(addrA)
+	e.wantCode(e.post(addrA, e.form(used)), http.StatusNoContent, "earlier sign-in")
+	captured := e.off.sign(t, used.raw)
+	e.advance(30 * time.Second)
+	e.outsiderFails(5, addrB, officer)
+
+	old := e.challenge(addrA)
+	spent := e.challenge(addrA)
+	e.wantCode(e.post(addrA, e.outsiderForm(spent, officer)), http.StatusTooManyRequests, "outsider while limited")
+	for _, c := range []struct {
+		name string
+		mod  func(f map[string]any, ch challenge)
+	}{
+		{"replayed sign-in", func(f map[string]any, _ challenge) { f["id"], f["signature"] = used.id, captured }},
+		{"captured signature on a new challenge", func(f map[string]any, _ challenge) { f["signature"] = captured }},
+		{"signature over other text", func(f map[string]any, _ challenge) { f["signature"] = e.off.sign(t, []byte("other")) }},
+		{"unknown challenge", func(f map[string]any, _ challenge) { f["id"] = "no-such-challenge" }},
+		{"another officer's certificate", func(f map[string]any, ch challenge) {
+			f["chain"], f["signature"] = e.off.sib.chain, e.off.sib.sign(t, ch.raw)
+		}},
+		{"certificate of an untrusted CA", func(f map[string]any, ch challenge) {
+			f["chain"], f["signature"] = rogue.chain, rogue.sign(t, ch.raw)
+		}},
+		{"the registered certificate with another key", func(f map[string]any, ch challenge) { f["signature"] = rogue.sign(t, ch.raw) }},
+	} {
+		ch := e.challenge(addrA)
+		f := e.form(ch)
+		c.mod(f, ch)
+		e.wantCode(e.post(addrA, f), http.StatusTooManyRequests, c.name)
+	}
+	e.wantCode(e.post(addrA, e.form(spent)), http.StatusTooManyRequests, "a challenge used by a limited attempt")
+	e.advance(10*time.Minute + time.Second)
+	e.wantCode(e.post(addrA, e.form(old)), http.StatusTooManyRequests, "an expired challenge")
+	e.wantCode(e.attempt(addrA, officer, password), http.StatusNoContent, "the token holder")
+}
+
+// A stolen token does not give unlimited guesses at the password and code.
+func TestSignInLimit_TokenHolderIsLimitedAfterFiveFailures_FR_AUTH_01(t *testing.T) {
+	e := newSignInEnv(t)
+	e.fail(2, addrA, officer)
+	e.fail(2, addrB, officer)
+	f := e.form(e.challenge(addrA))
+	f["otp"] = "000000"
+	e.wantCode(e.post(addrA, f), http.StatusUnauthorized, "wrong code")
+	e.wantLimited(e.attempt("10.0.0.7", officer, password), "900", "right password after five failures")
+	ev := e.events()
+	if len(ev) != 6 || ev[5]["result"] != "refused:limit" || ev[5]["user_id"] != officer {
+		t.Errorf("the limited attempt is not recorded once: %v", ev)
+	}
+	// The two kinds of attempt are counted apart.
+	e.wantCode(e.outsider(addrA, officer), http.StatusUnauthorized, "an attempt without the token")
 	for i := 0; i < 14; i++ {
 		e.advance(time.Minute)
 		e.wantCode(e.attempt(addrA, officer, wrongPw), http.StatusTooManyRequests, "while limited")
 	}
-	c := e.challenge(addrA)
-	e.wantCode(e.post(addrA, e.form(c)), http.StatusTooManyRequests, "14 minutes")
 	e.advance(time.Minute + time.Second)
-	e.wantCode(e.post(addrA, e.form(c)), http.StatusUnauthorized, "a challenge used on a limited attempt")
 	e.wantCode(e.attempt(addrA, officer, password), http.StatusNoContent, "after 15 minutes")
+	if e.count("sessions") != 1 {
+		t.Error("want the one session made after the limit ended")
+	}
+}
+
+// Attempts made while limited do not extend the limit.
+func TestSignInLimit_EndsByItselfWhileAttemptsGoOn_FR_AUTH_01(t *testing.T) {
+	e := newSignInEnv(t)
+	e.outsiderFails(5, addrA, officer)
+	for i := 0; i < 14; i++ {
+		e.advance(time.Minute)
+		e.wantCode(e.outsider(addrA, officer), http.StatusTooManyRequests, "while limited")
+	}
+	e.advance(time.Minute + time.Second)
+	e.wantCode(e.outsider(addrA, officer), http.StatusUnauthorized, "after 15 minutes")
 }
 
 func TestSignInLimit_UnknownUserIsLimitedLikeAKnownOne_FR_AUTH_01(t *testing.T) {
 	e := newSignInEnv(t)
-	e.fail(5, addrA, "nobody")
-	e.wantLimited(e.attempt(addrA, "nobody", wrongPw), "900", "unknown user")
+	e.outsiderFails(5, addrA, "nobody")
+	e.wantLimited(e.outsider(addrA, "nobody"), "900", "unknown user")
 	ev := e.events()
 	if last := ev[len(ev)-1]; last["result"] != "refused:limit" || last["user_id"] != "unknown" {
 		t.Errorf("event %v", last)
 	}
 }
 
-func TestSignInLimit_SuccessClearsTheAccountCount_FR_AUTH_01(t *testing.T) {
+func TestSignInLimit_SuccessClearsTheAccountCounts_FR_AUTH_01(t *testing.T) {
 	e := newSignInEnv(t)
 	for round := 0; round < 2; round++ {
+		e.outsiderFails(4, addrA, officer)
 		e.fail(4, addrA, officer)
 		e.advance(30 * time.Second)
-		e.wantCode(e.attempt(addrA, officer, password), http.StatusNoContent, "after four failures")
+		e.wantCode(e.attempt(addrA, officer, password), http.StatusNoContent, "after four failures of each kind")
 	}
 }
 
@@ -626,70 +752,118 @@ func TestSignInLimit_PerAddressAfterTwentyFailures_FR_AUTH_01(t *testing.T) {
 	e := newSignInEnv(t)
 	users := []string{"a", "b", "c", "d", "e"}
 	for i := 0; i < 19; i++ {
-		e.fail(1, addrA, users[i%len(users)])
+		e.outsiderFails(1, addrA, users[i%len(users)])
 	}
-	// A success does not clear the address: one known password must not give unlimited guesses at others.
+	// A success does not clear the address: one known account must not give unlimited guesses at others.
 	e.wantCode(e.attempt(addrA, officer, password), http.StatusNoContent, "after 19 failures")
-	e.fail(1, addrA, "f")
+	e.outsiderFails(1, addrA, "f")
 	e.advance(30 * time.Second)
-	e.wantLimited(e.attempt(addrA, officer, password), "870", "21st attempt from the address")
+	e.wantLimited(e.outsider(addrA, "g"), "870", "21st attempt from the address")
 	// A header the caller writes does not change the address.
-	f := e.form(e.challenge(addrA))
-	b, err := json.Marshal(f)
+	b, err := json.Marshal(e.outsiderForm(e.challenge(addrA), "h"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.wantCode(e.send(req{method: "POST", path: "/api/sign-in", addr: addrA, body: b, header: map[string]string{
 		"Content-Type": "application/json", "X-Forwarded-For": "10.9.9.9", "X-Real-IP": "10.9.9.9"}}), http.StatusTooManyRequests, "forged address")
-	e.wantCode(e.attempt(addrB, officer, password), http.StatusNoContent, "another address")
+	e.outsiderFails(1, addrB, "g")
+	e.wantCode(e.attempt(addrA, officer, password), http.StatusNoContent, "the token holder at the limited address")
 }
 
-// Guesses sent at the same moment do not get past the limit.
+// Guesses sent at the same moment do not get past either limit.
 func TestSignInLimit_HoldsForSimultaneousAttempts_FR_AUTH_01(t *testing.T) {
+	for _, withToken := range []bool{false, true} {
+		t.Run(fmt.Sprintf("with token %v", withToken), func(t *testing.T) {
+			e := newSignInEnv(t)
+			var bodies [][]byte
+			for i := 0; i < 20; i++ {
+				c := e.challenge(addrA)
+				f := e.outsiderForm(c, officer)
+				if withToken {
+					f["signature"] = e.off.sign(t, c.raw)
+				}
+				b, err := json.Marshal(f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				bodies = append(bodies, b)
+			}
+			codes := make([]int, len(bodies))
+			var wg sync.WaitGroup
+			for i, b := range bodies {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					codes[i] = e.send(req{method: "POST", path: "/api/sign-in", body: b, header: jsonType}).Code
+				}()
+			}
+			wg.Wait()
+			got := map[int]int{}
+			for _, c := range codes {
+				got[c]++
+			}
+			if got[http.StatusUnauthorized] != 5 || got[http.StatusTooManyRequests] != 15 {
+				t.Errorf("statuses %v, want 5 of 401 and 15 of 429", got)
+			}
+		})
+	}
+}
+
+// With the token right or wrong, the answer is the same and the Argon2id check runs (64 MiB, ADR-016),
+// so neither tells which part was right. Measured as memory allocated, not wall-clock time.
+func TestSignIn_PasswordHashRunsWithAndWithoutTheToken_FR_AUTH_01(t *testing.T) {
 	e := newSignInEnv(t)
-	var bodies [][]byte
-	for i := 0; i < 20; i++ {
-		f := e.form(e.challenge(addrA))
-		f["password"] = wrongPw
-		b, err := json.Marshal(f)
-		if err != nil {
-			t.Fatal(err)
+	var bodies []string
+	for _, withToken := range []bool{true, false} {
+		c := e.challenge(addrA)
+		f := e.outsiderForm(c, officer)
+		if withToken {
+			f["signature"] = e.off.sign(t, c.raw)
 		}
-		bodies = append(bodies, b)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		rec := e.post(addrA, f)
+		runtime.ReadMemStats(&after)
+		e.wantCode(rec, http.StatusUnauthorized, "wrong password")
+		if n := after.TotalAlloc - before.TotalAlloc; n < 64<<20 {
+			t.Errorf("with token %v: %d bytes allocated, no password check ran", withToken, n)
+		}
+		bodies = append(bodies, rec.Body.String())
 	}
-	codes := make([]int, len(bodies))
-	var wg sync.WaitGroup
-	for i, b := range bodies {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			codes[i] = e.send(req{method: "POST", path: "/api/sign-in", body: b, header: jsonType}).Code
-		}()
+	if bodies[0] != bodies[1] {
+		t.Errorf("the answers differ: %q and %q", bodies[0], bodies[1])
 	}
-	wg.Wait()
-	got := map[int]int{}
-	for _, c := range codes {
-		got[c]++
+}
+
+// me returns the answer of GET /api/me.
+func (e *signInEnv) me(c *http.Cookie) (map[string]string, *httptest.ResponseRecorder) {
+	e.t.Helper()
+	rec := e.withCookie("GET", "/api/me", c, "")
+	body := map[string]string{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		e.t.Fatalf("GET /api/me: status %d: %v", rec.Code, err)
 	}
-	if got[http.StatusUnauthorized] != 5 || got[http.StatusTooManyRequests] != 15 {
-		t.Errorf("statuses %v, want 5 of 401 and 15 of 429", got)
-	}
+	return body, rec
 }
 
 func TestSignOut_NeedsCSRFEndsTheSessionAndKeepsTheRecord_FR_AUTH_05(t *testing.T) {
 	e := newSignInEnv(t)
+	other := e.sessionCookie()
+	e.advance(30 * time.Second)
 	c := e.sessionCookie()
-	for name, token := range map[string]string{"none": "", "wrong": "x"} {
+	mine, _ := e.me(c)
+	theirs, _ := e.me(other)
+	csrf := mine["csrf_token"]
+	if csrf == "" || csrf == theirs["csrf_token"] {
+		t.Fatal("GET /api/me must give the csrf_token of this session")
+	}
+	for name, token := range map[string]string{"none": "", "wrong": "x" + csrf, "another session's": theirs["csrf_token"]} {
 		if code := e.withCookie("POST", "/api/sign-out", c, token).Code; code != http.StatusForbidden {
 			t.Errorf("sign-out with CSRF %s = %d, want 403", name, code)
 		}
 	}
 	if code := e.withCookie("GET", "/api/me", c, "").Code; code != http.StatusOK {
 		t.Fatalf("a refused sign-out ended the session: %d", code)
-	}
-	var csrf string
-	if err := e.app.QueryRow(`SELECT csrf FROM sessions`).Scan(&csrf); err != nil {
-		t.Fatal(err)
 	}
 	rec := e.withCookie("POST", "/api/sign-out", c, csrf)
 	if rec.Code != http.StatusNoContent {
@@ -703,19 +877,52 @@ func TestSignOut_NeedsCSRFEndsTheSessionAndKeepsTheRecord_FR_AUTH_05(t *testing.
 	if code := e.withCookie("GET", "/api/me", c, "").Code; code != http.StatusUnauthorized {
 		t.Errorf("the old cookie after sign-out = %d, want 401", code)
 	}
-	if e.count("sessions") != 0 || e.count("sign_ins") != 1 {
-		t.Errorf("%d sessions and %d sign-in records, want 0 and 1", e.count("sessions"), e.count("sign_ins"))
+	if e.count("sessions") != 1 || e.count("sign_ins") != 2 {
+		t.Errorf("%d sessions and %d sign-in records, want the other session and both records", e.count("sessions"), e.count("sign_ins"))
 	}
 }
 
-func TestMe_IncludesTheName_FR_AUTH_03(t *testing.T) {
+func TestMe_NameAndCSRFTokenNotCached_FR_AUTH_03(t *testing.T) {
 	e := newSignInEnv(t)
-	rec := e.withCookie("GET", "/api/me", e.sessionCookie(), "")
-	var body map[string]string
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+	body, rec := e.me(e.sessionCookie())
+	if body["user_id"] != officer || body["role"] != "analyst" || body["name"] != "Officer analyst" || body["csrf_token"] == "" || len(body) != 4 {
+		t.Errorf("GET /api/me fields wrong: %d fields", len(body))
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control %q, want no-store", got)
+	}
+}
+
+// The CSRF token leaves the server in the answer of GET /api/me and nowhere else.
+func TestMe_CSRFTokenAppearsNowhereElse_NFR_SEC_01(t *testing.T) {
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	e := newSignInEnv(t)
+	seen := func(r *httptest.ResponseRecorder) string {
+		return fmt.Sprint(r.Header()) + r.Body.String()
+	}
+	issued := e.send(req{method: "POST", path: "/api/sign-in/challenge"})
+	signedIn := e.attempt(addrA, officer, password)
+	e.wantCode(signedIn, http.StatusNoContent, "sign-in")
+	c := signedIn.Result().Cookies()[0]
+	body, rec := e.me(c)
+	csrf := body["csrf_token"]
+	if csrf == "" || csrf == c.Value {
+		t.Fatal("want a csrf_token that is not the session token")
+	}
+	if strings.Contains(fmt.Sprint(rec.Header()), csrf) {
+		t.Error("the token is in a header of GET /api/me")
+	}
+	signedOut := e.withCookie("POST", "/api/sign-out", c, csrf)
+	ev, err := json.Marshal(e.events())
+	if err != nil {
 		t.Fatal(err)
 	}
-	if body["user_id"] != officer || body["role"] != "analyst" || body["name"] != "Officer analyst" {
-		t.Errorf("body = %v", body)
+	for where, text := range map[string]string{"challenge answer": seen(issued), "sign-in answer": seen(signedIn),
+		"sign-out answer": seen(signedOut), "audit events": string(ev), "logs": logs.String()} {
+		if strings.Contains(text, csrf) {
+			t.Errorf("the CSRF token is in the %s", where)
+		}
 	}
 }

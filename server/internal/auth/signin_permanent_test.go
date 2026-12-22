@@ -268,3 +268,24 @@ func TestAuthenticate_UnknownUserRunsThePasswordCheck_FR_AUTH_01(t *testing.T) {
 		t.Errorf("an unknown user allocated %d bytes, want at least %d: no password check ran", n, argonBytes)
 	}
 }
+
+// An inactive user costs the same work too, so timing does not tell that the account exists.
+func TestAuthenticate_InactiveUserRunsThePasswordCheck_FR_AUTH_01(t *testing.T) {
+	f := newRecFixture(t)
+	if _, err := f.super.Exec(`UPDATE users SET active = false WHERE user_id = 'u-1'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, pw := range []string{siPassword, "Wrong-Pw-0000!"} {
+		f.attempt.Password = pw
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		_, _, err := f.authenticate("u-1")
+		runtime.ReadMemStats(&after)
+		if !errors.Is(err, auth.ErrSignInRefused) || auth.Reason(err) != "inactive" {
+			t.Fatalf("err %v reason %q, want refused inactive", err, auth.Reason(err))
+		}
+		if n := after.TotalAlloc - before.TotalAlloc; n < 64<<20 {
+			t.Errorf("%d bytes allocated, want at least %d: no password check ran", n, 64<<20)
+		}
+	}
+}
