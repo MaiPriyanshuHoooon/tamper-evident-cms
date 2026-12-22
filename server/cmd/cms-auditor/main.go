@@ -8,20 +8,18 @@ package main
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
+	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver for database/sql
 )
@@ -88,53 +86,10 @@ type config struct {
 	Roots           string `json:"roots"`            // PEM, the root certificates of officers' DSCs
 }
 
-// ownerOnly refuses a file holding a secret that the group or others may use.
-func ownerOnly(path string) error {
-	fi, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !fi.Mode().IsRegular() || fi.Mode().Perm()&0o077 != 0 {
-		return fmt.Errorf("%s must be a regular file that only its owner can use (mode 0600)", path)
-	}
-	return nil
-}
-
-// readRoots reads the root certificates the Auditor trusts. Whoever can change
-// this file can make the Auditor accept any signature, so only its owner may.
-func readRoots(path string) (*x509.CertPool, error) {
-	fi, err := os.Lstat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !fi.Mode().IsRegular() || fi.Mode().Perm()&0o022 != 0 {
-		return nil, fmt.Errorf("%s must be a regular file that only its owner can change", path)
-	}
-	pem, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(pem) {
-		return nil, fmt.Errorf("%s holds no certificate in PEM form", path)
-	}
-	return pool, nil
-}
-
 func readConfig(path string) (config, error) {
 	var c config
-	if err := ownerOnly(path); err != nil {
-		return c, fmt.Errorf("configuration: %w", err)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return c, fmt.Errorf("configuration: %w", err)
-	}
-	defer f.Close()
-	dec := json.NewDecoder(io.LimitReader(f, 64<<10))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&c); err != nil {
-		return c, fmt.Errorf("configuration %s: %w", path, err)
+	if err := settings.Read(path, &c); err != nil {
+		return c, err
 	}
 	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" {
 		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint and roots are all required", path)
@@ -160,14 +115,14 @@ func serve(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	if err := ownerOnly(c.TLSKey); err != nil {
+	if err := settings.OwnerOnly(c.TLSKey); err != nil {
 		return fmt.Errorf("TLS key: %w", err)
 	}
 	cert, err := tls.LoadX509KeyPair(c.TLSCert, c.TLSKey)
 	if err != nil {
 		return fmt.Errorf("TLS certificate: %w", err)
 	}
-	roots, err := readRoots(c.Roots)
+	roots, err := settings.ReadRoots(c.Roots)
 	if err != nil {
 		return fmt.Errorf("root certificates: %w", err)
 	}

@@ -26,6 +26,10 @@ const (
 	maxAnswer = 64 << 10         // a receipt is a few hundred bytes
 )
 
+// ErrRefused is in the error when the Auditor answered that it will not store a
+// block (409). That is not a fault of the line: it needs a person.
+var ErrRefused = errors.New("feed: the Auditor refuses the block")
+
 // ClientTLS is the main server's TLS set-up towards the Auditor: TLS 1.3, its
 // own certificate, and no server but the Auditor's certificate, named by its SHA-256.
 func ClientTLS(cert tls.Certificate, auditorFingerprint [32]byte) *tls.Config {
@@ -148,6 +152,9 @@ func (s *Sender) post(ctx context.Context, b block) (ledger.Receipt, error) {
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
 	if err != nil {
 		return r, fmt.Errorf("read the answer: %w", err)
+	}
+	if res.StatusCode == http.StatusConflict {
+		return r, fmt.Errorf("%w: %.300q", ErrRefused, body)
 	}
 	if res.StatusCode != http.StatusOK {
 		return r, fmt.Errorf("the Auditor answered %s: %.300q", res.Status, body)

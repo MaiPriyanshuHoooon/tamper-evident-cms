@@ -57,36 +57,43 @@ func (k Key) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, k.ID) }
 func (k Key) String() string   { return k.ID }
 func (k Key) GoString() string { return k.ID }
 
-// LoadKey reads a key file: a regular file (not a symlink), mode 0400 or 0600, exactly 32 bytes.
+// LoadKey reads a key file (ReadKeyFile) as a secrets key.
 func LoadKey(path string) (Key, error) {
+	raw, err := ReadKeyFile(path)
+	if err != nil {
+		return Key{}, err
+	}
+	sum := sha256.Sum256(raw[:])
+	return Key{ID: hex.EncodeToString(sum[:8]), k: raw}, nil
+}
+
+// ReadKeyFile reads a key file: a regular file (not a symlink), mode 0400 or 0600, exactly 32 bytes.
+func ReadKeyFile(path string) (key [32]byte, err error) {
 	fi, err := os.Lstat(path)
 	if err != nil {
-		return Key{}, fmt.Errorf("secrets: key file: %w", err)
+		return key, fmt.Errorf("secrets: key file: %w", err)
 	}
 	if !fi.Mode().IsRegular() {
-		return Key{}, errors.New("secrets: key file must be a regular file, not a link")
+		return key, errors.New("secrets: key file must be a regular file, not a link")
 	}
 	if fi.Mode().Perm()&0o177 != 0 {
-		return Key{}, errors.New("secrets: key file mode must be 0400 or 0600")
+		return key, errors.New("secrets: key file mode must be 0400 or 0600")
 	}
 	if fi.Size() != 32 {
-		return Key{}, errors.New("secrets: key file must be exactly 32 bytes")
+		return key, errors.New("secrets: key file must be exactly 32 bytes")
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return Key{}, fmt.Errorf("secrets: key file: %w", err)
+		return key, fmt.Errorf("secrets: key file: %w", err)
 	}
 	defer f.Close()
-	var key Key
 	buf := make([]byte, 33) // one extra byte detects a file that grew after Lstat
 	n, err := io.ReadFull(f, buf)
 	defer clear(buf)
 	if n != 32 || (err != nil && !errors.Is(err, io.ErrUnexpectedEOF)) {
-		return Key{}, errors.New("secrets: key file must be exactly 32 bytes")
+		return key, errors.New("secrets: key file must be exactly 32 bytes")
 	}
-	copy(key.k[:], buf[:32])
-	sum := sha256.Sum256(key.k[:])
-	key.ID = hex.EncodeToString(sum[:8])
+	copy(key[:], buf[:32])
 	return key, nil
 }
 

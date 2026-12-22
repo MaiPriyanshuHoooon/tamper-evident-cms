@@ -12,10 +12,12 @@ import (
 var (
 	errNoChain       = errors.New("certificate chain is empty")
 	errNotRegistered = errors.New("certificate is not the registered one")
+	errKeyUsage      = errors.New("certificate is not one for signing")
 )
 
-// CheckCertificate accepts chain[0] only if it chains to roots at time at and
-// its SHA-256 fingerprint equals the one registered for the officer.
+// CheckCertificate accepts chain[0] only if it is a certificate that may sign
+// (not an authority's), chains to roots at time at, and its SHA-256
+// fingerprint equals the one registered for the officer.
 // chain[1:] are intermediates.
 func CheckCertificate(chain []*x509.Certificate, roots *x509.CertPool, registered [32]byte, at time.Time) error {
 	_, err := verifiedChain(chain, roots, registered, at)
@@ -29,6 +31,9 @@ func verifiedChain(chain []*x509.Certificate, roots *x509.CertPool, registered [
 		return nil, errNoChain
 	}
 	leaf := chain[0]
+	if leaf.IsCA || leaf.KeyUsage&(x509.KeyUsageDigitalSignature|x509.KeyUsageContentCommitment) == 0 {
+		return nil, errKeyUsage
+	}
 	inter := x509.NewCertPool()
 	for _, c := range chain[1:] {
 		if c != nil {

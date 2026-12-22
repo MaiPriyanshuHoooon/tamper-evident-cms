@@ -89,36 +89,9 @@ func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) (err error) {
 		return fmt.Errorf("migrate: act as table owner: %w", err)
 	}
 
-	applied := map[string]string{}
-	rows, err := conn.QueryContext(ctx, `SELECT version, sha256 FROM schema_migrations`)
+	applied, err := appliedMigrations(ctx, conn, ms)
 	if err != nil {
-		return fmt.Errorf("read schema_migrations: %w", err)
-	}
-	for rows.Next() {
-		var v, h string
-		if err := rows.Scan(&v, &h); err != nil {
-			rows.Close()
-			return fmt.Errorf("read schema_migrations: %w", err)
-		}
-		applied[v] = h
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("read schema_migrations: %w", err)
-	}
-	rows.Close()
-
-	have := map[string]string{}
-	for _, m := range ms {
-		have[m.version] = m.sha
-	}
-	for v, h := range applied {
-		got, ok := have[v]
-		if !ok {
-			return fmt.Errorf("migration %s was applied but is missing from the code", v)
-		}
-		if got != h {
-			return fmt.Errorf("migration %s was changed after it was applied (SHA-256 %s, applied %s)", v, got, h)
-		}
+		return err
 	}
 
 	for _, m := range ms {
@@ -130,6 +103,63 @@ func Migrate(ctx context.Context, pool *sql.DB, fsys fs.FS) (err error) {
 		}
 	}
 	return nil
+}
+
+// Current is nil only when the database has had exactly the migrations in fsys.
+// It changes nothing, so the application account may run it.
+func Current(ctx context.Context, pool *sql.DB, fsys fs.FS) error {
+	ms, err := load(fsys)
+	if err != nil {
+		return err
+	}
+	applied, err := appliedMigrations(ctx, pool, ms)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if _, ok := applied[m.version]; !ok {
+			return fmt.Errorf("migration %s has not been applied to the database", m.version)
+		}
+	}
+	return nil
+}
+
+// appliedMigrations reads what the database has had, by version, and refuses it
+// when one of those is missing from ms or differs from it.
+func appliedMigrations(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}, ms []migration) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT version, sha256 FROM schema_migrations`)
+	if err != nil {
+		return nil, fmt.Errorf("read schema_migrations: %w", err)
+	}
+	defer rows.Close()
+	applied := map[string]string{}
+	for rows.Next() {
+		var v, h string
+		if err := rows.Scan(&v, &h); err != nil {
+			return nil, fmt.Errorf("read schema_migrations: %w", err)
+		}
+		applied[v] = h
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read schema_migrations: %w", err)
+	}
+
+	have := map[string]string{}
+	for _, m := range ms {
+		have[m.version] = m.sha
+	}
+	for v, h := range applied {
+		got, ok := have[v]
+		if !ok {
+			return nil, fmt.Errorf("migration %s was applied but is missing from the code", v)
+		}
+		if got != h {
+			return nil, fmt.Errorf("migration %s was changed after it was applied (SHA-256 %s, applied %s)", v, got, h)
+		}
+	}
+	return applied, nil
 }
 
 func apply(ctx context.Context, conn *sql.Conn, m migration) error {

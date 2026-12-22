@@ -1,6 +1,8 @@
 package ledger
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 )
@@ -19,31 +21,68 @@ var ErrChain = errors.New("ledger: broken chain")
 func CheckChain(blocks []Block) error {
 	var prev [32]byte // the previous code; zeros before the first block
 	for i, b := range blocks {
-		want := int64(i + 1)
-		e, err := ParseEnvelope(b.Envelope)
-		if err != nil {
-			return fmt.Errorf("%w: block %d: %w", ErrChain, b.N, err)
+		if err := checkLink(b, int64(i+1), &prev); err != nil {
+			return err
 		}
-		if b.N != want || e.N != want {
-			return fmt.Errorf("%w: block %d: position %d needs n column and envelope n to be %d (envelope n %d)", ErrChain, b.N, i+1, want, e.N)
-		}
-		if e.Prev != prev {
-			return fmt.Errorf("%w: block %d: prev is not the previous block's code", ErrChain, b.N)
-		}
-		d, err := NewBlock(e) // the columns the envelope implies
-		if err != nil {
-			return fmt.Errorf("%w: block %d: %w", ErrChain, b.N, err)
-		}
-		if b.Alg != d.Alg || b.Code != d.Code {
-			return fmt.Errorf("%w: block %d: alg or code is not that of the envelope", ErrChain, b.N)
-		}
-		if b.ActionID != d.ActionID {
-			return fmt.Errorf("%w: block %d: action_id is not the content id", ErrChain, b.N)
-		}
-		if b.CaseRef != d.CaseRef || b.CaseSeq != d.CaseSeq {
-			return fmt.Errorf("%w: block %d: case_ref and case_seq differ from the envelope", ErrChain, b.N)
-		}
-		prev = d.Code
 	}
+	return nil
+}
+
+// CheckStored is CheckChain on the stored ledger, with one block in memory at a time.
+func CheckStored(ctx context.Context, conn *sql.DB) error {
+	rows, err := conn.QueryContext(ctx,
+		`SELECT n, case_ref, case_seq, action_id, alg, code, envelope FROM ledger_blocks ORDER BY n`)
+	if err != nil {
+		return fmt.Errorf("ledger: read: %w", err)
+	}
+	defer rows.Close()
+	var prev [32]byte
+	for want := int64(1); rows.Next(); want++ {
+		var b Block
+		var caseRef sql.NullString
+		var caseSeq sql.NullInt64
+		var code []byte
+		if err := rows.Scan(&b.N, &caseRef, &caseSeq, &b.ActionID, &b.Alg, &code, &b.Envelope); err != nil {
+			return fmt.Errorf("ledger: read: %w", err)
+		}
+		b.CaseRef, b.CaseSeq = caseRef.String, caseSeq.Int64
+		copy(b.Code[:], code)
+		if err := checkLink(b, want, &prev); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("ledger: read: %w", err)
+	}
+	return nil
+}
+
+// checkLink checks the block at position want, whose predecessor has the code
+// *prev, and leaves this block's code in *prev.
+func checkLink(b Block, want int64, prev *[32]byte) error {
+	e, err := ParseEnvelope(b.Envelope)
+	if err != nil {
+		return fmt.Errorf("%w: block %d: %w", ErrChain, b.N, err)
+	}
+	if b.N != want || e.N != want {
+		return fmt.Errorf("%w: block %d: position %d needs n column and envelope n to be %d (envelope n %d)", ErrChain, b.N, want, want, e.N)
+	}
+	if e.Prev != *prev {
+		return fmt.Errorf("%w: block %d: prev is not the previous block's code", ErrChain, b.N)
+	}
+	d, err := NewBlock(e) // the columns the envelope implies
+	if err != nil {
+		return fmt.Errorf("%w: block %d: %w", ErrChain, b.N, err)
+	}
+	if b.Alg != d.Alg || b.Code != d.Code {
+		return fmt.Errorf("%w: block %d: alg or code is not that of the envelope", ErrChain, b.N)
+	}
+	if b.ActionID != d.ActionID {
+		return fmt.Errorf("%w: block %d: action_id is not the content id", ErrChain, b.N)
+	}
+	if b.CaseRef != d.CaseRef || b.CaseSeq != d.CaseSeq {
+		return fmt.Errorf("%w: block %d: case_ref and case_seq differ from the envelope", ErrChain, b.N)
+	}
+	*prev = d.Code
 	return nil
 }

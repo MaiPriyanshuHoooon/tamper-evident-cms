@@ -5,14 +5,24 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 ## 0. Before you start
 
 ### 0.1 The system cannot be fully installed yet
-- The program `cms-server` has no features yet. It prints a message and stops. `cms-auditor` receives blocks, but nothing sends them until feature F5.5.
+**What can be installed now**
+- The database of Server 1 (accounts, tables, rights).
+- `cms-server` as a service: it serves the web pages, sign-in and sign-out, and sends every saved block to the Auditor server.
+- `cms-auditor`, which receives the blocks.
+
+**What is still missing**
+- The first users cannot be registered (section 11, feature F5.6). So nobody can sign in on a newly installed system.
+- The pages show no case data: the server side behind them is not built (feature F5.7).
+
+**Rules**
 - Steps that need software which is not built are marked **"Not available yet"**, with the feature number from the plan.
 - Do not use real case data until every "Not available yet" mark has been removed.
 
 ### 0.2 What has been tried
 - The database commands in sections 5 to 7, and the database checks in section 14, were tried on PostgreSQL 16 on Linux, on one machine.
-- The accounts and tables were made with a test program, because no installation command exists.
-- The certificate commands and the key-file command were tried.
+- `cms-server bootstrap`, `migrate`, `check` and `serve` were tried on one Linux machine, with test certificates and a software token. One test officer was added by hand with a test program.
+- The certificate commands for the web and Auditor server certificates, and the key commands, were tried.
+- The service file of section 10.3 has **not** been tried.
 - **Not tried:** two real machines, encrypted disks, the write-once storage, firewalls, the time service and the officers' computers.
 - This guide has not yet been followed from start to end on a clean machine.
 
@@ -100,7 +110,7 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 | Super Admin's named computer | Server 1, PostgreSQL | Health figures only (Phase 1). From Phase 2, through the access gateway |
 | Server 1 and storage | Auditor server | Time |
 
-- PostgreSQL uses port 5432 unless you change it. The ports of the two programs are not fixed yet.
+- PostgreSQL uses port 5432 unless you change it. The ports of the two programs are set in their configuration files (`listen`).
 - The documents do not say from which computer the Auditor opens the Auditor server's screens. Decide this before writing the firewall rules.
 - The documents do not say which machine copies files to the second store, or writes the backups. Add those rules when it is decided.
 
@@ -109,11 +119,18 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 ## 4. Build the programs
 
 - Build on a separate computer. Carry the result to the servers on removable media.
-- `make build` checks that the code builds. It does not make installable program files.
-- Release files for the servers: **Not available yet (feature F5.5).**
-- `cms-server` running as a service: **Not available yet (feature F5.5).**
-- `cms-auditor`: `cd server && go build ./cmd/cms-auditor`.
-- `cms-signer` for Windows needs a C compiler for Windows (MinGW-w64): `GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc go build ./cmd/cms-signer`. This was built on Linux; it has not been run on Windows.
+- In a clean copy of the release, run `make release`. It puts the files in `dist/`.
+
+| In `dist/` | Goes to |
+|---|---|
+| `cms-server`, `web/` | Server 1 |
+| `cms-auditor` | Auditor server |
+| `cms-signer` (for the build computer's system) | Officers' computers |
+| `VERSION`, `SHA256SUMS` | With the files |
+
+- `VERSION` must not end in `-dirty`. That means the copy had changes that are not in the release.
+- On each server, after copying: `sha256sum -c SHA256SUMS --ignore-missing`. Expected: `OK` on every line.
+- `cms-signer` for Windows needs a C compiler for Windows (MinGW-w64): `cd server && GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc go build -trimpath ./cmd/cms-signer`. This was built on Linux; it has not been run on Windows.
 
 ## 5. PostgreSQL on Server 1
 
@@ -140,18 +157,36 @@ printf 'extendedKeyUsage=clientAuth\n' > auditor.ext
 openssl x509 -req -in auditor.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -days <days> -extfile auditor.ext -out auditor.crt
 
-openssl verify -CAfile ca.crt server.crt auditor.crt
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
+  -keyout main.key -out main.csr -subj "/CN=Server 1 web"
+printf 'subjectAltName=IP:<Server 1 address>\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth,clientAuth\n' > main.ext
+openssl x509 -req -in main.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days <days> -extfile main.ext -out main.crt
+
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
+  -keyout auditor-server.key -out auditor-server.csr -subj "/CN=Auditor server"
+printf 'subjectAltName=IP:<Auditor server address>\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' > auditor-server.ext
+openssl x509 -req -in auditor-server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days <days> -extfile auditor-server.ext -out auditor-server.crt
+
+openssl verify -CAfile ca.crt server.crt auditor.crt main.crt auditor-server.crt
 ```
-Expected from the last command: `server.crt: OK` and `auditor.crt: OK`.
+Expected from the last command: `OK` for each of the four files.
+- If officers reach Server 1 by a name, write `DNS:<name>` in place of `IP:<Server 1 address>` in `main.ext`.
 
 | File | Goes to | Rights |
 |---|---|---|
 | `ca.key` | Kept off both servers, sealed | Owner only |
 | `ca.crt` | Server 1, Auditor server, officers' computers | May be read by all |
-| `server.crt`, `server.key` | Server 1 | Key: owner `postgres`, mode 0600 |
-| `auditor.crt`, `auditor.key` | Auditor server only | Key: the account that runs `cms-auditor`, mode 0600 |
+| `server.crt`, `server.key` | Server 1, for PostgreSQL | Key: owner `postgres`, mode 0600 |
+| `auditor.crt`, `auditor.key` | Auditor server only, to sign in to the database of Server 1 | Key: the account that runs `cms-auditor`, mode 0600 |
+| `main.crt`, `main.key` | Server 1, for `cms-server`: the web pages and the connection to the Auditor server | Key: the account that runs `cms-server`, mode 0600 |
+| `auditor-server.crt`, `auditor-server.key` | Auditor server, for `cms-auditor` | Key: the account that runs `cms-auditor`, mode 0600 |
 
-- The name in the Auditor's certificate must be exactly `cms_auditor_ro`.
+- The name in `auditor.crt` must be exactly `cms_auditor_ro`.
+- The two servers know each other by these certificates (ADR-019):
+  - `auditor_fingerprint` in the configuration of `cms-server` is the fingerprint of **`auditor-server.crt`**, not of `auditor.crt`: `openssl x509 -in auditor-server.crt -outform DER | sha256sum`.
+  - `main_fingerprint` in the configuration of `cms-auditor` is the fingerprint of **`main.crt`**: `openssl x509 -in main.crt -outform DER | sha256sum`.
 - Note when each certificate ends. The documents do not say how certificates are renewed.
 
 ### 5.2 Settings
@@ -195,13 +230,28 @@ The documents do not fix the database name. This guide uses `cms`.
 ### 6.1 Bootstrap and migrations
 - **Bootstrap** makes the database accounts and takes rights away from everyone else.
 - **Migrations** make the tables. Each table belongs to `cms_owner`, which cannot sign in.
-- Both are done once, signed in as `postgres`, before section 8.
-- A command to run them: **Not available yet (feature F5.5).** The code is in `server/internal/db`, but no program calls it.
+- At installation both are run once, as the operating system account `postgres`, **before** section 8. Put `cms-server` where that account can run it, for example `/opt/cms/`.
+
+```
+sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms"
+sudo -u postgres /opt/cms/cms-server migrate   -db "host=/var/run/postgresql dbname=cms"
+```
+- Expected: each command ends without a message. Exit code 1 and a message means nothing is to be trusted until it is solved.
+- Both are safe to run again.
+- The path `/var/run/postgresql` is the one of PostgreSQL's packages on many systems. Check it with `SHOW unix_socket_directories;`.
+
+**A later software update** that changes the tables is run as `cms_emergency`, by the Lab Manager and the Auditor together (section 7), in a maintenance window:
+```
+read -rs PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
+/opt/cms/cms-server migrate -db "host=/var/run/postgresql dbname=cms user=cms_emergency"
+unset PGPASSWORD
+```
+- Stop `cms-server` first and start the new one afterwards. It does not start on a database that is not up to date.
 
 | Account | Used by |
 |---|---|
 | `cms_owner` | Nobody. It owns the tables |
-| `cms_app` | The application on Server 1 |
+| `cms_app` | `cms-server` on Server 1. It starts as no other account |
 | `cms_auditor_ro` | The Auditor server |
 | `cms_backup` | The backup job on Server 1 |
 | `cms_emergency` | The Lab Manager and the Auditor together |
@@ -292,23 +342,38 @@ Keys are files on disk. They are never put in the database, in a backup of the d
 | Key | Where | Rights | How it is made |
 |---|---|---|---|
 | Lock PIN key | Server 1 | The account that runs `cms-server` only; mode 0400 or 0600 | Exactly 32 random bytes; see below |
-| One-time code (TOTP) key | Server 1 | Same | Loading it from a file: **Not available yet (feature F5.5)** |
-| Auditor signing key | Auditor server only | The account that runs `cms-auditor` only; mode 0600 | `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out auditor-signing.key`; its public half goes to Server 1 and the officers' computers |
+| One-time code (TOTP) key | Server 1 | Same | Exactly 32 random bytes, a **different** key; see below |
+| Auditor signing key | Auditor server only | The account that runs `cms-auditor` only; mode 0600 | See below; its public half goes to Server 1 and the officers' computers |
 | TLS keys | Section 5.1 | Mode 0600 | Section 5.1 |
 
-Lock PIN key:
+On Server 1:
 ```
-(umask 077; head -c 32 /dev/urandom > lockpin.key)
-stat -c '%a %s %U' lockpin.key
+(umask 077; head -c 32 /dev/urandom > lockpin.key; head -c 32 /dev/urandom > totp.key)
+stat -c '%a %s %U %n' lockpin.key totp.key
 ```
-Expected: `600 32` and the owner's account name. Then give the file to the account that runs `cms-server`.
-- The file must be a real file, not a link.
-- Keep a sealed copy of this key with the emergency account. If the key is lost, the stored lock PINs cannot be read.
-- The documents do not say how to back up the one-time code key, or how to change any key.
-- How the programs are told where each key is: **Not available yet (feature F5.5).**
+Expected: `600 32`, the owner's account name and the file name, for each. Then give both files to the account that runs `cms-server`.
 
-Other items loaded at installation:
-- The root certificate of the Controller of Certifying Authorities (CCA), and the certificate revocation lists, brought in on removable media. A way to load them: **Not available yet (feature F5.5).** Later updates as a two-person step: **Not available yet (feature F8.6).**
+On the Auditor server:
+```
+(umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out auditor-signing.key)
+openssl pkey -in auditor-signing.key -pubout -out auditor-signing.pub
+```
+Carry only `auditor-signing.pub` to Server 1.
+
+- Each key file must be a real file, not a link.
+- Keep a sealed copy of the lock PIN key with the emergency account. If it is lost, the stored lock PINs cannot be read.
+- If the one-time code key is lost, no officer can sign in until each authenticator is set up again.
+- The documents do not say how to back up the one-time code key, or how to change any key.
+
+**Root certificates and lists of cancelled DSCs (on Server 1)**
+- `root_certs` is one PEM file with the root certificate of the Controller of Certifying Authorities (CCA). Bring it on removable media. It holds certificates and nothing else. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
+- `crl_dir` is a folder with the lists of cancelled DSCs: files ending `.crl`, in DER form. It must hold the current list of each authority that issued an officer's DSC. Other files are not read.
+  - A list in PEM form is changed with `openssl crl -in list.pem -outform DER -out list.crl`.
+- **A new list:** copy it into the folder under a name that does not end in `.crl`, then rename it. The server takes it in within a few seconds, without a restart. A broken or older file never replaces a good list; the log names it.
+- A list that cannot be read stops the server at its next start. Remove it.
+- **Nobody can sign in or sign with a DSC when the newest list of its authority is past its next update.** The log then says "past its next update".
+- Who brings the new lists, and how often, is **not decided** (question Q9). Decide this before installation: ______________________
+- Loading later root certificates and lists as a two-person step: **Not available yet (feature F8.6).**
 - Phase 2: the Auditor's public key and the verifier's fingerprint, printed on paper and signed. **Not available yet (feature F8.7).**
 
 ## 10. Evidence storage and the Auditor server
@@ -320,7 +385,7 @@ Other items loaded at installation:
 - Server 1 writes each file once. The Auditor server can only read.
 - The program makes the file read-only and then gives it its final name with a second (hard) link. Ask the supplier whether the storage allows this in its write-once mode. Some storage locks a file as soon as it is made read-only.
 - Device images stay on the laboratory's own storage. Only their fingerprint is in the ledger.
-- Telling the program where the storage is: **Not available yet (feature F5.5).**
+- The entry `storage` of `cms-server` names the folder. The program does not yet write evidence files to it (feature F5.7).
 - Nightly copy to the second write-once store: **Not available yet (feature F7.7).**
 - Nightly check of stored files: **Not available yet (feature F6.10).**
 
@@ -333,17 +398,86 @@ Checks, using a test file that may stay on the storage until its retention perio
 Done by the person for the Auditor server.
 - Encrypted disk (section 2.1) and encrypted backups.
 - Install PostgreSQL from the operating system's packages.
-- Store `auditor.crt`, `auditor.key` and `ca.crt` (section 5.1).
+- Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
 - Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint` and `roots`.
-  - `main_fingerprint` is the SHA-256 of the main server's certificate: `openssl x509 -in main.crt -outform DER | sha256sum`.
+  - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
+  - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1).
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
-- The Auditor keeps its own certificate revocation lists, in its own database. A way to load them: **Not available yet (feature F5.5).** Until a current list is loaded, the Auditor marks every signed block "late", and a certificate that has been withdrawn is not found.
+- The Auditor keeps its own certificate revocation lists, in its own database. A way to load them: **Not available yet.** No feature of the plan has this yet. Until a current list is loaded, the Auditor marks every signed block "late", and a certificate that has been withdrawn is not found.
 - Start it with `cms-auditor serve -config <file>`.
 - A new certificate on either server must be entered on the other one before it is used (ADR-019).
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
 - The audit log: **Not available yet (feature F7.1).**
 - Encrypted backup of the Auditor server: **Not available yet (feature F9.2).**
+
+### 10.3 `cms-server` on Server 1
+Do this after section 8.
+
+1. Make an operating system account for the program, for example `cms`, with no login.
+2. Copy `cms-server` and the folder `web` to `/opt/cms/`. The account `cms` must be able to read them, not change them.
+3. Put the keys, certificates and `roots.pem` in `/etc/cms/`, and make the folder `/etc/cms/crl` for the lists. Give the key files to `cms`.
+4. Write `/etc/cms/cms-server.json`, owner `cms`, mode 0600. It holds the database password.
+
+```
+{
+  "listen": "<Server 1 address>:8443",
+  "origin": "https://<Server 1 address>:8443",
+  "database": "host=/var/run/postgresql dbname=cms user=cms_app password='<password of cms_app>'",
+  "tls_cert": "/etc/cms/main.crt",
+  "tls_key": "/etc/cms/main.key",
+  "root_certs": "/etc/cms/roots.pem",
+  "crl_dir": "/etc/cms/crl",
+  "totp_key": "/etc/cms/totp.key",
+  "lock_key": "/etc/cms/lockpin.key",
+  "storage": "<folder on the write-once storage>",
+  "web": "/opt/cms/web",
+  "auditor_url": "https://<Auditor server address>:<port>",
+  "auditor_fingerprint": "<64 characters, section 5.1>",
+  "auditor_key": "/etc/cms/auditor-signing.pub"
+}
+```
+
+- Every entry is required. No other entry is allowed.
+- `origin` is the address officers type in the browser, in small letters, with no `/` at the end and without `:443`. The signing program's `-origin` must be exactly the same.
+- In the password, write `\\'` for `'` and `\\\\` for `\`, or choose a password without these characters.
+- No secret file and not the storage folder may be inside the `web` folder.
+
+5. Check it. This reads everything and starts nothing:
+```
+sudo -u cms /opt/cms/cms-server check -config /etc/cms/cms-server.json
+```
+Expected: `the configuration and the installation are in order`. A refusal names the entry to correct.
+
+6. Run it as a service. Put this in `/etc/systemd/system/cms-server.service` (not tried):
+```
+[Unit]
+Description=Case Management System server
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=cms
+ExecStart=/opt/cms/cms-server serve -config /etc/cms/cms-server.json
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=<folder on the write-once storage>
+# Only for port 443:
+# AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target
+```
+Then `sudo systemctl enable --now cms-server` and `journalctl -u cms-server`.
+
+**What the program does at start**
+- It does not start if a configuration entry is wrong, the database is not up to date, or the check of the whole ledger fails. **A failed ledger check is an incident:** tell the Lab Manager and the Auditor, and change nothing.
+- If the Auditor server cannot be reached, it runs on and says so in the log. Blocks wait and are sent later.
+- If the log says "the Auditor refuses a block", tell the Lab Manager and the Auditor.
+- On stop, running requests have 30 seconds to finish.
 
 ## 11. First users
 
@@ -370,7 +504,7 @@ The first accounts are made together, in one sitting. They are the first blocks 
 
 **What is not built**
 - The rules above are in the program. A screen or command to carry them out: **Not available yet (feature F5.6).**
-- Signing with the token: the signing program is built; the pages that use it are **not available yet (feature F5.4)**.
+- Signing in with the token works. Signing actions from the pages needs the server side of those pages: **Not available yet (feature F5.7).**
 - Setting each person's password and authenticator device: **Not available yet (feature F5.6).**
 
 ## 12. Officers' computers
@@ -382,8 +516,11 @@ The first accounts are made together, in one sitting. They are the first blocks 
 - The signing program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
 - Starting it by itself when the officer signs in to Windows: not decided yet.
 - Checking the Auditor's receipts in the signing program: **Not available yet (feature F2.5, second part, with M6).**
-- **Browser policy.** Chrome and Edge block the call from the web page to the signing program unless it is allowed. Allow it for the CMS address only, by group policy. The setting for calls to the officer's own computer is the narrowest one. Its name differs between browser versions (`LoopbackNetworkAllowedForUrls`, or the wider `LocalNetworkAccessAllowedForUrls`). **To check** against the policy list of the browser version you install; it has not been tried here.
-- The signing program was tried in Chromium on Linux with a software token. It has not been tried with a real token or on Windows. Try each token model before the pilot.
+- **Browser policy.** Chrome and Edge block the call from the web page to the signing program unless it is allowed. Without it the sign-in page says that the signing program does not answer. Allow it for the CMS address only, by group policy:
+  - Policy `LoopbackNetworkAllowedForUrls`, value: the `origin` of section 10.3, for example `["https://<Server 1 address>:8443"]`.
+  - Older browser versions know only the wider `LocalNetworkAccessAllowedForUrls`. **To check** against the policy list of the version you install.
+- Tried: Chromium 159 on Linux blocked the call without the policy and signed in with it, with a software token. Not tried: a real token, Windows, Edge.
+- Try each token model before the pilot.
 
 ## 13. Backups and restore (outline)
 
@@ -456,7 +593,15 @@ Expected:
 
 Close the `postgres` session when all checks pass.
 
-### 14.2 Sign-ins
+### 14.2 The server program
+
+| # | Command or action | Expected result |
+|---|---|---|
+| 1 | `cms-server check -config …` (section 10.3) | In order, and no "past its next update" |
+| 2 | Open the `origin` address on an officer's computer | The sign-in page, with no certificate warning |
+| 3 | `journalctl -u cms-server` | "listening"; no "Auditor cannot be reached" |
+
+### 14.3 Sign-ins to the database
 Each command asks for a password where one is needed.
 
 | # | From | Command | Expected result |
@@ -484,13 +629,13 @@ psql "host=<Server 1 address> dbname=cms user=cms_admin_<name> sslmode=verify-fu
 ```
 - Do not test with the emergency account. Each use needs two people and raises an alert.
 
-### 14.3 Log
+### 14.4 Log
 ```
 ls -l <log directory>
 ```
 Expected: `.csv` log files, owner `postgres`, rights `-rw-------`. Find the log directory with `SHOW data_directory;` and `SHOW log_directory;` **before** you close the `postgres` session.
 
-### 14.4 Checks that cannot be run yet
+### 14.5 Checks that cannot be run yet
 | Check | State |
 |---|---|
 | Change a test row: an alert within 60 seconds | **Not available yet (features F6.3 and F6.6)** |

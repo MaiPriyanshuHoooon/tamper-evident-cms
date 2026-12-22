@@ -97,7 +97,38 @@ func (s Secrets) Identify(ctx context.Context, db *sql.DB, userID string, a Atte
 	if err != nil || !found {
 		return Caller{}, err
 	}
-	return Caller{Known: true, Role: role, HasToken: possession(acct, a, expected, roots, now) == nil}, nil
+	c := Caller{Known: true, Role: role}
+	if possession(acct, a, expected, roots, now) == nil {
+		err = notWithdrawn(ctx, db, acct, a, roots, now)
+		if err != nil && !errors.Is(err, ErrSignInRefused) {
+			return Caller{}, err
+		}
+		c.HasToken = err == nil
+	}
+	return c, nil
+}
+
+// notWithdrawn applies to a sign-in the rule a signature has (CheckSignature):
+// the newest stored revocation list of the certificate's issuer must be current
+// and must not revoke it. It refuses as "certificate"; any other error is a
+// fault. The certificate has already passed CheckCertificate.
+func notWithdrawn(ctx context.Context, db *sql.DB, acct Account, a Attempt, roots *x509.CertPool, now time.Time) error {
+	path, err := signerPath(a.Chain, roots, acct.CertSHA256, now)
+	if err != nil {
+		return refuse("certificate")
+	}
+	leaf, issuer := path[0], path[1]
+	_, crl, err := (&RevocationLists{DB: db}).NewestAt(ctx, issuer, now)
+	switch {
+	case errors.Is(err, ErrNoRevocationList):
+		return refuse("certificate")
+	case err != nil:
+		return err
+	case !crl.NextUpdate.IsZero() && crl.NextUpdate.Before(now),
+		CheckNotRevoked(leaf, issuer, crl, now) != nil:
+		return refuse("certificate")
+	}
+	return nil
 }
 
 // unknownUser is recorded in place of a user ID that names no account, because
@@ -117,7 +148,8 @@ func (Secrets) RefuseLimited(ctx context.Context, db *sql.DB, userID string, c C
 var noAccountHash = fmt.Sprintf("$argon2id$v=%d$%s$%s$%s", argon2.Version, argonParams,
 	b64.EncodeToString(make([]byte, argonSaltLen)), b64.EncodeToString(make([]byte, argonKeyLen)))
 
-// Authenticate runs SignIn for userID against the stored account. On success
+// Authenticate runs SignIn for userID against the stored account, then checks
+// that the certificate is not withdrawn (notWithdrawn). On success
 // it records the used TOTP step, creates the session and queues a "signin ok"
 // event in one transaction, with the permanent sign-in record. On a refusal it queues only the refusal event and
 // returns the refusal error. Other errors are returned as they are.
@@ -131,6 +163,12 @@ func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a 
 		return "", Session{}, s.refused(ctx, db, unknownUser, "", ip, now, refuse("password"))
 	}
 	step, err := SignIn(acct, a, expected, roots, now)
+	if err == nil {
+		err = notWithdrawn(ctx, db, acct, a, roots, now)
+		if err != nil && !errors.Is(err, ErrSignInRefused) {
+			return "", Session{}, err
+		}
+	}
 	if err != nil {
 		return "", Session{}, s.refused(ctx, db, userID, role, ip, now, err)
 	}

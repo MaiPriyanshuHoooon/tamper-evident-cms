@@ -1,5 +1,5 @@
 # One command runs every test: make test (CLAUDE.md §3, docs/06-process/tdd.md).
-.PHONY: test test-go test-web build test-db-stop
+.PHONY: test test-go test-web build release test-db-stop
 
 test: test-go test-web
 
@@ -13,6 +13,16 @@ test-web: web/node_modules
 build: web/node_modules
 	cd server && go build ./...
 	cd web && npm run build
+
+# The files to carry to the servers, in dist/. cms-signer needs cgo; build it for
+# Windows as the installation guide says. `go version -m` shows the commit.
+release: web/node_modules
+	rm -rf dist && mkdir dist
+	cd server && CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-server ./cmd/cms-auditor
+	cd server && CGO_ENABLED=1 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-signer
+	cd web && npm run build && cp -r dist ../dist/web
+	git describe --tags --always --dirty > dist/VERSION
+	cd dist && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
 
 web/node_modules: web/package-lock.json
 	cd web && npm ci --no-audit --no-fund

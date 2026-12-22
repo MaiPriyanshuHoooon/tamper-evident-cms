@@ -23,6 +23,9 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Correction**: a new signed record that names an earlier record, gives a new value and states the reason. The earlier record is not changed.
 - **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
+- **Configuration file**: the file that tells a server program its addresses, folders, keys and certificates. Only the program's account can read it.
+- **Content Security Policy** [L 28]: the instruction a server sends with each page that limits what the page may load and call.
+- **Release**: the built programs and web pages of one version, with a list of their fingerprints (`make release`).
 - **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
 - **Reduced motion** [L 26]: a setting of the officer's computer. The screens then show everything at once, without animation.
 - **Removed item**: an item that a corrected registration leaves out. It is no longer part of the case; its row stays with the status "removed".
@@ -55,6 +58,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Part A / Part B**: the two halves of the Section 63 certificate. Part A is by the person in charge of the source of the record; Part B is by the expert.
 - **Phases (P1–P3)**: P1 MVP, P2 court and pilot, P3 retention. Build phases B0–B7 are the order of work.
 - **Pinned certificate** [L 25]: the one certificate a server accepts from the other side, known by its SHA-256 fingerprint.
+- **Revocation list (list of cancelled DSCs)** [L 12]: the signed list a certifying authority publishes of the certificates it has withdrawn, with the date by which the next list is due. Without a current one, nobody can sign in or sign with that authority's DSC.
 - **Pinpointing** [L 04]: walking the Merkle tree from the root down to find exactly which block changed.
 - **Priority**: Critical, Urgent or Routine, set by the Lab Manager.
 - **Receipt** [L 11]: the Auditor's signed answer when it stores a block. Nothing is released or exported without receipts for every block of the case.

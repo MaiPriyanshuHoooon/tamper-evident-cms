@@ -1,0 +1,129 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
+)
+
+const (
+	// The time a running request has to finish when the server is told to stop.
+	stopWait = 30 * time.Second
+	// The pause of the block feed after a success and after a failure.
+	feedPause, feedRetry = 2 * time.Second, 5 * time.Second
+)
+
+// serve runs the server until ctx ends.
+func (s *server) serve(ctx context.Context) error {
+	sender, err := feed.New(s.db, s.AuditorURL, feed.ClientTLS(s.cert, s.fingerprint), s.auditorKey, time.Now)
+	if err != nil {
+		return fmt.Errorf("configuration: auditor_url: %w", err)
+	}
+	routes := api.Routes(api.Config{DB: s.db, Secrets: auth.Secrets{Key: s.totpKey}, Roots: s.roots, Origin: s.Origin, Now: time.Now})
+	endpoints, err := api.New(routes, auth.Sessions{DB: s.db})
+	if err != nil {
+		return err
+	}
+	// HTTP/1.1 only, so that the limits below hold for every connection.
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	srv := &http.Server{
+		Handler:           handler(endpoints, s.web),
+		TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{s.cert}},
+		Protocols:         &protocols,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       time.Minute,
+		WriteTimeout:      70 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    16 << 10,
+	}
+
+	store := &auth.RevocationLists{DB: s.db}
+	s.lists.load(ctx, store, time.Now()) // before the first sign-in can arrive
+	listener, err := net.Listen("tcp", s.Listen)
+	if err != nil {
+		return fmt.Errorf("configuration: listen: %w", err)
+	}
+
+	background, stop := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	defer running.Wait()
+	defer stop()
+	running.Go(func() {
+		for wait(background, listsEvery) {
+			s.lists.load(background, store, time.Now())
+		}
+	})
+	running.Go(func() { send(background, sender) })
+
+	served := make(chan error, 1)
+	go func() { served <- srv.ServeTLS(listener, "", "") }()
+	slog.Info("cms-server: listening", "address", s.Listen, "origin", s.Origin)
+
+	select {
+	case err := <-served:
+		return err
+	case <-ctx.Done():
+	}
+	slog.Info("cms-server: stopping")
+	waiting, cancel := context.WithTimeout(context.Background(), stopWait)
+	defer cancel()
+	err = srv.Shutdown(waiting)
+	if errors.Is(err, context.DeadlineExceeded) {
+		slog.Warn("cms-server: a request did not finish in time and was cut off")
+		err = srv.Close()
+	}
+	return err
+}
+
+// wait pauses for d and reports false if ctx ended.
+func wait(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
+	}
+}
+
+// send feeds the Auditor until ctx ends. It logs a change, not every attempt.
+func send(ctx context.Context, sender *feed.Sender) {
+	const sending, unreachable, refused = 0, 1, 2
+	state := sending
+	for pause := time.Duration(0); wait(ctx, pause); {
+		_, err := sender.Send(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		now := sending
+		pause = feedPause
+		if err != nil {
+			now, pause = unreachable, feedRetry
+			if errors.Is(err, feed.ErrRefused) {
+				now = refused
+			}
+		}
+		if now == state {
+			continue
+		}
+		state = now
+		switch now {
+		case sending:
+			slog.Info("cms-server: Auditor reached again; the waiting blocks are sent")
+		case unreachable:
+			slog.Error("cms-server: Auditor cannot be reached or its answer cannot be used; blocks wait and are sent later", "err", err)
+		case refused:
+			slog.Error("cms-server: the Auditor refuses a block; tell the Lab Manager and the Auditor", "err", err)
+		}
+	}
+}

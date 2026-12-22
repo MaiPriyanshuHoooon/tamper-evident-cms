@@ -3,7 +3,7 @@
 <!-- Maintainers: describe only what is shipped. A section stays "Planned" until its feature is built and approved; then replace the note with the real steps in the same commit. Items marked P2 or P3 are in later phases (see ../05-delivery/build-phases.md). -->
 
 ## 1. Signing in
-*The sign-in screens are built (M5). The server side of sign-in is built too, but the server program that joins them is not, so you cannot sign in yet.*
+*Sign-in works on an installed server (F5.5). Passwords and authenticator devices cannot be set for officers yet (F5.6).*
 1. Insert your DSC token and start the CMS Signing Program.
 2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
 3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it.
@@ -18,6 +18,8 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without act
 - The message is the same whatever was wrong. Check your user ID, password, code and token, and try again.
 - After 5 wrong tries in 15 minutes you are asked to wait. The wait is at most 15 minutes.
 - Wrong tries made by someone without your DSC token do not stop you from signing in with it.
+- Your DSC must not be cancelled, and the server must hold the current list of cancelled DSCs of its authority. If every officer of one authority is refused, tell your administrator.
+- If the page says the signing program does not answer although it is running, ask your administrator to check the browser setting.
 - One sign-in request works for 10 minutes. If you left the page open longer, start again.
 - A sign-in ends 12 hours after it began, or after 2 hours without use of the system.
 
