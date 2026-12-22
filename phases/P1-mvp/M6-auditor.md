@@ -23,8 +23,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | FR-AUD-03 | The exact block and record are named | `feat(auditor): the changed block and record are named` |
 | ✅ | F6.6 | Live alert from the database's command log within 60 seconds | FR-ALR-02 | Any non-service command raises an alert | `feat(auditor): a command run by hand on the main database raises an alert` |
 | ⬜ | F6.7 | Check on demand, and at once after a live alert | FR-AUD-04 | Alert triggers a check | — |
-| ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | FR-AUD-05 | A changed file blocks the release | — |
-| ⬜ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | FR-AUD-06 | MVP scenario step 11 passes | — |
+| ✅ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | FR-AUD-05 | A changed file blocks the release | `feat(auditor): a case is checked on opening and its files before a release` |
+| ✅ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | FR-AUD-06 | MVP scenario step 11 passes | `feat(feed): no release until the Auditor has every record; an alert after 5 minutes` |
 | ⬜ | F6.10 | Nightly file check, every file at least once in 30 days | FR-AUD-07 | Rotation covers every file | — |
 | ⬜ | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | FR-ALR-01, FR-ALR-03 | MVP scenario step 8 passes | — |
 | ⬜ | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | FR-ALR-04 | MVP scenario steps 9–10 pass | — |
@@ -53,3 +53,6 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **N1, blocking for M6, 2026-12-22:** the full check (F6.4) must check all signatures again when a new revocation list arrives. **N2:** a late receipt also stores an alert. Both are in `docs/08-reviews/M4-workflow.md` (D-48).
 - **F6.6, 2026-12-22:** tried by hand on a separate test database: every change made by hand raised an alert within 2 seconds; a log that is stopped raised one after about 1 minute (62 seconds measured, then the limit was tightened; to be measured again).
 - **Left open by F6.6 (D-50):** a person with the password of the application account who renames the tool is not seen by the command rule. Next ticket: a change of case data without a ledger record in the same transaction is an alert.
+- **F6.8 and F6.9, 2026-12-22:** close finding S12 and T9 of the M4 audit. Opening a case takes 0.1 to 0.2 seconds with 100 records and 0.2 to 0.5 with 400. A release reads every file again: about 2.7 seconds for 2 GB.
+- **To look at in the module review:** sending 300 records to the Auditor took 29 seconds, about 0.1 second each, while the main database could not be reached; the cause is not known. A false receipt that someone writes by hand cannot be replaced, so that case stays closed until the restore work (F6.12).
+- **Left for the export (F8):** the same checks before a court package.

@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.8 and F6.9 (code being finished). S12 closes with F6.8. Then findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); the rule of D-50; the missing screens of F5.3.
-- **In progress at the same time, each in its own git worktree:** M6 F6.8 and F6.9 (checks before a release), M6 F6.7 with the rule of D-50, M5 F5.3 (the missing screens), the open audit points (D-48, D-51). Each is merged after the full tests pass.
+- **Last feature done:** M6 F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** M6 F6.7; findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); the rule of D-50; the missing screens of F5.3.
+- **In progress at the same time, each in its own git worktree:** M6 F6.7 with the rule of D-50, M5 F5.3 (the missing screens), the open audit points (D-48, D-51). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -52,6 +52,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 · F6.8 and F6.9 — `feat(auditor): a case is checked on opening and its files before a release`, `feat(feed): no release until the Auditor has every record; an alert after 5 minutes`
+- **Built:** when a case is opened, the server also asks the Auditor how many records it holds, with a signed answer. So a record removed from the end is found too. A report is released or downloaded only after every file is read again and the Auditor has confirmed every record. Closes S12 and T9. SRS: FR-AUD-05, FR-AUD-06.
+- **Tried by hand** with a real Auditor program: changed file, missing file, 2 GB file, Auditor switched off, one record not confirmed: all refused. Then a good release: saved.
+- **Read first:** `server/internal/workflow/guard.go`, `open.go`, `server/internal/feed/ask.go`
+- **Tests:** `cd server && go test ./...` → all packages passed.
+- **Check this:** D-52.
+- **Not done / uncertain:** the export of a court package does not exist yet and will need the same checks. The officer learns of a refusal only after signing.
 
 ### [ ] M5 · F5.9 — `feat(api): each named officer signs in his or her own session and the last signature saves the block`, `feat(users): …`, `feat(web): actions that wait for your signature`
 - **Built:** an action that needs two or three officers waits until each has signed the same content at his or her own computer. The next officer sees it under "Waiting for your signature". The last signature saves it; before that nothing is in the ledger. The same page confirms new and closed accounts. SRS: FR-WF-09, FR-WF-04, FR-WF-18, FR-LED-05, FR-ADM-04.
@@ -475,6 +483,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-52 · Checks when a case is opened, released or downloaded (F6.8, F6.9) — 2026-12-22
+- **Auditor switched off:** a case can still be opened, and the page says that the Auditor's copy was not compared. A release or a download is refused.
+- **Wrong or false answer of the Auditor:** the case is not opened.
+- **Second download:** refused for a few seconds, until the Auditor has confirmed the first one.
+- **Old test replaced:** the one that expected release and download to be refused "until F6.8". Now a test shows that they are refused without the Auditor.
 
 ### [ ] D-51 · Rows are compared with the ledger before each action (S13, T7) — 2026-12-22
 - **Rule:** before an action is saved, the rows of the case and of the users are compared with the ledger. If one was changed by hand, the action is refused and the row is not overwritten, so the trace stays.

@@ -13,8 +13,7 @@ package api_test
 //	404 not_prepared      no prepared action of this caller with this ID: unknown, another's, used or expired
 //	409 out_of_order      the case is not in a state for the action
 //	409 held              the case is on hold
-//	409 second_signature  the action needs a second officer (not built: see the report of F5.7)
-//	409 not_available     report.released and report.downloaded wait for F6.8 (audit S12)
+//	409 no_auditor        a release or a download while the Auditor server cannot be reached
 //	409 use_reveal        a reveal sent to the general commit
 //	422 unknown_action, invalid, signature
 
@@ -454,41 +453,24 @@ func TestActions_ACaseOnHoldRefusesPrepareAndCommit_FR_WF_10(t *testing.T) {
 	}
 }
 
-// ---------- release and download wait for F6.8 (audit S12) ----------
+// ---------- release and download (F6.8, F6.9, audit S12) ----------
 
-// F6.8 (recalculate the file fingerprints before a release or a download)
-// replaces this test.
-func TestCommit_ReleaseAndDownloadAreRefusedUntilF6_8_S12(t *testing.T) {
+// Package workflow tests the checks themselves with a real Auditor (release_guard_test.go). This shows that the
+// addresses make them: this server has no connection to the Auditor, so nothing can be released or downloaded.
+func TestCommit_ReleaseAndDownloadNeedTheAuditor_FR_AUD_06(t *testing.T) {
 	w := newWorld(t)
 	w.toFinalReview(caseA, uIO)
-	w.wantError(w.tryPrepare(uLM, "report.released", caseA, releaseList()), http.StatusConflict, "not_available", "prepare release")
-
-	// A prepared row made anyway, with the columns of SDS 2.4: commit still refuses it.
-	plant := func(who, action string, data map[string]any) prepared {
-		t.Helper()
-		c := w.content(who, caseA, action, data)
-		_, id, err := ledger.ReadContent(c)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.app.Exec(`INSERT INTO pending_actions (id, user_id, content, expires_at) VALUES ($1, $2, $3, $4)`,
-			id, who, c, w.now.Add(10*time.Minute)); err != nil {
-			t.Fatal(err)
-		}
-		return prepared{ID: id, Content: c}
-	}
-	p := plant(uLM, "report.released", releaseList())
+	p := w.prepare(uLM, "report.released", caseA, releaseList())
 	n := w.blocks()
-	w.wantError(w.commit(uLM, w.sig(uLM, p)), http.StatusConflict, "not_available", "commit release")
+	w.wantError(w.commit(uLM, w.sig(uLM, p)), http.StatusConflict, "no_auditor", "commit release")
 	if w.blocks() != n {
 		t.Fatal("a release was saved")
 	}
 
 	w.release(caseA)
-	w.wantError(w.tryPrepare(uIO, "report.downloaded", caseA, releaseList()), http.StatusConflict, "not_available", "prepare download")
-	p = plant(uIO, "report.downloaded", releaseList())
+	p = w.prepare(uIO, "report.downloaded", caseA, releaseList())
 	n = w.blocks()
-	w.wantError(w.commit(uIO, map[string]any{"id": p.ID}), http.StatusConflict, "not_available", "commit download")
+	w.wantError(w.commit(uIO, map[string]any{"id": p.ID}), http.StatusConflict, "no_auditor", "commit download")
 	if w.blocks() != n {
 		t.Error("a download was saved")
 	}
