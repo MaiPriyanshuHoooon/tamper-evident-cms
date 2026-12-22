@@ -4,6 +4,7 @@ import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Prior
 import { formatDate, formatDateTime, formatToday, initials } from "./format";
 import { Icon } from "./icons";
 import { href } from "./nav";
+import { RevealPin } from "./reveal";
 import { SignButton, type Signable } from "./sign";
 import { caseStatus, isProblem, itemStatus, Status } from "./status";
 import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
@@ -253,13 +254,7 @@ export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; no
           </Card>
           {next?.lock_held && (
             <Card title={`Lock PIN · ${next.case_ref}, item ${next.mark}`}>
-              <div className="row">
-                <span className="grow">
-                  <strong className="held"><Icon name="lock" size={16} />Held, hidden</strong>
-                  <span className="sub">You can reveal it because this item is assigned to you. Each reveal is signed and recorded.</span>
-                </span>
-                <SignButton primary={false} icon="lock" label="Reveal lock PIN · Sign" actions={[{ action: "secret.revealed", case_ref: next.case_ref, data: { items: [next.mark] } }]} />
-              </div>
+              <RevealPin key={`${next.case_ref} ${next.mark}`} caseRef={next.case_ref} mark={next.mark} />
             </Card>
           )}
         </div>

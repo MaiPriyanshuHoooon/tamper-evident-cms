@@ -120,6 +120,10 @@ export interface SignedAction {
 export const commitActions = (actions: SignedAction[]) =>
   request<{ blocks: { block: number; code: string }[] }>("POST", "/api/actions/commit", { actions });
 
+/** The signed reveal of a lock secret. `secret` (base64) is absent if the block was saved but the value could not be read. */
+export const revealAction = (id: string, chain: string[], signature: string) =>
+  request<{ block: number; code: string; secret?: string | null }>("POST", `/api/actions/${encodeURIComponent(id)}/reveal`, { chain, signature });
+
 // ---- Dashboards: GET /api/dashboard answers for the signed-in role
 
 export type Priority = "critical" | "urgent" | "routine";

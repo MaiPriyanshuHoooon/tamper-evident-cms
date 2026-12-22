@@ -3,7 +3,6 @@
 // only in the program.
 import { useEffect, useRef } from "react";
 import { ApiError, asApiError, commitActions, getChallenge, prepareAction, signIn } from "./api";
-import type { IconName } from "./icons";
 import { ActionButton, type Outcome } from "./motion";
 import { endSitting, hasSitting, pair, sign, SignerError } from "./signer";
 
@@ -75,25 +74,22 @@ export function useLeaveSignal(): () => AbortSignal {
   return () => controller.current.signal;
 }
 
-export function SignButton({ label = "Sign", icon = "usb", actions, disabled, primary = true, wide }: {
-  label?: string;
-  icon?: IconName;
+export function SignButton({ actions, disabled, wide }: {
   actions: Signable[];
   disabled?: boolean;
-  primary?: boolean;
   wide?: boolean;
 }) {
   const leave = useLeaveSignal();
   return (
     <ActionButton
-      className={`${primary ? "primary" : ""}${wide ? " wide" : ""}`}
-      icon={icon}
+      className={wide ? "primary wide" : "primary"}
+      icon="usb"
       disabled={disabled}
       resetKey={JSON.stringify(actions)}
       once
       act={() => signActions(actions, leave())}
     >
-      {label}
+      Sign
     </ActionButton>
   );
 }

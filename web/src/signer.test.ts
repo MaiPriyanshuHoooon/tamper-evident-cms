@@ -1,7 +1,11 @@
 // Only fetch is faked, and the clock where ten minutes would otherwise pass.
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { endedSession, signOutEverywhere } from "./App";
 import { errorFor, onSessionEnded, request, type ApiError } from "./api";
+import { hideAfter, PinShown, revealPin } from "./reveal";
+import revealSource from "./reveal.tsx?raw";
 import { signActions, signInWithToken } from "./sign";
 import source from "./signer.ts?raw";
 import { endSitting, hasSitting, NO_ANSWER, pair, pickFile } from "./signer";
@@ -299,5 +303,98 @@ describe("a session that has ended", () => {
   it("is still an error when sign-out fails otherwise", async () => {
     routes["POST /api/sign-out"] = { status: 500, text: "x" };
     await expect(signOutEverywhere()).rejects.toThrow("server reported an error");
+  });
+});
+
+describe("revealing a lock PIN", () => {
+  // "25é8" as the bytes the server sends, in standard base64.
+  const secret = "25é8";
+  const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(secret)));
+  beforeEach(() => {
+    routes["POST /api/actions/a1/reveal"] = { json: { block: 48230, code: "ab", secret: encoded } };
+  });
+  const reveal = () => settle(revealPin("318/2026", "A", signal()));
+
+  it("prepares, signs and asks on the reveal's own endpoint, never on the general commit", async () => {
+    expect(await reveal()).toEqual({ ok: true, secret });
+    expect(made().slice(3)).toEqual(["POST /api/actions/prepare", "POST signer:/v1/sign", "GET signer:/v1/sign/s1", "POST /api/actions/a1/reveal"]);
+    expect(calls.find((c) => c.url === "/api/actions/prepare")?.body).toEqual({ action: "secret.revealed", case_ref: "318/2026", data: { items: ["A"] } });
+    expect(calls.at(-1)?.body).toEqual({ chain: ["Y2VydA=="], signature: "c2lnMQ==" });
+    for (const c of calls) expect(c.url + JSON.stringify(c.body ?? {})).not.toContain(secret);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["no secret", { block: 48230, code: "ab" }],
+    ["a null secret", { block: 48230, code: "ab", secret: null }],
+    ["a secret that is not readable", { block: 48230, code: "ab", secret: "@@not base64@@" }],
+  ])("says that the reveal is saved and the PIN could not be read, for %s", async (_name, json) => {
+    routes["POST /api/actions/a1/reveal"] = { json };
+    expect(await reveal()).toEqual({ ok: false, message: "The reveal was saved as block 48230, but the lock PIN could not be read. Tell your administrator." });
+  });
+
+  it("saves nothing when the officer cancels in the program", async () => {
+    routes["GET signer:/v1/sign/s1"] = { json: { state: "cancelled" } };
+    const out = await reveal();
+    expect(out).toMatchObject({ ok: false, message: expect.stringContaining("Nothing was saved. You cancelled") });
+    expect(made()).not.toContain("POST /api/actions/a1/reveal");
+  });
+
+  it("says nothing was saved when the server refuses", async () => {
+    routes["POST /api/actions/a1/reveal"] = { status: 409, text: "out of order" };
+    expect(await reveal()).toMatchObject({ ok: false, message: expect.stringContaining("Nothing was saved.") });
+  });
+
+  it.each<[string, Reply]>([
+    ["no answer", "down"],
+    ["a server error", { status: 500, text: "x" }],
+  ])("does not say whether it was saved after %s", async (_name, reply) => {
+    routes["POST /api/actions/a1/reveal"] = reply;
+    expect(await reveal()).toMatchObject({ ok: false, message: expect.stringContaining("It is not known whether the reveal was saved.") });
+  });
+
+  it("never puts the secret in an error text", async () => {
+    // An answer cut off in the middle: the parse error would quote it.
+    routes["POST /api/actions/a1/reveal"] = { text: `{"block":1,"secret":"${encoded}`, headers: { "Content-Type": "application/json" } };
+    const out = JSON.stringify(await reveal());
+    expect(out).not.toContain(encoded);
+    expect(out).not.toContain(secret);
+  });
+});
+
+describe("a shown lock PIN", () => {
+  const page = () => new EventTarget();
+
+  it("is hidden after 60 seconds, not before", async () => {
+    const hide = vi.fn();
+    hideAfter(hide, page());
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(hide).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(hide).toHaveBeenCalledOnce();
+  });
+
+  it.each(["pagehide", "hashchange"])("is hidden on %s", (event) => {
+    const hide = vi.fn();
+    const target = page();
+    hideAfter(hide, target);
+    target.dispatchEvent(new Event(event));
+    expect(hide).toHaveBeenCalledOnce();
+  });
+
+  it("leaves no timer or listener once it is hidden", async () => {
+    const hide = vi.fn();
+    const target = page();
+    hideAfter(hide, target)();
+    target.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(hide).not.toHaveBeenCalled();
+  });
+
+  it("is shown with a Hide button, and never stored or logged", () => {
+    const html = renderToString(createElement(PinShown, { secret: "1478", onHide: () => {} }));
+    expect(html).toContain("1478");
+    expect(html).toContain(">Hide</button>");
+    expect(html).toContain("row by row");
+    expect(revealSource).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|console\.|location\.|history\./);
   });
 });

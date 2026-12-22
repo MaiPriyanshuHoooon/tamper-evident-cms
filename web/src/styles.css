@@ -166,6 +166,7 @@ td .btn, .row .btn { white-space: nowrap; }
 .action-message:empty { margin: 0; }
 .pad .action-message { max-width: none; }
 .held { display: flex; gap: 6px; align-items: center; }
+.secret { font-size: 22px; letter-spacing: 0.08em; white-space: pre-wrap; }
 .check-todo { color: var(--text-2); }
 .pairs { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 11px 12px; padding: 4px 18px 16px; }
 .pairs dt { color: var(--text-2); }
