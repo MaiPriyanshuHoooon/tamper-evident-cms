@@ -47,6 +47,10 @@ func newRecFixture(t *testing.T) recFixture {
 		VALUES ('u-1', 'Test Officer', 'analyst', $1, 'SHA-256', true, 1)`, fpr[:]); err != nil {
 		t.Fatal(err)
 	}
+	// Sign-in needs the issuer's newest revocation list (M2 audit S4).
+	if _, err := (&auth.RevocationLists{DB: app}).Store(context.Background(), ca.crl(t, testNow.Add(-time.Hour), 1)); err != nil {
+		t.Fatal(err)
+	}
 	s := auth.Secrets{Key: recKey}
 	if err := s.SetCredentials(context.Background(), app, "u-1", siPassword, []byte(siSecretS)); err != nil {
 		t.Fatal(err)

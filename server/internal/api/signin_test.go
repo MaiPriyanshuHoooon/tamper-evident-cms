@@ -54,6 +54,7 @@ const (
 
 type signer struct {
 	key   *ecdsa.PrivateKey
+	crl   []byte   // the CA's revocation list, which revokes nobody
 	chain [][]byte // leaf, then the CA
 	sib   *signer  // another officer's certificate of the same CA
 }
@@ -81,7 +82,7 @@ func issueChain(t *testing.T) (signer, *x509.CertPool) {
 	caKey, key := newKey(), newKey()
 	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Test CA"},
 		NotBefore: time.Now().Add(-24 * time.Hour), NotAfter: time.Now().Add(48 * time.Hour),
-		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
 	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, caKey.Public(), caKey)
 	if err != nil {
 		t.Fatal(err)
@@ -98,6 +99,11 @@ func issueChain(t *testing.T) (signer, *x509.CertPool) {
 	}
 	pool := x509.NewCertPool()
 	pool.AddCert(parsed)
+	crl, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{Number: big.NewInt(1),
+		ThisUpdate: time.Now().Add(-time.Hour), NextUpdate: time.Now().Add(30 * 24 * time.Hour)}, parsed, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
 	sibKey := newKey()
 	sibDER, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(3),
 		Subject: pkix.Name{CommonName: "Another Officer"}, NotBefore: ca.NotBefore, NotAfter: ca.NotAfter,
@@ -105,7 +111,7 @@ func issueChain(t *testing.T) (signer, *x509.CertPool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return signer{key: key, chain: [][]byte{leafDER, caDER}, sib: &signer{key: sibKey, chain: [][]byte{sibDER, caDER}}}, pool
+	return signer{key: key, crl: crl, chain: [][]byte{leafDER, caDER}, sib: &signer{key: sibKey, chain: [][]byte{sibDER, caDER}}}, pool
 }
 
 type signInEnv struct {
@@ -134,6 +140,10 @@ func newSignInEnv(t *testing.T) *signInEnv {
 			VALUES ($1, $2, $3, $4, 'SHA-256', true, 1)`, "u-"+string(r), "Officer "+string(r), string(r), fpr[:]); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// Sign-in needs the issuer's newest revocation list (M2 audit S4).
+	if _, err := (&auth.RevocationLists{DB: app}).Store(context.Background(), off.crl); err != nil {
+		t.Fatal(err)
 	}
 	secrets := auth.Secrets{Key: [32]byte{1, 2, 3}}
 	if err := secrets.SetCredentials(context.Background(), app, officer, password, []byte(totpKey)); err != nil {
