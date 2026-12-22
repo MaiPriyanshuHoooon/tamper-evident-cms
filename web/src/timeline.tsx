@@ -38,7 +38,7 @@ export function TimelineView({ data }: { data: Timeline }) {
       {!allMatch(data) && !data.on_hold && (
         <Banner icon="warning" title="This case did not pass every check">Do not rely on this page. Tell the Auditor.</Banner>
       )}
-      <div className="columns">
+      <div className="columns custody">
         <Card title="Custody timeline" note="Every custody step and decision is signed with DSC and added to the ledger">
           {data.steps.length > MAX_ROWS && <p className="total">{data.steps.length} steps are recorded for this case.</p>}
           <Table
@@ -49,7 +49,7 @@ export function TimelineView({ data }: { data: Timeline }) {
             // The data carries no result for one step's signature; a missing receipt is what it can tell.
             problem={(s) => !s.receipt}
             columns={[
-              { head: "Case block", cell: (s) => <strong>{s.case_seq} of {count}</strong> },
+              { head: "Case block", cell: (s) => <strong className="seq">{s.case_seq} of {count}</strong> },
               { head: "Date and time", cell: (s) => <span className="mono">{formatDateTime(s.time)}</span> },
               { head: "Step", cell: (s) => s.step },
               {
