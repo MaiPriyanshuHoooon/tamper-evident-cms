@@ -128,5 +128,5 @@ Every point raised about the first pipeline (now replaced by `../reference/CMS-P
 | S-43 | One refused block stopped every block after it | Fixed | Whole ledger held; honest blocks saved again from their signed content after the incident | FR-LED-06 | P1 |
 | S-44 | An Auditor restored from backup trusted the main server's list of blocks | Fixed | Whole ledger held until two people sign the count against a checkpoint kept on removable media | FR-AUD-13 | P1 |
 | S-45 | The Auditor server's administrator alone could delete its log or move the clock | Fixed | Its log is chained to the main server; moving the clock or lifting a hold alone is stated as a limit | FR-AUD-13 | P1 |
-| S-46 | The time signed by the officer was never compared with the saving time | Fixed | It must be within 11 minutes | FR-AUD-11 | P1 |
+| S-46 | The time signed by the officer was never compared with the saving time | Fixed | It may lie at most 11 minutes before the saving time and 60 seconds after it | FR-AUD-11 | P1 |
 | S-47 | Device images were said to be checked nightly, but they are not on the write-once store | Fixed | Stated plainly: their fingerprint is in the ledger and they are checked when used | FR-AUD-07 | P1 |

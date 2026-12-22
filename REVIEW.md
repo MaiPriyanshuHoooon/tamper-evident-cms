@@ -12,8 +12,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
-- **Next feature:** the audit findings of M4 (D-43); then M6 F6.6, F6.8 and F6.9 (tests ready). S12 closes with F6.8.
-- **In progress at the same time, each in its own git worktree:** M5 F5.7 (web addresses behind the screens), the audit findings of M4 (D-43) and M6 F6.6 (live alert). Each is merged after the full tests pass.
+- **Next feature:** M6 F6.6, F6.8 and F6.9 (tests ready, code being written). S12 closes with F6.8.
+- **In progress at the same time, each in its own git worktree:** M5 F5.7 (web addresses behind the screens), M6 F6.6 (live alert), M6 F6.8 and F6.9 (checks before a release). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -726,7 +726,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M4 Workflow (F4.1–F4.16, with F1.6 and F1.7) — second code review: one blocking finding, fixed; second security audit: FAIL, one blocking finding (T1), being fixed (2026-12-22)
+### [ ] M4 Workflow (F4.1–F4.16, with F1.6 and F1.7) — second code review: one blocking finding, fixed; second security audit: one blocking finding (T1), fixed, being checked again (2026-12-22)
 - **Main cause:** six actions were open in the state machine with nothing checking them, so wrong roles, other people's cases and forged blocks got through. F4.4 had been marked done without the change of analyst, and F4.2 without the resubmission. Both are now features of their own.
 - **Blocking:** B1–B5 and S1–S5. **Full record:** [`docs/08-reviews/M4-workflow.md`](docs/08-reviews/M4-workflow.md)
 

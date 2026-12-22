@@ -123,3 +123,10 @@ S1 to S11 are closed, checked by attacks and by the committed tests. S12 (F6.8) 
 | T12 | Very many items in one case hold up everyone | A limit on the items of a case |
 
 T1 to T3, T5, T8 and T10 to T12 are being fixed together with R4 to R8. M4 passes when T1 is fixed and checked again.
+
+## Fixes, second round (2026-12-22)
+- **Fixed, with tests:** T1, T2, T3, T5, T8, T10, T11, T12 and R4 to R8. T6: the SDS is corrected.
+- **Speed (R6):** one more action on a case with 400 corrections went from about 600 ms to 85 ms; a rebuild of it from 70 s to 1.5 s, on a busy computer.
+- **Open as planned:** S12 (F6.8), S13 and T7 (one ticket), T9 (F6.9), T4 (screens of F5.7, Q10), R9 ("shipped" marks).
+- **Tests run:** all Go packages passed; the workflow package also with the race detector.
+- T1 is being checked again by the security auditor before M4 is marked as passed.
