@@ -5,7 +5,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 ## 0. Before you start
 
 ### 0.1 The system cannot be fully installed yet
-- The programs `cms-server` and `cms-auditor` have no features yet. Each prints a message and stops.
+- The program `cms-server` has no features yet. It prints a message and stops. `cms-auditor` receives blocks, but nothing sends them until feature F5.5.
 - Steps that need software which is not built are marked **"Not available yet"**, with the feature number from the plan.
 - Do not use real case data until every "Not available yet" mark has been removed.
 
@@ -112,7 +112,8 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 - `make build` checks that the code builds. It does not make installable program files.
 - Release files for the servers: **Not available yet (feature F5.5).**
 - `cms-server` running as a service: **Not available yet (feature F5.5).**
-- `cms-auditor` with its own credentials: **Not available yet (feature F6.1).**
+- `cms-auditor`: `cd server && go build ./cmd/cms-auditor`.
+- `cms-signer` for Windows needs a C compiler for Windows (MinGW-w64): `GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc go build ./cmd/cms-signer`. This was built on Linux; it has not been run on Windows.
 
 ## 5. PostgreSQL on Server 1
 
@@ -292,7 +293,7 @@ Keys are files on disk. They are never put in the database, in a backup of the d
 |---|---|---|---|
 | Lock PIN key | Server 1 | The account that runs `cms-server` only; mode 0400 or 0600 | Exactly 32 random bytes; see below |
 | One-time code (TOTP) key | Server 1 | Same | Loading it from a file: **Not available yet (feature F5.5)** |
-| Auditor signing key | Auditor server only | The account that runs `cms-auditor` only; mode 0600 | **Not available yet (feature F6.1)** |
+| Auditor signing key | Auditor server only | The account that runs `cms-auditor` only; mode 0600 | `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out auditor-signing.key`; its public half goes to Server 1 and the officers' computers |
 | TLS keys | Section 5.1 | Mode 0600 | Section 5.1 |
 
 Lock PIN key:
@@ -333,7 +334,10 @@ Done by the person for the Auditor server.
 - Encrypted disk (section 2.1) and encrypted backups.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key` and `ca.crt` (section 5.1).
-- The Auditor's database, its accounts and its tables: **Not available yet (feature F6.1).**
+- Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key` and `main_fingerprint`. The last one is the SHA-256 of the main server's certificate: `openssl x509 -in main.crt -outform DER | sha256sum`.
+- Start it with `cms-auditor serve -config <file>`.
+- A new certificate on either server must be entered on the other one before it is used (ADR-019).
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
 - The audit log: **Not available yet (feature F7.1).**
 - Encrypted backup of the Auditor server: **Not available yet (feature F9.2).**
@@ -363,7 +367,7 @@ The first accounts are made together, in one sitting. They are the first blocks 
 
 **What is not built**
 - The rules above are in the program. A screen or command to carry them out: **Not available yet (feature F5.6).**
-- Signing with the token: **Not available yet (feature F2.5).**
+- Signing with the token: the signing program is built; the pages that use it are **not available yet (feature F5.4)**.
 - Setting each person's password and authenticator device: **Not available yet (feature F5.6).**
 
 ## 12. Officers' computers
@@ -372,9 +376,11 @@ The first accounts are made together, in one sitting. They are the first blocks 
 - The token maker's driver (PKCS#11) for the officer's DSC token. Most officers use Windows.
 - Install `ca.crt` so that the browser and the signing program trust the servers.
 - Lock the screen when away. Officers take their token with them.
-- The signing program `cms-signer`: **Not available yet (feature F2.5).** It is installed with the Auditor's public key, so that it can check receipts.
-- Locking the token after 30 minutes without use: **Not available yet (feature F2.6).**
-- The signing program has not been tried with a real token or on Windows. Try each token model before the pilot.
+- The signing program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
+- Starting it by itself when the officer signs in to Windows: not decided yet.
+- Checking the Auditor's receipts in the signing program: **Not available yet (feature F2.5, second part, with M6).**
+- **Browser policy.** Chrome and Edge block the call from the web page to the signing program unless it is allowed. Allow it for the CMS address only, by group policy. The setting for calls to the officer's own computer is the narrowest one. Its name differs between browser versions (`LoopbackNetworkAllowedForUrls`, or the wider `LocalNetworkAccessAllowedForUrls`). **To check** against the policy list of the browser version you install; it has not been tried here.
+- The signing program was tried in Chromium on Linux with a software token. It has not been tried with a real token or on Windows. Try each token model before the pilot.
 
 ## 13. Backups and restore (outline)
 

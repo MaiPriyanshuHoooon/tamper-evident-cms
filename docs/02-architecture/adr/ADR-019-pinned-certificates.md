@@ -1,6 +1,6 @@
 # ADR-019: The two servers pin each other's certificate
 
-**Status:** Proposed, 2026-12-22
+**Status:** Accepted, 2026-12-22, under the general approval of that date; to be confirmed (D-32)
 
 ## Context
 The main server and the Auditor server must each know that they are talking to the other (NFR-SEC-02). There are only two ends, on a network with no outside certificate authority. An authority inside the organisation would be one more key that could be used to make a false server.

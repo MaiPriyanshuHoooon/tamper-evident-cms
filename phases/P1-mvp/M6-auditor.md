@@ -16,7 +16,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
-| ⬜ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | FR-AUD-01, NFR-SEC-02 | Auditor shares no credential with the main server | — |
+| ✅ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | FR-AUD-01, NFR-SEC-02 | Auditor shares no credential with the main server | `feat(auditor): Auditor server keeps every block and answers with a signed receipt` |
 | ⬜ | F6.2 | Auditor checks signer, action, state and time before storing a block | FR-AUD-11 | A back-dated or not-allowed block is refused | — |
 | ⬜ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | FR-AUD-10 | A changed row is found within 30 seconds | — |
 | ⬜ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | FR-AUD-02, NFR-PERF-02 | 100,000 blocks checked in under 5 minutes | — |
@@ -42,3 +42,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - From M4 F4.10 (blocking for M6): the workflow accepts `hold.released` by its shape only (two signatures by two different signers; `workflow/project.go` `holdStep`). The Auditor route that writes hold blocks must check the incident record and that the two signers are the Auditor and the Lab Manager with valid signatures, and must be the only way these blocks are written. Whole-ledger holds (no case) are not built yet.
 - From the M1 security audit (finding 2): `ledger.Append` takes `saved_at` from the caller before the lock, so under load a block may carry a `saved_at` a moment earlier than the receipt of the block before it. If the §3.6 step 6 check raises false "late" alerts, change `Append` to read an injected clock after the lock.
 - From the M0 security audit (finding 1): the emergency account can, by design, act as the table owner and switch off the add-only triggers. The live alert on its use (SDS §6) is the control; it must exist before any real use, with a test that signing in as `cms_emergency` raises an alert.
+- F6.1: `feed.Sender` has no caller until the main server runs (F5.5), so FR-AUD-01 and NFR-SEC-02 stay *planned* in the technical specification. F6.2 must also limit the size of the whole block in `ledger`, below the Auditor's 2 MiB, and send the main server's clock with each block.

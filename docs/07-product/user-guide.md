@@ -12,10 +12,14 @@
 Every sign-in, including a failed one, is recorded. After 30 minutes without activity in the application your token locks; any click or typing restarts the 30 minutes. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out or removing the token signs you out. Take your token when you leave your desk.
 
 ## 1a. How you sign
-*Planned (M2).*
-1. The signing program shows you what is about to be signed.
+*The signing program is built. It is joined to the web pages in M5.*
+1. The signing program opens its own window and shows you every field that is about to be signed, and each file you picked with its fingerprint.
 2. Check it, then select **Sign**. You are not asked for the PIN again.
 3. If the token was locked, you are asked for the PIN again.
+4. To add a file, pick it in the signing program's window, not in the web page. If the file changes after you picked it, nothing is signed. Pick it again.
+5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
+
+Type your PIN only in the window with the title "CMS Signing Program". Never type it in a web page of the system.
 
 Only custody and decision steps are signed. Only the report download and comments are recorded as session actions, marked "session"; they change no record.
 

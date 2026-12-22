@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** fixes of the M4 review and audit findings
+- **Last feature done:** M6 F6.1 (Auditor's block feed and receipts); first part of the signing program (M2 F2.5, F2.6)
 - **Next feature:** M4 F4.14, F4.15, F4.16 and M1 F1.7, then the M4 re-audit; S6 and S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** the signing program (M2 F2.5, F2.6), the web screens with motion (M5 F5.1–F5.4, F5.8), the Auditor's feed and receipts (M6 F6.1). Each is merged after its own check.
+- **In progress at the same time, each in its own git worktree:** M4 F4.14–F4.16, and the web screens with motion (M5 F5.1–F5.4, F5.8). After them: F6.2 and the sign-in endpoint. Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -25,7 +25,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Critical questions for Priyanshu
 > Only questions that are hard to undo, or that only you or the laboratory can answer. Work goes on with the choice shown. Everything smaller is in *Decisions to confirm*. Agents: add new ones here, newest first, and keep each one short.
 
-- [ ] **Q1 · Signing program (D-8, ADR-017).** Is our own small program, `cms-signer`, right for the officers' computers? *Going on with:* yes, under your general approval of 2026-12-22. *Answer before:* any officer installs it. Also needed: which DSC token models the officers use, because the tests use a software token only.
+- [ ] **Q1 · Signing program (D-8, ADR-017).** Is our own small program, `cms-signer`, right for the officers' computers? *Going on with:* yes, under your general approval of 2026-12-22. *Answer before:* any officer installs it. Also needed: which DSC token models the officers use, because the tests use a software token only. The officers' Chrome or Edge also needs one policy setting, made by the IT staff (installation guide, section 12).
 - [ ] **Q2 · Broken block in the ledger (D-15).** Who investigates, and is the ledger restored from the Auditor's copy or from a backup? *Going on with:* the system stops and changes nothing by itself. *Answer before:* the pilot.
 - [ ] **Q3 · Items "Not examined" (D-29).** Must they also be re-sealed and signed for by the IO, or kept with a reason? *Going on with:* yes, as FR-WF-14 says every item is returned or kept. *Answer before:* the pilot; please ask the laboratory.
 - [ ] **Q4 · Uploaded files at release (D-26).** Should they become "Kept" by themselves, as the SDS says? *Now:* the Lab Manager signs "kept" for each one. *Answer before:* the pilot.
@@ -45,6 +45,20 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 · F6.1 — `feat(auditor): Auditor server keeps every block and answers with a signed receipt`
+- **Built:** `cms-auditor` runs with its own database, account and signing key. It checks that a block follows its own copy, stores it and signs a receipt in one step. `feed` sends the blocks that have no receipt, in order. SRS: FR-AUD-01, NFR-SEC-02.
+- **Read first:** `server/internal/auditor/auditor.go` (`Receive`), `server/internal/feed/feed.go` (`Send`), ADR-019
+- **Tests:** `cd server && go test ./internal/auditor ./internal/feed` → ok. The program was also run once with test certificates; `openssl` confirmed the receipt's signature, and another certificate was refused.
+- **Check this:** D-32.
+- **Not done / uncertain:** nothing calls the sender until F5.5. A session block changed in the main database before it is sent is stored by the Auditor as changed; the main server then refuses the receipt and stops.
+
+### [ ] M2 · F2.5 and F2.6, second part — `feat(signer): signing program shows the content, asks for the PIN once and signs per click`
+- **Built:** `cms-signer`, the program on the officer's computer: its window, file picker, content check, one click per signature, idle lock. SRS: parts of FR-SIG-04, FR-SIG-05, FR-AUTH-05.
+- **Read first:** `server/internal/signer/window.go` (`confirmSign`), `content.go`, `files.go`
+- **Tests:** `cd server && go test ./internal/signer` → ok. The real program was also tried in Chromium with a software token: sign-in, wrong PIN, picking a file, signing, sign-out.
+- **Check this:** D-31, and the window's look against `sp-pin.png` and `sp-sign.png`. It shows field names, not a case title, because the signed content does not hold one.
+- **Not done / uncertain:** receipts, the 5-minute warning and the step 10 check (M6). It builds for Windows but was not run there. No real token was tried. The browser needs a policy setting.
 
 ### [ ] M4 · fixes of the review and audit — `fix(workflow): one set of checks for saving and rebuilding; close the M4 review findings`
 - **Built:** saving an action and rebuilding the tables from the ledger now use the same checks (`checkBlock`): state, signers, role, data, signed time, signatures. An item can be assigned until release. An approval names each report. A seal number is used once in a case. An action not built yet is refused.
@@ -363,6 +377,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-32 · The two servers accept only each other's certificate (ADR-019) — 2026-12-22
+- **Question:** the SDS asks for TLS with both sides verified, and names no certificate authority.  **Chosen:** each server holds the fingerprint of the other's certificate and accepts no other. The receipts are signed with ECDSA P-256. The Auditor's database account is `cms_auditor`.  **Why:** there are only two ends, and no authority key that could be misused.  **Undo cost:** low; but a renewed certificate must be entered on the other server first, or the feed stops.
 
 ### [ ] D-31 · How the signing program behaves where the documents are silent — 2026-12-22
 - **Question:** building F2.5 and F2.6, the SDS leaves some points open.  **Chosen:**

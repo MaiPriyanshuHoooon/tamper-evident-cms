@@ -25,4 +25,5 @@ Option A. The browser talks to `cms-signer` only on `127.0.0.1`, through a pairi
 ## Details fixed on acceptance
 - **Dependency:** `github.com/miekg/pkcs11` v1.1.2 (BSD-3), pinned. It is a thin binding of the standard PKCS#11 calls and brings no other package. It needs cgo, so it is used only by `cms-signer`; `cms-server` and `cms-auditor` do not import it.
 - **Window:** a page the program serves itself on `127.0.0.1`, opened by the program with a secret in the address. No window toolkit is added. The CMS web page cannot read or click this page: it is another origin, and it does not know the secret.
+- **Browser setting:** Chrome and Edge stop a page from the internal network from calling a program on the officer's own computer, unless the browser allows it for that address. This was seen in Chromium 159. The setting is made once, by browser policy, for the CMS address only (installation guide, section 12).
 - **Tests** use SoftHSM 2 (`softhsm2` package), a software token with a real PKCS#11 driver. The drivers of the tokens the officers use must be tried on real hardware before the pilot.
