@@ -257,7 +257,9 @@ func (p *Program) confirmSign(q *request, pin []byte) error {
 	if err != nil {
 		return err
 	}
-	p.sitting.actor = q.contents[0].actor
+	if !q.contents[0].severalSigners() {
+		p.sitting.actor = q.contents[0].actor
+	}
 	p.lastUse = p.cfg.Now()
 	q.state, q.at, p.signed = done, p.lastUse, q
 	q.result = answer{Signatures: sigs, Chain: der(chain)}

@@ -12,6 +12,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
@@ -33,7 +34,8 @@ var (
 	outOfOrder     = refusal{http.StatusConflict, "out_of_order", "The case is not in a state for this action. Open the page again."}
 	caseOnHold     = refusal{http.StatusConflict, "held", "The case is on hold. No action can be taken on it."}
 	caseExists     = refusal{http.StatusConflict, "case_exists", "A case with this reference is already registered."}
-	secondSigner   = refusal{http.StatusConflict, "second_signature", "This action needs a second officer to sign, which cannot be done from the screens yet."}
+	signerChanged  = refusal{http.StatusConflict, "signer_changed", "An officer named in this action no longer has that role or an active account. Start it again."}
+	userRules      = refusal{http.StatusUnprocessableEntity, "user_rules", "The rules for changing users do not allow this."}
 	notAvailable   = refusal{http.StatusConflict, "not_available", "Release and download of a report are not available yet."}
 	useReveal      = refusal{http.StatusConflict, "use_reveal", "A lock PIN is revealed from its own button."}
 	unknownName    = refusal{http.StatusUnprocessableEntity, "unknown_action", "The server does not know this action."}
@@ -62,6 +64,7 @@ var refusals = []struct {
 	{ledger.ErrIDUsed, notPrepared},
 	{ledger.ErrTooLarge, tooLarge},
 	{auth.ErrNoCurrentList, noList},
+	{users.ErrRefused, userRules}, // before ErrSigner, which it may wrap; signatures are judged before the rules
 	{auth.ErrSigner, badSignature},
 	{workflow.ErrWrongKind, badSignature},
 	{workflow.ErrRole, notAllowed},

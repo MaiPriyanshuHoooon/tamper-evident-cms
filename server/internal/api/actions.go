@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -67,19 +68,41 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 		return
 	}
 	id, content, err := a.content(sess, f)
+	var signers []heldSigner // only of an action with several
+	var shown []namedSigner
 	if err == nil {
 		err = readTx(r.Context(), a.cfg.DB, func(tx *sql.Tx) error {
-			return a.mayPrepare(r.Context(), tx, sess, f, content)
+			ids, err := a.mayPrepare(r.Context(), tx, sess, f, content)
+			if err != nil || len(ids) < 2 {
+				return err
+			}
+			all, names, _, err := people(r.Context(), tx)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				i := slices.IndexFunc(all, func(u person) bool { return u.id == id })
+				if i < 0 {
+					return fmt.Errorf("signer %q is not a user", id)
+				}
+				signers = append(signers, heldSigner{id, all[i].role})
+			}
+			shown = named(signers, 0, names)
+			return nil
 		})
 	}
 	if err == nil {
-		err = a.keep(r.Context(), sess.UserID, id, content)
+		err = a.keep(r.Context(), sess.UserID, id, content, signers)
 	}
 	if err != nil {
 		refuse(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"id": id, "content": content})
+	out := map[string]any{"id": id, "content": content}
+	if shown != nil {
+		out["signers"] = shown
+	}
+	writeJSON(w, out)
 }
 
 // content builds the bytes to sign: the action and data of the page, with the server's own actor, role, time
@@ -141,25 +164,22 @@ func contentData(raw json.RawMessage) (map[string]any, error) {
 }
 
 // mayPrepare refuses early what saving would refuse: first whose case it is, then what is not offered yet, then
-// the state of the case and the data.
-func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm, content []byte) error {
+// the state of the case and the data. It returns who must sign, in order; none for a registration or a session
+// action.
+func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm, content []byte) ([]string, error) {
 	if f.Action == actionRegistered {
-		return a.mayRegister(ctx, tx, sess, f)
+		return nil, a.mayRegister(ctx, tx, sess, f)
 	}
 	blocks, err := ownCase(ctx, tx, sess, f.CaseRef)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if f.Action == actionReleased || f.Action == actionDownloaded {
-		return notAvailable // until the checks before a release are built (F6.8, audit S12)
+		return nil, notAvailable // until the checks before a release are built (F6.8, audit S12)
 	}
-	signers, err := workflow.Check(ctx, tx, content, func(docs []cases.Document) error {
+	return workflow.Check(ctx, tx, content, func(docs []cases.Document) error {
 		return mayName(ctx, tx, sess.UserID, blocks, docs)
 	})
-	if err == nil && len(signers) > 1 {
-		return secondSigner // F5.9
-	}
-	return err
 }
 
 func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm) error {
@@ -184,14 +204,22 @@ func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, sess *auth.Sessio
 }
 
 // keep stores the bytes of a prepared action. The user's expired ones are removed first.
-func (a *actions) keep(ctx context.Context, userID, id string, content []byte) error {
+func (a *actions) keep(ctx context.Context, userID, id string, content []byte, signers []heldSigner) error {
+	var stored any // NULL for one signer
+	if signers != nil {
+		raw, err := json.Marshal(signers)
+		if err != nil {
+			return err
+		}
+		stored = raw
+	}
 	now := a.now()
 	if _, err := a.cfg.DB.ExecContext(ctx, `DELETE FROM pending_actions WHERE user_id = $1 AND expires_at <= $2`, userID, now); err != nil {
 		return fmt.Errorf("remove expired actions: %w", err)
 	}
-	res, err := a.cfg.DB.ExecContext(ctx, `INSERT INTO pending_actions (id, user_id, content, expires_at)
-		SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM pending_actions WHERE user_id = $2) < $5`,
-		id, userID, content, now.Add(preparedLife), preparedPerUser)
+	res, err := a.cfg.DB.ExecContext(ctx, `INSERT INTO pending_actions (id, user_id, content, expires_at, signers)
+		SELECT $1, $2, $3, $4, $6::jsonb WHERE (SELECT count(*) FROM pending_actions WHERE user_id = $2) < $5`,
+		id, userID, content, now.Add(preparedLife), preparedPerUser, stored)
 	if err != nil {
 		return fmt.Errorf("keep the prepared action: %w", err)
 	}
@@ -203,31 +231,26 @@ func (a *actions) keep(ctx context.Context, userID, id string, content []byte) e
 	return nil
 }
 
-// waiting returns a prepared action of this user that has not expired. Another user's ID is refused like an
-// unknown one.
-func (a *actions) waiting(ctx context.Context, userID, id string) ([]byte, signedContent, error) {
-	var content []byte
-	var c signedContent
-	err := a.cfg.DB.QueryRowContext(ctx, `SELECT content FROM pending_actions WHERE id = $1 AND user_id = $2 AND expires_at > $3`,
-		id, userID, a.now()).Scan(&content)
+// used removes the prepared action of a block in the block's own transaction (SDS §3.3, step 6). The block is
+// refused if the action has gone, so that one withdrawn a moment before is not saved. Under the ledger lock it
+// looks once more at the signers of an action with several.
+func used(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+	var raw []byte
+	err := tx.QueryRowContext(ctx, `DELETE FROM pending_actions WHERE id = $1 RETURNING signers`, next.ActionID).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, c, notPrepared
+		return notPrepared
 	}
 	if err != nil {
-		return nil, c, fmt.Errorf("read the prepared action: %w", err)
-	}
-	if err := json.Unmarshal(content, &c); err != nil {
-		return nil, c, fmt.Errorf("read the prepared action: %w", err)
-	}
-	return content, c, nil
-}
-
-// used removes the prepared action of a block in the block's own transaction (SDS §3.3, step 6).
-func used(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM pending_actions WHERE id = $1`, next.ActionID); err != nil {
 		return fmt.Errorf("remove the prepared action: %w", err)
 	}
-	return nil
+	if raw == nil {
+		return nil
+	}
+	var signers []heldSigner
+	if err := json.Unmarshal(raw, &signers); err != nil {
+		return fmt.Errorf("read the signers: %w", err)
+	}
+	return signersHold(ctx, tx, signers)
 }
 
 // ---------- commit ----------
@@ -271,7 +294,27 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 			return
 		}
 		seen[entry.ID] = true
-		signed, c, err := a.signed(ctx, sess, entry.ID, entry.signature)
+		var signed ledger.Signed
+		c := signedContent{}
+		p, err := a.waiting(ctx, sess.UserID, entry.ID)
+		switch {
+		case err != nil:
+		case p.Action == actionUserProposed || p.Action == actionUserConfirmed:
+			err = notPrepared // saved by the address for users
+		case p.signers != nil && len(f.Actions) > 1:
+			err = invalidData // an action of several signers is signed alone
+		case p.signers != nil:
+			c = p.signedContent
+			signed, err = a.cosigned(ctx, sess, p, entry.signature)
+			if err == nil && len(signed.Signatures) < len(p.signers) {
+				if err = a.holdSignature(ctx, w, p, signed.Signatures[len(p.sigs)]); err == nil {
+					return
+				}
+			}
+		default:
+			c = p.signedContent
+			signed, err = a.signed(ctx, sess, p, entry.signature)
+		}
 		if err == nil && c.Action == actionRevealed {
 			err = useReveal
 		}
@@ -301,15 +344,12 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 
 // signed makes the block to save from a prepared action: again it is judged whose case it is and whether the
 // action is offered; then the officer's signature, or for a session action the number of this sign-in, is added.
-func (a *actions) signed(ctx context.Context, sess *auth.Session, id string, sig signature) (ledger.Signed, signedContent, error) {
-	content, c, err := a.waiting(ctx, sess.UserID, id)
-	if err != nil {
-		return ledger.Signed{}, c, err
-	}
+func (a *actions) signed(ctx context.Context, sess *auth.Session, p pendingAction, sig signature) (ledger.Signed, error) {
+	c := p.signedContent
 	if err := workflow.CheckRole(c.Action, sess.Role); err != nil {
-		return ledger.Signed{}, c, err
+		return ledger.Signed{}, err
 	}
-	err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
+	err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
 		if c.Action != actionRegistered {
 			_, err := ownCase(ctx, tx, sess, c.Case)
 			return err
@@ -321,20 +361,20 @@ func (a *actions) signed(ctx context.Context, sess *auth.Session, id string, sig
 		return err
 	})
 	if err != nil {
-		return ledger.Signed{}, c, err
+		return ledger.Signed{}, err
 	}
 	if c.Action == actionReleased || c.Action == actionDownloaded {
-		return ledger.Signed{}, c, notAvailable
+		return ledger.Signed{}, notAvailable
 	}
 	kind, err := workflow.KindOf(c.Action)
 	if err != nil {
-		return ledger.Signed{}, c, err
+		return ledger.Signed{}, err
 	}
 	if kind == workflow.Session {
-		return ledger.Signed{Content: content, Session: sess.SignInNo}, c, nil
+		return ledger.Signed{Content: p.content, Session: sess.SignInNo}, nil
 	}
 	s, err := a.dsc(ctx, sess.UserID, sig)
-	return ledger.Signed{Content: content, Signatures: []ledger.Signature{s}}, c, err
+	return ledger.Signed{Content: p.content, Signatures: []ledger.Signature{s}}, err
 }
 
 // dsc is the signature as a block holds it: the certificate chain, the fingerprint of the newest stored
@@ -395,13 +435,13 @@ func (a *actions) reveal(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		return
 	}
 	ctx := context.WithoutCancel(r.Context())
-	_, c, err := a.waiting(ctx, sess.UserID, r.PathValue("id"))
-	if err == nil && c.Action != actionRevealed {
+	p, err := a.waiting(ctx, sess.UserID, r.PathValue("id"))
+	if err == nil && p.Action != actionRevealed {
 		err = notPrepared
 	}
 	var s ledger.Signed
 	if err == nil {
-		s, _, err = a.signed(ctx, sess, r.PathValue("id"), f)
+		s, err = a.signed(ctx, sess, p, f)
 	}
 	if err == nil && a.cfg.LockKey.ID == "" {
 		err = errors.New("no key for lock secrets is configured")

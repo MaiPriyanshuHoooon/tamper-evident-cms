@@ -104,6 +104,9 @@ func show(c signed) shown {
 	if c.caseRef != "" {
 		head = append(head, plain("Case", c.caseRef))
 	}
+	if c.severalSigners() {
+		head = append(head, plain("Signatures", "Signed by more than one officer. The officer below signs first."))
+	}
 	head = append(head,
 		plain("Officer", c.actor), plain("Role", c.role),
 		plain("Time", showTime(c.when)), plain("Time as signed (UTC)", c.when.Format(time.RFC3339)),

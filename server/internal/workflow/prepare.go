@@ -11,7 +11,8 @@ import (
 )
 
 // Check judges an action that nobody has signed yet (SDS §3.3, prepare): everything that saving it checks except
-// the signatures and the signed time. It returns who must sign it, in order; nil for a session action. It writes
+// the signatures and the time rule of
+// ledger.CheckSignedTime. It returns who must sign it, in order; nil for a session action. It writes
 // nothing: the saving checks all of it again under the ledger lock. case.registered is not judged here.
 // named is told which stored files the action names, and may refuse them.
 func Check(ctx context.Context, tx *sql.Tx, raw []byte, named func([]cases.Document) error) ([]string, error) {
@@ -33,6 +34,10 @@ func Check(ctx context.Context, tx *sql.Tx, raw []byte, named func([]cases.Docum
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	if _, err := Next(cur, a); err != nil {
+		return nil, err
+	}
+	// An action that waits for further signatures is refused once the case has moved on.
+	if err := checkAfterCase(c.Time, prior); err != nil {
 		return nil, err
 	}
 	if err := CheckRole(c.Action, auth.Role(c.Role)); err != nil {

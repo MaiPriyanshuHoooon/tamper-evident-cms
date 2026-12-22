@@ -189,11 +189,19 @@ func checkBlock(ctx context.Context, files fileStore, c cases.Content, e ledger.
 // saving (ledger.CheckSignedTime), so that a signature held back cannot be used later (SDS §3.6).
 // Only the second refusal wraps ledger.ErrClockSkew.
 func checkSignedTime(signed, savedAt time.Time, prior *cases.Log) error {
-	if n := len(prior.Blocks); n > 0 && signed.Before(prior.Blocks[n-1].Envelope.SavedAt) {
-		return fmt.Errorf("%w: signed %s, before the last block of the case", ErrStale, signed)
+	if err := checkAfterCase(signed, prior); err != nil {
+		return err
 	}
 	if err := ledger.CheckSignedTime(signed, savedAt); err != nil {
 		return fmt.Errorf("%w: %w", ErrStale, err)
+	}
+	return nil
+}
+
+// checkAfterCase refuses an action signed before the last block of its case was saved.
+func checkAfterCase(signed time.Time, prior *cases.Log) error {
+	if n := len(prior.Blocks); n > 0 && signed.Before(prior.Blocks[n-1].Envelope.SavedAt) {
+		return fmt.Errorf("%w: signed %s, before the last block of the case", ErrStale, signed)
 	}
 	return nil
 }

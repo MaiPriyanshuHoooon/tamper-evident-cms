@@ -52,6 +52,9 @@ type Config struct {
 // The officers who work on case records. No admin or Auditor role is among them (CLAUDE.md §6).
 var officers = []auth.Role{auth.IO, auth.LabManager, auth.TeamLead, auth.Analyst}
 
+// Those who propose or confirm a change of users (FR-ADM-04). The rules for users say who may do which.
+var userChangers = []auth.Role{auth.SuperAdmin, auth.LabManager, auth.Auditor}
+
 // Routes returns every endpoint the server offers. The open sign-in challenges
 // and the counts of wrong attempts belong to the routes of one call, so the
 // server calls it once.
@@ -69,6 +72,10 @@ func Routes(cfg Config) []Route {
 		{Method: "POST", Path: "/api/actions/prepare", Roles: officers, Handle: a.prepare},
 		{Method: "POST", Path: "/api/actions/commit", Roles: officers, Handle: a.commit},
 		{Method: "POST", Path: "/api/actions/{id}/reveal", Roles: []auth.Role{auth.Analyst}, Handle: a.reveal},
+		{Method: "POST", Path: "/api/actions/{id}/refuse", Roles: officers, Handle: a.refuseSigning},
+		{Method: "GET", Path: "/api/waiting", Roles: append(slices.Clone(officers), auth.Auditor), Handle: a.waitingList},
+		{Method: "POST", Path: "/api/users/changes/prepare", Roles: userChangers, Handle: a.prepareUserChange},
+		{Method: "POST", Path: "/api/users/changes/commit", Roles: userChangers, Handle: a.commitUserChange},
 		{Method: "POST", Path: "/api/files", Roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst}, Handle: up.upload},
 		{Method: "POST", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.create},
 		{Method: "PUT", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.save},

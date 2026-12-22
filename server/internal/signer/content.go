@@ -35,6 +35,19 @@ var fileActions = []string{"case.registered", "case.resubmitted", "case.accepted
 
 var fingerprintForm = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 
+// severalSigners reports whether other officers sign the content after its actor (SDS 10.3): their token is in
+// another computer, and the content names the first officer, not them.
+func (c signed) severalSigners() bool {
+	switch c.action {
+	case "case.io_changed", "item.reassigned":
+		return true
+	case "record.corrected":
+		manager, _ := c.data["lab_manager"].(string)
+		return manager != ""
+	}
+	return false
+}
+
 // readContents accepts only ledger content, and several of them only for the
 // assignments of one officer.
 func readContents(all [][]byte) ([]signed, error) {

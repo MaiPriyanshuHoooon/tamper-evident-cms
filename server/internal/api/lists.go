@@ -537,16 +537,7 @@ func (l *lists) users(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 		if err != nil {
 			return nil, err
 		}
-		// limit: every block of no case is read. They are few beside the case blocks until audit batches grow.
-		var noCase []ledger.Block
-		err = rows(ctx, tx, func(r *sql.Rows) error {
-			var b ledger.Block
-			if err := r.Scan(&b.N, &b.Envelope); err != nil {
-				return err
-			}
-			noCase = append(noCase, b)
-			return nil
-		}, `SELECT n, envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n`)
+		noCase, err := noCaseBlocks(ctx, tx)
 		if err != nil {
 			return nil, err
 		}

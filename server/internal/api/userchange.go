@@ -1,0 +1,226 @@
+package api
+
+// Changes of users after installation (SDS 10.3, FR-ADM-04): a proposal and its confirmation are two blocks,
+// each with one signature, by two officers. The rules are those of package users; the confirmation holds the
+// name, role, certificate fingerprint and state of the account, so that the officer sees what he or she signs
+// (D-46, D-49).
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"net/http"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+)
+
+const (
+	actionUserProposed  = "user.proposed"
+	actionUserConfirmed = "user.confirmed"
+	actionUserChange    = "user.change" // audit action
+)
+
+type userChangeForm struct {
+	Action string `json:"action"`
+	Record *struct {
+		UserID string   `json:"user_id"`
+		Name   string   `json:"name"`
+		Role   string   `json:"role"`
+		Chain  [][]byte `json:"chain"`
+		Active *bool    `json:"active"`
+	} `json:"record"`
+	Proposal string `json:"proposal"`
+}
+
+// noCaseBlocks returns the blocks of no case, which hold the user changes.
+//
+// limit: every one is read. They are few beside the case blocks until audit batches grow.
+func noCaseBlocks(ctx context.Context, tx *sql.Tx) (out []ledger.Block, err error) {
+	err = rows(ctx, tx, func(r *sql.Rows) error {
+		var b ledger.Block
+		if err := r.Scan(&b.N, &b.Envelope); err != nil {
+			return err
+		}
+		out = append(out, b)
+		return nil
+	}, `SELECT n, envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n`)
+	return out, err
+}
+
+type userChangeRow struct {
+	Proposal   string `json:"proposal"`
+	UserID     string `json:"user_id"`
+	Name       string `json:"name"`
+	Role       string `json:"role"`
+	Cert       string `json:"cert_sha256"`
+	Active     bool   `json:"active"`
+	ProposedBy string `json:"proposed_by"`
+}
+
+// changesToConfirm lists the proposals that wait and that the officer may confirm.
+func changesToConfirm(ctx context.Context, tx *sql.Tx, sess *auth.Session, names map[string]string) ([]userChangeRow, error) {
+	out := []userChangeRow{}
+	blocks, err := noCaseBlocks(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	pending, err := users.Pending(blocks)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range pending {
+		if p.Confirmer != sess.Role || p.Proposer == sess.UserID {
+			continue
+		}
+		u := p.Record
+		out = append(out, userChangeRow{p.ID, u.UserID, u.Name, string(u.Role), hex.EncodeToString(u.CertSHA256[:]),
+			u.Active, names[p.Proposer]})
+	}
+	return out, nil
+}
+
+// changeData is the data to sign for the form.
+func (a *actions) changeData(ctx context.Context, tx *sql.Tx, f userChangeForm) (map[string]any, error) {
+	blocks, err := noCaseBlocks(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case f.Action == actionUserConfirmed && f.Record == nil && f.Proposal != "":
+		pending, err := users.Pending(blocks)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range pending {
+			if p.ID == f.Proposal {
+				return confirmation(p.ID, p.Record), nil
+			}
+		}
+		return map[string]any{"proposal": f.Proposal}, nil // the rules say why it cannot be confirmed
+	case f.Action == actionUserProposed && f.Record != nil && f.Record.Active != nil && f.Proposal == "":
+		var cert [32]byte
+		if len(f.Record.Chain) > 0 {
+			chain := parseChain(f.Record.Chain)
+			if len(chain) > 0 {
+				cert = sha256.Sum256(chain[0].Raw)
+			}
+			_, err := auth.CurrentList(ctx, a.cfg.DB, chain, a.cfg.Roots, cert, a.now())
+			if errors.Is(err, auth.ErrSignInRefused) {
+				return nil, userRules
+			}
+			if err != nil {
+				return nil, err
+			}
+		} else { // the registered certificate stays
+			all, err := users.Project(blocks)
+			if err != nil {
+				return nil, err
+			}
+			found := false
+			for _, u := range all {
+				if u.UserID == f.Record.UserID {
+					cert, found = u.CertSHA256, true
+				}
+			}
+			if !found {
+				return nil, userRules
+			}
+		}
+		return map[string]any{"user_id": f.Record.UserID, "name": f.Record.Name, "role": f.Record.Role,
+			"cert_sha256": hex.EncodeToString(cert[:]), "active": *f.Record.Active}, nil
+	}
+	return nil, invalidData
+}
+
+func (a *actions) prepareUserChange(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var f userChangeForm
+	if !readJSON(w, r, maxAction, &f) {
+		return
+	}
+	ctx := r.Context()
+	id, err := ledger.NewID()
+	var content []byte
+	if err == nil {
+		err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
+			data, err := a.changeData(ctx, tx, f)
+			if err != nil {
+				return err
+			}
+			content, err = ledger.Content{Action: f.Action, Actor: sess.UserID, Role: string(sess.Role),
+				Data: data, ID: id, Time: a.now()}.Bytes()
+			if err != nil {
+				return invalidData
+			}
+			return users.Check(ctx, tx, content)
+		})
+	}
+	if err == nil {
+		err = a.keep(ctx, sess.UserID, id, content, nil)
+	}
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"id": id, "content": content})
+}
+
+func (a *actions) commitUserChange(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var f struct {
+		ID string `json:"id"`
+		signature
+	}
+	if !readJSON(w, r, maxAction, &f) {
+		return
+	}
+	// Saving goes on if the page is left: the officer has signed.
+	ctx := context.WithoutCancel(r.Context())
+	block, err := a.saveUserChange(ctx, sess, f.ID, f.signature)
+	if err != nil {
+		reason := ""
+		switch {
+		case errors.Is(err, users.ErrRefused):
+			reason = "rules"
+		case errors.Is(err, auth.ErrSigner) || errors.Is(err, badSignature):
+			reason = "signature"
+		}
+		if reason != "" {
+			if qerr := auditlog.Queue(ctx, a.cfg.DB, auditlog.Event{Time: a.now(), UserID: sess.UserID, Role: string(sess.Role),
+				IP: address(r), Action: actionUserChange, Target: f.ID, Result: "refused:" + reason}); qerr != nil {
+				fail(w, "record a refused user change", qerr)
+				return
+			}
+		}
+		refuse(w, err)
+		return
+	}
+	writeJSON(w, saved(block))
+}
+
+// saveUserChange judges the signature first and then the rules, so that each refusal names its own cause.
+func (a *actions) saveUserChange(ctx context.Context, sess *auth.Session, id string, sig signature) (ledger.Block, error) {
+	var none ledger.Block
+	p, err := a.waiting(ctx, sess.UserID, id)
+	if err != nil {
+		return none, err
+	}
+	if p.Action != actionUserProposed && p.Action != actionUserConfirmed {
+		return none, notPrepared
+	}
+	s, err := a.dsc(ctx, sess.UserID, sig)
+	if err != nil {
+		return none, err
+	}
+	if err := a.verify(ctx, sess.UserID, p.content, s); err != nil {
+		return none, err
+	}
+	if err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error { return users.Check(ctx, tx, p.content) }); err != nil {
+		return none, err
+	}
+	return users.Save(ctx, a.cfg.DB, ledger.Signed{Content: p.content, Signatures: []ledger.Signature{s}},
+		a.now(), a.cfg.Roots, a.lists, used)
+}

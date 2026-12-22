@@ -215,7 +215,7 @@ func (p *Program) askSign(w http.ResponseWriter, r *http.Request) {
 		return
 	case p.pending(kindSign) != nil:
 		status, problem = http.StatusConflict, "another signature is waiting in the signing program"
-	case p.sitting.actor != "" && contents[0].actor != p.sitting.actor:
+	case p.sitting.actor != "" && contents[0].actor != p.sitting.actor && !contents[0].severalSigners():
 		status, problem = http.StatusUnprocessableEntity, "this content is for another officer than the one who is signed in"
 	default:
 		if _, err := p.picksFor(contents); err != nil {
