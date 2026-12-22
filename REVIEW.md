@@ -378,6 +378,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-34 · What the Auditor checks before it stores a block (F6.2) — 2026-12-22
+- **Question:** SDS §3.6 leaves some cases open.  **Chosen:**
+  - The Auditor uses only its own blocks, its own root certificates and its own revocation lists. It does not check that a file named in a block is really in the store, because it has no file store; the nightly file check (F6.10) does that.
+  - A block that waited because the Auditor could not be reached is stored and marked "late". Differences of up to 60 seconds are not late.
+  - A certificate withdrawn before the block was saved: refused. Withdrawn between saving and receipt: stored and marked late.
+  - The main server's clock is sent with each block. If it is missing, the block is stored and marked late.
+  **Not decided:** how new revocation lists reach the Auditor server; a feature must be added for it.  **Undo cost:** low.
+
 ### [ ] D-33 · Resubmission, change of analyst and the lock PIN (F4.14 to F4.16) — 2026-12-22
 - **Question:** the SDS leaves some points open.  **Chosen:**
   - **Lock PIN:** it belongs to one version of the registration. When a rejected case is sent again, the IO types the PIN again. An older PIN is never shown, so a wrong PIN can be corrected, and an item number used for another device cannot show the first device's PIN.
