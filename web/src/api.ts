@@ -57,6 +57,14 @@ export const setCsrfToken = (token: string) => {
   csrfToken = token;
 };
 
+let sessionEnded = () => {};
+/** `listener` is called when the server answers 401 to a signed-in page's request. */
+export const onSessionEnded = (listener: () => void) => {
+  sessionEnded = listener;
+};
+// For these a 401 is an ordinary answer: a refused sign-in, "nobody is signed in", or already signed out.
+const MAY_BE_SIGNED_OUT = /^\/api\/(sign-in|sign-out$|me$)/;
+
 export async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -74,6 +82,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   } catch {
     throw new ApiError("unreachable", messages.unreachable);
   }
+  if (res.status === 401 && !MAY_BE_SIGNED_OUT.test(path)) sessionEnded();
   if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"));
   if (res.status === 204) return undefined as T;
   // A page that is not JSON means the endpoint is not there.

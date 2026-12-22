@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Receiving, Returning } from "./api";
-import { CaseDetails, ItemEditor, ItemsTable, LockField, NewCaseScreen } from "./intake";
+import { CaseDetails, isTyped, ItemEditor, ItemsTable, LockField, NewCaseScreen } from "./intake";
 import { detailsData, detailsProblems, EMPTY_DETAILS, itemData, itemProblems, newItem, nextMark, type DetailsForm, type ItemForm } from "./intakeData";
 import { EMPTY_RECEIPT, receiveData, ReceiveView, returnData, ReturnView, seenDiffers, type Receipt } from "./signing";
 
@@ -47,6 +47,16 @@ describe("registration data", () => {
   it("marks items A, B, C", () => {
     expect(nextMark([])).toBe("A");
     expect(nextMark(["A", "C"])).toBe("B");
+  });
+});
+
+describe("what would be lost if the sign-in ended", () => {
+  it("is nothing on an untouched form, and anything typed, attached or added", () => {
+    expect(isTyped(EMPTY_DETAILS, [], [], null)).toBe(false);
+    expect(isTyped({ ...EMPTY_DETAILS, unit: "C" }, [], [], null)).toBe(true);
+    expect(isTyped(EMPTY_DETAILS, [{ kind: "request_letter", name: "a.pdf", size: 1, sha256: hash }], [], null)).toBe(true);
+    expect(isTyped(EMPTY_DETAILS, [], [item], null)).toBe(true);
+    expect(isTyped(EMPTY_DETAILS, [], [], newItem("sim", "A"))).toBe(true);
   });
 });
 

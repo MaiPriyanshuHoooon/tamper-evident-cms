@@ -1,7 +1,7 @@
 // Only fetch is faked, and the clock where ten minutes would otherwise pass.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { signOutEverywhere } from "./App";
-import { errorFor, request, type ApiError } from "./api";
+import { endedSession, signOutEverywhere } from "./App";
+import { errorFor, onSessionEnded, request, type ApiError } from "./api";
 import { signActions, signInWithToken } from "./sign";
 import source from "./signer.ts?raw";
 import { endSitting, hasSitting, NO_ANSWER, pair, pickFile } from "./signer";
@@ -246,5 +246,58 @@ describe("sign-out", () => {
     expect(warning).toContain("Remove your DSC token");
     expect(made().at(-1)).toBe("POST /api/sign-out");
     expect(hasSitting()).toBe(false);
+  });
+});
+
+describe("a session that has ended", () => {
+  const listen = () => {
+    const ended = vi.fn();
+    onSessionEnded(ended);
+    return ended;
+  };
+  afterEach(() => onSessionEnded(() => {}));
+
+  it.each(["/api/dashboard", "/api/actions/prepare", "/api/files"])("is told to the page after a 401 from %s", async (path) => {
+    const ended = listen();
+    routes[`GET ${path}`] = { status: 401, text: "no" };
+    await request("GET", path).catch(() => {});
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("is not assumed from a refused sign-in, the first question or another refusal", async () => {
+    const ended = listen();
+    routes["POST /api/sign-in"] = { status: 401, text: "no" };
+    routes["GET /api/me"] = { status: 401, text: "no" };
+    routes["GET /api/dashboard"] = { status: 403, text: "no" };
+    await request("POST", "/api/sign-in").catch(() => {});
+    await request("GET", "/api/me").catch(() => {});
+    await request("GET", "/api/dashboard").catch(() => {});
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it("locks the token and says so, and says when typed text is lost", async () => {
+    await settle(pair("Yw==", signal()));
+    expect(await endedSession(false)).toBe("Your sign-in has ended. Sign in again.");
+    expect(made().at(-1)).toBe("POST signer:/v1/end");
+    expect(hasSitting()).toBe(false);
+    expect(await endedSession(true)).toBe("Your sign-in has ended. Sign in again. What you typed in New case is lost.");
+  });
+
+  it("tells the officer to remove the token when the program does not answer", async () => {
+    await settle(pair("Yw==", signal()));
+    routes["POST signer:/v1/end"] = "down";
+    expect(await endedSession(false)).toContain("Remove your DSC token.");
+  });
+
+  it("counts as signed out when Sign out is selected", async () => {
+    const ended = listen();
+    routes["POST /api/sign-out"] = { status: 401, text: "no" };
+    expect(await signOutEverywhere()).toBe("");
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it("is still an error when sign-out fails otherwise", async () => {
+    routes["POST /api/sign-out"] = { status: 500, text: "x" };
+    await expect(signOutEverywhere()).rejects.toThrow("server reported an error");
   });
 });

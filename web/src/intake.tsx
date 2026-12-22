@@ -1,6 +1,6 @@
 // New case, steps 1 and 2 (ui-spec §4.1: intake-a, intake-b). Step 3, review
 // and sign, has no approved design yet.
-import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { createDraft, saveDraft, saveLock, type Me } from "./api";
 import { formatDateTime } from "./format";
 import { fileSize, PickFile } from "./files";
@@ -287,6 +287,13 @@ export function ItemsTable({ items, docs, onEdit }: { items: ItemForm[]; docs: D
   );
 }
 
+/** Whether the form holds anything that is lost when it is closed. A saved draft cannot yet be opened again. */
+export const isTyped = (details: DetailsForm, docs: Doc[], items: ItemForm[], editing: ItemForm | null) =>
+  docs.length > 0 || items.length > 0 || editing !== null || Object.values(details).some((v) => v !== "");
+let typed = false;
+/** For the message when the sign-in ends while New case is open. */
+export const newCaseTyped = () => typed;
+
 export function NewCaseScreen({ me }: { me: Me }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState(EMPTY_DETAILS);
@@ -298,6 +305,13 @@ export function NewCaseScreen({ me }: { me: Me }) {
   const [draftId, setDraftId] = useState("");
   const [savedAt, setSavedAt] = useState("");
   const [saveError, setSaveError] = useState("");
+
+  useEffect(() => {
+    typed = isTyped(details, docs, items, editing);
+    return () => {
+      typed = false;
+    };
+  }, [details, docs, items, editing]);
 
   const addDoc = (d: Doc) => setDocs((all) => [...all.filter((o) => !(o.sha256 === d.sha256 && o.mark === d.mark)), d]);
 

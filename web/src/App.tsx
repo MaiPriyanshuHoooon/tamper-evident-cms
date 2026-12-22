@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { asApiError, getMe, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { asApiError, getMe, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { newCaseTyped } from "./intake";
 import { withTransition } from "./motion";
 import { resolve } from "./pages";
 import { SCREENS } from "./screens";
@@ -10,14 +11,30 @@ import { Banner, Layout, TopBar } from "./ui";
 
 /** Returns a warning if the token may still be unlocked. The server session is ended in every case. */
 export async function signOutEverywhere(): Promise<string> {
-  let warning = "";
+  const warning = await lockToken();
+  try {
+    await signOut();
+  } catch (e) {
+    // The session had already ended, so the officer is signed out.
+    if (asApiError(e).kind !== "signed_out") throw e;
+  }
+  return warning;
+}
+
+/** Ends the signing sitting. Returns a warning if the token may still be unlocked. */
+async function lockToken(): Promise<string> {
   try {
     await endSitting();
+    return "";
   } catch (e) {
-    warning = `${failureText(e)} Remove your DSC token.`;
+    return `${failureText(e)} Remove your DSC token.`;
   }
-  await signOut();
-  return warning;
+}
+
+/** The words for the sign-in screen when the server says that the session has ended. */
+export async function endedSession(typed: boolean): Promise<string> {
+  const lost = typed ? "What you typed in New case is lost." : "";
+  return ["Your sign-in has ended. Sign in again.", lost, await lockToken()].filter(Boolean).join(" ");
 }
 
 export type Session = { state: "loading" } | { state: "signed_out"; notice?: string } | { state: "error"; error: ApiError } | { state: "ok"; me: Me };
@@ -73,6 +90,29 @@ export function App() {
     );
   }, []);
 
+  const signedIn = useRef(false);
+  signedIn.current = session.state === "ok";
+  const ending = useRef(false);
+  const signedOut = useCallback((notice: string) => {
+    setSignOutError("");
+    setCsrfToken("");
+    window.location.hash = "";
+    setSession({ state: "signed_out", notice });
+  }, []);
+  useEffect(() => {
+    onSessionEnded(() => {
+      // Several requests may be refused together; the page leaves once.
+      if (!signedIn.current || ending.current) return;
+      ending.current = true;
+      // Read now, while the screen that holds the typed text is still open.
+      endedSession(newCaseTyped()).then((notice) => {
+        ending.current = false;
+        signedOut(notice);
+      });
+    });
+    return () => onSessionEnded(() => {});
+  }, [signedOut]);
+
   useEffect(() => {
     load();
     const changed = () => withTransition(() => setHash(window.location.hash));
@@ -81,15 +121,7 @@ export function App() {
   }, [load]);
 
   const leave = () => {
-    signOutEverywhere().then(
-      (notice) => {
-        setSignOutError("");
-        setCsrfToken("");
-        window.location.hash = "";
-        setSession({ state: "signed_out", notice });
-      },
-      (e) => setSignOutError(asApiError(e).message),
-    );
+    signOutEverywhere().then(signedOut, (e) => setSignOutError(asApiError(e).message));
   };
 
   return <AppView session={session} hash={hash} onSignedIn={load} onSignOut={leave} signOutError={signOutError} />;
