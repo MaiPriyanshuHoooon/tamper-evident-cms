@@ -32,7 +32,11 @@ const messages: Record<ErrorKind, string> = {
   server: "The server reported an error. Try again, and tell your administrator if it continues.",
 };
 
-export function errorFor(status: number, detail = ""): ApiError {
+export function errorFor(status: number, detail = "", retryAfter: string | null = null): ApiError {
+  if (status === 429) {
+    const wait = retryAfter && /^\d+$/.test(retryAfter) ? `after ${retryAfter} seconds` : "later";
+    return new ApiError("rejected", `Too many tries. Try again ${wait}.`);
+  }
   const kind: ErrorKind =
     status === 401 ? "signed_out"
     : status === 403 ? "refused"
@@ -69,7 +73,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   } catch {
     throw new ApiError("unreachable", messages.unreachable);
   }
-  if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message));
+  if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"));
   if (res.status === 204) return undefined as T;
   // A page that is not JSON means the endpoint is not there.
   if (!res.headers.get("Content-Type")?.includes("application/json")) {
@@ -78,31 +82,27 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   return (await res.json()) as T;
 }
 
-// ---- Sign-in
-
-export interface SignInStart {
-  sign_in_id: string;
-}
-export interface SignInState {
-  state: "waiting" | "done" | "refused";
-}
+// ---- Sign-in and sign-out. []byte values are standard base64.
 
 export const getMe = () => request<Me>("GET", "/api/me");
-export const startSignIn = (user_id: string, password: string, otp: string) =>
-  request<SignInStart>("POST", "/api/sign-in", { user_id, password, otp });
-/** The signing program completes the DSC step with the server; the page only asks how it went. */
-export const getSignInState = (id: string) => request<SignInState>("GET", `/api/sign-in/${encodeURIComponent(id)}`);
+export const getChallenge = () => request<{ id: string; challenge: string }>("POST", "/api/sign-in/challenge");
+/** 204 with the session cookie. Every refusal is 401 with the same words. */
+export const signIn = (body: { id: string; user_id: string; password: string; otp: string; chain: string[]; signature: string }) =>
+  request<void>("POST", "/api/sign-in", body);
 export const signOut = () => request<void>("POST", "/api/sign-out");
 
-// ---- Signed actions (SDS §3.3: prepare, then commit by the signing program)
+// ---- Signed actions (SDS §3.3): prepare, sign in the signing program, commit
 
 export interface Prepared {
   id: string;
+  /** The exact bytes to sign. */
   content: string;
 }
 /** Action names are those of SDS §10.3. One call makes one block, so one case. */
 export const prepareAction = (action: string, case_ref: string, data: unknown) =>
   request<Prepared>("POST", "/api/actions/prepare", { action, case_ref, data });
+export const commitAction = (id: string, chain: string[], signature: string) =>
+  request<{ block: number; code: string }>("POST", `/api/actions/${encodeURIComponent(id)}/commit`, { chain, signature });
 
 // ---- Dashboards: GET /api/dashboard answers for the signed-in role
 

@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionButtonView, Count, endTransition, runAction, Skeleton, withTransition, type Phase } from "./motion";
-import { NOT_HANDED_OVER, SignButton } from "./sign";
+import { SignButton } from "./sign";
 import css from "./styles.css?raw";
 import { Kpis, Table } from "./ui";
 
@@ -95,7 +95,7 @@ describe("the tick", () => {
     expect(seen).toEqual(["busy", "done"]);
 
     seen.length = 0;
-    await runAction(async () => ({ ok: false, message: NOT_HANDED_OVER }), (p) => seen.push(p));
+    await runAction(async () => ({ ok: false, message: "Nothing was saved." }), (p) => seen.push(p));
     expect(seen).toEqual(["busy", "idle"]);
   });
 

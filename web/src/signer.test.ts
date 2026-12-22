@@ -1,0 +1,189 @@
+// Only fetch is faked, and the clock where ten minutes would otherwise pass.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { signOutEverywhere } from "./App";
+import { errorFor } from "./api";
+import { signActions, signInWithToken } from "./sign";
+import source from "./signer.ts?raw";
+import { endSitting, hasSitting, NO_ANSWER, pair, pickFile } from "./signer";
+import { signInFailure } from "./signin";
+
+const SIGNER = "http://127.0.0.1:47615";
+const SECRET = "bearer-secret-123";
+
+interface Call {
+  url: string;
+  method: string;
+  auth?: string;
+  body?: Record<string, unknown>;
+}
+type Reply = { status?: number; json?: unknown; text?: string; headers?: Record<string, string> } | "down";
+
+let calls: Call[] = [];
+let routes: Record<string, Reply> = {};
+const key = (c: Call) => `${c.method} ${c.url.replace(SIGNER, "signer:")}`;
+
+beforeEach(() => {
+  calls = [];
+  routes = {
+    "POST /api/sign-in/challenge": { json: { id: "ch1", challenge: "Y2hhbGxlbmdl" } },
+    "POST signer:/v1/pair": { json: { id: "p1" } },
+    "GET signer:/v1/pair/p1": { json: { state: "done", session: SECRET, chain: ["Y2VydA=="], signature: "c2ln" } },
+    "POST /api/sign-in": { status: 204 },
+    "POST /api/actions/prepare": { json: { id: "a1", content: "Y29udGVudA==" } },
+    "POST signer:/v1/sign": { json: { id: "s1" } },
+    "GET signer:/v1/sign/s1": { json: { state: "done", signatures: ["c2lnMQ=="], chain: ["Y2VydA=="] } },
+    "POST /api/actions/a1/commit": { json: { block: 48223, code: "ab" } },
+    "POST signer:/v1/end": { status: 204 },
+    "POST /api/sign-out": { status: 204 },
+  };
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit & { headers: Record<string, string> }) => {
+    const call: Call = { url, method: init.method ?? "GET", auth: init.headers.Authorization, body: init.body ? JSON.parse(String(init.body)) : undefined };
+    calls.push(call);
+    const reply = routes[key(call)];
+    if (reply === undefined) throw new Error(`no route for ${key(call)}`);
+    if (reply === "down") throw new TypeError("Failed to fetch");
+    const body = reply.json !== undefined ? JSON.stringify(reply.json) : (reply.text ?? null);
+    const type = reply.json !== undefined ? "application/json" : "text/plain";
+    return new Response(reply.status === 204 ? null : body, { status: reply.status ?? 200, headers: { "Content-Type": type, ...reply.headers } });
+  });
+});
+afterEach(async () => {
+  routes["POST signer:/v1/end"] = { status: 204 };
+  await endSitting();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const signal = () => new AbortController().signal;
+/** Lets the fake clock run until the promise settles. */
+async function settle<T>(p: Promise<T>): Promise<T> {
+  let open = true;
+  const done = p.finally(() => (open = false));
+  done.catch(() => {});
+  while (open) await vi.advanceTimersByTimeAsync(1000);
+  return done;
+}
+const made = () => calls.map(key);
+const actions = [{ action: "items.assigned", case_ref: "299/2026", data: { items: [] } }];
+const creds = { userId: "rsharma", password: "pw", otp: "482917" };
+
+describe("sign-in", () => {
+  it("takes the server's challenge to the program and the signature back", async () => {
+    await settle(signInWithToken(creds, signal(), () => {}));
+    expect(made()).toEqual(["POST /api/sign-in/challenge", "POST signer:/v1/pair", "GET signer:/v1/pair/p1", "POST /api/sign-in"]);
+    expect(calls[1]?.body).toEqual({ challenge: "Y2hhbGxlbmdl" });
+    expect(calls[3]?.body).toEqual({ id: "ch1", user_id: "rsharma", password: "pw", otp: "482917", chain: ["Y2VydA=="], signature: "c2ln" });
+  });
+
+  it("locks the token again when the server refuses, with one message for every refusal", async () => {
+    routes["POST /api/sign-in"] = { status: 401, text: "no" };
+    const error = await settle(signInWithToken(creds, signal(), () => {})).catch((e) => e);
+    expect(signInFailure(error)).toEqual({ refused: true, message: "Sign-in was refused. Check your details and try again." });
+    expect(made().at(-1)).toBe("POST signer:/v1/end");
+    expect(hasSitting()).toBe(false);
+  });
+
+  it("says how long to wait after too many tries", () => {
+    expect(errorFor(429, "", "30").message).toBe("Too many tries. Try again after 30 seconds.");
+    expect(errorFor(429).message).toBe("Too many tries. Try again later.");
+  });
+});
+
+describe("a signed action", () => {
+  it("is prepared, signed and committed, and only then reported as done", async () => {
+    const outcome = await settle(signActions(actions, signal()));
+    expect(outcome).toEqual({ ok: true, message: "Signed and saved as block 48223." });
+    expect(made().slice(3)).toEqual(["POST /api/actions/prepare", "POST signer:/v1/sign", "GET signer:/v1/sign/s1", "POST /api/actions/a1/commit"]);
+    expect(calls.at(-1)?.body).toEqual({ chain: ["Y2VydA=="], signature: "c2lnMQ==" });
+  });
+
+  const fails: [string, string, Reply, string][] = [
+    ["cancel in the program", "GET signer:/v1/sign/s1", { json: { state: "cancelled" } }, "You cancelled"],
+    ["no sitting (401)", "POST signer:/v1/sign", { status: 401, text: "x" }, "no sitting"],
+    ["one already waiting (409)", "POST signer:/v1/sign", { status: 409, text: "x" }, "already waiting"],
+    ["a refusal with its text (422)", "POST signer:/v1/sign", { status: 422, text: "content for another officer" }, "content for another officer"],
+    ["a silent program", "POST signer:/v1/sign", "down", NO_ANSWER],
+  ];
+  it.each(fails)("saves nothing on %s", async (_name, route, reply, words) => {
+    routes[route] = reply;
+    const outcome = await settle(signActions(actions, signal()));
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain("Nothing was saved.");
+    expect(outcome.message).toContain(words);
+    expect(made()).not.toContain("POST /api/actions/a1/commit");
+  });
+
+  it("is not done when the server refuses the commit", async () => {
+    routes["POST /api/actions/a1/commit"] = { status: 409, text: "the case changed" };
+    const outcome = await settle(signActions(actions, signal()));
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain("the case changed");
+  });
+});
+
+describe("polling", () => {
+  const waiting = () => (routes["GET signer:/v1/pair/p1"] = { json: { state: "waiting" } });
+
+  it("stops when the page is left", async () => {
+    waiting();
+    const controller = new AbortController();
+    const result = pair("Yw==", controller.signal).catch((e) => e.kind);
+    await vi.advanceTimersByTimeAsync(3500);
+    const asked = calls.length;
+    expect(asked).toBe(4);
+    controller.abort();
+    expect(await result).toBe("stopped");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls).toHaveLength(asked);
+  });
+
+  it("gives up after ten minutes", async () => {
+    waiting();
+    expect(await settle(pair("Yw==", signal()).catch((e) => e.kind))).toBe("timeout");
+    expect(calls.length).toBeGreaterThan(590);
+    expect(calls.length).toBeLessThanOrEqual(601);
+  });
+
+  it("returns the picked file with its name, size and fingerprint", async () => {
+    await settle(pair("Yw==", signal()));
+    routes["POST signer:/v1/files"] = { json: { id: "f1" } };
+    routes["GET signer:/v1/files/f1"] = { json: { state: "done", name: "a.pdf", size: 12, sha256: "ab12" } };
+    expect(await settle(pickFile(signal()))).toEqual({ name: "a.pdf", size: 12, sha256: "ab12", content: "/v1/files/f1/content" });
+  });
+});
+
+describe("the bearer", () => {
+  it("goes only to the signing program, only in the header", async () => {
+    await settle(signActions(actions, signal()));
+    for (const c of calls) {
+      expect(c.url).not.toContain(SECRET);
+      expect(JSON.stringify(c.body ?? {})).not.toContain(SECRET);
+      if (!c.url.startsWith(SIGNER)) expect(c.auth).toBeUndefined();
+    }
+    expect(calls.find((c) => key(c) === "POST signer:/v1/sign")?.auth).toBe(`Bearer ${SECRET}`);
+  });
+
+  it("is never stored or logged", () => {
+    expect(source).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|console\./);
+  });
+});
+
+describe("sign-out", () => {
+  it("ends the sitting and then the session", async () => {
+    await settle(pair("Yw==", signal()));
+    expect(await signOutEverywhere()).toBe("");
+    expect(made().slice(-2)).toEqual(["POST signer:/v1/end", "POST /api/sign-out"]);
+    expect(hasSitting()).toBe(false);
+  });
+
+  it("still signs out of the server when the program does not answer", async () => {
+    await settle(pair("Yw==", signal()));
+    routes["POST signer:/v1/end"] = "down";
+    const warning = await signOutEverywhere();
+    expect(warning).toContain(NO_ANSWER);
+    expect(warning).toContain("Remove your DSC token");
+    expect(made().at(-1)).toBe("POST /api/sign-out");
+    expect(hasSitting()).toBe(false);
+  });
+});

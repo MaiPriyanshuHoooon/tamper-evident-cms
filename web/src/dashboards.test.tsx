@@ -1,9 +1,8 @@
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ActivityScreen, UsersView } from "./admin";
 import type { AnalystDashboard, IoDashboard, LabManagerDashboard, TeamLeadDashboard, UsersPage } from "./api";
 import { AnalystDashboardView, assignActions, IoDashboardView, LabManagerDashboardView, pickKey, TeamLeadDashboardView } from "./dashboards";
-import { NOT_HANDED_OVER, prepareAll } from "./sign";
 
 const now = new Date("2026-12-09T05:00:00Z");
 const io: IoDashboard = {
@@ -104,14 +103,3 @@ describe("Super Admin", () => {
   });
 });
 
-describe("signing", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  const actions = [{ action: "items.assigned", case_ref: "299/2026", data: {} }];
-
-  it("never says something was signed", async () => {
-    vi.stubGlobal("fetch", async () => new Response('{"id":"1","content":"{}"}', { headers: { "Content-Type": "application/json" } }));
-    expect(await prepareAll(actions)).toBe(NOT_HANDED_OVER);
-    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
-    expect(await prepareAll(actions)).toBe("Nothing was signed. The server could not be reached. Check the connection and try again.");
-  });
-});

@@ -1,0 +1,149 @@
+// The client of cms-signer, the signing program on the officer's computer
+// (walkthrough M2 F2.5). The program never talks to the server: this page
+// carries data between them. []byte values are standard base64.
+
+const BASE = "http://127.0.0.1:47615";
+const POLL_MS = 1000;
+const GIVE_UP_MS = 10 * 60 * 1000; // as the program's own request expiry
+
+export const NO_ANSWER =
+  "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.";
+
+export type SignerErrorKind = "unreachable" | "no_sitting" | "waiting" | "refused" | "cancelled" | "timeout" | "stopped" | "failed";
+
+export class SignerError extends Error {
+  constructor(
+    readonly kind: SignerErrorKind,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+// The bearer of this sitting. In memory only: never stored, never in an
+// address, never written to a log. A reload forgets it.
+let bearer = "";
+export const hasSitting = () => bearer !== "";
+
+async function call(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (bearer) headers.Authorization = `Bearer ${bearer}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      headers,
+      signal,
+      credentials: "omit",
+      cache: "no-store",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    if (signal?.aborted) throw new SignerError("stopped", "Stopped.");
+    throw new SignerError("unreachable", NO_ANSWER);
+  }
+  if (res.ok) return res;
+  const text = (await res.text()).trim();
+  if (res.status === 401) {
+    bearer = "";
+    throw new SignerError("no_sitting", "The signing program has no sitting for this page. Try again to unlock your token.");
+  }
+  if (res.status === 409) throw new SignerError("waiting", "A request is already waiting in the signing program. Answer it there first.");
+  if (res.status === 422) throw new SignerError("refused", `The signing program refused: ${text}`);
+  throw new SignerError("failed", `The signing program reported an error. ${text}`);
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      reject(new SignerError("stopped", "Stopped."));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+interface Answer {
+  state: "waiting" | "cancelled" | "done";
+}
+
+/** Asks about once a second until the officer has answered in the program's window. */
+async function answerTo<T extends Answer>(path: string, signal: AbortSignal): Promise<T> {
+  const until = Date.now() + GIVE_UP_MS;
+  while (Date.now() < until) {
+    await pause(POLL_MS, signal);
+    const answer = (await (await call("GET", path, undefined, signal)).json()) as T;
+    if (answer.state === "done") return answer;
+    if (answer.state === "cancelled") throw new SignerError("cancelled", "You cancelled in the signing program. Nothing was done.");
+  }
+  throw new SignerError("timeout", "The signing program was not answered in time. Nothing was done. Try again.");
+}
+
+async function ask(path: string, body: unknown, signal: AbortSignal): Promise<string> {
+  const { id } = (await (await call("POST", path, body, signal)).json()) as { id: string };
+  return `${path}/${encodeURIComponent(id)}`;
+}
+
+export interface Signed {
+  chain: string[];
+  signature: string;
+}
+
+/** Opens a sitting: the officer types the PIN in the program, which signs the challenge. */
+export async function pair(challenge: string, signal: AbortSignal): Promise<Signed> {
+  bearer = "";
+  const path = await ask("/v1/pair", { challenge }, signal);
+  const a = await answerTo<Answer & Signed & { session: string }>(path, signal);
+  bearer = a.session;
+  return { chain: a.chain, signature: a.signature };
+}
+
+/** One click in the program signs what is listed here. */
+export async function sign(contents: string[], signal: AbortSignal): Promise<{ chain: string[]; signatures: string[] }> {
+  const path = await ask("/v1/sign", { contents }, signal);
+  const a = await answerTo<Answer & { chain: string[]; signatures: string[] }>(path, signal);
+  return { chain: a.chain, signatures: a.signatures };
+}
+
+export interface PickedFile {
+  name: string;
+  size: number;
+  sha256: string;
+  /** Where the bytes can be fetched from, for the upload. */
+  content: string;
+}
+
+/** The officer picks the file in the program's own window, which fingerprints it. */
+export async function pickFile(signal: AbortSignal): Promise<PickedFile> {
+  const path = await ask("/v1/files", undefined, signal);
+  const a = await answerTo<Answer & { name: string; size?: number; sha256: string }>(path, signal);
+  return { name: a.name, size: a.size ?? 0, sha256: a.sha256, content: `${path}/content` };
+}
+
+export async function fileBytes(file: PickedFile, signal: AbortSignal): Promise<Blob> {
+  const res = await call("GET", file.content, undefined, signal);
+  try {
+    // The program holds back the last byte of a file that has changed.
+    return await res.blob();
+  } catch {
+    throw new SignerError("failed", "The file could not be read in full. It may have changed. Pick it again.");
+  }
+}
+
+/** Ends the sitting and locks the token. Without a sitting there is nothing to end. */
+export async function endSitting(): Promise<void> {
+  if (!bearer) return;
+  try {
+    await call("POST", "/v1/end");
+  } catch (e) {
+    if (!(e instanceof SignerError && e.kind === "no_sitting")) throw e;
+  } finally {
+    bearer = "";
+  }
+}

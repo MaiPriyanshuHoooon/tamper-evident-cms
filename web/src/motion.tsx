@@ -144,9 +144,11 @@ export function ActionButtonView({ phase, message, className = "", icon, disable
 }
 
 /** `resetKey` changes when what was confirmed changes, which takes the tick away. */
-export function ActionButton({ act, resetKey = "", ...view }: {
+/** `once`: after success the same thing cannot be done again. */
+export function ActionButton({ act, resetKey = "", once, ...view }: {
   act: () => Promise<Outcome>;
   resetKey?: string;
+  once?: boolean;
   className?: string;
   icon?: IconName;
   disabled?: boolean;
@@ -160,6 +162,7 @@ export function ActionButton({ act, resetKey = "", ...view }: {
     <ActionButtonView
       {...view}
       phase={current ? state.phase : "idle"}
+      disabled={view.disabled || (once && current && state.phase === "done")}
       message={current ? state.message : ""}
       onClick={() => {
         const key = latest.current;

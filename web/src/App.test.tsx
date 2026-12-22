@@ -27,8 +27,8 @@ describe("App", () => {
 });
 
 describe("sign in", () => {
-  const form = renderToString(<SignInForm busy={false} error="" onSubmit={noop} />);
-  const waiting = renderToString(<SignInWaiting userId="rsharma" error="" onCancel={noop} />);
+  const form = renderToString(<SignInForm error="" onSubmit={noop} />);
+  const waiting = renderToString(<SignInWaiting userId="rsharma" checking={false} onCancel={noop} />);
 
   it("asks for user ID, password and one-time code, and has no PIN field", () => {
     const names = [...form.matchAll(/<input[^>]*name="([^"]+)"/g)].map((m) => m[1]);

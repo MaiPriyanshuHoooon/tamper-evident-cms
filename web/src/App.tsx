@@ -3,10 +3,24 @@ import { asApiError, getMe, setCsrfToken, signOut, type ApiError, type Me } from
 import { withTransition } from "./motion";
 import { resolve } from "./pages";
 import { SCREENS } from "./screens";
+import { failureText } from "./sign";
+import { endSitting } from "./signer";
 import { SignIn } from "./signin";
 import { Banner, Layout, TopBar } from "./ui";
 
-export type Session = { state: "loading" } | { state: "signed_out" } | { state: "error"; error: ApiError } | { state: "ok"; me: Me };
+/** Returns a warning if the token may still be unlocked. The server session is ended in every case. */
+export async function signOutEverywhere(): Promise<string> {
+  let warning = "";
+  try {
+    await endSitting();
+  } catch (e) {
+    warning = `${failureText(e)} Remove your DSC token.`;
+  }
+  await signOut();
+  return warning;
+}
+
+export type Session = { state: "loading" } | { state: "signed_out"; notice?: string } | { state: "error"; error: ApiError } | { state: "ok"; me: Me };
 
 export function AppView({ session, hash, onSignedIn, onSignOut, signOutError }: {
   session: Session;
@@ -15,7 +29,7 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError }: 
   onSignOut: () => void;
   signOutError?: string;
 }) {
-  if (session.state === "signed_out") return <SignIn onSignedIn={onSignedIn} />;
+  if (session.state === "signed_out") return <SignIn notice={session.notice} onSignedIn={onSignedIn} />;
   if (session.state !== "ok") {
     return (
       <>
@@ -67,11 +81,12 @@ export function App() {
   }, [load]);
 
   const leave = () => {
-    signOut().then(
-      () => {
+    signOutEverywhere().then(
+      (notice) => {
         setSignOutError("");
+        setCsrfToken("");
         window.location.hash = "";
-        setSession({ state: "signed_out" });
+        setSession({ state: "signed_out", notice });
       },
       (e) => setSignOutError(asApiError(e).message),
     );
