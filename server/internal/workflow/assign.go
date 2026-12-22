@@ -149,7 +149,7 @@ func writeAnalysts(ctx context.Context, tx *sql.Tx, caseRef string, as []Assigne
 // in the order given, each checked exactly as Apply checks it, in one transaction under the ledger
 // lock. If any block is refused, none is saved and no row changes. An empty list, two blocks of one
 // case, and any other action are refused with ErrInvalid.
-func ApplyAll(ctx context.Context, conn *sql.DB, blocks []ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) ([]ledger.Block, error) {
+func ApplyAll(ctx context.Context, conn *sql.DB, blocks []ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, also ...ledger.CheckFunc) ([]ledger.Block, error) {
 	if len(blocks) == 0 {
 		return nil, fmt.Errorf("%w: no block to save", ErrInvalid)
 	}
@@ -170,5 +170,5 @@ func ApplyAll(ctx context.Context, conn *sql.DB, blocks []ledger.Signed, savedAt
 			return nil, err
 		}
 	}
-	return ledger.AppendAllChecked(ctx, conn, blocks, savedAt, blockCheck(roots, lists))
+	return ledger.AppendAllChecked(ctx, conn, blocks, savedAt, ledger.Then(blockCheck(roots, lists), also...))
 }

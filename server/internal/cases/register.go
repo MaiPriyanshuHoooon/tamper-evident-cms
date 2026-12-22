@@ -43,6 +43,9 @@ func checkCaseRef(ref string, savedAt time.Time) error {
 	return fmt.Errorf("case reference %q must look like 311/2026: no leading zero, and a year from %d to this year", ref, firstCaseYear)
 }
 
+// ValidRef reports whether s has the form of a case reference, such as 311/2026 (D-13).
+func ValidRef(s string) bool { return caseRefPattern.MatchString(s) }
+
 // CaseRow is one row of the cases table.
 type CaseRow struct {
 	CaseRef, IO, Status string
@@ -101,9 +104,9 @@ func WriteResubmission(ctx context.Context, tx *sql.Tx, caseRef, io string, n in
 // items, signed once by the io (FR-CASE-03). The block is refused unless the
 // actor is an active io whose registered certificate made a valid signature,
 // the case reference is new, and every document and photograph is a stored
-// file. The rows are written in the block's transaction.
-func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
-	return ledger.AppendChecked(ctx, conn, s, savedAt,
+// file. The rows are written in the block's transaction, and so is what each of also writes.
+func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, also ...ledger.CheckFunc) (ledger.Block, error) {
+	return ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(
 		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 			r, err := parseRegistration(next, false)
 			if err != nil {
@@ -129,7 +132,7 @@ func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.T
 				return fmt.Errorf("%w: block %d: %w", ErrRefused, next.N, err)
 			}
 			return insert(ctx, tx, r.tables(), false)
-		})
+		}, also...))
 }
 
 // checkPhotographs refuses an item whose condition photograph is not a stored file, naming the

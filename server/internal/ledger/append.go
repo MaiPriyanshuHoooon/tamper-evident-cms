@@ -76,6 +76,19 @@ func Append(ctx context.Context, conn *sql.DB, s Signed, savedAt time.Time) (Blo
 // CheckFunc is the check of AppendChecked: it gets the block about to be inserted and the open transaction.
 type CheckFunc func(ctx context.Context, tx *sql.Tx, next Block) error
 
+// Then is first followed by each of more, in one transaction: a later one runs only when those before it passed.
+// A caller of a package that writes blocks uses it to write rows that must commit with the block.
+func Then(first CheckFunc, more ...CheckFunc) CheckFunc {
+	return func(ctx context.Context, tx *sql.Tx, next Block) error {
+		for _, check := range append([]CheckFunc{first}, more...) {
+			if err := check(ctx, tx, next); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
 // AppendChecked is Append with a check (SDS 3.4). After the lock, the head
 // read, the ID check and the case number, check gets the block about to be
 // inserted and the open transaction. It may read and write working-copy rows

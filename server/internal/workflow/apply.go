@@ -20,12 +20,12 @@ import (
 // checked against the actor's registered certificate; a session action carries a sign-in
 // session number and no signature (ADR-014). case.registered is written by cases.Register, and secret.revealed
 // by RevealSecret.
-// The checks are those of checkBlock.
-func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
+// The checks are those of checkBlock. What each of also writes commits with the block.
+func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, also ...ledger.CheckFunc) (ledger.Block, error) {
 	if err := precheck(s); err != nil {
 		return ledger.Block{}, err
 	}
-	return ledger.AppendChecked(ctx, conn, s, savedAt, blockCheck(roots, lists))
+	return ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(blockCheck(roots, lists), also...))
 }
 
 // precheck refuses a block of an action Apply does not write, or of the wrong kind, before the lock: the ledger

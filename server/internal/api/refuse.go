@@ -1,0 +1,90 @@
+package api
+
+// Every refusal of the case endpoints: a fixed code in the header Cms-Error and plain words as text. Nothing
+// from inside the server is sent.
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
+)
+
+type refusal struct {
+	status      int
+	code, words string
+}
+
+func (e refusal) Error() string { return "api: refused: " + e.code }
+
+var (
+	badRequest     = refusal{http.StatusBadRequest, "bad_request", "The server could not read the request."}
+	badType        = refusal{http.StatusUnsupportedMediaType, "bad_request", "The server could not read the request."}
+	tooLarge       = refusal{http.StatusRequestEntityTooLarge, "too_large", "What was sent is too large."}
+	notAllowed     = refusal{http.StatusForbidden, "not_allowed", "You may not take this action."}
+	notFound       = refusal{http.StatusNotFound, "not_found", "There is no such record for you."}
+	notPrepared    = refusal{http.StatusNotFound, "not_prepared", "This action is no longer waiting. Start it again."}
+	tooManyWaiting = refusal{http.StatusTooManyRequests, "too_many", "Too many actions are waiting for your signature. Try again in a few minutes."}
+	outOfOrder     = refusal{http.StatusConflict, "out_of_order", "The case is not in a state for this action. Open the page again."}
+	caseOnHold     = refusal{http.StatusConflict, "held", "The case is on hold. No action can be taken on it."}
+	caseExists     = refusal{http.StatusConflict, "case_exists", "A case with this reference is already registered."}
+	secondSigner   = refusal{http.StatusConflict, "second_signature", "This action needs a second officer to sign, which cannot be done from the screens yet."}
+	notAvailable   = refusal{http.StatusConflict, "not_available", "Release and download of a report are not available yet."}
+	useReveal      = refusal{http.StatusConflict, "use_reveal", "A lock PIN is revealed from its own button."}
+	unknownName    = refusal{http.StatusUnprocessableEntity, "unknown_action", "The server does not know this action."}
+	invalidData    = refusal{http.StatusUnprocessableEntity, "invalid", "Something in the record is missing or not in the expected form."}
+	mismatch       = refusal{http.StatusUnprocessableEntity, "mismatch", "The evidence does not match what was registered. Do not sign. Tell the Lab Manager."}
+	badSignature   = refusal{http.StatusUnprocessableEntity, "signature", "The signature was not accepted. Sign with your own registered DSC."}
+	noList         = refusal{http.StatusUnprocessableEntity, "revocation_list", "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."}
+)
+
+// refusals maps the errors of the case packages to a refusal. The first that matches counts, so a signature
+// that is not accepted is named before the wider refusal that wraps it.
+var refusals = []struct {
+	err error
+	as  refusal
+}{
+	{workflow.ErrHeld, caseOnHold},
+	{workflow.ErrOutOfOrder, outOfOrder},
+	{workflow.ErrStale, outOfOrder},
+	{ledger.ErrIDUsed, notPrepared},
+	{ledger.ErrTooLarge, tooLarge},
+	{auth.ErrNoCurrentList, noList},
+	{auth.ErrSigner, badSignature},
+	{workflow.ErrWrongKind, badSignature},
+	{workflow.ErrRole, notAllowed},
+	{workflow.ErrNotAssigned, notAllowed},
+	{workflow.ErrNotIO, notAllowed},
+	{workflow.ErrSelfReview, notAllowed},
+	{workflow.ErrUnknownAction, unknownName},
+	{workflow.ErrNotBuilt, unknownName},
+	{workflow.ErrMismatch, mismatch},
+	{workflow.ErrInvalid, invalidData},
+	{workflow.ErrUnknownItem, invalidData},
+	{cases.ErrInvalid, invalidData},
+	{cases.ErrRefused, invalidData},
+}
+
+// refuse answers with the refusal that err stands for. An error that is none of them is a fault of the server:
+// its cause goes to the log only.
+func refuse(w http.ResponseWriter, err error) {
+	var r refusal
+	if !errors.As(err, &r) {
+		found := false
+		for _, m := range refusals {
+			if errors.Is(err, m.err) {
+				r, found = m.as, true
+				break
+			}
+		}
+		if !found {
+			fail(w, "request", err)
+			return
+		}
+	}
+	w.Header().Set("Cms-Error", r.code)
+	http.Error(w, r.words, r.status)
+}

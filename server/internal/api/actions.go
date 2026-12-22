@@ -1,0 +1,408 @@
+package api
+
+// Signed actions (SDS §3.3): the server makes the exact bytes to sign and keeps them for a short time (prepare);
+// the page sends back the signature over them, and the block is saved (commit, reveal). The page never chooses
+// the actor, the role, the time, the one-time ID or the sign-in number.
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
+)
+
+const (
+	// maxAction is the largest prepare or commit request: the content of one block is at most 1 MiB (S11).
+	maxAction = 1 << 20
+	// preparedPerUser bounds the actions of one user that wait at once.
+	preparedPerUser = 100
+
+	actionRegistered  = "case.registered"
+	actionResubmitted = "case.resubmitted"
+	actionAssigned    = "items.assigned"
+	actionReleased    = "report.released"
+	actionDownloaded  = "report.downloaded"
+	actionRevealed    = "secret.revealed"
+)
+
+type actions struct {
+	cfg   Config
+	lists *auth.RevocationLists
+}
+
+// now is the server's clock in the whole seconds that a block holds.
+func (a *actions) now() time.Time { return a.cfg.Now().UTC().Truncate(time.Second) }
+
+// signedContent is what the handlers read of the content of a prepared action.
+type signedContent struct {
+	Action string          `json:"action"`
+	Case   string          `json:"case"`
+	Data   json.RawMessage `json:"data"`
+}
+
+// ---------- prepare ----------
+
+type actionForm struct {
+	Action  string          `json:"action"`
+	CaseRef string          `json:"case_ref"`
+	Data    json.RawMessage `json:"data"`
+}
+
+func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var f actionForm
+	if !readJSON(w, r, maxAction, &f) {
+		return
+	}
+	id, content, err := a.content(sess, f)
+	if err == nil {
+		err = readTx(r.Context(), a.cfg.DB, func(tx *sql.Tx) error {
+			return a.mayPrepare(r.Context(), tx, sess, f, content)
+		})
+	}
+	if err == nil {
+		err = a.keep(r.Context(), sess.UserID, id, content)
+	}
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"id": id, "content": content})
+}
+
+// content builds the bytes to sign: the action and data of the page, with the server's own actor, role, time
+// and one-time ID.
+func (a *actions) content(sess *auth.Session, f actionForm) (id string, content []byte, err error) {
+	// The role is judged first: it needs nothing about the case.
+	if err := workflow.CheckRole(f.Action, sess.Role); err != nil {
+		return "", nil, err
+	}
+	data, err := contentData(f.Data)
+	if err != nil {
+		return "", nil, invalidData
+	}
+	if id, err = ledger.NewID(); err != nil {
+		return "", nil, err
+	}
+	content, err = ledger.Content{Action: f.Action, Actor: sess.UserID, Role: string(sess.Role), Case: f.CaseRef,
+		Data: data, ID: id, Time: a.now()}.Bytes()
+	if err != nil {
+		return "", nil, fmt.Errorf("%w: %w", workflow.ErrInvalid, err)
+	}
+	if len(content) > maxAction {
+		return "", nil, ledger.ErrTooLarge
+	}
+	return id, content, nil
+}
+
+// contentData reads the data of an action in the form ledger.Content takes: one object, with whole numbers only.
+func contentData(raw json.RawMessage) (map[string]any, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil || m == nil {
+		return nil, errors.New("data must be an object")
+	}
+	var whole func(v any) (any, error)
+	whole = func(v any) (any, error) {
+		var err error
+		switch v := v.(type) {
+		case json.Number:
+			return v.Int64()
+		case []any:
+			for i := range v {
+				if v[i], err = whole(v[i]); err != nil {
+					return nil, err
+				}
+			}
+		case map[string]any:
+			for k := range v {
+				if v[k], err = whole(v[k]); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return v, nil
+	}
+	_, err := whole(m)
+	return m, err
+}
+
+// mayPrepare refuses early what saving would refuse: first whose case it is, then what is not offered yet, then
+// the state of the case and the data.
+func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm, content []byte) error {
+	if f.Action == actionRegistered {
+		return a.mayRegister(ctx, tx, f)
+	}
+	if _, err := ownCase(ctx, tx, sess, f.CaseRef); err != nil {
+		return err
+	}
+	if f.Action == actionReleased || f.Action == actionDownloaded {
+		return notAvailable // until the checks before a release are built (F6.8, audit S12)
+	}
+	signers, err := workflow.Check(ctx, tx, content)
+	if err == nil && len(signers) > 1 {
+		return secondSigner // F5.9
+	}
+	return err
+}
+
+func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, f actionForm) error {
+	if !cases.ValidRef(f.CaseRef) {
+		return invalidData
+	}
+	blocks, err := ledger.CaseBlocks(ctx, tx, f.CaseRef)
+	if err != nil {
+		return err
+	}
+	if len(blocks) > 0 {
+		return caseExists
+	}
+	d, err := cases.ParseData(f.Data, a.now())
+	if err != nil {
+		return err
+	}
+	return d.CheckStored(ctx, tx)
+}
+
+// keep stores the bytes of a prepared action. The user's expired ones are removed first.
+func (a *actions) keep(ctx context.Context, userID, id string, content []byte) error {
+	now := a.now()
+	if _, err := a.cfg.DB.ExecContext(ctx, `DELETE FROM pending_actions WHERE user_id = $1 AND expires_at <= $2`, userID, now); err != nil {
+		return fmt.Errorf("remove expired actions: %w", err)
+	}
+	res, err := a.cfg.DB.ExecContext(ctx, `INSERT INTO pending_actions (id, user_id, content, expires_at)
+		SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM pending_actions WHERE user_id = $2) < $5`,
+		id, userID, content, now.Add(preparedLife), preparedPerUser)
+	if err != nil {
+		return fmt.Errorf("keep the prepared action: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return tooManyWaiting
+	}
+	return nil
+}
+
+// waiting returns a prepared action of this user that has not expired. Another user's ID is refused like an
+// unknown one.
+func (a *actions) waiting(ctx context.Context, userID, id string) ([]byte, signedContent, error) {
+	var content []byte
+	var c signedContent
+	err := a.cfg.DB.QueryRowContext(ctx, `SELECT content FROM pending_actions WHERE id = $1 AND user_id = $2 AND expires_at > $3`,
+		id, userID, a.now()).Scan(&content)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, c, notPrepared
+	}
+	if err != nil {
+		return nil, c, fmt.Errorf("read the prepared action: %w", err)
+	}
+	if err := json.Unmarshal(content, &c); err != nil {
+		return nil, c, fmt.Errorf("read the prepared action: %w", err)
+	}
+	return content, c, nil
+}
+
+// used removes the prepared action of a block in the block's own transaction (SDS §3.3, step 6).
+func used(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM pending_actions WHERE id = $1`, next.ActionID); err != nil {
+		return fmt.Errorf("remove the prepared action: %w", err)
+	}
+	return nil
+}
+
+// ---------- commit ----------
+
+type signature struct {
+	Chain     [][]byte `json:"chain"`
+	Signature []byte   `json:"signature"`
+}
+
+type signedForm struct {
+	Actions []struct {
+		ID string `json:"id"`
+		signature
+	} `json:"actions"`
+}
+
+type savedBlock struct {
+	Block int64  `json:"block"`
+	Code  string `json:"code"`
+}
+
+func saved(b ledger.Block) savedBlock { return savedBlock{b.N, hex.EncodeToString(b.Code[:])} }
+
+func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var f signedForm
+	if !readJSON(w, r, maxAction, &f) {
+		return
+	}
+	if len(f.Actions) == 0 {
+		refuse(w, badRequest)
+		return
+	}
+	// Saving goes on if the page is left: the officer has signed.
+	ctx := context.WithoutCancel(r.Context())
+	var list []ledger.Signed
+	var first signedContent
+	seen := map[string]bool{}
+	for i, entry := range f.Actions {
+		if seen[entry.ID] {
+			refuse(w, invalidData)
+			return
+		}
+		seen[entry.ID] = true
+		signed, c, err := a.signed(ctx, sess, entry.ID, entry.signature)
+		if err == nil && c.Action == actionRevealed {
+			err = useReveal
+		}
+		if err == nil && len(f.Actions) > 1 && c.Action != actionAssigned {
+			err = invalidData // only assignments go together, one block for each case (D-19)
+		}
+		if err != nil {
+			refuse(w, err)
+			return
+		}
+		if i == 0 {
+			first = c
+		}
+		list = append(list, signed)
+	}
+	blocks, err := a.save(ctx, first, list)
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	out := make([]savedBlock, len(blocks))
+	for i, b := range blocks {
+		out[i] = saved(b)
+	}
+	writeJSON(w, map[string]any{"blocks": out})
+}
+
+// signed makes the block to save from a prepared action: again it is judged whose case it is and whether the
+// action is offered; then the officer's signature, or for a session action the number of this sign-in, is added.
+func (a *actions) signed(ctx context.Context, sess *auth.Session, id string, sig signature) (ledger.Signed, signedContent, error) {
+	content, c, err := a.waiting(ctx, sess.UserID, id)
+	if err != nil {
+		return ledger.Signed{}, c, err
+	}
+	if err := workflow.CheckRole(c.Action, sess.Role); err != nil {
+		return ledger.Signed{}, c, err
+	}
+	err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
+		if c.Action != actionRegistered {
+			_, err := ownCase(ctx, tx, sess, c.Case)
+			return err
+		}
+		blocks, err := ledger.CaseBlocks(ctx, tx, c.Case)
+		if err == nil && len(blocks) > 0 {
+			return caseExists
+		}
+		return err
+	})
+	if err != nil {
+		return ledger.Signed{}, c, err
+	}
+	if c.Action == actionReleased || c.Action == actionDownloaded {
+		return ledger.Signed{}, c, notAvailable
+	}
+	kind, err := workflow.KindOf(c.Action)
+	if err != nil {
+		return ledger.Signed{}, c, err
+	}
+	if kind == workflow.Session {
+		return ledger.Signed{Content: content, Session: sess.SignInNo}, c, nil
+	}
+	s, err := a.dsc(ctx, sess.UserID, sig)
+	return ledger.Signed{Content: content, Signatures: []ledger.Signature{s}}, c, err
+}
+
+// dsc is the signature as a block holds it: the certificate chain, the fingerprint of the newest stored
+// revocation list of the signer's issuer, and the signature. It is checked when the block is saved.
+func (a *actions) dsc(ctx context.Context, userID string, sig signature) (ledger.Signature, error) {
+	s := ledger.Signature{By: userID, Certs: []string{}, CRLs: []string{}, Sig: base64.StdEncoding.EncodeToString(sig.Signature)}
+	for _, der := range sig.Chain {
+		s.Certs = append(s.Certs, base64.StdEncoding.EncodeToString(der))
+	}
+	chain := parseChain(sig.Chain)
+	if len(chain) < 2 || len(sig.Signature) == 0 {
+		return s, badSignature
+	}
+	hash, _, err := a.lists.NewestAt(ctx, chain[1], a.now())
+	switch {
+	case errors.Is(err, auth.ErrNoRevocationList): // the check of the signature says so
+	case err != nil:
+		return s, err
+	default:
+		s.CRLs = append(s.CRLs, hex.EncodeToString(hash[:]))
+	}
+	return s, nil
+}
+
+// save writes the block or blocks with the package that holds the rules of the action.
+func (a *actions) save(ctx context.Context, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
+	now, roots := a.now(), a.cfg.Roots
+	switch first.Action {
+	case actionAssigned:
+		return workflow.ApplyAll(ctx, a.cfg.DB, list, now, roots, a.lists, used)
+	case actionRegistered:
+		b, err := cases.Register(ctx, a.cfg.DB, list[0], now, roots, a.lists, used)
+		return []ledger.Block{b}, err
+	}
+	b, err := workflow.Apply(ctx, a.cfg.DB, list[0], now, roots, a.lists, used)
+	return []ledger.Block{b}, err
+}
+
+// ---------- reveal ----------
+
+func (a *actions) reveal(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var f signature
+	if !readJSON(w, r, maxBody, &f) {
+		return
+	}
+	ctx := context.WithoutCancel(r.Context())
+	_, c, err := a.waiting(ctx, sess.UserID, r.PathValue("id"))
+	if err == nil && c.Action != actionRevealed {
+		err = notPrepared
+	}
+	var s ledger.Signed
+	if err == nil {
+		s, _, err = a.signed(ctx, sess, r.PathValue("id"), f)
+	}
+	if err == nil && a.cfg.LockKey.ID == "" {
+		err = errors.New("no key for lock secrets is configured")
+	}
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	secret, b, err := workflow.RevealSecret(ctx, a.cfg.DB, s, a.now(), a.cfg.Roots, a.lists, a.cfg.LockKey, used)
+	defer clear(secret)
+	if errors.Is(err, workflow.ErrNotRevealed) {
+		// The block is saved and stays; the cause names key IDs only.
+		slog.Error("api: a reveal was recorded but the secret could not be shown", "block", b.N, "err", err)
+		writeJSON(w, saved(b))
+		return
+	}
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	writeJSON(w, struct {
+		savedBlock
+		Secret []byte `json:"secret"`
+	}{saved(b), secret})
+}

@@ -147,6 +147,26 @@ func CheckSignIn(ctx context.Context, q rowQuerier, no int64, userID string, at 
 	return nil
 }
 
+// SignOut deletes the session and runs record in the same transaction, so that a sign-out and its record are
+// saved together or not at all.
+func (s Sessions) SignOut(ctx context.Context, token string, record func(*sql.Tx) error) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("auth: sign out: %w", err)
+	}
+	defer tx.Rollback() // no-op after Commit
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id_hash = $1`, tokenHash(token)); err != nil {
+		return fmt.Errorf("auth: sign out: %w", err)
+	}
+	if err := record(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("auth: sign out: %w", err)
+	}
+	return nil
+}
+
 // End deletes the session. Ending an unknown session is not an error.
 func (s Sessions) End(ctx context.Context, token string) error {
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE id_hash = $1`, tokenHash(token)); err != nil {

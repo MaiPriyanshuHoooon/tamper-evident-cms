@@ -25,7 +25,7 @@ var ErrNotRevealed = errors.New("workflow: the reveal is recorded, but the lock 
 // the secret decrypted. If that fails, the saved block is returned with an error that wraps ErrNotRevealed.
 // The caller shows the secret once and should zero it.
 func RevealSecret(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool,
-	lists *auth.RevocationLists, key secrets.Key) ([]byte, ledger.Block, error) {
+	lists *auth.RevocationLists, key secrets.Key, also ...ledger.CheckFunc) ([]byte, ledger.Block, error) {
 	c, err := cases.ReadContent(s.Content)
 	if err != nil {
 		return nil, ledger.Block{}, err
@@ -38,7 +38,7 @@ func RevealSecret(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt ti
 	}
 	var mark string
 	check := blockCheck(roots, lists)
-	b, err := ledger.AppendChecked(ctx, conn, s, savedAt, func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+	b, err := ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 		if err := check(ctx, tx, next); err != nil {
 			return err
 		}
@@ -52,7 +52,7 @@ func RevealSecret(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt ti
 			err = fmt.Errorf("%w: no lock secret is stored for item %q", ErrInvalid, mark)
 		}
 		return err
-	})
+	}, also...))
 	if err != nil {
 		return nil, ledger.Block{}, err
 	}

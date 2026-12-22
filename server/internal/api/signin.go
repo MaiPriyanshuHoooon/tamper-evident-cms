@@ -1,8 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/x509"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -13,6 +15,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 )
 
@@ -96,31 +99,45 @@ type signInForm struct {
 	Signature []byte   `json:"signature"`
 }
 
-// readForm reads exactly one JSON object of known fields, at most maxBody long.
+// readForm reads exactly one JSON object of known fields, of a request without a session.
 // If it cannot, it answers and returns false.
-func readForm(w http.ResponseWriter, r *http.Request, f any) bool {
+func readForm(w http.ResponseWriter, r *http.Request, f any) bool { return readJSON(w, r, maxBody, f) }
+
+// readJSON reads exactly one JSON object of known fields, at most limit bytes long.
+// If it cannot, it answers and returns false.
+func readJSON(w http.ResponseWriter, r *http.Request, limit int64, into any) bool {
 	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
-		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
+		refuse(w, badType)
 		return false
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
-	err := dec.Decode(f)
+	// An empty body and a value that is not an object leave into as it was, so the first byte is looked at.
+	var raw json.RawMessage
+	err := dec.Decode(&raw)
+	if err == nil && (len(raw) == 0 || raw[0] != '{') {
+		err = errors.New("not an object")
+	}
 	if err == nil {
 		if _, end := dec.Token(); end != io.EOF {
 			err = errors.Join(errors.New("more than one value"), end)
 		}
 	}
 	if err == nil {
+		fields := json.NewDecoder(bytes.NewReader(raw))
+		fields.DisallowUnknownFields()
+		err = fields.Decode(into)
+	}
+	if err == nil {
 		return true
 	}
-	status := http.StatusBadRequest
+	// err is not sent or logged: it can quote the body, which holds secrets.
 	var tooBig *http.MaxBytesError
 	if errors.As(err, &tooBig) {
-		status = http.StatusRequestEntityTooLarge
+		refuse(w, tooLarge)
+	} else {
+		refuse(w, badRequest)
 	}
-	// err is not sent or logged: it can quote the body, which holds secrets.
-	http.Error(w, http.StatusText(status), status)
 	return false
 }
 
@@ -140,7 +157,7 @@ func parseChain(der [][]byte) []*x509.Certificate {
 
 func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	var f signInForm
-	if !ownPage(w, r, s.cfg.Origin) || !readForm(w, r, &f) {
+	if !readForm(w, r, &f) {
 		return
 	}
 	// An attempt is checked and recorded to the end even if the caller hangs up,
@@ -189,10 +206,14 @@ func sessionCookie(token string) *http.Cookie {
 		SameSite: http.SameSiteStrictMode}
 }
 
-func (s *signIns) signOut(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
+func (s *signIns) signOut(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 	c, err := r.Cookie(CookieName)
 	if err == nil {
-		err = auth.Sessions{DB: s.cfg.DB}.End(context.WithoutCancel(r.Context()), c.Value)
+		ctx := context.WithoutCancel(r.Context())
+		err = auth.Sessions{DB: s.cfg.DB}.SignOut(ctx, c.Value, func(tx *sql.Tx) error {
+			return auditlog.Queue(ctx, tx, auditlog.Event{Time: s.cfg.Now(), UserID: sess.UserID,
+				Role: string(sess.Role), IP: address(r), Action: "signout", Result: "ok"})
+		})
 	}
 	if err != nil {
 		fail(w, "sign-out", err)
@@ -211,6 +232,5 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 		fail(w, "read the signed-in user", err)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, map[string]string{"user_id": sess.UserID, "role": string(sess.Role), "name": name, "csrf_token": sess.CSRF})
 }

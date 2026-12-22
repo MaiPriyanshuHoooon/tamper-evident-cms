@@ -15,6 +15,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
 
 const (
@@ -30,7 +31,8 @@ func (s *server) serve(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("configuration: auditor_url: %w", err)
 	}
-	cfg := api.Config{DB: s.db, Secrets: auth.Secrets{Key: s.totpKey}, Roots: s.roots, Origin: s.Origin, Now: time.Now}
+	cfg := api.Config{DB: s.db, Secrets: auth.Secrets{Key: s.totpKey}, Roots: s.roots, Origin: s.Origin, Now: time.Now,
+		Files: &storage.Store{Dir: s.Storage, DB: s.db}, LockKey: s.lockKey, AuditorKey: s.auditorKey}
 	routes := slices.Concat(api.Routes(cfg), api.SetupRoutes(cfg))
 	endpoints, err := api.New(routes, auth.Sessions{DB: s.db})
 	if err != nil {

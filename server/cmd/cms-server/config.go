@@ -49,6 +49,7 @@ type server struct {
 	cert        tls.Certificate
 	roots       *x509.CertPool
 	totpKey     [32]byte
+	lockKey     secrets.Key
 	auditorKey  *ecdsa.PublicKey
 	fingerprint [32]byte
 	web         *os.Root
@@ -113,13 +114,15 @@ func load(ctx context.Context, path string) (_ *server, err error) {
 	if s.totpKey, err = secrets.ReadKeyFile(c.TOTPKey); err != nil {
 		return nil, wrong("totp_key", err)
 	}
-	// The lock PIN key is used by the endpoints of F5.7; it is checked from the start.
 	lockKey, err := secrets.ReadKeyFile(c.LockKey)
 	if err != nil {
 		return nil, wrong("lock_key", err)
 	}
 	if s.totpKey == lockKey {
 		return nil, errors.New("configuration: totp_key and lock_key hold the same key; each needs its own")
+	}
+	if s.lockKey, err = secrets.LoadKey(c.LockKey); err != nil {
+		return nil, wrong("lock_key", err)
 	}
 	if err := checkFolders(path, c); err != nil {
 		return nil, err
