@@ -337,3 +337,7 @@ td input:not([type="radio"]) { min-width: 130px; }
   .two-halves { grid-template-columns: minmax(0, 1fr); }
   .two-halves > div + div { border-left: none; }
 }
+
+/* A fingerprint shown in full, so that it can be compared before signing. */
+.full-hash { overflow-wrap: anywhere; display: inline-block; max-width: 34ch; }
+.pick-field { border: 0; padding: 0; margin: 0; }

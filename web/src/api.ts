@@ -235,6 +235,7 @@ export interface TeamLeadDashboard {
   in_examination: number;
   awaiting_review: number;
   returned: number;
+  review?: { case_ref: string; title: string; priority: Priority }[];
   /** Analysts who may be chosen. The reviewer is never the author, so the Team Lead is not listed. */
   analysts: Analyst[];
   assign: { case_ref: string; title: string; priority: Priority; accepted_at: string; items: { mark: string; type: string; description: string }[] }[];

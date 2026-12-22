@@ -1,0 +1,64 @@
+// The technical review (step 8), the final review (step 9) and "Not examined" (F5.3).
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { CaseItemsView, emptyItems, notExaminedData } from "./caseItems";
+import { approveData, emptyReview, returnData, returnErrors, ReviewView } from "./review";
+import type { CaseRecord } from "./record";
+import { HASH, HASH2, submitted } from "./testRecord";
+
+const html = (el: React.ReactElement) => renderToString(el).replaceAll("<!-- -->", "");
+const noop = () => {};
+const report = { sha256: HASH2, log: HASH, tool: "Cellebrite", tool_version: "7.6", by: "Anil Das" };
+const item = (mark: string, status: string) => ({ mark, type: "mobile" as const, description: `Phone ${mark}`, status, seal_no: `S-${mark}`, analyst: "Anil Das", mine: false, report: status === "reported" ? report : undefined });
+const data: CaseRecord = { ...submitted, status: "tech_review", items: [item("A", "reported"), item("B", "not_examined"), item("C", "removed")] };
+
+describe("approving", () => {
+  it("lists every item of the case with the report it approves", () => {
+    expect(approveData(data)).toEqual({ items: [{ mark: "A", report: { alg: "SHA-256", sha256: HASH2 } }, { mark: "B", not_examined: true }] });
+    expect(approveData({ ...data, items: [item("A", "verified")] })).toBeNull();
+  });
+
+  it("shows the officer each fingerprint that will be signed, in full", () => {
+    const page = html(<ReviewView data={data} stage="technical" form={emptyReview()} set={noop} shown={false} onShow={noop} />);
+    expect(page).toContain(HASH2);
+    expect(page).toContain("Cellebrite 7.6");
+    expect(page).toContain("Not examined");
+    expect(page).not.toContain("Phone C");
+    expect(page).toContain("Approve");
+  });
+
+  it("offers release as the final review, not after a hold", () => {
+    const final = { ...data, status: "final_review" };
+    expect(html(<ReviewView data={final} stage="final" form={emptyReview()} set={noop} shown={false} onShow={noop} />)).toContain("Release the report");
+    const held = html(<ReviewView data={{ ...final, on_hold: true }} stage="final" form={emptyReview()} set={noop} shown={false} onShow={noop} />);
+    expect(held).toContain("This case is on hold");
+    expect(held).not.toContain("Release the report");
+  });
+});
+
+describe("returning", () => {
+  it("needs at least one item and a reason for each", () => {
+    expect(Object.keys(returnErrors(emptyReview()))).toEqual(["items"]);
+    const form = { back: { A: true }, reasons: { A: " " } };
+    expect(Object.keys(returnErrors(form))).toEqual(["A"]);
+    const done = { back: { A: true, B: false }, reasons: { A: " Times are not in IST " } };
+    expect(returnErrors(done)).toEqual({});
+    expect(returnData(done)).toEqual({ items: ["A"], reasons: [{ mark: "A", reason: "Times are not in IST" }] });
+  });
+
+  it("shows the message at the reason", () => {
+    const page = html(<ReviewView data={data} stage="technical" form={{ back: { A: true }, reasons: {} }} set={noop} shown onShow={noop} />);
+    expect(page).toMatch(/aria-invalid="true"[^>]*><\/textarea><span class="field-error">/);
+  });
+});
+
+describe("Not examined", () => {
+  const broken: CaseRecord = { ...data, status: "in_examination", items: [item("A", "mismatch"), item("B", "verified")] };
+
+  it("is offered only for an item with a mismatch, with a reason", () => {
+    expect(notExaminedData("A", "  ")).toBeNull();
+    expect(notExaminedData("A", "Seal broken")).toEqual({ items: ["A"], reasons: [{ mark: "A", reason: "Seal broken" }] });
+    const page = html(<CaseItemsView data={broken} form={emptyItems()} set={noop} />);
+    expect(page.match(/Record as not examined/g)).toHaveLength(1);
+  });
+});

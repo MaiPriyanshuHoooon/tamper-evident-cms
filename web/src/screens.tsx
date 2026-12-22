@@ -4,7 +4,9 @@ import { ActivityScreen, UsersScreen } from "./admin";
 import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
 import { NewCaseScreen } from "./intake";
 import type { PageId } from "./nav";
+import { CaseItemsScreen } from "./caseItems";
 import { ExaminationsScreen } from "./examine";
+import { ReviewScreen } from "./review";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
 import { CosignScreen, WaitingPanel } from "./waiting";
@@ -25,6 +27,9 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   users: UsersScreen,
   activity: ActivityScreen,
   "new-case": NewCaseScreen,
+  "technical-review": ({ loc }) => <ReviewScreen caseRef={loc.ref} stage="technical" />,
+  "final-review": ({ loc }) => <ReviewScreen caseRef={loc.ref} stage="final" />,
+  "case-items": ({ loc }) => <CaseItemsScreen caseRef={loc.ref} />,
   examinations: ({ loc }) => <ExaminationsScreen caseRef={loc.ref} />,
   reports: ({ loc }) => <ExaminationsScreen caseRef={loc.ref} reports />,
   receive: ({ loc }) => <ReceiveScreen caseRef={loc.ref} />,

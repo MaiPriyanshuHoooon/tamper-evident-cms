@@ -1,0 +1,178 @@
+// The technical review of the Team Lead (step 8) and the final review of the Lab
+// Manager (step 9), F5.3: approve, or return items with a reason. No mockup
+// exists: a plain page from the existing cards.
+import { useState } from "react";
+import type { LabManagerDashboard, TeamLeadDashboard } from "./api";
+import { Area, CaseList, HeldBanner, NothingHere, print, PRIORITY, SignForm, type Errors } from "./forms";
+import { FieldError } from "./intake";
+import { useRecord, type CaseItem, type CaseRecord } from "./record";
+import { SignButton } from "./sign";
+import { itemStatus, Status } from "./status";
+import { Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
+
+export type Stage = "technical" | "final";
+
+const STAGE = {
+  technical: {
+    title: "Technical review", page: "technical-review", state: "tech_review",
+    approve: "review.approved", returns: "review.returned", sign: "Approve the reports",
+  },
+  final: {
+    title: "Final review", page: "final-review", state: "final_review",
+    approve: "report.released", returns: "final.returned", sign: "Release the report",
+  },
+} as const;
+
+export interface ReviewForm {
+  back: Record<string, boolean>;
+  reasons: Record<string, string>;
+}
+export const emptyReview = (): ReviewForm => ({ back: {}, reasons: {} });
+
+const current = (r: CaseRecord) => r.items.filter((i) => i.status !== "removed");
+
+/** Every item with the report that is approved or released, or null while an item has neither. */
+export function approveData(r: CaseRecord) {
+  const items = current(r).map((i) =>
+    i.status === "not_examined" ? { mark: i.mark, not_examined: true }
+    : i.status === "reported" && i.report ? { mark: i.mark, report: print(i.report.sha256) }
+    : null,
+  );
+  return items.length > 0 && items.every(Boolean) ? { items } : null;
+}
+
+const chosen = (f: ReviewForm) => Object.keys(f.back).filter((mark) => f.back[mark]);
+
+export function returnErrors(f: ReviewForm): Errors {
+  const marks = chosen(f);
+  if (marks.length === 0) return { items: "Choose at least one item to return." };
+  return Object.fromEntries(marks.filter((m) => !f.reasons[m]?.trim()).map((m) => [m, "Give the reason for returning this item."]));
+}
+
+export const returnData = (f: ReviewForm) => ({
+  items: chosen(f),
+  reasons: chosen(f).map((mark) => ({ mark, reason: (f.reasons[mark] ?? "").trim() })),
+});
+
+export function ReviewView({ data, stage, form, set, shown, onShow }: {
+  data: CaseRecord;
+  stage: Stage;
+  form: ReviewForm;
+  set: (f: ReviewForm) => void;
+  shown: boolean;
+  onShow: () => void;
+}) {
+  const s = STAGE[stage];
+  const approve = approveData(data);
+  const errors = returnErrors(form);
+  const see: Errors = shown ? errors : {};
+  const items = current(data);
+  return (
+    <>
+      <PageHead trail={`${s.title} › ${data.case_ref}`} title={`${s.title} · Case ${data.case_ref}`}>
+        <span>{data.title}</span>
+      </PageHead>
+      {data.on_hold && <HeldBanner />}
+      <div className="stack">
+        <Card title="Reports of this case" note="Every fingerprint below is part of what you sign">
+          <Table<CaseItem>
+            label="Reports of this case"
+            empty="This case has no item."
+            rows={items}
+            rowKey={(i) => i.mark}
+            columns={[
+              { head: "Mark", cell: (i) => <span className="mono">{i.mark}</span> },
+              { head: "Item", cell: (i) => <strong>{i.description}</strong> },
+              { head: "Analyst", cell: (i) => i.report?.by ?? (i.analyst || "—") },
+              { head: "Tool", cell: (i) => (i.report ? `${i.report.tool} ${i.report.tool_version}` : "—") },
+              { head: "Report fingerprint (SHA-256)", cell: (i) => (i.report ? <span className="mono full-hash">{i.report.sha256}</span> : "—") },
+              { head: "Status", cell: (i) => <Status {...itemStatus(i.status, data.on_hold)} /> },
+            ]}
+          />
+          <Note>The report files cannot be opened from this screen yet.</Note>
+        </Card>
+        {!data.on_hold && (
+          <div className="columns">
+            <Card title="Approve">
+              <Note icon="usb">You sign the list above: each item with its report, or as not examined.</Note>
+              <div className="card-foot">
+                <SignButton disabled={!approve} actions={approve ? [{ action: s.approve, case_ref: data.case_ref, data: approve }] : []} />
+                <span className="sub">{s.sign}</span>
+              </div>
+            </Card>
+            <Card title="Return for changes">
+              <div className="form one" data-form>
+                <fieldset className="pick-field">
+                  <legend>Items to return</legend>
+                  {items.filter((i) => i.status === "reported").map((i) => (
+                    <div className="receipt" key={i.mark}>
+                      <label className="confirm">
+                        <input type="checkbox" checked={form.back[i.mark] === true}
+                          onChange={(ev) => set({ ...form, back: { ...form.back, [i.mark]: ev.target.checked } })} />
+                        Return item {i.mark}, {i.description}
+                      </label>
+                      {form.back[i.mark] && (
+                        <Area label={`Reason for returning item ${i.mark}`} value={form.reasons[i.mark] ?? ""} error={see[i.mark]}
+                          set={(reason) => set({ ...form, reasons: { ...form.reasons, [i.mark]: reason } })} />
+                      )}
+                    </div>
+                  ))}
+                  <FieldError message={see.items} />
+                </fieldset>
+                <div className="card-foot">
+                  <SignForm errors={errors} onShow={onShow} actions={() => [{ action: s.returns, case_ref: data.case_ref, data: returnData(form) }]} />
+                  <span className="sub">The items go back to their analysts with these reasons.</span>
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Review({ caseRef, stage }: { caseRef: string; stage: Stage }) {
+  const [load, retry] = useRecord(caseRef);
+  const [form, set] = useState(emptyReview);
+  const [shown, setShown] = useState(false);
+  const s = STAGE[stage];
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) =>
+        d.status === s.state ? (
+          <ReviewView data={d} stage={stage} form={form} set={set} shown={shown} onShow={() => setShown(true)} />
+        ) : (
+          <NothingHere title={`Case ${d.case_ref}`}>This case is not waiting for the {s.title.toLowerCase()}.</NothingHere>
+        )
+      }
+    </Loaded>
+  );
+}
+
+function TechnicalList() {
+  const [load, retry] = useLoad<TeamLeadDashboard>("/api/dashboard");
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) => (
+        <CaseList title="Technical review" page="technical-review" empty="No case is waiting for your review." open={() => "Review"}
+          rows={d.review ?? []} columns={[{ head: "Priority", cell: (c) => PRIORITY[c.priority] }]} />
+      )}
+    </Loaded>
+  );
+}
+
+function FinalList() {
+  const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) => (
+        <CaseList title="Final review" page="final-review" empty="No case is waiting for the final review." open={() => "Review"}
+          rows={d.cases.filter((c) => c.status === "final_review")} />
+      )}
+    </Loaded>
+  );
+}
+
+export const ReviewScreen = ({ caseRef, stage }: { caseRef: string; stage: Stage }) =>
+  caseRef ? <Review key={`${stage} ${caseRef}`} caseRef={caseRef} stage={stage} /> : stage === "technical" ? <TechnicalList /> : <FinalList />;
