@@ -17,7 +17,7 @@ if docker info >/dev/null 2>&1; then
     start)
       if ! docker ps --format '{{.Names}}' | grep -qx "$name"; then
         docker run -d --rm --name "$name" -p 127.0.0.1:$port:5432 \
-          -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16 >/dev/null
+          -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16 -c max_connections=300 >/dev/null
         for _ in $(seq 60); do docker exec "$name" pg_isready -q -U postgres && break; sleep 1; done
         docker exec "$name" pg_isready -q -U postgres
       fi
@@ -50,7 +50,7 @@ case $cmd in
     fi
     if ! as_pg "$bin/pg_ctl" -D "$dir/data" status >/dev/null 2>&1; then
       as_pg "$bin/pg_ctl" -D "$dir/data" -l "$dir/log" -w \
-        -o "-c listen_addresses='' -c unix_socket_directories=$dir -c unix_socket_permissions=0700 -p $port -c fsync=off" start >/dev/null
+        -o "-c listen_addresses='' -c unix_socket_directories=$dir -c unix_socket_permissions=0700 -p $port -c fsync=off -c max_connections=300" start >/dev/null
     fi
     echo "postgres://postgres@/postgres?host=$dir&port=$port&sslmode=disable" ;;
   stop) if as_pg "$bin/pg_ctl" -D "$dir/data" status >/dev/null 2>&1; then as_pg "$bin/pg_ctl" -D "$dir/data" -m fast stop >/dev/null; fi ;;
