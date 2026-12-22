@@ -1,0 +1,117 @@
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ActivityScreen, UsersView } from "./admin";
+import type { AnalystDashboard, IoDashboard, LabManagerDashboard, TeamLeadDashboard, UsersPage } from "./api";
+import { AnalystDashboardView, assignActions, IoDashboardView, LabManagerDashboardView, pickKey, TeamLeadDashboardView } from "./dashboards";
+import { NOT_HANDED_OVER, prepareAll } from "./sign";
+
+const now = new Date("2026-12-09T05:00:00Z");
+const io: IoDashboard = {
+  open_cases: 2, on_hold: 1, returned_to_me: 0, items_to_collect: 0, collect: [],
+  cases: [
+    { case_ref: "311/2026", title: "Online bank fraud", priority: "urgent", due_date: "2027-02-05", status: "in_examination", on_hold: true },
+    { case_ref: "287/2026", title: "Fake loan app", status: "rejected", on_hold: false, note: "seal photo missing" },
+  ],
+  reports: [{ case_ref: "296/2026", kind: "report", released_at: "2026-12-08T11:40:00Z" }],
+};
+
+describe("IO dashboard", () => {
+  const html = renderToString(<IoDashboardView data={io} />);
+
+  it("marks only the case on hold as an alert row", () => {
+    expect(html.match(/alert-row/g)).toHaveLength(1);
+    expect(html).toContain("On hold");
+    expect(html).toContain("Returned to the unit: seal photo missing");
+    expect(html).toContain("05 Feb 2027");
+  });
+
+  it("offers no report download yet, and shows the release time in IST", () => {
+    expect(html).toContain("08 Dec 2026 17:10:00");
+    expect(html).toContain("Downloading is not available yet");
+    expect(html).not.toMatch(/<a[^>]*download/);
+  });
+
+  it("has empty states", () => {
+    const empty = renderToString(<IoDashboardView data={{ ...io, cases: [], reports: [] }} />);
+    expect(empty).toContain("You have no cases.");
+    expect(empty).toContain("There are no items to collect.");
+    expect(empty).toContain("No reports are ready.");
+  });
+});
+
+describe("Lab Manager dashboard", () => {
+  const data: LabManagerDashboard = {
+    awaiting_acceptance: 1, awaiting_final_review: 0, on_hold: 0, awaiting_return: 1, analysts: [],
+    cases: [{ case_ref: "296/2026", title: "Vehicle theft", requested: "routine", analysts: [], status: "resealed", on_hold: false }],
+  };
+
+  it("shows the alert banner only when there is an alert", () => {
+    expect(renderToString(<LabManagerDashboardView data={data} now={now} />)).not.toContain("Integrity alert");
+    const alerted = renderToString(<LabManagerDashboardView data={{ ...data, alert: { case_ref: "311/2026", detail: "A block differs." } }} now={now} />);
+    expect(alerted).toContain('role="alert"');
+    expect(alerted).toContain("311/2026");
+  });
+
+  it("names a re-sealed case as awaiting return", () => {
+    expect(renderToString(<LabManagerDashboardView data={data} now={now} />)).toContain("Awaiting return of items");
+  });
+});
+
+describe("Team Lead assignment", () => {
+  const assign: TeamLeadDashboard["assign"] = ["299/2026", "305/2026"].map((case_ref) => ({
+    case_ref, title: "t", priority: "urgent", accepted_at: "2026-12-08T13:14:00Z",
+    items: [{ mark: "A", type: "computer", description: "Laptop" }, { mark: "B", type: "storage_media", description: "Pen drive" }],
+  }));
+
+  it("makes one signed action for each case that has a choice", () => {
+    expect(assignActions(assign, {})).toEqual([]);
+    expect(assignActions(assign, { [pickKey("299/2026", "B")]: "sdas", [pickKey("305/2026", "A")]: "mgill" })).toEqual([
+      { action: "items.assigned", case_ref: "299/2026", data: { items: [{ mark: "B", analyst: "sdas" }] } },
+      { action: "items.assigned", case_ref: "305/2026", data: { items: [{ mark: "A", analyst: "mgill" }] } },
+    ]);
+  });
+
+  it("cannot sign before an analyst is chosen", () => {
+    const data: TeamLeadDashboard = { awaiting_assignment: 2, in_examination: 0, awaiting_review: 0, returned: 0, analysts: [], assign };
+    expect(renderToString(<TeamLeadDashboardView data={data} picks={{}} onPick={() => {}} />)).toMatch(/<button[^>]*disabled/);
+  });
+});
+
+describe("Analyst queue", () => {
+  const data: AnalystDashboard = {
+    items_with_me: 1, critical: 1, on_hold: 0, returned: 0,
+    items: [{ case_ref: "318/2026", mark: "A", description: "Mobile phone", priority: "critical", status: "verified", on_hold: false }],
+    next: { case_ref: "318/2026", mark: "A", lock_held: true, steps: [{ label: "Item received", state: "done", at: "2026-12-09T03:32:00Z" }] },
+  };
+  const html = renderToString(<AnalystDashboardView data={data} now={now} />);
+
+  it("shows a lock PIN only as held, with no field for it", () => {
+    expect(html).toContain("Held, hidden");
+    expect(html).not.toContain("<input");
+    expect(html).toContain("09 Dec 2026 09:02:00");
+  });
+});
+
+describe("Super Admin", () => {
+  const data: UsersPage = { users: [{ user_id: "rsharma", name: "R. Sharma", role: "io", certificate: "registered", active: true }] };
+
+  it("shows users and permissions, and no case content", () => {
+    const html = renderToString(<UsersView data={data} />) + renderToString(<ActivityScreen />);
+    expect(html).toContain("Investigating Officer");
+    expect(html).toContain("Not allowed: </span>View cases");
+    expect(html).toContain("Not available to admin accounts");
+    expect(html).not.toMatch(/\d{3}\/2026|#\/custody/);
+  });
+});
+
+describe("signing", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const actions = [{ action: "items.assigned", case_ref: "299/2026", data: {} }];
+
+  it("never says something was signed", async () => {
+    vi.stubGlobal("fetch", async () => new Response('{"id":"1","content":"{}"}', { headers: { "Content-Type": "application/json" } }));
+    expect(await prepareAll(actions)).toBe(NOT_HANDED_OVER);
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    expect(await prepareAll(actions)).toBe("Nothing was signed. The server could not be reached. Check the connection and try again.");
+  });
+});

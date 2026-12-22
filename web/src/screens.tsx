@@ -1,0 +1,20 @@
+// The built screens, by page id.
+import { ActivityScreen, UsersScreen } from "./admin";
+import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
+import type { PageId } from "./nav";
+import { NotBuilt, type Screen } from "./pages";
+
+const Dashboard: Screen = ({ me }) => {
+  if (me.role === "io") return <IoDashboardScreen />;
+  if (me.role === "lab_manager") return <LabManagerDashboardScreen />;
+  if (me.role === "team_lead") return <TeamLeadDashboardScreen />;
+  if (me.role === "analyst") return <AnalystDashboardScreen />;
+  return <NotBuilt title="Dashboard" />;
+};
+
+export const SCREENS: Partial<Record<PageId, Screen>> = {
+  dashboard: Dashboard,
+  assign: TeamLeadDashboardScreen,
+  users: UsersScreen,
+  activity: ActivityScreen,
+};

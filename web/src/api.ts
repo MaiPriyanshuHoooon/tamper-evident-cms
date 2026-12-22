@@ -93,3 +93,69 @@ export const startSignIn = (user_id: string, password: string, otp: string) =>
 /** The signing program completes the DSC step with the server; the page only asks how it went. */
 export const getSignInState = (id: string) => request<SignInState>("GET", `/api/sign-in/${encodeURIComponent(id)}`);
 export const signOut = () => request<void>("POST", "/api/sign-out");
+
+// ---- Signed actions (SDS §3.3: prepare, then commit by the signing program)
+
+export interface Prepared {
+  id: string;
+  content: string;
+}
+/** Action names are those of SDS §10.3. One call makes one block, so one case. */
+export const prepareAction = (action: string, case_ref: string, data: unknown) =>
+  request<Prepared>("POST", "/api/actions/prepare", { action, case_ref, data });
+
+// ---- Dashboards: GET /api/dashboard answers for the signed-in role
+
+export type Priority = "critical" | "urgent" | "routine";
+
+export interface IoDashboard {
+  open_cases: number;
+  on_hold: number;
+  returned_to_me: number;
+  items_to_collect: number;
+  cases: { case_ref: string; title: string; priority?: Priority; due_date?: string; status: string; on_hold: boolean; note?: string }[];
+  collect: { case_ref: string; mark: string; description: string; note: string }[];
+  reports: { case_ref: string; kind: "report" | "court_package"; released_at: string }[];
+}
+
+export interface Analyst {
+  user_id: string;
+  name: string;
+  open_items: number;
+}
+
+export interface LabManagerDashboard {
+  awaiting_acceptance: number;
+  awaiting_final_review: number;
+  on_hold: number;
+  awaiting_return: number;
+  alert?: { case_ref: string; detail: string };
+  cases: { case_ref: string; title: string; requested: Priority; approved?: Priority; due_date?: string; analysts: string[]; status: string; on_hold: boolean }[];
+  analysts: Analyst[];
+}
+
+export interface TeamLeadDashboard {
+  awaiting_assignment: number;
+  in_examination: number;
+  awaiting_review: number;
+  returned: number;
+  /** Analysts who may be chosen. The reviewer is never the author, so the Team Lead is not listed. */
+  analysts: Analyst[];
+  assign: { case_ref: string; title: string; priority: Priority; accepted_at: string; items: { mark: string; type: string; description: string }[] }[];
+}
+
+export interface AnalystDashboard {
+  items_with_me: number;
+  critical: number;
+  on_hold: number;
+  returned: number;
+  items: { case_ref: string; mark: string; description: string; priority: Priority; due_date?: string; status: string; on_hold: boolean }[];
+  next?: { case_ref: string; mark: string; lock_held: boolean; steps: { label: string; state: "done" | "current" | "todo"; at?: string; hint?: string }[] };
+}
+
+// ---- Super Admin: users and no case content
+
+export interface UsersPage {
+  users: { user_id: string; name: string; role: Role; certificate: "registered" | "change_proposed" | "none"; active: boolean }[];
+  pending?: { name: string; role: Role; change: string; proposed_by: string; confirmer: string };
+}

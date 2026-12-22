@@ -1,0 +1,300 @@
+// Role dashboards (ui-spec §4.1: io-dash, labmanager, tl-dash, an-dash).
+import { useState } from "react";
+import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Priority, TeamLeadDashboard } from "./api";
+import { formatDate, formatDateTime, formatToday, initials } from "./format";
+import { Icon } from "./icons";
+import { href } from "./nav";
+import { SignButton, type Signable } from "./sign";
+import { caseStatus, itemStatus, Status } from "./status";
+import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
+
+const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
+const priority = (p?: Priority) => (p ? PRIORITY[p] : "—");
+const due = (d?: string) => (d ? formatDate(d) : "—");
+
+function OpenBar({ value, max }: { value: number; max: number }) {
+  return <span className="bar" aria-hidden="true"><span style={{ width: `${(value / max) * 100}%` }} /></span>;
+}
+const barMax = (analysts: Analyst[]) => Math.max(8, ...analysts.map((a) => a.open_items));
+
+export function IoDashboardView({ data }: { data: IoDashboard }) {
+  return (
+    <>
+      <PageHead trail="Home" title="Dashboard">
+        <a className="btn primary" href={href("new-case")}><Icon name="plus" size={16} />New case</a>
+      </PageHead>
+      <Kpis items={[["Open cases", data.open_cases], ["On hold", data.on_hold], ["Returned to me", data.returned_to_me], ["Items to collect", data.items_to_collect]]} />
+      <div className="columns">
+        <Card title="My cases" note="Latest activity first">
+          <Table
+            label="My cases"
+            empty="You have no cases."
+            rows={data.cases}
+            rowKey={(c) => c.case_ref}
+            alert={(c) => c.on_hold}
+            columns={[
+              { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
+              { head: "Title", cell: (c) => <strong>{c.title}</strong> },
+              { head: "Priority", cell: (c) => priority(c.priority) },
+              { head: "Legal due date", cell: (c) => due(c.due_date) },
+              {
+                head: "Status",
+                cell: (c) => {
+                  const s = caseStatus(c.status, c.on_hold);
+                  return <Status kind={s.kind} label={c.note ? `${s.label}: ${c.note}` : s.label} />;
+                },
+              },
+            ]}
+          />
+        </Card>
+        <div className="stack">
+          <Card title="Items to collect" note="Sign for receipt">
+            {data.collect.length === 0 && <p className="empty">There are no items to collect.</p>}
+            <ul>
+              {data.collect.map((i) => (
+                <li className="row" key={`${i.case_ref} ${i.mark}`}>
+                  <span className="tile-icon"><Icon name="package" /></span>
+                  <span className="grow">
+                    <a href={href("return", i.case_ref)}>{i.case_ref} · Item {i.mark}, {i.description}</a>
+                    <span className="sub">{i.note}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card title="Reports ready" note="Signed by the laboratory">
+            {data.reports.length === 0 && <p className="empty">No reports are ready.</p>}
+            <ul>
+              {data.reports.map((r) => (
+                <li className="row" key={`${r.case_ref} ${r.kind}`}>
+                  <span className="tile-icon"><Icon name="certificate" /></span>
+                  <span className="grow">
+                    {r.case_ref} · {r.kind === "report" ? "Report" : "Court package"}
+                    <span className="sub">Released {formatDateTime(r.released_at)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {/* No download control until file fingerprints are recalculated before release (F6.8, audit S12). */}
+            {data.reports.length > 0 && <Note>Downloading is not available yet.</Note>}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function LabManagerDashboardView({ data, now }: { data: LabManagerDashboard; now: Date }) {
+  const max = barMax(data.analysts);
+  return (
+    <>
+      <PageHead trail="Home" title="Dashboard">
+        <span>{formatToday(now)}</span>
+      </PageHead>
+      {data.alert && <Banner icon="warning" title={`Integrity alert · Case ${data.alert.case_ref} is on hold`}>{data.alert.detail}</Banner>}
+      <Kpis items={[["Awaiting acceptance", data.awaiting_acceptance], ["Awaiting final review", data.awaiting_final_review], ["On hold", data.on_hold], ["Awaiting return of items", data.awaiting_return]]} />
+      <div className="columns narrow-side">
+        <Card title="Cases" note="Sorted by approved priority, then legal due date">
+          <Table
+            label="Cases"
+            empty="There are no cases."
+            rows={data.cases}
+            rowKey={(c) => c.case_ref}
+            alert={(c) => c.on_hold}
+            columns={[
+              { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
+              { head: "Title", cell: (c) => <strong>{c.title}</strong> },
+              { head: "Requested", cell: (c) => <span className="muted">{priority(c.requested)}</span> },
+              { head: "Approved", cell: (c) => priority(c.approved) },
+              { head: "Legal due date", cell: (c) => due(c.due_date) },
+              { head: "Analysts", cell: (c) => c.analysts.join(", ") || "—" },
+              {
+                head: "Status",
+                cell: (c) => <Status {...(c.status === "resealed" && !c.on_hold ? { kind: "waiting", label: "Awaiting return of items" } : caseStatus(c.status, c.on_hold))} />,
+              },
+            ]}
+          />
+        </Card>
+        <Card title="Analysts' open items" note="Open items">
+          {data.analysts.length === 0 && <p className="empty">There are no analysts.</p>}
+          <ul>
+            {data.analysts.map((a) => (
+              <li className="row" key={a.user_id}>
+                <span className="tile-icon" aria-hidden="true">{initials(a.name)}</span>
+                <span className="grow">{a.name}</span>
+                <OpenBar value={a.open_items} max={max} />
+                <span className="mono">{a.open_items}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+/** Chosen analyst for each item, keyed by case and mark. */
+export type Picks = Record<string, string>;
+export const pickKey = (case_ref: string, mark: string) => `${case_ref} ${mark}`;
+
+/** One signed block for each case (SDS §10.3). Cases with no choice are left out. */
+export function assignActions(assign: TeamLeadDashboard["assign"], picks: Picks): Signable[] {
+  return assign.flatMap((c) => {
+    const items = c.items.flatMap((i) => {
+      const analyst = picks[pickKey(c.case_ref, i.mark)];
+      return analyst ? [{ mark: i.mark, analyst }] : [];
+    });
+    return items.length ? [{ action: "items.assigned", case_ref: c.case_ref, data: { items } }] : [];
+  });
+}
+
+export function TeamLeadDashboardView({ data, picks, onPick }: { data: TeamLeadDashboard; picks: Picks; onPick: (key: string, analyst: string) => void }) {
+  const max = barMax(data.analysts);
+  const selected = (userId: string) =>
+    data.assign.flatMap((c) =>
+      c.items.filter((i) => picks[pickKey(c.case_ref, i.mark)] === userId).map((i) => (data.assign.length > 1 ? `${c.case_ref} ${i.mark}` : `Item ${i.mark}`)),
+    );
+  return (
+    <>
+      <PageHead trail="Home › Assign analyst" title="Assign analyst">
+        {data.assign.length === 1 && data.assign[0] && (
+          <span>Case {data.assign[0].case_ref} · accepted by the Lab Manager on {formatDateTime(data.assign[0].accepted_at)}</span>
+        )}
+      </PageHead>
+      <Kpis items={[["Cases awaiting assignment", data.awaiting_assignment], ["Items in examination", data.in_examination], ["Awaiting my review", data.awaiting_review], ["Returned for changes", data.returned]]} />
+      <div className="columns">
+        <Card title="Analysts available" note="Open items">
+          <Table
+            label="Analysts available"
+            empty="There are no analysts."
+            rows={data.analysts}
+            rowKey={(a) => a.user_id}
+            columns={[
+              { head: "Analyst", cell: (a) => a.name },
+              { head: "Open items", cell: (a) => <><span className="mono">{a.open_items}</span> <OpenBar value={a.open_items} max={max} /></> },
+              { head: "Selected for", cell: (a) => <strong>{selected(a.user_id).join(", ")}</strong> },
+            ]}
+          />
+        </Card>
+        <div className="stack">
+          {data.assign.length === 0 && (
+            <Card title="Cases to assign">
+              <p className="empty">No case is awaiting assignment.</p>
+            </Card>
+          )}
+          {data.assign.map((c) => (
+            <Card key={c.case_ref} title={`Case ${c.case_ref} · ${c.title}`} note={`Priority: ${PRIORITY[c.priority]}`}>
+              <ul>
+                {c.items.map((i) => {
+                  const key = pickKey(c.case_ref, i.mark);
+                  return (
+                    <li className="row" key={i.mark}>
+                      <span className="tile-icon"><Icon name={i.type === "computer" ? "laptop" : i.type === "mobile" ? "mobile" : "package"} /></span>
+                      <span className="grow">
+                        Item {i.mark}
+                        <span className="sub">{i.description}</span>
+                      </span>
+                      <select aria-label={`Analyst for item ${i.mark} of case ${c.case_ref}`} value={picks[key] ?? ""} onChange={(ev) => onPick(key, ev.target.value)}>
+                        <option value="">Choose analyst</option>
+                        {data.analysts.map((a) => <option key={a.user_id} value={a.user_id}>{a.name}</option>)}
+                      </select>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          ))}
+          {data.assign.length > 0 && (
+            <section className="card pad">
+              <Note icon="eye">You will do the technical review. The reviewer is never the author of a report, so you cannot be chosen as an analyst here.</Note>
+              <SignButton wide actions={assignActions(data.assign, picks)} disabled={assignActions(data.assign, picks).length === 0} />
+              <p className="sub center">One click signs all chosen items. Each case gets its own signed block.</p>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; now: Date }) {
+  const next = data.next;
+  return (
+    <>
+      <PageHead trail="Home" title="My queue">
+        <span>{formatToday(now)}</span>
+      </PageHead>
+      <Kpis items={[["Items with me", data.items_with_me], ["Critical", data.critical], ["On hold", data.on_hold], ["Returned by reviewer", data.returned]]} />
+      <div className="columns">
+        <div className="stack">
+          <Card title="My items" note="Sorted by priority, then legal due date">
+            <Table
+              label="My items"
+              empty="No items are assigned to you."
+              rows={data.items}
+              rowKey={(i) => `${i.case_ref} ${i.mark}`}
+              alert={(i) => i.on_hold}
+              columns={[
+                { head: "Case", cell: (i) => <a className="mono" href={href("custody", i.case_ref)}>{i.case_ref}</a> },
+                { head: "Item", cell: (i) => <span className="mono">{i.mark}</span> },
+                { head: "Description", cell: (i) => (i.status === "assigned" ? <a href={href("receive", i.case_ref)}>{i.description}</a> : <strong>{i.description}</strong>) },
+                { head: "Priority", cell: (i) => priority(i.priority) },
+                { head: "Legal due date", cell: (i) => due(i.due_date) },
+                { head: "Status", cell: (i) => <Status {...itemStatus(i.status, i.on_hold)} /> },
+              ]}
+            />
+          </Card>
+          {next?.lock_held && (
+            <Card title={`Lock PIN · ${next.case_ref}, item ${next.mark}`}>
+              <div className="row">
+                <span className="grow">
+                  <strong className="held"><Icon name="lock" size={16} />Held, hidden</strong>
+                  <span className="sub">You can reveal it because this item is assigned to you. Each reveal is signed and recorded.</span>
+                </span>
+                <SignButton primary={false} icon="lock" label="Reveal lock PIN · Sign" actions={[{ action: "secret.revealed", case_ref: next.case_ref, data: { item: next.mark } }]} />
+              </div>
+            </Card>
+          )}
+        </div>
+        <Card title={next ? `Next step · ${next.case_ref}, item ${next.mark}` : "Next step"}>
+          {!next && <p className="empty">There is no next step.</p>}
+          <ol>
+            {next?.steps.map((s) => (
+              <li className={`row check-${s.state}`} key={s.label}>
+                <Icon name={s.state === "done" ? "check" : s.state === "current" ? "progress" : "clock"} size={17} />
+                <span className="grow">
+                  {s.label}
+                  <span className="sr-only">{s.state === "done" ? " (done)" : s.state === "current" ? " (in progress)" : " (to do)"}</span>
+                  {s.at && <span className="sub">{formatDateTime(s.at)}</span>}
+                  {s.hint && <span className="sub">{s.hint}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+export function IoDashboardScreen() {
+  const [load, retry] = useLoad<IoDashboard>("/api/dashboard");
+  return <Loaded load={load} retry={retry}>{(d) => <IoDashboardView data={d} />}</Loaded>;
+}
+export function LabManagerDashboardScreen() {
+  const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
+  return <Loaded load={load} retry={retry}>{(d) => <LabManagerDashboardView data={d} now={new Date()} />}</Loaded>;
+}
+export function TeamLeadDashboardScreen() {
+  const [load, retry] = useLoad<TeamLeadDashboard>("/api/dashboard");
+  const [picks, setPicks] = useState<Picks>({});
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) => <TeamLeadDashboardView data={d} picks={picks} onPick={(k, a) => setPicks((p) => ({ ...p, [k]: a }))} />}
+    </Loaded>
+  );
+}
+export function AnalystDashboardScreen() {
+  const [load, retry] = useLoad<AnalystDashboard>("/api/dashboard");
+  return <Loaded load={load} retry={retry}>{(d) => <AnalystDashboardView data={d} now={new Date()} />}</Loaded>;
+}
