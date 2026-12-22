@@ -468,6 +468,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-51 · Rows are compared with the ledger before each action (S13, T7) — 2026-12-22
+- **Rule:** before an action is saved, the rows of the case and of the users are compared with the ledger. If one was changed by hand, the action is refused and the row is not overwritten, so the trace stays.
+- **Nine older tests change:** they changed a row by hand and then expected a correct action to be saved. Now they put the row back first. Every refusal in them stays. Test data that had a registration without rows now has its rows.
+- **Hidden characters:** the two joiners are allowed only in a text with Hindi letters.
+
 ### [ ] D-50 · Live alert from the command log (F6.6) — 2026-12-22
 - **Weak point, to be closed next:** the alert recognises a tool by its name, and a person can change that name. With the password of the application account and a renamed tool, reading or changing rows by hand raises no command alert. A change is still found by the 30-second comparison, but not a change that is changed back. **Chosen:** a change of case data that has no ledger record in the same transaction will also raise an alert. Reading by hand in this way stays unseen; the password must be protected.
 - **Backup:** the nightly backup leaves out the table of open sign-ins, because no other account may read it.
