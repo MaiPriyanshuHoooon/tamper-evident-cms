@@ -1,4 +1,4 @@
-# 26 Limits on sign-in
+# 27 Limits on sign-in
 
 **Analogy:** a bank stops a card after a few wrong PINs. But a stranger who only knows your name must not be able to stop your card.
 

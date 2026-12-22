@@ -94,3 +94,6 @@ New findings:
 
 ## User module review
 Not yet: waiting for Priyanshu.
+
+## Since then (2026-12-22)
+`feat(auth): sign-in endpoints with limits and a permanent sign-in record` addresses N9, S11 and, in S13, the limits and the unknown user. The KeyUsage part of S13 and S4 (revocation lists at sign-in) stay open. The M2 re-audit confirms this.

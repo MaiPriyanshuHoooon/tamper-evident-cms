@@ -12,8 +12,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
-- **Next feature:** M1 F1.7, then the M4 re-audit; S6 and S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M6 F6.2 (Auditor's own checks), the sign-in endpoints (S6), and the walkthrough pages of M5. Each is merged after its own check.
+- **Next feature:** M1 F1.7, then the M4 re-audit; S12 before the first M5 endpoint.
+- **In progress at the same time, each in its own git worktree:** M6 F6.2 (Auditor's own checks), M1 F1.7 (corrections) and fixes to the web screens. Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -46,6 +46,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · sign-in endpoints (parts of F2.2–F2.5) — `feat(auth): sign-in endpoints with limits and a permanent sign-in record`
+- **Built:** challenge, sign-in, sign-out and "who am I"; limits on wrong attempts; a permanent number for each sign-in, which a download or comment must carry (S6). SRS: FR-AUTH-01, 03, 04, 05 (sign-out), NFR-SEC-01.
+- **Read first:** `server/internal/api/signin.go` (`signIn`), `limits.go`, `server/internal/auth/signin.go` (`possession`)
+- **Tests:** `cd server && go test ./...` → all packages passed. The real signing program also signed in with a software token; the same signature used again was refused.
+- **Check this:** D-35, Q7.
+- **Not done / uncertain:** the server program does not serve these yet (F5.5). Sign-out is not recorded yet. The newest revocation list is not checked at sign-in yet.
 
 ### [ ] M4 · F4.14, F4.15, F4.16 — `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block`
 - **Built:** a rejected case is corrected and sent again by its IO; the Team Lead changes the analyst of an item; a lock PIN is shown only after a signed block is saved. SRS: FR-WF-02, FR-WF-04, FR-ITEM-05.
@@ -402,7 +409,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Question:** SDS §12 asks for limits on wrong attempts and gives no numbers.  **Chosen:**
   - 5 failures in 15 minutes for one user, and 20 for one address.
   - An attempt signed with the officer's own DSC token is not stopped by these counts, so nobody without the token can keep an officer out. It has a count of its own: 5 failures in 15 minutes.
-  - Every refusal gives the same answer, and every attempt is recorded. An unknown user ID is recorded as "unknown", because people sometimes type a password there.
+  - Every refusal gives the same answer, and every attempt is recorded. A request that is not a proper attempt (from another web site, too large, not readable) is refused and not recorded, so that a flood of them cannot fill the ledger. An unknown user ID is recorded as "unknown", because people sometimes type a password there.
   - Every sign-in gets a permanent number that is never changed or removed. A download or a comment carries that number in its block.
   **Undo cost:** low (numbers in the code).
 
