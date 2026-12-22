@@ -99,7 +99,7 @@ func sess(t testing.TB, a actor, ref, action string, data map[string]any) ledger
 }
 
 func (e env) apply(s ledger.Signed) (ledger.Block, error) {
-	return workflow.Apply(e.ctx, e.app, s, now, pki().pool, e.lists)
+	return workflow.Apply(e.ctx, e.app, e.signedIn(s, now), now, pki().pool, e.lists)
 }
 
 func (e env) mustApply(s ledger.Signed) ledger.Block {

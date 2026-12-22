@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -36,6 +37,11 @@ func apiDB(t *testing.T) *sql.DB {
 		}
 	}
 	return app
+}
+
+// routes is the real route table over app.
+func routes(app *sql.DB) []api.Route {
+	return api.Routes(api.Config{DB: app, Roots: x509.NewCertPool(), Origin: origin, Now: time.Now})
 }
 
 type login struct {
@@ -81,15 +87,15 @@ func has(roles []auth.Role, r auth.Role) bool {
 func TestRoutes_RoleMatrix_FR_AUTH_03(t *testing.T) {
 	app := apiDB(t)
 	sessions := auth.Sessions{DB: app}
-	h, err := api.New(api.Routes(), sessions)
+	h, err := api.New(routes(app), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
-	routes := api.Routes()
-	if len(routes) == 0 {
+	all := routes(app)
+	if len(all) == 0 {
 		t.Fatal("Routes() is empty")
 	}
-	for _, rt := range routes {
+	for _, rt := range all {
 		name := rt.Method + " " + rt.Path
 		if rt.Public {
 			continue
@@ -117,7 +123,7 @@ func TestRoutes_RoleMatrix_FR_AUTH_03(t *testing.T) {
 
 func TestRoutes_MeOpenToAllSixRoles_FR_AUTH_03(t *testing.T) {
 	var found bool
-	for _, rt := range api.Routes() {
+	for _, rt := range routes(nil) {
 		if rt.Method == "GET" && rt.Path == "/api/me" {
 			found = true
 			if rt.Public || len(rt.Roles) != 6 {
@@ -133,7 +139,7 @@ func TestRoutes_MeOpenToAllSixRoles_FR_AUTH_03(t *testing.T) {
 func TestMe_ReturnsUserAndRole_FR_AUTH_03(t *testing.T) {
 	app := apiDB(t)
 	sessions := auth.Sessions{DB: app}
-	h, err := api.New(api.Routes(), sessions)
+	h, err := api.New(routes(app), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +184,7 @@ func TestNew_RefusesBadRegistrations_FR_AUTH_03(t *testing.T) {
 func TestRouter_UnknownRoute404_FR_AUTH_03(t *testing.T) {
 	app := apiDB(t)
 	sessions := auth.Sessions{DB: app}
-	h, err := api.New(api.Routes(), sessions)
+	h, err := api.New(routes(app), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +218,7 @@ func TestRouter_RoleNotListedHandlerNotCalled_FR_AUTH_03(t *testing.T) {
 func TestRouter_BadCookieIs401_FR_AUTH_03(t *testing.T) {
 	app := apiDB(t)
 	sessions := auth.Sessions{DB: app}
-	h, err := api.New(api.Routes(), sessions)
+	h, err := api.New(routes(app), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +254,7 @@ func TestRouter_CSRFOnWrites_FR_AUTH_03(t *testing.T) {
 func TestRouter_GETNeedsNoCSRF_FR_AUTH_03(t *testing.T) {
 	app := apiDB(t)
 	sessions := auth.Sessions{DB: app}
-	h, err := api.New(api.Routes(), sessions)
+	h, err := api.New(routes(app), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -227,7 +227,7 @@ func TestSessions_ColumnsNoDefaults_FR_AUTH_03(t *testing.T) {
 	defer rows.Close()
 	want := [][2]string{
 		{"id_hash", "bytea"}, {"user_id", "text"}, {"created", "timestamp with time zone"},
-		{"last_seen", "timestamp with time zone"}, {"ip", "text"}, {"csrf", "text"},
+		{"last_seen", "timestamp with time zone"}, {"ip", "text"}, {"csrf", "text"}, {"sign_in", "bigint"},
 	}
 	i := 0
 	for rows.Next() {

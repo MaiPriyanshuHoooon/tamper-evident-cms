@@ -158,7 +158,7 @@ func TestAuthenticate_EachFailureQueuedOnce_FR_AUTH_04(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		{"unknown user", "password", "", "nobody", func(t *testing.T, f *recFixture) {}},
+		{"unknown user", "password", "", "Sup3r-Secret-Typed-In-The-ID-Box", func(t *testing.T, f *recFixture) {}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -177,6 +177,10 @@ func TestAuthenticate_EachFailureQueuedOnce_FR_AUTH_04(t *testing.T) {
 			}
 			want := `{"action":"signin","ip":"10.0.0.5","result":"refused:` + c.reason +
 				`","role":"` + c.role + `","target":"","time":"2026-06-01T12:00:00Z","user_id":"` + c.user + `"}`
+			if c.name == "unknown user" {
+				// S11: what was typed is not recorded, because people type passwords there.
+				want = strings.Replace(want, `"user_id":"`+c.user+`"`, `"user_id":"unknown"`, 1)
+			}
 			if string(ev[0]) != want {
 				t.Errorf("event %q\nwant  %q", ev[0], want)
 			}

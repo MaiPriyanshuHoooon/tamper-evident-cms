@@ -106,7 +106,7 @@ func dscAt(t testing.TB, a actor, ref, action string, data map[string]any, at ti
 }
 
 func (e env) applyAt(s ledger.Signed, savedAt time.Time) (ledger.Block, error) {
-	return workflow.Apply(e.ctx, e.app, s, savedAt, pki().pool, e.lists)
+	return workflow.Apply(e.ctx, e.app, e.signedIn(s, savedAt), savedAt, pki().pool, e.lists)
 }
 
 func (e env) mustApplyAt(s ledger.Signed, savedAt time.Time) {
