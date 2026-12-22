@@ -21,7 +21,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | 🟡 | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | — | Match `intake-a/b.png`, `sp-*.png` | — |
 | 🟡 | F5.4 | Custody timeline: each step, officer, signature status, ledger block | FR-DASH-02 | Matches `case-timeline.png` | — |
 | 🟡 | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | — | Installed from the guide on an empty server | `feat(server): cms-server runs as a service with a checked configuration` |
-| ⬜ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | — | Three officers finish D-9 on an empty system | — |
+| 🟡 | F5.6 | First-users ceremony, password and authenticator set-up for each officer | — | Three officers finish D-9 on an empty system | `feat(users): the first users and each officer's password and authenticator are set up` |
 | ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | — |
 | 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | — |
 | ⬜ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | — | A change of IO is made from two computers | — |
@@ -39,3 +39,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **F5.5, 2026-12-22:** built, tested and run once with a real browser. Left: a full installation from the guide on an empty server, with F5.6.
 - **Browser policy:** Chromium blocks calls to the officer's own computer unless the policy `LoopbackNetworkAllowedForUrls` names the server.
 - **F5.9 was added on 2026-12-22 (D-45):** the rules for several signers are built (M4), but no document said how the second officer signs from his or her own computer.
+- **F5.6, 2026-12-22:** the server side is built and was run once with three software tokens. Left: the screens for installation and for the first password.
+- **F5.9 also covers this:** the officer who confirms a user sees only the number of the proposal in the signing program, not the name, role and certificate (D-46).

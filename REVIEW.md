@@ -13,7 +13,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
 - **Next feature:** M6 F6.3–F6.5 and the M4 re-audit (it covers F1.7); S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M6 F6.3–F6.5 (regular checks) M5 F5.7 (web addresses behind the screens) and F5.6 (first users), and the tests for the audit findings of M4 (D-43). The tests of F6.6, F6.8 and F6.9 are ready; their code starts after F6.3–F6.5 are merged. Each is merged after its own check.
+- **In progress at the same time, each in its own git worktree:** M6 F6.3–F6.5 (regular checks) M5 F5.7 (web addresses behind the screens). The tests for the audit findings of M4 (D-43) are ready; their code starts after F6.3–F6.5 too. The tests of F6.6, F6.8 and F6.9 are ready; their code starts after F6.3–F6.5 are merged. Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -51,6 +51,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.6 — `feat(users): the first users and each officer's password and authenticator are set up` (server side)
+- **Built:** the first three users of an empty system are made in six signed steps, and this can never be opened again. Each officer sets the password and authenticator alone, after proving who he or she is with the DSC.
+- **Tried for real once:** three software tokens, six steps, three passwords and three sign-ins. All worked. The trial found one fault that the tests had missed (every step was refused with a real clock); it is fixed and has a test now.
+- **Read first:** `server/internal/api/setup.go`
+- **Check this:** Q12, D-44, D-46.
+- **Not done / uncertain:** the screens. **Try changing tokens while the signing program runs, with real tokens, before the pilot:** with software tokens the program had to be started again each time.
 
 ### [ ] M5 · F5.5 — `feat(server): cms-server runs as a service with a checked configuration` (partly done)
 - **Built:** the main server program: set-up, upgrade, check and run commands; one checked configuration file; secure connections; the web pages with security limits; loading of new lists of cancelled DSCs without a restart; sending of blocks to the Auditor; a clean stop. `make release` builds everything without any outside service.
@@ -434,6 +441,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-46 · The second officer must see what is confirmed — 2026-12-22
+- **Found in the trial run of F5.6:** when a second officer confirms a new user, the signing program shows only the number of the proposal, because the signed record holds nothing else.  **Chosen:** the confirmation will also hold the name, role and certificate fingerprint, and the server will refuse it if they differ from the proposal. Built with F5.9, before any real data. Until then the installation guide tells the officers to compare the number.
+- **Smaller choices for the audit fixes (D-43):** a case year lies between 2000 and the present year; the time rule holds for the first users too; the make and model of a device may be in Hindi, the numbers may not.  **Undo cost:** low.
 
 ### [ ] D-45 · The web addresses behind the screens (F5.7) — 2026-12-22
 - **Question:** some points are not in the documents.  **Chosen:**
