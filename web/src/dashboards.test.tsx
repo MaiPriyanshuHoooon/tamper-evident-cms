@@ -38,6 +38,25 @@ describe("IO dashboard", () => {
   });
 });
 
+describe("a case returned to the IO", () => {
+  const many = Array.from({ length: 80 }, (_, i) => ({ case_ref: `${i}/2026`, title: "t", status: i === 70 ? "rejected" : "submitted", on_hold: false }));
+  const manager = many.map((c) => ({ ...c, requested: "routine" as const, analysts: [] }));
+  const lab: LabManagerDashboard = { awaiting_acceptance: 0, awaiting_final_review: 0, on_hold: 0, awaiting_return: 0, analysts: [], cases: manager };
+
+  it("is neutral, not red", () => {
+    const html = renderToString(<IoDashboardView data={{ ...io, cases: [many[70]!] }} />);
+    expect(html).toContain("Returned to the unit");
+    expect(html).not.toContain("status problem");
+  });
+
+  it("is still always drawn in a long table", () => {
+    for (const html of [renderToString(<IoDashboardView data={{ ...io, cases: many }} />), renderToString(<LabManagerDashboardView data={lab} now={now} />)]) {
+      expect(html).toContain("70/2026");
+      expect(html).not.toContain("60/2026");
+    }
+  });
+});
+
 describe("Lab Manager dashboard", () => {
   const data: LabManagerDashboard = {
     awaiting_acceptance: 1, awaiting_final_review: 0, on_hold: 0, awaiting_return: 1, analysts: [],

@@ -34,7 +34,7 @@ export function Status({ kind, label }: StatusValue) {
 
 const CASE: Record<string, StatusValue> = {
   submitted: { kind: "waiting", label: "Awaiting acceptance" },
-  rejected: { kind: "refused", label: "Returned to the unit" },
+  rejected: { kind: "review", label: "Returned to the unit" },
   accepted: { kind: "waiting", label: "Awaiting assignment" },
   assigned: { kind: "waiting", label: "Awaiting receipt" },
   in_examination: { kind: "progress", label: "Examination" },

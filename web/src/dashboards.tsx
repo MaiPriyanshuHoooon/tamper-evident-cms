@@ -12,6 +12,9 @@ const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urge
 const priority = (p?: Priority) => (p ? PRIORITY[p] : "—");
 const due = (d?: string) => (d ? formatDate(d) : "—");
 
+/** Rows that a long table never leaves out: problem states, and a case returned to the IO, which waits for them. */
+const keepCase = (c: { status: string }) => c.status === "rejected" || isProblem(caseStatus(c.status).kind);
+
 function OpenBar({ value, max }: { value: number; max: number }) {
   return <span className="bar" aria-hidden="true"><span style={{ width: `${(value / max) * 100}%` }} /></span>;
 }
@@ -32,7 +35,7 @@ export function IoDashboardView({ data }: { data: IoDashboard }) {
             rows={data.cases}
             rowKey={(c) => c.case_ref}
             alert={(c) => c.on_hold}
-            problem={(c) => isProblem(caseStatus(c.status).kind)}
+            problem={keepCase}
             columns={[
               { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
               { head: "Title", cell: (c) => <strong>{c.title}</strong> },
@@ -102,7 +105,7 @@ export function LabManagerDashboardView({ data, now }: { data: LabManagerDashboa
             rows={data.cases}
             rowKey={(c) => c.case_ref}
             alert={(c) => c.on_hold}
-            problem={(c) => isProblem(caseStatus(c.status).kind)}
+            problem={keepCase}
             columns={[
               { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
               { head: "Title", cell: (c) => <strong>{c.title}</strong> },
