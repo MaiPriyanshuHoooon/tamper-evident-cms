@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -15,7 +14,7 @@ import (
 // the data passes the checks of a registration and no mark differs only in letter case from a mark of an earlier
 // version. The order is: IO (ErrNotIO), shape and marks (ErrInvalid), stored files (ErrInvalid). Only the last
 // needs a table. prior are the blocks of the case before this one. Apply and Rebuild both call it.
-func checkResubmission(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time, prior []ledger.Block) error {
+func checkResubmission(ctx context.Context, files fileStore, c content, savedAt time.Time, prior []ledger.Block) error {
 	if err := checkIO(c.Actor, prior); err != nil {
 		return err
 	}
@@ -42,5 +41,5 @@ func checkResubmission(ctx context.Context, tx *sql.Tx, c content, savedAt time.
 			return fmt.Errorf("%w: mark %q differs from the earlier mark %q only in letter case", ErrInvalid, it.Mark, m)
 		}
 	}
-	return invalid(d.CheckStored(ctx, tx))
+	return invalid(files.checkData(ctx, d))
 }

@@ -21,8 +21,16 @@ const MaxClockSkew = 11 * time.Minute
 // maxContent is the largest content of one block: a larger one would hold the one ledger lock for too long.
 const maxContent = 1 << 20
 
-// ErrTooLarge means the content of a block is larger than 1 MiB.
-var ErrTooLarge = errors.New("ledger: content is larger than 1 MiB")
+// MaxEnvelopeBytes is the largest whole block: the content with its certificates and signatures. The Auditor
+// takes no more (SDS §11), so a larger block is never saved.
+const MaxEnvelopeBytes = 2 << 20
+
+// ErrTooLarge means a block is too large: its content is over 1 MiB, or the whole block over MaxEnvelopeBytes.
+var ErrTooLarge = errors.New("ledger: the block is too large")
+
+// ErrClockSkew is in the error of an action that is refused only because its signed time is more than
+// MaxClockSkew from the time it was saved. Every other check has passed.
+var ErrClockSkew = errors.New("ledger: the signed time is too far from the time of saving")
 
 // Signed is a finished action: the canonical content bytes plus either the
 // officer's DSC signatures or a sign-in session number (exactly one).
@@ -162,6 +170,9 @@ func appendLocked(ctx context.Context, tx *sql.Tx, s Signed, savedAt time.Time, 
 	b, err := NewBlock(e)
 	if err != nil {
 		return Block{}, err
+	}
+	if len(b.Envelope) > MaxEnvelopeBytes {
+		return Block{}, fmt.Errorf("ledger: append: %w", ErrTooLarge)
 	}
 
 	if check != nil {

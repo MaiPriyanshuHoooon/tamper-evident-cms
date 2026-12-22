@@ -81,7 +81,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 		if err != nil {
 			return err
 		}
-		after, err := checkBlock(ctx, tx, c, e, cur, blocks, liveUsers(tx), roots, lists)
+		after, err := checkBlock(ctx, fileStore{tx}, c, e, cur, blocks, liveUsers(tx), roots, lists)
 		if err != nil {
 			return err
 		}
@@ -95,12 +95,31 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 	}
 }
 
+// fileStore tells whether the files a block names are stored. The Auditor has no file store (SDS §3.6), so its
+// fileStore is empty and that one check is not made; the nightly file check does it there.
+type fileStore struct{ tx *sql.Tx }
+
+func (f fileStore) check(ctx context.Context, docs []cases.Document) error {
+	if f.tx == nil {
+		return nil
+	}
+	return cases.CheckStored(ctx, f.tx, docs)
+}
+
+func (f fileStore) checkData(ctx context.Context, d cases.Data) error {
+	if f.tx == nil {
+		return nil
+	}
+	return d.CheckStored(ctx, f.tx)
+}
+
 // checkBlock is the one set of checks of a case action, for a new block (Apply, ApplyAll) and for a stored one
-// (Rebuild). cur and prior are the state and the blocks of the case before it, and who tells the users as of the
+// (Rebuild, CheckReceived). cur and prior are the state and the blocks of the case before it, and who tells the users as of the
 // block. In order: the state (Next), the kind and number of signatures, the actor and his role, the data and the
 // officer (checkContent, which also refuses an action that is not built), the signed time, the signatures.
-// It returns the state after the block.
-func checkBlock(ctx context.Context, tx *sql.Tx, c content, e ledger.Envelope, cur State, prior []ledger.Block,
+// It returns the state after the block. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList is
+// given only after every other check has passed.
+func checkBlock(ctx context.Context, files fileStore, c content, e ledger.Envelope, cur State, prior []ledger.Block,
 	who userLookup, roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
 	a, err := c.action()
 	if err != nil {
@@ -125,41 +144,49 @@ func checkBlock(ctx context.Context, tx *sql.Tx, c content, e ledger.Envelope, c
 		return State{}, err
 	}
 	if !u.active || string(u.role) != c.Role {
-		return State{}, fmt.Errorf("%w: %s is not an active %s", cases.ErrRefused, c.Actor, c.Role)
+		return State{}, fmt.Errorf("%w: %w: %s is not an active %s", cases.ErrRefused, auth.ErrSigner, c.Actor, c.Role)
 	}
 	if err := CheckRole(c.Action, u.role); err != nil {
 		return State{}, err
 	}
-	if err := checkContent(ctx, tx, c, e.SavedAt, cur, prior, who); err != nil {
+	if err := checkContent(ctx, files, c, e.SavedAt, cur, prior, who); err != nil {
 		return State{}, err
 	}
-	if err := checkSignedTime(c.Time, e.SavedAt, prior); err != nil {
-		return State{}, err
+	// late is kept until the signatures are checked: the Auditor keeps a block that fails only in this way.
+	late := checkSignedTime(c.Time, e.SavedAt, prior)
+	if late != nil && !errors.Is(late, ledger.ErrClockSkew) {
+		return State{}, late
 	}
-	if kind == Session {
-		return after, nil
+	if kind == DSC {
+		if err := checkSignatures(ctx, lists, c, prior, e, roots, who); err != nil {
+			err = fmt.Errorf("%w: %w", cases.ErrRefused, err)
+			if !errors.Is(err, auth.ErrNoCurrentList) {
+				return State{}, err
+			}
+			late = err
+		}
 	}
-	if err := checkSignatures(ctx, lists, c, prior, e, roots, who); err != nil {
-		return State{}, fmt.Errorf("%w: %w", cases.ErrRefused, err)
+	if late != nil {
+		return State{}, late
 	}
 	return after, nil
 }
 
 // checkSignedTime refuses an action signed before the last block of its case was saved, or more than
 // ledger.MaxClockSkew from its own saving, so that a signature held back cannot be used later (SDS §3.6).
+// Only the second refusal wraps ledger.ErrClockSkew.
 func checkSignedTime(signed, savedAt time.Time, prior []ledger.Block) error {
+	if len(prior) > 0 {
+		last, err := ledger.ParseEnvelope(prior[len(prior)-1].Envelope)
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", prior[len(prior)-1].N, err)
+		}
+		if signed.Before(last.SavedAt) {
+			return fmt.Errorf("%w: signed %s, before the last block of the case", ErrStale, signed)
+		}
+	}
 	if savedAt.Sub(signed).Abs() > ledger.MaxClockSkew {
-		return fmt.Errorf("%w: signed %s, saved %s", ErrStale, signed, savedAt)
-	}
-	if len(prior) == 0 {
-		return nil
-	}
-	last, err := ledger.ParseEnvelope(prior[len(prior)-1].Envelope)
-	if err != nil {
-		return fmt.Errorf("workflow: block %d: %w", prior[len(prior)-1].N, err)
-	}
-	if signed.Before(last.SavedAt) {
-		return fmt.Errorf("%w: signed %s, before the last block of the case", ErrStale, signed)
+		return fmt.Errorf("%w: %w: signed %s, saved %s", ErrStale, ledger.ErrClockSkew, signed, savedAt)
 	}
 	return nil
 }
@@ -225,7 +252,8 @@ func signersOf(c content, prior []ledger.Block) ([]string, error) {
 
 // checkSignatures checks the signatures of a DSC block, over the same content bytes: there is one for each signer,
 // each is by the signer signersOf names for its place, and it verifies against that signer's registered
-// certificate, as who tells it, at the time of saving.
+// certificate, as who tells it, at the time of saving. An error that wraps auth.ErrNoCurrentList is given after
+// every signature has passed its other checks.
 func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content, prior []ledger.Block, e ledger.Envelope,
 	roots *x509.CertPool, who userLookup) error {
 	signers, err := signersOf(c, prior)
@@ -235,23 +263,28 @@ func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content
 	if err := checkSignerCount(c.Action, len(e.Signatures), len(signers)); err != nil {
 		return err
 	}
+	var notCurrent error
 	for i, sig := range e.Signatures {
 		if sig.By != signers[i] {
 			if i == 0 {
-				return fmt.Errorf("workflow: signature is by %q, not the actor %q", sig.By, signers[i])
+				return fmt.Errorf("%w: workflow: signature is by %q, not the actor %q", auth.ErrSigner, sig.By, signers[i])
 			}
-			return fmt.Errorf("%w: signature %d is by %q, not %q", ErrInvalid, i+1, sig.By, signers[i])
+			return fmt.Errorf("%w: %w: signature %d is by %q, not %q", auth.ErrSigner, ErrInvalid, i+1, sig.By, signers[i])
 		}
 		u, err := who(ctx, sig.By)
 		if err != nil {
 			return fmt.Errorf("workflow: signature: %w", err)
 		}
 		if !u.active {
-			return fmt.Errorf("workflow: signature: %s is not an active user", sig.By)
+			return fmt.Errorf("%w: workflow: signature: %s is not an active user", auth.ErrSigner, sig.By)
 		}
 		if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, u.cert, e.SavedAt); err != nil {
-			return fmt.Errorf("workflow: signature: %w", err)
+			err = fmt.Errorf("workflow: signature: %w", err)
+			if !errors.Is(err, auth.ErrNoCurrentList) {
+				return err
+			}
+			notCurrent = err
 		}
 	}
-	return nil
+	return notCurrent
 }

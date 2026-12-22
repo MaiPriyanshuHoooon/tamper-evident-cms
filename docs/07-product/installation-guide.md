@@ -335,7 +335,10 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key` and `main_fingerprint`. The last one is the SHA-256 of the main server's certificate: `openssl x509 -in main.crt -outform DER | sha256sum`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint` and `roots`.
+  - `main_fingerprint` is the SHA-256 of the main server's certificate: `openssl x509 -in main.crt -outform DER | sha256sum`.
+  - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
+- The Auditor keeps its own certificate revocation lists, in its own database. A way to load them: **Not available yet (feature F5.5).** Until a current list is loaded, the Auditor marks every signed block "late", and a certificate that has been withdrawn is not found.
 - Start it with `cms-auditor serve -config <file>`.
 - A new certificate on either server must be entered on the other one before it is used (ADR-019).
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**

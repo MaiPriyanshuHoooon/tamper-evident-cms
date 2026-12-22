@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -111,6 +112,35 @@ func VerifiedHistory(ctx context.Context, blocks []ledger.Block, roots *x509.Cer
 	return History{records: p.history}, err
 }
 
+// HistoryOf builds the history from blocks whose rules and signatures were checked when they were stored: the
+// Auditor's own blocks of no case. It checks no chain and no signature.
+func HistoryOf(blocks []ledger.Block) (History, error) {
+	p, err := project(blocks)
+	return History{records: p.history}, err
+}
+
+// CheckNext judges the user block next against earlier, the blocks of no case before it, which were checked when
+// they were stored: the rules of Project and the signature of next (SDS §3.6 checks 4 and 5). An error that
+// wraps auth.ErrNoCurrentList means that everything else passed.
+func CheckNext(ctx context.Context, earlier []ledger.Block, next ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	_, err := judgeLast(ctx, append(slices.Clip(earlier), next), roots, lists)
+	return err
+}
+
+// judgeLast runs project over blocks and checks the signature of the last of them, which must be a user block.
+// Save and CheckNext use it.
+func judgeLast(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (projection, error) {
+	p, err := project(blocks)
+	if err != nil {
+		return projection{}, err
+	}
+	n := blocks[len(blocks)-1].N
+	if len(p.checked) == 0 || p.checked[len(p.checked)-1].n != n {
+		return projection{}, refuse(n, "not a user action")
+	}
+	return p, p.checked[len(p.checked)-1].verify(ctx, lists, roots)
+}
+
 // checkChain runs ledger.CheckChain over all blocks. A refusal wraps ErrRefused.
 func checkChain(blocks []ledger.Block) error {
 	if err := ledger.CheckChain(blocks); err != nil {
@@ -199,7 +229,8 @@ func project(blocks []ledger.Block) (projection, error) {
 			return projection{}, err
 		}
 		if signer != registered {
-			return projection{}, refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor)
+			return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner,
+				refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor))
 		}
 		checked = append(checked, userBlock{n: b.N, env: e, registered: registered})
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
@@ -322,7 +353,7 @@ func actorCert(n int64, installing bool, byID, named map[string]User, actor, rol
 		ok = ok && u.Active && string(u.Role) == role
 	}
 	if !ok {
-		return [32]byte{}, refuse(n, "actor %s is not a named or active user with role %s", actor, role)
+		return [32]byte{}, fmt.Errorf("%w: %w", auth.ErrSigner, refuse(n, "actor %s is not a named or active user with role %s", actor, role))
 	}
 	return u.CertSHA256, nil
 }

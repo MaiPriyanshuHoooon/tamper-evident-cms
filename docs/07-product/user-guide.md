@@ -132,7 +132,7 @@ Only the officer who holds the case can send it again. An item you leave out is 
 ## 6. Auditor
 *Planned (M6, M7).* You sign in on the Auditor server, which works even if the main server is down.
 
-**Setting up the Auditor server** (its administrator, once). Built: the program receives blocks and answers with receipts. The main server does not send them yet.
+**Setting up the Auditor server** (its administrator, once). Built: the program receives blocks, checks the signer, the action, the state and the time of each, and answers with a receipt. It refuses a block that fails, and marks a receipt "late" when only the time or the revocation list is at fault. No screen shows this yet. The main server does not send them yet.
 1. Create an empty PostgreSQL database and run `cms-auditor install -db <superuser address of that database>`. Set the service password with psql's `\password cms_auditor`.
 2. Make the signing key (ECDSA P-256, PKCS#8) and the server certificate. Keep both keys readable by their owner only.
 3. Write the configuration file, also readable by its owner only: `listen`, `database`, `signing_key`, `tls_cert`, `tls_key` and `main_fingerprint` (SHA-256 of the main server's certificate).

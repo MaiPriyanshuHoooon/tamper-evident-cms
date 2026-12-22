@@ -21,6 +21,14 @@ var (
 	ErrNoRevocationList    = errors.New("auth: no usable revocation list")
 	ErrStaleRevocationList = errors.New("auth: newest revocation list is past its next update")
 	errNoIssuer            = errors.New("auth: signature chain has no issuer certificate")
+
+	// ErrSigner is in the error of every signature that is not accepted.
+	ErrSigner = errors.New("auth: the signer or the signature is not accepted")
+	// ErrNoCurrentList is in the error of a signature that passes every check but one: no stored list of the
+	// issuer was current at the time, so a later withdrawal cannot be ruled out. It does not carry ErrSigner.
+	ErrNoCurrentList = errors.New("auth: no revocation list was current at the time")
+	// ErrListStore is in the error of a failed read of the stored lists: a fault, not a judgement.
+	ErrListStore = errors.New("auth: the revocation lists could not be read")
 )
 
 // RevocationLists is the add-only store of certificate revocation lists.
@@ -56,7 +64,7 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 		`SELECT sha256, body FROM revocation_lists WHERE issuer = $1 AND issued_on <= $2 ORDER BY issued_on DESC`,
 		issuer.Subject.String(), at.UTC())
 	if err != nil {
-		return [32]byte{}, nil, fmt.Errorf("auth: query revocation lists: %w", err)
+		return [32]byte{}, nil, fmt.Errorf("%w: query: %w", ErrListStore, err)
 	}
 	defer rows.Close()
 	// limit: scans every list for this issuer name until one verifies, so
@@ -65,7 +73,7 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 	for rows.Next() {
 		var h, body []byte
 		if err := rows.Scan(&h, &body); err != nil {
-			return [32]byte{}, nil, fmt.Errorf("auth: scan revocation list: %w", err)
+			return [32]byte{}, nil, fmt.Errorf("%w: scan: %w", ErrListStore, err)
 		}
 		crl, err := x509.ParseRevocationList(body)
 		if err != nil || crl.CheckSignatureFrom(issuer) != nil {
@@ -76,7 +84,7 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 		return out, crl, nil
 	}
 	if err := rows.Err(); err != nil {
-		return [32]byte{}, nil, fmt.Errorf("auth: read revocation lists: %w", err)
+		return [32]byte{}, nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
 	}
 	return [32]byte{}, nil, ErrNoRevocationList
 }
@@ -85,7 +93,10 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 func (r *RevocationLists) Get(ctx context.Context, hash [32]byte) (*x509.RevocationList, error) {
 	var body []byte
 	if err := r.DB.QueryRowContext(ctx, `SELECT body FROM revocation_lists WHERE sha256 = $1`, hash[:]).Scan(&body); err != nil {
-		return nil, fmt.Errorf("auth: get revocation list: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("auth: get revocation list: %w", err)
+		}
+		return nil, fmt.Errorf("%w: get: %w", ErrListStore, err)
 	}
 	return x509.ParseRevocationList(body)
 }
@@ -107,33 +118,95 @@ func CheckNotRevoked(cert, issuer *x509.Certificate, crl *x509.RevocationList, a
 	return nil
 }
 
-// CheckSignature verifies one ledger signature as it stood when the Auditor
-// received it at receivedAt: the chain, the registered certificate, a stored
-// revocation list from the signer's issuer, and the signature over msg.
+// CheckSignature verifies one ledger signature as it stood at receivedAt, the time of saving: the chain, the
+// registered certificate, a stored revocation list from the signer's issuer, and the signature over msg.
+// A refusal wraps ErrSigner. When no list of the issuer was current at receivedAt, the other checks are still
+// made, with the newest list held, and the error then wraps ErrNoCurrentList instead.
 func CheckSignature(ctx context.Context, lists *RevocationLists, s ledger.Signature, msg []byte, roots *x509.CertPool, registered [32]byte, receivedAt time.Time) error {
+	err := checkSignature(ctx, lists, s, msg, roots, registered, receivedAt)
+	if err != nil && !errors.Is(err, ErrNoCurrentList) {
+		return fmt.Errorf("%w: %w", ErrSigner, err)
+	}
+	return err
+}
+
+// parseChain reads the certificates a signature carries.
+func parseChain(s ledger.Signature) ([]*x509.Certificate, error) {
 	chain := make([]*x509.Certificate, 0, len(s.Certs))
 	for _, c := range s.Certs {
 		der, err := base64.StdEncoding.DecodeString(c)
 		if err != nil {
-			return fmt.Errorf("auth: decode certificate: %w", err)
+			return nil, fmt.Errorf("auth: decode certificate: %w", err)
 		}
 		cert, err := x509.ParseCertificate(der)
 		if err != nil {
-			return fmt.Errorf("auth: parse certificate: %w", err)
+			return nil, fmt.Errorf("auth: parse certificate: %w", err)
 		}
 		chain = append(chain, cert)
 	}
-	path, err := verifiedChain(chain, roots, registered, receivedAt)
+	return chain, nil
+}
+
+// signerPath is the verified path of the signing certificate at time at: the certificate and its issuer first.
+func signerPath(chain []*x509.Certificate, roots *x509.CertPool, registered [32]byte, at time.Time) ([]*x509.Certificate, error) {
+	path, err := verifiedChain(chain, roots, registered, at)
+	if err == nil && len(path) < 2 {
+		err = errNoIssuer
+	}
+	return path, err
+}
+
+func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signature, msg []byte, roots *x509.CertPool, registered [32]byte, receivedAt time.Time) error {
+	chain, err := parseChain(s)
 	if err != nil {
 		return err
 	}
-	if len(path) < 2 {
-		return errNoIssuer
+	path, err := signerPath(chain, roots, registered, receivedAt)
+	if err != nil {
+		return err
 	}
 	leaf, issuer := path[0], path[1]
 
+	// The newest list issued by then decides, whichever list the block names.
+	var notCurrent error
+	_, crl, err := lists.NewestAt(ctx, issuer, receivedAt)
+	switch {
+	case errors.Is(err, ErrNoRevocationList):
+		notCurrent = err
+	case err != nil:
+		return err
+	case !crl.NextUpdate.IsZero() && crl.NextUpdate.Before(receivedAt):
+		notCurrent = ErrStaleRevocationList
+	}
+	// With no current list here, the block may name a newer one that this server does not hold.
+	if notCurrent == nil {
+		if err := checkNamedLists(ctx, lists, s.CRLs, issuer, receivedAt); err != nil {
+			return err
+		}
+	}
+	if crl != nil {
+		if err := CheckNotRevoked(leaf, issuer, crl, receivedAt); err != nil {
+			return err
+		}
+	}
+
+	sig, err := base64.StdEncoding.DecodeString(s.Sig)
+	if err != nil {
+		return fmt.Errorf("auth: decode signature: %w", err)
+	}
+	if err := VerifySignature(leaf, msg, sig); err != nil {
+		return err
+	}
+	if notCurrent != nil {
+		return fmt.Errorf("%w: %w", ErrNoCurrentList, notCurrent)
+	}
+	return nil
+}
+
+// checkNamedLists refuses names unless every one is a stored list and one is a list of issuer, issued by at.
+func checkNamedLists(ctx context.Context, lists *RevocationLists, names []string, issuer *x509.Certificate, at time.Time) error {
 	named := false
-	for _, hexHash := range s.CRLs {
+	for _, hexHash := range names {
 		raw, err := hex.DecodeString(hexHash)
 		if err != nil || len(raw) != sha256.Size {
 			return fmt.Errorf("auth: bad revocation list hash %q", hexHash)
@@ -144,28 +217,48 @@ func CheckSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 		if err != nil {
 			return err
 		}
-		if bytes.Equal(crl.RawIssuer, issuer.RawSubject) && !crl.ThisUpdate.After(receivedAt) && crl.CheckSignatureFrom(issuer) == nil {
+		if bytes.Equal(crl.RawIssuer, issuer.RawSubject) && !crl.ThisUpdate.After(at) && crl.CheckSignatureFrom(issuer) == nil {
 			named = true
 		}
 	}
 	if !named {
 		return ErrNoRevocationList
 	}
-	// The newest list issued by then decides, whichever list the block names.
-	_, crl, err := lists.NewestAt(ctx, issuer, receivedAt)
-	if err != nil {
-		return err
-	}
-	if !crl.NextUpdate.IsZero() && crl.NextUpdate.Before(receivedAt) {
-		return ErrStaleRevocationList
-	}
-	if err := CheckNotRevoked(leaf, issuer, crl, receivedAt); err != nil {
-		return err
-	}
+	return nil
+}
 
-	sig, err := base64.StdEncoding.DecodeString(s.Sig)
+// CheckEnded looks, at the later time at, at the certificate of a signature that passed CheckSignature at
+// savedAt (SDS §3.6). ended is true when it has expired, or the newest stored list withdraws it, since savedAt.
+// A certificate that the newest list withdraws at or before savedAt is refused (ErrSigner, ErrRevoked), even
+// though that list was issued after savedAt.
+func CheckEnded(ctx context.Context, lists *RevocationLists, s ledger.Signature, roots *x509.CertPool, savedAt, at time.Time) (ended bool, err error) {
+	chain, err := parseChain(s)
 	if err != nil {
-		return fmt.Errorf("auth: decode signature: %w", err)
+		return false, err
 	}
-	return VerifySignature(leaf, msg, sig)
+	if len(chain) == 0 {
+		return false, fmt.Errorf("%w: no certificate", ErrSigner)
+	}
+	// CheckSignature has compared the certificate with the registered one.
+	path, err := signerPath(chain, roots, sha256.Sum256(chain[0].Raw), savedAt)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrSigner, err)
+	}
+	leaf, issuer := path[0], path[1]
+	ended = leaf.NotAfter.Before(at)
+	_, crl, err := lists.Newest(ctx, issuer)
+	if errors.Is(err, ErrNoRevocationList) {
+		return ended, nil // CheckSignature has already said that no list was current
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := CheckNotRevoked(leaf, issuer, crl, savedAt); err != nil {
+		return false, fmt.Errorf("%w: %w", ErrSigner, err)
+	}
+	err = CheckNotRevoked(leaf, issuer, crl, at)
+	if errors.Is(err, ErrRevoked) {
+		return true, nil
+	}
+	return ended, err
 }

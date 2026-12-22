@@ -122,7 +122,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
 		default:
-			if after, err = checkBlock(ctx, tx, c, e, cur, prior, historyUsers(h, b.N), roots, lists); err != nil {
+			if after, err = checkBlock(ctx, fileStore{tx}, c, e, cur, prior, historyUsers(h, b.N), roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
 			if err := writeDecision(ctx, tx, c, e.SavedAt, b.N, after); err != nil {
@@ -136,6 +136,43 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 		return fmt.Errorf("workflow: rebuild: commit: %w", err)
 	}
 	return nil
+}
+
+// CheckReceived judges the block next of a case on a server that holds only blocks: the Auditor (SDS §3.6
+// checks 4 and 5). prior are the blocks of the case before it, which passed these checks when they were stored,
+// and h is the user history before it. The checks are those of Rebuild; no file is looked for. A hold block is
+// refused until the Auditor writes holds. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList is
+// given only after every other check has passed.
+func CheckReceived(ctx context.Context, next ledger.Block, prior []ledger.Block, h users.History,
+	roots *x509.CertPool, lists *auth.RevocationLists) error {
+	e, err := ledger.ParseEnvelope(next.Envelope)
+	if err != nil {
+		return fmt.Errorf("workflow: %w", err)
+	}
+	c, err := parseContent(e.Content)
+	if err != nil {
+		return err
+	}
+	cur, err := StateOf(prior)
+	if err != nil {
+		return err
+	}
+	if c.Action != actionRegistered {
+		_, err = checkBlock(ctx, fileStore{}, c, e, cur, prior, historyUsers(h, next.N), roots, lists)
+		return err
+	}
+	// A registration has its own checks, in package cases.
+	if err := precheckKind(c.Action, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
+		return err
+	}
+	a, err := c.action()
+	if err != nil {
+		return err
+	}
+	if _, err := Next(cur, a); err != nil {
+		return err
+	}
+	return cases.CheckRegistration(ctx, next, h, roots, lists)
 }
 
 // historyUsers looks users up as they were just before block n.

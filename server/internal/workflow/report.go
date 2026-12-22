@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -24,15 +23,15 @@ var (
 // mark, a report file and a different log file, a non-blank tool and version, and the analyst of every item as the actor. The report file and the log
 // file of every entry must be stored files. The order is: shape (ErrInvalid), analyst (ErrNotAssigned), stored
 // files (ErrInvalid). prior are the blocks of the case before this one. Apply and Rebuild both call it.
-func checkReport(ctx context.Context, tx *sql.Tx, c content, prior []ledger.Block) error {
-	marks, files, _, err := parseReport(c.Data)
+func checkReport(ctx context.Context, files fileStore, c content, prior []ledger.Block) error {
+	marks, named, _, err := parseReport(c.Data)
 	if err != nil {
 		return err
 	}
 	if err := checkAnalyst(c.Actor, marks, prior); err != nil {
 		return err
 	}
-	return invalid(cases.CheckStored(ctx, tx, files))
+	return invalid(files.check(ctx, named))
 }
 
 // parseReport reads the data of report.signed and returns the marks, the report and log files named, and the

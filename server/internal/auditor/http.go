@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/pin"
 )
@@ -25,7 +26,9 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 	}
 }
 
-// Handler serves POST /blocks: one envelope in, its receipt out (SDS §11).
+// Handler serves POST /blocks: one envelope in, its receipt out (SDS §11). The
+// header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
+// status 409 with {"check": n, "error": text}.
 // It must be served with ServerTLS; a request without a client certificate is refused.
 func (a *Auditor) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -49,11 +52,25 @@ func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the block could not be read", status)
 		return
 	}
-	receipt, err := a.Receive(r.Context(), envelope)
+	// A missing or unreadable clock is the zero time: the block is marked late.
+	mainClock, err := time.Parse(time.RFC3339, r.Header.Get("Cms-Server-Time"))
+	if err != nil {
+		mainClock = time.Time{}
+	}
+	receipt, err := a.Receive(r.Context(), envelope, mainClock)
+	var refused *Refusal
 	switch {
-	case errors.Is(err, ErrRefused):
+	case errors.As(err, &refused):
 		log.Print(err)
-		http.Error(w, err.Error(), http.StatusConflict)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		answer := struct {
+			Check int    `json:"check"`
+			Error string `json:"error"`
+		}{refused.Check, refused.Error()}
+		if err := json.NewEncoder(w).Encode(answer); err != nil {
+			log.Printf("auditor: answer a refusal: %v", err) // the block is sent again
+		}
 		return
 	case err != nil:
 		log.Print(err)

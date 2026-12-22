@@ -46,11 +46,13 @@ type Sender struct {
 	url        string
 	client     *http.Client
 	auditorKey *ecdsa.PublicKey
+	now        func() time.Time
 }
 
 // New returns a Sender. url is the Auditor's https address, tlsCfg comes from
-// ClientTLS and auditorKey is the Auditor's public key.
-func New(conn *sql.DB, address string, tlsCfg *tls.Config, auditorKey *ecdsa.PublicKey) (*Sender, error) {
+// ClientTLS, auditorKey is the Auditor's public key and now is this server's
+// clock, which is sent with each block (SDS §3.6).
+func New(conn *sql.DB, address string, tlsCfg *tls.Config, auditorKey *ecdsa.PublicKey, now func() time.Time) (*Sender, error) {
 	u, err := url.Parse(address)
 	if err != nil {
 		return nil, fmt.Errorf("feed: Auditor address: %w", err)
@@ -65,6 +67,7 @@ func New(conn *sql.DB, address string, tlsCfg *tls.Config, auditorKey *ecdsa.Pub
 		conn:       conn,
 		url:        u.JoinPath("blocks").String(),
 		auditorKey: auditorKey,
+		now:        now,
 		client: &http.Client{
 			Timeout: timeout,
 			// No Proxy: a proxy named in the environment must not see the blocks.
@@ -136,6 +139,7 @@ func (s *Sender) post(ctx context.Context, b block) (ledger.Receipt, error) {
 		return r, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Cms-Server-Time", s.now().UTC().Format(time.RFC3339))
 	res, err := s.client.Do(req)
 	if err != nil {
 		return r, err

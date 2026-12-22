@@ -56,6 +56,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Pinpointing** [L 04]: walking the Merkle tree from the root down to find exactly which block changed.
 - **Priority**: Critical, Urgent or Routine, set by the Lab Manager.
 - **Receipt** [L 11]: the Auditor's signed answer when it stores a block. Nothing is released or exported without receipts for every block of the case.
+- **Late (receipt)** [L 11]: the mark on a receipt for a block that passed the other checks but failed the time check: for example, it waited too long, a clock differs by more than 60 seconds, or the Auditor held no current revocation list.
+- **Refused block** [L 11]: a block the Auditor does not store, because its place in the chain, its signer or its action is wrong.
 - **Re-seal**: step 11, where the analyst seals the item again and records the new seal number, condition and photograph before return.
 - **Revocation list** [L 12]: the list of certificates withdrawn by their issuer. It is kept with each signature and renewed on removable media.
 - **RFC 6962**: the Certificate Transparency standard whose Merkle tree hashing we follow (leaf prefix 0x00, node prefix 0x01).

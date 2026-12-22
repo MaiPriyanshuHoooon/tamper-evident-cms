@@ -35,7 +35,7 @@ type reseal struct {
 // entry for each mark. The order is: shape (ErrInvalid), analyst (ErrNotAssigned), then the values (ErrInvalid):
 // the item is not an uploaded file, the new seal number is no registered or new seal number of the case (letter
 // case ignored), and the impression and every condition photograph are stored files. prior are the blocks of the case before this one. Apply and Rebuild both call it.
-func checkReseal(ctx context.Context, tx *sql.Tx, c content, prior []ledger.Block) error {
+func checkReseal(ctx context.Context, files fileStore, c content, prior []ledger.Block) error {
 	marks, entries, err := parseReseals(c.Data)
 	if err != nil {
 		return err
@@ -58,7 +58,7 @@ func checkReseal(ctx context.Context, tx *sql.Tx, c content, prior []ledger.Bloc
 	for _, seal := range latest {
 		used[strings.ToLower(seal)] = true
 	}
-	var files []cases.Document
+	var named []cases.Document
 	for _, r := range entries {
 		ri, ok := reg[r.mark]
 		if !ok {
@@ -71,12 +71,12 @@ func checkReseal(ctx context.Context, tx *sql.Tx, c content, prior []ledger.Bloc
 			return fmt.Errorf("%w: item %q: seal number %q is already used in this case", ErrInvalid, r.mark, r.newSeal)
 		}
 		used[strings.ToLower(r.newSeal)] = true
-		files = append(files, cases.Document{SHA256: r.impression})
+		named = append(named, cases.Document{SHA256: r.impression})
 		for _, p := range r.condition.Photographs {
-			files = append(files, cases.Document{SHA256: p})
+			named = append(named, cases.Document{SHA256: p})
 		}
 	}
-	return invalid(cases.CheckStored(ctx, tx, files))
+	return invalid(files.check(ctx, named))
 }
 
 // parseReseals reads the data of items.resealed and returns the marks and the entry of each.

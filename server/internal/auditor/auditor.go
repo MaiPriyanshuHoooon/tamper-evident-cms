@@ -5,53 +5,81 @@ package auditor
 
 import (
 	"context"
+	"crypto/x509"
 	"database/sql"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // MaxBlockBytes is the largest envelope taken. A block's content may be 1 MiB,
 // and the envelope adds certificates and signatures. A block that the main
 // server can save must never be refused for its size, or the feed stops at it.
-const MaxBlockBytes = 2 << 20
+const MaxBlockBytes = ledger.MaxEnvelopeBytes
 
 // ErrRefused means the block does not fit the Auditor's copy or is not a valid
 // block. Nothing was stored. Any other error is a fault: send the block again.
 var ErrRefused = errors.New("auditor: block refused")
+
+// Refusal is a refused block and the check of SDS §3.6 that it failed (1 to 5;
+// bytes that are no block at all count as check 2). errors.Is finds ErrRefused.
+type Refusal struct {
+	Check int
+	Err   error
+}
+
+func (r *Refusal) Error() string   { return fmt.Sprintf("%v: check %d: %v", ErrRefused, r.Check, r.Err) }
+func (r *Refusal) Unwrap() []error { return []error{ErrRefused, r.Err} }
+
+func refuse(check int, format string, a ...any) error {
+	return &Refusal{Check: check, Err: fmt.Errorf(format, a...)}
+}
+
+// clockLimit is how far the main server's clock, or saved_at, may be from the
+// Auditor's before a block is marked late (FR-AUD-11).
+const clockLimit = 60 * time.Second
 
 // Auditor receives blocks into its own database.
 type Auditor struct {
 	conn *sql.DB
 	key  *Key
 	now  func() time.Time
+	// The Auditor's own trust: its root certificates, and the revocation lists
+	// in its own database.
+	roots *x509.CertPool
+	lists *auth.RevocationLists
 }
 
-// New returns an Auditor. conn is signed in as cms_auditor; now is its clock.
-func New(conn *sql.DB, key *Key, now func() time.Time) *Auditor {
-	return &Auditor{conn: conn, key: key, now: now}
+// New returns an Auditor. conn is signed in as cms_auditor; now is its clock;
+// roots are the root certificates that officers' certificates must chain to.
+func New(conn *sql.DB, key *Key, now func() time.Time, roots *x509.CertPool) *Auditor {
+	return &Auditor{conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}}
 }
 
 // Receive checks one block, stores it with its receipt and returns the receipt.
-// A block that is already stored gets the same receipt again.
+// A block that is already stored gets the same receipt again. A block that fails
+// check 1 to 5 of SDS §3.6 gives a *Refusal and is not stored. A block that fails
+// only the time check is stored, and its receipt says late. mainClock is the main
+// server's clock as sent with the block; zero means that none was sent.
 //
 // limit: one advisory lock means one block is received at a time, as on the
 // main server (SDS §3.3).
-func (a *Auditor) Receive(ctx context.Context, envelope []byte) (ledger.Receipt, error) {
+func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.Time) (ledger.Receipt, error) {
 	var none ledger.Receipt
 	if len(envelope) > MaxBlockBytes {
-		return none, fmt.Errorf("%w: larger than %d bytes", ErrRefused, MaxBlockBytes)
+		return none, refuse(2, "larger than %d bytes", MaxBlockBytes)
 	}
 	e, err := ledger.ParseEnvelope(envelope)
 	if err != nil {
-		return none, fmt.Errorf("%w: %v", ErrRefused, err)
+		return none, refuse(2, "%w", err)
 	}
 	// Check 2 (SDS §3.6): the code is worked out here, from the bytes received.
 	b, err := ledger.NewBlock(e)
 	if err != nil {
-		return none, fmt.Errorf("%w: %v", ErrRefused, err)
+		return none, refuse(2, "%w", err)
 	}
 
 	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
@@ -69,7 +97,7 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte) (ledger.Receipt,
 	switch {
 	case err == nil:
 		if stored.Code != b.Code {
-			return none, fmt.Errorf("%w: another block is already stored as number %d", ErrRefused, b.N)
+			return none, refuse(1, "another block is already stored as number %d", b.N)
 		}
 		return stored, nil
 	case !errors.Is(err, sql.ErrNoRows):
@@ -86,7 +114,7 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte) (ledger.Receipt,
 	var prev [32]byte // all zeros before block 1
 	copy(prev[:], lastCode)
 	if b.N != last+1 || e.Prev != prev {
-		return none, fmt.Errorf("%w: block %d does not follow block %d", ErrRefused, b.N, last)
+		return none, refuse(1, "block %d does not follow block %d", b.N, last)
 	}
 
 	// Check 3: this server's own count for the case.
@@ -98,18 +126,27 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte) (ledger.Receipt,
 			return none, fmt.Errorf("auditor: receive block %d: count case: %w", b.N, err)
 		}
 		if b.CaseSeq != count+1 {
-			return none, fmt.Errorf("%w: case %q has %d blocks, block %d says it is number %d", ErrRefused, b.CaseRef, count, b.N, b.CaseSeq)
+			return none, refuse(3, "case %q has %d blocks, block %d says it is number %d", b.CaseRef, count, b.N, b.CaseSeq)
 		}
 		caseRef = sql.NullString{String: b.CaseRef, Valid: true}
 		caseSeq = sql.NullInt64{Int64: b.CaseSeq, Valid: true}
 	}
 
-	// Checks 4 to 7 (signatures, permission, times, hold) go here: feature F6.2.
-
+	// Checks 4 and 5: signers, permission and state.
+	late, err := a.judge(ctx, tx, b, e)
+	if err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
 	r := ledger.Receipt{
 		N: b.N, Code: b.Code, Alg: b.Alg, CaseRef: b.CaseRef, CaseSeq: b.CaseSeq,
 		Time: a.now().UTC().Truncate(time.Second),
 	}
+	// Check 6: time. Check 7, holds, comes with F6.11.
+	untimely, err := a.untimely(ctx, tx, e, last, r.Time, mainClock)
+	if err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	r.Late = late || untimely
 	signed, err := r.Bytes()
 	if err != nil {
 		return none, fmt.Errorf("auditor: receipt for block %d: %w", b.N, err)

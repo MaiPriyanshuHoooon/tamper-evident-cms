@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -84,6 +85,7 @@ type config struct {
 	TLSCert         string `json:"tls_cert"`         // PEM
 	TLSKey          string `json:"tls_key"`          // PEM
 	MainFingerprint string `json:"main_fingerprint"` // SHA-256 of the main server's certificate (DER), hex
+	Roots           string `json:"roots"`            // PEM, the root certificates of officers' DSCs
 }
 
 // ownerOnly refuses a file holding a secret that the group or others may use.
@@ -96,6 +98,27 @@ func ownerOnly(path string) error {
 		return fmt.Errorf("%s must be a regular file that only its owner can use (mode 0600)", path)
 	}
 	return nil
+}
+
+// readRoots reads the root certificates the Auditor trusts. Whoever can change
+// this file can make the Auditor accept any signature, so only its owner may.
+func readRoots(path string) (*x509.CertPool, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || fi.Mode().Perm()&0o022 != 0 {
+		return nil, fmt.Errorf("%s must be a regular file that only its owner can change", path)
+	}
+	pem, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("%s holds no certificate in PEM form", path)
+	}
+	return pool, nil
 }
 
 func readConfig(path string) (config, error) {
@@ -113,8 +136,8 @@ func readConfig(path string) (config, error) {
 	if err := dec.Decode(&c); err != nil {
 		return c, fmt.Errorf("configuration %s: %w", path, err)
 	}
-	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" {
-		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key and main_fingerprint are all required", path)
+	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" {
+		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint and roots are all required", path)
 	}
 	return c, nil
 }
@@ -144,6 +167,10 @@ func serve(ctx context.Context, path string) error {
 	if err != nil {
 		return fmt.Errorf("TLS certificate: %w", err)
 	}
+	roots, err := readRoots(c.Roots)
+	if err != nil {
+		return fmt.Errorf("root certificates: %w", err)
+	}
 	conn, err := sql.Open("pgx", c.Database)
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
@@ -154,7 +181,7 @@ func serve(ctx context.Context, path string) error {
 	}
 	server := &http.Server{
 		Addr:              c.Listen,
-		Handler:           auditor.New(conn, key, time.Now).Handler(),
+		Handler:           auditor.New(conn, key, time.Now, roots).Handler(),
 		TLSConfig:         auditor.ServerTLS(cert, fingerprint),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

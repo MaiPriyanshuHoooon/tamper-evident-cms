@@ -213,21 +213,30 @@ A block with the action `record.corrected` names the earlier block, the fields a
 Never correctable: users, roles, certificates, fingerprints, seal numbers after acceptance, decisions and assignments.
 
 ### 3.6 Receipts and the signed count
-On each block the Auditor checks:
+On each block the Auditor checks the following, from its own blocks, its own root certificates and its own revocation lists (table `revocation_lists` in its database). The rules of checks 4 and 5 are the same program code as on the main server. The one exception: the Auditor has no file store, so it does not check that a file named in a block is stored (the nightly file check does that, §5.4).
 1. `n` is its last + 1, and `prev` is its own code for the block before.
 2. The code is SHA-256 of the envelope.
 3. `case_seq` is its own count for the case + 1.
 4. The signatures are valid, and each signer held that role and certificate according to the user blocks. A block marked "session" is **refused** for any action whose kind in §10.3 is DSC. For a session action there is no signature; the Auditor checks the sign-in record number is present.
 5. **Permission (FR-AUD-11):** for a session action too, role, case and state are checked. Content `actor` equals the signer, content `case` equals `case_ref`, and the action passes every rule of §10.3, the two-person rule and "never the author". Where an action needs several signers, each must hold the required role and the set of signers must be exactly the one the action needs. `project` enforces all of these, so the same code serves here and in every check.
-6. (Session action: `saved_at` is not earlier than the receipt time of the block before it, and not later than its own receipt time, so a block queued during an outage is accepted.) `saved_at` and the main server's clock, sent with the request, is within 60 seconds of its own, and the officer-signed `time` is within 11 minutes of `saved_at`. A hold release, which may wait for its second signature, is the exception.
+6. **Time.** A block fails this check in any of these cases:
+   - The main server's clock, sent with the request (header `Cms-Server-Time`, RFC 3339), is missing or more than 60 seconds from the Auditor's.
+   - A signed block was not saved within 60 seconds of the Auditor's receipt.
+   - A session block was saved more than 60 seconds before the receipt of the block before it, or more than 60 seconds after its own receipt. So a block queued during an outage is accepted.
+   - The signed `time` is more than 11 minutes from `saved_at`. A hold release, which may wait for its second signature, is the exception (not built, F6.11).
 7. The case, and the ledger as a whole, are not on hold. The exceptions are the three hold actions, and replacing the Auditor's or the Lab Manager's certificate (`user.proposed`, `user.confirmed`).
 
 | Result | What the Auditor does |
 |---|---|
 | All pass | Stores the block and returns a receipt: its signature over `n`, code, case, `case_seq` and time |
-| 1–5 fail | Does not store it. Places a whole-ledger hold, alerts and runs a full check. After the incident, the honest blocks queued behind it are saved again from their signed content, with new numbers (§7). A certificate that expired or was withdrawn between `saved_at` and receipt does not fail check 4; it is treated as 6 |
+| 1–5 fail | Answers 409 with the number of the failed check and does not store it. Places a whole-ledger hold, alerts and runs a full check. After the incident, the honest blocks queued behind it are saved again from their signed content, with new numbers (§7). A certificate that expired or was withdrawn between `saved_at` and receipt does not fail check 4; it is treated as 6. Nor does a block fail check 4 when the Auditor holds no revocation list that was current at `saved_at`: every other part is checked, and it is treated as 6 |
 | 6 fails | Stores it, gives a receipt marked "late", and alerts |
 | 7 fails | Stores it, gives no receipt until the hold is released, and alerts |
+
+- A certificate that the newest list shows as withdrawn at or before `saved_at` is refused, even if that list was issued later.
+- A block that fails check 6 has passed checks 1 to 5. A time failure never skips the signature check.
+- Built so far: checks 1 to 6 and the two answers. The hold, alert and full check after a refusal, and check 7, are not built (F6.4, F6.11, F6.16). The Auditor refuses hold blocks until F6.11.
+- `limit:` for each block the Auditor reads and replays the user blocks and the blocks of that case. The cost grows with these, not with the whole ledger.
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
 
@@ -440,7 +449,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 
 | From → to | Call | Purpose |
 |---|---|---|
-| Main → Auditor | `POST /blocks` | One envelope; the answer is a receipt or a refusal |
+| Main → Auditor | `POST /blocks` | One envelope, with the main server's clock in `Cms-Server-Time`; the answer is a receipt, or 409 with `{"check": n, "error": text}` |
 | Main → Auditor | `GET /cases/{ref}` | Hold and signed count |
 | Main → Auditor | `POST /checks` | Ask for a full check at once |
 | Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log lines |
@@ -453,7 +462,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Auditor → main | PostgreSQL as `cms_auditor_ro`; storage, read only | Checks |
 
 - **Certificates:** TLS 1.3 only. Each server holds the SHA-256 of the other's certificate and accepts no other, and none outside its validity dates (ADR-019).
-- **Size:** `POST /blocks` takes at most 2 MiB: a content of up to 1 MiB with its certificates and signatures.
+- **Size:** `POST /blocks` takes at most 2 MiB: a content of up to 1 MiB with its certificates and signatures. The main server does not save a larger block.
 - **Receipt signature:** ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `case_seq`, `code`, `late`, `n`, `time` (`case` and `case_seq` left out for a block of no case).
 - **Auditor's own screens:** served by `cms-auditor`. The Auditor signs in there with a password and code kept only on that server, and the DSC. They work when the main server is down (FR-AUD-09).
 

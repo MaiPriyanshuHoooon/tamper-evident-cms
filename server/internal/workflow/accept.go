@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -186,10 +185,10 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 // officer of the case it needs. An action it does not know is refused with ErrNotBuilt. cur and prior are the
 // state and the blocks of the case before this one, who tells the users as of the block, and savedAt is when the
 // block was saved.
-func checkContent(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time, cur State, prior []ledger.Block, who userLookup) error {
+func checkContent(ctx context.Context, files fileStore, c content, savedAt time.Time, cur State, prior []ledger.Block, who userLookup) error {
 	switch c.Action {
 	case actionResubmitted:
-		return checkResubmission(ctx, tx, c, savedAt, prior)
+		return checkResubmission(ctx, files, c, savedAt, prior)
 	case actionReassigned:
 		return checkReassignment(ctx, c, prior, who)
 	case actionRevealed:
@@ -211,9 +210,9 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time,
 	case actionComment:
 		return checkComment(c, prior)
 	case actionReport:
-		return checkReport(ctx, tx, c, prior)
+		return checkReport(ctx, files, c, prior)
 	case actionResealed:
-		return checkReseal(ctx, tx, c, prior)
+		return checkReseal(ctx, files, c, prior)
 	case actionKept:
 		return checkKept(c.Data)
 	case actionReturned:
@@ -230,7 +229,7 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time,
 		}
 		return checkSelfReview(c, prior)
 	case actionAccepted:
-		if err := checkAcceptance(ctx, tx, c.Data, cur); err != nil {
+		if err := checkAcceptance(ctx, files, c.Data, cur); err != nil {
 			return err
 		}
 		return checkSelfReview(c, prior)
@@ -240,7 +239,7 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time,
 
 // checkAcceptance refuses the data of case.accepted unless the marks are exactly the case's items and every
 // photograph is a stored file.
-func checkAcceptance(ctx context.Context, tx *sql.Tx, data json.RawMessage, cur State) error {
+func checkAcceptance(ctx context.Context, files fileStore, data json.RawMessage, cur State) error {
 	a, err := ParseAcceptance(data)
 	if err != nil {
 		return err
@@ -257,7 +256,7 @@ func checkAcceptance(ctx context.Context, tx *sql.Tx, data json.RawMessage, cur 
 			photos = append(photos, cases.Document{SHA256: p})
 		}
 	}
-	return invalid(cases.CheckStored(ctx, tx, photos))
+	return invalid(files.check(ctx, photos))
 }
 
 // checkComment refuses the data of comment.added unless it is exactly {"text": text}, an IO who is not the IO

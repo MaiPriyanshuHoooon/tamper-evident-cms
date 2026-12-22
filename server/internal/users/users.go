@@ -42,11 +42,8 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 			if err := checkChain(blocks); err != nil {
 				return err
 			}
-			p, err := project(blocks)
+			p, err := judgeLast(ctx, blocks, roots, lists)
 			if err != nil {
-				return err
-			}
-			if err := p.checked[len(p.checked)-1].verify(ctx, lists, roots); err != nil { // the last user block is next
 				return err
 			}
 			if c.Action != actionConfirmed {

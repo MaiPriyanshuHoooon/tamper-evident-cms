@@ -56,7 +56,7 @@ type Tables struct {
 }
 
 func refuse(n int64, format string, a ...any) error {
-	return fmt.Errorf("%w: block %d: %s", ErrRefused, n, fmt.Sprintf(format, a...))
+	return fmt.Errorf("%w: block %d: %w", ErrRefused, n, fmt.Errorf(format, a...))
 }
 
 // Data is the data of case.registered and of case.resubmitted (FR-CASE-03): both have this one shape.
@@ -101,6 +101,7 @@ type registration struct {
 	caseRef   string
 	actor     string
 	role      string
+	signed    time.Time // the signed time
 	env       ledger.Envelope
 	signature ledger.Signature
 	data      Data
@@ -112,7 +113,7 @@ type registration struct {
 func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error) {
 	e, err := ledger.ParseEnvelope(b.Envelope)
 	if err != nil {
-		return nil, refuse(b.N, "%v", err)
+		return nil, refuse(b.N, "%w", err)
 	}
 	var c struct {
 		Action string          `json:"action"`
@@ -123,7 +124,7 @@ func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error
 		Time   time.Time       `json:"time"`
 	}
 	if err := json.Unmarshal(e.Content, &c); err != nil {
-		return nil, refuse(b.N, "content: %v", err)
+		return nil, refuse(b.N, "content: %w", err)
 	}
 	again := c.Action == actionResubmitted && resubmissions
 	if c.Action != actionRegistered && !again {
@@ -131,9 +132,6 @@ func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error
 	}
 	if c.Role != string(auth.IO) {
 		return nil, refuse(b.N, "only an io registers a case, not %q", c.Role)
-	}
-	if e.SavedAt.Sub(c.Time).Abs() > ledger.MaxClockSkew {
-		return nil, refuse(b.N, "signed %s, too far from the time of saving %s", c.Time, e.SavedAt)
 	}
 	if !caseRefPattern.MatchString(c.Case) {
 		return nil, refuse(b.N, "case reference %q must look like 311/2026", c.Case)
@@ -147,11 +145,21 @@ func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error
 	if e.Signatures[0].By != c.Actor {
 		return nil, refuse(b.N, "signature is by %q, not the actor %q", e.Signatures[0].By, c.Actor)
 	}
-	r := &registration{again: again, n: b.N, caseRef: c.Case, actor: c.Actor, role: c.Role, env: e, signature: e.Signatures[0]}
+	r := &registration{again: again, n: b.N, caseRef: c.Case, actor: c.Actor, role: c.Role, signed: c.Time, env: e, signature: e.Signatures[0]}
 	if r.data, err = ParseData(c.Data, e.SavedAt); err != nil {
 		return nil, fmt.Errorf("%w: block %d: %w", ErrRefused, b.N, err)
 	}
 	return r, nil
+}
+
+// checkTime refuses a registration signed more than ledger.MaxClockSkew from its saving. It is judged where the
+// block itself is judged (Register, Rebuild, CheckRegistration), after the signature, and not by Project: the
+// Auditor keeps such a block and marks it late, and later checks of the case still read it.
+func (r *registration) checkTime() error {
+	if r.env.SavedAt.Sub(r.signed).Abs() > ledger.MaxClockSkew {
+		return fmt.Errorf("%w: %w", refuse(r.n, "signed %s, saved %s", r.signed, r.env.SavedAt), ledger.ErrClockSkew)
+	}
+	return nil
 }
 
 // tables builds the rows of the block. Register, Project and WriteResubmission use it.
@@ -255,13 +263,16 @@ func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.T
 			}
 			role, cert, err := users.ActiveCert(ctx, tx, r.actor)
 			if errors.Is(err, users.ErrNotActive) || (err == nil && role != auth.IO) {
-				return refuse(next.N, "%s is not an active io", r.actor)
+				return fmt.Errorf("%w: %w", auth.ErrSigner, refuse(next.N, "%s is not an active io", r.actor))
 			}
 			if err != nil {
 				return fmt.Errorf("cases: read actor: %w", err)
 			}
 			if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, cert, savedAt); err != nil {
-				return refuse(next.N, "signature: %v", err)
+				return fmt.Errorf("%w: block %d: signature: %w", ErrRefused, next.N, err)
+			}
+			if err := r.checkTime(); err != nil {
+				return err
 			}
 			if err := r.data.CheckStored(ctx, tx); err != nil {
 				return fmt.Errorf("%w: block %d: %w", ErrRefused, next.N, err)
@@ -360,24 +371,54 @@ func RebuildRegistrations(ctx context.Context, tx *sql.Tx, blocks []ledger.Block
 	return insert(ctx, tx, t, false)
 }
 
-// verifyAll checks each registration against the user history: its actor must be an active io, with the
-// certificate registered for it just before the block, and the signature must pass auth.CheckSignature.
-// users.VerifiedHistory has already checked every user block's own signature.
+// verifyAll checks each registration against the user history. users.VerifiedHistory has already checked every
+// user block's own signature.
 func verifyAll(ctx context.Context, blocks []ledger.Block, regs []*registration, roots *x509.CertPool, lists *auth.RevocationLists) error {
 	h, err := users.VerifiedHistory(ctx, blocks, roots, lists)
 	if err != nil {
 		return fmt.Errorf("%w: users: %w", ErrRefused, err)
 	}
 	for _, r := range regs {
-		u, ok := h.At(r.n, r.actor)
-		if !ok || !u.Active || string(u.Role) != r.role {
-			return refuse(r.n, "%s was not an active io at this block", r.actor)
-		}
-		if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, u.CertSHA256, r.env.SavedAt); err != nil {
-			return refuse(r.n, "signature: %v", err)
+		if err := r.verify(ctx, h, roots, lists); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// verify judges a registration that is already saved, from the blocks alone: its actor was an active io at this
+// block, with the certificate registered for it just before, the signature passes auth.CheckSignature, and the
+// signed time is near the saving. An error that wraps auth.ErrNoCurrentList or ledger.ErrClockSkew means that
+// only that check failed.
+func (r *registration) verify(ctx context.Context, h users.History, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	u, ok := h.At(r.n, r.actor)
+	if !ok || !u.Active || string(u.Role) != r.role {
+		return fmt.Errorf("%w: %w", auth.ErrSigner, refuse(r.n, "%s was not an active io at this block", r.actor))
+	}
+	err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, u.CertSHA256, r.env.SavedAt)
+	if err != nil {
+		err = fmt.Errorf("%w: block %d: signature: %w", ErrRefused, r.n, err)
+		if !errors.Is(err, auth.ErrNoCurrentList) {
+			return err
+		}
+	}
+	if late := r.checkTime(); late != nil {
+		return late
+	}
+	return err
+}
+
+// CheckRegistration judges one saved case.registered block, as Rebuild does (see verify). h is the user history
+// before it. It does not look for the files the block names.
+func CheckRegistration(ctx context.Context, b ledger.Block, h users.History, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	r, err := parseRegistration(b, false)
+	if err != nil {
+		return err
+	}
+	if r == nil {
+		return refuse(b.N, "not a %s action", actionRegistered)
+	}
+	return r.verify(ctx, h, roots, lists)
 }
 
 func readBlocks(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {

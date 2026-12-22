@@ -91,7 +91,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
 | ✅ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | [F6.1-block-feed.md](P1-mvp/M6-auditor/F6.1-block-feed.md) |
-| ⬜ | F6.2 | Auditor checks signer, action, state and time before storing a block | not built |
+| ⬜ | F6.2 | Auditor checks signer, action, state and time before storing a block | [F6.2-auditor-checks.md](P1-mvp/M6-auditor/F6.2-auditor-checks.md) |
 | ⬜ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | not built |
 | ⬜ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | not built |
 | ⬜ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | not built |
