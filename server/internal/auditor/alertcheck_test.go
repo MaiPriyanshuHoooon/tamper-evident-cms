@@ -8,7 +8,7 @@ package auditor_test
 //     alert is stored, without waiting for the hour or the next comparison. An
 //     alert that comes while a check is running gets a check of its own after
 //     it: the running one may have read before the change.
-//   - POST /checks on (*Auditor).Handler (SDS §11, "Main → Auditor: ask for a
+//   - POST /checks/full on (*Auditor).Handler (SDS §11, "Main → Auditor: ask for a
 //     full check at once"): the main server's certificate, as for /blocks; 2xx
 //     without waiting for the check; 403 without a client certificate. Watch
 //     runs the check, with the same rule for one that comes during a check.
@@ -135,8 +135,8 @@ func TestWatch_AskedDuringACheckRunsAnother_FR_AUD_04(t *testing.T) {
 		},
 		"asked for by the main server, twice": func(t *testing.T, s *site) {
 			for range 2 {
-				if code := s.call(t, "/checks", "", true); code/100 != 2 {
-					t.Fatalf("POST /checks: %d, want 2xx", code)
+				if code := s.call(t, "/checks/full", "", true); code/100 != 2 {
+					t.Fatalf("POST /checks/full: %d, want 2xx", code)
 				}
 			}
 		},
@@ -176,15 +176,15 @@ func TestChecks_MainServerAsksForOneAtOnce_FR_AUD_04(t *testing.T) {
 	t.Parallel()
 	s, until := watching(t)
 	s.tamper(t, sealChange, caseA)
-	if code := s.call(t, "/checks", "", false); code != http.StatusForbidden {
-		t.Errorf("POST /checks without a certificate: %d, want 403", code)
+	if code := s.call(t, "/checks/full", "", false); code != http.StatusForbidden {
+		t.Errorf("POST /checks/full without a certificate: %d, want 403", code)
 	}
 	settle(until)
 	if n := s.countRows(t, fullChecks); n != 1 {
 		t.Fatalf("%d full checks after a refused request, want 1", n)
 	}
-	if code := s.call(t, "/checks", "", true); code/100 != 2 {
-		t.Fatalf("POST /checks: %d, want 2xx", code)
+	if code := s.call(t, "/checks/full", "", true); code/100 != 2 {
+		t.Fatalf("POST /checks/full: %d, want 2xx", code)
 	}
 	until("the check asked for, and what it found", func() bool {
 		return s.countRows(t, fullChecks) == 2 && len(ofKind(s.alerts(t), auditor.AlertMismatch)) == 1

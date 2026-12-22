@@ -675,6 +675,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `POST /blocks` | One envelope, with the main server's clock in `Cms-Server-Time`; the answer is a receipt, or 409 with `{"check": n, "error": text}` |
 | Main → Auditor | `GET /cases/{ref}?nonce=` | Hold and signed count (§3.6) |
 | Main → Auditor | `POST /checks` | `{"case": ref}`: a case failed its check. Built: the Auditor stores an alert and answers 204. Planned: a full check at once (F6.7) |
+| Main → Auditor | `POST /checks/full` | Ask for a full check at once |
 | Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |
