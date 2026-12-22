@@ -26,8 +26,11 @@ var (
 	// ErrSigner is in the error of every signature that is not accepted.
 	ErrSigner = errors.New("auth: the signer or the signature is not accepted")
 	// ErrNoCurrentList is in the error of a signature that passes every check but one: no stored list of the
-	// issuer was current at the time, so a later withdrawal cannot be ruled out. It does not carry ErrSigner.
+	// issuer was current at the time, or the block names a list that is not stored here (the other server got it
+	// first), so a later withdrawal cannot be ruled out. It does not carry ErrSigner. The main server refuses
+	// such a signature; the Auditor stores the block and marks it late (SDS §3.6).
 	ErrNoCurrentList = errors.New("auth: no revocation list was current at the time")
+	errListNotHeld   = errors.New("auth: the block names a revocation list that is not stored")
 	// ErrListStore is in the error of a failed read of the stored lists: a fault, not a judgement.
 	ErrListStore = errors.New("auth: the revocation lists could not be read")
 )
@@ -197,8 +200,9 @@ func CheckNotRevoked(cert, issuer *x509.Certificate, crl *x509.RevocationList, a
 
 // CheckSignature verifies one ledger signature as it stood at receivedAt, the time of saving: the chain, the
 // registered certificate, a stored revocation list from the signer's issuer, and the signature over msg.
-// A refusal wraps ErrSigner. When no list of the issuer was current at receivedAt, the other checks are still
-// made, with the newest list held, and the error then wraps ErrNoCurrentList instead.
+// A refusal wraps ErrSigner. When no list of the issuer was current at receivedAt, or the signature names a list
+// that is not stored, the other checks are still made, with the newest list held, and the error then wraps
+// ErrNoCurrentList instead.
 func CheckSignature(ctx context.Context, lists *RevocationLists, s ledger.Signature, msg []byte, roots *x509.CertPool, registered [32]byte, receivedAt time.Time) error {
 	err := checkSignature(ctx, lists, s, msg, roots, registered, receivedAt, true)
 	if err != nil && !errors.Is(err, ErrNoCurrentList) {
@@ -268,7 +272,11 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 	}
 	// With no current list here, the block may name a newer one that this server does not hold.
 	if notCurrent == nil && named {
-		if err := checkNamedLists(ctx, lists, s.CRLs, issuer, receivedAt); err != nil {
+		err := checkNamedLists(ctx, lists, s.CRLs, issuer, receivedAt)
+		switch {
+		case errors.Is(err, errListNotHeld):
+			notCurrent = err
+		case err != nil:
 			return err
 		}
 	}
@@ -292,8 +300,9 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 }
 
 // checkNamedLists refuses names unless every one is a stored list and one is a list of issuer, issued by at.
+// When a name is a fingerprint of no stored list it gives errListNotHeld, after every name has been looked at.
 func checkNamedLists(ctx context.Context, lists *RevocationLists, names []string, issuer *x509.Certificate, at time.Time) error {
-	named := false
+	named, notHeld := false, false
 	for _, hexHash := range names {
 		raw, err := hex.DecodeString(hexHash)
 		if err != nil || len(raw) != sha256.Size {
@@ -302,6 +311,10 @@ func checkNamedLists(ctx context.Context, lists *RevocationLists, names []string
 		var h [32]byte
 		copy(h[:], raw)
 		crl, err := lists.Get(ctx, h)
+		if errors.Is(err, sql.ErrNoRows) {
+			notHeld = true
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -309,7 +322,10 @@ func checkNamedLists(ctx context.Context, lists *RevocationLists, names []string
 			named = true
 		}
 	}
-	if !named {
+	switch {
+	case notHeld:
+		return errListNotHeld
+	case !named:
 		return ErrNoRevocationList
 	}
 	return nil
