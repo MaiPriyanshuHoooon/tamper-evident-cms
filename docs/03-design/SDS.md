@@ -85,8 +85,9 @@ decisions(case_ref, block, step, by, decision, reason, handed_by, received_by)
 ### 2.4 Main database: other tables (not in the ledger)
 ```
 files(sha256, alg, size, media_type, path, stored_at)       -- what is in write-once storage
-drafts(id, io, body, updated_at)                            -- a case before the IO signs it
-pending_actions(id, user_id, content, expires_at)           -- prepared case actions, not yet signed (F5.7; no migration makes it yet)
+file_uploads(sha256, user_id)                               -- who uploaded which file; add-only
+drafts(id, io, case_ref, body, locks, updated_at)           -- a case before the IO signs it; lock secrets encrypted
+pending_actions(id, user_id, content, expires_at)           -- prepared case actions, not yet signed
 item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
                                                              -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc)
@@ -94,6 +95,9 @@ sign_ins(no, user_id, at, ip)                               -- one row for each 
 sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
 audit_queue(id, event)                                      -- waiting to be sent to the Auditor
 ```
+- A file may be named in an action or a draft only by the officer who uploaded it, or in a case whose blocks already name it.
+- A draft keeps each lock secret encrypted and bound to the draft, the case and the mark. In the transaction of the registration it is encrypted again under the block number, stored in `item_secrets`, and the drafts of that case are removed (D-33).
+- A prepared action lasts 10 minutes and one officer has at most 100. One officer has at most 200 drafts.
 - `sign_ins.no` is given by the database and never used again. A session and its `sign_ins` row are written together. The row stays after the session ends, because a session action carries its number (§3.7).
 
 ### 2.5 Auditor database (separate server, add-only)
@@ -144,6 +148,7 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 - **Emergency account:** its password is in two sealed halves, one with the Lab Manager and one with the Auditor. It is changed and sealed again after each use, with psql's `\password`, so that the new one does not appear in the command log. Using it raises a live alert (§6), which is expected and is noted in the incident.
 - **Sign-in records:** `cms_app` may give only the user, time and address of a new `sign_ins` row. It cannot choose the number, which a session block carries.
 - **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`.
+- **`cms_app` may make temporary tables.** The check on opening a case writes the rows that the blocks give into temporary tables of the same form and compares them (§5.1). They end with the transaction. `bootstrap` grants the right; on an installation made before it, run `bootstrap` again.
 - **Database changes in a software update** need the table owner, so they also use the emergency account.
 - **Backups** are encrypted with a public key as they are made. The private key is kept off the server by the same two people.
 
@@ -317,7 +322,9 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 4. The case's rows equal `project(blocks)`, field by field.
 5. **On failure:** refuse to open the case, alert the Auditor, which runs the full check (§5.3), and record the refusal.
 
-`limit:` dashboards and lists read the working copy without this check; only opening a case runs it.
+**As built (F5.7, `workflow.Guard.Open`):** steps 2 to 4 and the record of the refusal (audit action `case.check`, answer 409 `check_failed`). The rows are compared by writing what the blocks give into temporary tables with the function that the Auditor uses, and comparing the case's rows of `cases`, `case_files` and `items` both ways. Each block is judged by the rules of the action as at its receipt, signatures included; the signature of a hold block and the blocks of users are taken as judged when they were saved. **Not built yet (F6.8):** step 1, so a block removed from the end of a case is not seen here, and the alert to the Auditor.
+
+`limit:` dashboards and lists read the working copy without this check; only opening a case runs it. Whether a case is on hold is read from the hold blocks of all cases, with one indexed query.
 
 ### 5.2 Before a release or download
 1. Run §5.1. The Auditor **must** be reachable, the case not on hold, every block receipted, and the count equal to k.
@@ -414,6 +421,7 @@ The last line matters. Without it the log would hold case content, which adminis
 - The release content does not expire after 10 minutes. It waits on the Auditor server for the second signature.
 
 ## 8. Signatures
+- **What the web page sends** (F5.7): the certificate chain and the signature, as the signing program gives them. The chain may be the officer's certificate alone. The server finds the issuer by verifying the certificate up to a root, and adds to the block the SHA-256 of the newest stored list of that issuer.
 - **At saving:** the certificate is the one registered for this officer, is within its dates, chains to the CCA root held offline, and is not on the newest revocation list held.
 - **At every later check, from P1:** the same tests **as at the time the Auditor received the block** (FR-SIG-02), with the newest revocation list the Auditor then held. A certificate that has expired since does not fail. As built: the list used is the newest one held that was issued by the time of saving, and the lists named in the block are not looked at again. They were judged at receipt, and a block marked "late" may name a list the Auditor never held. The proof of time is the receipt, and the next signed checkpoint (FR-SIG-02).
 - The signature is a plain RSA or ECDSA signature with SHA-256, checked with Go's `crypto/x509`.
@@ -528,6 +536,25 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Web pages:** `cms-server` serves the built pages from the `web` folder. No path or link leaves that folder. Files under `assets/` are cached for a year, everything else is asked again. An address without a file ending gets `index.html`; a missing file gets 404.
 - **Web API:** JSON over HTTPS under `/api/`. Session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes. Each endpoint lists the roles allowed; anything not listed is refused (FR-AUTH-03).
 - **Signing:** `prepare`, then `commit` (§3.3).
+- **Endpoints of the case screens** (F5.7). All need a sign-in; a request with another `Origin` is refused (403).
+
+| Call | Roles | What it does |
+|---|---|---|
+| `POST /api/sign-out` | all | Ends the session; audit event `signout` |
+| `POST /api/actions/prepare` | IO, Lab Manager, Team Lead, Analyst | `{action, case_ref, data}` gives `{id, content}`, the bytes to sign |
+| `POST /api/actions/commit` | the same | `{actions: [{id, chain, signature}]}` gives `{blocks: [{block, code}]}`; all or none. Only assignments go together |
+| `POST /api/actions/{id}/reveal` | the same | Saves the signed reveal and answers the secret once |
+| `POST /api/files` | IO, Lab Manager, Analyst | Form with `file` and, after it, an optional `sha256`; a file that does not match is not stored. At most 20 GiB and one hour |
+| `POST /api/drafts`, `PUT /api/drafts/{id}`, `PUT …/items/{mark}/lock` | IO | Own drafts; the lock secret is never sent back |
+| `GET /api/dashboard` | IO, Lab Manager, Team Lead, Analyst | The lists of the signed-in role |
+| `GET /api/users` | Super Admin | Accounts and the waiting change; no case content |
+| `GET /api/cases/receive`, `/return` | Analyst, IO | The items of one own case at step 6 and step 12 |
+| `GET /api/cases/timeline?case=` | IO, Lab Manager, Team Lead, Analyst | The checked history of one case, with each correction's old and new value and reason |
+
+  - **Own case:** the Lab Manager and the Team Lead see every case, an IO the cases he or she holds now, an analyst those with an item assigned to him or her. An unknown case and another officer's case give the same answer (404 `not_found`).
+  - **Refusals** carry a fixed code in the header `Cms-Error` and plain words. Nothing from inside the server is sent.
+  - `release` and download are refused (`not_available`) until F6.8. An action that needs a second signer is refused (`second_signature`) until F5.9.
+  - `limit:` no list is paged. Request bodies of actions and drafts are at most 1 MiB.
 - **Endpoints without a sign-in** (first users and account set-up; nobody has an account yet, the DSC proves the officer):
 
 | Call | Body | Answer |
@@ -585,7 +612,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Certificate at sign-in:** it may be used for signing (digital signature or non-repudiation; not an authority's certificate), and the newest revocation list of its issuer is current and does not revoke it. The rule is the one a signature has. A withdrawn certificate is not the officer's token for the limits above.
 - **Revocation lists:** `cms-server` reads `*.crl` (DER) from `crl_dir` at start and every 5 seconds, and stores new ones. Newest means newest issue time among lists whose signature checks, so an older or forged file changes nothing. Only the immediate issuer of the officer's certificate is checked.
 - **Headers on every answer:** a Content Security Policy that allows the pages' own files only, calls to the server and to `http://127.0.0.1:47615` only, no framing and no plug-ins; `nosniff`; `Referrer-Policy: same-origin`; `Strict-Transport-Security`.
-- **Request limits:** HTTP/1.1 over TLS 1.3. Header: 10 seconds and 16 KiB (Go allows about 4 KiB more). Whole request: 1 minute; answer: 70 seconds; idle connection: 2 minutes. An upload route (F5.7) must set its own longer times with `http.ResponseController`.
+- **Request limits:** HTTP/1.1 over TLS 1.3. Header: 10 seconds and 16 KiB (Go allows about 4 KiB more). Whole request: 1 minute; answer: 70 seconds; idle connection: 2 minutes. The upload route sets its own longer times with `http.ResponseController`, after the officer is authorised.
 - **Stop:** on SIGTERM no new connection is taken, the feed request in flight is cancelled, and running requests have 30 seconds.
 - `limit:` the number of connections at once is not limited. The office firewall admits only the officers' computers.
 - **One-time codes:** TOTP (RFC 6238) from an authenticator device. No SMS.

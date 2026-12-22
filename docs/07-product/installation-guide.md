@@ -238,6 +238,7 @@ sudo -u postgres /opt/cms/cms-server migrate   -db "host=/var/run/postgresql dbn
 ```
 - Expected: each command ends without a message. Exit code 1 and a message means nothing is to be trusted until it is solved.
 - Both are safe to run again.
+- `bootstrap` also lets `cms_app` make temporary tables, which the check of a case needs. After a software update, run `bootstrap` again.
 - The path `/var/run/postgresql` is the one of PostgreSQL's packages on many systems. Check it with `SHOW unix_socket_directories;`.
 
 **A later software update** that changes the tables is run as `cms_emergency`, by the Lab Manager and the Auditor together (section 7), in a maintenance window:
@@ -385,7 +386,7 @@ Carry only `auditor-signing.pub` to Server 1.
 - Server 1 writes each file once. The Auditor server can only read.
 - The program makes the file read-only and then gives it its final name with a second (hard) link. Ask the supplier whether the storage allows this in its write-once mode. Some storage locks a file as soon as it is made read-only.
 - Device images stay on the laboratory's own storage. Only their fingerprint is in the ledger.
-- The entry `storage` of `cms-server` names the folder. The program does not yet write evidence files to it (feature F5.7).
+- The entry `storage` of `cms-server` names the folder. The program stores here the files that officers upload.
 - Nightly copy to the second write-once store: **Not available yet (feature F7.7).**
 - Nightly check of stored files: **Not available yet (feature F6.10).**
 
@@ -526,7 +527,7 @@ Each step is signed with the DSC of the person who acts.
 - When installation has ended, these steps can never be opened again.
 - The Auditor checks the first blocks before the system is used.
 - If a mistake is made and installation cannot end, throw away the database and start again. Do this only before go-live.
-- Every later user is proposed and confirmed by two people. Steps for this from the pages: **Not available yet (feature F5.7).**
+- Every later user is proposed and confirmed by two people. Screens for this: **Not available yet.**
 
 ### 11.3 Password and authenticator device
 Each person does this alone. Nobody else looks at the screen.
@@ -538,7 +539,7 @@ Each person does this alone. Nobody else looks at the screen.
 - The secret must be typed or saved within 10 minutes. Five wrong codes end the attempt. Then start again.
 - A password that is set cannot be replaced. A forgotten password or a lost device has no remedy yet (open question for the owner).
 
-Signing actions from the pages needs the server side of those pages: **Not available yet (feature F5.7).**
+
 
 ## 12. Officers' computers
 

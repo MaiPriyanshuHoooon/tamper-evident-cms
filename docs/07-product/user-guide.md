@@ -53,7 +53,7 @@ When one click covers several cases, all of them are saved or none. If you cance
 Only custody and decision steps are signed. Only the report download and comments are recorded as session actions, marked "session"; they change no record.
 
 ## 1b. Reading the screens
-*The screens are built (M5) and were tried with sample data only. They show no real case yet.*
+The screens show the records of the system. No list is split into pages by the server.
 
 **Menu and status.** The menu on the left depends on your role. A page that is not built says so. Status is an icon and words (section 8). Red marks only refused, mismatch, on hold and alerts.
 
@@ -71,6 +71,9 @@ Only custody and decision steps are signed. Only the report download and comment
 - **Blockchain check:** whether records are missing and whether each check matched. "Not checked yet" does not mean it matched.
 - "Checked against the ledger on opening" is shown only when every check matched.
 - If the page says "This case did not pass every check", do not rely on it. Tell the Auditor.
+- "Some checks have not run yet" means that nothing differed so far. The comparison with the Auditor's copy is not built into this page yet, so you see this on every case.
+- If the system says the case "did not pass its check and is not shown", tell the Lab Manager. The refusal is recorded.
+- A corrected record shows the old value, the new value and the reason.
 - **Remaining steps** and **Files and fingerprints** are below. Point at a shortened fingerprint to see it in full.
 
 **Long tables.** A long table shows its first 50 rows, and every row on hold or with a problem. Select **Show more** for the next rows, or **Show all**. The browser's "find on page" searches only the rows shown.
@@ -84,22 +87,24 @@ The pages then appear at once, without animation.
 
 ## 2. Investigating Officer
 ### 2.1 Register a case
-*Planned (M3). The screens for steps 1 to 4 are built (M5) but nothing behind them is, so a case cannot be saved or submitted. A saved draft cannot yet be opened again.*
+A saved draft cannot yet be opened again. Keep the page open until you have signed.
 1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character that changes the reading order is refused; type it again instead of pasting it.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
-4. Upload the request letter, seizure list and seal impression → **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case.
+4. Attach the request letter, seizure list and seal impression. You pick each file in the window of the signing program. Only PDF, JPEG, PNG and raw image files are taken.
+5. **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case.
 
 ### 2.2 Add evidence items
-*Planned (M3). The item screen is built (M5) but cannot save yet. "Review and sign" is not built.*
-1. Choose the item type and fill in the mark, seal number, seizure details, device details (make, model, colour, serial number and the identifiers that apply) and photographs. A seal number may have only letters, digits and `- / . _`, with no spaces. A serial number, UIN, UID or Cloud ID may have only plain letters, digits and signs. One case holds at most 500 items.
-2. Record the condition: power on or off, network isolation, battery level, visible damage, SIM and memory card. Add photographs.
-3. For a device lock, enter the PIN, password or pattern. A pattern is drawn on a 3 × 3 grid, or typed. It is stored encrypted. Afterwards everyone sees "Held, hidden".
-4. If you upload files from another source, such as bank CCTV clips, upload that source's signed Part A. The screen reminds you, and the Lab Manager sees when it is missing.
-5. **Save item**. Repeat for each item → **Next: review and sign** → check the screen → select **Sign**. One signature covers the case and all items shown.
+1. Choose the item type and fill in the seal number, seizure details and device details (make, model, colour, serial number and the identifiers that apply). The mark is given by the page. A seal number may have only letters, digits and `- / . _`, with no spaces. A serial number, UIN, UID or Cloud ID may have only plain letters, digits and signs. One case holds at most 500 items.
+2. Record the condition: power on or off, network isolation, battery level, visible damage, SIM and memory card. Attach at least one photograph.
+3. For a device lock, enter the PIN, password or pattern. A pattern is drawn on a 3 × 3 grid. It is stored encrypted. Afterwards everyone sees "Held, hidden".
+4. If you upload files from another source, such as bank CCTV clips, attach that source's signed Part A.
+5. **Save item**. Repeat for each item.
+6. **Next: review and sign** → check what is listed → **Sign**. The signing program shows the same content; select **Sign** there too. One signature covers the case and all items shown.
+- If the program asks for your PIN again, the page was reloaded or your token locked. Type it in the program's window.
 
 ### 2.3 Correct a rejected case
-*Built in the server (M4); the screen comes with M5.*
+*Built in the server; no screen yet.*
 1. Open the rejected case and read the reason.
 2. Correct the case, the documents and the items. You send the whole registration again, not only the changes.
 3. For each item with a device lock, type the PIN, password or pattern again. The earlier one is never shown.
@@ -108,7 +113,7 @@ The pages then appear at once, without animation.
 Only the officer who holds the case can send it again. An item you leave out is shown as "removed". Do not give an item a mark that differs from an earlier mark only in capital letters.
 
 ### 2.4 Receive the report and the items
-*Planned (M4; court package in P2).*
+*Partly built. Downloading reports and court packages: not available yet. The screen to sign for returned items is built.*
 1. **My cases** or **Reports ready** → download the report. The download goes only through your signing program. It checks each report against the fingerprint named in the release record, and shows you any difference.
 2. **Court packages** → download the package for the released case. The system checks the case and its files first, and refuses if they do not match.
 3. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who holds the case can sign: the one who registered it, or the new IO after a change of IO. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
@@ -136,7 +141,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **A record that cannot be read:** if a step is refused because an earlier record of the case cannot be read, the message names its number. Do not try another way; report it to the Auditor.
 
 ## 3. Lab Manager
-*Planned (M4, M5).*
+*The dashboard and the custody history are built. Accepting, rejecting, final review and user changes have no screen yet; the server takes these actions.*
 - **Incoming cases:** check seals, documents and condition, and who handed the items over → accept with a priority, or reject with a reason. Your priority is shown beside the one the IO asked for. When you accept, you record the condition of every item on arrival, with at least one photograph each. A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting. Only the Lab Manager can accept or reject.
 - **Final review:** approve and release, or return with a reason. You cannot do the final review if you did the technical review. You cannot accept, reject or release a case that you registered or held as IO.
 - **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5). When an IO corrects what identifies a device, a Lab Manager signs after the IO.
@@ -149,7 +154,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Amended report** (P2): reopen a released case. The old report stays.
 
 ## 4. Team Lead
-*Planned (M4).*
+*Assigning analysts is built. Review, change of analyst after receipt and naming an analyst for re-sealing have no screen yet.*
 - **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
 - **Change of analyst:** name another active analyst for one or more items, before release, and sign.
   - If nobody has received the item yet, you sign alone.
@@ -160,7 +165,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Technical review:** available when every item has a signed report. Approve, or return with a reason. The approval lists every item with the report it approves. You cannot review a report you wrote, or a case that you registered or held as IO.
 
 ## 5. Analyst
-*Planned (M4).*
+*Your queue, receiving devices and revealing a lock PIN are built. Uploaded files at receipt, imaging, the report and re-sealing have no screen yet.*
 - **My queue:** your items, sorted by priority and then by legal due date.
 - **Receive:** confirm the seals and condition. One signature covers receipt, seal check and, for an uploaded file, the fingerprint check. For a device, a second signature records the fingerprints when imaging ends. A mismatch stops the step: nothing is saved, and you then sign a mismatch record that shows the registered and the found value. A broken seal with the right seal number is recorded, not refused. Only the analyst assigned to the item can receive it.
 - **Lock PIN:** select **Reveal lock PIN · Sign** on your own item only, after you have received it. The reveal is a signed click and is recorded. The value is shown once. It is cleared when you select **Hide**, leave the page, or after 60 seconds. A pattern is shown as its dot numbers in the order drawn; the dots are numbered 1 to 9, row by row from the top left. If the system says the reveal was saved but the PIN could not be read, tell the administrator.

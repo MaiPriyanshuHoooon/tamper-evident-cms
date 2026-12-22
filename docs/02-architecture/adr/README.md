@@ -23,5 +23,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [017](ADR-017-signing-program.md) | Signing program on the officer's computer (own Go program over PKCS#11) | Accepted 2026-12-22, to be confirmed (Q1) |
 | [018](ADR-018-rows-written-with-their-block.md) | Working-copy rows written in the same transaction as their block | Accepted 2026-12-15 |
 | [019](ADR-019-pinned-certificates.md) | The main server and the Auditor pin each other's certificate | Accepted 2026-12-22 |
+| [020](ADR-020-case-check-by-temporary-tables.md) | A case is checked by writing its rows again into temporary tables | Proposed 2026-12-22 |
 
 Template: copy any ADR and keep the four headings.

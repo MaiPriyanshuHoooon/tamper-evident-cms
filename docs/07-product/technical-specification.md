@@ -21,7 +21,7 @@ How to maintain this file:
 
 ## 2. Case and Evidence Intake
 1. Case registration with case reference, date, unit, Investigating Officer, nature of offence, examination required and requested priority with reason. <!-- FR-CASE-01 | planned -->
-2. Case documents (request letter, seizure list, seal impression and others) uploaded with a SHA-256 fingerprint calculated on receipt. <!-- FR-CASE-02 | planned -->
+2. Case documents (request letter, seizure list, seal impression and others) uploaded with a SHA-256 fingerprint calculated on receipt. <!-- FR-CASE-02 | shipped -->
 3. Legal details recorded in separate fields: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was already pending before 1 July 2024. <!-- FR-CASE-04 | planned -->
 4. Legal due date and its reason, entered by the Investigating Officer, shown on every queue and used to sort within each priority. The system does not calculate the date. <!-- FR-CASE-05 | planned -->
 5. Evidence items recorded separately from the case, in eight types: mobile phone or tablet, computer or laptop, storage media, CCTV recorder, drone, SIM card, digital files, online account data. <!-- FR-ITEM-01 | planned -->
@@ -31,7 +31,7 @@ How to maintain this file:
 9. A device's lock PIN, password or pattern kept encrypted, outside the ledger and the logs. Only the analyst assigned to the item can reveal it; each reveal is DSC-signed and recorded as a ledger block. Everyone else sees "Held, hidden". Patterns are entered on a 3 × 3 grid, with a keyboard alternative. <!-- FR-ITEM-05 | planned -->
 10. Uploaded files fingerprinted with SHA-256 while being received, without loading the whole file into memory, and kept in write-once storage, named by fingerprint, that refuses any change or replacement. <!-- FR-ITEM-03, NFR-PERF-03 | planned -->
 11. When files such as bank CCTV clips are uploaded, the system asks for the source's signed Part A certificate and shows at acceptance when it is missing. <!-- FR-CRT-03 | planned -->
-12. Case submitted only with the Investigating Officer's DSC signature. One signature covers the case and every item shown on the review screen and creates one ledger block. <!-- FR-CASE-03 | planned -->
+12. Case submitted only with the Investigating Officer's DSC signature. One signature covers the case and every item shown on the review screen and creates one ledger block. <!-- FR-CASE-03 | shipped -->
 
 ## 3. Workflow and Chain of Custody
 1. Twelve-step laboratory workflow: registration, evidence items, acceptance check, priority, assignment of each item to an analyst, receipt and verification, examination and report, technical review, final review, release to the Investigating Officer, re-seal of items, signed return of items. <!-- FR-WF-01 | planned -->
