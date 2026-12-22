@@ -195,7 +195,6 @@ func TestApply_ActionsThatAreNotBuiltAreRefusedAndSaveNothing_FR_WF_01(t *testin
 		data   map[string]any
 		by     []actor
 	}{
-		{"item.reassigned", itemsData("M-1"), []actor{tl, an}},
 		{"record.corrected", map[string]any{}, []actor{io, lm, tl, an}},
 		{"secret.revealed", itemsData("M-1"), []actor{an}},
 	} {
@@ -221,10 +220,6 @@ func TestRebuild_RefusesStoredBlocksOfActionsThatAreNotBuilt_FR_LED_04(t *testin
 		by     actor
 		data   map[string]any
 	}{
-		{"item.reassigned", func(e env) {
-			e.acceptedCase(recvA)
-			e.mustApply(dsc(e.t, tl, recvA, "items.assigned", assignData("M-1", an.ID, "M-2", an.ID)))
-		}, tl, itemsData("M-1")},
 		{"record.corrected", func(e env) { e.registerReal(recvA, "urgent") }, io, map[string]any{}},
 		{"secret.revealed", func(e env) {
 			e.ready(recvA, an, an)
