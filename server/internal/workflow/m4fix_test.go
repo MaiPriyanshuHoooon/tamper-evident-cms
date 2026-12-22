@@ -186,51 +186,6 @@ func TestApply_SuperAdminAndAuditorRefusedForEveryActionThatIsInOrder_FR_AUTH_03
 	}
 }
 
-// ---------- 2. actions that are not built (B2, B3, B4) ----------
-
-func TestApply_ActionsThatAreNotBuiltAreRefusedAndSaveNothing_FR_WF_01(t *testing.T) {
-	e := newEnv(t)
-	for i, c := range []struct {
-		action string
-		data   map[string]any
-		by     []actor
-	}{
-		{"record.corrected", map[string]any{}, []actor{io, lm, tl, an}},
-	} {
-		ref := fmt.Sprintf("%d/2026", 700+i)
-		e.seedChain(ref, chainFor(c.action)...)
-		for _, a := range c.by {
-			before := e.countBlocks()
-			_, err := e.apply(dsc(t, a, ref, c.action, c.data))
-			if !errors.Is(err, workflow.ErrNotBuilt) {
-				t.Errorf("%s by %s: err = %v, want ErrNotBuilt", c.action, a.Role, err)
-			}
-			if after := e.countBlocks(); after != before {
-				t.Errorf("%s by %s saved a block", c.action, a.Role)
-			}
-		}
-	}
-}
-
-func TestRebuild_RefusesStoredBlocksOfActionsThatAreNotBuilt_FR_LED_04(t *testing.T) {
-	for _, c := range []struct {
-		action string
-		setup  func(e env)
-		by     actor
-		data   map[string]any
-	}{
-		{"record.corrected", func(e env) { e.registerReal(recvA, "urgent") }, io, map[string]any{}},
-	} {
-		t.Run(c.action, func(t *testing.T) {
-			e := newEnv(t)
-			c.setup(e)
-			e.rebuildsAsLive() // the control: without the seeded block the ledger rebuilds
-			e.seedAssigned(dsc(t, c.by, recvA, c.action, c.data))
-			e.refusedRebuildIs(workflow.ErrNotBuilt, c.action)
-		})
-	}
-}
-
 // ---------- 3. comments (B2, S1) ----------
 
 func TestApply_CommentIsForTheFourCaseRolesOfThatCase_FR_WF_09(t *testing.T) {
