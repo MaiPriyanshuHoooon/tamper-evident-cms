@@ -10,6 +10,8 @@
 4. The page shows "Waiting for your DSC…", then "Checking…". To stop, select **Cancel and start again**.
 5. If sign-in is refused, check your details and try again. The message is the same whichever detail was wrong. After too many tries you are asked to wait.
 
+If your sign-in ends while you are working, the sign-in screen appears and says so. What was typed in **New case** and not yet submitted is lost, even if you saved a draft, because a draft cannot yet be opened again.
+
 Every sign-in, including a failed one, is recorded. After 30 minutes without activity in the application your token locks; any click or typing restarts the 30 minutes. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out or removing the token signs you out. Take your token when you leave your desk.
 
 **If sign-in is refused**
@@ -29,6 +31,8 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without act
 
 Type your PIN only in the window with the title "CMS Signing Program". Never type it in a web page of the system.
 
+When one click covers several cases, all of them are saved or none. If you cancel or the signing program refuses, nothing is saved. If the message says it is not known whether the step was saved, open the custody history before you sign again.
+
 Only custody and decision steps are signed. Only the report download and comments are recorded as session actions, marked "session"; they change no record.
 
 ## 1b. Reading the screens
@@ -39,12 +43,14 @@ Only custody and decision steps are signed. Only the report download and comment
 **Dashboard.** Your first page after sign-in.
 - The boxes at the top are counts.
 - A row with a red line at its left edge is on hold.
+- A case returned to you is shown as "Returned to the unit". It is always listed, also in a long table.
 - Select a case number to open its custody history.
 - A dash (—) means nothing is recorded.
 - Reports cannot be downloaded from the screen yet.
 
 **Custody history.** Enter the case reference and select **Open**.
-- **Custody timeline:** each step with its number among the case's records, time (IST), officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
+- **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
+- A long timeline shows its first 50 steps and every step still awaiting the Auditor. The number of steps is written above it. Select **Show all** to see the whole.
 - **Blockchain check:** whether records are missing and whether each check matched. "Not checked yet" does not mean it matched.
 - "Checked against the ledger on opening" is shown only when every check matched.
 - If the page says "This case did not pass every check", do not rely on it. Tell the Auditor.
@@ -65,7 +71,7 @@ The pages then appear at once, without animation.
 1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
-4. Upload the request letter, seizure list and seal impression → **Next: evidence items**.
+4. Upload the request letter, seizure list and seal impression → **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case.
 
 ### 2.2 Add evidence items
 *Planned (M3). The item screen is built (M5) but cannot save yet. "Review and sign" is not built.*
@@ -118,7 +124,7 @@ Only the officer who holds the case can send it again. An item you leave out is 
 *Planned (M4).*
 - **My queue:** your items, sorted by priority and then by legal due date.
 - **Receive:** confirm the seals and condition. One signature covers receipt, seal check and, for an uploaded file, the fingerprint check. For a device, a second signature records the fingerprints when imaging ends. A mismatch stops the step: nothing is saved, and you then sign a mismatch record that shows the registered and the found value. A broken seal with the right seal number is recorded, not refused. Only the analyst assigned to the item can receive it.
-- **Lock PIN:** select **Reveal** on your own item only, after you have received it. The reveal is a signed click and is recorded. If the system says the PIN could not be shown, the reveal is still recorded; tell the administrator.
+- **Lock PIN:** select **Reveal lock PIN · Sign** on your own item only, after you have received it. The reveal is a signed click and is recorded. The value is shown once. It is cleared when you select **Hide**, leave the page, or after 60 seconds. A pattern is shown as its dot numbers in the order drawn; the dots are numbered 1 to 9, row by row from the top left. If the system says the reveal was saved but the PIN could not be read, tell the administrator.
 - **Report:** upload the report for each of your items, name the tool and version, attach the tool's own log as a separate file, and sign with your DSC.
 - **Re-seal:** after release, re-seal each item and record the new seal number, condition and photograph. An item marked "Not examined" is re-sealed too. The new seal number must not be one already used in the case.
 - **Time of signing:** send a signed step at once. The system refuses one signed more than 11 minutes before it is saved, or before the latest record of the case. Sign it again.

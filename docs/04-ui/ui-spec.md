@@ -87,6 +87,6 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 Asked for by the project owner on 2026-12-22, after the motion of the SANGRAH app. It uses the browser's own features (CSS, the View Transitions API), with no animation library.
 - **Used for:** a page or list appearing, the menu highlight moving, numbers counting up, bars growing, loading placeholders, button states, dialogs and messages opening and closing, the custody timeline drawing in order, and the change from one page to the next.
 - **Speed:** only position, scale and opacity move. Normal actions take 120 to 350 ms. No control waits for an animation to end.
-- **Long tables:** the first 50 rows are drawn, with *Show more* and *Show all*. Every row on hold or with a problem is always drawn.
+- **Long tables:** the first 50 rows are drawn, with *Show more* and *Show all*. Every row on hold or with a problem is always drawn. So is a case returned to the IO, and a custody timeline step without the Auditor's receipt. The custody timeline states its number of steps.
 - **Less motion:** if the officer's computer asks for reduced motion, everything appears at once.
 - **Motion never misleads.** A tick is drawn only after the server has answered. Hashes, times, seal numbers and legal text are never counted up or scrambled; a row that holds them may appear once, within a quarter of a second. Alerts, holds and mismatches appear at once and never blink.
