@@ -81,6 +81,7 @@ Joint signing of a change of IO; signatures on every checked action; replay and 
 ## Fixes, first round (2026-12-22)
 Commit: `fix(workflow): one set of checks for saving and rebuilding; close the M4 review findings`.
 - **Closed in code and tests, waiting for the re-audit:** B1 to B5, N1 to N7, S1, S4, S5, S7 to S11.
-- **Refused for now (`ErrNotBuilt`), so closed only when built:** S2 (F4.15), the resubmission and PIN parts of S3 (F4.14, F4.16), and corrections (F1.7).
+- **Built since, waiting for the re-audit:** S2 (F4.15) and the resubmission and PIN parts of S3 (F4.14, F4.16).
+- **Refused for now (`ErrNotBuilt`), so closed only when built:** corrections (F1.7).
 - **Still open:** S6 and S12, before the first M5 endpoint that saves an action; S13, in M6.
 - **Tests run:** `make test`, all Go packages and the web test passed.

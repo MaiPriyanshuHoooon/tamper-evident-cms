@@ -16,19 +16,20 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
-| ⬜ | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | NFR-USE-01 | Matches `login.png`, `login-dsc.png` | — |
-| ⬜ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | FR-DASH-01 | Each matches its mockup | — |
-| ⬜ | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | — | Match `intake-a/b.png`, `sp-*.png` | — |
-| ⬜ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | FR-DASH-02 | Matches `case-timeline.png` | — |
+| 🟡 | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | NFR-USE-01 | Matches `login.png`, `login-dsc.png` | — |
+| 🟡 | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | FR-DASH-01 | Each matches its mockup | — |
+| 🟡 | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | — | Match `intake-a/b.png`, `sp-*.png` | — |
+| 🟡 | F5.4 | Custody timeline: each step, officer, signature status, ledger block | FR-DASH-02 | Matches `case-timeline.png` | — |
 | ⬜ | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | — | Installed from the guide on an empty server | — |
 | ⬜ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | — | Three officers finish D-9 on an empty system | — |
 | ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | — |
-| ⬜ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | — |
+| 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | — |
 
 ## Module review
 - Code review: not run
 - Security audit: not run
 
 ## Notes
+- **Screens, 2026-12-22:** F5.1, F5.2, F5.4 and F5.8 are built and tested with sample answers; their walkthrough pages are missing. F5.3 has the case form, the items, receipt, return and signing screens. Missing in F5.3: "Review and sign" (step 3 of New case, no approved mockup), opening a saved draft again, uploaded-file items at receipt, recording a seal mismatch. No screen shows real data until F5.7.
 - F5.5–F5.7 were added on 2026-12-22: the plan had no row for running the server, installing it or its endpoints. They come before the module can be reviewed.
 - **From the M4 audit, blocking for M5:** S6, a session action must carry the number of a real, live sign-in of that officer, taken from the server's session and never from the caller; `sessions` needs a permanent record number for this. S12, no release or download screen before the file fingerprints are recalculated (F6.8). The request body has the same 1 MB limit as a block (S11).

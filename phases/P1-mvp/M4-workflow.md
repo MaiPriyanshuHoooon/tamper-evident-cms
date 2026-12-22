@@ -29,9 +29,9 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | FR-WF-13 | Re-seal is a signed block | `feat(workflow): re-seal each item with a new seal, impression and condition; Lab Manager may keep an item with a reason` |
 | ✅ | F4.12 | Step 12: IO signs for each returned item; case closes | FR-WF-14 | MVP scenario step 12 passes | `feat(workflow): IO signs for each returned item against its new seal; case closes when every item is back or kept` |
 | ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | FR-WF-18 | Both changes are signed blocks | `feat(workflow): Lab Manager and new IO jointly sign a change of IO; Team Lead names another analyst for re-sealing` |
-| ⬜ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | FR-WF-02, SDS §3.5 | Another IO is refused; rows and receipts use the new version | — |
-| ⬜ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | FR-WF-04 | The new analyst is in charge in ledger and rows; an analyst alone is refused | — |
-| ⬜ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | SDS §9 (requirement listed at M3 F3.9) | No block, no PIN; another analyst is refused | — |
+| ✅ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | FR-WF-02, SDS §3.5 | Another IO is refused; rows and receipts use the new version | `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block` |
+| ✅ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | FR-WF-04 | The new analyst is in charge in ledger and rows; an analyst alone is refused | `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block` |
+| ✅ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | SDS §9 (requirement listed at M3 F3.9) | No block, no PIN; another analyst is refused | `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block` |
 
 ## Module review
 - Code review: FAIL, 5 blocking (B1–B5), fixed, waiting for the re-audit. Record: [`docs/08-reviews/M4-workflow.md`](../../docs/08-reviews/M4-workflow.md)
@@ -51,4 +51,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F4.11: D-26 (uploaded files at release differ from the SDS).
 - F4.12: D-27.
 - F4.13: D-28.
-- F4.14–F4.16 were added on 2026-12-22: the reviews showed that these actions were open in the state machine but never built. They are refused until each is built. D-29.
+- F4.14–F4.16 were added on 2026-12-22: the reviews showed that these actions were open in the state machine but never built. They were refused until built. D-29, D-33, D-36.

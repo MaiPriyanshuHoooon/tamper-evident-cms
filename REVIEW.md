@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M6 F6.1 (Auditor's block feed and receipts); first part of the signing program (M2 F2.5, F2.6)
-- **Next feature:** M4 F4.14, F4.15, F4.16 and M1 F1.7, then the M4 re-audit; S6 and S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M4 F4.14–F4.16, and the web screens with motion (M5 F5.1–F5.4, F5.8). After them: F6.2 and the sign-in endpoint. Each is merged after its own check.
+- **Last feature done:** M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
+- **Next feature:** M1 F1.7, then the M4 re-audit; S6 and S12 before the first M5 endpoint.
+- **In progress at the same time, each in its own git worktree:** M6 F6.2 (Auditor's own checks), the sign-in endpoints (S6), and the walkthrough pages of M5. Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -46,6 +46,21 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · F4.14, F4.15, F4.16 — `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block`
+- **Built:** a rejected case is corrected and sent again by its IO; the Team Lead changes the analyst of an item; a lock PIN is shown only after a signed block is saved. SRS: FR-WF-02, FR-WF-04, FR-ITEM-05.
+- **Read first:** `server/internal/workflow/reveal.go` (`RevealSecret`), `reassign.go` (`reassignSigners`), `resubmit.go`
+- **Tests:** `cd server && go test ./...` → all packages passed.
+- **Check this:** D-33 and D-36.
+- **Not done / uncertain:** no endpoint calls these yet (F5.7). If a document is listed again with another item number, the working table keeps the first number; the checks read the ledger and are not affected.
+
+### [ ] M5 · F5.1, F5.2, F5.4, F5.8 and part of F5.3 — `feat(web): …` (seven commits)
+- **Built:** sign-in, five dashboards, custody timeline, new case, items, receipt, return and signing screens, with motion after SANGRAH and no animation library.
+- **Try it:** `cd web && npm run dev`. Without the server the screens say that it could not be reached.
+- **Tests:** `cd web && npm test` → 71 passed. The screens were looked at with sample answers only, not with a real server.
+- **Speed:** 200 rows, processor slowed four times, middle value of 9 runs. Coming back to the long page: 32 frames a second before, 50 now with motion and 53 without. The cost was drawing 200 rows at once, not the motion, so a long table now draws 50 rows first.
+- **Check this:** the heading "Blockchain check" on the timeline comes from the mockup; "Ledger check" would be more exact. "Sign out" was added to the top bar.
+- **Not done / uncertain:** see the notes in `phases/P1-mvp/M5-screens.md`.
 
 ### [ ] M6 · F6.1 — `feat(auditor): Auditor server keeps every block and answers with a signed receipt`
 - **Built:** `cms-auditor` runs with its own database, account and signing key. It checks that a block follows its own copy, stores it and signs a receipt in one step. `feed` sends the blocks that have no receipt, in order. SRS: FR-AUD-01, NFR-SEC-02.
@@ -378,6 +393,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-36 · A test changed for the lock PIN (F4.16) — 2026-12-22
+- **Question:** one older test wanted a PIN reveal on a closed case refused as "out of order" by the general save function. D-33 says that function refuses every reveal by name.  **Chosen:** the test now sends the reveal to `RevealSecret`, the only function that may save one, and still wants "out of order", no block and no PIN. Nothing was loosened.  **Undo cost:** none.
+- **Also:** one block may give items of two absent analysts to a new one with one reason, because the same officers sign.
 
 ### [ ] D-35 · Sign-in: limits and the permanent record — 2026-12-22
 - **Question:** SDS §12 asks for limits on wrong attempts and gives no numbers.  **Chosen:**
