@@ -62,6 +62,8 @@ export interface CaseRecord {
   priority_approved?: "critical" | "urgent" | "routine";
   /** Why the case or an item was last sent back. */
   returned: { mark: string; reason: string }[];
+  /** Whom an action of several signers may name: an IO for the Lab Manager, a Lab Manager for the IO. */
+  officers?: { user_id: string; name: string }[];
   /** The registration as it counts now, with its corrections. */
   registration: { block: number; mine: boolean; data: { case: SignedCase; documents?: SignedDocument[]; items?: SignedItem[] } };
   acceptance?: { block: number; mine: boolean; data: { checks: { notes?: string }; items: { mark: string; condition_arrived: SignedCondition }[] } };

@@ -1,11 +1,12 @@
 // A correction of a record after acceptance (FR-LED-05, F5.3): one value, with
-// its old value beside the new one and a reason, signed by one officer. A change
-// that says what a case or device is needs a second signer and is not offered here.
+// its old value beside the new one and a reason. A change that says what a case or
+// device is names a Lab Manager, who signs after the officer.
 import { useState } from "react";
-import { Area, Pickone, SignForm, type Errors } from "./forms";
-import { Field } from "./intake";
+import { Area, Pickone, SignForm, YES_NO, type Errors } from "./forms";
+import { Field, FieldError } from "./intake";
+import { RECORD_FIELDS } from "./labels";
 import type { CaseRecord } from "./record";
-import { Card, Note } from "./ui";
+import { Card } from "./ui";
 
 export type Which = "registration" | "acceptance";
 
@@ -13,6 +14,8 @@ export interface CorrectionForm {
   field: string;
   value: string;
   reason: string;
+  /** The Lab Manager who signs a change of what a case or device is. */
+  manager?: string;
 }
 export const emptyCorrection = (): CorrectionForm => ({ field: "", value: "", reason: "" });
 
@@ -49,20 +52,41 @@ export function correctionFields(data: CaseRecord, which: Which): Correctable[] 
   ];
 }
 
+const IDENTITY = ["make", "model", "serial_no", "imei", "uin", "uid", "mac", "cloud_id"] as const;
+const PENDING = "pending_before_2024_07_01";
+const isIdentity = (field: string) => field === PENDING || (IDENTITY as readonly string[]).includes(field);
+
+/** The recorded values that say what a case or device is (SDS §3.5). The acceptance holds none. */
+export function identityFields(data: CaseRecord, which: Which): Correctable[] {
+  if (which === "acceptance") return [];
+  const signed = data.registration.data;
+  const pending = signed.case[PENDING];
+  return [
+    ...recorded(RECORD_FIELDS[PENDING]!, PENDING, typeof pending === "boolean" ? (pending ? "Yes" : "No") : ""),
+    ...(signed.items ?? []).flatMap((i) => IDENTITY.flatMap((f) => recorded(RECORD_FIELDS[f]!, f, (i as unknown as Record<string, unknown>)[f], i.mark))),
+  ];
+}
+export const fieldsOf = (data: CaseRecord, which: Which) => [...correctionFields(data, which), ...identityFields(data, which)];
+
 export function correctionErrors(data: CaseRecord, which: Which, form: CorrectionForm): Errors {
   const errors: Errors = {};
-  const chosen = correctionFields(data, which).find((f) => f.key === form.field);
+  const chosen = fieldsOf(data, which).find((f) => f.key === form.field);
   if (!chosen) errors.field = "Choose what to correct.";
   if (!form.value.trim()) errors.value = "Enter the new value.";
   else if (form.value.trim() === chosen?.value) errors.value = "The new value is the same as the old one.";
+  if (chosen && isIdentity(chosen.field) && !form.manager) errors.manager = "Choose the Lab Manager who signs after you.";
   if (!form.reason.trim()) errors.reason = "Give the reason for the correction.";
   return errors;
 }
 
 export function correctionData(data: CaseRecord, which: Which, form: CorrectionForm) {
-  const chosen = correctionFields(data, which).find((f) => f.key === form.field)!;
+  const chosen = fieldsOf(data, which).find((f) => f.key === form.field)!;
   const block = which === "acceptance" ? data.acceptance!.block : data.registration.block;
-  return { block, reason: form.reason.trim(), changes: [{ mark: chosen.mark, field: chosen.field, value: form.value.trim() }] };
+  const value: string | boolean = chosen.field === PENDING ? form.value === "Yes" : form.value.trim();
+  return {
+    block, reason: form.reason.trim(), changes: [{ mark: chosen.mark, field: chosen.field, value }],
+    ...(isIdentity(chosen.field) && { lab_manager: form.manager }),
+  };
 }
 
 export function CorrectionView({ data, which, form, set, shown, onShow }: {
@@ -73,7 +97,7 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
   shown: boolean;
   onShow: () => void;
 }) {
-  const fields = correctionFields(data, which);
+  const fields = fieldsOf(data, which);
   const chosen = fields.find((f) => f.key === form.field);
   const errors = correctionErrors(data, which, form);
   const see: Errors = shown ? errors : {};
@@ -88,9 +112,23 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
             <div className="pair"><dt>New value</dt><dd>{form.value.trim() || "—"}</dd></div>
           </dl>
         )}
-        <Field label="New value" value={form.value} set={(value) => set({ ...form, value })} error={see.value} />
+        {chosen?.field === PENDING ? (
+          <Pickone legend="New value" name={`${which}-value`} value={form.value === "Yes" || form.value === "No" ? form.value : ""}
+            set={(value) => set({ ...form, value })} options={YES_NO.map(([, label]) => [label, label])} error={see.value} />
+        ) : (
+          <Field label="New value" value={form.value} set={(value) => set({ ...form, value })} error={see.value} />
+        )}
         <Area label="Reason for the correction" value={form.reason} set={(reason) => set({ ...form, reason })} error={see.reason} />
-        <Note icon="info">A change of what a case or device is, such as a serial number, needs a second signer. It is not made here.</Note>
+        {chosen && isIdentity(chosen.field) && (
+          <label className="field">
+            Lab Manager who signs after you
+            <select value={form.manager ?? ""} onChange={(ev) => set({ ...form, manager: ev.target.value })} aria-invalid={see.manager ? true : undefined}>
+              <option value="">Choose the Lab Manager</option>
+              {(data.officers ?? []).map((o) => <option key={o.user_id} value={o.user_id}>{o.name} ({o.user_id})</option>)}
+            </select>
+            <FieldError message={see.manager} />
+          </label>
+        )}
         <div className="card-foot">
           <SignForm errors={errors} onShow={onShow}
             actions={() => [{ action: "record.corrected", case_ref: data.case_ref, data: correctionData(data, which, form) }]} />

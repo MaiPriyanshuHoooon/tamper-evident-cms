@@ -194,6 +194,9 @@ export interface Waiting {
 export const refuseAction = (id: string) => request<object>("POST", `/api/actions/${encodeURIComponent(id)}/refuse`);
 export const prepareConfirmation = (proposal: string) =>
   request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.confirmed", proposal });
+/** The Super Admin's proposal of a user record. `chain` (base64 DER) is left out when the certificate stays. */
+export const prepareProposal = (record: { user_id: string; name: string; role: Role; active: boolean; chain?: string[] }) =>
+  request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.proposed", record });
 export const commitUserChange = (signed: SignedAction) => request<Saved>("POST", "/api/users/changes/commit", signed);
 
 /** The signed reveal of a lock secret. `secret` (base64) is absent if the block was saved but the value could not be read. */
@@ -236,6 +239,8 @@ export interface TeamLeadDashboard {
   awaiting_review: number;
   returned: number;
   review?: { case_ref: string; title: string; priority: Priority }[];
+  /** Cases before review whose items have an analyst. */
+  reassign?: { case_ref: string; title: string }[];
   /** Analysts who may be chosen. The reviewer is never the author, so the Team Lead is not listed. */
   analysts: Analyst[];
   assign: { case_ref: string; title: string; priority: Priority; accepted_at: string; items: { mark: string; type: string; description: string }[] }[];

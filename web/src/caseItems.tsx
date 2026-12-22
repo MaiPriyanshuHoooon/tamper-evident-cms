@@ -6,6 +6,7 @@ import { correctable, Correction, correctionFields } from "./correct";
 import { Area, CaseList, HeldBanner } from "./forms";
 import { href } from "./nav";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
+import { IoChange } from "./several";
 import { SignButton } from "./sign";
 import { itemStatus, Status } from "./status";
 import { Card, Loaded, Note, PageHead, useLoad } from "./ui";
@@ -69,6 +70,7 @@ export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: Ite
           <Decision key={i.mark} data={data} item={i} form={form} set={set} />
         ))}
         {data.acceptance?.mine && correctable(data) && correctionFields(data, "acceptance").length > 0 && <Correction data={data} which="acceptance" />}
+        {!data.on_hold && data.status !== "closed" && (data.officers ?? []).length > 0 && <IoChange data={data} />}
       </div>
     </>
   );

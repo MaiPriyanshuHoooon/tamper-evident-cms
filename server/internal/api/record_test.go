@@ -243,3 +243,65 @@ func TestRecord_TheAnalystNamedForResealingHasTheItem_FR_WF_18(t *testing.T) {
 		t.Errorf("items %+v", r.Items)
 	}
 }
+
+// Whom an action of several signers may name: another IO for the Lab Manager, a Lab Manager for the IO, and
+// nobody for the others (FR-WF-09, FR-WF-18, FR-LED-05).
+func TestRecord_ListsTheOfficersAnActionMayName_FR_WF_09(t *testing.T) {
+	w := newWorld(t)
+	w.register(caseA, uIO, caseOpts{})
+	w.accept(caseA, "urgent")
+	named := func(who string) []string {
+		var out struct {
+			Officers []struct {
+				UserID string `json:"user_id"`
+				Name   string `json:"name"`
+			} `json:"officers"`
+		}
+		w.json(w.call(who, "GET", "/api/cases/record"+q(caseA), nil), &out, "record for "+who)
+		ids := []string{}
+		for _, o := range out.Officers {
+			if o.Name == "" {
+				t.Errorf("officer %s has no name", o.UserID)
+			}
+			ids = append(ids, o.UserID)
+		}
+		return ids
+	}
+	if got := named(uLM); !slices.Contains(got, uIO2) || slices.Contains(got, uIO) || slices.Contains(got, uAN) {
+		t.Errorf("for the Lab Manager: %v", got)
+	}
+	if got := named(uIO); !slices.Contains(got, uLM) || slices.Contains(got, uIO2) {
+		t.Errorf("for the IO: %v", got)
+	}
+	if got := named(uTL); len(got) != 0 {
+		t.Errorf("for the Team Lead: %v", got)
+	}
+}
+
+// The Team Lead changes the analyst of a case from the list of cases whose items have one (FR-WF-04).
+func TestDashboard_TeamLeadListsCasesWhoseAnalystCanChange_FR_WF_04(t *testing.T) {
+	w := newWorld(t)
+	w.register(caseA, uIO, caseOpts{})
+	w.accept(caseA, "urgent")
+	refs := func() []string {
+		var out struct {
+			Reassign []struct {
+				CaseRef string `json:"case_ref"`
+				Title   string `json:"title"`
+			} `json:"reassign"`
+		}
+		w.json(w.call(uTL, "GET", "/api/dashboard", nil), &out, "dashboard")
+		list := []string{}
+		for _, c := range out.Reassign {
+			list = append(list, c.CaseRef)
+		}
+		return list
+	}
+	if got := refs(); len(got) != 0 {
+		t.Errorf("before assignment: %v", got)
+	}
+	w.assign(caseA, uAN, uAN2)
+	if got := refs(); !slices.Equal(got, []string{caseA}) {
+		t.Errorf("after assignment: %v", got)
+	}
+}

@@ -406,7 +406,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 		return nil, err
 	}
 	var accepted []string
-	review := []m{}
+	review, reassign := []m{}, []m{}
 	count := map[workflow.CaseState]int{}
 	back := 0
 	for _, c := range list {
@@ -416,6 +416,11 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 		}
 		if returned[c.ref] {
 			back++
+		}
+		// Before review, a case whose items have an analyst may have that analyst changed (FR-WF-04).
+		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) &&
+			slices.ContainsFunc(c.items, func(i listedItem) bool { return i.analyst != "" }) {
+			reassign = append(reassign, m{"case_ref": c.ref, "title": c.title})
 		}
 		if c.status == string(workflow.CaseTechReview) {
 			review = append(review, m{"case_ref": c.ref, "title": c.title, "priority": c.priority()})
@@ -441,7 +446,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 	}
 	return m{"awaiting_assignment": count[workflow.CaseAccepted], "in_examination": count[workflow.CaseInExamination],
 		"awaiting_review": count[workflow.CaseTechReview], "returned": back,
-		"analysts": analystRows(list, all, active), "assign": assign, "review": review}, nil
+		"analysts": analystRows(list, all, active), "assign": assign, "review": review, "reassign": reassign}, nil
 }
 
 func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {

@@ -8,6 +8,8 @@ import type { PageId } from "./nav";
 import { CaseItemsScreen } from "./caseItems";
 import { ExaminationsScreen } from "./examine";
 import { ReviewScreen } from "./review";
+import { TeamScreen } from "./several";
+import { ProposeUser } from "./userChange";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
 import { CosignScreen, WaitingPanel } from "./waiting";
@@ -25,7 +27,8 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   dashboard: Dashboard,
   assign: TeamLeadDashboardScreen,
   incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} />,
-  users: UsersScreen,
+  users: () => <><UsersScreen /><ProposeUser /></>,
+  team: ({ loc }) => <TeamScreen caseRef={loc.ref} />,
   activity: ActivityScreen,
   "new-case": ({ me, loc }) => (loc.ref ? <DraftScreen key={loc.ref} me={me} id={loc.ref} /> : <NewCaseScreen key="new" me={me} />),
   "my-cases": ({ me, loc }) => <MyCasesScreen me={me} caseRef={loc.ref} />,

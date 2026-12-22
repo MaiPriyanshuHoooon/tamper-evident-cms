@@ -46,7 +46,7 @@ func (l *lists) record(w http.ResponseWriter, r *http.Request, sess *auth.Sessio
 }
 
 func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, opened workflow.Opened) (any, error) {
-	_, names, _, err := people(ctx, tx)
+	all, names, active, err := people(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 	}
 
 	// Who has each item is read from the blocks, as it is when the step is judged.
-	_, analysts, err := workflow.Officers(opened.Blocks)
+	io, analysts, err := workflow.Officers(opened.Blocks)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,16 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 		}
 		items = append(items, row)
 	}
-	out := m{"case_ref": c.ref, "title": c.title, "status": c.status, "on_hold": opened.Held,
+	// Whom an action of several signers may name: another IO (a change of IO), or a Lab Manager (a correction of an
+	// identity field).
+	named := map[auth.Role]auth.Role{auth.LabManager: auth.IO, auth.IO: auth.LabManager}
+	officers := []m{}
+	for _, p := range all {
+		if want, ok := named[sess.Role]; ok && auth.Role(p.role) == want && active[p.id] && p.id != io {
+			officers = append(officers, m{"user_id": p.id, "name": p.name})
+		}
+	}
+	out := m{"officers": officers, "case_ref": c.ref, "title": c.title, "status": c.status, "on_hold": opened.Held,
 		"priority_requested": c.requested, "priority_reason": data.Case.PriorityReason,
 		"registration": reg, "items": items, "returned": returned}
 	optional(out, "priority_approved", c.approved)

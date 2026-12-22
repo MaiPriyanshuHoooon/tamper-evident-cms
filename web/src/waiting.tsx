@@ -1,8 +1,8 @@
 // Actions that wait for an officer's signature (ui-spec §4.1): a further signature of an action started by
 // another officer, and the confirmation of a user change. Being asked to sign gives no access to the case, so the
 // page shows what is signed and no more.
-import { useState } from "react";
-import { commitActions, commitUserChange, prepareConfirmation, refuseAction, type UserChange, type Waiting, type WaitingAction } from "./api";
+import { useEffect, useState } from "react";
+import { commitActions, commitUserChange, prepareConfirmation, refuseAction, request, type UserChange, type Waiting, type WaitingAction } from "./api";
 import { formatDateTime } from "./format";
 import { signedRows } from "./labels";
 import { ActionButton, type Outcome } from "./motion";
@@ -201,10 +201,53 @@ export function UserChangeView({ change }: { change: UserChange }) {
   );
 }
 
-/** The list on a dashboard. */
+const EVERY_MS = 20_000;
+const IN_USE_MS = 5 * 60_000;
+/** Each request keeps the sign-in alive, so the list is asked for only while somebody is at the page: an
+ * unattended sign-in must still end. */
+export const shouldRefresh = (inView: boolean, unusedMs: number) => inView && unusedMs < IN_USE_MS;
+
+/** The list on a dashboard, read again quietly: the rows change in place. */
 export function WaitingPanel() {
   const [load, retry] = useLoad<Waiting>("/api/waiting");
-  return <Loaded load={load} retry={retry}>{(d) => <WaitingView data={d} onRefresh={retry} />}</Loaded>;
+  const [fresh, setFresh] = useState<Waiting>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let used = Date.now();
+    let open = true;
+    const note = () => {
+      used = Date.now();
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "scroll"] as const;
+    events.forEach((e) => window.addEventListener(e, note, { passive: true }));
+    const timer = setInterval(() => {
+      if (!shouldRefresh(document.visibilityState === "visible", Date.now() - used)) return;
+      request<Waiting>("GET", "/api/waiting").then(
+        (d) => open && (setFresh(d), setFailed(false)),
+        () => open && setFailed(true),
+      );
+    }, EVERY_MS);
+    return () => {
+      open = false;
+      clearInterval(timer);
+      events.forEach((e) => window.removeEventListener(e, note));
+    };
+  }, []);
+  const again = () => {
+    setFresh(undefined);
+    setFailed(false);
+    retry();
+  };
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) => (
+        <>
+          <WaitingView data={fresh ?? d} onRefresh={again} />
+          {failed && <p className="sub" role="status">The waiting list could not be read again. Use Refresh.</p>}
+        </>
+      )}
+    </Loaded>
+  );
 }
 
 function Cosign({ id }: { id: string }) {

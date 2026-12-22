@@ -1,0 +1,124 @@
+// The Super Admin proposes a change of a user (FR-ADM-04, F5.3): a new user, a
+// new role or certificate, or closing an account. A second officer confirms it.
+import { useState } from "react";
+import { commitUserChange, prepareProposal, type Role, type UsersPage } from "./api";
+import type { Errors } from "./forms";
+import { Field, FieldError } from "./intake";
+import { ActionButton, type Outcome } from "./motion";
+import { ROLE_NAMES } from "./nav";
+import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
+import { sign } from "./signer";
+import { Card, Choice, Loaded, Note, useLoad } from "./ui";
+
+export interface UserForm {
+  user_id: string;
+  name: string;
+  role: Role | "";
+  active: boolean;
+  /** The certificate chain from the chosen file, base64 DER. Empty keeps the registered certificate. */
+  chain: string[];
+}
+export const emptyUserForm = (): UserForm => ({ user_id: "", name: "", role: "", active: true, chain: [] });
+
+const base64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
+
+/** A certificate file in text (PEM, one or more) or binary (DER) form. Anything else gives nothing. */
+export function certChain(bytes: Uint8Array): string[] {
+  const text = new TextDecoder().decode(bytes);
+  const blocks = [...text.matchAll(/-----BEGIN CERTIFICATE-----([A-Za-z0-9+/=\s]+)-----END CERTIFICATE-----/g)];
+  if (blocks.length) return blocks.map((b) => b[1]!.replace(/\s/g, ""));
+  // DER starts with the tag of a sequence.
+  return bytes[0] === 0x30 && bytes[1] !== undefined && bytes[1] >= 0x80 ? [base64(bytes)] : [];
+}
+
+export function userErrors(f: UserForm, users: UsersPage["users"]): Errors {
+  const errors: Errors = {};
+  if (!f.user_id.trim()) errors.user_id = "Enter the user ID.";
+  if (!f.name.trim()) errors.name = "Enter the name.";
+  if (!f.role) errors.role = "Choose the role.";
+  if (f.chain.length === 0 && !users.some((u) => u.user_id === f.user_id.trim())) errors.chain = "Attach the DSC certificate of the new user.";
+  return errors;
+}
+
+export const userRecord = (f: UserForm) => ({
+  user_id: f.user_id.trim(), name: f.name.trim(), role: f.role as Role, active: f.active, ...(f.chain.length && { chain: f.chain }),
+});
+
+async function propose(f: UserForm, signal: AbortSignal): Promise<Outcome> {
+  let sent = false;
+  try {
+    await ensureSitting(signal);
+    const prepared = await prepareProposal(userRecord(f));
+    const { chain, signatures } = await sign([prepared.content], signal);
+    sent = true;
+    const { block } = await commitUserChange({ id: prepared.id, chain, signature: signatures[0] ?? "" });
+    return { ok: true, message: `Proposed and saved as block ${block}. It takes effect when a second officer confirms it.` };
+  } catch (e) {
+    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again before you sign." : "Nothing was saved.";
+    return { ok: false, message: `${saved} ${failureText(e)}` };
+  }
+}
+
+export function ProposeForm({ users }: { users: UsersPage["users"] }) {
+  const leave = useLeaveSignal();
+  const [form, set] = useState(emptyUserForm);
+  const [shown, setShown] = useState(false);
+  const [fileError, setFileError] = useState("");
+  const errors = userErrors(form, users);
+  const see: Errors = shown ? errors : {};
+  const existing = users.find((u) => u.user_id === form.user_id);
+  const read = async (file?: File) => {
+    const chain = file ? certChain(new Uint8Array(await file.arrayBuffer())) : [];
+    setFileError(file && chain.length === 0 ? "This file is not a certificate." : "");
+    set((f) => ({ ...f, chain }));
+  };
+  return (
+    <Card title="Propose a change" note="A second officer confirms it">
+      <div className="form">
+        <label className="field">
+          User
+          <select
+            value={existing ? form.user_id : ""}
+            onChange={(ev) => {
+              const u = users.find((x) => x.user_id === ev.target.value);
+              set(u ? { user_id: u.user_id, name: u.name, role: u.role, active: u.active, chain: form.chain } : emptyUserForm());
+            }}
+          >
+            <option value="">New user</option>
+            {users.map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({u.user_id})</option>)}
+          </select>
+        </label>
+        <Field label="User ID" value={form.user_id} set={(user_id) => set({ ...form, user_id })} error={see.user_id} />
+        <Field label="Name" value={form.name} set={(name) => set({ ...form, name })} error={see.name} />
+        <label className="field">
+          Role
+          <select value={form.role} onChange={(ev) => set({ ...form, role: ev.target.value as Role })} aria-invalid={see.role ? true : undefined}>
+            <option value="">Choose the role</option>
+            {Object.entries(ROLE_NAMES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+          <FieldError message={see.role} />
+        </label>
+        <Choice legend="Account" name="account" value={form.active ? "active" : "closed"} onChange={(v) => set({ ...form, active: v === "active" })}
+          options={[["active", "Active"], ["closed", "Deactivate"]]} />
+        <label className="field">
+          DSC certificate file{existing ? " (only for a new certificate)" : ""}
+          <input type="file" accept=".cer,.crt,.der,.pem" onChange={(ev) => void read(ev.target.files?.[0])} />
+          <FieldError message={fileError || see.chain} />
+        </label>
+      </div>
+      <Note icon="usb">Your signing program shows what you sign, with the fingerprint of the certificate.</Note>
+      <div className="card-foot">
+        {Object.keys(errors).length ? (
+          <button type="button" className="btn primary" onClick={() => setShown(true)}>Sign</button>
+        ) : (
+          <ActionButton className="primary" icon="usb" once resetKey={JSON.stringify(form)} act={() => propose(form, leave())}>Sign</ActionButton>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+export function ProposeUser() {
+  const [load, retry] = useLoad<UsersPage>("/api/users");
+  return <Loaded load={load} retry={retry}>{(d) => <ProposeForm users={d.users} />}</Loaded>;
+}
