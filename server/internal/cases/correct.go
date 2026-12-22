@@ -6,10 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
-
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 const (
@@ -187,39 +184,4 @@ func (c Correction) Apply(action string, data json.RawMessage) (json.RawMessage,
 		return nil, fmt.Errorf("cases: correction: %w", err)
 	}
 	return out, nil
-}
-
-// Record is an earlier block as it counts now: who signed it, and its data with every correction of it.
-type Record struct {
-	Action, Actor, Role string
-	SavedAt             time.Time // of the block itself
-	Data                json.RawMessage
-}
-
-// Current returns block n of blocks, the blocks of one case in order, as it counts now. ok is false unless n can
-// be corrected: the latest registration of the case, or its acceptance.
-func Current(blocks []ledger.Block, n int64) (r Record, ok bool, err error) {
-	for _, b := range blocks {
-		e, c, err := readBlock(b)
-		if err != nil {
-			return Record{}, false, err
-		}
-		switch {
-		case b.N == n:
-			if _, ok = correctable[c.Action]; ok {
-				r = Record{Action: c.Action, Actor: c.Actor, Role: c.Role, SavedAt: e.SavedAt, Data: c.Data}
-			}
-		case ok && c.Action == actionResubmitted: // never after an acceptance
-			r, ok = Record{}, false // a later version of the registration counts
-		case ok && c.Action == actionCorrected:
-			corr, err := ParseCorrection(c.Data)
-			if err == nil && corr.Block == n {
-				r.Data, err = corr.Apply(r.Action, r.Data)
-			}
-			if err != nil {
-				return Record{}, false, refuse(b.N, "%w", err)
-			}
-		}
-	}
-	return r, ok, nil
 }

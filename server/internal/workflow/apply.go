@@ -31,7 +31,7 @@ func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time
 // precheck refuses a block of an action Apply does not write, or of the wrong kind, before the lock: the ledger
 // itself refuses a block with neither signature nor session.
 func precheck(s ledger.Signed) error {
-	pre, err := parseContent(s.Content)
+	pre, err := cases.ReadContent(s.Content)
 	if err != nil {
 		return err
 	}
@@ -66,7 +66,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 		if err != nil {
 			return fmt.Errorf("workflow: %w", err)
 		}
-		c, err := parseContent(e.Content)
+		c, err := cases.ReadContent(e.Content)
 		if err != nil {
 			return err
 		}
@@ -77,11 +77,11 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 		if err != nil {
 			return err
 		}
-		cur, err := StateOf(blocks)
+		cur, prior, err := readCase(blocks)
 		if err != nil {
 			return err
 		}
-		after, err := checkBlock(ctx, fileStore{tx}, c, e, cur, blocks, liveUsers(tx), roots, lists)
+		after, err := checkBlock(ctx, fileStore{tx}, c, e, cur, prior, liveUsers(tx), roots, lists)
 		if err != nil {
 			return err
 		}
@@ -91,7 +91,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 				return fmt.Errorf("workflow: %w", err)
 			}
 		}
-		return writeDecision(ctx, tx, c, e.SavedAt, next.N, blocks, after)
+		return writeDecision(ctx, tx, c, e.SavedAt, next.N, prior, after)
 	}
 }
 
@@ -119,9 +119,9 @@ func (f fileStore) checkData(ctx context.Context, d cases.Data) error {
 // officer (checkContent, which also refuses an action that is not built), the signed time, the signatures.
 // It returns the state after the block. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList is
 // given only after every other check has passed.
-func checkBlock(ctx context.Context, files fileStore, c content, e ledger.Envelope, cur State, prior []ledger.Block,
+func checkBlock(ctx context.Context, files fileStore, c cases.Content, e ledger.Envelope, cur State, prior *cases.Log,
 	who userLookup, roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
-	a, err := c.action()
+	a, err := actionOf(c)
 	if err != nil {
 		return State{}, err
 	}
@@ -175,15 +175,9 @@ func checkBlock(ctx context.Context, files fileStore, c content, e ledger.Envelo
 // checkSignedTime refuses an action signed before the last block of its case was saved, or too far from its own
 // saving (ledger.CheckSignedTime), so that a signature held back cannot be used later (SDS §3.6).
 // Only the second refusal wraps ledger.ErrClockSkew.
-func checkSignedTime(signed, savedAt time.Time, prior []ledger.Block) error {
-	if len(prior) > 0 {
-		last, err := ledger.ParseEnvelope(prior[len(prior)-1].Envelope)
-		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", prior[len(prior)-1].N, err)
-		}
-		if signed.Before(last.SavedAt) {
-			return fmt.Errorf("%w: signed %s, before the last block of the case", ErrStale, signed)
-		}
+func checkSignedTime(signed, savedAt time.Time, prior *cases.Log) error {
+	if n := len(prior.Blocks); n > 0 && signed.Before(prior.Blocks[n-1].Envelope.SavedAt) {
+		return fmt.Errorf("%w: signed %s, before the last block of the case", ErrStale, signed)
 	}
 	if err := ledger.CheckSignedTime(signed, savedAt); err != nil {
 		return fmt.Errorf("%w: %w", ErrStale, err)
@@ -239,7 +233,7 @@ func checkSignerCount(action string, n, want int) error {
 // signersOf lists who must sign a DSC block of c, in order: the actor; for case.io_changed also the new IO; for
 // item.reassigned after a receipt also the present analyst (unless absent) and the new one; for record.corrected
 // also the Lab Manager it names. c has passed checkContent, so its data is valid. prior are the blocks of the case before this one.
-func signersOf(c content, prior []ledger.Block) ([]string, error) {
+func signersOf(c cases.Content, prior *cases.Log) ([]string, error) {
 	switch c.Action {
 	case actionIOChanged:
 		_, newIO, err := parseIOChange(c.Data)
@@ -256,7 +250,7 @@ func signersOf(c content, prior []ledger.Block) ([]string, error) {
 // each is by the signer signersOf names for its place, and it verifies against that signer's registered
 // certificate, as who tells it, at the time of saving. An error that wraps auth.ErrNoCurrentList is given after
 // every signature has passed its other checks.
-func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content, prior []ledger.Block, e ledger.Envelope,
+func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c cases.Content, prior *cases.Log, e ledger.Envelope,
 	roots *x509.CertPool, who userLookup) error {
 	signers, err := signersOf(c, prior)
 	if err != nil {

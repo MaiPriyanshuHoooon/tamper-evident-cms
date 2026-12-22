@@ -10,7 +10,6 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // reassignment is the data of item.reassigned. absent is true when the present analyst does not sign.
@@ -49,7 +48,7 @@ func parseReassignment(data json.RawMessage) (r reassignment, err error) {
 // Lead, the present analyst and the new one, or without the present one when a reason for the absence is given.
 // Whether it was received is read from the blocks, not from the item's state, which a change puts back to
 // "assigned". All items of one block must need the same signers. It needs only the blocks.
-func reassignSigners(c content, prior []ledger.Block) ([]string, error) {
+func reassignSigners(c cases.Content, prior *cases.Log) ([]string, error) {
 	r, err := parseReassignment(c.Data)
 	if err != nil {
 		return nil, err
@@ -86,7 +85,7 @@ func reassignSigners(c content, prior []ledger.Block) ([]string, error) {
 // checkReassignment refuses item.reassigned unless it is well formed, its items allow one list of signers, and
 // everyone who signs besides the Team Lead is an active analyst as who tells at the block. A present analyst who
 // has another role by now is treated as absent. The signatures are checked by checkSignatures.
-func checkReassignment(ctx context.Context, c content, prior []ledger.Block, who userLookup) error {
+func checkReassignment(ctx context.Context, c cases.Content, prior *cases.Log, who userLookup) error {
 	r, err := parseReassignment(c.Data)
 	if err != nil {
 		return err
@@ -107,26 +106,27 @@ func checkReassignment(ctx context.Context, c content, prior []ledger.Block, who
 }
 
 // receivedItems tells which items an items.received block has named since the latest registration.
-func receivedItems(prior []ledger.Block) (map[string]bool, error) {
+func receivedItems(prior *cases.Log) (map[string]bool, error) {
 	out := map[string]bool{}
-	err := eachBlock(prior, func(n int64, p content) error {
-		switch p.Action {
+	for _, b := range prior.Blocks {
+		switch b.Content.Action {
 		case actionRegistered, actionResubmitted:
 			clear(out)
 		case actionReceived:
-			a, err := p.action()
+			a, err := actionOf(b.Content)
+			if err != nil {
+				return nil, damaged(b.N, err)
+			}
 			for _, m := range a.Items {
 				out[m] = true
 			}
-			return err
 		}
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
 
 // writeReassignment sets the new analyst and the status "assigned" on each item the block names.
-func writeReassignment(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
+func writeReassignment(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, after State) error {
 	r, err := parseReassignment(c.Data)
 	if err != nil {
 		return err

@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // ErrMismatch is the refusal of a step whose evidence does not match what was registered: a seal number
@@ -89,7 +88,7 @@ type regItem struct {
 // evidence differs from the registered value. cur and prior are the state and the blocks of the case before
 // this one. The order of the checks is: shape (ErrInvalid), analyst (ErrNotAssigned), registered values
 // (ErrInvalid), then the state of each item of a mismatch (ErrOutOfOrder) or the comparison (ErrMismatch).
-func checkStep(c content, cur State, prior []ledger.Block) error {
+func checkStep(c cases.Content, cur State, prior *cases.Log) error {
 	st, err := parseStep(c)
 	if err != nil {
 		return err
@@ -119,7 +118,7 @@ func checkStep(c content, cur State, prior []ledger.Block) error {
 
 // ---------- shape ----------
 
-func parseStep(c content) (st step, err error) {
+func parseStep(c cases.Content) (st step, err error) {
 	defer func() { err = invalid(err) }()
 	if !utf8.Valid(c.Data) {
 		return st, fmt.Errorf("%w: data is not valid UTF-8", ErrInvalid)
@@ -331,7 +330,7 @@ func parseEntry(raw json.RawMessage, name string) (en entry, err error) {
 
 // checkAnalyst refuses an actor who is not the analyst of every item, as assignedAnalysts says (not the
 // items.analyst working copy).
-func checkAnalyst(actor string, marks []string, prior []ledger.Block) error {
+func checkAnalyst(actor string, marks []string, prior *cases.Log) error {
 	by, err := assignedAnalysts(prior)
 	if err != nil {
 		return err
@@ -346,48 +345,66 @@ func checkAnalyst(actor string, marks []string, prior []ledger.Block) error {
 
 // assignedAnalysts maps each item mark to the analyst of its latest items.assigned, item.reassigned or
 // item.reseal_assigned block.
-func assignedAnalysts(prior []ledger.Block) (map[string]string, error) {
+func assignedAnalysts(prior *cases.Log) (map[string]string, error) {
 	by := map[string]string{}
-	err := eachBlock(prior, func(n int64, c content) error {
-		switch c.Action {
+	for _, b := range prior.Blocks {
+		var err error
+		switch c := b.Content; c.Action {
 		case actionResealAssigned:
-			marks, analyst, err := parseResealAssigned(c.Data)
+			var marks []string
+			var analyst string
+			marks, analyst, err = parseResealAssigned(c.Data)
 			for _, m := range marks {
 				by[m] = analyst
 			}
-			return err
 		case actionReassigned:
-			r, err := parseReassignment(c.Data)
+			var r reassignment
+			r, err = parseReassignment(c.Data)
 			for _, m := range r.marks {
 				by[m] = r.analyst
 			}
-			return err
 		case actionAssigned:
-			as, err := ParseAssignment(c.Data)
+			var as []Assignee
+			as, err = ParseAssignment(c.Data)
 			for _, a := range as {
 				by[a.Mark] = a.Analyst
 			}
-			return err
 		}
-		return nil
-	})
-	return by, err
+		if err != nil {
+			return nil, damaged(b.N, err)
+		}
+	}
+	return by, nil
 }
 
-// registeredItems reads the items of the case from its latest case.registered or case.resubmitted block in prior.
-func registeredItems(prior []ledger.Block) (map[string]regItem, error) {
-	t, err := cases.Project(prior)
+// registeredItems reads the items of the case from its latest case.registered or case.resubmitted block, with the
+// corrections made to it.
+func registeredItems(prior *cases.Log) (map[string]regItem, error) {
+	var n int64
+	for _, b := range prior.Blocks {
+		if a := b.Content.Action; a == actionRegistered || a == actionResubmitted {
+			n = b.N
+		}
+	}
+	rec, ok, err := prior.Current(n)
 	if err != nil {
-		return nil, fmt.Errorf("workflow: registration: %w", err)
+		return nil, err
 	}
-	out := make(map[string]regItem, len(t.Items))
-	for _, r := range t.Items {
-		out[r.Item.Mark] = regItem{upload: r.Item.Type == typeUpload, seal: r.Item.SealNo, lockHeld: r.Item.LockHeld}
+	if !ok {
+		return nil, fmt.Errorf("workflow: the case has no registration block")
 	}
-	for _, f := range t.Files {
-		if ri, ok := out[f.Mark]; ok && f.Document.Kind == "other" {
-			ri.prints = append(ri.prints, f.Document.SHA256)
-			out[f.Mark] = ri
+	d, err := cases.ParseData(rec.Data, rec.SavedAt)
+	if err != nil {
+		return nil, damaged(n, err)
+	}
+	out := make(map[string]regItem, len(d.Items))
+	for _, it := range d.Items {
+		out[it.Mark] = regItem{upload: it.Type == typeUpload, seal: it.SealNo, lockHeld: it.LockHeld}
+	}
+	for _, doc := range d.Documents {
+		if ri, ok := out[doc.Mark]; ok && doc.Kind == "other" {
+			ri.prints = append(ri.prints, doc.SHA256)
+			out[doc.Mark] = ri
 		}
 	}
 	return out, nil
@@ -474,8 +491,8 @@ func compare(action string, st step, reg map[string]regItem) error {
 
 // writeStep sets the status and last block of each item the step names, and of the case, to the state
 // Next gave (D-16). items.analyst is not changed.
-func writeStep(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
-	a, err := c.action()
+func writeStep(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, after State) error {
+	a, err := actionOf(c)
 	if err != nil {
 		return err
 	}

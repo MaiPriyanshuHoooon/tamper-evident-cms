@@ -3,11 +3,11 @@ package workflow
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // checkCorrection refuses record.corrected (FR-LED-05, SDS 3.5) unless the block it names can be corrected, the
@@ -15,14 +15,14 @@ import (
 // a Lab Manager is named exactly when an identity field changes. Next has refused it before acceptance, after
 // release and on a held case.
 // The signer, the IO and the values that count now come from prior, never from the working rows.
-func checkCorrection(ctx context.Context, c content, prior []ledger.Block, who userLookup) error {
+func checkCorrection(ctx context.Context, c cases.Content, prior *cases.Log, who userLookup) error {
 	corr, err := cases.ParseCorrection(c.Data)
 	if err != nil {
 		return invalid(err)
 	}
-	rec, ok, err := cases.Current(prior, corr.Block)
+	rec, ok, err := prior.Current(corr.Block)
 	if err != nil {
-		return invalid(err)
+		return err
 	}
 	if !ok {
 		return fmt.Errorf("%w: block %d of the case cannot be corrected", ErrInvalid, corr.Block)
@@ -35,17 +35,24 @@ func checkCorrection(ctx context.Context, c content, prior []ledger.Block, who u
 			return err
 		}
 	}
+	// The data as it counts now is read first, so that a fault in it is not taken for one of the changes.
+	read := func(data json.RawMessage) (err error) {
+		if rec.Action == actionAccepted {
+			_, err = ParseAcceptance(data)
+		} else {
+			_, err = cases.ParseData(data, rec.SavedAt)
+		}
+		return err
+	}
+	if err := read(rec.Data); err != nil {
+		return damaged(corr.Block, err)
+	}
 	data, err := corr.Apply(rec.Action, rec.Data)
 	if err != nil {
 		return invalid(err)
 	}
 	// The new values pass the same checks as the first ones.
-	if rec.Action == actionAccepted {
-		_, err = ParseAcceptance(data)
-	} else {
-		_, err = cases.ParseData(data, rec.SavedAt)
-	}
-	if err != nil {
+	if err := read(data); err != nil {
 		return invalid(err)
 	}
 	if corr.Identity() != (corr.LabManager != "") {
@@ -58,7 +65,7 @@ func checkCorrection(ctx context.Context, c content, prior []ledger.Block, who u
 }
 
 // correctionSigners is the officer and, when one is named, the Lab Manager.
-func correctionSigners(c content) ([]string, error) {
+func correctionSigners(c cases.Content) ([]string, error) {
 	corr, err := cases.ParseCorrection(c.Data)
 	if err != nil || corr.LabManager == "" {
 		return []string{c.Actor}, invalid(err)
@@ -68,14 +75,14 @@ func correctionSigners(c content) ([]string, error) {
 
 // writeCorrection writes the new values to the columns the block n changes, and no other, and sets the last block
 // of the case and of each changed item. The notes of the acceptance are in no row.
-func writeCorrection(ctx context.Context, tx *sql.Tx, c content, n int64, prior []ledger.Block) error {
+func writeCorrection(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, prior *cases.Log) error {
 	corr, err := cases.ParseCorrection(c.Data)
 	if err != nil {
 		return invalid(err)
 	}
-	rec, _, err := cases.Current(prior, corr.Block)
+	rec, _, err := prior.Current(corr.Block)
 	if err != nil {
-		return invalid(err)
+		return err
 	}
 	for _, ch := range corr.Changes {
 		// A field name is a column name. cases.Apply has passed only the names of its own list.

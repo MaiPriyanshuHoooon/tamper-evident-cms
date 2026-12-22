@@ -12,7 +12,6 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // ErrInvalid wraps every refusal of a block's data.
@@ -185,7 +184,7 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 // officer of the case it needs. An action it does not know is refused with ErrNotBuilt. cur and prior are the
 // state and the blocks of the case before this one, who tells the users as of the block, and savedAt is when the
 // block was saved.
-func checkContent(ctx context.Context, files fileStore, c content, savedAt time.Time, cur State, prior []ledger.Block, who userLookup) error {
+func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt time.Time, cur State, prior *cases.Log, who userLookup) error {
 	switch c.Action {
 	case actionCorrected:
 		return checkCorrection(ctx, c, prior, who)
@@ -263,7 +262,7 @@ func checkAcceptance(ctx context.Context, files fileStore, data json.RawMessage,
 
 // checkComment refuses the data of comment.added unless it is exactly {"text": text}, an IO who is not the IO
 // of the case, and an analyst with no item of the case.
-func checkComment(c content, prior []ledger.Block) error {
+func checkComment(c cases.Content, prior *cases.Log) error {
 	m, err := cases.ReadObject(c.Data, "data", []string{"text"}, nil)
 	if err == nil {
 		_, err = cases.Text(m["text"], "text")

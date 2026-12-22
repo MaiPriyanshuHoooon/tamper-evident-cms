@@ -12,6 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// ErrDamagedBlock is in the error of an action that is refused because an earlier block of its case cannot be read.
+// The error names that block.
+var ErrDamagedBlock = errors.New("ledger: an earlier block of the case cannot be read")
+
 // ErrIDUsed means the content's one-time ID is already in the ledger (FR-LED-06).
 var ErrIDUsed = errors.New("ledger: one-time id already used")
 

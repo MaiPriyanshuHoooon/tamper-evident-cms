@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 const actionReport = "report.signed"
@@ -23,7 +22,7 @@ var (
 // mark, a report file and a different log file, a non-blank tool and version, and the analyst of every item as the actor. The report file and the log
 // file of every entry must be stored files. The order is: shape (ErrInvalid), analyst (ErrNotAssigned), stored
 // files (ErrInvalid). prior are the blocks of the case before this one. Apply and Rebuild both call it.
-func checkReport(ctx context.Context, files fileStore, c content, prior []ledger.Block) error {
+func checkReport(ctx context.Context, files fileStore, c cases.Content, prior *cases.Log) error {
 	marks, named, _, err := parseReport(c.Data)
 	if err != nil {
 		return err

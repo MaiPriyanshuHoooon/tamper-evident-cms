@@ -123,35 +123,24 @@ type registration struct {
 	data      Data            // raw, read
 }
 
-// content is the signed content of a block.
-type content struct {
-	Action string          `json:"action"`
-	Actor  string          `json:"actor"`
-	Case   string          `json:"case"`
-	Role   string          `json:"role"`
-	Data   json.RawMessage `json:"data"`
-	Time   time.Time       `json:"time"`
-}
-
-// readBlock reads the envelope of a block and its signed content.
-func readBlock(b ledger.Block) (e ledger.Envelope, c content, err error) {
-	if e, err = ledger.ParseEnvelope(b.Envelope); err != nil {
-		return e, c, refuse(b.N, "%w", err)
+// readBlock is ReadBlock with the error of a refused block.
+func readBlock(b ledger.Block) (Block, error) {
+	r, err := ReadBlock(b)
+	if err != nil {
+		return r, refuse(b.N, "%w", err)
 	}
-	if err = json.Unmarshal(e.Content, &c); err != nil {
-		return e, c, refuse(b.N, "content: %w", err)
-	}
-	return e, c, nil
+	return r, nil
 }
 
 // parseRegistration reads a case.registered block and, when resubmissions is true, a case.resubmitted block. It
 // returns nil for a block of another action. It checks the form of the block and its data; it does not look at
 // the database.
 func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error) {
-	e, c, err := readBlock(b)
+	read, err := readBlock(b)
 	if err != nil {
 		return nil, err
 	}
+	e, c := read.Envelope, read.Content
 	again := c.Action == actionResubmitted && resubmissions
 	if c.Action != actionRegistered && !again {
 		return nil, nil
@@ -260,7 +249,8 @@ func project(blocks []ledger.Block, resubmissions bool) (Tables, []*registration
 // correct makes the changes of a record.corrected block that names the latest version of its case. A block of
 // another action, or a correction of another block (the acceptance), changes nothing here.
 func correct(b ledger.Block, latest []*registration, at map[string]int) error {
-	_, c, err := readBlock(b)
+	read, err := readBlock(b)
+	c := read.Content
 	if err != nil || c.Action != actionCorrected {
 		return err
 	}

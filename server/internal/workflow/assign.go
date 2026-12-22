@@ -124,7 +124,7 @@ func checkAssignment(ctx context.Context, data json.RawMessage, who userLookup) 
 }
 
 // writeAssignment writes the rows of items.assigned.
-func writeAssignment(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
+func writeAssignment(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, after State) error {
 	as, err := ParseAssignment(c.Data)
 	if err != nil {
 		return err
@@ -155,7 +155,7 @@ func ApplyAll(ctx context.Context, conn *sql.DB, blocks []ledger.Signed, savedAt
 	}
 	seen := map[string]bool{}
 	for _, s := range blocks {
-		c, err := parseContent(s.Content)
+		c, err := cases.ReadContent(s.Content)
 		if err != nil {
 			return nil, err
 		}

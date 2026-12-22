@@ -20,7 +20,7 @@ import (
 // An action that changes no row writes nothing. When the case has no working row nothing is written: the working
 // tables are a projection of the ledger and Rebuild recreates them from the block.
 // limit: a later action that changes a working row needs its own case here.
-func writeDecision(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time, n int64, prior []ledger.Block,
+func writeDecision(ctx context.Context, tx *sql.Tx, c cases.Content, savedAt time.Time, n int64, prior *cases.Log,
 	after State) error {
 	switch c.Action {
 	case actionCorrected:
@@ -95,34 +95,32 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	if err := cases.RebuildRegistrations(ctx, tx, blocks, roots, lists); err != nil {
 		return err
 	}
-	h, err := users.VerifiedHistory(ctx, blocks, roots, lists)
+	// RebuildRegistrations has checked the signature of every user block.
+	h, err := users.HistoryOf(blocks)
 	if err != nil {
 		return fmt.Errorf("%w: users: %w", cases.ErrRefused, err)
 	}
-	states := map[string]State{}           // state of each case before the block being read
-	history := map[string][]ledger.Block{} // the blocks of each case before the block being read
-	for _, b := range blocks {
-		if b.CaseRef == "" {
+	states := map[string]State{}    // state of each case before the block being read
+	logs := map[string]*cases.Log{} // the blocks of each case before the block being read
+	for _, raw := range blocks {
+		if raw.CaseRef == "" {
 			continue
 		}
-		e, err := ledger.ParseEnvelope(b.Envelope)
+		b, err := cases.ReadBlock(raw)
 		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+			return fmt.Errorf("workflow: block %d: %w", raw.N, err)
 		}
-		c, err := parseContent(e.Content)
-		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		c, e := b.Content, b.Envelope
+		cur, prior := states[b.CaseRef], logs[b.CaseRef]
+		if prior == nil {
+			prior = &cases.Log{}
+			logs[b.CaseRef] = prior
 		}
-		cur, prior := states[b.CaseRef], history[b.CaseRef]
 		after, held := holdStep(cur, c, e) // a hold block writes no row
 		switch {
 		case held:
 		case c.Action == actionRegistered: // its rows and checks are RebuildRegistrations'
-			a, err := c.action()
-			if err != nil {
-				return fmt.Errorf("workflow: block %d: %w", b.N, err)
-			}
-			if after, err = Next(cur, a); err != nil {
+			if after, _, err = advance(cur, b); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
 		default:
@@ -134,7 +132,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 			}
 		}
 		states[b.CaseRef] = after
-		history[b.CaseRef] = append(prior, b)
+		prior.Add(b)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("workflow: rebuild: commit: %w", err)
@@ -147,17 +145,17 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 // and h is the user history before it. The checks are those of Rebuild; no file is looked for. A hold block is
 // refused until the Auditor writes holds. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList is
 // given only after every other check has passed.
-func CheckReceived(ctx context.Context, next ledger.Block, prior []ledger.Block, h users.History,
+func CheckReceived(ctx context.Context, next ledger.Block, earlier []ledger.Block, h users.History,
 	roots *x509.CertPool, lists *auth.RevocationLists) error {
 	e, err := ledger.ParseEnvelope(next.Envelope)
 	if err != nil {
 		return fmt.Errorf("workflow: %w", err)
 	}
-	c, err := parseContent(e.Content)
+	c, err := cases.ReadContent(e.Content)
 	if err != nil {
 		return err
 	}
-	cur, err := StateOf(prior)
+	cur, prior, err := readCase(earlier)
 	if err != nil {
 		return err
 	}
@@ -169,7 +167,7 @@ func CheckReceived(ctx context.Context, next ledger.Block, prior []ledger.Block,
 	if err := precheckKind(c.Action, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
 		return err
 	}
-	a, err := c.action()
+	a, err := actionOf(c)
 	if err != nil {
 		return err
 	}

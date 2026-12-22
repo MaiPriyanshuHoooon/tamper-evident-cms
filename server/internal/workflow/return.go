@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // ErrNotIO is the refusal of an actor who is not the IO of the case.
@@ -26,7 +25,7 @@ var (
 // the actor is the IO of the case, and every seal number is the new one of the latest items.resealed block of the item.
 // The order is: shape (ErrInvalid), IO (ErrNotIO), seals (ErrMismatch). prior are the blocks of the case before this
 // one. Apply and Rebuild both call it.
-func checkReturn(c content, prior []ledger.Block) error {
+func checkReturn(c cases.Content, prior *cases.Log) error {
 	seals, err := parseReturns(c.Data)
 	if err != nil {
 		return err
@@ -95,7 +94,7 @@ func parseReturns(data json.RawMessage) (seals map[string]string, err error) {
 }
 
 // checkIO refuses an actor who is not the IO of the case.
-func checkIO(actor string, prior []ledger.Block) error {
+func checkIO(actor string, prior *cases.Log) error {
 	ios, err := caseIOs(prior)
 	if err != nil {
 		return err
@@ -111,33 +110,36 @@ func checkIO(actor string, prior []ledger.Block) error {
 
 // caseIOs lists the IOs the case has had, the present one last: the actor of its case.registered block, then the
 // new IO of each case.io_changed block (not the cases.io working copy).
-func caseIOs(prior []ledger.Block) (ios []string, err error) {
-	err = eachBlock(prior, func(n int64, c content) error {
-		switch c.Action {
+func caseIOs(prior *cases.Log) (ios []string, err error) {
+	for _, b := range prior.Blocks {
+		switch b.Content.Action {
 		case actionRegistered:
-			ios = append(ios, c.Actor)
+			ios = append(ios, b.Content.Actor)
 		case actionIOChanged:
-			_, newIO, err := parseIOChange(c.Data)
+			_, newIO, err := parseIOChange(b.Content.Data)
+			if err != nil {
+				return nil, damaged(b.N, err)
+			}
 			ios = append(ios, newIO)
-			return err
 		}
-		return nil
-	})
-	return ios, err
+	}
+	return ios, nil
 }
 
 // latestSeals maps each item mark to the new seal number of its latest items.resealed block.
-func latestSeals(prior []ledger.Block) (map[string]string, error) {
+func latestSeals(prior *cases.Log) (map[string]string, error) {
 	out := map[string]string{}
-	err := eachBlock(prior, func(n int64, c content) error {
-		if c.Action != actionResealed {
-			return nil
+	for _, b := range prior.Blocks {
+		if b.Content.Action != actionResealed {
+			continue
 		}
-		_, entries, err := parseReseals(c.Data)
+		_, entries, err := parseReseals(b.Content.Data)
+		if err != nil {
+			return nil, damaged(b.N, err)
+		}
 		for _, r := range entries {
 			out[r.mark] = r.newSeal
 		}
-		return err
-	})
-	return out, err
+	}
+	return out, nil
 }

@@ -26,7 +26,7 @@ var ErrNotRevealed = errors.New("workflow: the reveal is recorded, but the lock 
 // The caller shows the secret once and should zero it.
 func RevealSecret(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool,
 	lists *auth.RevocationLists, key secrets.Key) ([]byte, ledger.Block, error) {
-	c, err := parseContent(s.Content)
+	c, err := cases.ReadContent(s.Content)
 	if err != nil {
 		return nil, ledger.Block{}, err
 	}
@@ -64,7 +64,7 @@ func RevealSecret(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt ti
 }
 
 // parseReveal reads the data of secret.revealed: exactly {"items": [mark]}, one item and never a value.
-func parseReveal(c content) (mark string, err error) {
+func parseReveal(c cases.Content) (mark string, err error) {
 	defer func() { err = invalid(err) }()
 	if !utf8.Valid(c.Data) {
 		return "", fmt.Errorf("%w: data is not valid UTF-8", ErrInvalid)
@@ -86,7 +86,7 @@ func parseReveal(c content) (mark string, err error) {
 // checkReveal refuses secret.revealed unless the actor is the analyst of its one item and the latest registration
 // says that a secret is held for it. It needs only the blocks: whether the secret is stored is RevealSecret's
 // check, so that Rebuild judges the block from the ledger alone.
-func checkReveal(c content, prior []ledger.Block) error {
+func checkReveal(c cases.Content, prior *cases.Log) error {
 	mark, err := parseReveal(c)
 	if err != nil {
 		return err

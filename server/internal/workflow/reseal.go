@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 const (
@@ -35,7 +34,7 @@ type reseal struct {
 // entry for each mark. The order is: shape (ErrInvalid), analyst (ErrNotAssigned), then the values (ErrInvalid):
 // the item is not an uploaded file, the new seal number is no registered or new seal number of the case (letter
 // case ignored), and the impression and every condition photograph are stored files. prior are the blocks of the case before this one. Apply and Rebuild both call it.
-func checkReseal(ctx context.Context, files fileStore, c content, prior []ledger.Block) error {
+func checkReseal(ctx context.Context, files fileStore, c cases.Content, prior *cases.Log) error {
 	marks, entries, err := parseReseals(c.Data)
 	if err != nil {
 		return err
@@ -135,7 +134,7 @@ func parseReseals(data json.RawMessage) (marks []string, entries []reseal, err e
 func checkKept(data json.RawMessage) error { return checkReasons(data) }
 
 // writeReseal sets status, new seal number, condition and last block of each item the block names, and the case row.
-func writeReseal(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
+func writeReseal(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, after State) error {
 	_, entries, err := parseReseals(c.Data)
 	if err != nil {
 		return err
@@ -155,7 +154,7 @@ func writeReseal(ctx context.Context, tx *sql.Tx, c content, n int64, after Stat
 }
 
 // writeKept sets status, kept reason and last block of each item the block names, and the case row.
-func writeKept(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
+func writeKept(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, after State) error {
 	var d struct {
 		Reasons []struct{ Mark, Reason string } `json:"reasons"`
 	}

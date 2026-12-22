@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 const (
@@ -31,7 +30,7 @@ var ErrSelfReview = errors.New("workflow: a person may not review work of the ca
 // also refused to an author of a report, and the final review to an author and to a technical reviewer. "Not
 // examined" is refused to an author of a report and to whoever signed a mismatch of one of its items. It reads
 // prior, the blocks of the case before this one, not the working tables.
-func checkSelfReview(c content, prior []ledger.Block) error {
+func checkSelfReview(c cases.Content, prior *cases.Log) error {
 	var barred []string
 	var marks []string // the items of item.not_examined
 	switch c.Action {
@@ -40,7 +39,7 @@ func checkSelfReview(c content, prior []ledger.Block) error {
 	case actionFinalReturned, actionReleased:
 		barred = []string{actionReport, actionReviewApproved, actionReviewReturned}
 	case actionNotExamined:
-		a, err := c.action()
+		a, err := actionOf(c)
 		if err != nil {
 			return err
 		}
@@ -55,23 +54,24 @@ func checkSelfReview(c content, prior []ledger.Block) error {
 			return fmt.Errorf("%w: %q is or was the IO of the case", ErrSelfReview, c.Actor)
 		}
 	}
-	return eachBlock(prior, func(n int64, p content) error {
+	for _, b := range prior.Blocks {
+		p := b.Content
 		if p.Actor != c.Actor {
-			return nil
+			continue
 		}
 		did := slices.Contains(barred, p.Action)
 		if p.Action == actionMismatch && marks != nil {
-			a, err := p.action()
+			a, err := actionOf(p)
 			if err != nil {
-				return err
+				return damaged(b.N, err)
 			}
 			did = slices.ContainsFunc(a.Items, func(m string) bool { return slices.Contains(marks, m) })
 		}
 		if did {
-			return fmt.Errorf("%w: %q did %s in block %d", ErrSelfReview, c.Actor, p.Action, n)
+			return fmt.Errorf("%w: %q did %s in block %d", ErrSelfReview, c.Actor, p.Action, b.N)
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // parseReleaseList reads the data of report.released, review.approved and report.downloaded: exactly
@@ -127,7 +127,7 @@ func parseReleaseList(data json.RawMessage) (out map[string]*[32]byte, err error
 // checkReleased refuses the data of review.approved and report.released unless it has one entry for every item of
 // the case: for a reported item the report file of its latest report.signed block in prior, for an item not
 // examined the marker. The order of the entries is free.
-func checkReleased(data json.RawMessage, cur State, prior []ledger.Block) error {
+func checkReleased(data json.RawMessage, cur State, prior *cases.Log) error {
 	list, err := parseReleaseList(data)
 	if err != nil {
 		return err
@@ -156,7 +156,7 @@ func checkReleased(data json.RawMessage, cur State, prior []ledger.Block) error 
 // checkDownload refuses a report.downloaded block unless the actor is the IO of the case and the data lists what
 // the latest report.released block of prior lists. The order is: shape (ErrInvalid), IO (ErrNotIO), the items
 // (ErrInvalid), the fingerprints (ErrMismatch).
-func checkDownload(c content, prior []ledger.Block) error {
+func checkDownload(c cases.Content, prior *cases.Log) error {
 	got, err := parseReleaseList(c.Data)
 	if err != nil {
 		return err
@@ -165,14 +165,13 @@ func checkDownload(c content, prior []ledger.Block) error {
 		return err
 	}
 	var released map[string]*[32]byte
-	err = eachBlock(prior, func(n int64, p content) (err error) {
-		if p.Action == actionReleased {
-			released, err = parseReleaseList(p.Data)
+	for _, b := range prior.Blocks {
+		if b.Content.Action != actionReleased {
+			continue
 		}
-		return err
-	})
-	if err != nil {
-		return err
+		if released, err = parseReleaseList(b.Content.Data); err != nil {
+			return damaged(b.N, err)
+		}
 	}
 	if len(got) != len(released) {
 		return fmt.Errorf("%w: items must be exactly the %d items released", ErrInvalid, len(released))
@@ -190,15 +189,17 @@ func checkDownload(c content, prior []ledger.Block) error {
 }
 
 // latestReports maps each item mark to the report file of the latest report.signed block of prior that names it.
-func latestReports(prior []ledger.Block) (map[string][32]byte, error) {
+func latestReports(prior *cases.Log) (map[string][32]byte, error) {
 	latest := map[string][32]byte{}
-	err := eachBlock(prior, func(n int64, p content) error {
-		if p.Action != actionReport {
-			return nil
+	for _, b := range prior.Blocks {
+		if b.Content.Action != actionReport {
+			continue
 		}
-		_, _, reports, err := parseReport(p.Data)
+		_, _, reports, err := parseReport(b.Content.Data)
+		if err != nil {
+			return nil, damaged(b.N, err)
+		}
 		maps.Copy(latest, reports)
-		return err
-	})
-	return latest, err
+	}
+	return latest, nil
 }

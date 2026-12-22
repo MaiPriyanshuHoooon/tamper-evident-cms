@@ -71,7 +71,7 @@ func parseIOChange(data json.RawMessage) (reason, newIO string, err error) {
 // checkIOChange refuses a case.io_changed block whose data is not well formed or names someone who is not an
 // active IO, as who tells at the block. The actor, who signs first, is the Lab Manager of the rules table; the
 // second signature is checked with the others, by checkSignatures.
-func checkIOChange(ctx context.Context, c content, who userLookup) error {
+func checkIOChange(ctx context.Context, c cases.Content, who userLookup) error {
 	_, newIO, err := parseIOChange(c.Data)
 	if err != nil {
 		return err

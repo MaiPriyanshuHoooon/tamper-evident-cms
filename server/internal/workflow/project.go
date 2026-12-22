@@ -1,54 +1,25 @@
 package workflow
 
+// The stored blocks of a case: reading them and replaying their state (FR-LED-04).
+
 import (
 	"encoding/json"
 	"fmt"
-	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
-// content is the part of a block's signed content the state machine reads.
-type content struct {
-	Action string          `json:"action"`
-	Actor  string          `json:"actor"`
-	Case   string          `json:"case"`
-	Role   string          `json:"role"`
-	Data   json.RawMessage `json:"data"`
-	Time   time.Time       `json:"time"` // the signed time
+// damaged is the refusal for a stored block n that cannot be read. The cause is not wrapped: it is no refusal of
+// the data or the right of the officer who acts now.
+func damaged(n int64, err error) error {
+	return fmt.Errorf("%w: block %d: %v", ledger.ErrDamagedBlock, n, err)
 }
 
-func parseContent(raw []byte) (content, error) {
-	var c content
-	if err := json.Unmarshal(raw, &c); err != nil {
-		return content{}, fmt.Errorf("workflow: content: %w", err)
-	}
-	return c, nil
-}
-
-// eachBlock reads the content of each of blocks, in order, and gives it to f with the block number. It stops at
-// the first error.
-func eachBlock(blocks []ledger.Block, f func(n int64, c content) error) error {
-	for _, b := range blocks {
-		e, err := ledger.ParseEnvelope(b.Envelope)
-		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		c, err := parseContent(e.Content)
-		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		if err := f(b.N, c); err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-	}
-	return nil
-}
-
-// action reads the items of a block's data, only for the actions that name items: item marks as
+// actionOf reads the items of a block's data, only for the actions that name items: item marks as
 // text, or for a registration or resubmission the "mark" of each item. Other actions keep their own data (case.accepted
 // holds objects under "items"). data.upload marks an uploaded file.
-func (c content) action() (Action, error) {
+func actionOf(c cases.Content) (Action, error) {
 	var d struct {
 		Items  []json.RawMessage `json:"items"`
 		Upload bool              `json:"upload"`
@@ -95,7 +66,7 @@ const (
 // limit: a release is checked here only by its shape: two signatures by two different signers.
 // M6, the Auditor route that writes hold.released, must check the incident record and that the
 // two signers held the Auditor and Lab Manager roles and signed validly.
-func holdStep(s State, c content, e ledger.Envelope) (State, bool) {
+func holdStep(s State, c cases.Content, e ledger.Envelope) (State, bool) {
 	switch c.Action {
 	case actionHoldPlaced:
 		s.Held = true
@@ -111,6 +82,37 @@ func holdStep(s State, c content, e ledger.Envelope) (State, bool) {
 	return s, true
 }
 
+// advance moves the state of a case on by one stored block. held is true for a hold block.
+func advance(s State, b cases.Block) (after State, held bool, err error) {
+	if after, held = holdStep(s, b.Content, b.Envelope); held {
+		return after, true, nil
+	}
+	a, err := actionOf(b.Content)
+	if err != nil {
+		return State{}, false, err
+	}
+	after, err = Next(s, a)
+	return after, false, err
+}
+
+// readCase reads the stored blocks of one case, each once: the state they lead to and the parsed list. A block that
+// cannot be read or replayed is damaged.
+func readCase(blocks []ledger.Block) (State, *cases.Log, error) {
+	var s State
+	log := &cases.Log{}
+	for _, raw := range blocks {
+		b, err := cases.ReadBlock(raw)
+		if err == nil {
+			s, _, err = advance(s, b)
+		}
+		if err != nil {
+			return State{}, nil, damaged(raw.N, err)
+		}
+		log.Add(b)
+	}
+	return s, log, nil
+}
+
 // StateOf replays the blocks of one case, in ledger order, through Next and returns the
 // final state (FR-LED-04). The hold blocks set and clear State.Held; an action block after a hold
 // that is not released is an error wrapping ErrHeld. It does not check hash links or signatures. Blocks that belong
@@ -118,34 +120,22 @@ func holdStep(s State, c content, e ledger.Envelope) (State, bool) {
 func StateOf(blocks []ledger.Block) (State, error) {
 	var s State
 	caseRef := ""
-	for _, b := range blocks {
-		if b.CaseRef == "" {
+	for _, raw := range blocks {
+		if raw.CaseRef == "" {
 			continue
 		}
 		if caseRef == "" {
-			caseRef = b.CaseRef
+			caseRef = raw.CaseRef
 		}
-		if b.CaseRef != caseRef {
-			return State{}, fmt.Errorf("workflow: block %d is of case %s, not %s", b.N, b.CaseRef, caseRef)
+		if raw.CaseRef != caseRef {
+			return State{}, fmt.Errorf("workflow: block %d is of case %s, not %s", raw.N, raw.CaseRef, caseRef)
 		}
-		e, err := ledger.ParseEnvelope(b.Envelope)
+		b, err := cases.ReadBlock(raw)
+		if err == nil {
+			s, _, err = advance(s, b)
+		}
 		if err != nil {
-			return State{}, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		c, err := parseContent(e.Content)
-		if err != nil {
-			return State{}, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		if held, ok := holdStep(s, c, e); ok {
-			s = held
-			continue
-		}
-		a, err := c.action()
-		if err != nil {
-			return State{}, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		if s, err = Next(s, a); err != nil {
-			return State{}, fmt.Errorf("workflow: block %d: %w", b.N, err)
+			return State{}, fmt.Errorf("workflow: block %d: %w", raw.N, err)
 		}
 	}
 	return s, nil

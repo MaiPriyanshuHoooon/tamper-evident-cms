@@ -19,42 +19,36 @@ import (
 // qualified.
 func WriteRows(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, from int64) error {
 	states := map[string]State{}
-	history := map[string][]ledger.Block{}
-	for _, b := range blocks {
-		if b.CaseRef == "" {
+	logs := map[string]*cases.Log{}
+	for _, raw := range blocks {
+		if raw.CaseRef == "" {
 			continue
 		}
-		e, err := ledger.ParseEnvelope(b.Envelope)
+		b, err := cases.ReadBlock(raw)
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", raw.N, err)
+		}
+		prior := logs[b.CaseRef]
+		if prior == nil {
+			prior = &cases.Log{}
+			logs[b.CaseRef] = prior
+		}
+		after, held, err := advance(states[b.CaseRef], b)
 		if err != nil {
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
 		}
-		c, err := parseContent(e.Content)
+		switch {
+		case held || b.N <= from:
+		case b.Content.Action == actionRegistered:
+			err = cases.WriteRegistration(ctx, tx, raw)
+		default:
+			err = writeDecision(ctx, tx, b.Content, b.Envelope.SavedAt, b.N, prior, after)
+		}
 		if err != nil {
 			return fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		cur, prior := states[b.CaseRef], history[b.CaseRef]
-		after, held := holdStep(cur, c, e)
-		if !held {
-			a, err := c.action()
-			if err != nil {
-				return fmt.Errorf("workflow: block %d: %w", b.N, err)
-			}
-			if after, err = Next(cur, a); err != nil {
-				return fmt.Errorf("workflow: block %d: %w", b.N, err)
-			}
-			switch {
-			case b.N <= from:
-			case c.Action == actionRegistered:
-				err = cases.WriteRegistration(ctx, tx, b)
-			default:
-				err = writeDecision(ctx, tx, c, e.SavedAt, b.N, prior, after)
-			}
-			if err != nil {
-				return fmt.Errorf("workflow: block %d: %w", b.N, err)
-			}
 		}
 		states[b.CaseRef] = after
-		history[b.CaseRef] = append(prior, b)
+		prior.Add(b)
 	}
 	return nil
 }
