@@ -43,7 +43,12 @@ func Display(held bool) string {
 // ErrNotAllowed means the actor may not reveal this secret.
 var ErrNotAllowed = errors.New("secrets: not allowed")
 
-const maxSecret = 256
+const (
+	maxSecret = 256
+	// Every secret is filled up to this length before encryption, so that the stored value does not show how long
+	// it is: two bytes of length, the secret, then zeros.
+	filledLen = 2 + maxSecret
+)
 
 // Key is the 32-byte secrets key. Every print form shows the ID only.
 type Key struct {
@@ -181,7 +186,11 @@ func Seal(ctx context.Context, db *sql.DB, k Key, caseRef, mark string, registra
 	if _, err := rand.Read(nonce); err != nil {
 		return fmt.Errorf("secrets: nonce: %w", err)
 	}
-	ct := g.Seal(nil, nonce, secret, aad(caseRef, mark, registration))
+	filled := make([]byte, filledLen)
+	defer clear(filled)
+	binary.BigEndian.PutUint16(filled, uint16(len(secret)))
+	copy(filled[2:], secret)
+	ct := g.Seal(nil, nonce, filled, aad(caseRef, mark, registration))
 	if _, err := tx.ExecContext(ctx, `INSERT INTO item_secrets (case_ref, mark, registration, key_id, nonce, ciphertext)
 		VALUES ($1, $2, $3, $4, $5, $6)`, caseRef, mark, registration, k.ID, nonce, ct); err != nil {
 		return fmt.Errorf("secrets: store: %w", err)
@@ -236,5 +245,9 @@ func Reveal(ctx context.Context, db *sql.DB, k Key, caseRef, mark, actor string,
 		// The cause names no data. keyID helps an operator find the right key.
 		return nil, fmt.Errorf("secrets: cannot decrypt (stored key %s, given key %s)", keyID, k.ID)
 	}
-	return plain, nil
+	if len(plain) != filledLen || int(binary.BigEndian.Uint16(plain)) > maxSecret {
+		clear(plain)
+		return nil, errors.New("secrets: stored secret is not in the expected form")
+	}
+	return plain[2 : 2+binary.BigEndian.Uint16(plain)], nil
 }
