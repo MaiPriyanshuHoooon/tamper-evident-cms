@@ -96,6 +96,7 @@ The same change that adds a feature also updates:
 ## 8. Git
 - One commit per feature or fix. The message is **one line** in Conventional Commits format (`feat(ledger): …`, `fix(intake): …`, `test(…)`, `docs(…)`). No body.
 - Author: Priyanshu Malik only. **Never add Claude, Co-Authored-By or any AI attribution.**
+- **No GitHub Actions or any other hosted CI** (Priyanshu, 2026-12-22). Never add `.github/workflows/`. Tests run with `make test` where the work is done, before each commit.
 - **Push to `origin main` after every commit.** Remote: https://github.com/MaiPriyanshuHoooon/tamper-evident-cms (public, so never commit secrets, keys, real case data or `.env` files).
 
 ## 9. Skills to use

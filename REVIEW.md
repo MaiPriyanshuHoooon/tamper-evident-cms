@@ -587,7 +587,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### 2026-12-16 · netcheck tests fail on the Mac (no `strace`)
 - **Failed:** `TestTrace_SeesOutsideDialAndIgnoresInternal` and `TestPrograms_NoOutsideConnection_NFR_OPS_01`: `strace` not found. Every other package passes on the Mac (Go 1.27, PostgreSQL 16, local cluster).
 - **Tried:** nothing; the tests are not changed. `strace` is Linux only.
-- **Likely cause:** the check traces system calls with `strace`. Run these two on Linux or in CI; a macOS equivalent (`dtruss`) would need an ADR.
+- **Likely cause:** the check traces system calls with `strace`. Run these two on Linux; a macOS equivalent (`dtruss`) would need an ADR.
 - **Status:** open. `tools/test-db.sh` now also works with macOS `stat`.
 
 
