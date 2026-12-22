@@ -106,7 +106,17 @@ func only(command string, words []string, statements ...string) bool {
 // out as far as the end of its statement. A quote that does not close, or one
 // whose end is not certain, drops the rest.
 func shape(q string) string {
+	s, _ := scan(q, false)
+	return s
+}
+
+// scan is shape when names is false. When names is true it gives the text that is
+// judged and never stored: nothing is hidden after PASSWORD, and a quoted name of
+// plain characters is kept. certain is false when the text could be read in two
+// ways, or not to its end.
+func scan(q string, names bool) (text string, certain bool) {
 	var b strings.Builder
+	certain = true
 	hidden := false // after PASSWORD
 	put := func(s string) {
 		if !hidden {
@@ -145,11 +155,20 @@ func shape(q string) string {
 					break
 				}
 			}
+			certain = certain && depth == 0
 			put(" ")
 		case c == '\'' || c == '"':
 			escapes := c == '\'' && strings.EqualFold(last, "e")
+			// U&"..." writes a name with codes, so it is not the name that is read.
+			if c == '"' && i >= 2 && strings.EqualFold(q[i-2:i], "u&") {
+				certain = false
+			}
 			closed := false
 			for i++; i < len(q) && !closed; i++ {
+				// With standard_conforming_strings off, a backslash before a quote hides it.
+				if c == '\'' && !escapes && q[i] == c && q[i-1] == '\\' {
+					certain = false
+				}
 				switch {
 				case escapes && q[i] == '\\':
 					i++
@@ -163,7 +182,15 @@ func shape(q string) string {
 					}
 				}
 			}
-			put("?")
+			certain = certain && closed
+			switch {
+			case !names:
+				put("?")
+			case c == '"' && closed && plainName(q[start+1:i-1]):
+				put(" " + q[start+1:i-1] + " ")
+			default:
+				put(" ? ")
+			}
 		case c == '$' && i+1 < len(q) && (q[i+1] < '0' || q[i+1] > '9'):
 			end := span(i+1, word)
 			if end == len(q) || q[end] != '$' {
@@ -173,7 +200,7 @@ func shape(q string) string {
 			}
 			tag := q[start : end+1]
 			if n := strings.Index(q[end+1:], tag); n < 0 {
-				i = len(q)
+				i, certain = len(q), false
 			} else {
 				i = end + 1 + n + len(tag)
 			}
@@ -185,7 +212,7 @@ func shape(q string) string {
 			i = span(i, func(c byte) bool { return word(c) || c == '$' })
 			previous = q[start:i]
 			put(previous)
-			if strings.EqualFold(previous, "password") {
+			if !names && strings.EqualFold(previous, "password") {
 				hidden = true
 			}
 		default:
@@ -196,5 +223,11 @@ func shape(q string) string {
 			i++
 		}
 	}
-	return strings.Join(strings.Fields(b.String()), " ")
+	return strings.Join(strings.Fields(b.String()), " "), certain
+}
+
+func plainName(s string) bool {
+	return s != "" && !strings.ContainsFunc(s, func(r rune) bool {
+		return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
 }

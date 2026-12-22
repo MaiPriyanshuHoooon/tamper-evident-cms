@@ -8,7 +8,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **ADR (architecture decision record)**: a short file recording one design decision, its context and consequences (`docs/02-architecture/adr/`).
 - **Command log** [L 32]: PostgreSQL's own record of every sign-in and command. The main server sends it to the Auditor, which raises the live alert from it.
 - **Audit log**: the read-only record of every action and attempt (who, role, IP, time, result), stored on the Auditor server.
-- **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, no finished comparison for 60 seconds, a database command that is not expected, or a log that stopped. It is never changed or removed.
+- **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, no finished comparison for 60 seconds, a database command that is not expected, a change of case or user data without a ledger record, or a log that stopped. It is never changed or removed.
 - **Auditor server** [L 05]: a separate machine with its own administrator and credentials. It keeps every whole block, answers each with a signed receipt, raises a live alert, checks the ledger every hour, keeps the hold on a case and is the clock for all servers.
 - **Block** [L 03]: one ledger record per action. It holds every recorded field, the DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the previous block's code.
 - **Block code** [L 03]: SHA-256 of the whole block, including the signature and certificate, plus the previous block's code.
@@ -99,6 +99,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Nonce** [L 34]: a random value sent with a question and repeated in the signed answer, so that an old answer cannot be used again.
 - **Waiting too long** (alert): raised once for a record that has had no receipt from the Auditor for more than 5 minutes.
 - **Check on opening a case** [L 31]: before a case's history is shown, the Auditor's signed count, the blocks, receipts and table rows are compared. A case that differs is not shown.
+- **Change without a ledger record** [L 32]: case or user data written in the database in a transaction that did not also add a block. The system's own programs never do this, so it raises an alert.
 - **Probe** [L 32]: a statement with a new random value that the Auditor runs on the main database. The value must come back through the command log; if it does not, the log is not complete.
 - **Notice** [L 32]: a Super Admin's ordinary database sign-in or health query. It is kept and shown, and is not an alert.
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.

@@ -60,6 +60,11 @@ type Signed struct {
 var checkedPrefixes = []string{"user.", "case.", "items.", "item.", "report.", "review.", "final.", "secret.", "record.", "comment.",
 	"hold.", "incident.", "maintenance.", "revocation.", "erasure."}
 
+// InsertBlockSQL is the one statement that inserts a block. The Auditor knows this text: in the main database's
+// command log, only this statement counts as the ledger record that a change of case or user data needs
+// (FR-ALR-02, SDS §6). Another program that writes blocks, or a second form of this text, would raise alerts.
+const InsertBlockSQL = `INSERT INTO ledger_blocks (n, case_ref, case_seq, action_id, alg, code, envelope) VALUES ($1, $2, $3, $4, $5, $6, $7)`
+
 // Append saves s as the next block (SDS 3.3, commit steps 2-6) and returns it.
 // Any failure rolls back, so nothing is saved.
 //
@@ -216,8 +221,7 @@ func appendLocked(ctx context.Context, tx *sql.Tx, s Signed, savedAt time.Time, 
 		dbCaseRef = sql.NullString{String: b.CaseRef, Valid: true}
 		caseSeq = sql.NullInt64{Int64: b.CaseSeq, Valid: true}
 	}
-	_, err = tx.ExecContext(ctx,
-		`INSERT INTO ledger_blocks (n, case_ref, case_seq, action_id, alg, code, envelope) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+	_, err = tx.ExecContext(ctx, InsertBlockSQL,
 		b.N, dbCaseRef, caseSeq, b.ActionID, b.Alg, b.Code[:], b.Envelope)
 	if err != nil {
 		var pgErr *pgconn.PgError

@@ -115,6 +115,7 @@ alerts(alert_no, time, kind, detail, after_check, reason, session, from_line)   
 audit_log(event_no, time, user_id, role, ip, action, target, result)
 db_log(received_at, time, account, address, session, line, program, result, command, notice)  -- §6
 signature_checks(id, blocks, lists)                                  -- how far signatures are checked, §5.3
+open_writes(session, state, write_time)                              -- §6; may be rewritten
 file_checks(sha256, time, result)      clock_checks(time, server, difference)
 secrets(case_ref, mark, ciphertext)                                   -- encrypted lock PIN, no key
 audit_head(time, code, sent_to_main)                                 -- audit_log and alerts are chained; head sent hourly
@@ -123,6 +124,8 @@ gateway_sessions(…)                                                  -- P2
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
 
 **Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1) or `late` (a block stored as late, §3.6). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+
+**Open transactions (may be rewritten).** `open_writes` holds, for each database session with a transaction that is still open, what the command log has shown of it (§6). It proves nothing; the records are in `db_log`. It is kept so that a restart of the Auditor forgets nothing.
 
 **Working places (may be rewritten).** The schemas `expected` and `rebuilt` hold the expected rows: what `cases`, `case_files`, `items` and `users` on the main server should hold. The Auditor writes them from its own blocks. `expected.built` says up to which block.
 - They are **not add-only**, on purpose. They record nothing and prove nothing. They can be built again from `blocks` at any time, and every hourly check does so.
@@ -478,12 +481,22 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 
 - For the three service accounts an alert is also raised for: the program `psql`; a command refused for lack of right; a refused sign-in; `SET ROLE` or `SET SESSION AUTHORIZATION`.
 - **Notice, not alert:** a Super Admin's database sign-in from the expected computer, and commands that only read, or upkeep (`VACUUM`, `ANALYZE`), and that are not refused. The accounts and computers are written in the configuration of `cms-auditor`.
+- **A change needs a ledger record (D-50).** `cases`, `case_files`, `items`, `users` and `item_secrets` are changed only by a ledger action. A write to one of them by `cms_app` is expected only in a database transaction that also inserts a block. This does not depend on the name of the program.
+  - Only the one statement that the server writes counts as the insert of a block (`ledger.InsertBlockSQL`). A block inserted in another transaction, by another session, or rolled back to a savepoint does not count.
+  - The Auditor follows each session's transactions by the virtual transaction number of the records. A single statement is committed when it has run.
+  - No alert for a change that was not committed: `ROLLBACK`, a failed command, or a session that ended with the transaction open.
+  - A transaction with such a change and no block, still open after 50 seconds, is alerted by the Auditor's clock. So a held transaction or a stopped sender hides nothing.
+  - The three temporary tables of §5.1 cover writes under their own names, in their own transaction, as long as `search_path` was not changed in the session.
+  - Where the text is not certain, it is alerted: several statements in one record that both change data and begin or end a transaction, a name written with codes, or a text that could be read in two ways.
 - **One alert per database session** (kind `command`). Later lines of the session belong to it.
 - **The log stops** (kind `log`): no record has arrived for one minute; or the probe did not come back. **Probe:** with each 30-second comparison the Auditor runs one statement with a new random value on the main database. If the value has not come back through the log after 45 seconds, it alerts. One silence and one run of missing probes have one alert each.
 - A full check at once after a live alert: F6.7.
 
 `limit:` a person with full control of Server 1 can forward a false log; §5.3 does not depend on it. One who also answers the Auditor's queries falsely hides a change for longer, but cannot change the Auditor's copy or forge a receipt (ADR-011).
-`limit:` the program name comes from the client, which can change it. A person on Server 1 who has the password of `cms_app` and names the program differently can read and write rows by hand without a command alert. The comparison (§5.3) finds a changed record; a read is not found.
+`limit:` the program name comes from the client, which can change it. A person on Server 1 who has the password of `cms_app` and names the program differently can **read** rows by hand without an alert. A change of case or user data is alerted by the rule above.
+`limit:` the rule covers only the five tables named. `user_secrets` (passwords and codes of accounts) is written by sign-in and account set-up without a ledger record, and so are sessions, drafts, waiting actions, uploaded files, receipts and lists of cancelled DSCs. A change of these by hand raises no alert from this rule.
+`limit:` `search_path` can also be given as an option of the sign-in, which the log does not hold. A person who has the password of `cms_app`, sets `public` before the temporary tables in this way and makes the three temporary tables first is not seen by the rule. The comparison (§5.3) still finds a change that stays.
+`limit:` a person who has the password of `cms_app` can also insert a false block in the same transaction as a change. The rule is then quiet; the Auditor refuses that block when it is sent to it.
 `limit:` a command is judged by its first words. What a function does inside a `SELECT` is not seen here; the database rights refuse it, or the comparison finds the change.
 `limit:` a log file removed or emptied before the forwarder has seen it at all leaves no report. The probe and the comparison remain.
 

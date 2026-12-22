@@ -62,39 +62,53 @@ func clean(s string, max int) string {
 	return s
 }
 
+// logged is one record of the log as it arrived.
+type logged struct {
+	LogLine
+	session, severity string
+	number            int64
+	tx                string // the virtual transaction number: "backend/transaction", transaction 0 for none
+	statement         string
+	run               bool // the record says that the statement was run
+	named             bool // the statement is that of a prepared statement, after its name
+	ended             bool // the record says that the session ended
+}
+
 // logRecord reads the columns of one csvlog record that are used.
-func logRecord(f []string) (l LogLine, session string, number int64, statement string, err error) {
+func logRecord(f []string) (l logged, err error) {
 	if len(f) != dblog.Columns && (len(f) != dblog.Columns+1 || f[dblog.Columns] != dblog.CutMark) {
-		return l, "", 0, "", errors.New("not a log record")
+		return l, errors.New("not a log record")
 	}
 	stamp, zone, _ := strings.Cut(f[0], " UTC")
 	offset := time.Duration(0)
 	if before, ok := strings.CutSuffix(f[0], " IST"); ok {
 		stamp, offset = before, 5*time.Hour+30*time.Minute
 	} else if zone != "" || stamp == f[0] {
-		return l, "", 0, "", errors.New("the log time is not in UTC")
+		return l, errors.New("the log time is not in UTC")
 	}
 	at, err := time.Parse("2006-01-02 15:04:05.000", stamp)
 	if err != nil {
-		return l, "", 0, "", errors.New("the log time cannot be read")
+		return l, errors.New("the log time cannot be read")
 	}
-	if number, err = strconv.ParseInt(f[6], 10, 64); err != nil {
-		return l, "", 0, "", errors.New("the line number cannot be read")
+	if l.number, err = strconv.ParseInt(f[6], 10, 64); err != nil {
+		return l, errors.New("the line number cannot be read")
 	}
-	l = LogLine{
+	l.LogLine = LogLine{
 		Time: at.Add(-offset).UTC(), Account: clean(f[1], 200), Address: clean(f[4], 200),
 		Program: clean(f[22], 200), SQLState: clean(f[12], 5),
 	}
+	l.session, l.tx, l.severity = clean(f[5], 100), clean(f[9], 100), f[11]
 	// log_statement writes "statement: ..." or "execute <name>: ..." (lc_messages must be English); a
 	// refused command is in the query column.
 	message := f[13]
-	statement = f[19]
+	l.statement = f[19]
+	l.ended = strings.HasPrefix(message, "disconnection: ")
 	if after, ok := strings.CutPrefix(message, "statement: "); ok {
-		statement = after
+		l.statement, l.run = after, true
 	} else if _, after, ok := strings.Cut(message, ": "); ok && strings.HasPrefix(message, "execute ") {
-		statement = after
+		l.statement, l.run, l.named = after, true, true
 	}
-	return l, clean(f[5], 100), number, statement, nil
+	return l, nil
 }
 
 // takeLog stores the rows of one request and their alerts in one transaction: a row counts as taken
@@ -110,12 +124,13 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 	}
 	var returned, said []string
 	now := a.now().UTC()
+	open := openWrites{tx: tx, now: now, sessions: map[string]*openSession{}}
 	for _, f := range rows {
 		var reason string
 		if len(f) == 2 && f[0] == dblog.ReportMark {
 			reason = "the main server reports: " + clean(f[1], 500)
 		}
-		l, session, number, statement, err := logRecord(f)
+		l, err := logRecord(f)
 		if reason == "" && err != nil {
 			// Named by a mark of its bytes, never by its text.
 			sum := sha256.Sum256([]byte(strings.Join(f, "\x00")))
@@ -134,14 +149,14 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		if l.Account == "" {
 			continue // the server's own processes, and what is written before a sign-in
 		}
-		command := shape(statement)
+		command := shape(l.statement)
 		l.Command = clean(command, maxCommand)
-		alert, notice := a.LogRules.judge(l, command, len(f) > dblog.Columns)
+		alert, notice := a.LogRules.judge(l.LogLine, command, len(f) > dblog.Columns)
 		var id int64
 		err = tx.QueryRowContext(ctx, `INSERT INTO public.db_log
 			(received_at, time, account, address, session, line, program, result, command, notice)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
-			now, l.Time, l.Account, l.Address, session, number, l.Program, l.SQLState, l.Command, notice).Scan(&id)
+			now, l.Time, l.Account, l.Address, l.session, l.number, l.Program, l.SQLState, l.Command, notice).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue // sent again
 		}
@@ -151,33 +166,35 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		// The probe counts only as the Auditor's own command from its own server, and only when its
 		// line is read as a statement: a log in another language would not be judged.
 		if l.Account == "cms_auditor_ro" && !alert {
-			if v := probeValue.FindString(statement); v != "" {
+			if v := probeValue.FindString(l.statement); v != "" {
 				returned = append(returned, v)
 			}
 		}
-		if !alert {
-			continue
+		if alert {
+			open.alert(l.session, l.number)
 		}
-		var no int64
-		// Not ON CONFLICT: that would use up an alert number, and a gap looks like a removed alert.
-		err = tx.QueryRowContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check, session, from_line)
-			SELECT $1::timestamptz, $2::text, '[]', (SELECT coalesce(max(id), 0) FROM public.checks), $3::text, $4::bigint
-			WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND session = $3::text) RETURNING alert_no`,
-			now, AlertCommand, session, number).Scan(&no)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue // the session has its alert
+		if l.Account == "cms_app" {
+			if err := open.record(ctx, l); err != nil {
+				return err
+			}
 		}
+	}
+	if err := open.finish(ctx); err != nil {
+		return err
+	}
+	for _, v := range open.alerts {
+		no, err := a.commandAlert(ctx, tx, v.session, v.line)
 		if err != nil {
-			return fmt.Errorf("auditor: store the alert: %w", err)
+			return err
 		}
-		said = append(said, fmt.Sprintf("number %d, a database sign-in or command that is not expected", no))
+		if no != 0 {
+			said = append(said, fmt.Sprintf("number %d, a database sign-in, command or change that is not expected", no))
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("auditor: take the log: %w", err)
 	}
-	for _, s := range said {
-		log.Printf("cms-auditor: alert: %s", s)
-	}
+	a.alerted(said)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, v := range returned {
@@ -192,6 +209,27 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		}
 	}
 	return nil
+}
+
+// alerted prints new command and log alerts. Call it only once they are stored.
+func (a *Auditor) alerted(said []string) {
+	for _, s := range said {
+		log.Printf("cms-auditor: alert: %s", s)
+	}
+}
+
+// commandAlert stores the alert of a database session, from the given line, unless the session has one.
+// no is 0 then.
+func (a *Auditor) commandAlert(ctx context.Context, tx *sql.Tx, session string, line int64) (no int64, err error) {
+	// Not ON CONFLICT: that would use up an alert number, and a gap looks like a removed alert.
+	err = tx.QueryRowContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check, session, from_line)
+		SELECT $1::timestamptz, $2::text, '[]', (SELECT coalesce(max(id), 0) FROM public.checks), $3::text, $4::bigint
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND session = $3::text) RETURNING alert_no`,
+		a.now().UTC(), AlertCommand, session, line).Scan(&no)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("auditor: store the alert: %w", err)
+	}
+	return no, nil
 }
 
 // logAlert stores an alert of kind log unless the same one is stored. fresh is true when it did.
@@ -263,15 +301,17 @@ func (a *Auditor) Probe(ctx context.Context, main *sql.DB) error {
 	return nil
 }
 
-// CheckLog alerts, by the Auditor's clock, when a probe has not come back or when no record of the
-// log has arrived for 60 seconds. One silence and one run of missing probes have one alert each.
+// CheckLog alerts, by the Auditor's clock, when a probe has not come back, when no record of the
+// log has arrived for 60 seconds, or when a change without a ledger record has waited too long for the end
+// of its transaction. One silence and one run of missing probes have one alert each.
 //
 // limit: the probes waited for are in memory; a restart of the Auditor forgets them.
-func (a *Auditor) CheckLog(ctx context.Context) error {
+func (a *Auditor) CheckLog(ctx context.Context) (err error) {
 	now := a.now()
+	defer func() { err = errors.Join(err, a.overdueWrites(ctx, now)) }()
 	var last int64
 	var received time.Time
-	err := a.conn.QueryRowContext(ctx, `SELECT id, received_at FROM public.db_log ORDER BY id DESC LIMIT 1`).Scan(&last, &received)
+	err = a.conn.QueryRowContext(ctx, `SELECT id, received_at FROM public.db_log ORDER BY id DESC LIMIT 1`).Scan(&last, &received)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("auditor: read the last log line: %w", err)
 	}
@@ -281,7 +321,7 @@ func (a *Auditor) CheckLog(ctx context.Context) error {
 	say := func(reason string) error {
 		fresh, err := a.logAlert(ctx, a.conn, reason)
 		if fresh {
-			log.Printf("cms-auditor: alert: %s", reason)
+			a.alerted([]string{reason})
 		}
 		return err
 	}
