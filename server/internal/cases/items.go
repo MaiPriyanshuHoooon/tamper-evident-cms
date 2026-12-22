@@ -133,8 +133,8 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 		if *dst, err = optText(m[k], k); err != nil {
 			return it, err
 		}
-		if strings.ContainsFunc(*dst, func(r rune) bool { return r > unicode.MaxASCII }) {
-			return it, invalid(k, "may have only plain letters, digits and signs")
+		if err := plain(*dst, k); err != nil {
+			return it, err
 		}
 	}
 	if deviceType {
@@ -160,6 +160,14 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 		return it, err
 	}
 	return it, nil
+}
+
+// plain refuses a number or identifier with a character outside ASCII, so that two cannot look alike and differ.
+func plain(s, key string) error {
+	if strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return invalid(key, "may have only plain letters, digits and signs")
+	}
+	return nil
 }
 
 // SealNumber reads a seal number: text of ASCII letters, digits and - / . _ only, so that two numbers that look
@@ -319,6 +327,9 @@ func typeFields(raw json.RawMessage) (map[string]string, error) {
 			return nil, invalid(k, "a lock PIN, password or pattern must never be recorded; use lock_held")
 		}
 		s, err := Text(v, k)
+		if err == nil && k == "iccid" { // the number of a SIM card
+			err = plain(s, k)
+		}
 		if err != nil {
 			return nil, err
 		}

@@ -111,14 +111,14 @@ The pages then appear at once, without animation.
 ## 2. Investigating Officer
 ### 2.1 Register a case
 A saved draft cannot yet be opened again. Keep the page open until you have signed.
-1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character that changes the reading order is refused; type it again instead of pasting it.
+1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character, which nobody can see or which changes the reading order, is refused; type it again instead of pasting it.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
 4. Attach the request letter, seizure list and seal impression. You pick each file in the window of the signing program. Only PDF, JPEG, PNG and raw image files are taken.
 5. **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case.
 
 ### 2.2 Add evidence items
-1. Choose the item type and fill in the seal number, seizure details and device details (make, model, colour, serial number and the identifiers that apply). The mark is given by the page. A seal number may have only letters, digits and `- / . _`, with no spaces. A serial number, UIN, UID or Cloud ID may have only plain letters, digits and signs. One case holds at most 500 items.
+1. Choose the item type and fill in the seal number, seizure details and device details (make, model, colour, serial number and the identifiers that apply). The mark is given by the page. A seal number may have only letters, digits and `- / . _`, with no spaces. A serial number, UIN, UID, Cloud ID or ICCID may have only plain letters, digits and signs. One case holds at most 500 items.
 2. Record the condition: power on or off, network isolation, battery level, visible damage, SIM and memory card. Attach at least one photograph.
 3. For a device lock, enter the PIN, password or pattern. A pattern is drawn on a 3 × 3 grid. It is stored encrypted. Afterwards everyone sees "Held, hidden".
 4. If you upload files from another source, such as bank CCTV clips, attach that source's signed Part A.

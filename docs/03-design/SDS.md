@@ -219,7 +219,8 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 - The case number looks like `311/2026`: no leading zero, and a year from 2000 to the year of saving in India.
 - A case has at most 500 items.
 - A text needs at least one letter or digit, and no hidden character that changes the reading order.
-- A serial number, UIN, UID and Cloud ID have plain (ASCII) letters, digits and signs only.
+- A text holds no character that nobody can see: format characters such as the zero width space and the soft hyphen, line and paragraph separators, variation selectors and other characters that Unicode leaves out of the picture. The two joiners (U+200C, U+200D) are allowed only in a text with Hindi (Devanagari) letters.
+- A serial number, UIN, UID, Cloud ID and ICCID have plain (ASCII) letters, digits and signs only.
 
 `limit:` one lock means one block is saved at a time; that is enough for about 50 users at once.
 
