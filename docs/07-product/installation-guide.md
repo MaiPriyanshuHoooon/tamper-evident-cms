@@ -8,7 +8,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 **What can be installed now**
 - The database of Server 1 (accounts, tables, rights).
 - `cms-server` as a service: it serves the web pages, sign-in and sign-out, and sends every saved block to the Auditor server.
-- `cms-auditor`, which receives the blocks.
+- `cms-auditor`, which receives the blocks and checks the main database against its own copy.
 
 **What is still missing**
 - The screens for the first users and for passwords and authenticator devices are not built (section 11, module M5). The server does this work, but nobody can carry it out yet. So nobody can sign in on a newly installed system.
@@ -400,12 +400,18 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint` and `roots`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots` and `main_database`.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
-  - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1).
+  - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
+    `postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=<path>/ca.crt&sslcert=<path>/auditor.crt&sslkey=<path>/auditor.key`
+  - Write characters such as `@ : / ? # %` in the password in percent form (for example `%40` for `@`).
+  - `database` is the Auditor's own database, signed in as `cms_auditor`. It is not the main database.
+  - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1): `openssl x509 -in main.crt -outform DER | sha256sum`.
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
-- The Auditor keeps its own certificate revocation lists, in its own database. A way to load them: **Not available yet.** No feature of the plan has this yet. Until a current list is loaded, the Auditor marks every signed block "late", and a certificate that has been withdrawn is not found.
+- The Auditor keeps its own certificate revocation lists, in its own database. A way to load them: **Not available yet (built with feature F6.6).** Until a current list is loaded, the Auditor marks every signed block "late", and a certificate that has been withdrawn is not found.
 - Start it with `cms-auditor serve -config <file>`.
+- While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint. An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. No screen shows it yet (feature F6.14).
+- After a software update, run `cms-auditor install -db <URL>` again before `serve`. It adds the new tables.
 - A new certificate on either server must be entered on the other one before it is used (ADR-019).
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
 - The audit log: **Not available yet (feature F7.1).**
@@ -556,7 +562,7 @@ Signing actions from the pages needs the server side of those pages: **Not avail
 | Database, encrypted with a public key as it is made | Nightly | Backup store | **Not available yet (feature F9.2)** |
 | Off-site copy of the backup | Weekly | A place away from the site | **Not available yet (feature F9.2)** |
 | Evidence files | Nightly | Second write-once store | **Not available yet (feature F7.7)** |
-| Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | **Not available yet (feature F6.4)** |
+| Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. Copying it to the media: **not available yet** |
 
 - The private key that opens the backups is kept off the server, by the Lab Manager and the Auditor.
 - **Known fault:** at present `cms_backup` cannot take a full backup. It has no right to read the table `sessions` or the numbering of two tables. A backup with `pg_dump` under this account stops with "permission denied". This must be fixed before F9.2.
@@ -665,7 +671,7 @@ Expected: `.csv` log files, owner `postgres`, rights `-rw-------`. Find the log 
 ### 14.5 Checks that cannot be run yet
 | Check | State |
 |---|---|
-| Change a test row: an alert within 60 seconds | **Not available yet (features F6.3 and F6.6)** |
+| Change a test row: an alert within 60 seconds | The comparison is built: on a test system, change one row as `cms_app`, wait 60 seconds, then on the Auditor server run `SELECT alert_no, time, kind, detail FROM alerts;` in its database. The alert from the command log: **Not available yet (feature F6.6)** |
 | The Super Admin is refused case records and their own activity log | **Not available yet (features F7.2 and F7.3)** |
 | Release is refused when the Auditor cannot be reached | **Not available yet (feature F6.9)** |
 | Restore drill | **Not available yet (feature F9.2)** |

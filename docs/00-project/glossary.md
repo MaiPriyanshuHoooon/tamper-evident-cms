@@ -7,6 +7,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Add-only table** [L 19]: a table where rows can only be added. No account may change or delete a row, and a trigger refuses it even for the owner.
 - **ADR (architecture decision record)**: a short file recording one design decision, its context and consequences (`docs/02-architecture/adr/`).
 - **Audit log**: the read-only record of every action and attempt (who, role, IP, time, result), stored on the Auditor server.
+- **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, or no finished comparison for 60 seconds. It is never changed or removed.
 - **Auditor server** [L 05]: a separate machine with its own administrator and credentials. It keeps every whole block, answers each with a signed receipt, raises a live alert, checks the ledger every hour, keeps the hold on a case and is the clock for all servers.
 - **Block** [L 03]: one ledger record per action. It holds every recorded field, the DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the previous block's code.
 - **Block code** [L 03]: SHA-256 of the whole block, including the signature and certificate, plus the previous block's code.
@@ -30,6 +31,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Installation (first users)** [L 22]: the one sitting in which the first Super Admin, Lab Manager and Auditor are registered. Once ended it can never be opened again.
 - **otpauth address** [L 30]: the standard text that hands an authenticator secret to an authenticator device. It holds the secret, so it is shown once and never written down by the system.
 - **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
+- **Expected rows** [L 17]: what the case tables of the main server should hold, written by the Auditor from its own blocks into a working place of its own database.
 - **Reduced motion** [L 26]: a setting of the officer's computer. The screens then show everything at once, without animation.
 - **Removed item**: an item that a corrected registration leaves out. It is no longer part of the case; its row stays with the status "removed".
 - **Resubmission**: the IO's signed, corrected registration of a rejected case. It replaces the earlier version, which stays in the record.
@@ -42,6 +44,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Held, hidden**: what the system shows instead of a device's lock PIN, password or pattern. Only the analyst assigned to the item can reveal it.
 - **Hold** [L 05]: a state kept on the Auditor server, not in the main database. The main server asks before every step. It is released only when the Auditor and the Lab Manager both sign.
 - **Hourly check** [L 05]: the Auditor recalculates the chain, the Merkle root and every new signature, compares the case tables with the ledger, and compares all with its own copy.
+- **Quick comparison** [L 17]: every 30 seconds the Auditor compares the block codes and case tables of the main server with its own copy.
+- **Waiting block** [L 11]: a block on the main server that the Auditor has not received yet. It is judged before its rows are expected.
 - **Incident record**: what changed, when, by which account, the cause and how it was restored. Signed by the Auditor and the Lab Manager to release a hold. Printed in the court package (P2).
 - **Inclusion proof** [L 04]: about log₂ n hashes proving one block is in the ledger tree.
 - **Integrity alert / on hold**: what a mismatch causes. The Lab Manager and Auditor are alerted in the application, and the Auditor holds the case. Work stops until the incident is released.

@@ -538,19 +538,27 @@ func sortDifferences(diffs []Difference) {
 	})
 }
 
-// compareBlocks names the blocks of the main server that are not the Auditor's: those whose bytes differ, and
-// those whose columns differ.
+// compareBlocks names the blocks of the main server that are not the Auditor's. The two Merkle trees are walked
+// from the root down to the blocks whose bytes differ (SDS §4); the other blocks have their columns compared.
 func compareBlocks(own []head, v *mainView) []Difference {
+	right := make([][]byte, len(own))
+	for i := range own {
+		right[i] = own[i].code
+	}
 	leaves := v.leaves()
+	changed := map[int]bool{}
+	for _, i := range merkle.Diff(right, leaves) {
+		changed[i] = true
+	}
 	var out []Difference
 	for i, w := range own {
 		d := Difference{Table: tableBlocks, Block: int64(i + 1), Case: w.caseRef.String, What: whatChanged}
 		f := v.blocks[i]
 		switch {
-		case f == nil || f.sum == nil:
+		case f == nil || changed[i] && f.sum == nil:
 			d.What = whatMissing
 			out = append(out, d)
-		case !bytes.Equal(leaves[i], w.code):
+		case changed[i]:
 			// The two codes, never the envelope itself.
 			d.Field, d.Right, d.Found = "envelope", hex.EncodeToString(w.code), hex.EncodeToString(f.sum)
 			out = append(out, d)

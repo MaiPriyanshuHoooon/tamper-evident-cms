@@ -170,9 +170,11 @@ You can correct a mistake from the acceptance of the case until its release. The
 *Planned (M6, M7).* You sign in on the Auditor server, which works even if the main server is down.
 
 **Setting up the Auditor server** (its administrator, once). Built: the program receives blocks, checks the signer, the action, the state and the time of each, and answers with a receipt. It refuses a block that fails, and marks a receipt "late" when only the time or the revocation list is at fault. No screen shows this yet. The main server does not send them yet.
+
+Also built: every 30 seconds the program compares the main database with the Auditor's copy, and every hour it checks everything and signs a checkpoint. A difference, or no finished comparison for 60 seconds, is stored as an alert on the Auditor server. The alert names the block, or the record and field, with the right value and the value found. No screen shows alerts yet, and no case is put on hold yet.
 1. Create an empty PostgreSQL database and run `cms-auditor install -db <superuser address of that database>`. Set the service password with psql's `\password cms_auditor`.
 2. Make the signing key (ECDSA P-256, PKCS#8) and the server certificate. Keep both keys readable by their owner only.
-3. Write the configuration file, also readable by its owner only: `listen`, `database`, `signing_key`, `tls_cert`, `tls_key` and `main_fingerprint` (SHA-256 of the main server's certificate).
+3. Write the configuration file, also readable by its owner only: `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint` (SHA-256 of the main server's certificate), `roots` and `main_database` (the main database, read only; see the installation guide).
 4. Run `cms-auditor serve -config <file>`.
 5. Give the main server the public half of the signing key and the fingerprint of this certificate.
 - **Integrity checks:** the hourly result for the whole ledger, and immediate checks.

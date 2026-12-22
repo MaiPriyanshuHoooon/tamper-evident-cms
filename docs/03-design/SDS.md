@@ -100,12 +100,12 @@ audit_queue(id, event)                                      -- waiting to be sen
 ```
 blocks(n, case_ref, case_seq, action_id, alg, code, envelope, received_at)  -- full copy; action_id used once
 receipts(n, alg, code, received_at, late, sig)
-checks(id, time, kind, blocks, root_main, root_auditor, result, alert_no)
-checkpoints(id, size, root, time, sig)
+checks(id, time, kind, blocks, alg, root_main, root_auditor, result, alert_no)
+checkpoints(id, size, alg, root, time, sig)
 case_counts(case_ref, count, last_code, time, sig)                   -- signed count, §3.6
 holds(id, case_ref NULL, alert_no, event, time)                      -- placed | released; no case = whole ledger
 incidents(alert_no, version, …)                                      -- §7
-alerts(alert_no, time, kind, detail)   alert_notes(alert_no, time, by, note)
+alerts(alert_no, time, kind, detail, after_check)   alert_notes(alert_no, time, by, note)
 audit_log(event_no, time, user_id, role, ip, action, target, result)
 db_log(time, account, address, session, command, result)             -- §6
 file_checks(sha256, time, result)      clock_checks(time, server, difference)
@@ -114,6 +114,14 @@ audit_head(time, code, sent_to_main)                                 -- audit_lo
 gateway_sessions(…)                                                  -- P2
 ```
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
+
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `checkpoints` and `alerts`. All are add-only. `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+
+**Working places (may be rewritten).** The schemas `expected` and `rebuilt` hold the expected rows: what `cases`, `case_files`, `items` and `users` on the main server should hold. The Auditor writes them from its own blocks. `expected.built` says up to which block.
+- They are **not add-only**, on purpose. They record nothing and prove nothing. They can be built again from `blocks` at any time, and every hourly check does so.
+- The main database is never used for this. The Auditor only reads it.
+- `expected` is kept between the 30-second comparisons. The hourly check builds in `rebuilt`, so that the comparisons go on meanwhile, and then replaces `expected`.
+- Their columns are those of the main database, without links and checks. A change to a working table there needs the same change in a migration of the Auditor's database.
 
 ### 2.6 Tables added in later phases
 - **P2:** acting officers, court packages exported, the validation record. Reports gain the kind "amended".
@@ -269,7 +277,7 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 
 - A certificate that the newest list shows as withdrawn at or before `saved_at` is refused, even if that list was issued later.
 - A block that fails check 6 has passed checks 1 to 5. A time failure never skips the signature check.
-- Built so far: checks 1 to 6 and the two answers. The hold, alert and full check after a refusal, and check 7, are not built (F6.4, F6.11, F6.16). The Auditor refuses hold blocks until F6.11.
+- Built so far: checks 1 to 6 and the two answers. The hold, alert and full check at the moment of a refusal, and check 7, are not built (F6.11, F6.16). The next comparison finds a refused block on the main server and alerts. The Auditor refuses hold blocks until F6.11.
 - `limit:` for each block the Auditor reads and replays the user blocks and the blocks of that case. The cost grows with these, not with the whole ledger.
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
@@ -321,6 +329,33 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 
 **Quick comparison, every 30 seconds (FR-AUD-10):** steps 1 and 5, and the codes of step 3 **recalculated** as `sha256(envelope)` with the search columns, without the chain and signature work. It reuses the same code. The expected rows are kept in memory and updated as each block arrives. A difference, or no finished comparison for 60 seconds, starts the full check at once and alerts. Because the Auditor reads the data itself, this finds a change whichever account made it, including `cms_app`. Table names are written with their schema, so a changed search path cannot redirect them.
 
+**As built (F6.3 to F6.5).**
+- The expected rows are kept in the Auditor's database (§2.5), not in memory, so a restart does not build them again. They are written by the same code as a rebuild of the main server's tables, without judging the stored blocks again. Only **waiting** blocks are judged, by §3.6 checks 1 to 5. The first one that fails, and every block after it, is named as added.
+- The main database is read in one `REPEATABLE READ, READ ONLY` transaction, with a fixed search path and fixed settings for how values are written, and with `row_security` off.
+- A table that is missing, is not an ordinary table (a view, for example), has row-level security or cannot be read is a difference of its own, not a failed run.
+- A column that is added, removed, renamed or of another type is a difference.
+- The quick comparison takes the codes worked out by the main database. The full check brings every envelope over and works them out itself.
+- One incident raises one alert. The same list of differences raises no second one until a check that could have seen it has matched. A changed list raises a new one.
+- A comparison that raises a new alert starts the full check. So does an alert for a missing comparison.
+- The 60 seconds are counted from the last finished comparison, or from the start of `cms-auditor`. A comparison is given up after 5 minutes and a full check after 30 minutes, so that the next can start.
+- The full check verifies the Auditor's own copy first. If it fails, the main database is not compared and no checkpoint is signed; the differences name the table `auditor_copy`. If only a signature does not hold, the copy is as it was received, so the checkpoint is signed.
+- A checkpoint is the signature (ECDSA P-256, SHA-256) over the canonical JSON of `alg`, `root`, `size` and `time`.
+- The signature check of a stored block does not look again at the revocation lists the block itself names; see §8.
+- A block is named by its number and case, with the two codes, never the envelope. A row is named by table, case and key (item mark, file fingerprint or user ID), with the column, the right value and the value found.
+- Measured with 100,000 test blocks on a shared 4-core machine: the full check took 1 minute 14 seconds (NFR-PERF-02: under 5 minutes).
+
+`limit:` not yet built: the hold (F6.11), check on demand (F6.7), screens that show alerts (F6.14) and the maintenance window that pauses the comparison (F6.12). An alert is stored on the Auditor server and written to the program's log.
+
+`limit:` a row changed and changed back between two comparisons is not seen. The command log (§6, F6.6) is the control for that. The same applies to a setting that shows the application, but not the Auditor, another table (for example a search path set for `cms_app`).
+
+`limit:` not compared: `receipts`, `files`, sign-ins, sessions, secrets and the audit queue of the main database (D-39).
+
+`limit:` waiting blocks are judged again at every comparison. After a long break in the block feed this takes longer, until the Auditor has received them.
+
+`limit:` a checkpoint signed with an older signing key does not verify. Changing the key needs a step that is not built.
+
+`limit:` a comparison stores one row in `checks` every 30 seconds, about 2,900 a day.
+
 `limit:` every case row is read each time. Measured on a laptop with 100,000 test blocks and 30,000 item rows: recalculating every block code took 0.3 s and one digest per case 0.05 s, about 1–2% of one core every 30 seconds. Upgrade path, inside `cms-auditor` only: each round reads only rows whose PostgreSQL row version (`xmin`) changed since the last round (any SQL change gives a new `xmin`; freezing keeps it), and the full read moves to the hourly check, which still finds a change made by editing the database files directly.
 
 ### 5.4 Stored files, every night (`cms-auditor`)
@@ -370,7 +405,7 @@ The last line matters. Without it the log would hold case content, which adminis
 
 ## 8. Signatures
 - **At saving:** the certificate is the one registered for this officer, is within its dates, chains to the CCA root held offline, and is not on the newest revocation list held.
-- **At every later check, from P1:** the same tests **as at the time the Auditor received the block** (FR-SIG-02), with the newest revocation list the Auditor then held. A certificate that has expired since does not fail. The proof of time is the receipt, and the next signed checkpoint (FR-SIG-02).
+- **At every later check, from P1:** the same tests **as at the time the Auditor received the block** (FR-SIG-02), with the newest revocation list the Auditor then held. A certificate that has expired since does not fail. As built: the list used is the newest one held that was issued by the time of saving, and the lists named in the block are not looked at again. They were judged at receipt, and a block marked "late" may name a list the Auditor never held. The proof of time is the receipt, and the next signed checkpoint (FR-SIG-02).
 - The signature is a plain RSA or ECDSA signature with SHA-256, checked with Go's `crypto/x509`.
 - **Revocation lists** are loaded at installation in P1, and by the recorded two-person step in P2 (FR-SIG-03).
 

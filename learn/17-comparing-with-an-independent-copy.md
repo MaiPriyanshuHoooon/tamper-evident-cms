@@ -13,11 +13,18 @@ flowchart LR
   A[Auditor: expected rows,<br/>from its own blocks] --> C{Same?}
   B[Main database: rows now,<br/>read in one snapshot] --> C
   C -- yes --> W[wait 30 s]
-  C -- no --> H[alert + hold + full check]
+  C -- no --> H[alert + full check]
 ```
-1. The Auditor knows what each record should say, because it holds every block. It keeps the expected rows in memory.
+1. The Auditor knows what each record should say, because it holds every block. It keeps the expected rows in a working place of its own database, and adds the new blocks to them. The hourly check builds them again from the start.
 2. With its own read-only account it reads the case rows and block codes in one `REPEATABLE READ` snapshot. Readers take no locks, so officers are not slowed.
 3. A difference, or no finished round for 60 seconds, is an alert.
+
+## Finding which block or record
+- The two Merkle trees are compared from the top. Only a side whose root differs is followed down, until the changed blocks are reached ([04](04-merkle-trees.md)).
+- Each row is compared column by column, so the alert can name the record, the column, the right value and the value found.
+
+## What it cannot see
+- A value changed and put back between two comparisons. The database's command log is the control for that.
 
 ## What it costs
 - Test result on a laptop, with 100,000 blocks and 30,000 item rows:
