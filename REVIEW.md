@@ -13,7 +13,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
 - **Next feature:** M1 F1.7, then the M4 re-audit; S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M6 F6.2 (Auditor's own checks), M1 F1.7 (corrections) and M5 F5.5 (the server program). Each is merged after its own check.
+- **In progress at the same time, each in its own git worktree:** M6 F6.2 (merged; left: refuse a one-time ID that was used before), M1 F1.7 (corrections) and M5 F5.5 (the server program). Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -30,6 +30,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q3 · Items "Not examined" (D-29).** Must they also be re-sealed and signed for by the IO, or kept with a reason? *Going on with:* yes, as FR-WF-14 says every item is returned or kept. *Answer before:* the pilot; please ask the laboratory.
 - [ ] **Q4 · Uploaded files at release (D-26).** Should they become "Kept" by themselves, as the SDS says? *Now:* the Lab Manager signs "kept" for each one. *Answer before:* the pilot.
 - [ ] **Q6 · Installation gaps (installation guide).** Who issues and renews the server certificates and keeps the CA key? Who keeps the disk passphrases? How long must files stay on the write-once storage? May one person look after both the main server and the storage? *Going on with:* blanks to fill in the guide. *Answer before:* installation.
+- [ ] **Q8 · What may be corrected (D-37).** After acceptance only free text (offence, exam required, reasons, colour, place of seizure, damage, notes) and, with the Lab Manager's signature, what identifies a device (make, model, serial number, IMEI and similar). A wrong FIR number, date, section, court or police station cannot be corrected. Is that right for the laboratory? *Going on with:* yes, the strict list. *Answer before:* the pilot.
 - [ ] **Q7 · Sign-in time limit (D-11, ADR-014).** An officer is signed out after 2 hours without activity, and after 12 hours in any case. ADR-014 says an analyst back from a long imaging run should not have to sign in again. Is 2 hours right? *Going on with:* 2 and 12 hours. *Answer before:* the pilot.
 - [ ] **Q5 · Merge to `main`.** The cloud session's work is on `claude/pensive-albattani-ye89ix`. Please merge it, or tell the session to push to `main`.
 
@@ -407,6 +408,15 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-37 · Corrections (F1.7) — 2026-12-22
+- **Question:** SDS §3.5 names the groups and the signers, but not each field.  **Chosen:**
+  - Only the latest registration and the acceptance can be corrected, field by field (list in Q8). A value is replaced; none is added or removed.
+  - The new value passes the same check as the first one. The same value again is refused.
+  - A correction is corrected by a new one that names the first block again. The latest counts.
+  - Only the officer who signed the first block corrects it. After a change of IO nobody can correct the registration: the old IO has lost the case and the new one did not sign it.
+  - For identity fields the officer signs first and any active Lab Manager second.
+- **Tests changed:** two tests that wanted corrections refused as "not built" are removed, because corrections are being built. New tests cover the refusals.  **Undo cost:** low.
 
 ### [ ] D-36 · A test changed for the lock PIN (F4.16) — 2026-12-22
 - **Question:** one older test wanted a PIN reveal on a closed case refused as "out of order" by the general save function. D-33 says that function refuses every reveal by name.  **Chosen:** the test now sends the reveal to `RevealSecret`, the only function that may save one, and still wants "out of order", no block and no PIN. Nothing was loosened.  **Undo cost:** none.
