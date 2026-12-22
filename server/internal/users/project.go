@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -206,7 +207,19 @@ func verified(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, 
 // A self-proposal skips the proposer role rule, for super_admin and
 // lab_manager only (S1a). After installation, confirming any proposal needs
 // its proposer to be active and still a valid proposer for the target (S1b, S8).
-func project(blocks []ledger.Block) (projection, error) {
+func project(blocks []ledger.Block) (projection, error) { return projectWith(blocks, nil) }
+
+// projectWith is project, with one more block after blocks when draft is not nil: a content that nobody has
+// signed yet. The rules judge it as if its actor had signed it.
+func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
+	stored := len(blocks)
+	if draft != nil {
+		n := int64(1)
+		if stored > 0 {
+			n = blocks[stored-1].N + 1
+		}
+		blocks = append(slices.Clip(blocks), ledger.Block{N: n})
+	}
 	var checked []userBlock
 	var history []User
 	byID := map[string]User{}
@@ -215,10 +228,16 @@ func project(blocks []ledger.Block) (projection, error) {
 	installing, other := true, false
 	var order []string         // the IDs of the proposals, oldest first
 	var installActors []string // proposer and confirmer of each record confirmed during installation
-	for _, b := range blocks {
-		e, err := ledger.ParseEnvelope(b.Envelope)
-		if err != nil {
-			return projection{}, fmt.Errorf("users: block %d: %w", b.N, err)
+	for i, b := range blocks {
+		unsigned := i == stored
+		var e ledger.Envelope
+		if unsigned {
+			e.Content = draft
+		} else {
+			var err error
+			if e, err = ledger.ParseEnvelope(b.Envelope); err != nil {
+				return projection{}, fmt.Errorf("users: block %d: %w", b.N, err)
+			}
 		}
 		var c struct {
 			Action string          `json:"action"`
@@ -236,16 +255,19 @@ func project(blocks []ledger.Block) (projection, error) {
 			other = true
 			continue
 		}
-		signer, err := checkSigned(b.N, e, c.Actor, c.Case)
-		if err != nil {
-			return projection{}, err
+		var signer [32]byte
+		var err error
+		if !unsigned {
+			if signer, err = checkSigned(b.N, e, c.Actor, c.Case); err != nil {
+				return projection{}, err
+			}
 		}
 		var rec User
-		var proposalID string
+		var confirmed confirmationData
 		if c.Action == actionProposed {
 			rec, err = parseProposal(b.N, c.Data)
 		} else {
-			proposalID, err = parseConfirmation(b.N, c.Data)
+			confirmed, err = parseConfirmation(b.N, c.Data)
 		}
 		if err != nil {
 			return projection{}, err
@@ -258,11 +280,13 @@ func project(blocks []ledger.Block) (projection, error) {
 		if err != nil {
 			return projection{}, err
 		}
-		if signer != registered {
+		if !unsigned && signer != registered {
 			return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner,
 				refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor))
 		}
-		checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: registered})
+		if !unsigned {
+			checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: registered})
+		}
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
 		if c.Action == actionProposed {
 			if err := checkCertUnused(b.N, byID, named, installing, rec); err != nil {
@@ -285,9 +309,12 @@ func project(blocks []ledger.Block) (projection, error) {
 			order = append(order, c.ID)
 			continue
 		}
-		p, ok := proposals[proposalID]
+		p, ok := proposals[confirmed.proposal]
 		if !ok {
 			return projection{}, refuse(b.N, "no such proposal")
+		}
+		if err := confirmed.matches(b.N, p.rec); err != nil {
+			return projection{}, err
 		}
 		if p.confirmed {
 			return projection{}, refuse(b.N, "proposal already confirmed")
@@ -493,12 +520,59 @@ func parseProposal(n int64, data json.RawMessage) (User, error) {
 	return u, nil
 }
 
-func parseConfirmation(n int64, data json.RawMessage) (string, error) {
-	m, err := dataFields(n, data, "proposal")
-	if err != nil {
-		return "", err
+// confirmationData is the data of a confirmation. shown repeats what is proposed, so that the officer who signs
+// sees it (D-46); it is nil when the data names the proposal alone.
+type confirmationData struct {
+	proposal string
+	shown    map[string]json.RawMessage
+}
+
+// parseConfirmation takes the proposal alone, or with name, role and cert_sha256, or with those and active.
+func parseConfirmation(n int64, data json.RawMessage) (confirmationData, error) {
+	var out confirmationData
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(data, &m); err != nil {
+		return out, refuse(n, "data must be an object")
 	}
-	return text(n, m["proposal"], "proposal")
+	keys := []string{"proposal"}
+	if len(m) > 1 {
+		keys = append(keys, "name", "role", "cert_sha256")
+		if _, ok := m["active"]; ok {
+			keys = append(keys, "active")
+		}
+	}
+	m, err := dataFields(n, data, keys...)
+	if err != nil {
+		return out, err
+	}
+	if out.proposal, err = text(n, m["proposal"], "proposal"); err != nil {
+		return out, err
+	}
+	if len(keys) > 1 {
+		out.shown = m
+	}
+	return out, nil
+}
+
+// matches refuses a confirmation that shows anything else than the proposal holds.
+func (c confirmationData) matches(n int64, rec User) error {
+	if c.shown == nil {
+		return nil
+	}
+	for name, want := range map[string]string{"name": rec.Name, "role": string(rec.Role),
+		"cert_sha256": hex.EncodeToString(rec.CertSHA256[:])} {
+		got, err := text(n, c.shown[name], name)
+		if err != nil {
+			return err
+		}
+		if got != want {
+			return refuse(n, "%s differs from the proposal", name)
+		}
+	}
+	if raw, ok := c.shown["active"]; ok && string(raw) != strconv.FormatBool(rec.Active) {
+		return refuse(n, "active differs from the proposal")
+	}
+	return nil
 }
 
 // PendingChange is a proposal that still waits for its confirmation, and the role that may confirm it.

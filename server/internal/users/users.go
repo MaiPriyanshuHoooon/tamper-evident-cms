@@ -19,8 +19,20 @@ import (
 // signature passes auth.CheckSignature against the actor's registered
 // certificate, with a signed time near savedAt. A confirmation writes the changed users row in the same
 // transaction as the block.
-func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
-	return save(ctx, conn, s, savedAt, roots, lists, false)
+// What each of also writes commits with the block.
+func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, also ...ledger.CheckFunc) (ledger.Block, error) {
+	return save(ctx, conn, s, savedAt, roots, lists, false, also...)
+}
+
+// Check judges a user action that nobody has signed yet by the rules of Project: everything that Save checks
+// except the signature, the signed time and the chain. It writes nothing.
+func Check(ctx context.Context, tx *sql.Tx, content []byte) error {
+	blocks, err := readBlocks(ctx, tx)
+	if err != nil {
+		return err
+	}
+	_, err = projectWith(blocks, content)
+	return err
 }
 
 // ErrInstallationEnded means that the first users can no longer be made.
@@ -90,7 +102,7 @@ func allBlocks(ctx context.Context, conn *sql.DB) ([]ledger.Block, error) {
 	return readBlocks(ctx, tx)
 }
 
-func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, first bool) (ledger.Block, error) {
+func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, first bool, also ...ledger.CheckFunc) (ledger.Block, error) {
 	var c struct {
 		Action string `json:"action"`
 	}
@@ -100,7 +112,7 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 	if c.Action != actionProposed && c.Action != actionConfirmed {
 		return ledger.Block{}, fmt.Errorf("users: %q is not a user action", c.Action)
 	}
-	return ledger.AppendChecked(ctx, conn, s, savedAt,
+	return ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(
 		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 			// limit: every block is read (the chain check needs all) and projected on each Save, so the cost
 			// grows with the ledger. Fine for about 50 users and a few hundred
@@ -136,7 +148,7 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 				}
 			}
 			return fmt.Errorf("users: block %d changed no user", next.N)
-		})
+		}, also...))
 }
 
 // Rebuild fills an empty users table from the ledger. It refuses a ledger that

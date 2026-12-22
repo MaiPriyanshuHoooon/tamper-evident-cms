@@ -132,16 +132,22 @@ func (s *setup) installation(w http.ResponseWriter, r *http.Request, _ *auth.Ses
 }
 
 // stillOpen answers 409 when installation has ended.
-func (s *setup) stillOpen(ctx context.Context, w http.ResponseWriter) bool {
+func (s *setup) stillOpen(ctx context.Context, w http.ResponseWriter) (users.Installation, bool) {
 	st, err := s.state(ctx)
 	if err != nil {
 		fail(w, "read the state of installation", err)
-		return false
+		return st, false
 	}
 	if !st.Open {
 		http.Error(w, "installation has ended", http.StatusConflict)
 	}
-	return st.Open
+	return st, st.Open
+}
+
+// confirmation is the data of a user.confirmed block: the proposal and what it proposes.
+func confirmation(proposal string, u users.User) map[string]any {
+	return map[string]any{"proposal": proposal, "name": u.Name, "role": string(u.Role),
+		"cert_sha256": hex.EncodeToString(u.CertSHA256[:]), "active": u.Active}
 }
 
 // preparedStep is one installation step as it will be signed.
@@ -180,7 +186,11 @@ const badCertificate = "the certificate is not accepted: it must be an officer's
 // prepare makes the content one officer signs. The rules for users are applied when the signature arrives.
 func (s *setup) prepare(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	var f prepareForm
-	if !ownPage(w, r, s.cfg.Origin) || !readForm(w, r, &f) || !s.stillOpen(r.Context(), w) {
+	if !ownPage(w, r, s.cfg.Origin) || !readForm(w, r, &f) {
+		return
+	}
+	st, open := s.stillOpen(r.Context(), w)
+	if !open {
 		return
 	}
 	now := s.clock()
@@ -201,7 +211,13 @@ func (s *setup) prepare(w http.ResponseWriter, r *http.Request, _ *auth.Session)
 		data = map[string]any{"user_id": f.Record.UserID, "name": f.Record.Name, "role": f.Record.Role,
 			"cert_sha256": hex.EncodeToString(fingerprint[:]), "active": true}
 	case f.Action == "user.confirmed" && f.Record == nil && f.Proposal != "":
+		// What is confirmed is shown to the officer who signs it (D-46).
 		data = map[string]any{"proposal": f.Proposal}
+		for _, p := range st.Proposals {
+			if p.ID == f.Proposal {
+				data = confirmation(p.ID, p.Record)
+			}
+		}
 	default:
 		http.Error(w, "give user.proposed with a record, or user.confirmed with a proposal", http.StatusBadRequest)
 		return
@@ -236,7 +252,7 @@ func (s *setup) commit(w http.ResponseWriter, r *http.Request, _ *auth.Session) 
 		return
 	}
 	ctx := context.WithoutCancel(r.Context()) // a refusal is recorded even if the caller hangs up
-	if !s.stillOpen(ctx, w) {
+	if _, open := s.stillOpen(ctx, w); !open {
 		return
 	}
 	now := s.clock()
