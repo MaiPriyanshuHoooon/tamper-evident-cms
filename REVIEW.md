@@ -13,7 +13,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
 - **Next feature:** M1 F1.7, then the M4 re-audit; S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M6 F6.2 (Auditor's own checks), M1 F1.7 (corrections) and fixes to the web screens. Each is merged after its own check.
+- **In progress at the same time, each in its own git worktree:** M6 F6.2 (Auditor's own checks), M1 F1.7 (corrections) and M5 F5.5 (the server program). Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -46,6 +46,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · fixes to the first screens — `fix(web): …` (nine commits)
+- **Built:** several cases are signed together, all or none. The lock PIN is shown once and hidden after 60 seconds. Required fields are checked before step 2 of New case. An ended sign-in goes back to the sign-in page. The custody timeline is a table with headings, drawn in parts when long.
+- **Read first:** `web/src/sign.tsx`, `web/src/reveal.tsx`, `web/src/timeline.tsx`
+- **Tests:** `cd web && npm test` → 111 passed. The screens were looked at in a browser with sample answers.
+- **Check this:** tests changed: three said that a "not found" answer means "the server could not be reached", which was wrong; the signing tests follow the new call; one follows the shorter wording in the timeline ("#48190", "Received").
+- **Not done / uncertain:** not run against a real server. At about 800 pixels the timeline scrolls sideways.
 
 ### [ ] M2 · sign-in endpoints (parts of F2.2–F2.5) — `feat(auth): sign-in endpoints with limits and a permanent sign-in record`
 - **Built:** challenge, sign-in, sign-out and "who am I"; limits on wrong attempts; a permanent number for each sign-in, which a download or comment must carry (S6). SRS: FR-AUTH-01, 03, 04, 05 (sign-out), NFR-SEC-01.
