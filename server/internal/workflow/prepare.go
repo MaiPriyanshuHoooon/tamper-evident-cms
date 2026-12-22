@@ -11,8 +11,7 @@ import (
 )
 
 // Check judges an action that nobody has signed yet (SDS §3.3, prepare): everything that saving it checks except
-// the signatures and the time rule of
-// ledger.CheckSignedTime. It returns who must sign it, in order; nil for a session action. It writes
+// the signatures and the time rule of ledger.CheckSignedTime. It returns who must sign it, in order; nil for a session action. It writes
 // nothing: the saving checks all of it again under the ledger lock. case.registered is not judged here.
 // named is told which stored files the action names, and may refuse them.
 func Check(ctx context.Context, tx *sql.Tx, raw []byte, named func([]cases.Document) error) ([]string, error) {

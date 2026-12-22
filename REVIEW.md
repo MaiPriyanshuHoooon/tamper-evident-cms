@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.8, F6.9 and M5 F5.9 (tests ready, code being written). S12 closes with F6.8. Then findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); the rule of D-50; the missing screens of F5.3.
-- **In progress at the same time, each in its own git worktree:** M6 F6.8 and F6.9 (checks before a release), M5 F5.9 (several signers). Each is merged after the full tests pass.
+- **Last feature done:** M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** M6 F6.8 and F6.9 (code being finished). S12 closes with F6.8. Then findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); the rule of D-50; the missing screens of F5.3.
+- **In progress at the same time, each in its own git worktree:** M6 F6.8 and F6.9 (checks before a release), M6 F6.7 with the rule of D-50, M5 F5.3 (the missing screens), the open audit points (D-48, D-51). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -52,6 +52,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.9 — `feat(api): each named officer signs in his or her own session and the last signature saves the block`, `feat(users): …`, `feat(web): actions that wait for your signature`
+- **Built:** an action that needs two or three officers waits until each has signed the same content at his or her own computer. The next officer sees it under "Waiting for your signature". The last signature saves it; before that nothing is in the ledger. The same page confirms new and closed accounts. SRS: FR-WF-09, FR-WF-04, FR-WF-18, FR-LED-05, FR-ADM-04.
+- **Tried by hand** in two browser sessions with software tokens: eight situations, all as expected.
+- **Read first:** `server/internal/api/cosign.go`, `userchange.go`, `web/src/waiting.tsx`
+- **Tests:** `cd server && go test ./...` → all packages passed; `cd web && npm test` → all passed.
+- **Check this:** D-46, D-49, Q13, ADR-021 (Proposed). One new test was corrected before the merge: it signed an officer in after the account was closed.
+- **Not done / uncertain:** no screen starts these actions yet (F5.3). Not tried on two separate computers.
 
 ### [ ] M6 · F6.6 — `feat(auditor): a command run by hand on the main database raises an alert`, `feat(auditor): the Auditor loads its own revocation lists`
 - **Built:** a small separate program on the main server sends the database's command log to the Auditor. The Auditor alerts on every sign-in or command that is not normal work, and when the log stops. No password and no value of a command is kept. SRS: FR-ALR-02. The Auditor also loads its own lists of cancelled DSCs from a folder.

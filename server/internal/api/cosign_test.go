@@ -486,9 +486,10 @@ func TestCosign_ASignerWhoLostTheRoleOrTheAccountCannotCompleteIt_FR_WF_09(t *te
 			for _, who := range cc.signers[1:c.sigs] {
 				w.keptSignature(who, p, "signature of "+who)
 			}
+			last := cc.signers[len(cc.signers)-1]
+			w.as(last) // signed in before the change: a closed account cannot sign in
 			w.changeUser(c.id, c.role, c.act)
 			n := w.blocks()
-			last := cc.signers[len(cc.signers)-1]
 			w.refusedNoBlock(w.commit(last, w.sig(last, p)), n, "the last signature")
 		})
 	}

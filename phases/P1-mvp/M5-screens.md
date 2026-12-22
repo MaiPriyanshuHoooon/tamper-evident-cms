@@ -24,7 +24,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | 🟡 | F5.6 | First-users ceremony, password and authenticator set-up for each officer | — | Three officers finish D-9 on an empty system | `feat(users): the first users and each officer's password and authenticator are set up` |
 | ✅ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | `feat(api): the screens get their lists and the history of a case` |
 | ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | `feat(web): motion on the screens, off when the officer asks for less motion` |
-| ⬜ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | — | A change of IO is made from two computers | — |
+| ✅ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | — | A change of IO is made from two computers | `feat(api): each named officer signs in his or her own session and the last signature saves the block` |
 
 ## Module review
 - Code review: not run
@@ -45,3 +45,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **Still without a screen (F5.3):** acceptance and rejection, imaging, report, both reviews, re-sealing, corrections, user changes, opening a saved draft again. The server takes these actions, except the ones with a second signer (F5.9) and release and download (F6.8).
 - **"Review and sign" has no approved mockup.** A plain page was built from the existing cards, because no case can be submitted without it.
 - **Limit:** the lists of the Lab Manager and Team Lead return every case, without pages.
+- **F5.9, 2026-12-22:** tried in two separate browser sessions with a software token for each officer: a change of IO, a change of analyst with three officers, a correction, a new user, closing an account, a refusal, and time running out. The screens to **start** these actions belong to F5.3.
+- **Small points left:** the list "Waiting for your signature" does not refresh by itself; the signing window and the page use different titles for a change of IO.
