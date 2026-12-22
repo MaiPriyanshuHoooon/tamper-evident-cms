@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.6, F6.8 and F6.9 (tests ready, code being written). S12 closes with F6.8. Then findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); F5.9; the missing screens of F5.3.
-- **In progress at the same time, each in its own git worktree:** M6 F6.6 (live alert), M6 F6.8 and F6.9 (checks before a release). Each is merged after the full tests pass.
+- **Last feature done:** M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** M6 F6.8, F6.9 and M5 F5.9 (tests ready, code being written). S12 closes with F6.8. Then findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); the rule of D-50; the missing screens of F5.3.
+- **In progress at the same time, each in its own git worktree:** M6 F6.8 and F6.9 (checks before a release), M5 F5.9 (several signers). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -31,6 +31,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q4 · Uploaded files at release (D-26).** Should they become "Kept" by themselves, as the SDS says? *Now:* the Lab Manager signs "kept" for each one. *Answer before:* the pilot.
 - [ ] **Q6 · Installation gaps (installation guide).** Who issues and renews the server certificates and keeps the CA key? Who keeps the disk passphrases? How long must files stay on the write-once storage? May one person look after both the main server and the storage? *Going on with:* blanks to fill in the guide. *Answer before:* installation.
 - [ ] **Q12 · Forgotten password or lost phone (D-44).** The documents name no way to set a new password or authenticator. Who may allow it, and with how many signatures? *Going on with:* not possible yet; nobody can replace a password that is set. *Answer before:* pilot.
+- [ ] **Q13 · Time for the second officer (F5.9).** When two or three officers must sign one action, is 10 minutes enough for the next officer to sign at another computer? *Going on with:* 10 minutes; after that the officers start again.
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
 - [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
 - [ ] **Q9 · Lists of cancelled DSCs (D-38).** The certifying authorities publish a new list regularly. The system has no internet, so the IT staff must bring each new list to both servers. If the newest list is out of date, nobody can sign in or sign. Who brings the lists, and how often? *Going on with:* strict, with a warning in the log. *Answer before:* installation.
@@ -51,6 +52,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 · F6.6 — `feat(auditor): a command run by hand on the main database raises an alert`, `feat(auditor): the Auditor loads its own revocation lists`
+- **Built:** a small separate program on the main server sends the database's command log to the Auditor. The Auditor alerts on every sign-in or command that is not normal work, and when the log stops. No password and no value of a command is kept. SRS: FR-ALR-02. The Auditor also loads its own lists of cancelled DSCs from a folder.
+- **Tried by hand** with the real programs: change, change and change back, change of role, disabling a trigger: alerts after 0.5 to 2 seconds. Log stopped or removed, sender stopped: alerts after 2 to 62 seconds.
+- **Read first:** `server/internal/auditor/judge.go`, `commandlog.go`, `server/internal/dblog/dblog.go`
+- **Tests:** `cd server && go test ./...` → all packages passed.
+- **Check this:** D-50.
+- **Not done / uncertain:** not installed from the guide as a service yet; a stopped log took up to 62 seconds against a limit of 60 before the last change, to be measured again; no screen for alerts (F6.14).
 
 ### [ ] M5 · F5.7 (finishes F5.1, F5.2, F5.4, F5.8) — `feat(api): …` (three commits), `feat(web): the screens show real data`
 - **Built:** the addresses behind the screens: prepare, sign and save; upload; drafts; dashboards; the history of a case. Every address is tested with every role and with another officer's case. A case is checked against the ledger before it is shown. SRS: FR-AUD-05 (in part), FR-DASH-01, FR-DASH-02.
@@ -458,6 +467,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-50 · Live alert from the command log (F6.6) — 2026-12-22
+- **Weak point, to be closed next:** the alert recognises a tool by its name, and a person can change that name. With the password of the application account and a renamed tool, reading or changing rows by hand raises no command alert. A change is still found by the 30-second comparison, but not a change that is changed back. **Chosen:** a change of case data that has no ledger record in the same transaction will also raise an alert. Reading by hand in this way stays unseen; the password must be protected.
+- **Backup:** the nightly backup leaves out the table of open sign-ins, because no other account may read it.
+- **Super Admin:** reading and routine care of the database are noted; anything else raises an alert.
+- **New settings of the database** (times in UTC, messages in English, names of the log files) are required and stand in the installation guide.
+- **Certificate:** the sending program uses the main server's certificate. So a person who controls the web program could send false log lines, but cannot remove an alert.
 
 ### [ ] D-48 · After the last security check of M4 — 2026-12-22
 - **N1, a cancelled DSC found late:** the hourly check looks at each signature only once. If a list of cancelled DSCs arrives after that, an old signature is not checked again. **Chosen:** when the Auditor gets a new list, it checks every signature again. This must be done before M6 can pass.

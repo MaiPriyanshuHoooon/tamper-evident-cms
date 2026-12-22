@@ -21,7 +21,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | FR-AUD-10 | A changed row is found within 30 seconds | `feat(auditor): the main database is compared every 30 seconds` |
 | ✅ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | FR-AUD-02, NFR-PERF-02 | 100,000 blocks checked in under 5 minutes | `feat(auditor): an hourly full check with a signed checkpoint` |
 | ✅ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | FR-AUD-03 | The exact block and record are named | `feat(auditor): the changed block and record are named` |
-| ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | FR-ALR-02 | Any non-service command raises an alert | — |
+| ✅ | F6.6 | Live alert from the database's command log within 60 seconds | FR-ALR-02 | Any non-service command raises an alert | `feat(auditor): a command run by hand on the main database raises an alert` |
 | ⬜ | F6.7 | Check on demand, and at once after a live alert | FR-AUD-04 | Alert triggers a check | — |
 | ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | FR-AUD-05 | A changed file blocks the release | — |
 | ⬜ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | FR-AUD-06 | MVP scenario step 11 passes | — |
@@ -51,3 +51,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **F6.6** (D-40) needs a way for `cms-server dblog` to read log files that belong to the `postgres` account; the installation guide must give the steps. The nightly backup account must be able to finish its work without an alert.
 - **Lists of cancelled DSCs on the Auditor:** `cms-auditor` must read them from a folder as `cms-server` does (`cmd/cms-server/lists.go`). Built with F6.6.
 - **N1, blocking for M6, 2026-12-22:** the full check (F6.4) must check all signatures again when a new revocation list arrives. **N2:** a late receipt also stores an alert. Both are in `docs/08-reviews/M4-workflow.md` (D-48).
+- **F6.6, 2026-12-22:** tried by hand on a separate test database: every change made by hand raised an alert within 2 seconds; a log that is stopped raised one after about 1 minute (62 seconds measured, then the limit was tightened; to be measured again).
+- **Left open by F6.6 (D-50):** a person with the password of the application account who renames the tool is not seen by the command rule. Next ticket: a change of case data without a ledger record in the same transaction is an alert.

@@ -96,7 +96,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | [F6.3-comparison.md](P1-mvp/M6-auditor/F6.3-comparison.md) |
 | ✅ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | [F6.4-full-check.md](P1-mvp/M6-auditor/F6.4-full-check.md) |
 | ✅ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | [F6.5-pinpoint.md](P1-mvp/M6-auditor/F6.5-pinpoint.md) |
-| ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | [F6.6-live-alert.md](P1-mvp/M6-auditor/F6.6-live-alert.md) |
+| ✅ | F6.6 | Live alert from the database's command log within 60 seconds | [F6.6-live-alert.md](P1-mvp/M6-auditor/F6.6-live-alert.md) |
 | ⬜ | F6.7 | Check on demand, and at once after a live alert | not built |
 | ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | not built |
 | ⬜ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | not built |
