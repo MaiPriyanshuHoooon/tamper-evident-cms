@@ -141,8 +141,8 @@ func TestHandler_BodyLimitMethodsAndPaths_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	h := newHTTPEnv(t)
 	c := h.client(t, 0, h.main.TLS)
-	if auditor.MaxBlockBytes != 1<<20 {
-		t.Fatalf("MaxBlockBytes = %d, want 1 MiB", auditor.MaxBlockBytes)
+	if auditor.MaxBlockBytes != 2<<20 {
+		t.Fatalf("MaxBlockBytes = %d, want 2 MiB: a 1 MiB content (ledger limit) plus certificates and signatures must fit", auditor.MaxBlockBytes)
 	}
 	if status, _ := do(t, c, "POST", h.ts.URL+"/blocks", bytes.Repeat([]byte("a"), auditor.MaxBlockBytes+1)); status != http.StatusRequestEntityTooLarge {
 		t.Errorf("body over the limit = %d, want 413", status)

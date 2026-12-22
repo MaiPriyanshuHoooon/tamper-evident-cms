@@ -1,0 +1,152 @@
+// Package auditor is the Auditor server: it keeps its own copy of every whole
+// block and answers each with a signed receipt (FR-AUD-01, ADR-003). It runs on
+// a separate machine, with its own database, accounts and signing key.
+package auditor
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+)
+
+// MaxBlockBytes is the largest envelope taken. A block's content may be 1 MiB,
+// and the envelope adds certificates and signatures. A block that the main
+// server can save must never be refused for its size, or the feed stops at it.
+const MaxBlockBytes = 2 << 20
+
+// ErrRefused means the block does not fit the Auditor's copy or is not a valid
+// block. Nothing was stored. Any other error is a fault: send the block again.
+var ErrRefused = errors.New("auditor: block refused")
+
+// Auditor receives blocks into its own database.
+type Auditor struct {
+	conn *sql.DB
+	key  *Key
+	now  func() time.Time
+}
+
+// New returns an Auditor. conn is signed in as cms_auditor; now is its clock.
+func New(conn *sql.DB, key *Key, now func() time.Time) *Auditor {
+	return &Auditor{conn: conn, key: key, now: now}
+}
+
+// Receive checks one block, stores it with its receipt and returns the receipt.
+// A block that is already stored gets the same receipt again.
+//
+// limit: one advisory lock means one block is received at a time, as on the
+// main server (SDS §3.3).
+func (a *Auditor) Receive(ctx context.Context, envelope []byte) (ledger.Receipt, error) {
+	var none ledger.Receipt
+	if len(envelope) > MaxBlockBytes {
+		return none, fmt.Errorf("%w: larger than %d bytes", ErrRefused, MaxBlockBytes)
+	}
+	e, err := ledger.ParseEnvelope(envelope)
+	if err != nil {
+		return none, fmt.Errorf("%w: %v", ErrRefused, err)
+	}
+	// Check 2 (SDS §3.6): the code is worked out here, from the bytes received.
+	b, err := ledger.NewBlock(e)
+	if err != nil {
+		return none, fmt.Errorf("%w: %v", ErrRefused, err)
+	}
+
+	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	defer tx.Rollback() // no effect after Commit
+	// A statement of its own, so that the reads below see what was committed
+	// while waiting for the lock.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: lock: %w", b.N, err)
+	}
+
+	stored, err := storedReceipt(ctx, tx, b.N)
+	switch {
+	case err == nil:
+		if stored.Code != b.Code {
+			return none, fmt.Errorf("%w: another block is already stored as number %d", ErrRefused, b.N)
+		}
+		return stored, nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return none, fmt.Errorf("auditor: receive block %d: read receipt: %w", b.N, err)
+	}
+
+	// Check 1: the next number, chained to this server's own last code.
+	var last int64
+	var lastCode []byte
+	err = tx.QueryRowContext(ctx, `SELECT n, code FROM blocks ORDER BY n DESC LIMIT 1`).Scan(&last, &lastCode)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return none, fmt.Errorf("auditor: receive block %d: read last block: %w", b.N, err)
+	}
+	var prev [32]byte // all zeros before block 1
+	copy(prev[:], lastCode)
+	if b.N != last+1 || e.Prev != prev {
+		return none, fmt.Errorf("%w: block %d does not follow block %d", ErrRefused, b.N, last)
+	}
+
+	// Check 3: this server's own count for the case.
+	var caseRef sql.NullString
+	var caseSeq sql.NullInt64
+	if b.CaseRef != "" {
+		var count int64
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM blocks WHERE case_ref = $1`, b.CaseRef).Scan(&count); err != nil {
+			return none, fmt.Errorf("auditor: receive block %d: count case: %w", b.N, err)
+		}
+		if b.CaseSeq != count+1 {
+			return none, fmt.Errorf("%w: case %q has %d blocks, block %d says it is number %d", ErrRefused, b.CaseRef, count, b.N, b.CaseSeq)
+		}
+		caseRef = sql.NullString{String: b.CaseRef, Valid: true}
+		caseSeq = sql.NullInt64{Int64: b.CaseSeq, Valid: true}
+	}
+
+	// Checks 4 to 7 (signatures, permission, times, hold) go here: feature F6.2.
+
+	r := ledger.Receipt{
+		N: b.N, Code: b.Code, Alg: b.Alg, CaseRef: b.CaseRef, CaseSeq: b.CaseSeq,
+		Time: a.now().UTC().Truncate(time.Second),
+	}
+	signed, err := r.Bytes()
+	if err != nil {
+		return none, fmt.Errorf("auditor: receipt for block %d: %w", b.N, err)
+	}
+	if r.Sig, err = a.key.sign(signed); err != nil {
+		return none, fmt.Errorf("auditor: sign receipt for block %d: %w", b.N, err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO blocks (n, case_ref, case_seq, alg, code, envelope, received_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		b.N, caseRef, caseSeq, b.Alg, b.Code[:], b.Envelope, r.Time); err != nil {
+		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO receipts (n, alg, code, received_at, late, sig) VALUES ($1, $2, $3, $4, $5, $6)`,
+		r.N, r.Alg, r.Code[:], r.Time, r.Late, r.Sig); err != nil {
+		return none, fmt.Errorf("auditor: store receipt %d: %w", b.N, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: commit: %w", b.N, err)
+	}
+	return r, nil
+}
+
+// storedReceipt returns the receipt already given for block n, or sql.ErrNoRows.
+func storedReceipt(ctx context.Context, tx *sql.Tx, n int64) (ledger.Receipt, error) {
+	r := ledger.Receipt{N: n}
+	var code []byte
+	var caseRef sql.NullString
+	var caseSeq sql.NullInt64
+	err := tx.QueryRowContext(ctx,
+		`SELECT b.case_ref, b.case_seq, r.alg, r.code, r.received_at, r.late, r.sig
+		 FROM blocks b JOIN receipts r ON r.n = b.n WHERE b.n = $1`, n).
+		Scan(&caseRef, &caseSeq, &r.Alg, &code, &r.Time, &r.Late, &r.Sig)
+	if err != nil {
+		return ledger.Receipt{}, err
+	}
+	copy(r.Code[:], code)
+	r.CaseRef, r.CaseSeq, r.Time = caseRef.String, caseSeq.Int64, r.Time.UTC()
+	return r, nil
+}

@@ -71,6 +71,13 @@ Only custody and decision steps are signed. Only the report download and comment
 
 ## 6. Auditor
 *Planned (M6, M7).* You sign in on the Auditor server, which works even if the main server is down.
+
+**Setting up the Auditor server** (its administrator, once). Built: the program receives blocks and answers with receipts. The main server does not send them yet.
+1. Create an empty PostgreSQL database and run `cms-auditor install -db <superuser address of that database>`. Set the service password with psql's `\password cms_auditor`.
+2. Make the signing key (ECDSA P-256, PKCS#8) and the server certificate. Keep both keys readable by their owner only.
+3. Write the configuration file, also readable by its owner only: `listen`, `database`, `signing_key`, `tls_cert`, `tls_key` and `main_fingerprint` (SHA-256 of the main server's certificate).
+4. Run `cms-auditor serve -config <file>`.
+5. Give the main server the public half of the signing key and the fingerprint of this certificate.
 - **Integrity checks:** the hourly result for the whole ledger, and immediate checks.
 - **Hash-chained ledger:** the latest blocks and their codes.
 - **Alerts:** a live alert within 60 seconds of any database command that is not from a service account, with the changed block, the case affected and linked activity. An alert raised out of hours is shown at your next sign-in.

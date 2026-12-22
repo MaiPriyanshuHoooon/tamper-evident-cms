@@ -47,6 +47,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Orchestrator**: the main Opus 5.6 session; plans, splits work, briefs subagents and logs everything in `REVIEW.md` for the user's review.
 - **Part A / Part B**: the two halves of the Section 63 certificate. Part A is by the person in charge of the source of the record; Part B is by the expert.
 - **Phases (P1–P3)**: P1 MVP, P2 court and pilot, P3 retention. Build phases B0–B7 are the order of work.
+- **Pinned certificate** [L 25]: the one certificate a server accepts from the other side, known by its SHA-256 fingerprint.
 - **Pinpointing** [L 04]: walking the Merkle tree from the root down to find exactly which block changed.
 - **Priority**: Critical, Urgent or Routine, set by the Lab Manager.
 - **Receipt** [L 11]: the Auditor's signed answer when it stores a block. Nothing is released or exported without receipts for every block of the case.

@@ -54,7 +54,7 @@ ledger_blocks(
   alg, code,                           -- 'SHA-256', SHA-256(envelope)
   envelope   bytea,                    -- the whole block, exact bytes: content, then sig and cert, or the sign-in record number (§3.2)
   UNIQUE(case_ref, case_seq))
-receipts(n PRIMARY KEY, code, received_at, sig)        -- the Auditor's signed receipt
+receipts(n PRIMARY KEY, alg, code, received_at, late, sig) -- the Auditor's signed receipt
 revocation_lists(sha256 PRIMARY KEY, alg, issuer, issued_on, body)
 ```
 - The signature and certificate (or, for a session action, the sign-in record number) are **inside** `envelope`, so the code covers them. The other columns are copies used for searching, and every check compares them with the envelope.
@@ -96,7 +96,7 @@ audit_queue(id, event)                                      -- waiting to be sen
 ### 2.5 Auditor database (separate server, add-only)
 ```
 blocks(n, case_ref, case_seq, alg, code, envelope, received_at)      -- full copy
-receipts(n, code, received_at, sig)
+receipts(n, alg, code, received_at, late, sig)
 checks(id, time, kind, blocks, root_main, root_auditor, result, alert_no)
 checkpoints(id, size, root, time, sig)
 case_counts(case_ref, count, last_code, time, sig)                   -- signed count, §3.6
@@ -121,6 +121,7 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 |---|---|---|---|---|---|
 | `cms_app` | `cms-server` | Server 1 | read, insert, update | read, insert | read, insert, update |
 | `cms_auditor_ro` | `cms-auditor` | Auditor server, with its own TLS certificate | read | read | `item_secrets`: the encrypted value only (no key exists in the database) |
+| `cms_auditor` | `cms-auditor`, on **its own database** on the Auditor server, not the main database | Auditor server | — (that database has only `blocks` and `receipts`: read, insert) | — | — |
 | `cms_backup` | Backup job | Server 1 | read | read | read (already encrypted) |
 | `cms_admin_<name>` | Super Admin, one database account each, for health figures | Gateway (P2); a named PC in P1 | **none** | **none** | **none** |
 | `cms_owner` | Nobody: `NOLOGIN` | — | owns all tables | owns | owns |
@@ -440,6 +441,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Auditor → main | `POST /system-blocks` | Add a hold, restore or release block |
 | Auditor → main | PostgreSQL as `cms_auditor_ro`; storage, read only | Checks |
 
+- **Certificates:** TLS 1.3 only. Each server holds the SHA-256 of the other's certificate and accepts no other, and none outside its validity dates (ADR-019).
+- **Size:** `POST /blocks` takes at most 2 MiB: a content of up to 1 MiB with its certificates and signatures.
+- **Receipt signature:** ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `case_seq`, `code`, `late`, `n`, `time` (`case` and `case_seq` left out for a block of no case).
 - **Auditor's own screens:** served by `cms-auditor`. The Auditor signs in there with a password and code kept only on that server, and the DSC. They work when the main server is down (FR-AUD-09).
 
 ## 12. Security design
