@@ -21,6 +21,7 @@ import (
 
 type env struct {
 	a     *auditor.Auditor
+	pki   *audittest.PKI // its root is the one the Auditor trusts
 	key   *auditor.Key
 	clock *audittest.Clock
 	url   string
@@ -32,14 +33,48 @@ func newEnv(t *testing.T) env {
 	t.Helper()
 	u, admin := audittest.NewDB(t)
 	svc := dbtest.As(t, u, "cms_auditor")
-	e := env{key: audittest.Key(t), clock: &audittest.Clock{T: audittest.Time}, url: u, admin: admin, svc: svc}
-	e.a = auditor.New(svc, e.key, e.clock.Now)
+	return envWith(t, u, admin, svc, audittest.NewPKI(t))
+}
+
+// envWith is an Auditor that trusts the PKI given and holds its first revocation list.
+func envWith(t *testing.T, u string, admin, svc *sql.DB, pki *audittest.PKI) env {
+	t.Helper()
+	audittest.StoreList(t, admin, pki.CRL)
+	e := env{pki: pki, key: audittest.Key(t), clock: &audittest.Clock{T: audittest.Time}, url: u, admin: admin, svc: svc}
+	e.a = e.restart(svc)
 	return e
+}
+
+// restart is another Auditor process on the same database.
+func (e env) restart(conn *sql.DB) *auditor.Auditor {
+	return auditor.New(conn, e.key, e.clock.Now, e.pki.Pool)
+}
+
+// chain starts a chain signed under the Auditor's root.
+func (e env) chain(t *testing.T) *audittest.Chain {
+	t.Helper()
+	return audittest.NewChainWith(t, e.pki)
+}
+
+// load sends every block of the chain that the Auditor does not hold yet, each at
+// its own saved_at, and expects every receipt on time.
+func (e env) load(t *testing.T, c *audittest.Chain) {
+	t.Helper()
+	for _, b := range c.Blocks[count(t, e.admin, "blocks"):] {
+		en, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.clock.T = en.SavedAt
+		if r := e.receive(t, b); r.Late {
+			t.Fatalf("block %d was receipted late", b.N)
+		}
+	}
 }
 
 func (e env) receive(t *testing.T, b ledger.Block) ledger.Receipt {
 	t.Helper()
-	r, err := e.a.Receive(context.Background(), b.Envelope)
+	r, err := e.a.Receive(context.Background(), b.Envelope, e.clock.T)
 	if err != nil {
 		t.Fatalf("Receive block %d: %v", b.N, err)
 	}
@@ -50,7 +85,7 @@ func (e env) receive(t *testing.T, b ledger.Block) ledger.Receipt {
 func (e env) refused(t *testing.T, envelope []byte) {
 	t.Helper()
 	before := dump(t, e.admin)
-	_, err := e.a.Receive(context.Background(), envelope)
+	_, err := e.a.Receive(context.Background(), envelope, e.clock.T)
 	if !errors.Is(err, auditor.ErrRefused) {
 		t.Fatalf("Receive = %v, want ErrRefused", err)
 	}
@@ -98,10 +133,13 @@ func count(t *testing.T, conn *sql.DB, table string) int {
 func TestReceive_StoresWholeBlockAndSignsReceipt_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	c := audittest.NewChain(t)
+	c := e.chain(t)
+	e.load(t, c)
 	// A case block, a block of no case, a second case, then the first case again.
-	for i, b := range []ledger.Block{c.Add("318/2026"), c.Add(""), c.Add("9/2026"), c.Add("318/2026")} {
-		e.clock.T = audittest.Time.Add(time.Duration(i) * time.Second)
+	for i, caseRef := range []string{"318/2026", "", "9/2026", "318/2026"} {
+		c.At = audittest.Time.Add(time.Duration(i) * time.Second)
+		e.clock.T = c.At
+		b := c.Add(caseRef)
 		r := e.receive(t, b)
 		want := ledger.Receipt{
 			N: b.N, Code: sha256.Sum256(b.Envelope), Alg: "SHA-256",
@@ -141,7 +179,8 @@ func TestReceive_StoresWholeBlockAndSignsReceipt_FR_AUD_01(t *testing.T) {
 func TestReceive_SameBlockAgainGivesSameReceipt_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	c := audittest.NewChain(t)
+	c := e.chain(t)
+	e.load(t, c)
 	b1, b2 := c.Add("318/2026"), c.Add("318/2026")
 	first := e.receive(t, b1)
 	e.receive(t, b2)
@@ -149,12 +188,12 @@ func TestReceive_SameBlockAgainGivesSameReceipt_FR_AUD_01(t *testing.T) {
 
 	e.clock.T = audittest.Time.Add(time.Hour)
 	// The same Auditor, and one restarted on the same database: no second receipt is made.
-	for _, a := range []*auditor.Auditor{e.a, auditor.New(e.svc, e.key, e.clock.Now)} {
-		again, err := a.Receive(context.Background(), b1.Envelope)
+	for _, a := range []*auditor.Auditor{e.a, e.restart(e.svc)} {
+		again, err := a.Receive(context.Background(), b1.Envelope, e.clock.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !again.Time.Equal(first.Time) || !bytes.Equal(again.Sig, first.Sig) || again.N != 1 ||
+		if !again.Time.Equal(first.Time) || !bytes.Equal(again.Sig, first.Sig) || again.N != audittest.Preamble+1 ||
 			again.Code != first.Code || again.CaseSeq != first.CaseSeq || again.Late != first.Late {
 			t.Fatalf("receipt changed on resend: %+v, first %+v", again, first)
 		}
@@ -170,15 +209,16 @@ func TestReceive_SameBlockAgainGivesSameReceipt_FR_AUD_01(t *testing.T) {
 func TestReceive_DifferentBlockWithStoredNumberRefused_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	c := audittest.NewChain(t)
+	c := e.chain(t)
+	e.load(t, c)
 	b1 := c.Add("318/2026")
 	e.receive(t, b1)
 	other := c.Envelope("318/2026", "rewritten")
-	other.N, other.Prev, other.CaseSeq = 1, [32]byte{}, 1
+	other.N, other.Prev, other.CaseSeq = b1.N, c.Blocks[len(c.Blocks)-2].Code, 1
 	e.refused(t, c.Block(other).Envelope)
 
 	// Tampered block: one value in the content of a stored block is changed.
-	tampered := bytes.Replace(b1.Envelope, []byte(`"note":"n"`), []byte(`"note":"x"`), 1)
+	tampered := bytes.Replace(b1.Envelope, []byte(`Cheating by personation`), []byte(`Cheating by persuasion`), 1)
 	if bytes.Equal(tampered, b1.Envelope) {
 		t.Fatal("test did not change the envelope")
 	}
@@ -189,25 +229,27 @@ func TestReceive_DifferentBlockWithStoredNumberRefused_FR_AUD_01(t *testing.T) {
 func TestReceive_RefusesBrokenChain_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	c := audittest.NewChain(t)
+	c := e.chain(t)
 
-	first := c.Envelope("", "n")
+	first, err := ledger.ParseEnvelope(c.Blocks[0].Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
 	first.Prev[0] = 1
-	e.refused(t, c.Block(first).Envelope) // block 1 must have 32 zero bytes as prev
-	first = c.Envelope("", "n")
-	first.N = 2
-	e.refused(t, c.Block(first).Envelope)
+	e.refusedAs(t, c.Block(first), 1) // block 1 must have 32 zero bytes as prev
+	first.Prev[0], first.N = 0, 2
+	e.refusedAs(t, c.Block(first), 1)
 
-	e.receive(t, c.Add(""))
+	e.load(t, c)
 	gap := c.Envelope("", "n")
-	gap.N = 3
-	e.refused(t, c.Block(gap).Envelope)
+	gap.N += 2
+	e.refusedAs(t, c.Block(gap), 1)
 	wrong := c.Envelope("", "n")
 	wrong.Prev[31] ^= 1
-	e.refused(t, c.Block(wrong).Envelope)
+	e.refusedAs(t, c.Block(wrong), 1)
 	zero := c.Envelope("", "n")
 	zero.Prev = [32]byte{}
-	e.refused(t, c.Block(zero).Envelope)
+	e.refusedAs(t, c.Block(zero), 1)
 
 	e.receive(t, c.Add("")) // the honest next block is still accepted
 }
@@ -216,24 +258,26 @@ func TestReceive_RefusesBrokenChain_FR_AUD_01(t *testing.T) {
 func TestReceive_RefusesWrongCaseNumber_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	c := audittest.NewChain(t)
+	c := e.chain(t)
+	e.load(t, c)
 	e.receive(t, c.Add("318/2026"))
 	e.receive(t, c.Add("9/2026"))
 	for _, seq := range []int64{1, 3} {
 		x := c.Envelope("318/2026", "n")
 		x.CaseSeq = seq
-		e.refused(t, c.Block(x).Envelope)
+		e.refusedAs(t, c.Block(x), 3)
 	}
 	x := c.Envelope("77/2026", "n")
 	x.CaseSeq = 2
-	e.refused(t, c.Block(x).Envelope)
+	e.refusedAs(t, c.Block(x), 3)
 	e.receive(t, c.Add("318/2026"))
 }
 
 func TestReceive_RefusesBytesThatAreNotACanonicalEnvelope_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	c := audittest.NewChain(t)
+	c := e.chain(t)
+	e.load(t, c)
 	good := c.Add("318/2026").Envelope
 	for name, b := range map[string][]byte{
 		"empty":         nil,
@@ -247,13 +291,15 @@ func TestReceive_RefusesBytesThatAreNotACanonicalEnvelope_FR_AUD_01(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) { e.refused(t, b) })
 	}
-	e.receive(t, c.Blocks[0])
+	e.receive(t, c.Blocks[audittest.Preamble])
 }
 
 func TestReceive_AtOnceStoresOneBlockAndOneReceipt_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	b := audittest.NewChain(t).Add("318/2026")
+	c := e.chain(t)
+	e.load(t, c)
+	b := c.Add("318/2026")
 	got := make([]ledger.Receipt, 8)
 	errs := make([]error, len(got))
 	var wg sync.WaitGroup
@@ -261,7 +307,7 @@ func TestReceive_AtOnceStoresOneBlockAndOneReceipt_FR_AUD_01(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			got[i], errs[i] = e.a.Receive(context.Background(), b.Envelope)
+			got[i], errs[i] = e.a.Receive(context.Background(), b.Envelope, e.clock.T)
 		}()
 	}
 	wg.Wait()
@@ -273,7 +319,7 @@ func TestReceive_AtOnceStoresOneBlockAndOneReceipt_FR_AUD_01(t *testing.T) {
 			t.Fatal("two different receipts for one block")
 		}
 	}
-	if count(t, e.admin, "blocks") != 1 || count(t, e.admin, "receipts") != 1 {
+	if count(t, e.admin, "blocks") != audittest.Preamble+1 || count(t, e.admin, "receipts") != audittest.Preamble+1 {
 		t.Fatal("want exactly one block and one receipt")
 	}
 }
@@ -282,15 +328,17 @@ func TestReceive_AtOnceStoresOneBlockAndOneReceipt_FR_AUD_01(t *testing.T) {
 func TestReceive_BlockAndReceiptStoredTogether_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	b := audittest.NewChain(t).Add("318/2026")
+	c := e.chain(t)
+	e.load(t, c)
+	b := c.Add("318/2026")
 	if _, err := e.admin.Exec(`REVOKE INSERT ON receipts FROM cms_auditor`); err != nil {
 		t.Fatal(err)
 	}
-	_, err := e.a.Receive(context.Background(), b.Envelope)
+	_, err := e.a.Receive(context.Background(), b.Envelope, e.clock.T)
 	if err == nil || errors.Is(err, auditor.ErrRefused) {
 		t.Fatalf("Receive = %v, want a storage fault (not a refusal)", err)
 	}
-	if count(t, e.admin, "blocks") != 0 {
+	if count(t, e.admin, "blocks") != audittest.Preamble {
 		t.Fatal("the block was stored without its receipt")
 	}
 }
@@ -298,10 +346,12 @@ func TestReceive_BlockAndReceiptStoredTogether_FR_AUD_01(t *testing.T) {
 func TestAuditorDatabase_IsAddOnly_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	e.receive(t, audittest.NewChain(t).Add("318/2026"))
+	c := e.chain(t)
+	c.Add("318/2026")
+	e.load(t, c)
 	before := dump(t, e.admin)
-	for _, table := range []string{"blocks", "receipts", "schema_migrations"} {
-		col := map[string]string{"blocks": "code", "receipts": "code", "schema_migrations": "sha256"}[table]
+	for _, table := range []string{"blocks", "receipts", "revocation_lists", "schema_migrations"} {
+		col := map[string]string{"blocks": "code", "receipts": "code", "revocation_lists": "sha256", "schema_migrations": "sha256"}[table]
 		for _, stmt := range []string{
 			"UPDATE " + table + " SET " + col + " = " + col,
 			"DELETE FROM " + table,
@@ -341,7 +391,7 @@ func TestNoSharedDatabaseAccount_FR_AUD_01(t *testing.T) {
 		if role != "cms_emergency" && connect {
 			t.Errorf("main account %s may connect to the Auditor database", role)
 		}
-		for _, table := range []string{"blocks", "receipts"} {
+		for _, table := range []string{"blocks", "receipts", "revocation_lists"} {
 			var any bool
 			if err := e.admin.QueryRow(`SELECT has_table_privilege($1, $2, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')`, role, table).Scan(&any); err != nil {
 				t.Fatal(err)

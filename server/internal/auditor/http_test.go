@@ -61,7 +61,8 @@ func TestPostBlocks_AnswersReceiptOrRefusal_FR_AUD_01(t *testing.T) {
 	t.Parallel()
 	h := newHTTPEnv(t)
 	c := h.client(t, 0, h.main.TLS)
-	chain := audittest.NewChain(t)
+	chain := h.chain(t)
+	h.load(t, chain)
 	b := chain.Add("318/2026")
 	status, body := do(t, c, "POST", h.ts.URL+"/blocks", b.Envelope)
 	if status != http.StatusOK {
@@ -71,19 +72,19 @@ func TestPostBlocks_AnswersReceiptOrRefusal_FR_AUD_01(t *testing.T) {
 	if err := json.Unmarshal(body, &r); err != nil {
 		t.Fatal(err)
 	}
-	if r.N != 1 || r.Code != b.Code || r.CaseRef != "318/2026" || r.CaseSeq != 1 {
+	if r.N != audittest.Preamble+1 || r.Code != b.Code || r.CaseRef != "318/2026" || r.CaseSeq != 1 {
 		t.Fatalf("receipt = %+v", r)
 	}
 	if err := r.Verify(h.key.Public()); err != nil {
 		t.Fatal(err)
 	}
 	gap := chain.Envelope("318/2026", "n")
-	gap.N = 9
+	gap.N += 7
 	status, _ = do(t, c, "POST", h.ts.URL+"/blocks", chain.Block(gap).Envelope)
 	if status != http.StatusConflict {
 		t.Fatalf("a refused block answered %d, want 409", status)
 	}
-	if count(t, h.admin, "blocks") != 1 {
+	if count(t, h.admin, "blocks") != audittest.Preamble+1 {
 		t.Fatal("the refused block was stored")
 	}
 }
@@ -91,7 +92,7 @@ func TestPostBlocks_AnswersReceiptOrRefusal_FR_AUD_01(t *testing.T) {
 func TestPostBlocks_OnlyTheMainServersCertificate_NFR_SEC_02(t *testing.T) {
 	t.Parallel()
 	h := newHTTPEnv(t)
-	b := audittest.NewChain(t).Add("318/2026")
+	b := h.chain(t).Blocks[0]
 	// Same name as the main server's certificate, another key.
 	impostor := audittest.NewCert(t, "main")
 	for name, c := range map[string]*http.Client{
@@ -128,7 +129,7 @@ func TestHandler_WithoutTLSRefuses_NFR_SEC_02(t *testing.T) {
 	e := newEnv(t)
 	ts := httptest.NewServer(e.a.Handler())
 	t.Cleanup(ts.Close)
-	status, _ := do(t, ts.Client(), "POST", ts.URL+"/blocks", audittest.NewChain(t).Add("").Envelope)
+	status, _ := do(t, ts.Client(), "POST", ts.URL+"/blocks", e.chain(t).Blocks[0].Envelope)
 	if status != http.StatusForbidden {
 		t.Errorf("POST over plain HTTP = %d, want 403", status)
 	}
@@ -160,10 +161,114 @@ func TestHandler_BodyLimitMethodsAndPaths_FR_AUD_01(t *testing.T) {
 	if count(t, h.admin, "blocks") != 0 {
 		t.Fatal("something was stored")
 	}
-	// A large but honest block (a long certificate chain or many fields) passes.
-	chain := audittest.NewChain(t)
-	big := chain.Block(chain.Envelope("318/2026", strings.Repeat("a", 200_000)))
+	// A large but honest block (a long certificate chain) passes.
+	chain := h.chain(t)
+	h.load(t, chain)
+	large := chain.Envelope("318/2026", "n")
+	certs := large.Signatures[0].Certs
+	for len(strings.Join(certs, "")) < 200_000 {
+		certs = append(certs, certs[1]) // the root again and again
+	}
+	large.Signatures[0].Certs = certs
+	big := chain.Block(large)
 	if status, body := do(t, c, "POST", h.ts.URL+"/blocks", big.Envelope); status != 200 {
 		t.Fatalf("a 200 kB block = %d %s", status, body)
+	}
+}
+
+// postAt sends one block with the main server's clock in the Cms-Server-Time header ("" for none).
+func postAt(t *testing.T, c *http.Client, url, clock string, body []byte) (*http.Response, []byte) {
+	t.Helper()
+	req, err := http.NewRequest("POST", url+"/blocks", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clock != "" {
+		req.Header.Set("Cms-Server-Time", clock)
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res, b
+}
+
+// Check 6 over HTTP: the main server's clock is read from Cms-Server-Time, RFC 3339 in UTC.
+func TestPostBlocks_ReadsTheMainServersClock_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	h := newHTTPEnv(t)
+	c := h.client(t, 0, h.main.TLS)
+	chain := h.chain(t)
+	h.load(t, chain)
+	for _, v := range []struct {
+		clock string
+		late  bool
+	}{
+		{"2026-12-15T09:00:00Z", false},
+		{"2026-12-15T09:00:59Z", false},
+		{"2026-12-15T09:01:02Z", true},
+		{"2026-12-15T08:58:58Z", true},
+		{"", true},
+		{"yesterday", true},
+	} {
+		b := chain.Add("")
+		res, body := postAt(t, c, h.ts.URL, v.clock, b.Envelope)
+		var r ledger.Receipt
+		if res.StatusCode != http.StatusOK || json.Unmarshal(body, &r) != nil {
+			t.Fatalf("clock %q: %d %s (the block is stored)", v.clock, res.StatusCode, body)
+		}
+		if r.N != b.N || r.Late != v.late {
+			t.Errorf("clock %q: late = %v, want %v", v.clock, r.Late, v.late)
+		}
+		if err := r.Verify(h.key.Public()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A refusal says which check failed: status 409 and JSON {"check": n, "error": text}.
+func TestPostBlocks_RefusalNamesTheCheck_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	h := newHTTPEnv(t)
+	c := h.client(t, 0, h.main.TLS)
+	chain := h.chain(t)
+	p := chain.Propose(audittest.SA, audittest.TL, "Team Lead", true)
+	h.load(t, chain)
+	gap := chain.Envelope("", "n")
+	gap.N++
+	forged := chain.Confirmation(audittest.LM, p)
+	forged.Signatures = []ledger.Signature{h.pki.Sign(audittest.IO.Cert, audittest.LM.ID, forged.Content)}
+	for check, b := range map[int]ledger.Block{
+		1: chain.Block(gap),
+		4: chain.Make(forged),
+		5: chain.Make(chain.Confirmation(audittest.SA, p)),
+	} {
+		res, body := postAt(t, c, h.ts.URL, "2026-12-15T09:00:00Z", b.Envelope)
+		var got struct {
+			Check int    `json:"check"`
+			Error string `json:"error"`
+		}
+		if res.StatusCode != http.StatusConflict || json.Unmarshal(body, &got) != nil {
+			t.Fatalf("check %d: answered %d %s, want 409 with JSON", check, res.StatusCode, body)
+		}
+		if res.Header.Get("Content-Type") != "application/json" || got.Check != check || got.Error == "" {
+			t.Errorf("check %d: answer %s (%s)", check, body, res.Header.Get("Content-Type"))
+		}
+	}
+	if count(t, h.admin, "blocks") != len(chain.Blocks) {
+		t.Fatal("a refused block was stored")
+	}
+}
+
+// The Auditor takes exactly what the main server may save (one constant).
+func TestMaxBlockBytes_IsTheLedgersLimit_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	if auditor.MaxBlockBytes != ledger.MaxEnvelopeBytes {
+		t.Fatalf("auditor %d, ledger %d", auditor.MaxBlockBytes, ledger.MaxEnvelopeBytes)
 	}
 }

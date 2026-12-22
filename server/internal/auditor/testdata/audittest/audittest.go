@@ -29,7 +29,6 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // Time is the fixed time of the fake Auditor clock.
@@ -177,69 +176,4 @@ func ServeTLS(t testing.TB, h http.Handler, cfg *tls.Config) *httptest.Server {
 	ts.StartTLS()
 	t.Cleanup(ts.Close)
 	return ts
-}
-
-// Chain builds a ledger in memory, block after block, as the main server would.
-type Chain struct {
-	t      testing.TB
-	Blocks []ledger.Block
-	seq    map[string]int64
-}
-
-// NewChain starts an empty chain.
-func NewChain(t testing.TB) *Chain { return &Chain{t: t, seq: map[string]int64{}} }
-
-// Content returns canonical content for a case ("" for none).
-func Content(t testing.TB, caseRef, note string) []byte {
-	t.Helper()
-	id, err := ledger.NewID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := ledger.Content{
-		Action: "evidence.add", Actor: "officer-1", Case: caseRef,
-		Data: map[string]any{"note": note}, ID: id, Role: "io", Time: Time,
-	}.Bytes()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
-}
-
-// Envelope returns the envelope that would follow the chain, for the case given.
-// The signature is a placeholder: checking it is F6.2.
-func (c *Chain) Envelope(caseRef, note string) ledger.Envelope {
-	c.t.Helper()
-	e := ledger.Envelope{
-		N: int64(len(c.Blocks)) + 1, Content: Content(c.t, caseRef, note), SavedAt: Time,
-		Signatures: []ledger.Signature{{By: "officer-1", Certs: []string{"AAAA"}, CRLs: []string{"BBBB"}, Sig: "CCCC"}},
-	}
-	if len(c.Blocks) > 0 {
-		e.Prev = c.Blocks[len(c.Blocks)-1].Code
-	}
-	if caseRef != "" {
-		e.CaseSeq = c.seq[caseRef] + 1
-	}
-	return e
-}
-
-// Block turns an envelope into a block without adding it to the chain.
-func (c *Chain) Block(e ledger.Envelope) ledger.Block {
-	c.t.Helper()
-	b, err := ledger.NewBlock(e)
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	return b
-}
-
-// Add appends the next block for the case and returns it.
-func (c *Chain) Add(caseRef string) ledger.Block {
-	c.t.Helper()
-	b := c.Block(c.Envelope(caseRef, "n"))
-	c.Blocks = append(c.Blocks, b)
-	if caseRef != "" {
-		c.seq[caseRef]++
-	}
-	return b
 }
