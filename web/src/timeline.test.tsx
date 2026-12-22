@@ -30,6 +30,24 @@ describe("custody timeline", () => {
     expect(html).toContain(`title="${fp}"`);
   });
 
+  it("has a column heading for each part of a step", () => {
+    const heads = [...html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1]!.replace("&#x27;", "'"));
+    expect(heads.slice(0, 6)).toEqual(["Case block", "Date and time", "Step", "Action and officer", "Ledger block", "Auditor's receipt"]);
+  });
+
+  it("draws a long timeline in parts, states the total and never leaves out a step without a receipt", () => {
+    const steps = Array.from({ length: 120 }, (_, i) => ({ ...data.steps[0]!, case_seq: i + 1, ledger_block: 1000 + i, receipt: i !== 99 }));
+    const long = show({ ...data, case_blocks: { count: 120, missing: 0 }, steps }).replaceAll("<!-- -->", "");
+    expect(long.match(/ of 120<\/strong>/g)).toHaveLength(51);
+    expect(long).toContain(">100 of 120<");
+    expect(long).not.toContain(">51 of 120<");
+    expect(long).toContain("120 steps are recorded for this case.");
+    expect(long).toContain("Showing 51 of 120");
+    expect(long).toContain("Show more");
+    expect(long).toContain("Show all");
+    expect(html).not.toContain("steps are recorded");
+  });
+
   it("says the case was checked only when every check matched", () => {
     expect(html).toContain("Checked against the ledger on opening");
     const failed: Timeline[] = [

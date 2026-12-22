@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import type { CheckResult, Timeline } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
+import { MAX_ROWS } from "./motion";
 import { href, ROLE_NAMES } from "./nav";
 import { Status, type StatusValue } from "./status";
 import { Banner, Card, Hash, Loaded, Note, PageHead, Table, useLoad } from "./ui";
@@ -39,33 +40,36 @@ export function TimelineView({ data }: { data: Timeline }) {
       )}
       <div className="columns">
         <Card title="Custody timeline" note="Every custody step and decision is signed with DSC and added to the ledger">
-          {data.steps.length === 0 && <p className="empty">No step is recorded yet.</p>}
-          {data.steps.length > 0 && (
-            <ol className="timeline">
-              {data.steps.map((s) => (
-                <li key={s.case_seq}>
-                  <div className="when">
-                    <strong>{s.case_seq} of {count}</strong>
-                    <span className="mono">{formatDateTime(s.time)}</span>
-                    <span>Step {s.step}</span>
-                  </div>
-                  <div className="what">
+          {data.steps.length > MAX_ROWS && <p className="total">{data.steps.length} steps are recorded for this case.</p>}
+          <Table
+            label="Custody timeline"
+            empty="No step is recorded yet."
+            rows={data.steps}
+            rowKey={(s) => String(s.case_seq)}
+            // The data carries no result for one step's signature; a missing receipt is what it can tell.
+            problem={(s) => !s.receipt}
+            columns={[
+              { head: "Case block", cell: (s) => <strong>{s.case_seq} of {count}</strong> },
+              { head: "Date and time", cell: (s) => <span className="mono">{formatDateTime(s.time)}</span> },
+              { head: "Step", cell: (s) => s.step },
+              {
+                head: "Action and officer",
+                cell: (s) => (
+                  <>
                     <strong>{s.action}</strong>
-                    {s.fingerprint && <span>Fingerprint <Hash value={s.fingerprint} /></span>}
+                    {s.fingerprint && <span className="sub">Fingerprint <Hash value={s.fingerprint} /></span>}
                     <span className="sub">
                       {s.officer}
                       {s.signature === "session" ? " (session)" : ""} · {ROLE_NAMES[s.role] ?? s.role}
                       {s.signature === "dsc" ? " · DSC signed" : ""}
                     </span>
-                  </div>
-                  <div className="proof">
-                    <span className="mono">Ledger #{s.ledger_block}</span>
-                    {s.receipt ? <Status kind="done" label="Auditor received" /> : <Status kind="waiting" label="Awaiting Auditor" />}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
+                  </>
+                ),
+              },
+              { head: "Ledger block", cell: (s) => <span className="mono">Ledger #{s.ledger_block}</span> },
+              { head: "Auditor's receipt", cell: (s) => (s.receipt ? <Status kind="done" label="Auditor received" /> : <Status kind="waiting" label="Awaiting Auditor" />) },
+            ]}
+          />
         </Card>
         <Card title="Blockchain check">
           <dl className="pairs">
