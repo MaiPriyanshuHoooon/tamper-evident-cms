@@ -378,6 +378,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-33 · Resubmission, change of analyst and the lock PIN (F4.14 to F4.16) — 2026-12-22
+- **Question:** the SDS leaves some points open.  **Chosen:**
+  - **Lock PIN:** it belongs to one version of the registration. When a rejected case is sent again, the IO types the PIN again. An older PIN is never shown, so a wrong PIN can be corrected, and an item number used for another device cannot show the first device's PIN.
+  - **Removed item:** an item left out of the new version keeps its row, with the status "removed". Its number in other letter case is refused.
+  - **Change of analyst:** once an item has been received by anyone, every later change needs the Team Lead, the present analyst and the new analyst, or a reason why the present one cannot sign. Only the Team Lead can start a change.
+  - **Showing a PIN:** the block is saved first. If the PIN then cannot be decrypted, the block stays and the analyst is told that nothing was shown.
+  **Undo cost:** low before the pilot; the PIN rule changes a table.
+
 ### [ ] D-32 · The two servers accept only each other's certificate (ADR-019) — 2026-12-22
 - **Question:** the SDS asks for TLS with both sides verified, and names no certificate authority.  **Chosen:** each server holds the fingerprint of the other's certificate and accepts no other. The receipts are signed with ECDSA P-256. The Auditor's database account is `cms_auditor`.  **Why:** there are only two ends, and no authority key that could be misused.  **Undo cost:** low; but a renewed certificate must be entered on the other server first, or the feed stops.
 
