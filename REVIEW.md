@@ -3,7 +3,7 @@
 Claude builds this project on its own while Priyanshu is away. Every feature, decision and problem is logged here. Priyanshu reads this file to review, learn and debug.
 
 - **Agents:** update this file with every commit (CLAUDE.md §3). Add new entries at the top of each section.
-- **Priyanshu:** start with *Where we are*, then work down the *Review queue*. Tick `[x]` when you have reviewed an entry. Overall progress, phase by phase: [`phases/README.md`](phases/README.md).
+- **Priyanshu:** start with *Where we are*, answer the *Critical questions*, then work down the *Review queue*. Tick `[x]` when you have reviewed an entry. Overall progress, phase by phase: [`phases/README.md`](phases/README.md).
 
 ---
 
@@ -13,11 +13,22 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M4 F4.13 change of IO and re-sealing by another analyst (all M4 features built)
 - **Next feature:** M4 module review (code-reviewer, then security-auditor; record in `docs/08-reviews/M4-workflow.md`). Open items for it are listed under F4.11–F4.13 in the Review queue. Then M1 F1.7 corrections, then M5. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
-- **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
+- **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
 - **Last updated:** 2026-12-22
+
+---
+
+## Critical questions for Priyanshu
+> Only questions that are hard to undo, or that only you or the laboratory can answer. Work goes on with the choice shown. Everything smaller is in *Decisions to confirm*. Agents: add new ones here, newest first, and keep each one short.
+
+- [ ] **Q1 · Signing program (D-8, ADR-017).** Is our own small program, `cms-signer`, right for the officers' computers? *Going on with:* yes, under your general approval of 2026-12-22. *Answer before:* any officer installs it. Also needed: which DSC token models the officers use, because the tests use a software token only.
+- [ ] **Q2 · Broken block in the ledger (D-15).** Who investigates, and is the ledger restored from the Auditor's copy or from a backup? *Going on with:* the system stops and changes nothing by itself. *Answer before:* the pilot.
+- [ ] **Q3 · Case where every item is "Not examined" (D-27).** Should the release close it? *Now:* it stays "released" for ever. *Answer before:* the pilot; please ask the laboratory.
+- [ ] **Q4 · Uploaded files at release (D-26).** Should they become "Kept" by themselves, as the SDS says? *Now:* the Lab Manager signs "kept" for each one. *Answer before:* the pilot.
+- [ ] **Q5 · Merge to `main`.** The cloud session's work is on `claude/pensive-albattani-ye89ix`. Please merge it, or tell the session to push to `main`.
 
 ---
 
@@ -443,7 +454,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Risk:** whoever holds the first three certificates creates the first accounts, so installation must be done with the officers present and the first blocks checked by the Auditor.  **Undo cost:** low before go-live.
 
 ### [ ] D-8 · Which signing program on the officer's computer — 2026-12-15  ⚠ needs your decision
-- **Question:** how the browser reaches the DSC USB token (ADR-004 left this open).  **Proposed:** our own small Go program `cms-signer` using the token's PKCS#11 driver, with its own window that shows what is signed ([ADR-017](docs/02-architecture/adr/ADR-017-signing-program.md), options compared there). Needs a PKCS#11 binding (new dependency).  **Not built:** F2.5, F2.6 and the sign-in endpoint wait for your answer, because this is hard to undo.  **Undo cost:** high once officers have it installed.
+- **Question:** how the browser reaches the DSC USB token (ADR-004 left this open).  **Proposed:** our own small Go program `cms-signer` using the token's PKCS#11 driver, with its own window that shows what is signed ([ADR-017](docs/02-architecture/adr/ADR-017-signing-program.md), options compared there). Needs a PKCS#11 binding (new dependency).  **Update 2026-12-22:** accepted under your general approval, so F2.5, F2.6 and the sign-in endpoint are being built. Confirm it in Q1.  **Undo cost:** high once officers have it installed.
 
 ### [ ] D-7 · Password hash dependency: Argon2id from golang.org/x/crypto — 2026-12-15
 - **Question:** NFR-SEC-01 needs a memory-hard password hash; Go's standard library has none.  **Chosen:** `golang.org/x/crypto/argon2` v0.61.0 (Go project's own library), [ADR-016](docs/02-architecture/adr/ADR-016-password-hash.md), status Proposed. It needs Go 1.26, so the module now says `go 1.26.0`.  **Why:** writing a password hash ourselves is not allowed (CLAUDE.md §5); x/crypto is the standard choice. Newest release taken for its security fixes.  **Undo cost:** low (one file; stored hashes name their algorithm).
