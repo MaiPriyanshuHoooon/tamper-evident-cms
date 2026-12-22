@@ -23,8 +23,8 @@ describe("custody timeline", () => {
     expect(html).toContain("08 Dec 2026 11:20:31");
     expect(html).toContain("R. Sharma · Investigating Officer · DSC signed");
     expect(html).toContain("R. Sharma (session) · Investigating Officer<");
-    expect(html).toContain("Ledger #48190");
-    expect(html).toContain("Awaiting Auditor");
+    expect(html).toMatch(/<span class="mono">#48190<\/span><\/td><td><span class="status">.*?<\/svg>Received<\/span>/);
+    expect(html).toMatch(/<span class="mono">#48223<\/span><\/td><td><span class="status">.*?<\/svg>Awaiting<\/span>/);
     expect(html).toContain("2, none missing");
     expect(html).toContain("b42e…0c19");
     expect(html).toContain(`title="${fp}"`);

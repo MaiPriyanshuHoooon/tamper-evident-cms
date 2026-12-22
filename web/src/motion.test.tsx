@@ -114,6 +114,13 @@ describe("alerts and holds", () => {
   });
 });
 
+describe("the custody line", () => {
+  it("joins the steps and draws itself, but not on a long page", () => {
+    expect(css).toContain("animation: draw-line 200ms");
+    expect(css).toContain(".long-page .custody td::after { animation: none !important; }");
+  });
+});
+
 describe("a long table", () => {
   const rows = Array.from({ length: 200 }, (_, i) => ({ id: `r${i}`, held: i === 180, bad: i === 190 }));
   const draw = (n: number) =>

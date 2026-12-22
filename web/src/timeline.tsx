@@ -66,8 +66,8 @@ export function TimelineView({ data }: { data: Timeline }) {
                   </>
                 ),
               },
-              { head: "Ledger block", cell: (s) => <span className="mono">Ledger #{s.ledger_block}</span> },
-              { head: "Auditor's receipt", cell: (s) => (s.receipt ? <Status kind="done" label="Auditor received" /> : <Status kind="waiting" label="Awaiting Auditor" />) },
+              { head: "Ledger block", cell: (s) => <span className="mono">#{s.ledger_block}</span> },
+              { head: "Auditor's receipt", cell: (s) => (s.receipt ? <Status kind="done" label="Received" /> : <Status kind="waiting" label="Awaiting" />) },
             ]}
           />
         </Card>

@@ -263,6 +263,23 @@ main#content { view-transition-name: page; }
 
 .total { padding: 0 18px 10px; font-size: 13px; font-weight: 600; }
 td .mono, td .seq { white-space: nowrap; }
+/* The custody steps hang on one line, which draws itself as they arrive; the first ten only. */
+.custody td:first-child { position: relative; padding-left: 40px; }
+.custody th:first-child { padding-left: 40px; }
+.custody td:first-child::before { content: ""; position: absolute; left: 19px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--navy); }
+.custody tr:not(:last-child) td:first-child::after { content: ""; position: absolute; left: 23px; top: calc(50% + 8px); height: calc(100% - 16px); width: 1px; background: var(--line-2); transform-origin: top; }
+.custody tr:nth-child(-n + 10) td:first-child::after { animation: draw-line 200ms var(--ease-out) backwards; }
+.custody tr:nth-child(2) td:first-child::after { animation-delay: 40ms; }
+.custody tr:nth-child(3) td:first-child::after { animation-delay: 80ms; }
+.custody tr:nth-child(4) td:first-child::after { animation-delay: 120ms; }
+.custody tr:nth-child(5) td:first-child::after { animation-delay: 160ms; }
+.custody tr:nth-child(6) td:first-child::after { animation-delay: 200ms; }
+.custody tr:nth-child(7) td:first-child::after { animation-delay: 240ms; }
+.custody tr:nth-child(8) td:first-child::after { animation-delay: 280ms; }
+.custody tr:nth-child(9) td:first-child::after { animation-delay: 320ms; }
+.custody tr:nth-child(10) td:first-child::after { animation-delay: 360ms; }
+@keyframes draw-line { from { transform: scaleY(0); } }
+.long-page .custody td::after { animation: none !important; }
 .pairs .pair { display: contents; }
 .find { display: flex; gap: 12px; align-items: flex-end; padding: 4px 18px 18px; flex-wrap: wrap; }
 .find label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); width: 260px; }
