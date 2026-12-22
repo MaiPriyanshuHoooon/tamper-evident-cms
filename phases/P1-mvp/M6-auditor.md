@@ -17,7 +17,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
 | ✅ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | FR-AUD-01, NFR-SEC-02 | Auditor shares no credential with the main server | `feat(auditor): Auditor server keeps every block and answers with a signed receipt` |
-| 🟡 | F6.2 | Auditor checks signer, action, state and time before storing a block | FR-AUD-11 | A back-dated or not-allowed block is refused | — |
+| ✅ | F6.2 | Auditor checks signer, action, state and time before storing a block | FR-AUD-11 | A back-dated or not-allowed block is refused | `feat(auditor): the Auditor checks signer, action, state and time of each block by itself` |
 | ⬜ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | FR-AUD-10 | A changed row is found within 30 seconds | — |
 | ⬜ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | FR-AUD-02, NFR-PERF-02 | 100,000 blocks checked in under 5 minutes | — |
 | ⬜ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | FR-AUD-03 | The exact block and record are named | — |
@@ -44,4 +44,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - From the M0 security audit (finding 1): the emergency account can, by design, act as the table owner and switch off the add-only triggers. The live alert on its use (SDS §6) is the control; it must exist before any real use, with a test that signing in as `cms_emergency` raises an alert.
 - F6.1: `feed.Sender` has no caller until the main server runs (F5.5), so FR-AUD-01 and NFR-SEC-02 stay *planned* in the technical specification. F6.2 must also limit the size of the whole block in `ledger`, below the Auditor's 2 MiB, and send the main server's clock with each block.
 - F6.2: the Auditor needs its own root certificates and revocation lists. No command loads new lists yet, on either server; plan it with F5.5 (D-34).
-- **F6.2, 2026-12-22:** checks 1 to 6 are built. Left before it is done: the Auditor must refuse a one-time ID that is already in its copy, because a main server under someone else's control could send old signed actions again. Neither server has a command to load revocation lists yet (F5.5); until then the Auditor marks every signed block late.
+- **F6.2, 2026-12-22:** checks 1 to 6 are built; check 7 (hold) is F6.11. No server has a command to load revocation lists yet (F5.5); until then the Auditor would mark every signed block late.

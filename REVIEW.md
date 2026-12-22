@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
+- **Last feature done:** M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
 - **Next feature:** M1 F1.7, then the M4 re-audit; S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M6 F6.2 (merged; left: refuse a one-time ID that was used before), M1 F1.7 (corrections) and M5 F5.5 (the server program). Each is merged after its own check.
+- **In progress at the same time, each in its own git worktree:** M1 F1.7 (corrections) and M5 F5.5 (the server program). Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -47,6 +47,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 · F6.2 — `feat(auditor): the Auditor checks signer, action, state and time of each block by itself`
+- **Built:** the Auditor decides by itself, from its own copy, its own root certificates and its own revocation lists: is the signer allowed, is the signature good, does the action fit the state of the case, are the clocks right. A bad block is refused; a late one is stored and marked. A signed action that was already used is refused (`fix(auditor): …`). SRS: FR-AUD-11, FR-LED-06.
+- **Read first:** `server/internal/auditor/checks.go` (`judge`), `auditor.go` (`Receive`)
+- **Tests:** `cd server && go test ./...` → all packages passed.
+- **Check this:** D-34.
+- **Not done / uncertain:** after a refusal there is no hold or alert yet (F6.4, F6.11, F6.16). No command loads revocation lists yet (F5.5). The running program with its root certificates file was not tried.
 
 ### [ ] M5 · fixes to the first screens — `fix(web): …` (nine commits)
 - **Built:** several cases are signed together, all or none. The lock PIN is shown once and hidden after 60 seconds. Required fields are checked before step 2 of New case. An ended sign-in goes back to the sign-in page. The custody timeline is a table with headings, drawn in parts when long.
