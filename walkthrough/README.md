@@ -69,9 +69,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | [F4.11-reseal.md](P1-mvp/M4-workflow/F4.11-reseal.md) |
 | ✅ | F4.12 | Step 12: IO signs for each returned item; case closes | [F4.12-return-and-close.md](P1-mvp/M4-workflow/F4.12-return-and-close.md) |
 | ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | [F4.13-change-of-io-and-resealer.md](P1-mvp/M4-workflow/F4.13-change-of-io-and-resealer.md) |
-| ⬜ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | not built |
-| ⬜ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | not built |
-| ⬜ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | not built |
+| ⬜ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | [F4.14-resubmission.md](P1-mvp/M4-workflow/F4.14-resubmission.md) |
+| ⬜ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | [F4.15-change-of-analyst.md](P1-mvp/M4-workflow/F4.15-change-of-analyst.md) |
+| ⬜ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | [F4.16-reveal-lock-pin.md](P1-mvp/M4-workflow/F4.16-reveal-lock-pin.md) |
 
 ## P1-mvp / M5-screens
 

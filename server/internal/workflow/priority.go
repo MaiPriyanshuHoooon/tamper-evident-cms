@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
@@ -18,8 +19,16 @@ import (
 // An action that changes no row writes nothing. When the case has no working row nothing is written: the working
 // tables are a projection of the ledger and Rebuild recreates them from the block.
 // limit: a later action that changes a working row needs its own case here.
-func writeDecision(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
+func writeDecision(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time, n int64, after State) error {
 	switch c.Action {
+	case actionResubmitted:
+		d, err := cases.ParseData(c.Data, savedAt)
+		if err != nil {
+			return invalid(err)
+		}
+		return cases.WriteResubmission(ctx, tx, c.Case, c.Actor, n, d)
+	case actionReassigned:
+		return writeReassignment(ctx, tx, c, n, after)
 	case actionAssigned:
 		return writeAssignment(ctx, tx, c, n, after)
 	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport, actionReviewReturned, actionFinalReturned, actionReturned:
@@ -116,7 +125,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 			if after, err = checkBlock(ctx, tx, c, e, cur, prior, historyUsers(h, b.N), roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
-			if err := writeDecision(ctx, tx, c, b.N, after); err != nil {
+			if err := writeDecision(ctx, tx, c, e.SavedAt, b.N, after); err != nil {
 				return err
 			}
 		}

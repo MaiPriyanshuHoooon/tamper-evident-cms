@@ -20,7 +20,10 @@ import (
 // case. A refusal of the data shape also wraps ErrInvalid.
 var ErrRefused = errors.New("cases: refused")
 
-const actionRegistered = "case.registered"
+const (
+	actionRegistered  = "case.registered"
+	actionResubmitted = "case.resubmitted"
+)
 
 // caseRefPattern is the case reference, such as 311/2026 (D-13).
 var caseRefPattern = regexp.MustCompile(`^[0-9]{1,6}/[0-9]{4}$`)
@@ -56,22 +59,57 @@ func refuse(n int64, format string, a ...any) error {
 	return fmt.Errorf("%w: block %d: %s", ErrRefused, n, fmt.Sprintf(format, a...))
 }
 
-// registration is one parsed case.registered block.
+// Data is the data of case.registered and of case.resubmitted (FR-CASE-03): both have this one shape.
+type Data struct {
+	Details   Details
+	Documents []Document
+	Items     []Item
+}
+
+// ParseData reads that data. savedAt is when the block was saved: no date may be after it. It checks the form
+// only; CheckStored checks the files.
+func ParseData(raw json.RawMessage, savedAt time.Time) (Data, error) {
+	var d Data
+	m, err := ReadObject(raw, "data", []string{"case", "documents", "items"}, nil)
+	if err != nil {
+		return d, err
+	}
+	if d.Details, err = ParseDetails(m["case"], savedAt); err != nil {
+		return d, err
+	}
+	if d.Documents, err = ParseDocuments(m["documents"]); err != nil {
+		return d, err
+	}
+	if d.Items, err = ParseItems(m["items"], savedAt); err != nil {
+		return d, err
+	}
+	return d, CheckDocumentMarks(d.Items, d.Documents)
+}
+
+// CheckStored refuses data that names a document or a condition photograph that is not a stored file.
+func (d Data) CheckStored(ctx context.Context, tx *sql.Tx) error {
+	if err := CheckStored(ctx, tx, d.Documents); err != nil {
+		return err
+	}
+	return checkPhotographs(ctx, tx, d.Items)
+}
+
+// registration is one parsed case.registered or case.resubmitted block.
 type registration struct {
+	again     bool // case.resubmitted
 	n         int64
 	caseRef   string
 	actor     string
 	role      string
 	env       ledger.Envelope
 	signature ledger.Signature
-	details   Details
-	docs      []Document
-	items     []Item
+	data      Data
 }
 
-// parseRegistration reads a block. It returns nil for a block of another action.
-// It checks the form of the block and its data; it does not look at the database.
-func parseRegistration(b ledger.Block) (*registration, error) {
+// parseRegistration reads a case.registered block and, when resubmissions is true, a case.resubmitted block. It
+// returns nil for a block of another action. It checks the form of the block and its data; it does not look at
+// the database.
+func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error) {
 	e, err := ledger.ParseEnvelope(b.Envelope)
 	if err != nil {
 		return nil, refuse(b.N, "%v", err)
@@ -87,7 +125,8 @@ func parseRegistration(b ledger.Block) (*registration, error) {
 	if err := json.Unmarshal(e.Content, &c); err != nil {
 		return nil, refuse(b.N, "content: %v", err)
 	}
-	if c.Action != actionRegistered {
+	again := c.Action == actionResubmitted && resubmissions
+	if c.Action != actionRegistered && !again {
 		return nil, nil
 	}
 	if c.Role != string(auth.IO) {
@@ -99,7 +138,7 @@ func parseRegistration(b ledger.Block) (*registration, error) {
 	if !caseRefPattern.MatchString(c.Case) {
 		return nil, refuse(b.N, "case reference %q must look like 311/2026", c.Case)
 	}
-	if e.CaseSeq != 1 {
+	if !again && e.CaseSeq != 1 {
 		return nil, refuse(b.N, "a registration must be the first block of its case, not number %d", e.CaseSeq)
 	}
 	if len(e.Signatures) != 1 || e.Session != 0 {
@@ -108,38 +147,20 @@ func parseRegistration(b ledger.Block) (*registration, error) {
 	if e.Signatures[0].By != c.Actor {
 		return nil, refuse(b.N, "signature is by %q, not the actor %q", e.Signatures[0].By, c.Actor)
 	}
-	r := &registration{n: b.N, caseRef: c.Case, actor: c.Actor, role: c.Role, env: e, signature: e.Signatures[0]}
-	if err := r.parseData(c.Data); err != nil {
+	r := &registration{again: again, n: b.N, caseRef: c.Case, actor: c.Actor, role: c.Role, env: e, signature: e.Signatures[0]}
+	if r.data, err = ParseData(c.Data, e.SavedAt); err != nil {
 		return nil, fmt.Errorf("%w: block %d: %w", ErrRefused, b.N, err)
 	}
 	return r, nil
 }
 
-func (r *registration) parseData(data json.RawMessage) error {
-	m, err := ReadObject(data, "data", []string{"case", "documents", "items"}, nil)
-	if err != nil {
-		return err
-	}
-	now := r.env.SavedAt
-	if r.details, err = ParseDetails(m["case"], now); err != nil {
-		return err
-	}
-	if r.docs, err = ParseDocuments(m["documents"]); err != nil {
-		return err
-	}
-	if r.items, err = ParseItems(m["items"], now); err != nil {
-		return err
-	}
-	return CheckDocumentMarks(r.items, r.docs)
-}
-
-// tables builds the rows of the block. Register and Project both use it.
+// tables builds the rows of the block. Register, Project and WriteResubmission use it.
 func (r *registration) tables() Tables {
-	t := Tables{Cases: []CaseRow{{CaseRef: r.caseRef, IO: r.actor, Status: "registered", Details: r.details, LastBlock: r.n}}}
-	for _, d := range r.docs {
+	t := Tables{Cases: []CaseRow{{CaseRef: r.caseRef, IO: r.actor, Status: "registered", Details: r.data.Details, LastBlock: r.n}}}
+	for _, d := range r.data.Documents {
 		t.Files = append(t.Files, FileRow{CaseRef: r.caseRef, Mark: d.Mark, Document: d})
 	}
-	for _, it := range r.items {
+	for _, it := range r.data.Items {
 		t.Items = append(t.Items, ItemRow{CaseRef: r.caseRef, Status: "registered", Item: it, LastBlock: r.n})
 	}
 	return t
@@ -151,34 +172,70 @@ func (t *Tables) add(o Tables) {
 	t.Items = append(t.Items, o.Items...)
 }
 
-// Project builds the case rows from the case.registered blocks, in order, and
-// refuses a block that breaks the rules. Other blocks are ignored. It does not
-// check hash links or signatures; Rebuild checks the signatures.
+// Project builds the case rows from the case.registered and case.resubmitted
+// blocks, in order, and refuses a block that breaks the rules. The latest version
+// of a case counts: the rows are those it lists. Other blocks are ignored. It does
+// not check hash links or signatures; Rebuild checks the signatures.
 func Project(blocks []ledger.Block) (Tables, error) {
-	t, _, err := project(blocks)
+	t, _, err := project(blocks, true)
 	return t, err
 }
 
-func project(blocks []ledger.Block) (Tables, []*registration, error) {
-	var t Tables
-	var regs []*registration
-	seen := map[string]bool{}
+// project returns the rows of the latest version of each case, and the parsed blocks. Without resubmissions it
+// reads the case.registered blocks only.
+func project(blocks []ledger.Block, resubmissions bool) (Tables, []*registration, error) {
+	var regs, latest []*registration
+	at := map[string]int{} // the place of each case in latest
 	for _, b := range blocks {
-		r, err := parseRegistration(b)
+		r, err := parseRegistration(b, resubmissions)
 		if err != nil {
 			return Tables{}, nil, err
 		}
 		if r == nil {
 			continue
 		}
-		if seen[r.caseRef] {
+		i, seen := at[r.caseRef]
+		switch {
+		case r.again && seen:
+			latest[i] = r
+		case r.again:
+			return Tables{}, nil, refuse(b.N, "case %s was never registered", r.caseRef)
+		case seen:
 			return Tables{}, nil, refuse(b.N, "case %s is already registered", r.caseRef)
+		default:
+			at[r.caseRef] = len(latest)
+			latest = append(latest, r)
 		}
-		seen[r.caseRef] = true
-		t.add(r.tables())
 		regs = append(regs, r)
 	}
+	var t Tables
+	for _, r := range latest {
+		t.add(r.tables())
+	}
 	return t, regs, nil
+}
+
+// WriteResubmission writes the rows of the new version of case caseRef, saved in block n by io (FR-WF-02): the
+// case and item rows are replaced, and an item the version leaves out keeps its row with the status "removed".
+// Package workflow has checked the block; it calls this when it saves it and when it rebuilds.
+//
+// limit: case_files is add-only, so a document listed again keeps the row, mark and kind of the version that
+// first listed it, and documents of earlier versions stay. Read the ledger (Project) for what counts now.
+func WriteResubmission(ctx context.Context, tx *sql.Tx, caseRef, io string, n int64, d Data) error {
+	t := (&registration{n: n, caseRef: caseRef, actor: io, data: d}).tables()
+	if err := insert(ctx, tx, t, true); err != nil {
+		return err
+	}
+	marks := make([]string, len(d.Items))
+	for i, it := range d.Items {
+		marks[i] = it.Mark
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE items SET status = 'removed', last_block = $3 WHERE case_ref = $1 AND mark <> ALL($2::text[]) AND status <> 'removed'`,
+		caseRef, marks, n); err != nil {
+		return fmt.Errorf("cases: write removed items of %s: %w", caseRef, err)
+	}
+	return nil
 }
 
 // Register saves a case.registered block: the case, its documents and all its
@@ -189,7 +246,7 @@ func project(blocks []ledger.Block) (Tables, []*registration, error) {
 func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
 	return ledger.AppendChecked(ctx, conn, s, savedAt,
 		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
-			r, err := parseRegistration(next)
+			r, err := parseRegistration(next, false)
 			if err != nil {
 				return err
 			}
@@ -206,13 +263,10 @@ func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.T
 			if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, cert, savedAt); err != nil {
 				return refuse(next.N, "signature: %v", err)
 			}
-			if err := CheckStored(ctx, tx, r.docs); err != nil {
+			if err := r.data.CheckStored(ctx, tx); err != nil {
 				return fmt.Errorf("%w: block %d: %w", ErrRefused, next.N, err)
 			}
-			if err := checkPhotographs(ctx, tx, r.items); err != nil {
-				return fmt.Errorf("%w: block %d: %w", ErrRefused, next.N, err)
-			}
-			return insert(ctx, tx, r.tables())
+			return insert(ctx, tx, r.tables(), false)
 		})
 }
 
@@ -293,16 +347,17 @@ func beginRebuild(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
 }
 
 // RebuildRegistrations writes the rows of every case.registered block into tx, after the checks
-// described at Rebuild. Package workflow calls it inside its own rebuild transaction.
+// described at Rebuild. Package workflow calls it inside its own rebuild transaction, and then writes
+// each later version of a case at its own block.
 func RebuildRegistrations(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) error {
-	t, regs, err := project(blocks)
+	t, regs, err := project(blocks, false)
 	if err != nil {
 		return err
 	}
 	if err := verifyAll(ctx, blocks, regs, roots, lists); err != nil {
 		return err
 	}
-	return insert(ctx, tx, t)
+	return insert(ctx, tx, t, false)
 }
 
 // verifyAll checks each registration against the user history: its actor must be an active io, with the
@@ -347,8 +402,35 @@ func readBlocks(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
 	return blocks, nil
 }
 
-// insert writes the rows. Register and Rebuild both use it.
-func insert(ctx context.Context, tx *sql.Tx, t Tables) error {
+// What a new version of a case does with a row that is already there. A first registration has none of these,
+// so a second one of the same case fails.
+const (
+	replaceCase = ` ON CONFLICT (case_ref) DO UPDATE SET (registered_on, unit, io, offence, exam_required, fir_no, fir_date,
+		gd_no, gd_date, order_no, order_date, police_station, sections, court, pending_before_2024_07_01, due_date,
+		due_reason, priority_requested, priority_reason, priority_approved, status, last_block) =
+		(EXCLUDED.registered_on, EXCLUDED.unit, EXCLUDED.io, EXCLUDED.offence, EXCLUDED.exam_required, EXCLUDED.fir_no,
+		EXCLUDED.fir_date, EXCLUDED.gd_no, EXCLUDED.gd_date, EXCLUDED.order_no, EXCLUDED.order_date,
+		EXCLUDED.police_station, EXCLUDED.sections, EXCLUDED.court, EXCLUDED.pending_before_2024_07_01,
+		EXCLUDED.due_date, EXCLUDED.due_reason, EXCLUDED.priority_requested, EXCLUDED.priority_reason,
+		EXCLUDED.priority_approved, EXCLUDED.status, EXCLUDED.last_block)`
+	keepFile    = ` ON CONFLICT (case_ref, sha256) DO NOTHING`
+	replaceItem = ` ON CONFLICT (case_ref, mark) DO UPDATE SET (type, make, model, colour, serial_no, imei, uin, uid, mac,
+		cloud_id, type_fields, seal_no, seized_on, seized_place, seized_by, condition_seized, condition_arrived,
+		condition_resealed, lock_held, status, analyst, new_seal_no, kept_reason, last_block) =
+		(EXCLUDED.type, EXCLUDED.make, EXCLUDED.model, EXCLUDED.colour, EXCLUDED.serial_no, EXCLUDED.imei, EXCLUDED.uin,
+		EXCLUDED.uid, EXCLUDED.mac, EXCLUDED.cloud_id, EXCLUDED.type_fields, EXCLUDED.seal_no, EXCLUDED.seized_on,
+		EXCLUDED.seized_place, EXCLUDED.seized_by, EXCLUDED.condition_seized, EXCLUDED.condition_arrived,
+		EXCLUDED.condition_resealed, EXCLUDED.lock_held, EXCLUDED.status, EXCLUDED.analyst, EXCLUDED.new_seal_no,
+		EXCLUDED.kept_reason, EXCLUDED.last_block)`
+)
+
+// insert writes the rows. Register, Rebuild and WriteResubmission use it; again is true for the last, which
+// replaces the rows that are there.
+func insert(ctx context.Context, tx *sql.Tx, t Tables, again bool) error {
+	onCase, onFile, onItem := "", "", ""
+	if again {
+		onCase, onFile, onItem = replaceCase, keepFile, replaceItem
+	}
 	for _, c := range t.Cases {
 		d := c.Details
 		firNo, firDate := refValues(d.FIR)
@@ -362,7 +444,7 @@ func insert(ctx context.Context, tx *sql.Tx, t Tables) error {
 			`INSERT INTO cases (case_ref, registered_on, unit, io, offence, exam_required, fir_no, fir_date, gd_no, gd_date,
 			   order_no, order_date, police_station, sections, court, pending_before_2024_07_01, due_date, due_reason,
 			   priority_requested, priority_reason, priority_approved, status, last_block)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULL, $21, $22)`,
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULL, $21, $22)`+onCase,
 			c.CaseRef, d.RegisteredOn, d.Unit, c.IO, d.Offence, d.ExamRequired, firNo, firDate, gdNo, gdDate,
 			orderNo, orderDate, d.PoliceStation, d.Sections, d.Court, d.PendingBefore20240701, dueDate, dueReason,
 			d.PriorityRequested, d.PriorityReason, c.Status, c.LastBlock)
@@ -372,7 +454,7 @@ func insert(ctx context.Context, tx *sql.Tx, t Tables) error {
 	}
 	for _, f := range t.Files {
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO case_files (case_ref, mark, sha256, alg, kind, name) VALUES ($1, $2, $3, $4, $5, $6)`,
+			`INSERT INTO case_files (case_ref, mark, sha256, alg, kind, name) VALUES ($1, $2, $3, $4, $5, $6)`+onFile,
 			f.CaseRef, nullText(f.Mark), f.Document.SHA256[:], f.Document.Alg, f.Document.Kind, f.Document.Name)
 		if err != nil {
 			return fmt.Errorf("cases: write document of %s: %w", f.CaseRef, err)
@@ -393,7 +475,7 @@ func insert(ctx context.Context, tx *sql.Tx, t Tables) error {
 			   seal_no, seized_on, seized_place, seized_by, condition_seized, condition_arrived, condition_resealed,
 			   lock_held, status, analyst, new_seal_no, kept_reason, last_block)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18::jsonb,
-			   NULL, NULL, $19, $20, NULL, NULL, NULL, $21)`,
+			   NULL, NULL, $19, $20, NULL, NULL, NULL, $21)`+onItem,
 			r.CaseRef, it.Mark, it.Type, nullText(it.Make), nullText(it.Model), nullText(it.Colour), nullText(it.SerialNo),
 			nullText(it.IMEI), nullText(it.UIN), nullText(it.UID), nullText(it.MAC), nullText(it.CloudID), string(typeFields),
 			it.SealNo, it.SeizedAt, it.SeizedPlace, it.SeizedBy, string(condition),

@@ -23,6 +23,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
 - **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
+- **Removed item**: an item that a corrected registration leaves out. It is no longer part of the case; its row stays with the status "removed".
+- **Resubmission**: the IO's signed, corrected registration of a rejected case. It replaces the earlier version, which stays in the record.
 - **Executor**: the Sonnet subagent that writes production code to pass the tests. It never edits tests.
 - **Exhibit mark**: the label of an evidence item within its case, such as M-1. Unique in the case, even ignoring capitals.
 - **Field encryption** [L 14]: a device's lock PIN is encrypted with a key kept outside the database and backups, and never enters the ledger.

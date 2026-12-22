@@ -123,25 +123,26 @@ func checkAssignment(ctx context.Context, data json.RawMessage, who userLookup) 
 	return nil
 }
 
-// writeAssignment sets the analyst, status and last block of each assigned item, and the case
-// status and last block; the case status is the state Next gave (D-16).
+// writeAssignment writes the rows of items.assigned.
 func writeAssignment(ctx context.Context, tx *sql.Tx, c content, n int64, after State) error {
 	as, err := ParseAssignment(c.Data)
 	if err != nil {
 		return err
 	}
+	return writeAnalysts(ctx, tx, c.Case, as, n, after)
+}
+
+// writeAnalysts sets the analyst, status and last block of each item, and the case status and last block; the
+// statuses are the states Next gave (D-16).
+func writeAnalysts(ctx context.Context, tx *sql.Tx, caseRef string, as []Assignee, n int64, after State) error {
 	for _, a := range as {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE items SET analyst = $3, status = $4, last_block = $5 WHERE case_ref = $1 AND mark = $2`,
-			c.Case, a.Mark, a.Analyst, string(ItemAssigned), n); err != nil {
-			return fmt.Errorf("workflow: write item %s/%s: %w", c.Case, a.Mark, err)
+			caseRef, a.Mark, a.Analyst, string(after.Items[a.Mark]), n); err != nil {
+			return fmt.Errorf("workflow: write item %s/%s: %w", caseRef, a.Mark, err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE cases SET status = $2, last_block = $3 WHERE case_ref = $1`,
-		c.Case, string(after.Case), n); err != nil {
-		return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
-	}
-	return nil
+	return writeCase(ctx, tx, caseRef, n, after)
 }
 
 // ApplyAll saves the signed blocks of one click (FR-WF-04): one items.assigned block for each case,

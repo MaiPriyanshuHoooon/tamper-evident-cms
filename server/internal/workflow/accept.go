@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -183,9 +184,16 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 
 // checkContent refuses an action whose data is wrong for the case it is made on, or whose actor is not the
 // officer of the case it needs. An action it does not know is refused with ErrNotBuilt. cur and prior are the
-// state and the blocks of the case before this one, and who tells the users as of the block.
-func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior []ledger.Block, who userLookup) error {
+// state and the blocks of the case before this one, who tells the users as of the block, and savedAt is when the
+// block was saved.
+func checkContent(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time, cur State, prior []ledger.Block, who userLookup) error {
 	switch c.Action {
+	case actionResubmitted:
+		return checkResubmission(ctx, tx, c, savedAt, prior)
+	case actionReassigned:
+		return checkReassignment(ctx, c, prior, who)
+	case actionRevealed:
+		return checkReveal(c, prior)
 	case actionReceived, actionImaged, actionMismatch:
 		return checkStep(c, cur, prior)
 	case actionNotExamined, actionReviewReturned, actionFinalReturned:

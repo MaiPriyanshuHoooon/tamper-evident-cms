@@ -87,7 +87,8 @@ decisions(case_ref, block, step, by, decision, reason, handed_by, received_by)
 files(sha256, alg, size, media_type, path, stored_at)       -- what is in write-once storage
 drafts(id, io, body, updated_at)                            -- a case before the IO signs it
 pending_actions(id, user_id, content, expires_at)           -- prepared, not yet signed
-item_secrets(id, case_ref, mark, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
+item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
+                                                             -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc)
 sessions(id_hash, user_id, created, last_seen, ip)
 audit_queue(id, event)                                      -- waiting to be sent to the Auditor
@@ -185,6 +186,10 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 ### 3.4 `project(blocks) → rows`
 One pure function: no database, clock or random values. It takes one case's blocks in order (or the user blocks) and returns that case's rows in every working-copy table. It fails on an unknown action or a move the state machine forbids.
 
+The latest registration of a case (`case.registered` or `case.resubmitted`) counts everywhere: items, seal numbers, fingerprints and requested priority. Earlier blocks stay. The working tables keep two things from earlier versions:
+- An item that the new version leaves out keeps its row, with the status "removed".
+- `case_files` is add-only. A fingerprint that is already listed is not listed again, and rows of earlier documents stay.
+
 | Used for | How |
 |---|---|
 | Saving | Rows after the new block are written in the same transaction |
@@ -198,7 +203,7 @@ A block with the action `record.corrected` names the earlier block, the fields a
 
 | When | What may be corrected | Who signs |
 |---|---|---|
-| Before acceptance | Anything, by resubmitting (`case.resubmitted`) | IO (DSC) |
+| Before acceptance | Anything, by resubmitting a rejected case (`case.resubmitted`) | IO (DSC) |
 | After acceptance, until release | Free text: description, remarks, place, condition notes | The officer who signed the earlier block (DSC) |
 | After acceptance, until release | Identity: make, model, serial number, IMEI, UIN, UID, MAC, Cloud ID, "pending before 1 July 2024" | That officer **and** the Lab Manager (DSC) |
 | After release | Nothing. Only an amended report (P2, FR-WF-16) | — |
@@ -324,12 +329,15 @@ The last line matters. Without it the log would hold case content, which adminis
 - **Revocation lists** are loaded at installation in P1, and by the recorded two-person step in P2 (FR-SIG-03).
 
 ## 9. Lock PIN, password or pattern (FR-ITEM-05)
-- **Encrypt:** AES-256-GCM with a random 12-byte nonce. The item (case and mark) is bound in as additional data, so one item's ciphertext cannot be moved to another. This is done the moment the value reaches the server, including in a draft.
+- **Encrypt:** AES-256-GCM with a random 12-byte nonce. The item (case and mark) and the block number of the registration are bound in as additional data, so a ciphertext cannot be moved to another item or version. This is done the moment the value reaches the server, including in a draft.
+- **One version, one secret:** a secret belongs to one version of the registration. When a rejected case is sent again, the IO types it again. It is stored only for the latest registration, and only for an item that version lists with a lock held. Only the secret of the latest version is ever shown.
 - **Key:** 32 random bytes in a file readable only by the `cms-server` account. It is not in the database or its backups. A sealed copy is kept with the emergency account.
 - **Reveal:**
-  1. The analyst **assigned to that item** asks. The server prepares the content `secret.revealed`, which names the item and not the value.
-  2. The analyst signs. The block is saved as in §3.3.
+  1. The analyst **assigned to that item** asks, after receiving the item. The server prepares the content `secret.revealed`, which names one item and not the value.
+  2. The analyst signs. The block is saved as in §3.3. It is refused if the latest registration says no lock is held, or if no secret is stored for that version.
   3. Only then does the server decrypt and show the value, once, with `Cache-Control: no-store`.
+  4. If the value cannot be decrypted, the block stays and the analyst is told that nothing was shown.
+- Only this route writes `secret.revealed`. A rebuild judges such a block from the ledger alone.
 - Each reveal is a DSC action (one click on "Sign") and makes a new block. Everyone else, including the IO, sees "Held, hidden".
 
 ## 10. Workflow state machine
@@ -339,14 +347,14 @@ The last line matters. Without it the log would hold case content, which adminis
 stateDiagram-v2
   [*] --> Registered
   Registered --> Assigned: Team Lead assigns (5)
-  Assigned --> Assigned: Team Lead changes the analyst
+  Assigned --> Assigned: analyst changed
   Assigned --> Received: device: analyst signs receipt and seal (6)
   Assigned --> Verified: uploaded file: one signature for receipt, seal and fingerprint (6)
   Received --> Verified: device: item.imaged, fingerprints equal (6)
-  Received --> Assigned: analyst changed, both sign
+  Received --> Assigned: analyst changed (§10.3)
   Assigned --> NotExamined: seal or file fingerprint mismatch, Lab Manager's reason
   Received --> NotExamined: image fingerprint mismatch, Lab Manager's reason
-  Verified --> Assigned: analyst changed, both sign
+  Verified --> Assigned: analyst changed (§10.3)
   Verified --> Reported: report signed (7)
   Reported --> Verified: returned by a reviewer (8 or 9)
   Reported --> Resealed: case released, new seal (11)
@@ -365,7 +373,7 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> Submitted: IO signs case and items (1-2)
   Submitted --> Rejected: Lab Manager rejects (3)
-  Rejected --> Submitted: IO corrects and signs
+  Rejected --> Submitted: IO corrects and signs the whole registration again
   Submitted --> Accepted: Lab Manager accepts, sets priority (3-4)
   Accepted --> Assigned: every item assigned (5)
   Accepted --> InExamination: first item received
@@ -386,11 +394,11 @@ Each action makes exactly one block. One signature covers everything on the scre
 
 | Step | Action | Kind | Who | Extra rule |
 |---|---|---|---|---|
-| 1–2 | `case.registered`, `case.resubmitted` | DSC | IO | The case and all its items |
+| 1–2 | `case.registered`, `case.resubmitted` | DSC | IO | The case and all its items, with the same checks for both. Resubmission: only a rejected case, only its present IO. A mark may not differ from an earlier one only in letter case |
 | 3 | `case.rejected` | DSC | Lab Manager | Reason |
 | 3–4 | `case.accepted` | DSC | Lab Manager | Priority; condition on arrival; who handed over and who received |
 | 5 | `items.assigned` | DSC | Team Lead | The analyst for each item; allowed until release. Items of several cases may be on one screen with one click on "Sign"; the signing program makes one signed block for each case |
-| 5 | `item.reassigned` | DSC | Team Lead, and both analysts | After receipt. If the first analyst is absent, the Team Lead signs the reason |
+| 5 | `item.reassigned` | DSC | Team Lead; after receipt also the present and the new analyst, in that order | Only the Team Lead starts it. An item never received since the latest registration: the Team Lead alone. Once received, every later change needs all three, or the Team Lead and the new analyst with the reason why the present one cannot sign. The new analyst is active and not the present one. Items in one block need the same signers |
 | 6 | `items.received` | DSC | The item's analyst | Receipt, seal condition and who handed it over. For an uploaded file, also the fingerprint check against intake, in the same signature. If it differs, the step is refused and `item.mismatch` is signed instead |
 | 6 | `item.imaged` (device) | DSC | The item's analyst | A second block, signed when imaging ends: the fingerprint at imaging = at verification. If not, `item.mismatch` is signed instead |
 | 6 | `item.mismatch` | DSC | The item's analyst | The seal numbers or fingerprints that differ: seal and file before receipt, image after. Followed by `item.not_examined` |
@@ -404,7 +412,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 11 | `item.kept` | DSC | Lab Manager | The reason for keeping |
 | 12 | `items.returned` | DSC | IO | Only items that are re-sealed; who handed them over |
 | any | `case.io_changed` | DSC | Lab Manager and the new IO | The reason. The old IO loses access |
-| any | `secret.revealed` | DSC | The item's analyst | §9 |
+| any | `secret.revealed` | DSC | The item's analyst | One item, received or verified. §9 |
 | any | `comment.added` | session | Any officer on the case | Free text; changes no record |
 | any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields also the Lab Manager | §3.5. Not after release |
 | any | `case.reopened` (P2) | DSC | Lab Manager | Amended report (FR-WF-16) |

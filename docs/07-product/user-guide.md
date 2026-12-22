@@ -39,7 +39,16 @@ Only custody and decision steps are signed. Only the report download and comment
 4. If you upload files from another source, such as bank CCTV clips, upload that source's signed Part A. The screen reminds you, and the Lab Manager sees when it is missing.
 5. **Save item**. Repeat for each item → **Next: review and sign** → check the screen → select **Sign**. One signature covers the case and all items shown.
 
-### 2.3 Receive the report and the items
+### 2.3 Correct a rejected case
+*Built in the server (M4); the screen comes with M5.*
+1. Open the rejected case and read the reason.
+2. Correct the case, the documents and the items. You send the whole registration again, not only the changes.
+3. For each item with a device lock, type the PIN, password or pattern again. The earlier one is never shown.
+4. Select **Sign**. The case goes back to the Lab Manager. The earlier versions stay in the record.
+
+Only the officer who holds the case can send it again. An item you leave out is shown as "removed". Do not give an item a mark that differs from an earlier mark only in capital letters.
+
+### 2.4 Receive the report and the items
 *Planned (M4; court package in P2).*
 1. **My cases** or **Reports ready** → download the report. The download goes only through your signing program. It checks each report against the fingerprint named in the release record, and shows you any difference.
 2. **Court packages** → download the package for the released case. The system checks the case and its files first, and refuses if they do not match.
@@ -61,6 +70,11 @@ Only custody and decision steps are signed. Only the report download and comment
 ## 4. Team Lead
 *Planned (M4).*
 - **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
+- **Change of analyst:** name another active analyst for one or more items, before release, and sign.
+  - If nobody has received the item yet, you sign alone.
+  - If it has been received, you, the present analyst and the new analyst sign the same record. If the present analyst cannot sign, write the reason; you and the new analyst sign.
+  - This stays so for every later change of that item. Items in one record must need the same signers.
+  - The new analyst checks the seal (or the fingerprint of an uploaded file) again before going on.
 - **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, name another active analyst for the item, with a reason per item, and sign. Only the named analyst can then re-seal it.
 - **Technical review:** available when every item has a signed report. Approve, or return with a reason. The approval lists every item with the report it approves. You cannot review a report you wrote, or a case that you registered or held as IO.
 
@@ -68,7 +82,7 @@ Only custody and decision steps are signed. Only the report download and comment
 *Planned (M4).*
 - **My queue:** your items, sorted by priority and then by legal due date.
 - **Receive:** confirm the seals and condition. One signature covers receipt, seal check and, for an uploaded file, the fingerprint check. For a device, a second signature records the fingerprints when imaging ends. A mismatch stops the step: nothing is saved, and you then sign a mismatch record that shows the registered and the found value. A broken seal with the right seal number is recorded, not refused. Only the analyst assigned to the item can receive it.
-- **Lock PIN:** select **Reveal** on your own item only. The reveal is a signed click and is recorded.
+- **Lock PIN:** select **Reveal** on your own item only, after you have received it. The reveal is a signed click and is recorded. If the system says the PIN could not be shown, the reveal is still recorded; tell the administrator.
 - **Report:** upload the report for each of your items, name the tool and version, attach the tool's own log as a separate file, and sign with your DSC.
 - **Re-seal:** after release, re-seal each item and record the new seal number, condition and photograph. An item marked "Not examined" is re-sealed too. The new seal number must not be one already used in the case.
 - **Time of signing:** send a signed step at once. The system refuses one signed more than 11 minutes before it is saved, or before the latest record of the case. Sign it again.

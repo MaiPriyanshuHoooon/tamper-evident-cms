@@ -46,7 +46,7 @@ func eachBlock(blocks []ledger.Block, f func(n int64, c content) error) error {
 }
 
 // action reads the items of a block's data, only for the actions that name items: item marks as
-// text, or for a registration the "mark" of each item. Other actions keep their own data (case.accepted
+// text, or for a registration or resubmission the "mark" of each item. Other actions keep their own data (case.accepted
 // holds objects under "items"). data.upload marks an uploaded file.
 func (c content) action() (Action, error) {
 	var d struct {
@@ -57,16 +57,20 @@ func (c content) action() (Action, error) {
 		return Action{}, fmt.Errorf("workflow: data of %s: %w", c.Action, err)
 	}
 	a := Action{Name: c.Action, Upload: d.Upload}
-	if r := rules[c.Action]; !r.items && c.Action != actionRegistered {
+	registration := c.Action == actionRegistered || c.Action == actionResubmitted
+	if r := rules[c.Action]; !r.items && !registration {
 		return a, nil
 	}
 	for _, raw := range d.Items {
 		var mark string
-		if c.Action == actionRegistered {
+		if registration {
 			var it struct {
 				Mark string `json:"mark"`
 			}
 			if err := json.Unmarshal(raw, &it); err != nil {
+				if c.Action == actionResubmitted {
+					continue // checkContent reads the whole data and refuses it with ErrInvalid
+				}
 				return Action{}, fmt.Errorf("workflow: item of %s: %w", c.Action, err)
 			}
 			mark = it.Mark

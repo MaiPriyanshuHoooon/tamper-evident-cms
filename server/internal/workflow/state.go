@@ -75,14 +75,21 @@ var (
 	ErrHeld          = errors.New("workflow: the case is on hold")
 )
 
-const actionRegistered = "case.registered"
+const (
+	actionRegistered  = "case.registered"
+	actionResubmitted = "case.resubmitted"
+	actionReassigned  = "item.reassigned"
+	actionRevealed    = "secret.revealed"
+)
 
 // rule is one row of the transition table: where an action is allowed and what it changes.
 type rule struct {
 	kind Kind
 	// signers is the number of signatures a DSC block of the action carries; zero means one.
-	// case.io_changed has two: the Lab Manager and the new IO.
+	// case.io_changed has two: the Lab Manager and the new IO. With varies the number depends on the data and
+	// the case (item.reassigned), and signers is the most it can be; signersOf names them.
 	signers int
+	varies  bool
 	cases   []CaseState // the case states that allow the action
 	// roles may take the action (SDS 10.3 "Who"); an empty list refuses every role. Which officer of
 	// the case may take it is a rule of checkContent.
@@ -113,7 +120,7 @@ var (
 
 var rules = map[string]rule{
 	actionRegistered:    {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseNone}, toCase: CaseSubmitted},
-	"case.resubmitted":  {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseRejected}, toCase: CaseSubmitted},
+	actionResubmitted:   {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseRejected}, toCase: CaseSubmitted},
 	"case.rejected":     {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseRejected},
 	"case.accepted":     {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseAccepted},
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
@@ -125,7 +132,7 @@ var rules = map[string]rule{
 
 	"items.assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
 		from: []ItemState{ItemRegistered}, to: ItemAssigned, derive: deriveExam},
-	"item.reassigned": {kind: DSC, roles: []auth.Role{auth.TeamLead, auth.Analyst}, cases: preRelease, items: true,
+	actionReassigned: {kind: DSC, signers: 3, varies: true, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned, ItemReceived, ItemVerified}, to: ItemAssigned, derive: deriveExam},
 	"items.received": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned}, to: ItemReceived, uploadTo: ItemVerified, derive: inExamination},
@@ -149,7 +156,7 @@ var rules = map[string]rule{
 		from: []ItemState{ItemReported, ItemNotExamined, ItemResealed}, to: ItemKept, derive: deriveRelease},
 	"items.returned": {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseResealed}, items: true,
 		from: []ItemState{ItemResealed}, to: ItemReturned, derive: deriveRelease},
-	"secret.revealed": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: everyCase, items: true,
+	actionRevealed: {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: everyCase, items: true,
 		from: []ItemState{ItemReceived, ItemVerified}},
 }
 
@@ -252,6 +259,13 @@ func Next(s State, a Action) (State, error) {
 			if _, dup := out.Items[m]; dup || m == "" {
 				return State{}, fmt.Errorf("%w: item mark %q", ErrUnknownItem, m)
 			}
+			out.Items[m] = ItemRegistered
+		}
+	case a.Name == actionResubmitted && len(a.Items) > 0:
+		// The items of the new version replace the old ones. checkContent judges the data, marks included,
+		// so that a refusal of it is ErrInvalid.
+		out.Items = make(map[string]ItemState, len(a.Items))
+		for _, m := range a.Items {
 			out.Items[m] = ItemRegistered
 		}
 	case r.items:

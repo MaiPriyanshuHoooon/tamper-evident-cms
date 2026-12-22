@@ -1,8 +1,10 @@
 // Package secrets holds item lock secrets (PIN, password, pattern) as AES-256-GCM
 // ciphertext (FR-ITEM-05). Only the assigned analyst can reveal one.
 //
-// The signed secret.revealed block is written by the caller through the M4 action
-// pipeline; Reveal only checks the right and decrypts.
+// A secret belongs to one version of the registration of its case: only that of the
+// latest version is ever shown. The signed secret.revealed block is written by
+// workflow.RevealSecret, which then calls Reveal; Reveal only checks the right and
+// decrypts.
 //
 // limit: Go cannot guarantee that memory is wiped. Buffers are zeroed where practical,
 // but copies may remain in the runtime until they are overwritten.
@@ -23,6 +25,8 @@ import (
 	"os"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // Hidden is what screens show for a held secret.
@@ -94,18 +98,73 @@ func (k Key) gcm() (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
-// aad binds a ciphertext to its item: length-prefixed case_ref and mark.
-func aad(caseRef, mark string) []byte {
+// aad binds a ciphertext to its item and version: length-prefixed case_ref and mark, then the number of the
+// registration block.
+func aad(caseRef, mark string, registration int64) []byte {
 	b := binary.BigEndian.AppendUint32(nil, uint32(len(caseRef)))
 	b = append(b, caseRef...)
 	b = binary.BigEndian.AppendUint32(b, uint32(len(mark)))
-	return append(b, mark...)
+	b = append(b, mark...)
+	return binary.BigEndian.AppendUint64(b, uint64(registration))
 }
 
-// Seal encrypts secret (1 to 256 bytes) and stores it for the item. One secret per item.
-func Seal(ctx context.Context, db *sql.DB, k Key, caseRef, mark string, secret []byte) error {
+// latestRegistration returns the block number of the latest registration of the case and, for each item that
+// version lists, whether it holds a lock secret. An unknown case gives no items.
+func latestRegistration(ctx context.Context, tx *sql.Tx, caseRef string) (int64, map[string]bool, error) {
+	blocks, err := ledger.CaseBlocks(ctx, tx, caseRef)
+	if err != nil {
+		return 0, nil, fmt.Errorf("secrets: registration: %w", err)
+	}
+	t, err := cases.Project(blocks)
+	if err != nil {
+		return 0, nil, fmt.Errorf("secrets: registration: %w", err)
+	}
+	if len(t.Cases) == 0 {
+		return 0, nil, nil
+	}
+	held := make(map[string]bool, len(t.Items))
+	for _, r := range t.Items {
+		held[r.Item.Mark] = r.Item.LockHeld
+	}
+	return t.Cases[0].LastBlock, held, nil
+}
+
+// Stored tells whether a secret is stored for the item under the latest registration of its case.
+func Stored(ctx context.Context, tx *sql.Tx, caseRef, mark string) (bool, error) {
+	n, _, err := latestRegistration(ctx, tx, caseRef)
+	if err != nil {
+		return false, err
+	}
+	var stored bool
+	if err := tx.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM item_secrets WHERE case_ref = $1 AND mark = $2 AND registration = $3)`,
+		caseRef, mark, n).Scan(&stored); err != nil {
+		return false, fmt.Errorf("secrets: read: %w", err)
+	}
+	return stored, nil
+}
+
+// Seal encrypts secret (1 to 256 bytes) and stores it for the item under registration, the block number of the
+// latest registration of the case. It refuses any other number, an item that version does not list and an item
+// for which that version says no lock is held. One secret per item and version.
+func Seal(ctx context.Context, db *sql.DB, k Key, caseRef, mark string, registration int64, secret []byte) error {
 	if len(secret) == 0 || len(secret) > maxSecret {
 		return fmt.Errorf("secrets: secret must be 1 to %d bytes", maxSecret)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("secrets: store: %w", err)
+	}
+	defer tx.Rollback() // no-op after Commit
+	latest, held, err := latestRegistration(ctx, tx, caseRef)
+	if err != nil {
+		return err
+	}
+	if held == nil || registration != latest {
+		return fmt.Errorf("secrets: block %d is not the latest registration of case %s", registration, caseRef)
+	}
+	if !held[mark] {
+		return fmt.Errorf("secrets: the latest registration of case %s holds no lock for item %q", caseRef, mark)
 	}
 	g, err := k.gcm()
 	if err != nil {
@@ -115,9 +174,12 @@ func Seal(ctx context.Context, db *sql.DB, k Key, caseRef, mark string, secret [
 	if _, err := rand.Read(nonce); err != nil {
 		return fmt.Errorf("secrets: nonce: %w", err)
 	}
-	ct := g.Seal(nil, nonce, secret, aad(caseRef, mark))
-	if _, err := db.ExecContext(ctx, `INSERT INTO item_secrets (case_ref, mark, key_id, nonce, ciphertext)
-		VALUES ($1, $2, $3, $4, $5)`, caseRef, mark, k.ID, nonce, ct); err != nil {
+	ct := g.Seal(nil, nonce, secret, aad(caseRef, mark, registration))
+	if _, err := tx.ExecContext(ctx, `INSERT INTO item_secrets (case_ref, mark, registration, key_id, nonce, ciphertext)
+		VALUES ($1, $2, $3, $4, $5, $6)`, caseRef, mark, registration, k.ID, nonce, ct); err != nil {
+		return fmt.Errorf("secrets: store: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("secrets: store: %w", err)
 	}
 	return nil
@@ -139,10 +201,20 @@ func Reveal(ctx context.Context, db *sql.DB, k Key, caseRef, mark, actor string,
 	if err != nil {
 		return nil, fmt.Errorf("secrets: check right: %w", err)
 	}
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("secrets: read: %w", err)
+	}
+	defer tx.Rollback() // a read only: nothing to commit
+	registration, _, err := latestRegistration(ctx, tx, caseRef)
+	if err != nil {
+		return nil, err
+	}
 	var keyID string
 	var nonce, ct []byte
-	if err := db.QueryRowContext(ctx, `SELECT key_id, nonce, ciphertext FROM item_secrets WHERE case_ref = $1 AND mark = $2`,
-		caseRef, mark).Scan(&keyID, &nonce, &ct); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT key_id, nonce, ciphertext FROM item_secrets
+		WHERE case_ref = $1 AND mark = $2 AND registration = $3`,
+		caseRef, mark, registration).Scan(&keyID, &nonce, &ct); err != nil {
 		return nil, fmt.Errorf("secrets: read: %w", err)
 	}
 	g, err := k.gcm()
@@ -152,7 +224,7 @@ func Reveal(ctx context.Context, db *sql.DB, k Key, caseRef, mark, actor string,
 	if len(nonce) != g.NonceSize() {
 		return nil, errors.New("secrets: stored nonce has the wrong length")
 	}
-	plain, err := g.Open(nil, nonce, ct, aad(caseRef, mark))
+	plain, err := g.Open(nil, nonce, ct, aad(caseRef, mark, registration))
 	if err != nil {
 		// The cause names no data. keyID helps an operator find the right key.
 		return nil, fmt.Errorf("secrets: cannot decrypt (stored key %s, given key %s)", keyID, k.ID)

@@ -77,11 +77,12 @@ type step struct {
 	entries  []entry
 }
 
-// regItem is what the case.registered block says about one item.
+// regItem is what the latest registration of the case says about one item.
 type regItem struct {
-	upload bool
-	seal   string
-	prints [][32]byte // fingerprints of the documents of kind "other" with this item's mark
+	lockHeld bool // a lock PIN, password or pattern is held for it
+	upload   bool
+	seal     string
+	prints   [][32]byte // fingerprints of the documents of kind "other" with this item's mark
 }
 
 // checkStep refuses a receipt, an imaging or a mismatch whose data or analyst is wrong, or whose
@@ -328,8 +329,8 @@ func parseEntry(raw json.RawMessage, name string) (en entry, err error) {
 
 // ---------- the ledger: who is assigned, what is registered ----------
 
-// checkAnalyst refuses an actor who is not the analyst of every item, as the latest items.assigned
-// block before this one says (not the items.analyst working copy).
+// checkAnalyst refuses an actor who is not the analyst of every item, as assignedAnalysts says (not the
+// items.analyst working copy).
 func checkAnalyst(actor string, marks []string, prior []ledger.Block) error {
 	by, err := assignedAnalysts(prior)
 	if err != nil {
@@ -343,8 +344,8 @@ func checkAnalyst(actor string, marks []string, prior []ledger.Block) error {
 	return nil
 }
 
-// assignedAnalysts maps each item mark to the analyst of its latest items.assigned or item.reseal_assigned block.
-// limit: item.reassigned is refused (ErrNotBuilt), so it is not read here.
+// assignedAnalysts maps each item mark to the analyst of its latest items.assigned, item.reassigned or
+// item.reseal_assigned block.
 func assignedAnalysts(prior []ledger.Block) (map[string]string, error) {
 	by := map[string]string{}
 	err := eachBlock(prior, func(n int64, c content) error {
@@ -353,6 +354,12 @@ func assignedAnalysts(prior []ledger.Block) (map[string]string, error) {
 			marks, analyst, err := parseResealAssigned(c.Data)
 			for _, m := range marks {
 				by[m] = analyst
+			}
+			return err
+		case actionReassigned:
+			r, err := parseReassignment(c.Data)
+			for _, m := range r.marks {
+				by[m] = r.analyst
 			}
 			return err
 		case actionAssigned:
@@ -367,7 +374,7 @@ func assignedAnalysts(prior []ledger.Block) (map[string]string, error) {
 	return by, err
 }
 
-// registeredItems reads the items of the case from its case.registered block in prior.
+// registeredItems reads the items of the case from its latest case.registered or case.resubmitted block in prior.
 func registeredItems(prior []ledger.Block) (map[string]regItem, error) {
 	t, err := cases.Project(prior)
 	if err != nil {
@@ -375,7 +382,7 @@ func registeredItems(prior []ledger.Block) (map[string]regItem, error) {
 	}
 	out := make(map[string]regItem, len(t.Items))
 	for _, r := range t.Items {
-		out[r.Item.Mark] = regItem{upload: r.Item.Type == typeUpload, seal: r.Item.SealNo}
+		out[r.Item.Mark] = regItem{upload: r.Item.Type == typeUpload, seal: r.Item.SealNo, lockHeld: r.Item.LockHeld}
 	}
 	for _, f := range t.Files {
 		if ri, ok := out[f.Mark]; ok && f.Document.Kind == "other" {

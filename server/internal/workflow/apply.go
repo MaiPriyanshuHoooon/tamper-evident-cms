@@ -18,7 +18,8 @@ import (
 // the blocks of the case, works out the state and refuses the action unless Next allows it,
 // so two actions that race cannot both pass. A DSC action carries exactly one signature,
 // checked against the actor's registered certificate; a session action carries a sign-in
-// session number and no signature (ADR-014). case.registered is written by cases.Register.
+// session number and no signature (ADR-014). case.registered is written by cases.Register, and secret.revealed
+// by RevealSecret.
 // The checks are those of checkBlock.
 func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
 	if err := precheck(s); err != nil {
@@ -37,17 +38,28 @@ func precheck(s ledger.Signed) error {
 	if pre.Action == actionRegistered {
 		return fmt.Errorf("%w: %q is written by cases.Register", ErrUnknownAction, pre.Action)
 	}
-	kind, err := KindOf(pre.Action)
-	if err != nil {
+	if err := precheckKind(pre.Action, s); err != nil {
 		return err
 	}
-	if err := checkKind(pre.Action, kind, s); err != nil {
-		return fmt.Errorf("%w: %s", err, pre.Action)
+	if pre.Action == actionRevealed { // a block saved here would record a reveal that showed nothing
+		return fmt.Errorf("%w: %q is written by RevealSecret", ErrUnknownAction, pre.Action)
 	}
 	return nil
 }
 
-// blockCheck is the check of one block under the ledger lock, the same for Apply and ApplyAll.
+// precheckKind is checkKind for a block that is not yet saved.
+func precheckKind(action string, s ledger.Signed) error {
+	kind, err := KindOf(action)
+	if err != nil {
+		return err
+	}
+	if err := checkKind(action, kind, s); err != nil {
+		return fmt.Errorf("%w: %s", err, action)
+	}
+	return nil
+}
+
+// blockCheck is the check of one block under the ledger lock, the same for Apply, ApplyAll and RevealSecret.
 func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckFunc {
 	return func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 		e, err := ledger.ParseEnvelope(next.Envelope)
@@ -73,7 +85,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 		if err != nil {
 			return err
 		}
-		return writeDecision(ctx, tx, c, next.N, after)
+		return writeDecision(ctx, tx, c, e.SavedAt, next.N, after)
 	}
 }
 
@@ -96,8 +108,9 @@ func checkBlock(ctx context.Context, tx *sql.Tx, c content, e ledger.Envelope, c
 	if err := checkKind(c.Action, kind, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
 		return State{}, fmt.Errorf("%w: %s", err, c.Action)
 	}
-	if kind == DSC {
-		if err := checkSignerCount(c.Action, len(e.Signatures)); err != nil {
+	// The number of signatures of an action of which it varies is known only after its data: checkSignatures.
+	if kind == DSC && !rules[c.Action].varies {
+		if err := checkSignerCount(c.Action, len(e.Signatures), max(rules[c.Action].signers, 1)); err != nil {
 			return State{}, err
 		}
 	}
@@ -111,7 +124,7 @@ func checkBlock(ctx context.Context, tx *sql.Tx, c content, e ledger.Envelope, c
 	if err := CheckRole(c.Action, u.role); err != nil {
 		return State{}, err
 	}
-	if err := checkContent(ctx, tx, c, cur, prior, who); err != nil {
+	if err := checkContent(ctx, tx, c, e.SavedAt, cur, prior, who); err != nil {
 		return State{}, err
 	}
 	if err := checkSignedTime(c.Time, e.SavedAt, prior); err != nil {
@@ -120,7 +133,7 @@ func checkBlock(ctx context.Context, tx *sql.Tx, c content, e ledger.Envelope, c
 	if kind == Session {
 		return after, nil
 	}
-	if err := checkSignatures(ctx, lists, c, e, roots, who); err != nil {
+	if err := checkSignatures(ctx, lists, c, prior, e, roots, who); err != nil {
 		return State{}, fmt.Errorf("%w: %w", cases.ErrRefused, err)
 	}
 	return after, nil
@@ -167,9 +180,9 @@ func liveUsers(tx *sql.Tx) userLookup {
 }
 
 // checkKind refuses a DSC action without the number of signatures its rule wants or with a session number, and a
-// session action with a signature or without a session number. An action with more than one signer (case.io_changed)
-// is only refused here when it has no signature at all: the hold and the state of the case are refused before
-// anything else, so the exact count is checked after the state, by checkSignerCount.
+// session action with a signature or without a session number. An action with more than one signer (case.io_changed,
+// item.reassigned) is only refused here when it has no signature at all: the hold and the state of the case are
+// refused before anything else, so the exact count is checked after the state, by checkSignerCount.
 func checkKind(action string, k Kind, s ledger.Signed) error {
 	want := max(rules[action].signers, 1)
 	ok := s.Session == 0 && (len(s.Signatures) == want || (want > 1 && len(s.Signatures) > 0))
@@ -182,31 +195,38 @@ func checkKind(action string, k Kind, s ledger.Signed) error {
 	return nil
 }
 
-// checkSignerCount refuses a DSC block of the action with a number of signatures other than its rule wants.
-func checkSignerCount(action string, n int) error {
-	if n != max(rules[action].signers, 1) {
+// checkSignerCount refuses a DSC block of the action with a number of signatures other than want.
+func checkSignerCount(action string, n, want int) error {
+	if n != want {
 		return fmt.Errorf("%w: %s has %d signatures", ErrWrongKind, action, n)
 	}
 	return nil
 }
 
-// signersOf lists who must sign a DSC block of c, in order: the actor, and for case.io_changed the new IO.
-// c has passed checkContent, so the data of case.io_changed is valid.
-func signersOf(c content) ([]string, error) {
-	if c.Action != actionIOChanged {
-		return []string{c.Actor}, nil
+// signersOf lists who must sign a DSC block of c, in order: the actor; for case.io_changed also the new IO; for
+// item.reassigned after a receipt also the present analyst (unless absent) and the new one. c has passed
+// checkContent, so its data is valid. prior are the blocks of the case before this one.
+func signersOf(c content, prior []ledger.Block) ([]string, error) {
+	switch c.Action {
+	case actionIOChanged:
+		_, newIO, err := parseIOChange(c.Data)
+		return []string{c.Actor, newIO}, err
+	case actionReassigned:
+		return reassignSigners(c, prior)
 	}
-	_, newIO, err := parseIOChange(c.Data)
-	return []string{c.Actor, newIO}, err
+	return []string{c.Actor}, nil
 }
 
-// checkSignatures checks the signatures of a DSC block, over the same content bytes: each is by the signer
+// checkSignatures checks the signatures of a DSC block, over the same content bytes: there is one for each signer, each is by the signer
 // signersOf names for its place and verifies against that signer's registered certificate, as who tells it, at
 // the time of saving.
-func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content, e ledger.Envelope, roots *x509.CertPool,
-	who userLookup) error {
-	signers, err := signersOf(c)
+func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content, prior []ledger.Block, e ledger.Envelope,
+	roots *x509.CertPool, who userLookup) error {
+	signers, err := signersOf(c, prior)
 	if err != nil {
+		return err
+	}
+	if err := checkSignerCount(c.Action, len(e.Signatures), len(signers)); err != nil {
 		return err
 	}
 	for i, sig := range e.Signatures {
