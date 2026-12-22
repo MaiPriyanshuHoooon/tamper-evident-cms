@@ -798,3 +798,32 @@ func TestRebuild_RefusesACorrectionThatApplyWouldRefuse_FR_LED_04(t *testing.T) 
 		})
 	}
 }
+
+// The rows built from the blocks alone show the corrected values. Everything else in them, and the block of the
+// registration itself, stays as it was.
+func TestProject_ShowsTheCorrectedValuesOfTheRegistration_FR_LED_05(t *testing.T) {
+	e := newEnv(t)
+	reg, acc := e.correctable(corrA)
+	want, err := cases.Project(e.caseBlocks(corrA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.free(corrA, io, corr(reg, chg("offence", "Forgery"), chgItem("M-1", "colour", "blue")))
+	e.free(corrA, io, corr(reg, chg("offence", "Cheating")))
+	e.identity(corrA, approvedBy(corr(reg, chgItem("M-1", "model", "X2")), lm), io, lm)
+	e.free(corrA, lm, corr(acc, chg("notes", "Seals checked again")))
+
+	want.Cases[0].Details.Offence = "Cheating" // the later correction counts
+	for i := range want.Items {
+		if want.Items[i].Item.Mark == "M-1" {
+			want.Items[i].Item.Colour, want.Items[i].Item.Model = "blue", "X2"
+		}
+	}
+	got, err := cases.Project(e.caseBlocks(corrA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("rows\n got %+v\nwant %+v", got, want)
+	}
+}
