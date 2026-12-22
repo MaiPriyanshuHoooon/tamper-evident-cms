@@ -11,10 +11,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
-- **Next feature:** M1 F1.7, then the M4 re-audit; S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M1 F1.7 (corrections) and M5 F5.5 (the server program). The tests of M6 F6.3–F6.5 are ready; their code starts after F1.7 is merged, because both change `internal/workflow`. Each is merged after its own check.
-- **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
+- **Last feature done:** M1 F1.7; M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
+- **Next feature:** M6 F6.3–F6.5 and the M4 re-audit (it covers F1.7); S12 before the first M5 endpoint.
+- **In progress at the same time, each in its own git worktree:** M5 F5.5 (the server program), M6 F6.3–F6.5 (regular checks) and the tests of M6 F6.6 (live alert). Each is merged after its own check.
+- **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
@@ -48,6 +48,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M1 · F1.7 — `feat(workflow): corrections as signed blocks that name the earlier block and the reason`
+- **Built:** after acceptance, a typing mistake is put right by a new signed record that names the earlier one and gives the reason. The old record never changes; the case then shows the new value. Changing what identifies a device also needs the Lab Manager's signature. SRS: FR-LED-05.
+- **Read first:** `server/internal/cases/correct.go`, `server/internal/workflow/correct.go`
+- **Tests:** `cd server && go test ./...` → all packages passed.
+- **Check this:** Q8 and D-37.
+- **Not done / uncertain:** no screen or web address yet. When the screen is built, the signing program should show the old value next to the new one; today it shows only the new one.
 
 ### [ ] M6 · F6.2 — `feat(auditor): the Auditor checks signer, action, state and time of each block by itself`
 - **Built:** the Auditor decides by itself, from its own copy, its own root certificates and its own revocation lists: is the signer allowed, is the signature good, does the action fit the state of the case, are the clocks right. A bad block is refused; a late one is stored and marked. A signed action that was already used is refused (`fix(auditor): …`). SRS: FR-AUD-11, FR-LED-06.

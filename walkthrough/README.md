@@ -22,7 +22,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F1.4 | Merkle tree over block codes (RFC 6962 leaf and node hashing) | [F1.4-merkle-tree.md](P1-mvp/M1-ledger/F1.4-merkle-tree.md) |
 | ✅ | F1.5 | Inclusion and consistency proofs | [F1.5-merkle-proofs.md](P1-mvp/M1-ledger/F1.5-merkle-proofs.md) |
 | ✅ | F1.6 | Master copy: one `project(blocks) → rows` function rebuilds the case tables | [F1.6-project-rebuild.md](P1-mvp/M1-ledger/F1.6-project-rebuild.md) |
-| ⛔ | F1.7 | Correction only as a new block naming the earlier block and the reason | [F1.7-corrections.md](P1-mvp/M1-ledger/F1.7-corrections.md) |
+| ✅ | F1.7 | Correction only as a new block naming the earlier block and the reason | [F1.7-corrections.md](P1-mvp/M1-ledger/F1.7-corrections.md) |
 
 ## P1-mvp / M2-identity
 
