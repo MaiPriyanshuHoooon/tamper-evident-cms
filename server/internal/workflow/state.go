@@ -80,6 +80,7 @@ const (
 	actionResubmitted = "case.resubmitted"
 	actionReassigned  = "item.reassigned"
 	actionRevealed    = "secret.revealed"
+	actionCorrected   = "record.corrected"
 )
 
 // rule is one row of the transition table: where an action is allowed and what it changes.
@@ -87,7 +88,7 @@ type rule struct {
 	kind Kind
 	// signers is the number of signatures a DSC block of the action carries; zero means one.
 	// case.io_changed has two: the Lab Manager and the new IO. With varies the number depends on the data and
-	// the case (item.reassigned), and signers is the most it can be; signersOf names them.
+	// the case (item.reassigned, record.corrected), and signers is the most it can be; signersOf names them.
 	signers int
 	varies  bool
 	cases   []CaseState // the case states that allow the action
@@ -128,7 +129,8 @@ var rules = map[string]rule{
 	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseReleased, CaseResealed}},
 	"case.io_changed":   {kind: DSC, signers: 2, roles: []auth.Role{auth.LabManager}, cases: notClosed},
 	"comment.added":     {kind: Session, roles: caseRoles, cases: everyCase},
-	"record.corrected":  {kind: DSC, roles: caseRoles, cases: beforeRelease},
+	// The Lab Manager's signature is added for an identity field. Before acceptance checkCorrection refuses it.
+	actionCorrected: {kind: DSC, signers: 2, varies: true, roles: caseRoles, cases: beforeRelease},
 
 	"items.assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
 		from: []ItemState{ItemRegistered}, to: ItemAssigned, derive: deriveExam},

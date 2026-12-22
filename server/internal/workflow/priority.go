@@ -15,12 +15,16 @@ import (
 )
 
 // writeDecision writes the working rows of an accepted block n (FR-WF-03, FR-ITEM-06), from its data and the
-// state it leads to (after). Apply and Rebuild both use it, so a rebuild gives the rows the live writes gave.
+// state it leads to (after); prior are the blocks of the case before it. Apply and Rebuild both use it, so a
+// rebuild gives the rows the live writes gave.
 // An action that changes no row writes nothing. When the case has no working row nothing is written: the working
 // tables are a projection of the ledger and Rebuild recreates them from the block.
 // limit: a later action that changes a working row needs its own case here.
-func writeDecision(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time, n int64, after State) error {
+func writeDecision(ctx context.Context, tx *sql.Tx, c content, savedAt time.Time, n int64, prior []ledger.Block,
+	after State) error {
 	switch c.Action {
+	case actionCorrected:
+		return writeCorrection(ctx, tx, c, n, prior)
 	case actionResubmitted:
 		d, err := cases.ParseData(c.Data, savedAt)
 		if err != nil {
@@ -125,7 +129,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 			if after, err = checkBlock(ctx, fileStore{tx}, c, e, cur, prior, historyUsers(h, b.N), roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
-			if err := writeDecision(ctx, tx, c, e.SavedAt, b.N, after); err != nil {
+			if err := writeDecision(ctx, tx, c, e.SavedAt, b.N, prior, after); err != nil {
 				return err
 			}
 		}

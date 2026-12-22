@@ -20,6 +20,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Change of IO**: moving a case to another Investigating Officer. The Lab Manager and the new IO both sign one record with the reason. Only the new IO can then sign for the case.
 - **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time). It also proves the time of a signature [L 12].
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.
+- **Correction**: a new signed record that names an earlier record, gives a new value and states the reason. The earlier record is not changed.
 - **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
 - **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
@@ -31,6 +32,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Field encryption** [L 14]: a device's lock PIN is encrypted with a key kept outside the database and backups, and never enters the ledger.
 - **Fingerprint (SHA-256)** [L 01]: a 64-character value calculated from a file; any change to the file changes it.
 - **Hash chain** [L 03]: records where each holds the previous one's hash, so a change breaks every later link.
+- **Identity field**: a value that says what a case or device is, such as its serial number. Its correction needs the officer and a Lab Manager.
 - **Held, hidden**: what the system shows instead of a device's lock PIN, password or pattern. Only the analyst assigned to the item can reveal it.
 - **Hold** [L 05]: a state kept on the Auditor server, not in the main database. The main server asks before every step. It is released only when the Auditor and the Lab Manager both sign.
 - **Hourly check** [L 05]: the Auditor recalculates the chain, the Merkle root and every new signature, compares the case tables with the ledger, and compares all with its own copy.

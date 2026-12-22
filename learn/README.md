@@ -31,3 +31,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 25 | [Pinned certificates](25-pinned-certificates.md) | Block feed (NFR-SEC-02) |
 | 26 | [Motion without slowing the page](26-motion-without-slowing-the-page.md) | Web screens (ui-spec §6) |
 | 27 | [Limits on sign-in](27-limits-on-sign-in.md) | Sign-in |
+| 28 | [Correcting a record that cannot be changed](28-correcting-an-add-only-record.md) | FR-LED-05 |

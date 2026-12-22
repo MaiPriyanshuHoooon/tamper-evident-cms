@@ -97,10 +97,30 @@ Only the officer who holds the case can send it again. An item you leave out is 
 3. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who holds the case can sign: the one who registered it, or the new IO after a change of IO. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
 4. The case closes when every item is returned, or kept by the laboratory with a signed reason. An item marked "Not examined" is also returned or kept.
 
+### 2.5 Correct a mistake after acceptance
+*Built in the server (M1); no screen yet.*
+
+You can correct a mistake from the acceptance of the case until its release. The first record is never changed. A new signed record names it, gives the new value and states your reason.
+
+| You signed | You can correct | Who signs |
+|---|---|---|
+| The registration (IO) | Offence, examination asked, priority reason, due-date reason, colour, place of seizure, damage | You |
+| The registration (IO) | Make, model, serial number, IMEI, UIN, UID, MAC address, Cloud ID, "pending before 1 July 2024" | You, then a Lab Manager |
+| The acceptance (Lab Manager) | Notes of the checks, damage seen on arrival | You |
+
+- Nothing else can be corrected. This includes dates, FIR, GD and order numbers, sections, court, police station, names, seal numbers, item marks, photographs, fingerprints, priority, decisions and assignments.
+- You can only replace a value. You cannot add a value that was left empty, or remove one.
+- The new value follows the same rules as at first entry, for example the check digit of an IMEI.
+- To correct a correction, correct the first record again.
+- Only the officer who signed the record can correct it. After a change of IO, the registration can no longer be corrected.
+- Before acceptance, a rejected case is corrected by sending it again (2.3). After release, nothing is corrected.
+- A case on hold cannot be corrected.
+
 ## 3. Lab Manager
 *Planned (M4, M5).*
 - **Incoming cases:** check seals, documents and condition, and who handed the items over → accept with a priority, or reject with a reason. Your priority is shown beside the one the IO asked for. When you accept, you record the condition of every item on arrival, with at least one photograph each. A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting. Only the Lab Manager can accept or reject.
 - **Final review:** approve and release, or return with a reason. You cannot do the final review if you did the technical review. You cannot accept, reject or release a case that you registered or held as IO.
+- **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5). When an IO corrects what identifies a device, a Lab Manager signs after the IO.
 - **Keeping an item:** after release, sign the reason for keeping it. This applies to uploaded files and to items marked "Not examined" too.
 - **Integrity alert:** shown at the top of the dashboard. An alert raised out of hours is shown at your next sign-in. The case is on hold. It is released only when you and the Auditor have both signed the incident record.
 - **Hold release:** read the incident record, then sign. The case stays on hold until the Auditor has signed too.

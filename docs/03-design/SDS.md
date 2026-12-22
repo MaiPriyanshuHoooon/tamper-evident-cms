@@ -201,12 +201,46 @@ The latest registration of a case (`case.registered` or `case.resubmitted`) coun
 An action name is never reused with a new meaning, so old blocks always project the same way.
 
 ### 3.5 Correcting a mistake
-A block with the action `record.corrected` names the earlier block, the fields and the reason. Every correction is a DSC action, free text included. `project` applies it only to the fields below (FR-LED-05), and fails on any other. The earlier block is unchanged.
+A block with the action `record.corrected` names the earlier block, the fields, their new values and the reason. Every correction is a DSC action, free text included. Only the fields below can be corrected (FR-LED-05); any other is refused. The earlier block is unchanged.
+
+**Data** (exact keys; unknown, repeated and null are refused):
+```json
+{"block":48223,"reason":"Typing mistake at entry","lab_manager":"kmenon",
+ "changes":[{"field":"offence","value":"Forgery"},{"field":"model","mark":"M-1","value":"X2"}]}
+```
+| Key | Meaning |
+|---|---|
+| `block` | The ledger block number `n` of the block corrected, as a whole number. Not the case's running number |
+| `reason` | Text, 1 to 500 characters |
+| `changes` | At least one. No field of one item (or of the case) twice |
+| `field` | The name from the table below |
+| `mark` | The item's mark, exactly. Given for an item field, left out for a case field |
+| `value` | The new value: text, or true/false for `pending_before_2024_07_01` |
+| `lab_manager` | The user ID of the Lab Manager who also signs. Given exactly when an identity field is changed |
+
+| Block that can be corrected | Free text | Identity |
+|---|---|---|
+| The latest `case.registered` or `case.resubmitted`, case fields | `offence`, `exam_required`, `priority_reason`, `due_reason` | `pending_before_2024_07_01` |
+| The same, item fields | `colour`, `seized_place`, `damage` (condition at seizure) | `make`, `model`, `serial_no`, `imei`, `uin`, `uid`, `mac`, `cloud_id` |
+| `case.accepted` | `notes` (of the checks); of an item `damage` (condition on arrival) | — |
+
+No other block can be corrected.
+
+**Rules**
+- A value is only replaced. A field the block left out cannot be added, and none can be removed.
+- The corrected data must pass the same checks as the first data: the parser of the registration or of the acceptance reads it.
+- A value that already counts is refused. A MAC address is compared and stored in lower case.
+- A correction is never itself named. To correct it, a new correction names the first block again. The latest counts.
+- The signer must have signed the first block, in the same role, and still be active. For the registration, the signer must also still be the IO of the case. After a change of IO, nobody can correct the registration.
+- The signer, the IO and the value that counts come from the case's blocks, never from the working rows.
+- While the case is submitted or rejected, the action is out of order. A case cannot be resubmitted after acceptance, so a correction is never overtaken by a new version.
+
+**Reading a case from the ledger.** `cases.Project` gives the registration with its corrections applied. `cases.Current` gives one block, the acceptance included, as it counts now. A later reader must use these, not the data of the first block alone.
 
 | When | What may be corrected | Who signs |
 |---|---|---|
 | Before acceptance | Anything, by resubmitting a rejected case (`case.resubmitted`) | IO (DSC) |
-| After acceptance, until release | Free text: description, remarks, place, condition notes | The officer who signed the earlier block (DSC) |
+| After acceptance, until release | Free text: offence, examination asked, reasons, colour, place of seizure, damage, notes | The officer who signed the earlier block (DSC) |
 | After acceptance, until release | Identity: make, model, serial number, IMEI, UIN, UID, MAC, Cloud ID, "pending before 1 July 2024" | That officer **and** the Lab Manager (DSC) |
 | After release | Nothing. Only an amended report (P2, FR-WF-16) | — |
 
@@ -426,7 +460,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | any | `case.io_changed` | DSC | Lab Manager and the new IO | The reason. The old IO loses access |
 | any | `secret.revealed` | DSC | The item's analyst | One item, received or verified. §9 |
 | any | `comment.added` | session | Any officer on the case | Free text; changes no record |
-| any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields also the Lab Manager | §3.5. Not after release |
+| any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields then any active Lab Manager, named in the data | §3.5. From acceptance until release. No change of state |
 | any | `case.reopened` (P2) | DSC | Lab Manager | Amended report (FR-WF-16) |
 | — | `erasure.ordered` (P3) | DSC | Per FR-RET-02 | Court-ordered erasure |
 | — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |

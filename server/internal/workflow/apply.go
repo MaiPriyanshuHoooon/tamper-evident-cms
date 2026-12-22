@@ -91,7 +91,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 				return fmt.Errorf("workflow: %w", err)
 			}
 		}
-		return writeDecision(ctx, tx, c, e.SavedAt, next.N, after)
+		return writeDecision(ctx, tx, c, e.SavedAt, next.N, blocks, after)
 	}
 }
 
@@ -214,8 +214,8 @@ func liveUsers(tx *sql.Tx) userLookup {
 
 // checkKind refuses a DSC action without the number of signatures its rule wants or with a session number, and a
 // session action with a signature or without a session number. An action with more than one signer (case.io_changed,
-// item.reassigned) is only refused here when it has no signature at all: the hold and the state of the case are
-// refused before anything else, so the exact count is checked after the state, by checkSignerCount.
+// item.reassigned, record.corrected) is only refused here when it has no signature at all: the hold and the state
+// of the case are refused before anything else, so the exact count is checked after the state, by checkSignerCount.
 func checkKind(action string, k Kind, s ledger.Signed) error {
 	want := max(rules[action].signers, 1)
 	ok := s.Session == 0 && (len(s.Signatures) == want || (want > 1 && len(s.Signatures) > 0))
@@ -237,8 +237,8 @@ func checkSignerCount(action string, n, want int) error {
 }
 
 // signersOf lists who must sign a DSC block of c, in order: the actor; for case.io_changed also the new IO; for
-// item.reassigned after a receipt also the present analyst (unless absent) and the new one. c has passed
-// checkContent, so its data is valid. prior are the blocks of the case before this one.
+// item.reassigned after a receipt also the present analyst (unless absent) and the new one; for record.corrected
+// also the Lab Manager it names. c has passed checkContent, so its data is valid. prior are the blocks of the case before this one.
 func signersOf(c content, prior []ledger.Block) ([]string, error) {
 	switch c.Action {
 	case actionIOChanged:
@@ -246,6 +246,8 @@ func signersOf(c content, prior []ledger.Block) ([]string, error) {
 		return []string{c.Actor, newIO}, err
 	case actionReassigned:
 		return reassignSigners(c, prior)
+	case actionCorrected:
+		return correctionSigners(c)
 	}
 	return []string{c.Actor}, nil
 }
