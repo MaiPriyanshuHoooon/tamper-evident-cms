@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { App, AppView, type Session } from "./App";
-import { ApiError, errorFor, type Role } from "./api";
+import { ApiError, asApiError, errorFor, type Role } from "./api";
 import { formatDate, formatDateTime, formatToday, initials, shortHash } from "./format";
 import { canOpen, entries, parseHash, href, type PageId } from "./nav";
 import { SignInForm, SignInWaiting } from "./signin";
@@ -21,8 +21,11 @@ describe("App", () => {
     expect(html.toLowerCase()).not.toContain("blockchain integrated");
   });
 
-  it("says that the server could not be reached", () => {
-    expect(view({ state: "error", error: errorFor(404) })).toContain("could not be reached");
+  it("says that the server could not be reached only when the network failed", () => {
+    expect(view({ state: "error", error: asApiError(new TypeError("Failed to fetch")) })).toContain("could not be reached");
+    const missing = view({ state: "error", error: errorFor(404) });
+    expect(missing).not.toContain("could not be reached");
+    expect(missing).toContain("did not find");
   });
 });
 
@@ -119,12 +122,12 @@ describe("loading and errors", () => {
 
   it("shows loading, the error and the data", () => {
     expect(show({ state: "loading" })).toContain("Loading");
-    expect(show({ state: "error", error: errorFor(404) })).toContain("could not be reached");
+    expect(show({ state: "error", error: errorFor(404) })).toContain("did not find");
     expect(show({ state: "ok", data: "here" })).toContain("here");
   });
 
   it("sorts server answers into kinds", () => {
-    expect([401, 403, 404, 409, 500].map((s) => errorFor(s).kind)).toEqual(["signed_out", "refused", "unreachable", "rejected", "server"]);
+    expect([401, 403, 404, 409, 500].map((s) => errorFor(s).kind)).toEqual(["signed_out", "refused", "not_found", "rejected", "server"]);
     expect(errorFor(400, "items: needs at least one item").message).toContain("needs at least one item");
     expect(errorFor(500, "pq: secret detail").message).not.toContain("secret detail");
     expect(new ApiError("server", "m").message).toBe("m");

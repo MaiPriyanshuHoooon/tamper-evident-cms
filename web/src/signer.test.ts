@@ -1,7 +1,7 @@
 // Only fetch is faked, and the clock where ten minutes would otherwise pass.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signOutEverywhere } from "./App";
-import { errorFor } from "./api";
+import { errorFor, request, type ApiError } from "./api";
 import { signActions, signInWithToken } from "./sign";
 import source from "./signer.ts?raw";
 import { endSitting, hasSitting, NO_ANSWER, pair, pickFile } from "./signer";
@@ -87,6 +87,23 @@ describe("sign-in", () => {
   it("says how long to wait after too many tries", () => {
     expect(errorFor(429, "", "30").message).toBe("Too many tries. Try again after 30 seconds.");
     expect(errorFor(429).message).toBe("Too many tries. Try again later.");
+  });
+});
+
+describe("an answer that is not what was asked for", () => {
+  it.each<[string, Reply]>([
+    ["a 404", { status: 404, text: "404 page not found" }],
+    ["a page that is not data", { text: "<!doctype html>" }],
+  ])("does not say that the server could not be reached after %s", async (_name, reply) => {
+    routes["GET /api/dashboard"] = reply;
+    const error: ApiError = await request("GET", "/api/dashboard").then(() => expect.fail("no error"), (e) => e);
+    expect(error.kind).toBe("not_found");
+    expect(error.message).not.toContain("could not be reached");
+  });
+
+  it("says it could not be reached when the network fails", async () => {
+    routes["GET /api/dashboard"] = "down";
+    expect(String(await request("GET", "/api/dashboard").catch((e: Error) => e.message))).toContain("could not be reached");
   });
 });
 

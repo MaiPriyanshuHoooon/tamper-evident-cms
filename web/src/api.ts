@@ -13,7 +13,7 @@ export interface Me {
   counts?: Record<string, number>;
 }
 
-export type ErrorKind = "unreachable" | "signed_out" | "refused" | "rejected" | "server";
+export type ErrorKind = "unreachable" | "signed_out" | "refused" | "not_found" | "rejected" | "server";
 
 export class ApiError extends Error {
   constructor(
@@ -28,6 +28,7 @@ const messages: Record<ErrorKind, string> = {
   unreachable: "The server could not be reached. Check the connection and try again.",
   signed_out: "You are signed out. Sign in again.",
   refused: "You are not allowed to do this.",
+  not_found: "The server did not find what was asked for. Tell your administrator if this continues.",
   rejected: "The server did not accept this.",
   server: "The server reported an error. Try again, and tell your administrator if it continues.",
 };
@@ -40,7 +41,7 @@ export function errorFor(status: number, detail = "", retryAfter: string | null 
   const kind: ErrorKind =
     status === 401 ? "signed_out"
     : status === 403 ? "refused"
-    : status === 404 ? "unreachable"
+    : status === 404 ? "not_found"
     : status >= 500 ? "server"
     : "rejected";
   const text = kind === "rejected" && detail.trim() ? `${messages.rejected} ${detail.trim()}` : messages[kind];
@@ -77,7 +78,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   if (res.status === 204) return undefined as T;
   // A page that is not JSON means the endpoint is not there.
   if (!res.headers.get("Content-Type")?.includes("application/json")) {
-    throw new ApiError("unreachable", messages.unreachable);
+    throw new ApiError("not_found", messages.not_found);
   }
   return (await res.json()) as T;
 }
