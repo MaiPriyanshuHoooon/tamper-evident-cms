@@ -15,6 +15,9 @@ import (
 // active user. It does not say which of those failed.
 var ErrNoSession = errors.New("auth: no session")
 
+// ErrNoSignIn is returned when a number is not a live sign-in of the user.
+var ErrNoSignIn = errors.New("auth: no live sign-in with this number")
+
 // Session lifetimes (D-11): a session ends this long after it was created, or
 // after this long without use.
 const (
@@ -28,6 +31,9 @@ type Session struct {
 	UserID string
 	Role   Role
 	CSRF   string
+	// SignInNo is the number of the permanent sign-in record, which a session
+	// action carries in its block (ADR-014).
+	SignInNo int64
 }
 
 // Sessions stores sessions in the working-copy database. Only the SHA-256 of
@@ -59,7 +65,8 @@ func (s Sessions) Create(ctx context.Context, userID, ip string, now time.Time) 
 }
 
 // createSession is the one session insert; Create and Authenticate (in a
-// transaction) both use it.
+// transaction) both use it. One statement writes the permanent sign-in record
+// and the session, so neither exists without the other.
 func createSession(ctx context.Context, q rowQuerier, userID, ip string, now time.Time) (string, Session, error) {
 	token, err := random32()
 	if err != nil {
@@ -70,11 +77,17 @@ func createSession(ctx context.Context, q rowQuerier, userID, ip string, now tim
 		return "", Session{}, err
 	}
 	var role string
+	var no int64
 	err = q.QueryRowContext(ctx, `
-		INSERT INTO sessions (id_hash, user_id, created, last_seen, ip, csrf)
-		SELECT $1, user_id, $2, $2, $3, $4 FROM users WHERE user_id = $5 AND active
-		RETURNING (SELECT role FROM users WHERE user_id = $5)`,
-		tokenHash(token), now.UTC(), ip, csrf, userID).Scan(&role)
+		WITH record AS (
+			INSERT INTO sign_ins (user_id, at, ip)
+			SELECT user_id, $2, $3 FROM users WHERE user_id = $5 AND active
+			RETURNING no
+		)
+		INSERT INTO sessions (id_hash, user_id, created, last_seen, ip, csrf, sign_in)
+		SELECT $1, $5, $2, $2, $3, $4, no FROM record
+		RETURNING sign_in, (SELECT role FROM users WHERE user_id = $5)`,
+		tokenHash(token), now.UTC(), ip, csrf, userID).Scan(&no, &role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", Session{}, ErrNoSession
 	}
@@ -85,7 +98,7 @@ func createSession(ctx context.Context, q rowQuerier, userID, ip string, now tim
 	if err != nil {
 		return "", Session{}, err
 	}
-	return token, Session{UserID: userID, Role: r, CSRF: csrf}, nil
+	return token, Session{UserID: userID, Role: r, CSRF: csrf, SignInNo: no}, nil
 }
 
 // Lookup finds the live session for token (not past SessionMaxAge or SessionIdle; the
@@ -99,8 +112,8 @@ func (s Sessions) Lookup(ctx context.Context, token string, now time.Time) (Sess
 		FROM users u
 		WHERE s.id_hash = $1 AND u.user_id = s.user_id AND u.active
 		  AND $2 - s.created <= make_interval(secs => $3) AND $2 - s.last_seen <= make_interval(secs => $4)
-		RETURNING s.user_id, u.role, s.csrf`,
-		tokenHash(token), now.UTC(), SessionMaxAge.Seconds(), SessionIdle.Seconds()).Scan(&sess.UserID, &role, &sess.CSRF)
+		RETURNING s.user_id, u.role, s.csrf, s.sign_in`,
+		tokenHash(token), now.UTC(), SessionMaxAge.Seconds(), SessionIdle.Seconds()).Scan(&sess.UserID, &role, &sess.CSRF, &sess.SignInNo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, ErrNoSession
 	}
@@ -111,6 +124,27 @@ func (s Sessions) Lookup(ctx context.Context, token string, now time.Time) (Sess
 		return Session{}, err
 	}
 	return sess, nil
+}
+
+// CheckSignIn is nil only if no is the number of a sign-in of userID that is
+// live at the time at: its session still exists, began at or before at, and is
+// inside SessionMaxAge and SessionIdle then. It is not a use of the session.
+// The time of a block has whole seconds, so the start is compared in whole
+// seconds too.
+func CheckSignIn(ctx context.Context, q rowQuerier, no int64, userID string, at time.Time) error {
+	var one int
+	err := q.QueryRowContext(ctx, `
+		SELECT 1 FROM sessions
+		WHERE sign_in = $1 AND user_id = $2 AND date_trunc('second', created) <= $3
+		  AND $3 - created <= make_interval(secs => $4) AND $3 - last_seen <= make_interval(secs => $5)`,
+		no, userID, at.UTC(), SessionMaxAge.Seconds(), SessionIdle.Seconds()).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNoSignIn
+	}
+	if err != nil {
+		return fmt.Errorf("auth: check sign-in: %w", err)
+	}
+	return nil
 }
 
 // End deletes the session. Ending an unknown session is not an error.

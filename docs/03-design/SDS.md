@@ -90,9 +90,11 @@ pending_actions(id, user_id, content, expires_at)           -- prepared, not yet
 item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
                                                              -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc)
-sessions(id_hash, user_id, created, last_seen, ip)
+sign_ins(no, user_id, at, ip)                               -- one row for each sign-in; add-only
+sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
 audit_queue(id, event)                                      -- waiting to be sent to the Auditor
 ```
+- `sign_ins.no` is given by the database and never used again. A session and its `sign_ins` row are written together. The row stays after the session ends, because a session action carries its number (§3.7).
 
 ### 2.5 Auditor database (separate server, add-only)
 ```
@@ -233,6 +235,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 - **DSC actions** are the custody and decision actions listed in FR-WF-09 and marked "DSC" in the "Kind" column of §10.3. That column is the authoritative list. **Session actions** are only the report download at step 10 and comments that change no record. They never change a record, custody or decision (ADR-014).
 - **Signing sitting (FR-SIG-05):** the officer types the token PIN once, at sign-in, into the signing program on the officer's own computer, never into the web page. After the signing program has shown the content, one click on "Sign" gives one signature. After 30 minutes idle the token locks, but the officer stays signed in; the next signature asks for the PIN again, in the signing program. Sign-out or removing the token ends both the sign-in and the sitting (ADR-014 #6). Idle means no use of the application or the signing program; each click, key or signature restarts the 30 minutes, so an officer who keeps working is never asked again. (As built, the signing program sees only its own window and requests to sign or pick a file, so it can lock earlier; D-31.) Work in another program, such as a forensic tool, does not count. Signing unseen actions in a batch is refused. One click may sign the assignments of several cases shown on one screen, but the signing program makes one signed block for each case.
 - **Session action:** it is made, saved and sent to the Auditor in the same way as any other (§3.3, without the signature checks). The Auditor receipts it. The block holds the sign-in record number in place of a signature.
+- **Which sign-in:** the number is `sign_ins.no` of the server's own session, never one sent by the browser. Under the ledger lock the server refuses the block unless that sign-in is the actor's and is live at the saving time: the session still exists, began at or before that time, and is inside its age and idle limits (§12). Rebuilding the tables and the Auditor have no table of sessions, so they only check that the number is there.
 - `limit:` a token left plugged in leaves a 30-minute window in which someone else could click "Sign". The idle lock, the computer's screen lock and the rule that officers take their token reduce this.
 - `limit:` a session action rests on the main server's record and the Auditor's receipt, not on the officer's signature. A person with full control of the main server could add a false comment or download record. That is why session actions never change a record, custody or decision, and the Auditor refuses one that tries to (§3.6).
 
@@ -455,7 +458,24 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Auditor's own screens:** served by `cms-auditor`. The Auditor signs in there with a password and code kept only on that server, and the DSC. They work when the main server is down (FR-AUD-09).
 
 ## 12. Security design
-- **Passwords:** Argon2id. Brute force is limited per account and per IP.
+- **Passwords:** Argon2id. At most 4 password checks run at once, so they use at most 256 MiB.
+- **Sign-in challenge:** `cms-sign-in:v1:` and 64 random hexadecimal characters. It works once, for 10 minutes; any attempt uses it up. At most 50 are open for one address and 10,000 in all. A new one is then refused; none already given is removed.
+- **Limits on wrong attempts**, each counted over 15 minutes:
+
+| Attempt | Counted for | Limit |
+|---|---|---|
+| Shows the officer's registered DSC (certificate and signature over a fresh challenge) | the account | 5 |
+| Does not show it | the typed user ID | 5 |
+| Does not show it | the address of the connection | 20 |
+
+  - The first count is separate from the other two, so nobody without the token can keep an officer out.
+  - The count is taken before the password is checked, so attempts sent at once cannot pass a limit. A limited attempt is recorded as `refused:limit`, is not counted, and is told how long to wait.
+  - A success clears the counts of the account, not of the address.
+  - At most 10,000 counts are kept for attempts without the token. When full, such attempts for a new ID or address are refused.
+  - `limit:` challenges and counts are in the memory of one server process. A restart loses them: an officer only tries again.
+- **Refusals:** every refused sign-in gets the same answer. An unknown user ID costs the same password check as a wrong password, and is recorded as `unknown`, because people type passwords there. A sign-in that cannot be recorded does not happen.
+- **Sign-in requests:** the address is taken from the connection, never from a header. A request from another web origin, not in JSON, with unknown fields or over 32 KiB is refused.
+- **Sessions:** a session ends 12 hours after sign-in, or after 2 hours without use (D-11).
 - **One-time codes:** TOTP (RFC 6238) from an authenticator device. No SMS.
 - **Two-person user changes:** `user.proposed`, then `user.confirmed`, by two people with DSC. `project` builds `users` from these blocks, so a certificate changed directly in the database does not match and is found. The Auditor works out who holds which certificate from its own blocks.
 - **Auditor server:** one named administrator from outside the laboratory's IT staff, with no account in the system; encrypted disk and backups. Replacing the Auditor needs the Super Admin, the Lab Manager and this person (FR-ADM-05).

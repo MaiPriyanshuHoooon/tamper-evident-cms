@@ -3,7 +3,7 @@
 <!-- Maintainers: describe only what is shipped. A section stays "Planned" until its feature is built and approved; then replace the note with the real steps in the same commit. Items marked P2 or P3 are in later phases (see ../05-delivery/build-phases.md). -->
 
 ## 1. Signing in
-*The sign-in screens are built (M5). The server side behind them is not yet, so you cannot sign in.*
+*The sign-in screens are built (M5). The server side of sign-in is built too, but the server program that joins them is not, so you cannot sign in yet.*
 1. Insert your DSC token and start the CMS Signing Program.
 2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
 3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it.
@@ -11,6 +11,13 @@
 5. If sign-in is refused, check your details and try again. The message is the same whichever detail was wrong. After too many tries you are asked to wait.
 
 Every sign-in, including a failed one, is recorded. After 30 minutes without activity in the application your token locks; any click or typing restarts the 30 minutes. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out or removing the token signs you out. Take your token when you leave your desk.
+
+**If sign-in is refused**
+- The message is the same whatever was wrong. Check your user ID, password, code and token, and try again.
+- After 5 wrong tries in 15 minutes you are asked to wait. The wait is at most 15 minutes.
+- Wrong tries made by someone without your DSC token do not stop you from signing in with it.
+- One sign-in request works for 10 minutes. If you left the page open longer, start again.
+- A sign-in ends 12 hours after it began, or after 2 hours without use of the system.
 
 ## 1a. How you sign
 *The signing program is built. It is joined to the web pages in M5.*

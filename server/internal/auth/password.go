@@ -31,6 +31,19 @@ var (
 
 var b64 = base64.RawStdEncoding
 
+// argonSlots bounds the hashes that run at once. Each uses 64 MiB, so however
+// many attempts arrive, hashing takes at most 256 MiB.
+//
+// limit: an attempt waits for a free slot and does not give up if the caller
+// goes away. The limits on wrong attempts keep the queue short.
+var argonSlots = make(chan struct{}, 4)
+
+func argonKey(password string, salt []byte) []byte {
+	argonSlots <- struct{}{}
+	defer func() { <-argonSlots }()
+	return argon2.IDKey([]byte(password), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+}
+
 // HashPassword returns the Argon2id hash of password in PHC form (NFR-SEC-01).
 func HashPassword(password string) (string, error) {
 	if password == "" {
@@ -40,7 +53,7 @@ func HashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("auth: read random salt: %w", err)
 	}
-	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	key := argonKey(password, salt)
 	return fmt.Sprintf("$argon2id$v=%d$%s$%s$%s", argon2.Version, argonParams, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
 
@@ -62,7 +75,7 @@ func CheckPassword(stored, password string) error {
 	if err != nil || len(want) != argonKeyLen {
 		return errBadHash
 	}
-	got := argon2.IDKey([]byte(password), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	got := argonKey(password, salt)
 	if subtle.ConstantTimeCompare(got, want) != 1 {
 		return errPasswordWrong
 	}

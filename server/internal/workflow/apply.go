@@ -85,6 +85,12 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 		if err != nil {
 			return err
 		}
+		// Not in checkBlock: Rebuild and the Auditor have no table of sessions.
+		if e.Session != 0 {
+			if err := auth.CheckSignIn(ctx, tx, e.Session, c.Actor, e.SavedAt); err != nil {
+				return fmt.Errorf("workflow: %w", err)
+			}
+		}
 		return writeDecision(ctx, tx, c, e.SavedAt, next.N, after)
 	}
 }

@@ -53,6 +53,9 @@ type Attempt struct {
 // and an error for which errors.Is(err, ErrSignInRefused) is true.
 func SignIn(acct Account, a Attempt, expected []byte, roots *x509.CertPool, now time.Time) (int64, error) {
 	if !acct.Active {
+		// The same work as for an active account, so that timing does not tell
+		// the two apart. The answer is "inactive" whatever the password is.
+		_ = CheckPassword(acct.PasswordHash, a.Password)
 		return 0, refuse("inactive")
 	}
 	if err := CheckPassword(acct.PasswordHash, a.Password); err != nil {
@@ -62,16 +65,25 @@ func SignIn(acct Account, a Attempt, expected []byte, roots *x509.CertPool, now 
 	if err != nil {
 		return 0, refuse("code")
 	}
+	if err := possession(acct, a, expected, roots, now); err != nil {
+		return 0, err
+	}
+	return step, nil
+}
+
+// possession refuses an attempt that does not show the officer's registered DSC
+// token: the certificate, and its signature over the server's challenge.
+func possession(acct Account, a Attempt, expected []byte, roots *x509.CertPool, now time.Time) error {
 	if err := CheckCertificate(a.Chain, roots, acct.CertSHA256, now); err != nil {
-		return 0, refuse("certificate")
+		return refuse("certificate")
 	}
 	// The signature must cover the challenge the server issued, not the one
 	// the caller sent, or an old (challenge, signature) pair could be replayed.
 	if len(expected) == 0 || subtle.ConstantTimeCompare(a.Challenge, expected) != 1 {
-		return 0, refuse("signature")
+		return refuse("signature")
 	}
 	if err := VerifySignature(a.Chain[0], expected, a.ChallengeSig); err != nil {
-		return 0, refuse("signature")
+		return refuse("signature")
 	}
-	return step, nil
+	return nil
 }

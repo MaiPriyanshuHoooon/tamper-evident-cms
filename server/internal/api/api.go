@@ -5,7 +5,8 @@ package api
 
 import (
 	"crypto/subtle"
-	"encoding/json"
+	"crypto/x509"
+	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
@@ -26,16 +27,27 @@ type Route struct {
 	Handle func(http.ResponseWriter, *http.Request, *auth.Session)
 }
 
-// Routes returns every endpoint the server offers.
-func Routes() []Route {
-	return []Route{
-		{Method: "GET", Path: "/api/me", Roles: auth.Roles(), Handle: me},
-	}
+// Config is what the endpoints need. Origin is the address of the web pages,
+// for example https://cms.lab.example. Now is the server's clock.
+type Config struct {
+	DB      *sql.DB
+	Secrets auth.Secrets
+	Roots   *x509.CertPool
+	Origin  string
+	Now     func() time.Time
 }
 
-func me(w http.ResponseWriter, _ *http.Request, s *auth.Session) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"user_id": s.UserID, "role": string(s.Role)})
+// Routes returns every endpoint the server offers. The open sign-in challenges
+// and the counts of wrong attempts belong to the routes of one call, so the
+// server calls it once.
+func Routes(cfg Config) []Route {
+	s := &signIns{cfg: cfg, challenges: newChallenges(), failures: newLimiter()}
+	return []Route{
+		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Handle: s.challenge},
+		{Method: "POST", Path: "/api/sign-in", Public: true, Handle: s.signIn},
+		{Method: "POST", Path: "/api/sign-out", Roles: auth.Roles(), Handle: s.signOut},
+		{Method: "GET", Path: "/api/me", Roles: auth.Roles(), Handle: s.me},
+	}
 }
 
 // New builds the handler. It refuses a route that is neither public nor given

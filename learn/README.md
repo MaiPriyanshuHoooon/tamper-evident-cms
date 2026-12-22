@@ -30,3 +30,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 24 | [Workflow state worked out from the ledger](24-workflow-state-from-the-ledger.md) | FR-WF-01, FR-WF-09, FR-LED-04 |
 | 25 | [Pinned certificates](25-pinned-certificates.md) | Block feed (NFR-SEC-02) |
 | 26 | [Motion without slowing the page](26-motion-without-slowing-the-page.md) | Web screens (ui-spec §6) |
+| 27 | [Limits on sign-in](27-limits-on-sign-in.md) | Sign-in |

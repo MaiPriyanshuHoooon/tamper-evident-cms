@@ -1,0 +1,204 @@
+package api
+
+import (
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"mime"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+)
+
+// maxBody is the largest sign-in request: an ID, a password, a code, a
+// certificate chain and a signature.
+const maxBody = 32 << 10
+
+// signIns serves the sign-in, sign-out and "who am I" endpoints.
+type signIns struct {
+	cfg        Config
+	challenges *challenges
+	failures   *limiter
+}
+
+// ownPage reports whether the request may come from the system's own pages: a
+// browser names another site in Origin.
+func (s *signIns) ownPage(w http.ResponseWriter, r *http.Request) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if o := r.Header.Get("Origin"); o != "" && o != s.cfg.Origin {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+// address is where the connection comes from. Headers are not read: the caller
+// writes them.
+func address(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		slog.Warn("api: the answer did not reach the page", "err", err)
+	}
+}
+
+// fail answers 500. The cause stays in the server's log; it never holds what
+// the caller typed.
+func fail(w http.ResponseWriter, what string, err error) {
+	slog.Error("api: "+what, "err", err)
+	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+}
+
+func (s *signIns) challenge(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
+	if !s.ownPage(w, r) {
+		return
+	}
+	id, raw, ok := s.challenges.issue(address(r), s.cfg.Now())
+	if !ok {
+		http.Error(w, "too many attempts", http.StatusTooManyRequests)
+		return
+	}
+	writeJSON(w, map[string]any{"id": id, "challenge": raw})
+}
+
+type signInForm struct {
+	ID        string   `json:"id"`
+	UserID    string   `json:"user_id"`
+	Password  string   `json:"password"`
+	OTP       string   `json:"otp"`
+	Chain     [][]byte `json:"chain"`
+	Signature []byte   `json:"signature"`
+}
+
+// readForm reads exactly one JSON object of known fields, at most maxBody long.
+// If it cannot, it answers and returns false.
+func readForm(w http.ResponseWriter, r *http.Request, f *signInForm) bool {
+	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
+		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
+		return false
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec.DisallowUnknownFields()
+	err := dec.Decode(f)
+	if err == nil {
+		if _, end := dec.Token(); end != io.EOF {
+			err = errors.Join(errors.New("more than one value"), end)
+		}
+	}
+	if err == nil {
+		return true
+	}
+	status := http.StatusBadRequest
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		status = http.StatusRequestEntityTooLarge
+	}
+	// err is not sent or logged: it can quote the body, which holds secrets.
+	http.Error(w, http.StatusText(status), status)
+	return false
+}
+
+// parseChain returns the certificates, or none if any of them cannot be read.
+// An empty chain is refused and recorded as a certificate failure.
+func parseChain(der [][]byte) []*x509.Certificate {
+	var chain []*x509.Certificate
+	for _, d := range der {
+		c, err := x509.ParseCertificate(d)
+		if err != nil {
+			return nil
+		}
+		chain = append(chain, c)
+	}
+	return chain
+}
+
+func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
+	var f signInForm
+	if !s.ownPage(w, r) || !readForm(w, r, &f) {
+		return
+	}
+	// An attempt is checked and recorded to the end even if the caller hangs up,
+	// so that hanging up cannot keep a guess out of the record.
+	ctx := context.WithoutCancel(r.Context())
+	ip, now := address(r), s.cfg.Now()
+	// Every attempt uses up its challenge. nil, for one that is unknown, used or
+	// expired, is refused like a wrong signature.
+	expected := s.challenges.take(f.ID, now)
+	attempt := auth.Attempt{Password: f.Password, Code: f.OTP, Chain: parseChain(f.Chain),
+		Challenge: expected, ChallengeSig: f.Signature}
+
+	caller, err := s.cfg.Secrets.Identify(ctx, s.cfg.DB, f.UserID, attempt, expected, s.cfg.Roots, now)
+	if err != nil {
+		fail(w, "sign-in", err)
+		return
+	}
+	// The attempt is counted before the password is checked, so that guesses
+	// sent at the same moment cannot all pass the limit.
+	if wait := s.failures.admit(now, limitsFor(caller, f.UserID, ip)...); wait > 0 {
+		if err := s.cfg.Secrets.RefuseLimited(ctx, s.cfg.DB, f.UserID, caller, ip, now); err != nil {
+			fail(w, "record a limited sign-in", err)
+			return
+		}
+		w.Header().Set("Retry-After", strconv.FormatInt(int64((wait+time.Second-1)/time.Second), 10))
+		http.Error(w, "too many attempts", http.StatusTooManyRequests)
+		return
+	}
+
+	token, _, err := s.cfg.Secrets.Authenticate(ctx, s.cfg.DB, f.UserID, attempt, expected, ip, s.cfg.Roots, now)
+	if errors.Is(err, auth.ErrSignInRefused) {
+		http.Error(w, auth.ErrSignInRefused.Error(), http.StatusUnauthorized)
+		return
+	}
+	if err != nil {
+		fail(w, "sign-in", err)
+		return
+	}
+	s.failures.clear(f.UserID)
+	http.SetCookie(w, sessionCookie(token))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// sessionCookie is the cookie of a session. Sign-out clears it with the same attributes.
+func sessionCookie(token string) *http.Cookie {
+	return &http.Cookie{Name: CookieName, Value: token, Path: "/", HttpOnly: true, Secure: true,
+		SameSite: http.SameSiteStrictMode}
+}
+
+func (s *signIns) signOut(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
+	c, err := r.Cookie(CookieName)
+	if err == nil {
+		err = auth.Sessions{DB: s.cfg.DB}.End(context.WithoutCancel(r.Context()), c.Value)
+	}
+	if err != nil {
+		fail(w, "sign-out", err)
+		return
+	}
+	gone := sessionCookie("")
+	gone.MaxAge = -1
+	http.SetCookie(w, gone)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// me tells the page who is signed in, and gives it the CSRF token for its writes.
+func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var name string
+	if err := s.cfg.DB.QueryRowContext(r.Context(), `SELECT name FROM users WHERE user_id = $1`, sess.UserID).Scan(&name); err != nil {
+		fail(w, "read the signed-in user", err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, map[string]string{"user_id": sess.UserID, "role": string(sess.Role), "name": name, "csrf_token": sess.CSRF})
+}

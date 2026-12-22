@@ -9,7 +9,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+
+	"golang.org/x/crypto/argon2"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 )
@@ -17,9 +20,8 @@ import (
 // Secrets stores sign-in credentials and runs the recorded sign-in.
 //
 // limit: Key must come from a file with mode 0600 loaded at start (a later
-// ticket). Brute-force limits per account and per IP are also a later ticket.
-// An unknown user is refused faster than a wrong password, so timing can tell
-// them apart; a dummy hash check is the upgrade.
+// ticket). The limits on wrong attempts are kept by the sign-in endpoint
+// (package api), not here.
 type Secrets struct{ Key [32]byte }
 
 func (s Secrets) gcm() (cipher.AEAD, error) {
@@ -81,9 +83,43 @@ func (s Secrets) decrypt(userID string, enc []byte) ([]byte, error) {
 	return plain, nil
 }
 
+// Caller is what is known about an attempt before it is counted against a limit.
+type Caller struct {
+	Known    bool   // the user ID typed names an account
+	Role     string // of that account
+	HasToken bool   // the attempt shows that account's registered DSC token
+}
+
+// Identify reports who is trying. It checks no password or code, and records
+// nothing.
+func (s Secrets) Identify(ctx context.Context, db *sql.DB, userID string, a Attempt, expected []byte, roots *x509.CertPool, now time.Time) (Caller, error) {
+	acct, role, found, err := s.load(ctx, db, userID)
+	if err != nil || !found {
+		return Caller{}, err
+	}
+	return Caller{Known: true, Role: role, HasToken: possession(acct, a, expected, roots, now) == nil}, nil
+}
+
+// unknownUser is recorded in place of a user ID that names no account, because
+// people sometimes type a password there.
+const unknownUser = "unknown"
+
+// RefuseLimited records an attempt that a limit stopped before any factor was checked.
+func (Secrets) RefuseLimited(ctx context.Context, db *sql.DB, userID string, c Caller, ip string, now time.Time) error {
+	if !c.Known {
+		userID = unknownUser
+	}
+	return auditlog.Queue(ctx, db, auditlog.Event{Time: now, UserID: userID, Role: c.Role, IP: ip, Action: "signin", Result: "refused:limit"})
+}
+
+// noAccountHash stands in for the hash of a user who does not exist. Checking a
+// password against it costs the same Argon2id work as a real check.
+var noAccountHash = fmt.Sprintf("$argon2id$v=%d$%s$%s$%s", argon2.Version, argonParams,
+	b64.EncodeToString(make([]byte, argonSaltLen)), b64.EncodeToString(make([]byte, argonKeyLen)))
+
 // Authenticate runs SignIn for userID against the stored account. On success
 // it records the used TOTP step, creates the session and queues a "signin ok"
-// event in one transaction. On a refusal it queues only the refusal event and
+// event in one transaction, with the permanent sign-in record. On a refusal it queues only the refusal event and
 // returns the refusal error. Other errors are returned as they are.
 func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a Attempt, expected []byte, ip string, roots *x509.CertPool, now time.Time) (string, Session, error) {
 	acct, role, found, err := s.load(ctx, db, userID)
@@ -91,7 +127,8 @@ func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a 
 		return "", Session{}, err
 	}
 	if !found {
-		return "", Session{}, s.refused(ctx, db, userID, "", ip, now, refuse("password"))
+		_ = CheckPassword(noAccountHash, a.Password) // the work only; there is nothing to match
+		return "", Session{}, s.refused(ctx, db, unknownUser, "", ip, now, refuse("password"))
 	}
 	step, err := SignIn(acct, a, expected, roots, now)
 	if err != nil {
@@ -111,6 +148,10 @@ func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a 
 var errReplay = errors.New("auth: TOTP step already used")
 
 func (s Secrets) load(ctx context.Context, db *sql.DB, userID string) (acct Account, role string, found bool, err error) {
+	// PostgreSQL text cannot hold a NUL, so no account has such an ID.
+	if strings.ContainsRune(userID, 0) {
+		return Account{}, "", false, nil
+	}
 	var fpr, enc []byte
 	err = db.QueryRowContext(ctx, `
 		SELECT u.active, u.role, u.cert_sha256, k.password_hash, k.totp_enc, k.totp_last_step
