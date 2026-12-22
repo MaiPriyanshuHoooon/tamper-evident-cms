@@ -16,14 +16,14 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
-| 🟡 | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | NFR-USE-01 | Matches `login.png`, `login-dsc.png` | — |
-| 🟡 | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | FR-DASH-01 | Each matches its mockup | — |
+| ✅ | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | NFR-USE-01 | Matches `login.png`, `login-dsc.png` | `feat(web): layout, tokens, status style and sign-in screens` |
+| ✅ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | FR-DASH-01 | Each matches its mockup | `feat(web): dashboards for the IO, Lab Manager, Team Lead, Analyst and Super Admin` |
 | 🟡 | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | — | Match `intake-a/b.png`, `sp-*.png` | — |
-| 🟡 | F5.4 | Custody timeline: each step, officer, signature status, ledger block | FR-DASH-02 | Matches `case-timeline.png` | — |
+| ✅ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | FR-DASH-02 | Matches `case-timeline.png` | `feat(web): custody timeline with each step, signature, ledger block and checks` |
 | 🟡 | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | — | Installed from the guide on an empty server | `feat(server): cms-server runs as a service with a checked configuration` |
 | 🟡 | F5.6 | First-users ceremony, password and authenticator set-up for each officer | — | Three officers finish D-9 on an empty system | `feat(users): the first users and each officer's password and authenticator are set up` |
-| ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | — |
-| 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | — |
+| ✅ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | `feat(api): the screens get their lists and the history of a case` |
+| ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | `feat(web): motion on the screens, off when the officer asks for less motion` |
 | ⬜ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | — | A change of IO is made from two computers | — |
 
 ## Module review
@@ -41,3 +41,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **F5.9 was added on 2026-12-22 (D-45):** the rules for several signers are built (M4), but no document said how the second officer signs from his or her own computer.
 - **F5.6, 2026-12-22:** the server side is built and was run once with three software tokens. Left: the screens for installation and for the first password.
 - **F5.9 also covers this:** the officer who confirms a user sees only the number of the proposal in the signing program, not the name, role and certificate (D-46).
+- **F5.7, 2026-12-22:** the screens were run with the real server, the real signing program and one software token per officer: register, sign, assign, receive, show the PIN. This also finished F5.1, F5.2, F5.4 and F5.8, which had been looked at with sample answers only.
+- **Still without a screen (F5.3):** acceptance and rejection, imaging, report, both reviews, re-sealing, corrections, user changes, opening a saved draft again. The server takes these actions, except the ones with a second signer (F5.9) and release and download (F6.8).
+- **"Review and sign" has no approved mockup.** A plain page was built from the existing cards, because no case can be submitted without it.
+- **Limit:** the lists of the Lab Manager and Team Lead return every case, without pages.

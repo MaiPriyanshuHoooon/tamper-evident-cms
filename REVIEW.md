@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
+- **Last feature done:** M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
 - **Next feature:** M6 F6.6, F6.8 and F6.9 (tests ready, code being written). S12 closes with F6.8.
-- **In progress at the same time, each in its own git worktree:** M5 F5.7 (web addresses behind the screens), M6 F6.6 (live alert), M6 F6.8 and F6.9 (checks before a release). Each is merged after the full tests pass.
+- **In progress at the same time, each in its own git worktree:** M6 F6.6 (live alert), M6 F6.8 and F6.9 (checks before a release). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -51,6 +51,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.7 (finishes F5.1, F5.2, F5.4, F5.8) — `feat(api): …` (three commits), `feat(web): the screens show real data`
+- **Built:** the addresses behind the screens: prepare, sign and save; upload; drafts; dashboards; the history of a case. Every address is tested with every role and with another officer's case. A case is checked against the ledger before it is shown. SRS: FR-AUD-05 (in part), FR-DASH-01, FR-DASH-02.
+- **Run for real:** a case went from registration to the analyst in a browser, with the real server and signing program. This found one fault that the tests had missed: the first real signature was refused, because the signing program sends the officer's certificate alone. Fixed, with a test.
+- **Read first:** `server/internal/api/actions.go`, `server/internal/workflow/open.go`
+- **Tests:** `cd server && go test ./...` → all packages passed; `cd web && npm test` → 117 passed.
+- **Check this:** D-47; the page "Review and sign", which has no approved mockup.
+- **Not done / uncertain:** no real DSC token and no Edge browser yet. The Lab Manager has no screen to accept a case, so this step was sent without one. The timeline says "Some checks have not run yet" until F6.8.
 
 ### [ ] M6 · F6.3 to F6.5 — `feat(auditor): the main database is compared every 30 seconds`, `feat(auditor): an hourly full check with a signed checkpoint`, `feat(auditor): the changed block and record are named`
 - **Built:** the Auditor reads the main database itself, every 30 seconds, and compares it with what its own copy says. Every hour it checks everything again from the start and signs the result. An alert names the exact record, field, right value and value found. No comparison for 60 seconds is an alert too. SRS: FR-AUD-02, FR-AUD-03, FR-AUD-10, NFR-PERF-02.
@@ -450,6 +458,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-47 · Choices made for the addresses behind the screens (F5.7) — 2026-12-22
+- **How a case is checked on opening:** its rows are written again from the ledger into temporary tables and compared (ADR-020, Proposed). The application account needs one more right for this: temporary tables only.
+- **Limits:** 100 waiting actions for one officer, 200 drafts for one IO, 20 GiB and one hour for one upload.
+- **Files:** the same bytes sent again as another type of file are refused.
+- **Words:** the Team Lead's tile reads "Cases in examination", because it counts cases and not items.
+- **Draft PIN:** the encrypted PIN in a draft does not show its length either (as in D-43).
 
 ### [ ] D-46 · The second officer must see what is confirmed — 2026-12-22
 - **Found in the trial run of F5.6:** when a second officer confirms a new user, the signing program shows only the number of the proposal, because the signed record holds nothing else.  **Chosen:** the confirmation will also hold the name, role and certificate fingerprint, and the server will refuse it if they differ from the proposal. Built with F5.9, before any real data. Until then the installation guide tells the officers to compare the number.
