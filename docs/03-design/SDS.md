@@ -142,6 +142,7 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 - **Super Admin's database account:** membership of PostgreSQL's built-in `pg_monitor` only, to view health figures. There is no separate Database Admin role (ADR-014 #10); upgrades and restores are done on the server by the named server person in a maintenance window (FR-ADM-06). Not `pg_maintain`: it allows `LOCK TABLE`, which would stall the checks. Advisory-lock functions are revoked from PUBLIC and granted to `cms_app` alone. `SELECT` and `UPDATE` are refused (FR-ADM-03).
 - **Add-only, twice:** nobody is granted `UPDATE`, `DELETE` or `TRUNCATE` on add-only tables, and a trigger raises an error on them (FR-LED-03).
 - **Emergency account:** its password is in two sealed halves, one with the Lab Manager and one with the Auditor. It is changed and sealed again after each use, with psql's `\password`, so that the new one does not appear in the command log. Using it raises a live alert (§6), which is expected and is noted in the incident.
+- **Sign-in records:** `cms_app` may give only the user, time and address of a new `sign_ins` row. It cannot choose the number, which a session block carries.
 - **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`.
 - **Database changes in a software update** need the table owner, so they also use the emergency account.
 - **Backups** are encrypted with a public key as they are made. The private key is kept off the server by the same two people.
@@ -180,7 +181,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 2. Make the content and its one-time ID. Keep the bytes in `pending_actions` for 10 minutes. Return them to the browser. Installation is different: it keeps them in memory (§11).
 
 **Commit** (`POST …/commit` with the ID, signature and certificate; a session action sends the ID only, and the server uses the sign-in)
-1. *Before any lock:* load the stored content by ID. It must belong to this user and not have expired. Check the signature over those bytes, the certificate chain and the revocation lists. Ask the Auditor about the hold.
+1. *Before any lock:* load the stored content by ID. It must belong to this user and not have expired. Check the signature over those bytes, the certificate chain and the revocation lists. A revocation list that the block names and the server does not hold refuses it. Ask the Auditor about the hold.
 2. `BEGIN` at `READ COMMITTED`.
 3. `SELECT pg_advisory_xact_lock(1)`, **as a statement of its own**. Only then read the head. At a stricter isolation level, or in one statement, the head read would be from before the wait.
 4. **Re-check under the lock:** the one-time ID is not used; the user is active, with this role and this certificate; the case's rows equal `project` of its blocks; the action is allowed from the present state. If the rows differ, roll back and go to §5.1 step 5: **the application never repairs a row**, because that would hide a change.
@@ -190,6 +191,14 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 
 - **Replay protection:** the one-time ID is unique in `ledger_blocks`, and the content names the user, case and action. A signature cannot be used twice or for anything else.
 - **Officers signing together** wait for the lock in turn; none is refused. If the *same* case changed while the officer was signing, the officer is shown the change and signs again.
+
+**An earlier block that cannot be read.** The case's blocks are read once for each action. If one cannot be read, the action is refused and the refusal names that block (`ledger.ErrDamagedBlock`).
+
+**Limits on what is entered** (refused when the block is made, and by every later check):
+- The case number looks like `311/2026`: no leading zero, and a year from 2000 to the year of saving in India.
+- A case has at most 500 items.
+- A text needs at least one letter or digit, and no hidden character that changes the reading order.
+- A serial number, UIN, UID and Cloud ID have plain (ASCII) letters, digits and signs only.
 
 `limit:` one lock means one block is saved at a time; that is enough for about 50 users at once.
 
@@ -243,7 +252,7 @@ No other block can be corrected.
 - The signer, the IO and the value that counts come from the case's blocks, never from the working rows.
 - While the case is submitted or rejected, the action is out of order. A case cannot be resubmitted after acceptance, so a correction is never overtaken by a new version.
 
-**Reading a case from the ledger.** `cases.Project` gives the registration with its corrections applied. `cases.Current` gives one block, the acceptance included, as it counts now. A later reader must use these, not the data of the first block alone.
+**Reading a case from the ledger.** `cases.Project` gives the registration with its corrections applied. `cases.Log.Current` gives one block, the acceptance included, as it counts now. A later reader must use these, not the data of the first block alone.
 
 | When | What may be corrected | Who signs |
 |---|---|---|
@@ -259,19 +268,20 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 1. `n` is its last + 1, and `prev` is its own code for the block before.
 2. The code is SHA-256 of the envelope.
 3. `case_seq` is its own count for the case + 1.
-4. The signatures are valid, and each signer held that role and certificate according to the user blocks. A block marked "session" is **refused** for any action whose kind in §10.3 is DSC. For a session action there is no signature; the Auditor checks the sign-in record number is present.
+4. The signatures are valid, and each signer held that role and certificate according to the user blocks. A revocation list that a signature names and the Auditor does not hold does not fail this check; see 6. A block marked "session" is **refused** for any action whose kind in §10.3 is DSC. For a session action there is no signature; the Auditor checks the sign-in record number is present.
 5. **Permission (FR-AUD-11):** the one-time ID is in no earlier block of the whole ledger, so an old signed action cannot be sent again. Sending the same block again is not a reuse; it gets the same receipt. For a session action too, role, case and state are checked. Content `actor` equals the signer, content `case` equals `case_ref`, and the action passes every rule of §10.3, the two-person rule and "never the author". Where an action needs several signers, each must hold the required role and the set of signers must be exactly the one the action needs. `project` enforces all of these, so the same code serves here and in every check.
 6. **Time.** A block fails this check in any of these cases:
    - The main server's clock, sent with the request (header `Cms-Server-Time`, RFC 3339), is missing or more than 60 seconds from the Auditor's.
    - A signed block was not saved within 60 seconds of the Auditor's receipt.
    - A session block was saved more than 60 seconds before the receipt of the block before it, or more than 60 seconds after its own receipt. So a block queued during an outage is accepted.
-   - The signed `time` is more than 11 minutes from `saved_at`. A hold release, which may wait for its second signature, is the exception (not built, F6.11).
+   - The signed `time` is more than 11 minutes before `saved_at`, or more than 60 seconds after it. The main server applies the same rule to every block, user changes included. A hold release, which may wait for its second signature, is the exception (not built, F6.11).
+   - A signature names a revocation list that the Auditor does not hold, such as one newer than its own. Every other signature and check still runs.
 7. The case, and the ledger as a whole, are not on hold. The exceptions are the three hold actions, and replacing the Auditor's or the Lab Manager's certificate (`user.proposed`, `user.confirmed`).
 
 | Result | What the Auditor does |
 |---|---|
 | All pass | Stores the block and returns a receipt: its signature over `n`, code, case, `case_seq` and time |
-| 1–5 fail | Answers 409 with the number of the failed check and does not store it. Places a whole-ledger hold, alerts and runs a full check. After the incident, the honest blocks queued behind it are saved again from their signed content, with new numbers (§7). A certificate that expired or was withdrawn between `saved_at` and receipt does not fail check 4; it is treated as 6. Nor does a block fail check 4 when the Auditor holds no revocation list that was current at `saved_at`: every other part is checked, and it is treated as 6 |
+| 1–5 fail | Answers 409 with the number of the failed check and does not store it. Places a whole-ledger hold, alerts and runs a full check. After the incident, the honest blocks queued behind it are saved again from their signed content, with new numbers (§7). A certificate that expired or was withdrawn between `saved_at` and receipt does not fail check 4; it is treated as 6. Nor does a block fail check 4 when the Auditor holds no revocation list that was current at `saved_at`, or does not hold a list that the block names: every other part is checked, and it is treated as 6 |
 | 6 fails | Stores it, gives a receipt marked "late", and alerts |
 | 7 fails | Stores it, gives no receipt until the hold is released, and alerts |
 
@@ -411,6 +421,7 @@ The last line matters. Without it the log would hold case content, which adminis
 
 ## 9. Lock PIN, password or pattern (FR-ITEM-05)
 - **Encrypt:** AES-256-GCM with a random 12-byte nonce. The item (case and mark) and the block number of the registration are bound in as additional data, so a ciphertext cannot be moved to another item or version. This is done the moment the value reaches the server, including in a draft.
+- **Length hidden:** before encryption the value is filled up to one fixed length (2 bytes for its length, the value, then zeros), so every stored record has the same size.
 - **One version, one secret:** a secret belongs to one version of the registration. When a rejected case is sent again, the IO types it again. It is stored only for the latest registration, and only for an item that version lists with a lock held. Only the secret of the latest version is ever shown.
 - **Key:** 32 random bytes in a file readable only by the `cms-server` account. It is not in the database or its backups. A sealed copy is kept with the emergency account.
 - **Reveal:**
@@ -505,7 +516,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 
 - An IO acts only on their own cases, and an analyst only on their own items (FR-AUTH-03).
 - Whoever registered a case, or was its IO, may not accept, reject, review or release it, even after a change of role (FR-WF-11).
-- The signed time of an action may not be earlier than the case's last block, nor more than 11 minutes from the time of saving (§3.6).
+- The signed time of an action may not be earlier than the case's last block, nor more than 11 minutes before or 60 seconds after the time of saving (§3.6).
 - A case **on hold** refuses every action except the three hold actions (FR-WF-10).
 - The Auditor checks role, case, state and time for every action (FR-AUD-11). For a session action there is no signature to check; a block marked "session" for a DSC action is refused (§3.6).
 - **P2, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).

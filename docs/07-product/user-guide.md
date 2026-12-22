@@ -85,14 +85,14 @@ The pages then appear at once, without animation.
 ## 2. Investigating Officer
 ### 2.1 Register a case
 *Planned (M3). The screens for steps 1 to 4 are built (M5) but nothing behind them is, so a case cannot be saved or submitted. A saved draft cannot yet be opened again.*
-1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason.
+1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character that changes the reading order is refused; type it again instead of pasting it.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
 4. Upload the request letter, seizure list and seal impression → **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case.
 
 ### 2.2 Add evidence items
 *Planned (M3). The item screen is built (M5) but cannot save yet. "Review and sign" is not built.*
-1. Choose the item type and fill in the mark, seal number, seizure details, device details (make, model, colour, serial number and the identifiers that apply) and photographs. A seal number may have only letters, digits and `- / . _`, with no spaces.
+1. Choose the item type and fill in the mark, seal number, seizure details, device details (make, model, colour, serial number and the identifiers that apply) and photographs. A seal number may have only letters, digits and `- / . _`, with no spaces. A serial number, UIN, UID or Cloud ID may have only plain letters, digits and signs. One case holds at most 500 items.
 2. Record the condition: power on or off, network isolation, battery level, visible damage, SIM and memory card. Add photographs.
 3. For a device lock, enter the PIN, password or pattern. A pattern is drawn on a 3 × 3 grid, or typed. It is stored encrypted. Afterwards everyone sees "Held, hidden".
 4. If you upload files from another source, such as bank CCTV clips, upload that source's signed Part A. The screen reminds you, and the Lab Manager sees when it is missing.
@@ -133,6 +133,8 @@ You can correct a mistake from the acceptance of the case until its release. The
 - Before acceptance, a rejected case is corrected by sending it again (2.3). After release, nothing is corrected.
 - A case on hold cannot be corrected.
 
+- **A record that cannot be read:** if a step is refused because an earlier record of the case cannot be read, the message names its number. Do not try another way; report it to the Auditor.
+
 ## 3. Lab Manager
 *Planned (M4, M5).*
 - **Incoming cases:** check seals, documents and condition, and who handed the items over → accept with a priority, or reject with a reason. Your priority is shown beside the one the IO asked for. When you accept, you record the condition of every item on arrival, with at least one photograph each. A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting. Only the Lab Manager can accept or reject.
@@ -164,7 +166,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Lock PIN:** select **Reveal lock PIN · Sign** on your own item only, after you have received it. The reveal is a signed click and is recorded. The value is shown once. It is cleared when you select **Hide**, leave the page, or after 60 seconds. A pattern is shown as its dot numbers in the order drawn; the dots are numbered 1 to 9, row by row from the top left. If the system says the reveal was saved but the PIN could not be read, tell the administrator.
 - **Report:** upload the report for each of your items, name the tool and version, attach the tool's own log as a separate file, and sign with your DSC.
 - **Re-seal:** after release, re-seal each item and record the new seal number, condition and photograph. An item marked "Not examined" is re-sealed too. The new seal number must not be one already used in the case.
-- **Time of signing:** send a signed step at once. The system refuses one signed more than 11 minutes before it is saved, or before the latest record of the case. Sign it again.
+- **Time of signing:** send a signed step at once. The system refuses one signed more than 11 minutes before it is saved, more than 60 seconds ahead of the server's clock, or before the latest record of the case. Sign it again. If it is refused again, ask your administrator to check the clock of your computer.
 
 ## 6. Auditor
 *Planned (M6, M7).* You sign in on the Auditor server, which works even if the main server is down.
