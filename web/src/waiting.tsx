@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { commitActions, commitUserChange, prepareConfirmation, refuseAction, type UserChange, type Waiting, type WaitingAction } from "./api";
 import { formatDateTime } from "./format";
+import { signedRows } from "./labels";
 import { ActionButton, type Outcome } from "./motion";
 import { href, ROLE_NAMES } from "./nav";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal, waitingWords } from "./sign";
@@ -20,18 +21,6 @@ const ACTIONS: Record<string, string> = {
 };
 const actionName = (action: string) => ACTIONS[action] ?? action.replaceAll(".", " ");
 const before = (iso: string) => `Sign before ${formatDateTime(iso)} IST`;
-
-/** Every value of the data with the names that lead to it, as the signing program lists it. */
-function fields(value: unknown, name: string[] = []): [string, string][] {
-  if (value !== null && typeof value === "object") {
-    const entries: [string, unknown][] = Array.isArray(value)
-      ? value.map((v, i) => [String(i + 1), v])
-      : Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
-    if (entries.length) return entries.flatMap(([k, v]) => fields(v, [...name, k]));
-    return name.length ? [[name.join(" › "), Array.isArray(value) ? "(empty list)" : "(empty group)"]] : [];
-  }
-  return [[name.join(" › "), value === "" ? "(empty text)" : String(value)]];
-}
 
 interface Content {
   actor: string;
@@ -140,6 +129,7 @@ export function WaitingView({ data, onRefresh }: { data: Waiting; onRefresh?: ()
 export function CosignView({ item }: { item: WaitingAction }) {
   const leave = useLeaveSignal();
   const c = decode(item.content);
+  const names = Object.fromEntries(item.signers.map((s) => [s.user_id, s.name]));
   // Signed or refused: there is nothing more for this officer to do here.
   const [done, setDone] = useState(false);
   const once = async (act: Promise<Outcome>) => {
@@ -157,11 +147,11 @@ export function CosignView({ item }: { item: WaitingAction }) {
           <dl className="pairs">
             <dt>Action</dt><dd>{actionName(item.action)}</dd>
             <dt>Case</dt><dd className="mono">{item.case_ref}</dd>
-            <dt>First officer</dt><dd className="mono">{c.actor}</dd>
-            <dt>Role</dt><dd className="mono">{c.role}</dd>
+            <dt>First officer</dt><dd>{names[c.actor] ? `${names[c.actor]} (${c.actor})` : c.actor}</dd>
+            <dt>Role</dt><dd>{(ROLE_NAMES as Record<string, string>)[c.role] ?? c.role}</dd>
             <dt>Time</dt><dd className="mono">{formatDateTime(c.time)} IST</dd>
             <dt>One-time ID</dt><dd className="mono">{c.id}</dd>
-            {fields(c.data).map(([name, value]) => (
+            {signedRows(c.data, names).map(([name, value]) => (
               <div className="pair" key={name}><dt>{name}</dt><dd>{value}</dd></div>
             ))}
           </dl>

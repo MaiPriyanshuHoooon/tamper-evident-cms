@@ -63,6 +63,36 @@ type row struct{ Name, Value []part }
 
 func plain(name, value string) row { return row{visible(name), visible(value)} }
 
+// fieldLabels and roleNames are the program's own plain words: it does not take them from the web page. The name
+// in the content is kept beside its label, so no label stands for a field the officer cannot check.
+var fieldLabels = map[string]string{
+	"new_io": "New Investigating Officer", "reason": "Reason", "lab_manager": "Lab Manager", "analyst": "Analyst",
+	"absent_reason": "Reason the present analyst does not sign", "items": "Items", "mark": "Item", "block": "Corrects ledger block",
+	"changes": "Changes", "field": "What is corrected", "value": "New value",
+}
+
+var roleNames = map[string]string{
+	"io": "Investigating Officer", "lab_manager": "Lab Manager", "team_lead": "Team Lead", "analyst": "Analyst",
+	"auditor": "Auditor", "super_admin": "Super Admin",
+}
+
+// named is the plain label of a key with the key beside it. A key with no label is shown as it is.
+func named(key string) string {
+	// A key cannot pass itself off as a field inside another one.
+	raw := strings.ReplaceAll(key, "›", `\u203a`)
+	if l, ok := fieldLabels[key]; ok {
+		return l + " (" + raw + ")"
+	}
+	return raw
+}
+
+func role(code string) string {
+	if n, ok := roleNames[code]; ok {
+		return n + " (" + code + ")"
+	}
+	return code
+}
+
 // rows lists every value of v with the names that lead to it. Nothing is left
 // out, whatever the field is called.
 func rows(out []row, name []string, v any) []row {
@@ -75,8 +105,7 @@ func rows(out []row, name []string, v any) []row {
 			return leaf("(empty group)")
 		}
 		for _, k := range slices.Sorted(maps.Keys(v)) {
-			// A key cannot pass itself off as a field inside another one.
-			out = rows(out, append(slices.Clip(name), strings.ReplaceAll(k, "›", `\u203a`)), v[k])
+			out = rows(out, append(slices.Clip(name), named(k)), v[k])
 		}
 	case []any:
 		if len(v) == 0 {
@@ -108,7 +137,7 @@ func show(c signed) shown {
 		head = append(head, plain("Signatures", "Signed by more than one officer. The officer below signs first."))
 	}
 	head = append(head,
-		plain("Officer", c.actor), plain("Role", c.role),
+		plain("Officer", c.actor), plain("Role", role(c.role)),
 		plain("Time", showTime(c.when)), plain("Time as signed (UTC)", c.when.Format(time.RFC3339)),
 		plain("One-time ID", c.id))
 	return shown{Head: head, Data: rows(nil, nil, c.data)}

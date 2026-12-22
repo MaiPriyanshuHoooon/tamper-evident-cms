@@ -119,16 +119,16 @@ func fingerprints(found []string, v any) []string {
 var actionNames = map[string]string{
 	"case.registered": "Case registered", "case.resubmitted": "Case submitted again",
 	"case.rejected": "Case rejected", "case.accepted": "Case accepted",
-	"items.assigned": "Items assigned", "item.reassigned": "Item reassigned",
+	"items.assigned": "Items assigned", "item.reassigned": "Change of analyst",
 	"items.received": "Items received", "item.imaged": "Item imaged",
 	"item.mismatch": "Fingerprint mismatch", "item.not_examined": "Item not examined",
 	"report.signed": "Report signed", "review.approved": "Review approved",
 	"review.returned": "Review returned", "report.released": "Report released",
 	"final.returned": "Returned at final review", "item.reseal_assigned": "Re-sealing assigned",
 	"items.resealed": "Items re-sealed", "item.kept": "Item kept",
-	"items.returned": "Items returned", "case.io_changed": "Investigating officer changed",
-	"secret.revealed": "Lock PIN revealed", "record.corrected": "Record corrected",
-	"user.proposed": "User record proposed", "user.confirmed": "User record confirmed",
+	"items.returned": "Items returned", "case.io_changed": "Change of Investigating Officer",
+	"secret.revealed": "Lock PIN revealed", "record.corrected": "Correction of a record",
+	"user.proposed": "Proposal of a user change", "user.confirmed": "Confirmation of a user change",
 }
 
 func actionName(action string) string {
