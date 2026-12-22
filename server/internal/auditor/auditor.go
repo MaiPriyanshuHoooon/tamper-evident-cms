@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"sync"
 	"time"
 
@@ -202,8 +203,16 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 		r.N, r.Alg, r.Code[:], r.Time, r.Late, r.Sig); err != nil {
 		return none, fmt.Errorf("auditor: store receipt %d: %w", b.N, err)
 	}
+	if r.Late {
+		if err := a.lateAlert(ctx, tx, b); err != nil {
+			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: commit: %w", b.N, err)
+	}
+	if r.Late {
+		log.Printf("cms-auditor: alert: block %d was stored and marked late", b.N)
 	}
 	return r, nil
 }

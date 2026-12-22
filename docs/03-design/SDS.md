@@ -122,7 +122,7 @@ gateway_sessions(…)                                                  -- P2
 ```
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log` or `case_check` (a case reported by the main server, §5.1). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1) or `late` (a block stored as late, §3.6). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Working places (may be rewritten).** The schemas `expected` and `rebuilt` hold the expected rows: what `cases`, `case_files`, `items` and `users` on the main server should hold. The Auditor writes them from its own blocks. `expected.built` says up to which block.
 - They are **not add-only**, on purpose. They record nothing and prove nothing. They can be built again from `blocks` at any time, and every hourly check does so.
@@ -308,7 +308,7 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 
 - A certificate that the newest list shows as withdrawn at or before `saved_at` is refused, even if that list was issued later.
 - A block that fails check 6 has passed checks 1 to 5. A time failure never skips the signature check.
-- Built so far: checks 1 to 6 and the two answers. The hold, alert and full check at the moment of a refusal, and check 7, are not built (F6.11, F6.16). The next comparison finds a refused block on the main server and alerts. The Auditor refuses hold blocks until F6.11.
+- Built so far: checks 1 to 6 and the two answers. A block stored as late stores one alert of kind `late` in the same transaction; it names the block and its case. A block sent again raises none. The hold, alert and full check at the moment of a refusal, and check 7, are not built (F6.11, F6.16). The next comparison finds a refused block on the main server and alerts. The Auditor refuses hold blocks until F6.11.
 - `limit:` for each block the Auditor reads and replays the user blocks and the blocks of that case. The cost grows with these, not with the whole ledger.
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).

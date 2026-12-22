@@ -201,7 +201,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 
 **Built now:** to confirm a change to the Lab Manager's account or a Super Admin's record, sign in to the main system and open **Integrity checks**. It lists the user changes that wait for you.
 
-**Setting up the Auditor server** (its administrator, once). Built: the program receives blocks, checks the signer, the action, the state and the time of each, and answers with a receipt. It refuses a block that fails, and marks a receipt "late" when only the time or the revocation list is at fault. No screen shows this yet. The main server does not send them yet.
+**Setting up the Auditor server** (its administrator, once). Built: the program receives blocks, checks the signer, the action, the state and the time of each, and answers with a receipt. It refuses a block that fails, and marks a receipt "late" when only the time or the revocation list is at fault. Each late block is also stored as an alert that names it. No screen shows this yet. The main server does not send them yet.
 
 Also built: every 30 seconds the program compares the main database with the Auditor's copy, and every hour it checks everything and signs a checkpoint. A difference, or no finished comparison for 60 seconds, is stored as an alert on the Auditor server. The alert names the block, or the record and field, with the right value and the value found. When a new list of cancelled DSCs is loaded, the next hourly check looks at every stored signature again. A certificate that was cancelled before a record was saved is named, even if the list came later. No screen shows alerts yet, and no case is put on hold yet.
 
