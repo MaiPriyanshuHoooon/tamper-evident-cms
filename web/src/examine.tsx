@@ -4,9 +4,9 @@
 import { useState } from "react";
 import type { AnalystDashboard } from "./api";
 import { readFingerprint } from "./files";
-import { CaseList, FilePick, HeldBanner, print, SignForm, type Errors } from "./forms";
+import { CaseList, ConditionFields, conditionErrors, FilePick, HeldBanner, print, SignForm, type Errors } from "./forms";
 import { Field } from "./intake";
-import type { Attached } from "./intakeData";
+import { conditionData, NO_CONDITION, type Attached, type ConditionForm } from "./intakeData";
 import { href } from "./nav";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
 import { SignButton, type Signable } from "./sign";
@@ -25,12 +25,37 @@ export interface ReportForm {
 }
 const NO_REPORT: ReportForm = { tool: "", version: "" };
 
+export interface ResealForm {
+  seal: string;
+  impression?: Attached;
+  condition: ConditionForm;
+}
+const NO_RESEAL: ResealForm = { seal: "", condition: NO_CONDITION };
+
 /** What is typed and picked, by item mark. */
 export interface Work {
   images: Record<string, Images>;
   reports: Record<string, ReportForm>;
+  reseals: Record<string, ResealForm>;
 }
-export const emptyWork = (): Work => ({ images: {}, reports: {} });
+export const emptyWork = (): Work => ({ images: {}, reports: {}, reseals: {} });
+
+/** `sealNow` is the number of the seal the item has: the new one must differ. The server checks every earlier number. */
+export function resealErrors(mark: string, sealNow: string, f: ResealForm = NO_RESEAL): Errors {
+  const errors: Errors = {};
+  const seal = f.seal.trim();
+  if (!seal) errors[`${mark}.seal`] = "Enter the new seal number.";
+  else if (!/^[A-Za-z0-9/._-]+$/.test(seal)) errors[`${mark}.seal`] = "A seal number has only letters, digits and - / . _ and no spaces.";
+  else if (seal.toLowerCase() === sealNow.toLowerCase()) errors[`${mark}.seal`] = "Put on a seal with a new number.";
+  if (!f.impression) errors[`${mark}.impression`] = "Attach the impression of the new seal.";
+  conditionErrors(f.condition, mark, errors);
+  return errors;
+}
+
+export const resealData = (mark: string, f: ResealForm) => ({
+  items: [mark],
+  reseals: [{ mark, new_seal_no: f.seal.trim(), seal_impression: print(f.impression!.sha256), condition_resealed: conditionData(f.condition) }],
+});
 
 /** The imaging, or the record of a mismatch when the two fingerprints differ (FR-WF-05). */
 export function imagingAction(caseRef: string, mark: string, images: Images): Signable | null {
@@ -112,9 +137,30 @@ function Report({ data, item, form, set, shown, onShow }: Step) {
   );
 }
 
+function Reseal({ data, item, form, set, shown, onShow }: Step) {
+  const reseal = form.reseals[item.mark] ?? NO_RESEAL;
+  const change = (patch: Partial<ResealForm>) => set({ ...form, reseals: { ...form.reseals, [item.mark]: { ...reseal, ...patch } } });
+  const errors = resealErrors(item.mark, item.seal_no, reseal);
+  const see: Errors = shown ? errors : {};
+  return (
+    <div className="form one" data-form>
+      <Field label="New seal number" value={reseal.seal} set={(seal) => change({ seal })} className="mono" error={see[`${item.mark}.seal`]} />
+      <FilePick label={`Attach the impression of the new seal of item ${item.mark}`} files={reseal.impression ? [reseal.impression] : []}
+        error={see[`${item.mark}.impression`]} onPicked={(impression) => change({ impression })} />
+      <h3>Condition at re-sealing</h3>
+      <ConditionFields at={item.mark} mark={item.mark} type={item.type} value={reseal.condition} set={(condition) => change({ condition })} errors={see} />
+      <div className="card-foot">
+        <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "items.resealed", case_ref: data.case_ref, data: resealData(item.mark, reseal) }]} />
+        <span className="sub">You sign the new seal number, its impression and the condition.</span>
+      </div>
+    </div>
+  );
+}
+
 function ItemWork(step: Step) {
   const { data, item } = step;
   const back = data.returned.find((r) => r.mark === item.mark);
+  const toReseal = data.status === "released" && (item.status === "reported" || item.status === "not_examined") && !data.on_hold;
   return (
     <Card title={`Item ${item.mark} · ${item.description}`} note={`Seal ${item.seal_no}`}>
       <p><Status {...itemStatus(item.status, data.on_hold)} /></p>
@@ -127,6 +173,7 @@ function ItemWork(step: Step) {
           <Report {...step} />
         </>
       )}
+      {toReseal && (item.type === "digital_files" ? <p className="sub">An uploaded file has no seal to renew.</p> : <Reseal {...step} />)}
       {item.report && (
         <p className="sub">
           Report by {item.report.by}: <Hash value={item.report.sha256} />, tool {item.report.tool} {item.report.tool_version}

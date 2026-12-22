@@ -230,3 +230,16 @@ func (w *world) registerData(ref, io string, data map[string]any) {
 		w.t.Fatalf("register %s: %v", ref, err)
 	}
 }
+
+// An analyst named only for re-sealing is not in the working row of the item; the ledger says whose it is (FR-WF-18).
+func TestRecord_TheAnalystNamedForResealingHasTheItem_FR_WF_18(t *testing.T) {
+	w := newWorld(t)
+	w.toFinalReview(caseA, uIO)
+	w.release(caseA)
+	w.apply(caseA, "item.reseal_assigned", map[string]any{"items": []any{"M-1"}, "analyst": uAN2,
+		"reasons": []any{map[string]any{"mark": "M-1", "reason": "Analyst on leave"}}}, uTL)
+	r, _ := w.record(uAN2, caseA)
+	if !r.Items[0].Mine || r.Items[1].Mine || r.Items[0].Analyst != "Analyst Das" {
+		t.Errorf("items %+v", r.Items)
+	}
+}

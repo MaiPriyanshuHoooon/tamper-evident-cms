@@ -1,5 +1,5 @@
 // The Lab Manager's decisions on single items of a case (F5.3): an item with a
-// mismatch is recorded as not examined.
+// mismatch is recorded as not examined, and after release an item may be kept.
 import { useState } from "react";
 import type { LabManagerDashboard } from "./api";
 import { Area, CaseList, HeldBanner } from "./forms";
@@ -17,6 +17,7 @@ export const emptyItems = (): ItemsForm => ({ reasons: {} });
 
 const reasonData = (mark: string, reason: string) => (reason.trim() ? { items: [mark], reasons: [{ mark, reason: reason.trim() }] } : null);
 export const notExaminedData = reasonData;
+export const keptData = reasonData;
 
 /** An item may be recorded as not examined only before release, after a mismatch (FR-WF-17). */
 const BEFORE_RELEASE = ["accepted", "assigned", "in_examination"];
@@ -25,6 +26,8 @@ function Decision({ data, item, form, set }: { data: CaseRecord; item: CaseItem;
   const reason = form.reasons[item.mark] ?? "";
   const notExamined = !data.on_hold && item.status === "mismatch" && BEFORE_RELEASE.includes(data.status);
   const body = notExaminedData(item.mark, reason);
+  const keep = !data.on_hold && ["released", "resealed"].includes(data.status) && ["reported", "not_examined", "resealed"].includes(item.status);
+  const kept = keptData(item.mark, reason);
   return (
     <Card title={`Item ${item.mark} · ${item.description}`} note={item.analyst ? `Analyst: ${item.analyst}` : "No analyst yet"}>
       <p><Status {...itemStatus(item.status, data.on_hold)} /></p>
@@ -37,6 +40,15 @@ function Decision({ data, item, form, set }: { data: CaseRecord; item: CaseItem;
           <div className="card-foot">
             <SignButton disabled={!body} actions={body ? [{ action: "item.not_examined", case_ref: data.case_ref, data: body }] : []} />
             <span className="sub">Record as not examined. A reason is needed to sign.</span>
+          </div>
+        </div>
+      )}
+      {keep && (
+        <div className="form one">
+          <Area label={`Reason for keeping item ${item.mark}`} value={reason} set={(v) => set({ ...form, reasons: { ...form.reasons, [item.mark]: v } })} />
+          <div className="card-foot">
+            <SignButton disabled={!kept} actions={kept ? [{ action: "item.kept", case_ref: data.case_ref, data: kept }] : []} />
+            <span className="sub">Keep the item in the laboratory. A reason is needed to sign.</span>
           </div>
         </div>
       )}

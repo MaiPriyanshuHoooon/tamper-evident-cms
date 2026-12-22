@@ -126,10 +126,15 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 		return nil, fmt.Errorf("block %d: %w", registered, err)
 	}
 
+	// Who has each item is read from the blocks, as it is when the step is judged.
+	_, analysts, err := workflow.Officers(opened.Blocks)
+	if err != nil {
+		return nil, err
+	}
 	items := []m{}
 	for _, i := range c.items {
 		row := m{"mark": i.mark, "type": i.kind, "description": i.description, "status": i.status,
-			"seal_no": i.sealNow(), "analyst": names[i.analyst], "mine": i.analyst == sess.UserID}
+			"seal_no": i.sealNow(), "analyst": names[analysts[i.mark]], "mine": analysts[i.mark] == sess.UserID}
 		if rep, ok := reports[i.mark]; ok {
 			row["report"] = rep
 		}
