@@ -53,7 +53,7 @@ func (s *server) serve(ctx context.Context) error {
 	}
 
 	store := &auth.RevocationLists{DB: s.db}
-	s.lists.load(ctx, store, time.Now()) // before the first sign-in can arrive
+	s.lists.Load(ctx, store, time.Now()) // before the first sign-in can arrive
 	listener, err := net.Listen("tcp", s.Listen)
 	if err != nil {
 		return fmt.Errorf("configuration: listen: %w", err)
@@ -63,11 +63,7 @@ func (s *server) serve(ctx context.Context) error {
 	var running sync.WaitGroup
 	defer running.Wait()
 	defer stop()
-	running.Go(func() {
-		for wait(background, listsEvery) {
-			s.lists.load(background, store, time.Now())
-		}
-	})
+	running.Go(func() { s.lists.Keep(background, store) })
 	running.Go(func() { send(background, sender) })
 
 	served := make(chan error, 1)

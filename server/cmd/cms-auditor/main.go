@@ -21,7 +21,9 @@ import (
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/crlfolder"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver for database/sql
 )
@@ -87,6 +89,7 @@ type config struct {
 	MainFingerprint string `json:"main_fingerprint"` // SHA-256 of the main server's certificate (DER), hex
 	Roots           string `json:"roots"`            // PEM, the root certificates of officers' DSCs
 	MainDatabase    string `json:"main_database"`    // URL of the main database, as cms_auditor_ro
+	CRLDir          string `json:"crl_dir"`          // folder of revocation lists, DER, *.crl
 }
 
 func readConfig(path string) (config, error) {
@@ -94,8 +97,8 @@ func readConfig(path string) (config, error) {
 	if err := settings.Read(path, &c); err != nil {
 		return c, err
 	}
-	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" || c.MainDatabase == "" {
-		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint, roots and main_database are all required", path)
+	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" || c.MainDatabase == "" || c.CRLDir == "" {
+		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint, roots, main_database and crl_dir are all required", path)
 	}
 	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
 	// a password, so it is never repeated in a message.
@@ -134,6 +137,10 @@ func serve(ctx context.Context, path string) error {
 	if err != nil {
 		return fmt.Errorf("root certificates: %w", err)
 	}
+	lists := &crlfolder.Folder{Dir: c.CRLDir, Program: "cms-auditor"}
+	if err := lists.Check(time.Now()); err != nil {
+		return fmt.Errorf("configuration: crl_dir: %w", err)
+	}
 	conn, err := sql.Open("pgx", c.Database)
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
@@ -149,7 +156,14 @@ func serve(ctx context.Context, path string) error {
 	}
 	defer mainDB.Close()
 	aud := auditor.New(conn, key, time.Now, roots)
+	store := &auth.RevocationLists{DB: conn}
+	lists.Load(ctx, store, time.Now()) // before the first block can arrive
 	watchCtx, stop := context.WithCancel(ctx)
+	kept := make(chan struct{})
+	go func() {
+		defer close(kept)
+		lists.Keep(watchCtx, store)
+	}()
 	ticker := time.NewTicker(time.Second)
 	watched := make(chan struct{})
 	go func() {
@@ -160,6 +174,7 @@ func serve(ctx context.Context, path string) error {
 		stop()
 		ticker.Stop()
 		<-watched
+		<-kept
 	}()
 	server := &http.Server{
 		Addr:              c.Listen,

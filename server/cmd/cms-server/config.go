@@ -20,6 +20,7 @@ import (
 	"time"
 
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/crlfolder"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
@@ -54,7 +55,7 @@ type server struct {
 	fingerprint [32]byte
 	web         *os.Root
 	db          *sql.DB
-	lists       *lists
+	lists       *crlfolder.Folder
 }
 
 func (s *server) close() {
@@ -140,8 +141,8 @@ func load(ctx context.Context, path string) (_ *server, err error) {
 	if s.auditorKey, err = readPublicKey(c.AuditorKey); err != nil {
 		return nil, wrong("auditor_key", err)
 	}
-	s.lists = &lists{dir: c.CRLDir}
-	if err := s.lists.check(time.Now()); err != nil {
+	s.lists = &crlfolder.Folder{Dir: c.CRLDir, Program: "cms-server"}
+	if err := s.lists.Check(time.Now()); err != nil {
 		return nil, wrong("crl_dir", err)
 	}
 

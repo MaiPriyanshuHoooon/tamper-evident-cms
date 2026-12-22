@@ -1,4 +1,6 @@
-package main
+// Package crlfolder takes the certificate revocation lists that the IT staff put
+// in a folder into a server's database. cms-server and cms-auditor use it.
+package crlfolder
 
 import (
 	"context"
@@ -17,16 +19,18 @@ import (
 )
 
 const (
-	listsEvery = 5 * time.Second
-	maxList    = 64 << 20 // a list is held in memory while it is read
+	every   = 5 * time.Second
+	maxList = 64 << 20 // a list is held in memory while it is read
 )
 
-// lists takes the revocation lists of the folder into the database, at start and
+// Folder takes the revocation lists of the folder into the database, at start and
 // while the server runs. The database is add-only and sign-in and signing use the
 // newest list whose signature checks, so an older, false or broken file put in
 // the folder never replaces a good list.
-type lists struct {
-	dir    string
+type Folder struct {
+	Dir     string
+	Program string // the name before each log message
+
 	stored map[[32]byte]bool
 	said   map[string]bool // what has been logged, so that it is said once
 }
@@ -39,8 +43,8 @@ type listFile struct {
 
 // read returns the lists of the folder (files ending .crl) and what is wrong
 // with any of them.
-func (l *lists) read() (good []listFile, err error) {
-	entries, err := os.ReadDir(l.dir)
+func (l *Folder) read() (good []listFile, err error) {
+	entries, err := os.ReadDir(l.Dir)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +54,7 @@ func (l *lists) read() (good []listFile, err error) {
 		if strings.HasPrefix(name, ".") || !strings.EqualFold(filepath.Ext(name), ".crl") {
 			continue
 		}
-		der, err := readList(filepath.Join(l.dir, name))
+		der, err := readList(filepath.Join(l.Dir, name))
 		var crl *x509.RevocationList
 		if err == nil {
 			crl, err = x509.ParseRevocationList(der)
@@ -77,24 +81,36 @@ func readList(path string) ([]byte, error) {
 	return der, err
 }
 
-// check is what start-up demands: at least one list, and every list readable.
-func (l *lists) check(now time.Time) error {
+// Check is what start-up demands: at least one list, and every list readable.
+func (l *Folder) Check(now time.Time) error {
 	good, err := l.read()
 	if err != nil {
 		return err
 	}
 	if len(good) == 0 {
-		return fmt.Errorf("%s holds no revocation list (a file ending .crl)", l.dir)
+		return fmt.Errorf("%s holds no revocation list (a file ending .crl)", l.Dir)
 	}
 	l.warnOverdue(good, now)
 	return nil
 }
 
-// load stores the lists not stored yet and logs what is wrong.
-func (l *lists) load(ctx context.Context, store *auth.RevocationLists, now time.Time) {
+// Keep loads the folder again every few seconds until ctx ends.
+func (l *Folder) Keep(ctx context.Context, store *auth.RevocationLists) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+			l.Load(ctx, store, time.Now())
+		}
+	}
+}
+
+// Load stores the lists not stored yet and logs what is wrong.
+func (l *Folder) Load(ctx context.Context, store *auth.RevocationLists, now time.Time) {
 	good, err := l.read()
 	if err != nil {
-		l.once(err.Error(), func() { slog.Error("cms-server: a revocation list cannot be used", "err", err) })
+		l.once(err.Error(), func() { slog.Error(l.Program+": a revocation list cannot be used", "err", err) })
 	}
 	for _, f := range good {
 		sum := sha256.Sum256(f.der)
@@ -103,7 +119,7 @@ func (l *lists) load(ctx context.Context, store *auth.RevocationLists, now time.
 		}
 		if _, err := store.Store(ctx, f.der); err != nil {
 			if ctx.Err() == nil {
-				l.once(f.name+err.Error(), func() { slog.Error("cms-server: a revocation list was not stored", "file", f.name, "err", err) })
+				l.once(f.name+err.Error(), func() { slog.Error(l.Program+": a revocation list was not stored", "file", f.name, "err", err) })
 			}
 			continue // tried again at the next reading
 		}
@@ -111,14 +127,14 @@ func (l *lists) load(ctx context.Context, store *auth.RevocationLists, now time.
 			l.stored = map[[32]byte]bool{}
 		}
 		l.stored[sum] = true
-		slog.Info("cms-server: revocation list stored", "file", f.name, "issuer", f.crl.Issuer.String(), "issued", f.crl.ThisUpdate.UTC())
+		slog.Info(l.Program+": revocation list stored", "file", f.name, "issuer", f.crl.Issuer.String(), "issued", f.crl.ThisUpdate.UTC())
 	}
 	l.warnOverdue(good, now)
 }
 
 // warnOverdue says which issuer's newest list in the folder is past its next
 // update. Until a newer one comes, its officers cannot sign in or sign.
-func (l *lists) warnOverdue(good []listFile, now time.Time) {
+func (l *Folder) warnOverdue(good []listFile, now time.Time) {
 	newest := map[string]listFile{}
 	for _, f := range good {
 		// The key identifier keeps a false list of the same name apart.
@@ -130,14 +146,14 @@ func (l *lists) warnOverdue(good []listFile, now time.Time) {
 	for _, f := range newest {
 		if next := f.crl.NextUpdate; !next.IsZero() && next.Before(now) {
 			l.once("overdue"+f.name+next.String(), func() {
-				slog.Warn("cms-server: a revocation list is past its next update; bring the new one",
+				slog.Warn(l.Program+": a revocation list is past its next update; bring the new one",
 					"file", f.name, "issuer", f.crl.Issuer.String(), "next_update", next.UTC())
 			})
 		}
 	}
 }
 
-func (l *lists) once(what string, say func()) {
+func (l *Folder) once(what string, say func()) {
 	if l.said[what] {
 		return
 	}

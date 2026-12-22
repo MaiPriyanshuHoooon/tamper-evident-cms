@@ -401,7 +401,7 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots` and `main_database`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database` and `crl_dir`.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
     `postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=<path>/ca.crt&sslcert=<path>/auditor.crt&sslkey=<path>/auditor.key`
@@ -409,7 +409,10 @@ Done by the person for the Auditor server.
   - `database` is the Auditor's own database, signed in as `cms_auditor`. It is not the main database.
   - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1): `openssl x509 -in main.crt -outform DER | sha256sum`.
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
-- The Auditor keeps its own certificate revocation lists, in its own database. A way to load them: **Not available yet (built with feature F6.6).** Until a current list is loaded, the Auditor marks every signed block "late", and a certificate that has been withdrawn is not found.
+- The Auditor keeps its own copy of the lists of cancelled DSCs. `crl_dir` is a folder on the Auditor server with the lists: files ending `.crl`, in DER form, as on Server 1 (section 9). Bring each new list on removable media to **both** servers.
+  - `cms-auditor` reads the folder at start and every few seconds after. A new list is used without a restart. A broken or older file never replaces a good list; the log names it.
+  - `cms-auditor serve` does not start when the folder holds no list, or a file that cannot be read.
+  - While the newest list of an authority is past its next update, the Auditor marks every block signed with a DSC of that authority "late".
 - Start it with `cms-auditor serve -config <file>`.
 - While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint. An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. No screen shows it yet (feature F6.14).
 - After a software update, run `cms-auditor install -db <URL>` again before `serve`. It adds the new tables.
