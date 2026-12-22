@@ -5,7 +5,7 @@ import { formatDate, formatDateTime, formatToday, initials } from "./format";
 import { Icon } from "./icons";
 import { href } from "./nav";
 import { SignButton, type Signable } from "./sign";
-import { caseStatus, itemStatus, Status } from "./status";
+import { caseStatus, isProblem, itemStatus, Status } from "./status";
 import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
@@ -23,7 +23,7 @@ export function IoDashboardView({ data }: { data: IoDashboard }) {
       <PageHead trail="Home" title="Dashboard">
         <a className="btn primary" href={href("new-case")}><Icon name="plus" size={16} />New case</a>
       </PageHead>
-      <Kpis items={[["Open cases", data.open_cases], ["On hold", data.on_hold], ["Returned to me", data.returned_to_me], ["Items to collect", data.items_to_collect]]} />
+      <Kpis items={[["Open cases", data.open_cases], ["On hold", data.on_hold, true], ["Returned to me", data.returned_to_me], ["Items to collect", data.items_to_collect]]} />
       <div className="columns">
         <Card title="My cases" note="Latest activity first">
           <Table
@@ -32,6 +32,7 @@ export function IoDashboardView({ data }: { data: IoDashboard }) {
             rows={data.cases}
             rowKey={(c) => c.case_ref}
             alert={(c) => c.on_hold}
+            problem={(c) => isProblem(caseStatus(c.status).kind)}
             columns={[
               { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
               { head: "Title", cell: (c) => <strong>{c.title}</strong> },
@@ -48,7 +49,7 @@ export function IoDashboardView({ data }: { data: IoDashboard }) {
           />
         </Card>
         <div className="stack">
-          <Card title="Items to collect" note="Sign for receipt">
+          <Card title="Items to collect" note="Sign for receipt" reveal>
             {data.collect.length === 0 && <p className="empty">There are no items to collect.</p>}
             <ul>
               {data.collect.map((i) => (
@@ -62,7 +63,7 @@ export function IoDashboardView({ data }: { data: IoDashboard }) {
               ))}
             </ul>
           </Card>
-          <Card title="Reports ready" note="Signed by the laboratory">
+          <Card title="Reports ready" note="Signed by the laboratory" reveal>
             {data.reports.length === 0 && <p className="empty">No reports are ready.</p>}
             <ul>
               {data.reports.map((r) => (
@@ -92,7 +93,7 @@ export function LabManagerDashboardView({ data, now }: { data: LabManagerDashboa
         <span>{formatToday(now)}</span>
       </PageHead>
       {data.alert && <Banner icon="warning" title={`Integrity alert · Case ${data.alert.case_ref} is on hold`}>{data.alert.detail}</Banner>}
-      <Kpis items={[["Awaiting acceptance", data.awaiting_acceptance], ["Awaiting final review", data.awaiting_final_review], ["On hold", data.on_hold], ["Awaiting return of items", data.awaiting_return]]} />
+      <Kpis items={[["Awaiting acceptance", data.awaiting_acceptance], ["Awaiting final review", data.awaiting_final_review], ["On hold", data.on_hold, true], ["Awaiting return of items", data.awaiting_return]]} />
       <div className="columns narrow-side">
         <Card title="Cases" note="Sorted by approved priority, then legal due date">
           <Table
@@ -101,6 +102,7 @@ export function LabManagerDashboardView({ data, now }: { data: LabManagerDashboa
             rows={data.cases}
             rowKey={(c) => c.case_ref}
             alert={(c) => c.on_hold}
+            problem={(c) => isProblem(caseStatus(c.status).kind)}
             columns={[
               { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
               { head: "Title", cell: (c) => <strong>{c.title}</strong> },
@@ -115,7 +117,7 @@ export function LabManagerDashboardView({ data, now }: { data: LabManagerDashboa
             ]}
           />
         </Card>
-        <Card title="Analysts' open items" note="Open items">
+        <Card title="Analysts' open items" note="Open items" reveal>
           {data.analysts.length === 0 && <p className="empty">There are no analysts.</p>}
           <ul>
             {data.analysts.map((a) => (
@@ -183,7 +185,7 @@ export function TeamLeadDashboardView({ data, picks, onPick }: { data: TeamLeadD
             </Card>
           )}
           {data.assign.map((c) => (
-            <Card key={c.case_ref} title={`Case ${c.case_ref} · ${c.title}`} note={`Priority: ${PRIORITY[c.priority]}`}>
+            <Card reveal key={c.case_ref} title={`Case ${c.case_ref} · ${c.title}`} note={`Priority: ${PRIORITY[c.priority]}`}>
               <ul>
                 {c.items.map((i) => {
                   const key = pickKey(c.case_ref, i.mark);
@@ -224,7 +226,7 @@ export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; no
       <PageHead trail="Home" title="My queue">
         <span>{formatToday(now)}</span>
       </PageHead>
-      <Kpis items={[["Items with me", data.items_with_me], ["Critical", data.critical], ["On hold", data.on_hold], ["Returned by reviewer", data.returned]]} />
+      <Kpis items={[["Items with me", data.items_with_me], ["Critical", data.critical], ["On hold", data.on_hold, true], ["Returned by reviewer", data.returned]]} />
       <div className="columns">
         <div className="stack">
           <Card title="My items" note="Sorted by priority, then legal due date">
@@ -234,6 +236,7 @@ export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; no
               rows={data.items}
               rowKey={(i) => `${i.case_ref} ${i.mark}`}
               alert={(i) => i.on_hold}
+              problem={(i) => isProblem(itemStatus(i.status).kind)}
               columns={[
                 { head: "Case", cell: (i) => <a className="mono" href={href("custody", i.case_ref)}>{i.case_ref}</a> },
                 { head: "Item", cell: (i) => <span className="mono">{i.mark}</span> },

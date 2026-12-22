@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { asApiError, getMe, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { withTransition } from "./motion";
 import { resolve } from "./pages";
 import { SCREENS } from "./screens";
 import { SignIn } from "./signin";
@@ -60,7 +61,7 @@ export function App() {
 
   useEffect(() => {
     load();
-    const changed = () => setHash(window.location.hash);
+    const changed = () => withTransition(() => setHash(window.location.hash));
     window.addEventListener("hashchange", changed);
     return () => window.removeEventListener("hashchange", changed);
   }, [load]);

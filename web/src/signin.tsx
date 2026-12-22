@@ -11,14 +11,14 @@ export interface Credentials {
   otp: string;
 }
 
-export function SignInForm({ busy, error, onSubmit }: { busy: boolean; error: string; onSubmit: (c: Credentials) => void }) {
+export function SignInForm({ busy, error, refused, onSubmit }: { busy: boolean; error: string; refused?: boolean; onSubmit: (c: Credentials) => void }) {
   const submit = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
     onSubmit({ userId: String(f.get("user_id")).trim(), password: String(f.get("password")), otp: String(f.get("otp")) });
   };
   return (
-    <form className="card sign-in" onSubmit={submit}>
+    <form className={refused && !busy ? "card sign-in shake" : "card sign-in"} onSubmit={submit}>
       <h1>Sign in</h1>
       <p className="sub">Authorised users only</p>
       {error && <p className="form-error" role="alert"><Icon name="ban" size={16} />{error}</p>}
@@ -50,7 +50,7 @@ export function SignInForm({ busy, error, onSubmit }: { busy: boolean; error: st
 export function SignInWaiting({ userId, error, onCancel }: { userId: string; error: string; onCancel: () => void }) {
   const step = (label: string, detail: string, done: boolean) => (
     <li className={done ? "done" : "now"}>
-      <Icon name={done ? "check" : "progress"} size={22} />
+      <span className={done ? "draw" : undefined}><Icon name={done ? "check" : "progress"} size={22} /></span>
       <div>
         {label}
         <small>{detail}</small>
@@ -78,6 +78,7 @@ const POLL_MS = 2000;
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [refused, setRefused] = useState(false);
   const [waiting, setWaiting] = useState<{ id: string; userId: string } | null>(null);
 
   useEffect(() => {
@@ -91,6 +92,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           if (state === "done") onSignedIn();
           else if (state === "refused") {
             setWaiting(null);
+            setRefused(true);
             setError("Sign-in was refused. The attempt is recorded.");
           } else timer = window.setTimeout(ask, POLL_MS);
         },
@@ -110,6 +112,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const submit = (c: Credentials) => {
     setBusy(true);
     setError("");
+    setRefused(false);
     startSignIn(c.userId, c.password, c.otp).then(
       (r) => {
         setBusy(false);
@@ -118,7 +121,9 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
       (e) => {
         const err = asApiError(e);
         setBusy(false);
-        setError(err.kind === "signed_out" || err.kind === "refused" ? "Sign-in was refused. Check your details and try again." : err.message);
+        const isRefusal = err.kind === "signed_out" || err.kind === "refused";
+        setRefused(isRefusal);
+        setError(isRefusal ? "Sign-in was refused. Check your details and try again." : err.message);
       },
     );
   };
@@ -127,7 +132,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     <>
       <TopBar />
       <main className="sign-in-page">
-        {waiting ? <SignInWaiting userId={waiting.userId} error={error} onCancel={() => setWaiting(null)} /> : <SignInForm busy={busy} error={error} onSubmit={submit} />}
+        {waiting ? <SignInWaiting userId={waiting.userId} error={error} onCancel={() => setWaiting(null)} /> : <SignInForm busy={busy} error={error} refused={refused} onSubmit={submit} />}
         <p className="recorded"><Icon name="lock" size={15} />Every sign-in, including failed attempts, is recorded.</p>
       </main>
     </>

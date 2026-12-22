@@ -1,8 +1,9 @@
 // Shared parts of every screen.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { asApiError, request, type ApiError, type Me } from "./api";
 import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
+import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
 import { href, menuFor, ROLE_NAMES, type PageId } from "./nav";
 
 export const SYSTEM_NAME = "Tamper-Evident Case Management System";
@@ -38,8 +39,11 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
 }
 
 export function Menu({ me, active }: { me: Me; active: PageId | "" }) {
+  const nav = useRef<HTMLElement>(null);
+  useSlidingHighlight(nav, active);
   return (
-    <nav className="menu" aria-label="Main menu">
+    <nav className="menu" aria-label="Main menu" ref={nav}>
+      <span className="highlight" aria-hidden="true" />
       {menuFor(me.role).map((row) =>
         "section" in row ? (
           <div className="menu-section" key={row.section}>{row.section}</div>
@@ -82,9 +86,10 @@ export function PageHead({ trail, title, children }: { trail: string; title: str
   );
 }
 
-export function Card({ title, note, action, children }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
+/** `reveal` fades the card in. Never set it on a card that can show an alert, a hold or a mismatch. */
+export function Card({ title, note, action, reveal, children }: { title: string; note?: ReactNode; action?: ReactNode; reveal?: boolean; children: ReactNode }) {
   return (
-    <section className="card">
+    <section className={reveal ? "card reveal" : "card"}>
       <div className="card-head">
         <h2>{title}</h2>
         {note && <span className="card-note">{note}</span>}
@@ -118,13 +123,14 @@ export function Banner({ icon, title, children, right }: { icon: IconName; title
   );
 }
 
-export function Kpis({ items }: { items: [string, number][] }) {
+/** `still` is for counts of holds and alerts: they appear at once, with no motion. */
+export function Kpis({ items }: { items: [label: string, value: number, still?: boolean][] }) {
   return (
     <dl className="kpis">
-      {items.map(([label, value]) => (
-        <div className="card" key={label}>
+      {items.map(([label, value, still]) => (
+        <div className={still ? "card still" : "card"} key={label}>
           <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dd>{still ? value : <Count to={value} />}</dd>
         </div>
       ))}
     </dl>
@@ -136,14 +142,17 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
 }
 
-export function Table<T>({ label, columns, rows, rowKey, alert, empty }: {
+export function Table<T>({ label, columns, rows, rowKey, alert, problem, empty }: {
   label: string;
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
   alert?: (row: T) => boolean;
+  /** Rows with a problem state. Like alert rows, they appear at once. */
+  problem?: (row: T) => boolean;
   empty: string;
 }) {
+  useLongPage(rows.length > MAX_ROWS);
   if (rows.length === 0) return <p className="empty">{empty}</p>;
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
@@ -153,7 +162,7 @@ export function Table<T>({ label, columns, rows, rowKey, alert, empty }: {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className={alert?.(row) ? "alert-row" : undefined}>
+            <tr key={rowKey(row)} className={alert?.(row) ? "alert-row" : problem?.(row) ? "at-once" : undefined}>
               {columns.map((c) => <td key={c.head}>{c.cell(row)}</td>)}
             </tr>
           ))}
@@ -180,10 +189,13 @@ export function Choice<V extends string>({ legend, name, options, value, onChang
   onChange: (v: V) => void;
   hideLegend?: boolean;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  useSlidingHighlight(box, value);
   return (
     <fieldset className="choice">
       <legend className={hideLegend ? "sr-only" : undefined}>{legend}</legend>
-      <div>
+      <div ref={box}>
+        <span className="highlight" aria-hidden="true" />
         {options.map(([v, label]) => (
           <label key={v} className={v === value ? "on" : undefined}>
             <input type="radio" name={name} value={v} checked={v === value} onChange={() => onChange(v)} />
@@ -215,7 +227,7 @@ export function useLoad<T>(path: string): [Load<T>, () => void] {
 }
 
 export function Loaded<T>({ load, retry, children }: { load: Load<T>; retry: () => void; children: (data: T) => ReactNode }) {
-  if (load.state === "loading") return <p className="empty" role="status">Loading…</p>;
+  if (load.state === "loading") return <Skeleton />;
   if (load.state === "error") {
     return (
       <Banner icon="warning" title="This page could not be shown" right={<button type="button" className="btn" onClick={retry}>Try again</button>}>

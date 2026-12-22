@@ -1,9 +1,9 @@
 // A "Sign" button. The content to be signed is made by the server (prepare);
 // the signing program on the officer's computer shows it, signs it and sends it
 // back (commit). The PIN is typed only there.
-import { useState } from "react";
 import { asApiError, prepareAction } from "./api";
-import { Icon, type IconName } from "./icons";
+import type { IconName } from "./icons";
+import { ActionButton } from "./motion";
 
 export interface Signable {
   action: string;
@@ -32,23 +32,16 @@ export function SignButton({ label = "Sign", icon = "usb", actions, disabled, pr
   primary?: boolean;
   wide?: boolean;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const sign = () => {
-    setBusy(true);
-    setMessage("");
-    prepareAll(actions).then((m) => {
-      setMessage(m);
-      setBusy(false);
-    });
-  };
   return (
-    <div className={wide ? "sign wide" : "sign"}>
-      <button type="button" className={`btn${primary ? " primary" : ""}${wide ? " wide" : ""}`} onClick={sign} disabled={disabled || busy}>
-        <Icon name={icon} size={16} />
-        {label}
-      </button>
-      <p className="sign-message" role="status">{message}</p>
-    </div>
+    <ActionButton
+      className={`${primary ? "primary" : ""}${wide ? " wide" : ""}`}
+      icon={icon}
+      disabled={disabled}
+      resetKey={JSON.stringify(actions)}
+      // Preparing is not signing, so this never reports success.
+      act={async () => ({ ok: false, message: await prepareAll(actions) })}
+    >
+      {label}
+    </ActionButton>
   );
 }

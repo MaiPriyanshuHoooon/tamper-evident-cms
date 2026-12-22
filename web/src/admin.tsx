@@ -63,7 +63,7 @@ export function UsersView({ data }: { data: UsersPage }) {
               </>
             )}
           </Card>
-          <Card title="Super Admin permissions">
+          <Card title="Super Admin permissions" reveal>
             <ul>
               {PERMISSIONS.map(([allowed, text]) => (
                 <li className={allowed ? "row" : "row denied"} key={text}>
