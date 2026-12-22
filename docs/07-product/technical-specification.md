@@ -76,7 +76,7 @@ How to maintain this file:
 2. Check every hour: chain and Merkle root recalculated, every new signature checked, case tables compared with the ledger, all compared with the Auditor's copy, and a signed checkpoint stored. <!-- FR-AUD-02 | planned -->
 3. On a mismatch, the changed block or blocks found by comparing the Merkle tree from the top, and the changed record or records identified. <!-- FR-AUD-03 | planned -->
 4. Check on demand, and at once after any live alert. <!-- FR-AUD-04 | planned -->
-5. The database's own command log sent to the Auditor as it is written. Within 60 seconds, an alert on any sign-in or command not made by a service account, or if the log stops. <!-- FR-ALR-02 | planned -->
+5. The database's own command log sent to the Auditor as it is written. Within 60 seconds, an alert on any sign-in or command not made by a service account, or if the log stops. <!-- FR-ALR-02 | shipped -->
 6. A case checked against its blocks every time it is opened. Before a report or court package is released or downloaded, the fingerprints of its files are also recalculated. On failure the action is refused and an alert is raised. <!-- FR-AUD-05 | planned -->
 7. Fingerprints of stored files recalculated every night, so that every file is covered at least once in 30 days. <!-- FR-AUD-07 | planned -->
 8. On a mismatch, the affected case placed on hold at once, and an alert in the application and on the Auditor server's screens to the Lab Manager and the Auditor. An alert raised out of hours is shown at their next sign-in. <!-- FR-ALR-01 | planned -->

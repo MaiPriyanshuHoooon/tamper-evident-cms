@@ -6,8 +6,9 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Acting officer** (P2): a named person who holds a Lab Manager's or Team Lead's duties for fixed dates. Every action shows "acting for".
 - **Add-only table** [L 19]: a table where rows can only be added. No account may change or delete a row, and a trigger refuses it even for the owner.
 - **ADR (architecture decision record)**: a short file recording one design decision, its context and consequences (`docs/02-architecture/adr/`).
+- **Command log** [L 32]: PostgreSQL's own record of every sign-in and command. The main server sends it to the Auditor, which raises the live alert from it.
 - **Audit log**: the read-only record of every action and attempt (who, role, IP, time, result), stored on the Auditor server.
-- **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, or no finished comparison for 60 seconds. It is never changed or removed.
+- **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, no finished comparison for 60 seconds, a database command that is not expected, or a log that stopped. It is never changed or removed.
 - **Auditor server** [L 05]: a separate machine with its own administrator and credentials. It keeps every whole block, answers each with a signed receipt, raises a live alert, checks the ledger every hour, keeps the hold on a case and is the clock for all servers.
 - **Block** [L 03]: one ledger record per action. It holds every recorded field, the DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the previous block's code.
 - **Block code** [L 03]: SHA-256 of the whole block, including the signature and certificate, plus the previous block's code.
@@ -93,6 +94,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Signing sitting** [L 16]: the period in which the DSC token stays unlocked: from typing the PIN until 30 minutes idle, sign-out or removal of the token. The PIN is typed into the signing program at sign-in, and again after an idle lock; the officer stays signed in.
 - **Prepared action**: the exact content of an action, made by the server and kept for 10 minutes until the officer's signature comes back.
 - **Check on opening a case** [L 31]: before a case's history is shown, its blocks, receipts and table rows are compared. A case that differs is not shown.
+- **Probe** [L 32]: a statement with a new random value that the Auditor runs on the main database. The value must come back through the command log; if it does not, the log is not complete.
+- **Notice** [L 32]: a Super Admin's ordinary database sign-in or health query. It is kept and shown, and is not an alert.
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.
 - **Two-person rule** [L 13]: a change to a user, role or certificate needs two signed steps by two people. Releasing a hold and erasing files do too.
 - **View Transition** [L 26]: the browser's own cross-fade from the old page to the new one.

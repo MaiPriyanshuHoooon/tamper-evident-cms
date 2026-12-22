@@ -62,6 +62,7 @@ const (
 
 	// Advisory locks of the Auditor's database. Receive holds 1; no check takes it.
 	lockRows = 2 // the kept rows and the alerts
+	lockLog  = 3 // the lines of the command log
 	lockFull = 3 // one full check at a time
 )
 

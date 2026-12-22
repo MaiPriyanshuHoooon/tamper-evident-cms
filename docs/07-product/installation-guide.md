@@ -8,7 +8,8 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 **What can be installed now**
 - The database of Server 1 (accounts, tables, rights).
 - `cms-server` as a service: it serves the web pages, sign-in and sign-out, and sends every saved block to the Auditor server.
-- `cms-auditor`, which receives the blocks and checks the main database against its own copy.
+- `cms-auditor`, which receives the blocks, checks the main database against its own copy and watches the database log.
+- `cms-server dblog` as a service, which sends the database log to the Auditor server.
 
 **What is still missing**
 - The screens for the first users and for passwords and authenticator devices are not built (section 11, module M5). The server does this work, but nobody can carry it out yet. So nobody can sign in on a newly installed system.
@@ -21,6 +22,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 ### 0.2 What has been tried
 - The database commands in sections 5 to 7, and the database checks in section 14, were tried on PostgreSQL 16 on Linux, on one machine.
 - `cms-server bootstrap`, `migrate`, `check` and `serve` were tried on one Linux machine, with test certificates and a software token. One test officer was added by hand with a test program.
+- `cms-server dblog`, `cms-auditor serve`, the log folder of section 5.2 and the backup command of section 13 were tried on one Linux machine, with PostgreSQL 16. The service accounts were stood in for by account numbers. The service file of section 10.4 has **not** been tried.
 - The certificate commands for the web and Auditor server certificates, and the key commands, were tried.
 - The service file of section 10.3 has **not** been tried.
 - **Not tried:** two real machines, encrypted disks, the write-once storage, firewalls, the time service and the officers' computers.
@@ -207,15 +209,31 @@ log_destination = 'csvlog'
 log_connections = on
 log_disconnections = on
 log_statement = 'all'
-log_file_mode = 0600
+log_directory = '/var/log/cms-postgresql'
+log_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'
+log_truncate_on_rotation = off
+log_file_mode = 0640
 log_parameter_max_length = 0
+log_timezone = 'UTC'
+lc_messages = 'C'
 ```
+
+**Before the restart**, make the account that sends the log, and the log folder:
+```
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms-dblog
+sudo install -d -o postgres -g cms-dblog -m 2750 /var/log/cms-postgresql
+```
+- PostgreSQL writes the files. The group `cms-dblog` can only read them. The `2` in `2750` gives each new file this group.
+- Put no other account in the group `cms-dblog`, and not the account of `cms-server`.
+- The folder is outside the data folder, so that nobody needs a right on the database files.
+- If the system uses SELinux or AppArmor, PostgreSQL may need a rule to write there. **Not tried.**
 
 - The log lines are the source of the live alert. Do not change them.
 - `log_parameter_max_length = 0` keeps the values typed by officers out of the log. Without it the log would hold case content.
-- The log grows with use. Watch the free disk space.
-- Sending the log to the Auditor (`cms-server dblog`): **Not available yet (feature F6.6).**
-- The log files belong to `postgres` with mode 0600. The documents do not say how the program that sends the log is allowed to read them.
+- `log_timezone` and `lc_messages` matter too: the Auditor reads the time as UTC and the messages in English.
+- The file names must sort by date and time, and a file must never be written over. Do not use names by weekday.
+- The log grows with use. Watch the free disk space. A file may be removed when a newer file exists and `cms-server dblog` has been running since; a file it had not finished is reported as an alert.
+- The log is sent to the Auditor by the service of section 10.4.
 
 ### 5.3 Create the database
 At this point the operating system account `postgres` can still sign in on Server 1. Section 8 closes this. Keep other users off the server until then.
@@ -240,6 +258,12 @@ sudo -u postgres /opt/cms/cms-server migrate   -db "host=/var/run/postgresql dbn
 - Both are safe to run again.
 - `bootstrap` also lets `cms_app` make temporary tables, which the check of a case needs. After a software update, run `bootstrap` again.
 - The path `/var/run/postgresql` is the one of PostgreSQL's packages on many systems. Check it with `SHOW unix_socket_directories;`.
+
+**Make the file that restores the table of open sign-ins** (section 13). Keep it with the backups:
+```
+sudo -u postgres pg_dump "host=/var/run/postgresql dbname=cms" --schema-only --table=public.sessions > sessions.sql
+```
+- Make it again after each software update that changes this table, as `cms_emergency` with `--role=cms_owner`.
 
 **A later software update** that changes the tables is run as `cms_emergency`, by the Lab Manager and the Auditor together (section 7), in a maintenance window:
 ```
@@ -298,7 +322,7 @@ Do this with the Lab Manager and the Auditor both present, **before** section 8.
 
 - After every use, set a new password in the same way and seal it again.
 - To act as the owner, the signed-in account must first run `SET ROLE cms_owner;`.
-- Every use raises a live alert. This is expected and is noted in the incident record. Alerts: **Not available yet (feature F6.6).**
+- Every use raises a live alert. This is expected and is noted in the incident record.
 - The requirements also say that the main server's **master password** is sealed in two halves. The documents do not say whether this is the emergency account or the operating system's administrator password. Confirm this before go-live.
 
 ## 8. Close the doors
@@ -401,7 +425,7 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database` and `crl_dir`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address` and `admins`.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
     `postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=<path>/ca.crt&sslcert=<path>/auditor.crt&sslkey=<path>/auditor.key`
@@ -409,12 +433,20 @@ Done by the person for the Auditor server.
   - `database` is the Auditor's own database, signed in as `cms_auditor`. It is not the main database.
   - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1): `openssl x509 -in main.crt -outform DER | sha256sum`.
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
+  - `auditor_address` is the IP address of the Auditor server as Server 1 sees it: the address in the `cms_auditor_ro` line of section 8.1.
+  - `admins` names each Super Admin's database account and the IP address of that person's computer, as in section 8.1. For example: `"admins": {"cms_admin_asha": "<Super Admin computer>"}`. Write `{}` if there is none.
 - The Auditor keeps its own copy of the lists of cancelled DSCs. `crl_dir` is a folder on the Auditor server with the lists: files ending `.crl`, in DER form, as on Server 1 (section 9). Bring each new list on removable media to **both** servers.
   - `cms-auditor` reads the folder at start and every few seconds after. A new list is used without a restart. A broken or older file never replaces a good list; the log names it.
   - `cms-auditor serve` does not start when the folder holds no list, or a file that cannot be read.
   - While the newest list of an authority is past its next update, the Auditor marks every block signed with a DSC of that authority "late".
 - Start it with `cms-auditor serve -config <file>`.
-- While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint. An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. No screen shows it yet (feature F6.14).
+- While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint.
+- It also watches the database log that Server 1 sends (section 10.4):
+  - a sign-in or command that is not the ordinary work of a service account raises an alert within seconds;
+  - if no log record arrives for one minute, or the Auditor's own test statement does not come back through the log, it raises an alert;
+  - a Super Admin's sign-in and health queries from the named computer are kept as notices, not alerts.
+- The Auditor's database keeps one row for every database command, with all values removed. Watch its disk space.
+- An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. No screen shows it yet (feature F6.14).
 - After a software update, run `cms-auditor install -db <URL>` again before `serve`. It adds the new tables.
 - A new certificate on either server must be entered on the other one before it is used (ADR-019).
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
@@ -475,6 +507,8 @@ TimeoutStopSec=60
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=<folder on the write-once storage>
+# The web server must not read the database log:
+InaccessiblePaths=/var/log/cms-postgresql
 # Only for port 443:
 # AmbientCapabilities=CAP_NET_BIND_SERVICE
 
@@ -488,6 +522,55 @@ Then `sudo systemctl enable --now cms-server` and `journalctl -u cms-server`.
 - If the Auditor server cannot be reached, it runs on and says so in the log. Blocks wait and are sent later.
 - If the log says "the Auditor refuses a block", tell the Lab Manager and the Auditor.
 - On stop, running requests have 30 seconds to finish.
+
+### 10.4 Sending the database log (`cms-server dblog`)
+Do this on Server 1, after the Auditor server runs.
+
+This service runs as `cms-dblog` (section 5.2), not as `cms`. It needs no database account.
+
+1. Make its folder, and give it its own copy of the certificate that the Auditor server knows:
+```
+sudo install -d -o root -g cms-dblog -m 0750 /etc/cms-dblog
+sudo install -o cms-dblog -g cms-dblog -m 0644 /etc/cms/main.crt /etc/cms-dblog/main.crt
+sudo install -o cms-dblog -g cms-dblog -m 0600 /etc/cms/main.key /etc/cms-dblog/main.key
+```
+2. Write `/etc/cms-dblog/dblog.json`, owner `cms-dblog`, mode 0600:
+```
+{
+  "log_dir": "/var/log/cms-postgresql",
+  "place": "/var/lib/cms-dblog/place",
+  "auditor_url": "https://<Auditor server address>:<port>",
+  "auditor_fingerprint": "<64 characters, section 5.1>",
+  "tls_cert": "/etc/cms-dblog/main.crt",
+  "tls_key": "/etc/cms-dblog/main.key"
+}
+```
+3. Put this in `/etc/systemd/system/cms-dblog.service` (not tried):
+```
+[Unit]
+Description=Sends the database log to the Auditor server
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=cms-dblog
+ExecStart=/opt/cms/cms-server dblog -config /etc/cms-dblog/dblog.json
+StateDirectory=cms-dblog
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+Then `sudo systemctl enable --now cms-dblog` and `journalctl -u cms-dblog`.
+
+- At its first start it sends the whole log. The work done during installation then appears as alerts. Note them in the installation record.
+- If it stops, the Auditor raises an alert after about one minute. When it starts again it goes on where it stopped; nothing is lost while the log files are still there.
+- When `main.crt` is renewed, renew the copy here too.
 
 ## 11. First users
 
@@ -569,12 +652,18 @@ Each person does this alone. Nobody else looks at the screen.
 | Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. Copying it to the media: **not available yet** |
 
 - The private key that opens the backups is kept off the server, by the Lab Manager and the Auditor.
-- **Known fault:** at present `cms_backup` cannot take a full backup. It has no right to read the table `sessions` or the numbering of two tables. A backup with `pg_dump` under this account stops with "permission denied". This must be fixed before F9.2.
+**The backup command** (scheduling and encryption: **Not available yet, feature F9.2**):
+```
+pg_dump "host=/var/run/postgresql dbname=cms user=cms_backup" -Fc --exclude-table=public.sessions -f <file>
+```
+- The table `sessions` holds who is signed in now. No account but `cms_app` may read it, so the backup leaves it out. After a restore, every officer signs in again.
+- A backup taken in this way raises no alert. A command that is refused, or the use of `psql` with this account, raises one.
+- Tried on PostgreSQL 16: the backup, and `pg_restore` into an empty database followed by `sessions.sql` (section 6.1). Not tried: a full restore of a working server.
 
 **Restoring the main server**
 1. Done by the person for the main server, inside a maintenance window opened and closed by the Auditor and the Lab Manager.
 2. The emergency account is opened by the Lab Manager and the Auditor together.
-3. Restore the backup and the key files.
+3. Restore the backup, then run `sessions.sql` (section 6.1), then restore the key files.
 4. A full check must match the Auditor's copy before work starts again.
 
 - Maintenance windows, holds and release: **Not available yet (features F6.11 and F6.12).**
@@ -630,6 +719,8 @@ Expected:
 
 Close the `postgres` session when all checks pass.
 
+**These checks raise alerts.** Once `cms-server dblog` runs, the sessions of sections 14.1 and 14.3 are recorded on the Auditor server as alerts, because a person typed them. Note in the installation record when they were run.
+
 ### 14.2 The server program
 
 | # | Command or action | Expected result |
@@ -637,6 +728,8 @@ Close the `postgres` session when all checks pass.
 | 1 | `cms-server check -config …` (section 10.3) | In order, and no "past its next update" |
 | 2 | Open the `origin` address on an officer's computer | The sign-in page, with no certificate warning |
 | 3 | `journalctl -u cms-server` | "listening"; no "Auditor cannot be reached" |
+| 4 | `journalctl -u cms-dblog` | "sending the database log"; no "cannot be sent" |
+| 5 | Wait five minutes with nobody working in the database | No new alert on the Auditor server |
 
 ### 14.3 Sign-ins to the database
 Each command asks for a password where one is needed.
@@ -664,18 +757,20 @@ Command B:
 psql "host=<Server 1 address> dbname=cms user=cms_admin_<name> sslmode=verify-full
   sslrootcert=ca.crt" -c "SELECT datname, pg_database_size(datname) FROM pg_stat_database WHERE datname = 'cms'"
 ```
+- Checks 1 to 9 each raise an alert. Check 10 is kept as a notice.
 - Do not test with the emergency account. Each use needs two people and raises an alert.
 
 ### 14.4 Log
 ```
-ls -l <log directory>
+sudo ls -l /var/log/cms-postgresql
+sudo -u cms sh -c 'ls /var/log/cms-postgresql'
 ```
-Expected: `.csv` log files, owner `postgres`, rights `-rw-------`. Find the log directory with `SHOW data_directory;` and `SHOW log_directory;` **before** you close the `postgres` session.
+Expected: `.csv` log files, owner `postgres`, group `cms-dblog`, rights `-rw-r-----`. The second command is refused.
 
 ### 14.5 Checks that cannot be run yet
 | Check | State |
 |---|---|
-| Change a test row: an alert within 60 seconds | The comparison is built: on a test system, change one row as `cms_app`, wait 60 seconds, then on the Auditor server run `SELECT alert_no, time, kind, detail FROM alerts;` in its database. The alert from the command log: **Not available yet (feature F6.6)** |
+| Change a test row: an alert within 60 seconds | The comparison is built: on a test system, change one row as `cms_app`, wait 60 seconds, then on the Auditor server run `SELECT alert_no, time, kind, detail FROM alerts;` in its database. The alert from the command log comes within seconds. On the Auditor server, `SELECT alert_no, time, kind, reason FROM alerts;` shows it; the command is in the table `db_log` |
 | The Super Admin is refused case records and their own activity log | **Not available yet (features F7.2 and F7.3)** |
 | Release is refused when the Auditor cannot be reached | **Not available yet (feature F6.9)** |
 | Restore drill | **Not available yet (feature F9.2)** |

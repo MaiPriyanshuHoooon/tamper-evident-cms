@@ -27,12 +27,14 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 }
 
 // Handler serves POST /blocks: one envelope in, its receipt out (SDS §11). The
+// POST /dblog takes records of the command log (SDS §6). The
 // header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
 // status 409 with {"check": n, "error": text}.
 // It must be served with ServerTLS; a request without a client certificate is refused.
 func (a *Auditor) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /blocks", a.postBlock)
+	mux.HandleFunc("POST /dblog", a.postLog)
 	return mux
 }
 

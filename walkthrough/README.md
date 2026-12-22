@@ -77,14 +77,14 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
-| 🟡 | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | [F5.1-layout-and-sign-in.md](P1-mvp/M5-screens/F5.1-layout-and-sign-in.md) |
-| 🟡 | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | [F5.2-role-dashboards.md](P1-mvp/M5-screens/F5.2-role-dashboards.md) |
+| ✅ | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | [F5.1-layout-and-sign-in.md](P1-mvp/M5-screens/F5.1-layout-and-sign-in.md) |
+| ✅ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | [F5.2-role-dashboards.md](P1-mvp/M5-screens/F5.2-role-dashboards.md) |
 | 🟡 | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | [F5.3-intake-and-signing-screens.md](P1-mvp/M5-screens/F5.3-intake-and-signing-screens.md) |
-| 🟡 | F5.4 | Custody timeline: each step, officer, signature status, ledger block | [F5.4-custody-timeline.md](P1-mvp/M5-screens/F5.4-custody-timeline.md) |
+| ✅ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | [F5.4-custody-timeline.md](P1-mvp/M5-screens/F5.4-custody-timeline.md) |
 | 🟡 | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | [F5.5-server-program.md](P1-mvp/M5-screens/F5.5-server-program.md) |
 | 🟡 | F5.6 | First-users ceremony, password and authenticator set-up for each officer | [F5.6-first-users-and-account-set-up.md](P1-mvp/M5-screens/F5.6-first-users-and-account-set-up.md) |
-| ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | [F5.7-endpoints-behind-the-screens.md](P1-mvp/M5-screens/F5.7-endpoints-behind-the-screens.md) |
-| 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
+| ✅ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | [F5.7-endpoints-behind-the-screens.md](P1-mvp/M5-screens/F5.7-endpoints-behind-the-screens.md) |
+| ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
 | ⬜ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | not built |
 
 ## P1-mvp / M6-auditor
@@ -96,7 +96,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | [F6.3-comparison.md](P1-mvp/M6-auditor/F6.3-comparison.md) |
 | ✅ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | [F6.4-full-check.md](P1-mvp/M6-auditor/F6.4-full-check.md) |
 | ✅ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | [F6.5-pinpoint.md](P1-mvp/M6-auditor/F6.5-pinpoint.md) |
-| ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | not built |
+| ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | [F6.6-live-alert.md](P1-mvp/M6-auditor/F6.6-live-alert.md) |
 | ⬜ | F6.7 | Check on demand, and at once after a live alert | not built |
 | ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | not built |
 | ⬜ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | not built |

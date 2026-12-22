@@ -5,6 +5,7 @@
 //	cms-server migrate -db <database URL>
 //	cms-server check -config <file>
 //	cms-server serve -config <file>
+//	cms-server dblog -config <file>
 package main
 
 import (
@@ -27,7 +28,8 @@ const usage = `usage:
   cms-server bootstrap -db <URL>    make the database accounts and rights (as the PostgreSQL superuser)
   cms-server migrate -db <URL>      make or update the tables (superuser at installation, cms_emergency later)
   cms-server check -config <file>   check everything serve checks; do not listen or write
-  cms-server serve -config <file>   run the server`
+  cms-server serve -config <file>   run the server
+  cms-server dblog -config <file>   send the database's command log to the Auditor, as its own service`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -47,7 +49,7 @@ func run(ctx context.Context, args []string) error {
 	name, what := "db", "database URL; give the password in PGPASSWORD or .pgpass"
 	switch command {
 	case "bootstrap", "migrate":
-	case "check", "serve":
+	case "check", "serve", "dblog":
 		name, what = "config", "configuration file (JSON)"
 	default:
 		return errors.New(usage)
@@ -70,6 +72,9 @@ func run(ctx context.Context, args []string) error {
 			}
 			return nil
 		})
+	}
+	if command == "dblog" {
+		return forwardLog(ctx, *value)
 	}
 	s, err := load(ctx, *value)
 	if err != nil {

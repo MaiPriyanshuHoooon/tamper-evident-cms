@@ -1,6 +1,7 @@
 // Command cms-auditor runs on the separate Auditor server: it keeps its own copy
 // of every block, answers each with a signed receipt (FR-AUD-01) and checks the
-// main server's database against its copy (FR-AUD-02, FR-AUD-10).
+// main server's database against its copy (FR-AUD-02, FR-AUD-10) and watches
+// that database's command log (FR-ALR-02).
 //
 //	cms-auditor install -db <superuser database URL>
 //	cms-auditor serve -config <file>
@@ -16,8 +17,10 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
@@ -90,6 +93,10 @@ type config struct {
 	Roots           string `json:"roots"`            // PEM, the root certificates of officers' DSCs
 	MainDatabase    string `json:"main_database"`    // URL of the main database, as cms_auditor_ro
 	CRLDir          string `json:"crl_dir"`          // folder of revocation lists, DER, *.crl
+	// What the live alert expects (SDS §6): this server's address as the main server sees it, and
+	// each Super Admin's database account with the address of its computer.
+	AuditorAddress string            `json:"auditor_address"`
+	Admins         map[string]string `json:"admins"`
 }
 
 func readConfig(path string) (config, error) {
@@ -104,6 +111,18 @@ func readConfig(path string) (config, error) {
 	// a password, so it is never repeated in a message.
 	if u, err := url.Parse(c.MainDatabase); err != nil || u.Query().Get("sslmode") != "verify-full" {
 		return c, fmt.Errorf("configuration %s: main_database must be a postgres:// URL with sslmode=verify-full", path)
+	}
+	// Without these the command log would not be watched, so a missing entry is refused.
+	if _, err := netip.ParseAddr(c.AuditorAddress); err != nil {
+		return c, fmt.Errorf("configuration %s: auditor_address must be the IP address of this server, as the main server sees it", path)
+	}
+	if c.Admins == nil {
+		return c, fmt.Errorf("configuration %s: admins is required: each Super Admin's database account and the address of its computer", path)
+	}
+	for account, address := range c.Admins {
+		if _, err := netip.ParseAddr(address); err != nil || !strings.HasPrefix(account, "cms_admin_") {
+			return c, fmt.Errorf("configuration %s: admins: %q must be an account cms_admin_<name> with one IP address", path, account)
+		}
 	}
 	return c, nil
 }
@@ -156,6 +175,7 @@ func serve(ctx context.Context, path string) error {
 	}
 	defer mainDB.Close()
 	aud := auditor.New(conn, key, time.Now, roots)
+	aud.LogRules = auditor.LogRules{AuditorAddress: c.AuditorAddress, Admins: c.Admins}
 	store := &auth.RevocationLists{DB: conn}
 	lists.Load(ctx, store, time.Now()) // before the first block can arrive
 	watchCtx, stop := context.WithCancel(ctx)

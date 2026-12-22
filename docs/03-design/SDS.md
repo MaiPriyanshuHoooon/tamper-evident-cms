@@ -109,9 +109,9 @@ checkpoints(id, size, alg, root, time, sig)
 case_counts(case_ref, count, last_code, time, sig)                   -- signed count, §3.6
 holds(id, case_ref NULL, alert_no, event, time)                      -- placed | released; no case = whole ledger
 incidents(alert_no, version, …)                                      -- §7
-alerts(alert_no, time, kind, detail, after_check)   alert_notes(alert_no, time, by, note)
+alerts(alert_no, time, kind, detail, after_check, reason, session, from_line)   alert_notes(alert_no, time, by, note)
 audit_log(event_no, time, user_id, role, ip, action, target, result)
-db_log(time, account, address, session, command, result)             -- §6
+db_log(received_at, time, account, address, session, line, program, result, command, notice)  -- §6
 file_checks(sha256, time, result)      clock_checks(time, server, difference)
 secrets(case_ref, mark, ciphertext)                                   -- encrypted lock PIN, no key
 audit_head(time, code, sent_to_main)                                 -- audit_log and alerts are chained; head sent hourly
@@ -119,7 +119,7 @@ gateway_sessions(…)                                                  -- P2
 ```
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `checkpoints` and `alerts`. All are add-only. `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command` or `log`. `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Working places (may be rewritten).** The schemas `expected` and `rebuilt` hold the expected rows: what `cases`, `case_files`, `items` and `users` on the main server should hold. The Auditor writes them from its own blocks. `expected.built` says up to which block.
 - They are **not add-only**, on purpose. They record nothing and prove nothing. They can be built again from `blocks` at any time, and every hourly check does so.
@@ -137,7 +137,7 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 | `cms_app` | `cms-server` | Server 1 | read, insert, update | read, insert | read, insert, update |
 | `cms_auditor_ro` | `cms-auditor` | Auditor server, with its own TLS certificate | read | read | `item_secrets`: the encrypted value only (no key exists in the database) |
 | `cms_auditor` | `cms-auditor`, on **its own database** on the Auditor server, not the main database | Auditor server | — (that database has only `blocks` and `receipts`: read, insert) | — | — |
-| `cms_backup` | Backup job | Server 1 | read | read | read (already encrypted) |
+| `cms_backup` | Backup job | Server 1 | read | read | read (already encrypted). No right on `sessions`; the backup leaves it out |
 | `cms_admin_<name>` | Super Admin, one database account each, for health figures | Gateway (P2); a named PC in P1 | **none** | **none** | **none** |
 | `cms_owner` | Nobody: `NOLOGIN` | — | owns all tables | owns | owns |
 | `cms_emergency` | Lab Manager and Auditor together | Server 1 | may act as `cms_owner` | may act as `cms_owner` | may act as `cms_owner` |
@@ -149,6 +149,7 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 - **Sign-in records:** `cms_app` may give only the user, time and address of a new `sign_ins` row. It cannot choose the number, which a session block carries.
 - **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`.
 - **`cms_app` may make temporary tables.** The check on opening a case writes the rows that the blocks give into temporary tables of the same form and compares them (§5.1). They end with the transaction. `bootstrap` grants the right; on an installation made before it, run `bootstrap` again.
+- **`cms_backup` reads the numbering** of the identity columns too, which `pg_dump` needs. A refused command of this account is a live alert.
 - **Database changes in a software update** need the table owner, so they also use the emergency account.
 - **Backups** are encrypted with a public key as they are made. The private key is kept off the server by the same two people.
 
@@ -382,24 +383,42 @@ The Auditor reads the evidence storage with its own read-only account. It recalc
 ```
 logging_collector = on            log_destination = 'csvlog'
 log_connections   = on            log_disconnections = on
-log_statement     = 'all'         log_file_mode = 0600
+log_statement     = 'all'         log_file_mode = 0640
 log_parameter_max_length = 0      # values typed by officers stay out of the log
+log_timezone      = 'UTC'         lc_messages = 'C'
+log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation = off
 ```
-The last line matters. Without it the log would hold case content, which administrators must not see. So `cms_app` always passes values as parameters, never inside the command text.
+- `log_parameter_max_length` matters. Without it the log would hold case content, which administrators must not see. So `cms_app` always passes values as parameters, never inside the command text.
+- The Auditor reads statements by the English words `statement:` and `execute`, and the time as UTC. The file names must sort by time, and an old file is never written again.
+- The log directory is outside the data directory. It belongs to `postgres`, with the group of the forwarder's account, so that only PostgreSQL writes and only the forwarder reads.
 
-- **Forwarder:** `cms-server dblog` reads the log as it is written and sends each line to the Auditor over mutual TLS. It removes the error-detail column, which can hold a row's values. It remembers its place, so nothing is lost if the Auditor is away.
-- **Rule:** lines from PostgreSQL's own background processes, and lines written before sign-in, have no account and are ignored. Any other line is expected only if its account **and** address are in this list. Any other line raises an alert and starts a full check.
+**Forwarder (`cms-server dblog`).** A service of its own, with its own account and configuration. It holds no database password.
+- It reads `*.csv` every second and sends each complete record to `POST /dblog` over pinned mutual TLS, with the main server's certificate.
+- It sends the records without the columns `detail`, `hint`, `internal_query` and `context`, which can hold a row's values. Of the message and the query it reads at most 1 MiB each; a record cut in this way is marked, and is never expected.
+- It remembers its place in each file, and a SHA-256 of the bytes just before it. The place moves only when the Auditor has stored what was sent. So nothing is lost if the Auditor is away, and a record sent twice is stored once.
+- It reports a file that was cut short or replaced, a file removed before it was finished, and bytes that are no log record. A record that was cut off does not hide the records after it.
+- A file read to its end, when a newer file exists, may be cleared away.
 
-| Expected account | Expected address |
-|---|---|
-| `cms_app`, `cms_backup` | Server 1 itself |
-| `cms_auditor_ro` | The Auditor server |
+**What the Auditor keeps** (`db_log`): time, account, address, session, line number, program, result and the command. All literals, quoted text and comments are taken out of the command, and what follows `PASSWORD`. No error message is kept. Records with no account (PostgreSQL's own processes, and lines before sign-in) are not kept.
 
-- **Notice, not alert:** a Super Admin's database sign-in from the expected address, and upkeep commands that succeed. Their account has no right to case data, so these cannot touch a case. The Auditor sees them in the list.
-- **One alert per database session.** Later lines of the same session are added to it.
-- **Proof that the log is running:** each 30-second comparison (§5.3) carries a random value in its command text. The value must come back through the log before the next comparison. If it does not: alert, and full check (FR-ALR-02).
+**Rules.** A record with an account is expected only as below. Anything else raises an alert.
+
+| Account | Expected from | Commands expected |
+|---|---|---|
+| `cms_app` | Server 1 itself | Reading and writing rows, transactions, `SET`. The three temporary tables of the check on opening a case (§5.1), in exactly the form the program writes them |
+| `cms_backup` | Server 1 itself | What `pg_dump` does: reading, `LOCK`, `COPY`, `PREPARE`, cursors, `SET`, `RESET` |
+| `cms_auditor_ro` | The Auditor server | Reading, transactions, `SET` |
+
+- For the three service accounts an alert is also raised for: the program `psql`; a command refused for lack of right; a refused sign-in; `SET ROLE` or `SET SESSION AUTHORIZATION`.
+- **Notice, not alert:** a Super Admin's database sign-in from the expected computer, and commands that only read, or upkeep (`VACUUM`, `ANALYZE`), and that are not refused. The accounts and computers are written in the configuration of `cms-auditor`.
+- **One alert per database session** (kind `command`). Later lines of the session belong to it.
+- **The log stops** (kind `log`): no record has arrived for one minute; or the probe did not come back. **Probe:** with each 30-second comparison the Auditor runs one statement with a new random value on the main database. If the value has not come back through the log after 45 seconds, it alerts. One silence and one run of missing probes have one alert each.
+- A full check at once after a live alert: F6.7.
 
 `limit:` a person with full control of Server 1 can forward a false log; §5.3 does not depend on it. One who also answers the Auditor's queries falsely hides a change for longer, but cannot change the Auditor's copy or forge a receipt (ADR-011).
+`limit:` the program name comes from the client, which can change it. A person on Server 1 who has the password of `cms_app` and names the program differently can read and write rows by hand without a command alert. The comparison (§5.3) finds a changed record; a read is not found.
+`limit:` a command is judged by its first words. What a function does inside a `SELECT` is not seen here; the database rights refuse it, or the comparison finds the change.
+`limit:` a log file removed or emptied before the forwarder has seen it at all leaves no report. The probe and the comparison remain.
 
 ## 7. Hold, incident and release
 - **Place:** the Auditor first checks its own chain, signatures and last checkpoint, so that its own fault is not blamed on the main server. Then, in one transaction, it writes the hold, the alert and the incident. **That entry is the hold.** The block `hold.placed` is added after the restore, because a changed case cannot accept a block. It carries the alert number and the time the hold began.
@@ -530,8 +549,10 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **P2, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).
 
 ## 11. Interfaces
-- **Commands of `cms-server`:** `bootstrap -db`, `migrate -db`, `check -config`, `serve -config`. Exit code 0 is done, 1 is refused. `check` does everything `serve` checks, and neither listens nor writes.
+- **Commands of `cms-server`:** `bootstrap -db`, `migrate -db`, `check -config`, `serve -config`, `dblog -config` (§6). Exit code 0 is done, 1 is refused. `check` does everything `serve` checks, and neither listens nor writes.
 - **Configuration:** one JSON file that only its owner can use: `listen`, `origin`, `database`, `tls_cert`, `tls_key`, `root_certs`, `crl_dir`, `totp_key`, `lock_key`, `storage`, `web`, `auditor_url`, `auditor_fingerprint`, `auditor_key`. All are required, others are refused, and no message shows a value of the database password or a key. `cms-auditor` reads its files by the same rules.
+- **Configuration of `dblog`:** `log_dir`, `place`, `auditor_url`, `auditor_fingerprint`, `tls_cert`, `tls_key`. All are required.
+- **Configuration of `cms-auditor`:** `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`. All are required, so that the log is never left unwatched.
 - **Start:** `serve` refuses a database account other than `cms_app`, a database whose migrations are not exactly those of the release, and a stored ledger that fails the chain check.
 - **Web pages:** `cms-server` serves the built pages from the `web` folder. No path or link leaves that folder. Files under `assets/` are cached for a year, everything else is asked again. An address without a file ending gets `index.html`; a missing file gets 404.
 - **Web API:** JSON over HTTPS under `/api/`. Session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes. Each endpoint lists the roles allowed; anything not listed is refused (FR-AUTH-03).
@@ -576,7 +597,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `POST /blocks` | One envelope, with the main server's clock in `Cms-Server-Time`; the answer is a receipt, or 409 with `{"check": n, "error": text}` |
 | Main → Auditor | `GET /cases/{ref}` | Hold and signed count |
 | Main → Auditor | `POST /checks` | Ask for a full check at once |
-| Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log lines |
+| Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |
 | Signing program → Auditor | `GET /receipts/{action_id}` | Receipts for blocks this officer signed; nothing else |

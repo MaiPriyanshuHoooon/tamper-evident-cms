@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -44,6 +45,13 @@ const clockLimit = 60 * time.Second
 
 // Auditor receives blocks into its own database.
 type Auditor struct {
+	// LogRules says what is expected in the command log of the main database. Set it before use.
+	LogRules LogRules
+
+	mu          sync.Mutex // guards the probes
+	probes      map[string]time.Time
+	probeMissed bool
+
 	conn *sql.DB
 	key  *Key
 	now  func() time.Time

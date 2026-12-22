@@ -34,6 +34,8 @@ type Alert struct {
 	Time        time.Time
 	Kind        string
 	Differences []Difference
+	Lines       []LogLine // kind command: the lines of its database session
+	Reason      string    // kind log: what is wrong
 }
 
 // Alerts returns the alerts, the oldest first.
@@ -42,16 +44,20 @@ func (a *Auditor) Alerts(ctx context.Context) ([]Alert, error) {
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		var v Alert
 		var detail string
-		if err := rows.Scan(&v.No, &v.Time, &v.Kind, &detail); err != nil {
+		var reason sql.NullString
+		if err := rows.Scan(&v.No, &v.Time, &v.Kind, &detail, &reason); err != nil {
 			return err
 		}
 		if err := json.Unmarshal([]byte(detail), &v.Differences); err != nil {
 			return err
 		}
-		v.Time = v.Time.UTC()
+		v.Time, v.Reason = v.Time.UTC(), reason.String
 		out = append(out, v)
 		return nil
-	}, `SELECT alert_no, time, kind, detail FROM public.alerts ORDER BY alert_no`)
+	}, `SELECT alert_no, time, kind, detail, reason FROM public.alerts ORDER BY alert_no`)
+	if err == nil {
+		err = a.alertLines(ctx, out)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("auditor: read alerts: %w", err)
 	}
@@ -138,10 +144,14 @@ func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
 // Watch runs the checks until ctx ends. On each tick, by the Auditor's clock: a comparison starts when 30 seconds
 // have passed since the last start and none is running; the full check starts at the first tick, then each hour,
 // and when an alert is raised; the watch on a missing comparison runs every time, also while a run hangs.
+// With LogRules set, a probe of the command log goes with every comparison, and the log is watched every time.
 func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time) {
 	var (
 		lastStart, lastFull            time.Time
 		comparing, checking, fullAsked bool
+		lastProbe                      time.Time
+		probing                        bool
+		probed                         = make(chan struct{}, 1)
 		compared                       = make(chan bool, 1) // true: a new difference
 		checked                        = make(chan struct{}, 1)
 	)
@@ -152,6 +162,9 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 		}
 		if checking {
 			<-checked
+		}
+		if probing {
+			<-probed
 		}
 	}()
 	startFull := func(now time.Time) {
@@ -178,6 +191,8 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 			comparing, fullAsked = false, fullAsked || fresh
 		case <-checked:
 			checking = false
+		case <-probed:
+			probing = false
 		case <-tick:
 			now := a.now()
 			if !comparing && now.Sub(lastStart) >= compareEvery {
@@ -200,6 +215,22 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 				log.Printf("cms-auditor: %v", err)
 			}
 			fullAsked = fullAsked || raised
+			if a.LogRules.AuditorAddress != "" {
+				if !probing && now.Sub(lastProbe) >= compareEvery {
+					probing, lastProbe = true, now
+					go func() {
+						defer func() { probed <- struct{}{} }()
+						run, cancel := context.WithTimeout(ctx, compareEvery)
+						defer cancel()
+						if err := a.Probe(run, main); err != nil && ctx.Err() == nil {
+							log.Printf("cms-auditor: %v", err)
+						}
+					}()
+				}
+				if err := a.CheckLog(ctx); err != nil && ctx.Err() == nil {
+					log.Printf("cms-auditor: %v", err)
+				}
+			}
 			if now.Sub(lastFull) >= fullEvery {
 				fullAsked = true
 			}
