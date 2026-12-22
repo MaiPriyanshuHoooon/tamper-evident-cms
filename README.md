@@ -6,7 +6,7 @@ A case management system for digital evidence. It records every step of evidence
 
 **Intended use:** a police organisation's own forensic facility, for internal governance of evidence handling and chain of custody. It can also serve as proof in court that digital evidence processed at the facility was handled properly.
 
-**Status:** documentation stage. No code yet. Build starts at phase B0 after approval ([docs/05-delivery/build-phases.md](docs/05-delivery/build-phases.md)).
+**Status:** Phase 1 (MVP) is being built. Progress by phase and module: [phases/README.md](phases/README.md). The latest work, decisions and open problems: [REVIEW.md](REVIEW.md).
 
 ## Where to start
 | You are | Read |
@@ -22,7 +22,9 @@ Full index: [docs/README.md](docs/README.md).
 ## Folder layout
 ```
 CLAUDE.md                rules for Claude and every agent (AGENTS.md points here)
-.claude/agents/          subagents: test-writer, executor (Sonnet); code-reviewer, security-auditor (Opus)
+.claude/agents/          subagents: test-writer, executor (Sonnet); code-reviewer, security-auditor (Opus 5.6); reader (Haiku)
+REVIEW.md                where the work stands, review queue, decisions, module reviews
+phases/                  build checklist: one folder per phase, one file per module
 docs/
   00-project/            vision and scope, glossary
   01-requirements/       SRS (what the system shall do)
@@ -35,6 +37,7 @@ docs/
   08-reviews/            one review and audit record per module
   reference/             approved PDFs: pipeline architecture, hardware requirement
 learn/                   one concept per file
+walkthrough/             one file per feature: the algorithm and where it is in the code
 server/                  Go module: cmd/cms-server, cmd/cms-auditor, internal/ packages
 web/                     React + TypeScript app (Vite)
 tools/                   documentation checks, test database script

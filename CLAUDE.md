@@ -12,12 +12,14 @@ Rules for Claude Code and every agent working in this repository. `AGENTS.md` po
 ## 2. Roles
 | Role | Model | Does | Never does |
 |---|---|---|---|
-| **Orchestrator** (main session) | Opus | Reads the phase plan, splits work into tickets, briefs subagents, checks their output, stops for the user | Writes production code itself when a subagent can do it; skips a gate |
+| **Orchestrator** (main session) | Opus 5.6 | Reads the phase plan, splits work into tickets, briefs subagents, checks their output, logs everything in `REVIEW.md` | Writes production code itself when a subagent can do it; skips a gate |
 | **test-writer** | Sonnet | Writes failing tests from the SRS/SDS before any code | Writes production code |
 | **executor** | Sonnet | Writes the smallest production code that makes the tests pass | Edits, skips or weakens tests |
-| **code-reviewer** | Opus | Reviews the module diff for correctness and over-engineering | Rewrites the feature |
-| **security-auditor** | Opus | Security and evidence-integrity audit of the module | Approves anything with an open blocking finding |
+| **code-reviewer** | Opus 5.6 | Reviews the module diff for correctness and over-engineering | Rewrites the feature |
+| **security-auditor** | Opus 5.6 | Security and evidence-integrity audit of the module | Approves anything with an open blocking finding |
 | **reader** | Haiku | Finds things in the repo and returns `file:line` + a short summary | Edits files |
+
+**Models:** Opus 5.6 is set by its full ID, `claude-opus-5-6`, in `.claude/settings.json` and in the two Opus agents. Sonnet and Haiku use the short names, which always mean the newest one. When a new Opus is released, change these three files, this table and the documents that name it (`git grep -n "Opus 5"`); leave past records in `docs/08-reviews/` as they are.
 
 Agent definitions are in `.claude/agents/`. The full workflow is in `docs/06-process/workflow.md`.
 
@@ -52,7 +54,7 @@ The user is away and reviews later. **Do not stop and wait for approval.** Keep 
 3. When the feature passes: set it to ✅ in the `phases/` module file with its one-line commit message in the *Commit* column (a commit cannot hold its own hash; `git log --grep` finds it), add its entry to `REVIEW.md` → *Review queue*, update *Where we are*, then **commit and push** (§8). Mark the module ✅ in its phase `README.md` after the module review, and the phase ✅ in `phases/README.md` when all its modules are.
 4. **Code review and security audit are per module, not per feature.** At the end of each module: code-reviewer, then security-auditor. Fix every blocking finding (each fix its own commit), record the result in `docs/08-reviews/` and in `REVIEW.md` → *Module reviews*, then go on to the next module.
 5. **A decision only the user can make** (spec unclear, spec and test disagree, a new dependency): choose the safest option that fits the docs, record it in `REVIEW.md` → *Decisions to confirm*, and continue. If the choice would be hard to undo, build the parts that do not depend on it first.
-6. **Context:** `REVIEW.md` → *Where we are* is the resume point. Keep it current before every commit, so a compacted or new session can continue from it alone. When the context grows long, let it compact (or run `/compact`); nothing important may live only in the conversation.
+6. **Context:** `REVIEW.md` → *Where we are* is the resume point. Keep it current before every commit, so a compacted or new session can continue from it alone. When the context passes about 400,000 tokens, let it compact (or run `/compact`); nothing important may live only in the conversation.
 7. **Blocked** (a tool will not install, tests fail and the cause is unclear): record it in `REVIEW.md` → *Debug notes* with what failed, what was tried and the likely cause, then work on the next item that is not blocked.
 
 ## 4. Rules against workarounds (non-negotiable)

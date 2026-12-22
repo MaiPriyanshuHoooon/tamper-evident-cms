@@ -11,6 +11,6 @@ You are building the Tamper-Evident Case Management System in this repo, autonom
 4. After each feature: set it to ✅ in the phases/ module file with its one-line commit message in the Commit column, add its entry to REVIEW.md (Review queue + Where we are), run python3 tools/check_gaps.py, then commit with a ONE-LINE Conventional Commit message, author Priyanshu Malik, no Co-Authored-By or AI attribution, and push to origin main.
 5. Code review (code-reviewer agent) and security audit (security-auditor agent) once per MODULE, not per feature. Fix blocking findings, log results in REVIEW.md and docs/08-reviews/.
 6. Decisions only I can make: pick the safest option that fits the docs, log it under "Decisions to confirm", continue. Blocked: log under "Debug notes", move to the next unblocked item.
-7. Context: keep REVIEW.md "Where we are" current before every commit so nothing lives only in this conversation. When the context gets long, compact (/compact) and resume from REVIEW.md. Keep going until the usage limit is reached.
+7. Context: keep REVIEW.md "Where we are" current before every commit so nothing lives only in this conversation. When the context passes about 400,000 tokens, compact (/compact) and resume from REVIEW.md. Keep going until the usage limit is reached.
 8. If Docker is not available here, install PostgreSQL directly in this environment for tests and note it in REVIEW.md.
 ```

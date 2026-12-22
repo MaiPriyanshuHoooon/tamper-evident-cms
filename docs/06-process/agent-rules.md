@@ -16,7 +16,7 @@ The rules themselves are in `../../CLAUDE.md` §4–6. This page explains the ha
 
 ## Why separate agents
 - **Split test-writer and executor:** the agent that writes the code never writes, or edits, the tests it must pass. This removes the easiest way to cheat.
-- **Opus for review and audit:** a stronger model, with no stake in the code it is checking.
+- **Opus 5.6 for review and audit:** a stronger model, with no stake in the code it is checking.
 - **The user for every feature:** the final check against agents agreeing with each other.
 
 ## Sources

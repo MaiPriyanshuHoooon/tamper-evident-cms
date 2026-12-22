@@ -15,7 +15,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Next feature:** M4 module review (code-reviewer, then security-auditor; record in `docs/08-reviews/M4-workflow.md`). Open items for it are listed under F4.11–F4.13 in the Review queue. Then M1 F1.7 corrections, then M5. When building secret reveal: M3 audit S4 (decrypt only inside `AppendChecked`).
 - **Blocked on:** M2 F2.5/F2.6 wait for your decision D-8 (signing program, ADR-017). M1 F1.6/F1.7 are deferred by order (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
-- **Last updated:** 2026-12-16
+- **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
+- **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
+- **Last updated:** 2026-12-22
 
 ---
 
@@ -30,6 +32,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] Process · Opus 5.6 and repository tidy-up — `docs(process): use Opus 5.6 for the orchestrator and reviews; bring README and workflow up to date`
+- **Built:** the model is set by its full ID in `.claude/settings.json` and the two Opus agents, and named in the documents. Past review records still say "Opus": they record what was used then. `README.md` no longer says "no code yet" and lists `phases/`, `walkthrough/` and `REVIEW.md`. `docs/06-process/workflow.md` now shows the autonomous mode instead of two STOP boxes that no longer apply. Compaction starts at about 400,000 tokens (CLAUDE.md §3).
+- **Tests:** `test(workflow): run the database tests side by side` — the helper marks each test parallel; no check was changed. 98 s → 43 s; also passes with the race detector.
+- **Check this:** when a newer Opus is released, the fixed ID must be changed by hand (CLAUDE.md §2 says where).
 
 ### [ ] M4 · F4.13 — `feat(workflow): Lab Manager and new IO jointly sign a change of IO; Team Lead names another analyst for re-sealing`
 - **Built:** `workflow/iochange.go`. `item.reseal_assigned` (Team Lead; one active analyst per block; a reason per item; no change of state). `case.io_changed` (one block, two signatures over the same bytes: the Lab Manager, then the new IO; not on a closed case; sets `cases.io`). The analyst lookup (`receipt.go` `assignedAnalysts`) and the IO lookup (`return.go` `checkIO`) read these blocks from the ledger. `apply.go` `checkSignatures` is now the one signature check for Apply and Rebuild, for one or two signers. SRS: FR-WF-18.

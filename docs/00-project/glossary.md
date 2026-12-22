@@ -40,7 +40,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Merkle tree / Merkle root** [L 04]: a tree of pairwise hashes whose top value (root) fingerprints all leaves; used to pinpoint a changed block and to prove one block without the whole ledger.
 - **Migration** [L 18]: one numbered SQL file that changes the database's structure. Applied once, in order, and never edited afterwards.
 - **Module / feature**: a module is a group of features (e.g. M1 Ledger); a feature is one ticket. The user reviews every feature, then every module.
-- **Orchestrator**: the main Opus session; plans, splits work and briefs subagents, and stops for the user's review.
+- **Orchestrator**: the main Opus 5.6 session; plans, splits work, briefs subagents and logs everything in `REVIEW.md` for the user's review.
 - **Part A / Part B**: the two halves of the Section 63 certificate. Part A is by the person in charge of the source of the record; Part B is by the expert.
 - **Phases (P1–P3)**: P1 MVP, P2 court and pilot, P3 retention. Build phases B0–B7 are the order of work.
 - **Pinpointing** [L 04]: walking the Merkle tree from the root down to find exactly which block changed.
