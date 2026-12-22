@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -25,8 +26,22 @@ const (
 	actionResubmitted = "case.resubmitted"
 )
 
-// caseRefPattern is the case reference, such as 311/2026 (D-13).
-var caseRefPattern = regexp.MustCompile(`^[0-9]{1,6}/[0-9]{4}$`)
+// caseRefPattern is the case reference, such as 311/2026 (D-13). No leading zero, so that a case has one number.
+var caseRefPattern = regexp.MustCompile(`^[1-9][0-9]{0,5}/([0-9]{4})$`)
+
+// firstCaseYear is the year of the Information Technology Act: no case of the laboratory is older.
+const firstCaseYear = 2000
+
+// checkCaseRef refuses a case reference of another form, or of a year before firstCaseYear or after the year of
+// saving in India.
+func checkCaseRef(ref string, savedAt time.Time) error {
+	if m := caseRefPattern.FindStringSubmatch(ref); m != nil {
+		if year, _ := strconv.Atoi(m[1]); year >= firstCaseYear && year <= savedAt.In(ist).Year() {
+			return nil
+		}
+	}
+	return fmt.Errorf("case reference %q must look like 311/2026: no leading zero, and a year from %d to this year", ref, firstCaseYear)
+}
 
 // CaseRow is one row of the cases table.
 type CaseRow struct {
@@ -144,8 +159,8 @@ func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error
 	if c.Role != string(auth.IO) {
 		return nil, refuse(b.N, "only an io registers a case, not %q", c.Role)
 	}
-	if !caseRefPattern.MatchString(c.Case) {
-		return nil, refuse(b.N, "case reference %q must look like 311/2026", c.Case)
+	if err := checkCaseRef(c.Case, e.SavedAt); err != nil {
+		return nil, refuse(b.N, "%w", err)
 	}
 	if !again && e.CaseSeq != 1 {
 		return nil, refuse(b.N, "a registration must be the first block of its case, not number %d", e.CaseSeq)
@@ -163,12 +178,12 @@ func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error
 	return r, nil
 }
 
-// checkTime refuses a registration signed more than ledger.MaxClockSkew from its saving. It is judged where the
+// checkTime refuses a registration signed too far from its saving (ledger.CheckSignedTime). It is judged where the
 // block itself is judged (Register, Rebuild, CheckRegistration), after the signature, and not by Project: the
 // Auditor keeps such a block and marks it late, and later checks of the case still read it.
 func (r *registration) checkTime() error {
-	if r.env.SavedAt.Sub(r.signed).Abs() > ledger.MaxClockSkew {
-		return fmt.Errorf("%w: %w", refuse(r.n, "signed %s, saved %s", r.signed, r.env.SavedAt), ledger.ErrClockSkew)
+	if err := ledger.CheckSignedTime(r.signed, r.env.SavedAt); err != nil {
+		return refuse(r.n, "%w", err)
 	}
 	return nil
 }

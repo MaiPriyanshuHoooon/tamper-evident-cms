@@ -253,14 +253,18 @@ func JSONString(raw json.RawMessage, key string) (string, error) {
 	return s, nil
 }
 
-// Text reads a JSON string that is 1 to 500 characters, not blank, with no control characters.
+// Text reads a JSON string of at most 500 characters with at least one visible letter or digit, and no control
+// character or character that changes the reading order. The joiners that Hindi needs are allowed.
 func Text(raw json.RawMessage, key string) (string, error) {
 	s, err := JSONString(raw, key)
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(s) == "" {
-		return "", invalid(key, "must not be empty")
+	// Some characters that Unicode counts as letters show nothing (the Hangul fillers).
+	if !strings.ContainsFunc(s, func(r rune) bool {
+		return (unicode.IsLetter(r) || unicode.IsDigit(r)) && !unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r)
+	}) {
+		return "", invalid(key, "needs at least one letter or digit")
 	}
 	if utf8.RuneCountInString(s) > maxText {
 		return "", invalid(key, "is longer than %d characters", maxText)
@@ -268,6 +272,9 @@ func Text(raw json.RawMessage, key string) (string, error) {
 	for _, r := range s {
 		if unicode.IsControl(r) {
 			return "", invalid(key, "has a control character")
+		}
+		if unicode.Is(unicode.Bidi_Control, r) {
+			return "", invalid(key, "has a hidden character that changes the reading order")
 		}
 	}
 	return s, nil

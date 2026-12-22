@@ -15,8 +15,12 @@ import (
 // ErrIDUsed means the content's one-time ID is already in the ledger (FR-LED-06).
 var ErrIDUsed = errors.New("ledger: one-time id already used")
 
-// MaxClockSkew is how far the signed time of an action may be from the time it is saved, either way (SDS §3.6).
-const MaxClockSkew = 11 * time.Minute
+// The signed time of an action may lie at most MaxClockSkew before the time it is saved, and at most
+// maxClockAhead after it (SDS §3.6). Less room ahead: a signature dated ahead could be held back and used later.
+const (
+	MaxClockSkew  = 11 * time.Minute
+	maxClockAhead = time.Minute
+)
 
 // maxContent is the largest content of one block: a larger one would hold the one ledger lock for too long.
 const maxContent = 1 << 20
@@ -28,9 +32,17 @@ const MaxEnvelopeBytes = 2 << 20
 // ErrTooLarge means a block is too large: its content is over 1 MiB, or the whole block over MaxEnvelopeBytes.
 var ErrTooLarge = errors.New("ledger: the block is too large")
 
-// ErrClockSkew is in the error of an action that is refused only because its signed time is more than
-// MaxClockSkew from the time it was saved. Every other check has passed.
+// ErrClockSkew is in the error of an action that is refused only because its signed time is too far from the time
+// it was saved (CheckSignedTime). Every other check has passed.
 var ErrClockSkew = errors.New("ledger: the signed time is too far from the time of saving")
+
+// CheckSignedTime is the time rule of every signed action. A refusal wraps ErrClockSkew.
+func CheckSignedTime(signed, savedAt time.Time) error {
+	if savedAt.Sub(signed) > MaxClockSkew || signed.Sub(savedAt) > maxClockAhead {
+		return fmt.Errorf("%w: signed %s, saved %s", ErrClockSkew, signed, savedAt)
+	}
+	return nil
+}
 
 // Signed is a finished action: the canonical content bytes plus either the
 // officer's DSC signatures or a sign-in session number (exactly one).

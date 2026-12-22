@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -49,7 +50,10 @@ var (
 	intPattern      = regexp.MustCompile(`^-?[0-9]+$`)
 )
 
-const maxTypeFields = 20
+const (
+	maxTypeFields = 20
+	maxItems      = 500 // in one case: more would make each action on the case hold up everyone
+)
 
 // ParseItems reads the items list of a case. Each element is matched exactly
 // like the details object. A refusal names the element, as items[i].
@@ -63,6 +67,9 @@ func ParseItems(raw json.RawMessage, now time.Time) ([]Item, error) {
 	}
 	if len(elems) == 0 {
 		return nil, invalid("items", "needs at least one item")
+	}
+	if len(elems) > maxItems {
+		return nil, invalid("items", "has more than %d items", maxItems)
 	}
 	items := make([]Item, 0, len(elems))
 	marks := map[string]bool{}
@@ -88,7 +95,8 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 	if err != nil {
 		return it, err
 	}
-	if it.Mark, err = JSONString(m["mark"], "mark"); err != nil {
+	// Text too: every later action names the item by its mark, so a mark it refuses would leave the item stuck.
+	if it.Mark, err = Text(m["mark"], "mark"); err != nil {
 		return it, err
 	}
 	if !markPattern.MatchString(it.Mark) {
@@ -116,10 +124,17 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 	if it.SeizedAt, err = seizedAt(m["seized_at"], now); err != nil {
 		return it, err
 	}
-	for k, dst := range map[string]*string{"make": &it.Make, "model": &it.Model, "colour": &it.Colour,
-		"serial_no": &it.SerialNo, "uin": &it.UIN, "uid": &it.UID, "cloud_id": &it.CloudID} {
+	for k, dst := range map[string]*string{"make": &it.Make, "model": &it.Model, "colour": &it.Colour} {
 		if *dst, err = optText(m[k], k); err != nil {
 			return it, err
+		}
+	}
+	for k, dst := range map[string]*string{"serial_no": &it.SerialNo, "uin": &it.UIN, "uid": &it.UID, "cloud_id": &it.CloudID} {
+		if *dst, err = optText(m[k], k); err != nil {
+			return it, err
+		}
+		if strings.ContainsFunc(*dst, func(r rune) bool { return r > unicode.MaxASCII }) {
+			return it, invalid(k, "may have only plain letters, digits and signs")
 		}
 	}
 	if deviceType {

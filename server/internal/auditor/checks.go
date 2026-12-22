@@ -52,7 +52,7 @@ func (a *Auditor) judge(ctx context.Context, noCase, prior []ledger.Block, b led
 	if err := json.Unmarshal(e.Content, &c); err != nil {
 		return false, fmt.Errorf("content: %w", err)
 	}
-	late = late || e.SavedAt.Sub(c.Time).Abs() > ledger.MaxClockSkew
+	late = late || ledger.CheckSignedTime(c.Time, e.SavedAt) != nil
 
 	now := a.now()
 	for _, s := range e.Signatures {

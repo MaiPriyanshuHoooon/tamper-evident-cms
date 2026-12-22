@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -55,16 +56,25 @@ type proposal struct {
 type userBlock struct {
 	n          int64
 	env        ledger.Envelope
+	signed     time.Time // the signed time
 	registered [32]byte
 }
 
-// verify runs auth.CheckSignature on the block's one signature, at its saved_at.
-// Save and Rebuild both use it.
+// verify runs auth.CheckSignature on the block's one signature, at its saved_at, and the time rule on the signed
+// time (ledger.CheckSignedTime). Save and Rebuild both use it. An error that wraps ledger.ErrClockSkew or
+// auth.ErrNoCurrentList is given only when the signature has passed its other checks.
 func (b userBlock) verify(ctx context.Context, lists *auth.RevocationLists, roots *x509.CertPool) error {
-	if err := auth.CheckSignature(ctx, lists, b.env.Signatures[0], b.env.Content, roots, b.registered, b.env.SavedAt); err != nil {
-		return fmt.Errorf("%w: block %d: signature: %w", ErrRefused, b.n, err)
+	err := auth.CheckSignature(ctx, lists, b.env.Signatures[0], b.env.Content, roots, b.registered, b.env.SavedAt)
+	if err != nil {
+		err = fmt.Errorf("%w: block %d: signature: %w", ErrRefused, b.n, err)
+		if !errors.Is(err, auth.ErrNoCurrentList) {
+			return err
+		}
 	}
-	return nil
+	if late := ledger.CheckSignedTime(b.signed, b.env.SavedAt); late != nil {
+		return fmt.Errorf("%w: block %d: %w", ErrRefused, b.n, late)
+	}
+	return err
 }
 
 // Project builds the users from the blocks, in order, and refuses a block that
@@ -138,7 +148,7 @@ func Registered(blocks []ledger.Block) (History, map[int64][32]byte, error) {
 
 // CheckNext judges the user block next against earlier, the blocks of no case before it, which were checked when
 // they were stored: the rules of Project and the signature of next (SDS §3.6 checks 4 and 5). An error that
-// wraps auth.ErrNoCurrentList means that everything else passed.
+// wraps auth.ErrNoCurrentList or ledger.ErrClockSkew means that everything else passed.
 func CheckNext(ctx context.Context, earlier []ledger.Block, next ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) error {
 	_, err := judgeLast(ctx, append(slices.Clip(earlier), next), roots, lists)
 	return err
@@ -217,6 +227,7 @@ func project(blocks []ledger.Block) (projection, error) {
 			ID     string          `json:"id"`
 			Case   string          `json:"case"`
 			Data   json.RawMessage `json:"data"`
+			Time   time.Time       `json:"time"`
 		}
 		if err := json.Unmarshal(e.Content, &c); err != nil {
 			return projection{}, fmt.Errorf("users: block %d: content: %w", b.N, err)
@@ -251,7 +262,7 @@ func project(blocks []ledger.Block) (projection, error) {
 			return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner,
 				refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor))
 		}
-		checked = append(checked, userBlock{n: b.N, env: e, registered: registered})
+		checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: registered})
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
 		if c.Action == actionProposed {
 			if err := checkCertUnused(b.N, byID, named, installing, rec); err != nil {

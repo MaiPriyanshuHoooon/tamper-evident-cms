@@ -17,7 +17,7 @@ import (
 // Save adds a user.proposed or user.confirmed block (SDS 10.3). The block is
 // refused unless the whole user history with it passes Project and its
 // signature passes auth.CheckSignature against the actor's registered
-// certificate. A confirmation writes the changed users row in the same
+// certificate, with a signed time near savedAt. A confirmation writes the changed users row in the same
 // transaction as the block.
 func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
 	return save(ctx, conn, s, savedAt, roots, lists, false)
