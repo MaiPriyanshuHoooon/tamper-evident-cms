@@ -3,6 +3,7 @@ import { IncomingScreen } from "./accept";
 import { ActivityScreen, UsersScreen } from "./admin";
 import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
 import { NewCaseScreen } from "./intake";
+import { DraftScreen, MyCasesScreen } from "./mycases";
 import type { PageId } from "./nav";
 import { CaseItemsScreen } from "./caseItems";
 import { ExaminationsScreen } from "./examine";
@@ -26,7 +27,8 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} />,
   users: UsersScreen,
   activity: ActivityScreen,
-  "new-case": NewCaseScreen,
+  "new-case": ({ me, loc }) => (loc.ref ? <DraftScreen key={loc.ref} me={me} id={loc.ref} /> : <NewCaseScreen key="new" me={me} />),
+  "my-cases": ({ me, loc }) => <MyCasesScreen me={me} caseRef={loc.ref} />,
   "technical-review": ({ loc }) => <ReviewScreen caseRef={loc.ref} stage="technical" />,
   "final-review": ({ loc }) => <ReviewScreen caseRef={loc.ref} stage="final" />,
   "case-items": ({ loc }) => <CaseItemsScreen caseRef={loc.ref} />,

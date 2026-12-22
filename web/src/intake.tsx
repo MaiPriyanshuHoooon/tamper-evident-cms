@@ -11,6 +11,7 @@ import {
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
 import { ActionButton, type Outcome } from "./motion";
+import { incomplete, stillToAttach, type Again, type Start } from "./reopen";
 import { failureText, SignButton, type Signable } from "./sign";
 import { Status } from "./status";
 import { Banner, Card, Choice, Hash, Note, PageHead, Table } from "./ui";
@@ -33,9 +34,9 @@ export function draftBody(details: DetailsForm, items: ItemForm[], docs: Doc[]) 
 }
 
 /** The one signed block that registers the case and all its items (SDS §10.3). */
-export function registration(details: DetailsForm, items: ItemForm[], docs: Doc[]): Signable {
+export function registration(details: DetailsForm, items: ItemForm[], docs: Doc[], action: Start["action"] = "case.registered"): Signable {
   const { case_ref, ...data } = draftBody(details, items, docs);
-  return { action: "case.registered", case_ref, data };
+  return { action, case_ref, data };
 }
 
 export function FieldError({ message }: { message?: string }) {
@@ -81,7 +82,9 @@ export function Problems({ list }: { list: string[] }) {
   );
 }
 
-export function CaseDetails({ form, set, officer, docs, addDoc, errors = {} }: {
+export function CaseDetails({ form, set, officer, docs, addDoc, errors = {}, fixedRef }: {
+  /** The reference of a case that exists already cannot be changed. */
+  fixedRef?: boolean;
   errors?: ReturnType<typeof detailsFieldProblems>;
   form: DetailsForm;
   set: (patch: Partial<DetailsForm>) => void;
@@ -95,7 +98,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, errors = {} }: {
       <div className="stack">
         <Card title="Case information" note="All fields required">
           <div className="form">
-            <Field label="Case reference" {...field("case_ref")} required placeholder="Number/year" />
+            <Field label="Case reference" {...field("case_ref")} set={fixedRef ? undefined : field("case_ref").set} required placeholder="Number/year" />
             <Field label="Date registered" {...field("registered_on")} type="date" required />
             <Field label="Unit" {...field("unit")} required />
             <Field label="Investigating Officer" value={officer} />
@@ -177,7 +180,7 @@ export type Lock = { kind: "pin" | "password" | "pattern"; value: string };
 const NO_LOCK: Lock = { kind: "pin", value: "" };
 
 /** The device's lock, not the DSC PIN. What is typed stays hidden. */
-export function LockField({ held, lock, set }: { held: boolean; lock: Lock; set: (l: Lock) => void }) {
+export function LockField({ held, lock, set, error }: { held: boolean; lock: Lock; set: (l: Lock) => void; error?: string }) {
   return (
     <div className="lock">
       <h3>Device lock PIN or pattern, if known</h3>
@@ -199,6 +202,7 @@ export function LockField({ held, lock, set }: { held: boolean; lock: Lock; set:
           <input type="password" autoComplete="off" value={lock.value} onChange={(ev) => set({ ...lock, value: ev.target.value })} />
         </label>
       )}
+      <FieldError message={error} />
       <p className="sub">Only the analyst assigned to this item can reveal it. Each reveal is signed and recorded.</p>
     </div>
   );
@@ -211,7 +215,8 @@ export const uploadProblems = (item: ItemForm, docs: Doc[]) =>
 /** One uploaded file for each item: a new one takes the place of the earlier one. */
 export const withUpload = (docs: Doc[], file: Doc) => [...docs.filter((d) => !(d.kind === "other" && d.mark === file.mark)), file];
 
-export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, addPartA, addUpload, onSave, problems }: {
+export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, addPartA, addUpload, onSave, problems, lockError }: {
+  lockError?: string;
   item: ItemForm;
   lock: Lock;
   partA: Doc[];
@@ -293,7 +298,7 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
               </>
             )}
           </div>
-          <LockField held={item.lock_held} lock={lock} set={setLock} />
+          <LockField held={item.lock_held} lock={lock} set={setLock} error={lockError} />
           <button className="btn primary wide">Save item</button>
         </div>
       </form>
@@ -337,8 +342,32 @@ export function detailRows(details: DetailsForm, officer = ""): [string, string]
   return rows.filter(([, v]) => v !== "");
 }
 
+/** The files of the earlier form that are not attached yet, each to be attached again or left out. */
+export function AttachAgain({ files, onLeaveOut }: { files: Again[]; onLeaveOut: (sha256: string) => void }) {
+  if (files.length === 0) return null;
+  return (
+    <Card title="Attach these files again" note="Or leave a file out">
+      <p className="sub">The signing program signs only files you pick in this sitting.</p>
+      <ul>
+        {files.map((f) => (
+          <li className="row" key={`${f.what} ${f.sha256}`}>
+            <span className="tile-icon"><Icon name="file" /></span>
+            <span className="grow">{f.what}{f.name && `: ${f.name}`}<span className="sub">SHA-256 <Hash value={f.sha256} /></span></span>
+            <button type="button" className="link" aria-label={`Leave out ${f.what} ${f.name}`} onClick={() => onLeaveOut(f.sha256)}>Leave out</button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** Step 3: what the officer signs. The signing program shows the same content before it signs it. */
-export function Review({ details, items, docs, officer, onEdit }: { details: DetailsForm; items: ItemForm[]; docs: Doc[]; officer: string; onEdit: (i: ItemForm) => void }) {
+export function Review({ details, items, docs, officer, onEdit, action, blocked }: {
+  details: DetailsForm; items: ItemForm[]; docs: Doc[]; officer: string; onEdit: (i: ItemForm) => void;
+  action?: Start["action"];
+  /** Whether something is still missing, so that the form cannot be signed yet. */
+  blocked?: boolean;
+}) {
   return (
     <div className="stack">
       <Card title="Check before you sign">
@@ -365,30 +394,32 @@ export function Review({ details, items, docs, officer, onEdit }: { details: Det
       <ItemsTable items={items} docs={docs} onEdit={onEdit} />
       <section className="card pad">
         <Note icon="usb">One signature covers the case and all its items.</Note>
-        <SignButton wide actions={[registration(details, items, docs)]} />
+        {blocked && <p className="field-error">Complete the items and attach or leave out each earlier file before you sign.</p>}
+        <SignButton wide disabled={blocked} actions={[registration(details, items, docs, action)]} />
       </section>
     </div>
   );
 }
 
-/** Whether the form holds anything that is lost when it is closed. A saved draft cannot yet be opened again. */
+/** Whether the form holds anything that is lost when it is closed without saving. */
 export const isTyped = (details: DetailsForm, docs: Doc[], items: ItemForm[], editing: ItemForm | null) =>
   docs.length > 0 || items.length > 0 || editing !== null || Object.values(details).some((v) => v !== "");
 let typed = false;
 /** For the message when the sign-in ends while New case is open. */
 export const newCaseTyped = () => typed;
 
-export function NewCaseScreen({ me }: { me: Me }) {
+export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [details, setDetails] = useState(EMPTY_DETAILS);
-  const [docs, setDocs] = useState<Doc[]>([]);
-  const [items, setItems] = useState<ItemForm[]>([]);
+  const [details, setDetails] = useState(start?.details ?? EMPTY_DETAILS);
+  const [docs, setDocs] = useState<Doc[]>(start?.docs ?? []);
+  const [items, setItems] = useState<ItemForm[]>(start?.items ?? []);
+  const [leftOut, setLeftOut] = useState<string[]>([]);
   const [editing, setEditing] = useState<ItemForm | null>(null);
   const [lock, setLock] = useState<Lock>(NO_LOCK);
   const [problems, setProblems] = useState<string[]>([]);
   // Set by "Next": the messages at the fields then follow what is typed.
   const [checked, setChecked] = useState(false);
-  const [draftId, setDraftId] = useState("");
+  const [draftId, setDraftId] = useState(start?.draftId ?? "");
   const [savedAt, setSavedAt] = useState("");
   const [saveError, setSaveError] = useState("");
 
@@ -438,6 +469,12 @@ export function NewCaseScreen({ me }: { me: Me }) {
     setLock(NO_LOCK);
   };
 
+  const locks = start?.locksToType ?? [];
+  const files = start ? stillToAttach(start.again, docs, items, leftOut) : [];
+  const wrong = start ? items.flatMap((i) => incomplete(i, docs, locks).map((m) => `Item ${i.mark}: ${m}`)) : [];
+  const resent = start?.action === "case.resubmitted";
+  const trail = resent ? "My cases" : "Home › New case";
+  const again = <AttachAgain files={files} onLeaveOut={(sha) => setLeftOut((all) => [...all, sha])} />;
   const errors = checked ? detailsFieldProblems(details) : {};
   const next = () => {
     setChecked(true);
@@ -455,7 +492,7 @@ export function NewCaseScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <PageHead trail={step === 1 ? "Home › New case" : `Home › New case › ${details.case_ref}`} title={step === 1 ? "Case details" : step === 2 ? "Evidence items" : "Review and sign"}>
+      <PageHead trail={step === 1 && !resent ? trail : `${trail} › ${details.case_ref}`} title={step === 1 ? "Case details" : step === 2 ? "Evidence items" : "Review and sign"}>
         {savedAt && <span>Draft saved {savedAt}</span>}
         <ActionButton act={save} resetKey={JSON.stringify(draftBody(details, items, docs))}>Save draft</ActionButton>
         {step === 1 ? (
@@ -467,11 +504,17 @@ export function NewCaseScreen({ me }: { me: Me }) {
           <button type="button" className="btn primary" disabled={items.length === 0 || editing !== null} onClick={() => setStep(3)}>Next: review and sign</button>
         )}
       </PageHead>
+      {resent && (start.returned.length > 0) && (
+        <Banner icon="warning" title="The laboratory returned this case">
+          {start.returned.map((r) => (r.mark ? `Item ${r.mark}: ${r.reason}` : r.reason)).join(" ")}
+        </Banner>
+      )}
       <Stepper step={step} />
       {step === 1 && (
         <>
           <Problems list={Object.keys(errors).length > 0 ? ["Correct the fields marked below."] : []} />
-          <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} errors={errors} />
+          {again}
+          <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} errors={errors} fixedRef={resent} />
         </>
       )}
       {step === 2 && (
@@ -487,6 +530,8 @@ export function NewCaseScreen({ me }: { me: Me }) {
               ))}
             </div>
           </Card>
+          {again}
+          <Problems list={editing ? [] : wrong} />
           <ItemsTable items={items} docs={docs} onEdit={edit} />
           {saveError && <Banner icon="warning" title="The item was not saved">{saveError}</Banner>}
           {editing && (
@@ -502,11 +547,15 @@ export function NewCaseScreen({ me }: { me: Me }) {
               addPartA={(f) => addDoc({ ...f, kind: "source_part_a", mark: editing.mark })}
               onSave={saveItem}
               problems={problems}
+              lockError={locks.includes(editing.mark) && !editing.lock_held && !lock.value ? "Type the device lock PIN or pattern again." : undefined}
             />
           )}
         </div>
       )}
-      {step === 3 && <Review details={details} items={items} docs={docs} officer={me.name ?? me.user_id} onEdit={edit} />}
+      {step === 3 && (
+        <Review details={details} items={items} docs={docs} officer={me.name ?? me.user_id} onEdit={edit} action={start?.action}
+          blocked={files.length > 0 || wrong.length > 0} />
+      )}
     </>
   );
 }

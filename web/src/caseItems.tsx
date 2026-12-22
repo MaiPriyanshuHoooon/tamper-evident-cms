@@ -2,6 +2,7 @@
 // mismatch is recorded as not examined, and after release an item may be kept.
 import { useState } from "react";
 import type { LabManagerDashboard } from "./api";
+import { correctable, Correction, correctionFields } from "./correct";
 import { Area, CaseList, HeldBanner } from "./forms";
 import { href } from "./nav";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
@@ -67,6 +68,7 @@ export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: Ite
         {data.items.filter((i) => i.status !== "removed").map((i) => (
           <Decision key={i.mark} data={data} item={i} form={form} set={set} />
         ))}
+        {data.acceptance?.mine && correctable(data) && correctionFields(data, "acceptance").length > 0 && <Correction data={data} which="acceptance" />}
       </div>
     </>
   );
