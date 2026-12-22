@@ -406,6 +406,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 		return nil, err
 	}
 	var accepted []string
+	review := []m{}
 	count := map[workflow.CaseState]int{}
 	back := 0
 	for _, c := range list {
@@ -415,6 +416,9 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 		}
 		if returned[c.ref] {
 			back++
+		}
+		if c.status == string(workflow.CaseTechReview) {
+			review = append(review, m{"case_ref": c.ref, "title": c.title, "priority": c.priority()})
 		}
 	}
 	acceptances, err := lastOf(ctx, tx, accepted, actionAccepted)
@@ -437,7 +441,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 	}
 	return m{"awaiting_assignment": count[workflow.CaseAccepted], "in_examination": count[workflow.CaseInExamination],
 		"awaiting_review": count[workflow.CaseTechReview], "returned": back,
-		"analysts": analystRows(list, all, active), "assign": assign}, nil
+		"analysts": analystRows(list, all, active), "assign": assign, "review": review}, nil
 }
 
 func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
@@ -614,6 +618,7 @@ func (l *lists) receive(w http.ResponseWriter, r *http.Request, sess *auth.Sessi
 			return nil, err
 		}
 		from := ""
+		prints := map[string]string{} // the registered fingerprint of each uploaded file, by item mark
 		for _, b := range blocks {
 			content, _, err := readContent(b)
 			if err != nil {
@@ -626,6 +631,20 @@ func (l *lists) receive(w http.ResponseWriter, r *http.Request, sess *auth.Sessi
 				}
 				from = a.ReceivedBy.Name // the custodian who took the items in hands them on
 			}
+			if content.Action == actionRegistered || content.Action == actionResubmitted {
+				var d struct {
+					Documents []struct{ Kind, Mark, SHA256 string } `json:"documents"`
+				}
+				if err := json.Unmarshal(content.Data, &d); err != nil {
+					return nil, fmt.Errorf("block %d: %w", b.N, err)
+				}
+				clear(prints) // the latest version counts
+				for _, doc := range d.Documents {
+					if doc.Kind == "other" && doc.Mark != "" {
+						prints[doc.Mark] = doc.SHA256
+					}
+				}
+			}
 		}
 		items := []m{}
 		for _, i := range c.items {
@@ -633,6 +652,7 @@ func (l *lists) receive(w http.ResponseWriter, r *http.Request, sess *auth.Sessi
 				item := m{"mark": i.mark, "description": i.description, "seal_no": i.sealNow()}
 				if i.kind == "digital_files" {
 					item["upload"] = true
+					optional(item, "sha256", prints[i.mark])
 				}
 				items = append(items, item)
 			}

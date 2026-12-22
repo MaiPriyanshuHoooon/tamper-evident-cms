@@ -1,0 +1,172 @@
+// Shared parts of the action screens (F5.3): messages at the fields, the
+// condition of an item, and the Sign button of a form that is not complete yet.
+import type { MouseEvent, ReactNode } from "react";
+import type { Priority } from "./api";
+import { fileSize, PickFile } from "./files";
+import { Field, FieldError } from "./intake";
+import type { Answer, ConditionForm, ItemType } from "./intakeData";
+import { href, type PageId } from "./nav";
+import { SignButton, type Signable } from "./sign";
+import { Banner, Card, Choice, Hash, PageHead, Table, type Column } from "./ui";
+
+/** A message for each field that is not right, by a name of the field. */
+export type Errors = Record<string, string>;
+
+export const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
+export const print = (sha256: string) => ({ alg: "SHA-256", sha256 });
+/** Leaves out empty texts: the server refuses an empty optional value. */
+export const given = (o: Record<string, string>) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v !== ""));
+
+export const YES_NO: [Answer, string][] = [["yes", "Yes"], ["no", "No"]];
+
+export function Area({ label, value, set, error, rows = 2 }: { label: string; value: string; set: (v: string) => void; error?: string; rows?: number }) {
+  return (
+    <label className="field wide">
+      {label}
+      <textarea rows={rows} value={value} onChange={(ev) => set(ev.target.value)} aria-invalid={error ? true : undefined} />
+      <FieldError message={error} />
+    </label>
+  );
+}
+
+export function Pickone<V extends string>({ legend, name, options, value, set, error }: {
+  legend: string;
+  name: string;
+  options: [V, string][];
+  value: V | "";
+  set: (v: V) => void;
+  error?: string;
+}) {
+  return (
+    <div className="field">
+      <Choice legend={legend} name={name} options={options} value={value} onChange={set} />
+      <FieldError message={error} />
+    </div>
+  );
+}
+
+/** Takes the officer to the first field that has a message. */
+function showFirst(ev: MouseEvent<HTMLButtonElement>) {
+  const scope = ev.currentTarget.closest("[data-form]") ?? document;
+  requestAnimationFrame(() => {
+    const message = scope.querySelector(".field-error");
+    const field = message?.closest(".field, .pick-field");
+    field?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
+    message?.scrollIntoView({ block: "center" });
+  });
+}
+
+/** While something is missing, the button shows the messages. When nothing is, it signs. */
+export function SignForm({ errors, actions, onShow }: { errors: Errors; actions: () => Signable[]; onShow: () => void }) {
+  if (Object.keys(errors).length === 0) return <SignButton actions={actions()} />;
+  return (
+    <span className="action">
+      <button type="button" className="btn primary" onClick={(ev) => { onShow(); showFirst(ev); }}>Sign</button>
+      <span className="sub">Complete the form to sign.</span>
+    </span>
+  );
+}
+
+export function FilePick({ label, files, onPicked, error }: {
+  label: string;
+  files: { name: string; size: number; sha256: string }[];
+  onPicked: (f: { name: string; size: number; sha256: string }) => void;
+  error?: string;
+}) {
+  return (
+    <div className="pick-field wide">
+      <ul>
+        {files.map((f) => (
+          <li className="sub" key={f.sha256}>{f.name}{f.size > 0 && ` · ${fileSize(f.size)}`} · SHA-256 <Hash value={f.sha256} /></li>
+        ))}
+      </ul>
+      <PickFile label={label} onPicked={onPicked} />
+      <FieldError message={error} />
+    </div>
+  );
+}
+
+export function conditionErrors(c: ConditionForm, at: string, errors: Errors) {
+  if (!c.power) errors[`${at}.power`] = "Say whether the item was on or off.";
+  if (!c.isolation) errors[`${at}.isolation`] = "Say how the item was isolated.";
+  if (c.battery && !/^(100|[1-9]?[0-9])$/.test(c.battery)) errors[`${at}.battery`] = "Battery level is a whole number from 0 to 100.";
+  if (c.photographs.length === 0) errors[`${at}.photographs`] = "Attach at least one photograph.";
+}
+
+export function ConditionFields({ value, set, errors, at, type, mark }: {
+  value: ConditionForm;
+  set: (c: ConditionForm) => void;
+  errors: Errors;
+  at: string;
+  type: ItemType;
+  mark: string;
+}) {
+  const change = (patch: Partial<ConditionForm>) => set({ ...value, ...patch });
+  const error = (key: string) => errors[`${at}.${key}`];
+  return (
+    <div className="form">
+      <Pickone legend="Power" name={`${at}-power`} value={value.power} set={(power) => change({ power })} error={error("power")}
+        options={[["on", "On"], ["off", "Off"], ["not_applicable", "Not applicable"]]} />
+      <Pickone legend="Flight mode or shielded bag" name={`${at}-isolation`} value={value.isolation} set={(isolation) => change({ isolation })} error={error("isolation")}
+        options={[["flight_mode", "Flight mode"], ["shielded_bag", "Shielded bag"], ["none", "None"], ["not_applicable", "Not applicable"]]} />
+      <Field label="Battery level (%)" value={value.battery} set={(battery) => change({ battery })} inputMode="numeric" error={error("battery")} />
+      <Field label="Visible damage" value={value.damage} set={(damage) => change({ damage })} />
+      {type === "mobile" && (
+        <>
+          <Choice legend="SIM card present" name={`${at}-sim`} value={value.sim_present} onChange={(sim_present) => change({ sim_present })} options={YES_NO} />
+          <Choice legend="Memory card present" name={`${at}-card`} value={value.card_present} onChange={(card_present) => change({ card_present })} options={YES_NO} />
+        </>
+      )}
+      <FilePick label={`Attach photograph of item ${mark}`} files={value.photographs} error={error("photographs")}
+        onPicked={(f) => change({ photographs: [...value.photographs.filter((p) => p.sha256 !== f.sha256), f] })} />
+    </div>
+  );
+}
+
+/** A menu page that lists the cases waiting for this officer, each with a link to its own page. */
+export function CaseList<T extends { case_ref: string; title: string }>({ title, page, empty, open, rows, columns = [], children }: {
+  title: string;
+  page: PageId;
+  empty: string;
+  /** The words of the link to the case. */
+  open: (row: T) => string;
+  rows: T[];
+  columns?: Column<T>[];
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <PageHead trail={`Home › ${title}`} title={title} />
+      <Card title={title}>
+        <Table
+          label={title}
+          empty={empty}
+          rows={rows}
+          rowKey={(r) => r.case_ref}
+          columns={[
+            { head: "Case", cell: (r) => <span className="mono">{r.case_ref}</span> },
+            { head: "Title", cell: (r) => <strong>{r.title}</strong> },
+            ...columns,
+            { head: "Open", cell: (r) => <a href={href(page, r.case_ref)}>{open(r)}<span className="sr-only"> {r.case_ref}</span></a> },
+          ]}
+        />
+      </Card>
+      {children}
+    </>
+  );
+}
+
+/** Says that the case has no step of this page now. */
+export function NothingHere({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <PageHead trail="Home" title={title} />
+      <Banner icon="info" title="There is nothing to do here">{children}</Banner>
+    </>
+  );
+}
+
+export const HeldBanner = () => (
+  <Banner icon="pause" title="This case is on hold">No action can be taken until the hold is lifted.</Banner>
+);

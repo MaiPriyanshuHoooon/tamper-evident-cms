@@ -10,7 +10,7 @@ export type PageId =
   | "examinations" | "reports"
   | "checks" | "ledger" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
-  | "receive" | "return" | "cosign";
+  | "receive" | "return" | "cosign" | "case-items";
 
 export interface MenuEntry {
   page: PageId;
@@ -68,6 +68,7 @@ export const homePage = (role: Role): PageId => entries(role)[0]?.page ?? "help"
 export const UNDER: Partial<Record<PageId, { role: Role; menu: PageId }>> = {
   receive: { role: "analyst", menu: "examinations" },
   return: { role: "io", menu: "collect" },
+  "case-items": { role: "lab_manager", menu: "dashboard" },
 };
 
 export function canOpen(role: Role, page: PageId): boolean {

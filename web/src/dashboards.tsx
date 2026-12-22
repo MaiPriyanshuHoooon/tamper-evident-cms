@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Priority, TeamLeadDashboard } from "./api";
 import { formatDate, formatDateTime, formatToday, initials } from "./format";
 import { Icon } from "./icons";
-import { href } from "./nav";
+import { href, type PageId } from "./nav";
 import { RevealPin } from "./reveal";
 import { SignButton, type Signable } from "./sign";
 import { caseStatus, isProblem, itemStatus, Status } from "./status";
@@ -91,6 +91,16 @@ export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?
   );
 }
 
+/** The page where the Lab Manager takes the next step on a case. */
+function ManagerStep({ case_ref, status }: { case_ref: string; status: string }) {
+  const step: [PageId, string] | null =
+    status === "submitted" ? ["incoming", "Accept or reject"]
+    : status === "final_review" ? ["final-review", "Final review"]
+    : status === "closed" || status === "rejected" ? null
+    : ["case-items", "Items"];
+  return step ? <a href={href(step[0], case_ref)}>{step[1]}<span className="sr-only"> {case_ref}</span></a> : null;
+}
+
 export function LabManagerDashboardView({ data, now, waiting }: { data: LabManagerDashboard; now: Date; waiting?: ReactNode }) {
   const max = barMax(data.analysts);
   return (
@@ -121,6 +131,7 @@ export function LabManagerDashboardView({ data, now, waiting }: { data: LabManag
                 head: "Status",
                 cell: (c) => <Status {...(c.status === "resealed" && !c.on_hold ? { kind: "waiting", label: "Awaiting return of items" } : caseStatus(c.status, c.on_hold))} />,
               },
+              { head: "Open", cell: (c) => <ManagerStep {...c} /> },
             ]}
           />
         </Card>

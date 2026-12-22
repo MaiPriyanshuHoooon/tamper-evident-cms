@@ -95,6 +95,9 @@ func Routes(cfg Config) []Route {
 		{Method: "GET", Path: "/api/cases/timeline", Roles: officers, Handle: l.timeline},
 		{Method: "GET", Path: "/api/cases/receive", Roles: []auth.Role{auth.Analyst}, Handle: l.receive},
 		{Method: "GET", Path: "/api/cases/return", Roles: []auth.Role{auth.IO}, Handle: l.giveBack},
+		{Method: "GET", Path: "/api/cases/record", Roles: officers, Handle: l.record},
+		{Method: "GET", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.list},
+		{Method: "GET", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.read},
 	}
 	for i := range routes {
 		routes[i].Handle = onlyOwnPages(cfg.Origin, routes[i].Handle)

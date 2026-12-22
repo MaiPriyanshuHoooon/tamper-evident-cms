@@ -1,4 +1,5 @@
 // The built screens, by page id.
+import { IncomingScreen } from "./accept";
 import { ActivityScreen, UsersScreen } from "./admin";
 import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
 import { NewCaseScreen } from "./intake";
@@ -19,6 +20,7 @@ const Dashboard: Screen = ({ me }) => {
 export const SCREENS: Partial<Record<PageId, Screen>> = {
   dashboard: Dashboard,
   assign: TeamLeadDashboardScreen,
+  incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} />,
   users: UsersScreen,
   activity: ActivityScreen,
   "new-case": NewCaseScreen,

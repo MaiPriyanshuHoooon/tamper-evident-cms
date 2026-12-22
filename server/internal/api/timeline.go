@@ -76,8 +76,19 @@ type stepRow struct {
 }
 
 func (l *lists) timeline(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
-	ctx, ref := r.Context(), r.URL.Query().Get("case")
-	// Whose case it is comes first: a case is checked, and a refusal recorded, only for an officer of it.
+	ref, opened, ok := l.open(w, r, sess)
+	if !ok {
+		return
+	}
+	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) { return story(ctx, tx, ref, opened) })
+}
+
+// open opens the case named in the request for the officer of sess: whose it is first, so that a case is checked,
+// and a refusal recorded, only for an officer of it; then the check of the case (FR-AUD-05). ok is false when the
+// request has been answered.
+func (l *lists) open(w http.ResponseWriter, r *http.Request, sess *auth.Session) (ref string, opened workflow.Opened, ok bool) {
+	ctx := r.Context()
+	ref = r.URL.Query().Get("case")
 	err := error(notFound)
 	if utf8NoNUL(ref) {
 		err = readTx(ctx, l.cfg.DB, func(tx *sql.Tx) error {
@@ -85,16 +96,14 @@ func (l *lists) timeline(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 			return err
 		})
 	}
+	if err == nil {
+		opened, err = guardFor(l.cfg, &auth.RevocationLists{DB: l.cfg.DB}, sess, address(r)).Open(ctx, ref)
+	}
 	if err != nil {
 		refuse(w, err)
-		return
+		return ref, opened, false
 	}
-	opened, err := guardFor(l.cfg, &auth.RevocationLists{DB: l.cfg.DB}, sess, address(r)).Open(ctx, ref)
-	if err != nil {
-		refuse(w, err)
-		return
-	}
-	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) { return story(ctx, tx, ref, opened) })
+	return ref, opened, true
 }
 
 // guardFor is the guard of one request: a refusal is recorded for this officer.

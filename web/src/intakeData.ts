@@ -110,8 +110,13 @@ export function detailsData(f: DetailsForm) {
   };
 }
 
-export function itemData(i: ItemForm) {
-  const condition = {
+export type ConditionForm = Pick<ItemForm, "power" | "isolation" | "battery" | "damage" | "sim_present" | "card_present" | "photographs">;
+
+export const NO_CONDITION: ConditionForm = { power: "", isolation: "", battery: "", damage: "", sim_present: "", card_present: "", photographs: [] };
+
+/** A condition as the server reads it, at seizure, at arrival and at re-sealing. */
+export function conditionData(i: ConditionForm) {
+  return {
     power: i.power,
     isolation: i.isolation,
     ...(i.battery && { battery: Number(i.battery) }),
@@ -120,13 +125,16 @@ export function itemData(i: ItemForm) {
     ...(i.card_present && { card_present: bool(i.card_present) }),
     photographs: i.photographs.map((p) => ({ alg: "SHA-256", sha256: p.sha256 })),
   };
+}
+
+export function itemData(i: ItemForm) {
   return {
     mark: i.mark, type: i.type, seal_no: i.seal_no, seized_place: i.seized_place, seized_by: i.seized_by,
     // The officer types the time as read in India.
     seized_at: i.seized_at && `${i.seized_at}:00+05:30`,
     ...given({ make: i.make, model: i.model, colour: i.colour, serial_no: i.serial_no, imei: i.imei, mac: i.mac, uin: i.uin, cloud_id: i.cloud_id }),
     type_fields: given({ iccid: i.iccid }),
-    condition_seized: condition,
+    condition_seized: conditionData(i),
     lock_held: i.lock_held,
   };
 }

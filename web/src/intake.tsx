@@ -38,11 +38,11 @@ export function registration(details: DetailsForm, items: ItemForm[], docs: Doc[
   return { action: "case.registered", case_ref, data };
 }
 
-function FieldError({ message }: { message?: string }) {
+export function FieldError({ message }: { message?: string }) {
   return message ? <span className="field-error">{message}</span> : null;
 }
 
-function Field({ label, value, set, wide, error, ...input }: {
+export function Field({ label, value, set, wide, error, ...input }: {
   error?: string;
   label: string;
   value: string;
@@ -306,8 +306,8 @@ export function ItemsTable({ items, docs, onEdit }: { items: ItemForm[]; docs: D
   );
 }
 
-/** Step 3: what the officer signs. The signing program shows the same content before it signs it. */
-export function Review({ details, items, docs, officer, onEdit }: { details: DetailsForm; items: ItemForm[]; docs: Doc[]; officer: string; onEdit: (i: ItemForm) => void }) {
+/** The case details that have a value, each with its name. */
+export function detailRows(details: DetailsForm, officer = ""): [string, string][] {
   const given = (...parts: string[]) => parts.filter(Boolean).join(", ");
   const rows: [string, string][] = [
     ["Case reference", details.case_ref], ["Date registered", details.registered_on], ["Unit", details.unit], ["Investigating Officer", officer],
@@ -317,11 +317,16 @@ export function Review({ details, items, docs, officer, onEdit }: { details: Det
     ["Police station", details.police_station], ["Sections of law", details.sections], ["Forwarding court", details.court],
     ["Legal due date", given(details.due_date, details.due_reason)], ["Pending before 1 July 2024", details.pending],
   ];
+  return rows.filter(([, v]) => v !== "");
+}
+
+/** Step 3: what the officer signs. The signing program shows the same content before it signs it. */
+export function Review({ details, items, docs, officer, onEdit }: { details: DetailsForm; items: ItemForm[]; docs: Doc[]; officer: string; onEdit: (i: ItemForm) => void }) {
   return (
     <div className="stack">
       <Card title="Check before you sign">
         <dl className="pairs">
-          {rows.filter(([, v]) => v !== "").map(([name, value]) => (
+          {detailRows(details, officer).map(([name, value]) => (
             <div className="pair" key={name}>
               <dt>{name}</dt>
               <dd>{value}</dd>

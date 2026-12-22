@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -85,6 +86,57 @@ func (d *drafts) save(w http.ResponseWriter, r *http.Request, sess *auth.Session
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// list answers with the user's own drafts, the one saved last first.
+func (d *drafts) list(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	out := []m{}
+	err := readTx(r.Context(), d.cfg.DB, func(tx *sql.Tx) error {
+		return rows(r.Context(), tx, func(r *sql.Rows) error {
+			var id, ref string
+			var saved time.Time
+			if err := r.Scan(&id, &ref, &saved); err != nil {
+				return err
+			}
+			out = append(out, m{"id": id, "case_ref": ref, "saved_at": saved.UTC().Format(stamp)})
+			return nil
+		}, `SELECT id, case_ref, updated_at FROM drafts WHERE io = $1 ORDER BY updated_at DESC, id`, sess.UserID)
+	})
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	writeJSON(w, m{"drafts": out})
+}
+
+// read answers with one of the user's own drafts as it was saved, and the marks of the items whose lock secret is
+// held. A secret, sealed or not, is never sent (FR-ITEM-05).
+func (d *drafts) read(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	id := r.PathValue("id")
+	var body, locks []byte
+	err := error(notFound)
+	if utf8NoNUL(id) {
+		err = d.cfg.DB.QueryRowContext(r.Context(), `SELECT body, locks FROM drafts WHERE id = $1 AND io = $2`,
+			id, sess.UserID).Scan(&body, &locks)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		err = notFound
+	}
+	var out struct {
+		ID string `json:"id"`
+		draftForm
+		Locked []string `json:"locked"`
+	}
+	var sealed map[string]json.RawMessage
+	if err == nil {
+		err = errors.Join(json.Unmarshal(body, &out.draftForm), json.Unmarshal(locks, &sealed))
+	}
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	out.ID, out.Locked = id, append([]string{}, slices.Sorted(maps.Keys(sealed))...)
+	writeJSON(w, out)
 }
 
 // changedOne is nil when a statement changed a row, and otherwise what to answer.

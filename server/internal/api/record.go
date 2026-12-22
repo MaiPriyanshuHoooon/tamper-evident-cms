@@ -1,0 +1,148 @@
+package api
+
+// GET /api/cases/record: what an officer's next step on a case is taken on (F5.3). The case is checked first
+// (workflow.Guard), and what each block says is read from the very blocks that were checked, with every
+// correction of them (FR-LED-05). Who has which item now, and its seal, are the working rows that passed the check.
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/http"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
+)
+
+// signedBlock is an earlier block as it counts now. Mine says that the officer asking signed it, so may correct it.
+type signedBlock struct {
+	Block int64           `json:"block"`
+	Mine  bool            `json:"mine"`
+	Data  json.RawMessage `json:"data"`
+}
+
+type signedReport struct {
+	SHA256      string `json:"sha256"`
+	Log         string `json:"log"`
+	Tool        string `json:"tool"`
+	ToolVersion string `json:"tool_version"`
+	By          string `json:"by"`
+}
+
+// returnReason is why a case or an item was sent back. Mark is empty for the rejection of a case.
+type returnReason struct {
+	Mark   string `json:"mark"`
+	Reason string `json:"reason"`
+}
+
+func (l *lists) record(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	ref, opened, ok := l.open(w, r, sess)
+	if !ok {
+		return
+	}
+	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) { return recordOf(ctx, tx, sess, ref, opened) })
+}
+
+func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, opened workflow.Opened) (any, error) {
+	_, names, _, err := people(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := readCases(ctx, tx, `case_ref = $1`, ref)
+	if err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, fmt.Errorf("case %s has blocks and no row", ref)
+	}
+	c := list[0]
+
+	log := &cases.Log{}
+	var registered, accepted int64
+	reports := map[string]signedReport{}
+	returned := []returnReason{}
+	for _, b := range opened.Blocks {
+		read, err := cases.ReadBlock(b)
+		if err != nil {
+			return nil, err
+		}
+		log.Add(read)
+		var d struct {
+			Reason  string         `json:"reason"`
+			Reasons []returnReason `json:"reasons"`
+			Reports []struct {
+				Mark        string                  `json:"mark"`
+				Report      struct{ SHA256 string } `json:"report"`
+				Log         struct{ SHA256 string } `json:"log"`
+				Tool        string                  `json:"tool"`
+				ToolVersion string                  `json:"tool_version"`
+			} `json:"reports"`
+		}
+		switch read.Content.Action {
+		case actionRegistered, actionResubmitted:
+			registered, returned = b.N, []returnReason{}
+			continue
+		case actionAccepted:
+			accepted = b.N
+			continue
+		case actionRejected, actionReviewReturned, actionFinalReturned, actionReport:
+			if err := json.Unmarshal(read.Content.Data, &d); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+		}
+		switch read.Content.Action {
+		case actionRejected:
+			returned = []returnReason{{Reason: d.Reason}}
+		case actionReviewReturned, actionFinalReturned:
+			returned = d.Reasons // the latest return counts
+		case actionReport:
+			for _, rep := range d.Reports {
+				reports[rep.Mark] = signedReport{rep.Report.SHA256, rep.Log.SHA256, rep.Tool, rep.ToolVersion, names[read.Content.Actor]}
+			}
+		}
+	}
+
+	// current gives block n with every correction of it, and the data as read.
+	current := func(n int64) (*signedBlock, error) {
+		rec, ok, err := log.Current(n)
+		if err != nil || !ok {
+			return nil, fmt.Errorf("block %d of case %s cannot be read: %w", n, ref, err)
+		}
+		return &signedBlock{Block: n, Mine: rec.Actor == sess.UserID, Data: rec.Data}, nil
+	}
+	reg, err := current(registered)
+	if err != nil {
+		return nil, err
+	}
+	var data struct {
+		Case struct {
+			Offence        string `json:"offence"`
+			PriorityReason string `json:"priority_reason"`
+		} `json:"case"`
+	}
+	if err := json.Unmarshal(reg.Data, &data); err != nil {
+		return nil, fmt.Errorf("block %d: %w", registered, err)
+	}
+
+	items := []m{}
+	for _, i := range c.items {
+		row := m{"mark": i.mark, "type": i.kind, "description": i.description, "status": i.status,
+			"seal_no": i.sealNow(), "analyst": names[i.analyst], "mine": i.analyst == sess.UserID}
+		if rep, ok := reports[i.mark]; ok {
+			row["report"] = rep
+		}
+		items = append(items, row)
+	}
+	out := m{"case_ref": c.ref, "title": c.title, "status": c.status, "on_hold": opened.Held,
+		"priority_requested": c.requested, "priority_reason": data.Case.PriorityReason,
+		"registration": reg, "items": items, "returned": returned}
+	optional(out, "priority_approved", c.approved)
+	if accepted != 0 {
+		if out["acceptance"], err = current(accepted); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
