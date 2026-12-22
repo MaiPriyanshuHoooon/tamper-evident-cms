@@ -7,7 +7,6 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 ### 0.1 The system cannot be fully installed yet
 - The programs `cms-server` and `cms-auditor` have no features yet. Each prints a message and stops.
 - Steps that need software which is not built are marked **"Not available yet"**, with the feature number from the plan.
-- Where the plan has no feature for a step, the mark says so.
 - Do not use real case data until every "Not available yet" mark has been removed.
 
 ### 0.2 What has been tried
@@ -26,7 +25,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 | Second write-once store | Nightly copy of the evidence files |
 | Backup store, and a place off site | Encrypted database backups |
 | Removable media | Daily copy of the Auditor's checkpoint |
-| Build computer | To build the programs. It needs Go 1.25 or later and Node.js |
+| Build computer | To build the programs. It needs Go 1.26 or later and Node.js |
 | One DSC token for each officer and administrator | Class 3 Digital Signature Certificate |
 
 - The servers run Linux. The documents do not name a distribution. The file paths in this guide come from PostgreSQL itself.
@@ -111,8 +110,8 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 
 - Build on a separate computer. Carry the result to the servers on removable media.
 - `make build` checks that the code builds. It does not make installable program files.
-- Release files for the servers: **Not available yet (no feature in the plan).**
-- `cms-server` running as a service: **Not available yet (no feature in the plan).**
+- Release files for the servers: **Not available yet (feature F5.5).**
+- `cms-server` running as a service: **Not available yet (feature F5.5).**
 - `cms-auditor` with its own credentials: **Not available yet (feature F6.1).**
 
 ## 5. PostgreSQL on Server 1
@@ -196,7 +195,7 @@ The documents do not fix the database name. This guide uses `cms`.
 - **Bootstrap** makes the database accounts and takes rights away from everyone else.
 - **Migrations** make the tables. Each table belongs to `cms_owner`, which cannot sign in.
 - Both are done once, signed in as `postgres`, before section 8.
-- A command to run them: **Not available yet (no feature in the plan).** The code is in `server/internal/db`, but no program calls it.
+- A command to run them: **Not available yet (feature F5.5).** The code is in `server/internal/db`, but no program calls it.
 
 | Account | Used by |
 |---|---|
@@ -292,7 +291,7 @@ Keys are files on disk. They are never put in the database, in a backup of the d
 | Key | Where | Rights | How it is made |
 |---|---|---|---|
 | Lock PIN key | Server 1 | The account that runs `cms-server` only; mode 0400 or 0600 | Exactly 32 random bytes; see below |
-| One-time code (TOTP) key | Server 1 | Same | Loading it from a file: **Not available yet (no feature in the plan)** |
+| One-time code (TOTP) key | Server 1 | Same | Loading it from a file: **Not available yet (feature F5.5)** |
 | Auditor signing key | Auditor server only | The account that runs `cms-auditor` only; mode 0600 | **Not available yet (feature F6.1)** |
 | TLS keys | Section 5.1 | Mode 0600 | Section 5.1 |
 
@@ -305,10 +304,10 @@ Expected: `600 32` and the owner's account name. Then give the file to the accou
 - The file must be a real file, not a link.
 - Keep a sealed copy of this key with the emergency account. If the key is lost, the stored lock PINs cannot be read.
 - The documents do not say how to back up the one-time code key, or how to change any key.
-- How the programs are told where each key is: **Not available yet (no feature in the plan).**
+- How the programs are told where each key is: **Not available yet (feature F5.5).**
 
 Other items loaded at installation:
-- The root certificate of the Controller of Certifying Authorities (CCA), and the certificate revocation lists, brought in on removable media. A way to load them: **Not available yet (no feature in the plan).** Later updates as a two-person step: **Not available yet (feature F8.6).**
+- The root certificate of the Controller of Certifying Authorities (CCA), and the certificate revocation lists, brought in on removable media. A way to load them: **Not available yet (feature F5.5).** Later updates as a two-person step: **Not available yet (feature F8.6).**
 - Phase 2: the Auditor's public key and the verifier's fingerprint, printed on paper and signed. **Not available yet (feature F8.7).**
 
 ## 10. Evidence storage and the Auditor server
@@ -320,7 +319,7 @@ Other items loaded at installation:
 - Server 1 writes each file once. The Auditor server can only read.
 - The program makes the file read-only and then gives it its final name with a second (hard) link. Ask the supplier whether the storage allows this in its write-once mode. Some storage locks a file as soon as it is made read-only.
 - Device images stay on the laboratory's own storage. Only their fingerprint is in the ledger.
-- Telling the program where the storage is: **Not available yet (no feature in the plan).**
+- Telling the program where the storage is: **Not available yet (feature F5.5).**
 - Nightly copy to the second write-once store: **Not available yet (feature F7.7).**
 - Nightly check of stored files: **Not available yet (feature F6.10).**
 
@@ -337,7 +336,7 @@ Done by the person for the Auditor server.
 - The Auditor's database, its accounts and its tables: **Not available yet (feature F6.1).**
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
 - The audit log: **Not available yet (feature F7.1).**
-- Encrypted backup of the Auditor server: **Not available yet (no feature in the plan).**
+- Encrypted backup of the Auditor server: **Not available yet (feature F9.2).**
 
 ## 11. First users
 
@@ -363,9 +362,9 @@ The first accounts are made together, in one sitting. They are the first blocks 
 - Every later user is proposed and confirmed by two people.
 
 **What is not built**
-- The rules above are in the program. A screen or command to carry them out: **Not available yet (no feature in the plan).**
+- The rules above are in the program. A screen or command to carry them out: **Not available yet (feature F5.6).**
 - Signing with the token: **Not available yet (feature F2.5).**
-- Setting each person's password and authenticator device: **Not available yet (no feature in the plan).**
+- Setting each person's password and authenticator device: **Not available yet (feature F5.6).**
 
 ## 12. Officers' computers
 

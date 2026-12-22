@@ -20,8 +20,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | FR-ADM-01 | MVP scenario step 4 passes | — |
 | ⬜ | F7.3 | Admins refused access to their own activity log | FR-ADM-02 | Refused and logged | — |
 | ⬜ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | FR-ADM-03 | MVP scenario step 6 passes | — |
-| ⬜ | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | FR-ADM-05 | Documented and checked in the install guide | — |
-| ⬜ | F7.6 | One named person for the main server and one for evidence storage | FR-ADM-06 | Documented in the install guide | — |
+| 🟡 | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | FR-ADM-05 | Documented and checked in the install guide | — |
+| ✅ | F7.6 | One named person for the main server and one for evidence storage | FR-ADM-06 | Documented in the install guide | `docs(install): installation guide with named administrators for each server` |
 | ⬜ | F7.7 | Evidence files copied every night to a second write-once store | NFR-AVL-02 | Copy job runs and is checked | — |
 
 ## Module review
@@ -29,4 +29,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
-_None yet._
+- F7.5 is written in the installation guide, but the encrypted backup of the Auditor server is not built (F9.2). F7.6 is in the guide with a form of names.

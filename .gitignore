@@ -10,3 +10,4 @@ web/dist/
 *.key
 *.p12
 *.pfx
+.claude/worktrees/

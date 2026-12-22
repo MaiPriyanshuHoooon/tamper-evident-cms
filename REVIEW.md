@@ -28,6 +28,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q2 · Broken block in the ledger (D-15).** Who investigates, and is the ledger restored from the Auditor's copy or from a backup? *Going on with:* the system stops and changes nothing by itself. *Answer before:* the pilot.
 - [ ] **Q3 · Items "Not examined" (D-29).** Must they also be re-sealed and signed for by the IO, or kept with a reason? *Going on with:* yes, as FR-WF-14 says every item is returned or kept. *Answer before:* the pilot; please ask the laboratory.
 - [ ] **Q4 · Uploaded files at release (D-26).** Should they become "Kept" by themselves, as the SDS says? *Now:* the Lab Manager signs "kept" for each one. *Answer before:* the pilot.
+- [ ] **Q6 · Installation gaps (installation guide).** Who issues and renews the server certificates and keeps the CA key? Who keeps the disk passphrases? How long must files stay on the write-once storage? May one person look after both the main server and the storage? *Going on with:* blanks to fill in the guide. *Answer before:* installation.
 - [ ] **Q5 · Merge to `main`.** The cloud session's work is on `claude/pensive-albattani-ye89ix`. Please merge it, or tell the session to push to `main`.
 
 ---
@@ -43,6 +44,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M7 · F7.6 (and parts of F7.5, F9.4) — `docs(install): installation guide with named administrators for each server`
+- **Built:** `docs/07-product/installation-guide.md`. SRS: FR-ADM-06, part of FR-ADM-05.
+- **Tests:** the database, sign-in rule and certificate commands were run on a throwaway PostgreSQL 16 by the agent that wrote it. Not tried: two machines, disk encryption, storage, firewall.
+- **Check this:** the form of names (section 1.2) and the sealed halves (section 7).
+- **Not done / uncertain:** the system cannot be installed yet; every missing step names its feature. New rows F5.5–F5.7 were added for work the plan had missed. ADR-003, 005 and 007 still describe older choices (SMS, a Database Admin) that later decisions removed.
 
 ### [ ] M2 · F2.5, first part — `feat(token): sign with the officer's DSC token through its PKCS#11 driver`
 - **Built:** package `token`, used only by the coming `cms-signer`: finds the token, unlocks it once with the PIN, gives the certificate chain, signs, locks. Each signature is checked against the certificate before it is returned. New dependency `github.com/miekg/pkcs11` (ADR-017). SRS: part of FR-SIG-04, FR-SIG-05, FR-AUTH-05.
@@ -359,7 +366,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
   - **Seal numbers:** letters, digits and `- / . _` only; "different" ignores letter case; a new seal number may be used once in a case.
   - **Report and log** of one item must be different files.
   - **Unbuilt actions are refused:** resubmission, change of analyst, corrections and PIN reveal (F4.14–F4.16, F1.7).
-  - **Tests changed on purpose:** those that pinned the empty approval, and those where "Not examined" counted as an end after release.
+  - **Tests changed on purpose:** those that pinned the empty approval, and those where "Not examined" counted as an end after release. One test recorded a download that listed one of two released items; it now lists both.
   **Undo cost:** low before go-live.
 
 ### [ ] D-28 · Change of IO and re-sealing by another analyst — 2026-12-16

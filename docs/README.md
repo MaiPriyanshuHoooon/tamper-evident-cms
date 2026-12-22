@@ -21,6 +21,7 @@ Read in this order. Each document has one job, and none repeats another; they li
 | 6 | [06-process/review-and-audit.md](06-process/review-and-audit.md) | End-of-module review and security audit | — |
 | 7 | [07-product/technical-specification.md](07-product/technical-specification.md) | Tender-style specification, updated as features ship | Tender format |
 | 7 | [07-product/user-guide.md](07-product/user-guide.md) | How each role uses the system | — |
+| 7 | [07-product/installation-guide.md](07-product/installation-guide.md) | How the two servers are installed, and who looks after each | — |
 | 8 | [08-reviews/](08-reviews/) | One review and audit record per module | — |
 | — | [../phases/](../phases/README.md) | Build checklist: one folder per phase, one file per module, features with ticks | Matches `05-delivery/build-phases.md` |
 | — | [reference/](reference/) | Reference PDFs: `CMS-Pipeline-Architecture-v2.pdf` (the pipeline, with UI screens), `CMS-Gaps-Covered.pdf` (gaps and how each is covered), `CMS-Architecture-Explained.pdf` (plain-English walkthrough) | — |

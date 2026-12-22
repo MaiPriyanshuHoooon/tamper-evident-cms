@@ -19,11 +19,12 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | FR-GW-01 | Direct admin access is refused | — |
 | ⬜ | F9.2 | Nightly encrypted backup and a tested restore drill | NFR-AVL-01 | Restore drill passes | — |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | NFR-PERF-01 | Pages under 2 s, including the check on open | — |
-| ⬜ | F9.4 | Hardware installation guide (Option 1, two servers) | — | Followed on a clean machine | — |
+| 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | — | Followed on a clean machine | — |
 
 ## Module review
 - Code review: not run
 - Security audit: not run
 
 ## Notes
-_None yet._
+- **Fault to fix in F9.2:** `pg_dump` as `cms_backup` stops with "permission denied": no right on `sessions`, nor on the sequences of `audit_queue` and (very likely) `item_secrets`. Found by running it. F9.2 also covers the encrypted backup of the Auditor server.
+- F9.4: the guide is written (`docs/07-product/installation-guide.md`), not yet followed on a clean machine. Check that the write-once storage allows a hard link to a file already made read-only (`storage.Put`).
