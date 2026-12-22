@@ -29,3 +29,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 23 | [The write-once file store](23-write-once-file-store.md) | FR-ITEM-03, NFR-PERF-03 |
 | 24 | [Workflow state worked out from the ledger](24-workflow-state-from-the-ledger.md) | FR-WF-01, FR-WF-09, FR-LED-04 |
 | 25 | [Pinned certificates](25-pinned-certificates.md) | Block feed (NFR-SEC-02) |
+| 26 | [Motion without slowing the page](26-motion-without-slowing-the-page.md) | Web screens (ui-spec §6) |

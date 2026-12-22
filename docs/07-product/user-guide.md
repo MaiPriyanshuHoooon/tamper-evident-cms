@@ -3,11 +3,12 @@
 <!-- Maintainers: describe only what is shipped. A section stays "Planned" until its feature is built and approved; then replace the note with the real steps in the same commit. Items marked P2 or P3 are in later phases (see ../05-delivery/build-phases.md). -->
 
 ## 1. Signing in
-*Planned (M2).*
-1. Insert your DSC token.
-2. Enter your user ID and password, then the one-time code shown by your authenticator device.
-3. Wait for "DSC token detected · Verified", then select **Sign in**.
-4. The signing program on your computer asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it.
+*The sign-in screens are built (M5). The server side behind them is not yet, so you cannot sign in.*
+1. Insert your DSC token and start the CMS Signing Program.
+2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
+3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it.
+4. The page shows "Waiting for your DSC…", then "Checking…". To stop, select **Cancel and start again**.
+5. If sign-in is refused, check your details and try again. The message is the same whichever detail was wrong. After too many tries you are asked to wait.
 
 Every sign-in, including a failed one, is recorded. After 30 minutes without activity in the application your token locks; any click or typing restarts the 30 minutes. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out or removing the token signs you out. Take your token when you leave your desk.
 
@@ -23,16 +24,44 @@ Type your PIN only in the window with the title "CMS Signing Program". Never typ
 
 Only custody and decision steps are signed. Only the report download and comments are recorded as session actions, marked "session"; they change no record.
 
+## 1b. Reading the screens
+*The screens are built (M5) and were tried with sample data only. They show no real case yet.*
+
+**Menu and status.** The menu on the left depends on your role. A page that is not built says so. Status is an icon and words (section 8). Red marks only refused, mismatch, on hold and alerts.
+
+**Dashboard.** Your first page after sign-in.
+- The boxes at the top are counts.
+- A row with a red line at its left edge is on hold.
+- Select a case number to open its custody history.
+- A dash (—) means nothing is recorded.
+- Reports cannot be downloaded from the screen yet.
+
+**Custody history.** Enter the case reference and select **Open**.
+- **Custody timeline:** each step with its number among the case's records, time (IST), officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
+- **Blockchain check:** whether records are missing and whether each check matched. "Not checked yet" does not mean it matched.
+- "Checked against the ledger on opening" is shown only when every check matched.
+- If the page says "This case did not pass every check", do not rely on it. Tell the Auditor.
+- **Remaining steps** and **Files and fingerprints** are below. Point at a shortened fingerprint to see it in full.
+
+**Long tables.** A long table shows its first 50 rows, and every row on hold or with a problem. Select **Show more** for the next rows, or **Show all**. The browser's "find on page" searches only the rows shown.
+
+**Less movement on the screen.** Turn it down in your computer's settings. The exact words differ between versions.
+- Windows 11: Settings → Accessibility → Visual effects → turn off **Animation effects**.
+- Windows 10: Settings → Ease of Access → Display → turn off **Show animations in Windows**.
+- macOS: System Settings → Accessibility → turn on **Reduce motion**.
+
+The pages then appear at once, without animation.
+
 ## 2. Investigating Officer
 ### 2.1 Register a case
-*Planned (M3).*
+*Planned (M3). The screens for steps 1 to 4 are built (M5) but nothing behind them is, so a case cannot be saved or submitted. A saved draft cannot yet be opened again.*
 1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
 4. Upload the request letter, seizure list and seal impression → **Next: evidence items**.
 
 ### 2.2 Add evidence items
-*Planned (M3).*
+*Planned (M3). The item screen is built (M5) but cannot save yet. "Review and sign" is not built.*
 1. Choose the item type and fill in the mark, seal number, seizure details, device details (make, model, colour, serial number and the identifiers that apply) and photographs. A seal number may have only letters, digits and `- / . _`, with no spaces.
 2. Record the condition: power on or off, network isolation, battery level, visible damage, SIM and memory card. Add photographs.
 3. For a device lock, enter the PIN, password or pattern. A pattern is drawn on a 3 × 3 grid, or typed. It is stored encrypted. Afterwards everyone sees "Held, hidden".

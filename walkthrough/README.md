@@ -69,22 +69,22 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.11 | Step 11: re-seal each item with new seal number, impression, condition and photograph | [F4.11-reseal.md](P1-mvp/M4-workflow/F4.11-reseal.md) |
 | ✅ | F4.12 | Step 12: IO signs for each returned item; case closes | [F4.12-return-and-close.md](P1-mvp/M4-workflow/F4.12-return-and-close.md) |
 | ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | [F4.13-change-of-io-and-resealer.md](P1-mvp/M4-workflow/F4.13-change-of-io-and-resealer.md) |
-| ⬜ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | [F4.14-resubmission.md](P1-mvp/M4-workflow/F4.14-resubmission.md) |
-| ⬜ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | [F4.15-change-of-analyst.md](P1-mvp/M4-workflow/F4.15-change-of-analyst.md) |
-| ⬜ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | [F4.16-reveal-lock-pin.md](P1-mvp/M4-workflow/F4.16-reveal-lock-pin.md) |
+| ✅ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | [F4.14-resubmission.md](P1-mvp/M4-workflow/F4.14-resubmission.md) |
+| ✅ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | [F4.15-change-of-analyst.md](P1-mvp/M4-workflow/F4.15-change-of-analyst.md) |
+| ✅ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | [F4.16-reveal-lock-pin.md](P1-mvp/M4-workflow/F4.16-reveal-lock-pin.md) |
 
 ## P1-mvp / M5-screens
 
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
-| ⬜ | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | not built |
-| ⬜ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | not built |
-| ⬜ | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | not built |
-| ⬜ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | not built |
+| 🟡 | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | [F5.1-layout-and-sign-in.md](P1-mvp/M5-screens/F5.1-layout-and-sign-in.md) |
+| 🟡 | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | [F5.2-role-dashboards.md](P1-mvp/M5-screens/F5.2-role-dashboards.md) |
+| 🟡 | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | [F5.3-intake-and-signing-screens.md](P1-mvp/M5-screens/F5.3-intake-and-signing-screens.md) |
+| 🟡 | F5.4 | Custody timeline: each step, officer, signature status, ledger block | [F5.4-custody-timeline.md](P1-mvp/M5-screens/F5.4-custody-timeline.md) |
 | ⬜ | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | not built |
 | ⬜ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | not built |
 | ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | not built |
-| ⬜ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | not built |
+| 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
 
 ## P1-mvp / M6-auditor
 

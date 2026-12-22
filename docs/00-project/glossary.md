@@ -23,6 +23,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
 - **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
+- **Reduced motion** [L 26]: a setting of the officer's computer. The screens then show everything at once, without animation.
 - **Removed item**: an item that a corrected registration leaves out. It is no longer part of the case; its row stays with the status "removed".
 - **Resubmission**: the IO's signed, corrected registration of a rejected case. It replaces the earlier version, which stays in the record.
 - **Executor**: the Sonnet subagent that writes production code to pass the tests. It never edits tests.
@@ -40,6 +41,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Kept**: an item the laboratory holds instead of returning it. The Lab Manager signs the reason.
 - **Live alert**: an alert within 60 seconds when the database's own command log shows a sign-in or command that is not from a service account.
 - **Live standby** [L 08]: a second server that copies every change and takes over if the main server fails.
+- **Long table**: a table with more than 50 rows. The first 50 are drawn, with every row on hold or with a problem; the rest on request.
+- **Long task** [L 26]: work that keeps the browser busy for more than 50 milliseconds, so the page does not answer.
 - **Master copy** [L 10]: the ledger. It holds every recorded field; the case tables are a working copy that can be rebuilt from it.
 - **Merkle tree / Merkle root** [L 04]: a tree of pairwise hashes whose top value (root) fingerprints all leaves; used to pinpoint a changed block and to prove one block without the whole ledger.
 - **Migration** [L 18]: one numbered SQL file that changes the database's structure. Applied once, in order, and never edited afterwards.
@@ -72,4 +75,5 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Signing sitting** [L 16]: the period in which the DSC token stays unlocked: from typing the PIN until 30 minutes idle, sign-out or removal of the token. The PIN is typed into the signing program at sign-in, and again after an idle lock; the officer stays signed in.
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.
 - **Two-person rule** [L 13]: a change to a user, role or certificate needs two signed steps by two people. Releasing a hold and erasing files do too.
+- **View Transition** [L 26]: the browser's own cross-fade from the old page to the new one.
 - **Write-once storage (WORM)** [L 06, L 23]: storage that refuses any change or replacement once a file is saved. Files are named by their fingerprint.
