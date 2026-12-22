@@ -132,6 +132,18 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 		caseSeq = sql.NullInt64{Int64: b.CaseSeq, Valid: true}
 	}
 
+	// Check 5, the one-time ID: a signed action counts once. Without this a main
+	// server under someone else's control could send an old one again, for example
+	// to bring back a user who was switched off.
+	var usedIn int64
+	err = tx.QueryRowContext(ctx, `SELECT n FROM blocks WHERE action_id = $1`, b.ActionID).Scan(&usedIn)
+	if err == nil {
+		return none, refuse(5, "the one-time ID of block %d was already used in block %d", b.N, usedIn)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return none, fmt.Errorf("auditor: receive block %d: read its one-time ID: %w", b.N, err)
+	}
+
 	// Checks 4 and 5: signers, permission and state.
 	late, err := a.judge(ctx, tx, b, e)
 	if err != nil {
@@ -155,8 +167,8 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 		return none, fmt.Errorf("auditor: sign receipt for block %d: %w", b.N, err)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO blocks (n, case_ref, case_seq, alg, code, envelope, received_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		b.N, caseRef, caseSeq, b.Alg, b.Code[:], b.Envelope, r.Time); err != nil {
+		`INSERT INTO blocks (n, case_ref, case_seq, alg, code, envelope, received_at, action_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		b.N, caseRef, caseSeq, b.Alg, b.Code[:], b.Envelope, r.Time, b.ActionID); err != nil {
 		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
 	}
 	if _, err := tx.ExecContext(ctx,

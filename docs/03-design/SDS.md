@@ -98,7 +98,7 @@ audit_queue(id, event)                                      -- waiting to be sen
 
 ### 2.5 Auditor database (separate server, add-only)
 ```
-blocks(n, case_ref, case_seq, alg, code, envelope, received_at)      -- full copy
+blocks(n, case_ref, case_seq, action_id, alg, code, envelope, received_at)  -- full copy; action_id used once
 receipts(n, alg, code, received_at, late, sig)
 checks(id, time, kind, blocks, root_main, root_auditor, result, alert_no)
 checkpoints(id, size, root, time, sig)
@@ -218,7 +218,7 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 2. The code is SHA-256 of the envelope.
 3. `case_seq` is its own count for the case + 1.
 4. The signatures are valid, and each signer held that role and certificate according to the user blocks. A block marked "session" is **refused** for any action whose kind in §10.3 is DSC. For a session action there is no signature; the Auditor checks the sign-in record number is present.
-5. **Permission (FR-AUD-11):** for a session action too, role, case and state are checked. Content `actor` equals the signer, content `case` equals `case_ref`, and the action passes every rule of §10.3, the two-person rule and "never the author". Where an action needs several signers, each must hold the required role and the set of signers must be exactly the one the action needs. `project` enforces all of these, so the same code serves here and in every check.
+5. **Permission (FR-AUD-11):** the one-time ID is in no earlier block of the whole ledger, so an old signed action cannot be sent again. Sending the same block again is not a reuse; it gets the same receipt. For a session action too, role, case and state are checked. Content `actor` equals the signer, content `case` equals `case_ref`, and the action passes every rule of §10.3, the two-person rule and "never the author". Where an action needs several signers, each must hold the required role and the set of signers must be exactly the one the action needs. `project` enforces all of these, so the same code serves here and in every check.
 6. **Time.** A block fails this check in any of these cases:
    - The main server's clock, sent with the request (header `Cms-Server-Time`, RFC 3339), is missing or more than 60 seconds from the Auditor's.
    - A signed block was not saved within 60 seconds of the Auditor's receipt.
