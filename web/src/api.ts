@@ -159,3 +159,29 @@ export interface UsersPage {
   users: { user_id: string; name: string; role: Role; certificate: "registered" | "change_proposed" | "none"; active: boolean }[];
   pending?: { name: string; role: Role; change: string; proposed_by: string; confirmer: string };
 }
+
+// ---- Custody timeline: GET /api/cases/timeline?case=318%2F2026
+
+export type CheckResult = "match" | "mismatch" | "pending";
+
+export interface Timeline {
+  case_ref: string;
+  title: string;
+  on_hold: boolean;
+  case_blocks: { count: number; missing: number };
+  checks: { chain: CheckResult; tables: CheckResult; auditor_copy: CheckResult; receipts: CheckResult; hourly_check_at?: string };
+  steps: {
+    case_seq: number;
+    time: string;
+    step: string;
+    action: string;
+    officer: string;
+    role: Role;
+    signature: "dsc" | "session";
+    ledger_block: number;
+    receipt: boolean;
+    fingerprint?: string;
+  }[];
+  remaining: { step: number; action: string; state: "awaiting" | "progress" }[];
+  files: { name: string; sha256: string }[];
+}

@@ -1,0 +1,55 @@
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { Timeline } from "./api";
+import { allMatch, checkStatus, CustodyScreen, TimelineView } from "./timeline";
+
+const fp = `b42e${"0".repeat(56)}0c19`;
+const data: Timeline = {
+  case_ref: "318/2026", title: "Threat messages", on_hold: false, case_blocks: { count: 2, missing: 0 },
+  checks: { chain: "match", tables: "match", auditor_copy: "match", receipts: "match", hourly_check_at: "2026-12-09T04:30:00Z" },
+  steps: [
+    { case_seq: 1, time: "2026-12-08T05:50:31Z", step: "1–2", action: "Case registered, 2 items", officer: "R. Sharma", role: "io", signature: "dsc", ledger_block: 48190, receipt: true },
+    { case_seq: 2, time: "2026-12-09T06:35:31Z", step: "10", action: "Report downloaded", officer: "R. Sharma", role: "io", signature: "session", ledger_block: 48223, receipt: false, fingerprint: fp },
+  ],
+  remaining: [{ step: 7, action: "Examination and report", state: "progress" }],
+  files: [{ name: "Request letter.pdf", sha256: fp }],
+};
+const show = (t: Timeline) => renderToString(<TimelineView data={t} />);
+
+describe("custody timeline", () => {
+  const html = show(data).replaceAll("<!-- -->", ""); // markers that server rendering puts between texts
+
+  it("shows each step's officer, signature, ledger block and receipt, in IST", () => {
+    expect(html).toContain("08 Dec 2026 11:20:31");
+    expect(html).toContain("R. Sharma · Investigating Officer · DSC signed");
+    expect(html).toContain("R. Sharma (session) · Investigating Officer<");
+    expect(html).toContain("Ledger #48190");
+    expect(html).toContain("Awaiting Auditor");
+    expect(html).toContain("2, none missing");
+    expect(html).toContain("b42e…0c19");
+    expect(html).toContain(`title="${fp}"`);
+  });
+
+  it("says the case was checked only when every check matched", () => {
+    expect(html).toContain("Checked against the ledger on opening");
+    const failed: Timeline[] = [
+      { ...data, on_hold: true },
+      { ...data, case_blocks: { count: 2, missing: 1 } },
+      { ...data, checks: { ...data.checks, auditor_copy: "mismatch" } },
+      { ...data, checks: { ...data.checks, receipts: "pending" } },
+    ];
+    for (const t of failed) {
+      expect(allMatch(t)).toBe(false);
+      expect(show(t)).not.toContain("Checked against the ledger on opening");
+      expect(show(t)).toContain('role="alert"');
+    }
+  });
+
+  it("does not treat an unknown check result as a match", () => {
+    expect(checkStatus("broken" as never, "Matches").kind).toBe("mismatch");
+  });
+
+  it("asks for a case number when none is chosen", () => {
+    expect(renderToString(<CustodyScreen caseRef="" />)).toContain("Case reference");
+  });
+});

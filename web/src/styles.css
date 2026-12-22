@@ -256,3 +256,32 @@ main#content { view-transition-name: page; }
   .btn:hover, .btn:active, .menu a:active, .choice label:active { transform: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Custody timeline: a list, so that it reads as one at any width. */
+.timeline { margin: 0; padding: 0; }
+.timeline li { position: relative; display: grid; grid-template-columns: 175px minmax(0, 1fr) 160px; gap: 12px; padding: 12px 18px 12px 40px; border-top: 1px solid rgba(0, 0, 0, 0.05); }
+.timeline li::before { content: ""; position: absolute; left: 19px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--navy); }
+.timeline li:not(:last-child)::after { content: ""; position: absolute; left: 23px; top: 30px; bottom: -15px; width: 1px; background: var(--line-2); transform-origin: top; }
+.timeline .when, .timeline .what, .timeline .proof { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; overflow-wrap: anywhere; }
+.pairs .pair { display: contents; }
+.find { display: flex; gap: 12px; align-items: flex-end; padding: 4px 18px 18px; flex-wrap: wrap; }
+.find label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); width: 260px; }
+/* The line draws itself and the steps arrive in order; the first ten only. */
+.timeline li:nth-child(-n + 10) { animation: rise 240ms var(--ease-out) backwards; }
+.timeline li:nth-child(-n + 10)::after { animation: draw-line 200ms var(--ease-out) backwards; }
+.timeline li:nth-child(2), .timeline li:nth-child(2)::after { animation-delay: 40ms; }
+.timeline li:nth-child(3), .timeline li:nth-child(3)::after { animation-delay: 80ms; }
+.timeline li:nth-child(4), .timeline li:nth-child(4)::after { animation-delay: 120ms; }
+.timeline li:nth-child(5), .timeline li:nth-child(5)::after { animation-delay: 160ms; }
+.timeline li:nth-child(6), .timeline li:nth-child(6)::after { animation-delay: 200ms; }
+.timeline li:nth-child(7), .timeline li:nth-child(7)::after { animation-delay: 240ms; }
+.timeline li:nth-child(8), .timeline li:nth-child(8)::after { animation-delay: 280ms; }
+.timeline li:nth-child(9), .timeline li:nth-child(9)::after { animation-delay: 320ms; }
+.timeline li:nth-child(10), .timeline li:nth-child(10)::after { animation-delay: 360ms; }
+@keyframes draw-line { from { transform: scaleY(0); } }
+@media (max-width: 1340px) {
+  .timeline li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline li::after { animation: none !important; }
+}

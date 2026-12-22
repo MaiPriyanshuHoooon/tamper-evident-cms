@@ -2,6 +2,7 @@
 import { ActivityScreen, UsersScreen } from "./admin";
 import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
 import type { PageId } from "./nav";
+import { CustodyScreen } from "./timeline";
 import { NotBuilt, type Screen } from "./pages";
 
 const Dashboard: Screen = ({ me }) => {
@@ -17,4 +18,5 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   assign: TeamLeadDashboardScreen,
   users: UsersScreen,
   activity: ActivityScreen,
+  custody: ({ loc }) => <CustodyScreen caseRef={loc.ref} />,
 };
