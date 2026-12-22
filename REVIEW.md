@@ -30,6 +30,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q3 · Items "Not examined" (D-29).** Must they also be re-sealed and signed for by the IO, or kept with a reason? *Going on with:* yes, as FR-WF-14 says every item is returned or kept. *Answer before:* the pilot; please ask the laboratory.
 - [ ] **Q4 · Uploaded files at release (D-26).** Should they become "Kept" by themselves, as the SDS says? *Now:* the Lab Manager signs "kept" for each one. *Answer before:* the pilot.
 - [ ] **Q6 · Installation gaps (installation guide).** Who issues and renews the server certificates and keeps the CA key? Who keeps the disk passphrases? How long must files stay on the write-once storage? May one person look after both the main server and the storage? *Going on with:* blanks to fill in the guide. *Answer before:* installation.
+- [ ] **Q7 · Sign-in time limit (D-11, ADR-014).** An officer is signed out after 2 hours without activity, and after 12 hours in any case. ADR-014 says an analyst back from a long imaging run should not have to sign in again. Is 2 hours right? *Going on with:* 2 and 12 hours. *Answer before:* the pilot.
 - [ ] **Q5 · Merge to `main`.** The cloud session's work is on `claude/pensive-albattani-ye89ix`. Please merge it, or tell the session to push to `main`.
 
 ---
@@ -377,6 +378,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-35 · Sign-in: limits and the permanent record — 2026-12-22
+- **Question:** SDS §12 asks for limits on wrong attempts and gives no numbers.  **Chosen:**
+  - 5 failures in 15 minutes for one user, and 20 for one address.
+  - An attempt signed with the officer's own DSC token is not stopped by these counts, so nobody without the token can keep an officer out. It has a count of its own: 5 failures in 15 minutes.
+  - Every refusal gives the same answer, and every attempt is recorded. An unknown user ID is recorded as "unknown", because people sometimes type a password there.
+  - Every sign-in gets a permanent number that is never changed or removed. A download or a comment carries that number in its block.
+  **Undo cost:** low (numbers in the code).
 
 ### [ ] D-34 · What the Auditor checks before it stores a block (F6.2) — 2026-12-22
 - **Question:** SDS §3.6 leaves some cases open.  **Chosen:**
