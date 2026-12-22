@@ -1,0 +1,403 @@
+// New case, steps 1 and 2 (ui-spec §4.1: intake-a, intake-b). Step 3, review
+// and sign, has no approved design yet.
+import { useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { createDraft, saveDraft, saveLock, type Me } from "./api";
+import { formatDateTime } from "./format";
+import { fileSize, PickFile } from "./files";
+import { Icon } from "./icons";
+import {
+  detailsData, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemProblems, newItem, nextMark,
+  type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
+} from "./intakeData";
+import { ActionButton, type Outcome } from "./motion";
+import { failureText } from "./sign";
+import { Status } from "./status";
+import { Banner, Card, Choice, Hash, Note, PageHead, Table } from "./ui";
+
+export interface Doc extends Attached {
+  kind: "request_letter" | "seizure_list" | "seal_impression" | "source_part_a" | "other";
+  mark?: string;
+}
+
+const DOC_KINDS = [["request_letter", "Request letter"], ["seizure_list", "Seizure list"], ["seal_impression", "Seal impression"], ["other", "Other document"]] as const;
+const YES_NO: [Answer, string][] = [["yes", "Yes"], ["no", "No"]];
+
+export function draftBody(details: DetailsForm, items: ItemForm[], docs: Doc[]) {
+  return {
+    case_ref: details.case_ref,
+    case: detailsData(details),
+    documents: docs.map((d) => ({ kind: d.kind, name: d.name, sha256: d.sha256, alg: "SHA-256", mark: d.mark })),
+    items: items.map(itemData),
+  };
+}
+
+function Field({ label, value, set, wide, ...input }: {
+  label: string;
+  value: string;
+  set?: (v: string) => void;
+  wide?: boolean;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "value">) {
+  return (
+    <label className={wide ? "field wide" : "field"}>
+      {label}
+      <input {...input} value={value} readOnly={!set} onChange={(ev) => set?.(ev.target.value)} />
+    </label>
+  );
+}
+
+function Stepper({ step }: { step: 1 | 2 }) {
+  return (
+    <ol className="stepper">
+      {["Case details", "Evidence items", "Review and sign"].map((name, i) => (
+        <li key={name} className={i + 1 === step ? "on" : i + 1 < step ? "done" : undefined} aria-current={i + 1 === step ? "step" : undefined}>
+          <b aria-hidden="true">{i + 1 < step ? <Icon name="check" size={13} /> : i + 1}</b>
+          {name}
+          {i + 1 < step && <span className="sr-only"> (done)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function Problems({ list }: { list: string[] }) {
+  if (list.length === 0) return null;
+  return (
+    <Banner icon="warning" title="Complete these first">
+      {list.join(" ")}
+    </Banner>
+  );
+}
+
+export function CaseDetails({ form, set, officer, docs, addDoc }: {
+  form: DetailsForm;
+  set: (patch: Partial<DetailsForm>) => void;
+  officer: string;
+  docs: Doc[];
+  addDoc: (d: Doc) => void;
+}) {
+  const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }) });
+  return (
+    <div className="columns">
+      <div className="stack">
+        <Card title="Case information" note="All fields required">
+          <div className="form">
+            <Field label="Case reference" {...field("case_ref")} required placeholder="Number/year" />
+            <Field label="Date registered" {...field("registered_on")} type="date" required />
+            <Field label="Unit" {...field("unit")} required />
+            <Field label="Investigating Officer" value={officer} />
+            <Field label="Nature of offence" {...field("offence")} required />
+            <label className="field wide">
+              Examination required, in order of importance
+              <textarea rows={3} required value={form.exam_required} onChange={(ev) => set({ exam_required: ev.target.value })} />
+            </label>
+            <Choice legend="Priority requested" name="priority" value={form.priority_requested} onChange={(v) => set({ priority_requested: v })}
+              options={[["critical", "Critical"], ["urgent", "Urgent"], ["routine", "Routine"]]} />
+            <Field label="Reason" {...field("priority_reason")} required />
+          </div>
+        </Card>
+        <Card title="Legal details" note="At least one of FIR, General Diary or court order">
+          <div className="form">
+            <Field label="FIR number" {...field("fir_no")} />
+            <Field label="FIR date" {...field("fir_date")} type="date" />
+            <Field label="Police station" {...field("police_station")} required />
+            <details className="more wide">
+              <summary>General Diary entry or court order</summary>
+              <div className="form">
+                <Field label="General Diary number" {...field("gd_no")} />
+                <Field label="General Diary date" {...field("gd_date")} type="date" />
+                <Field label="Court order number" {...field("order_no")} />
+                <Field label="Court order date" {...field("order_date")} type="date" />
+              </div>
+            </details>
+            <Field label="Sections of law (separate with a semicolon)" {...field("sections")} required wide />
+            <Field label="Forwarding court" {...field("court")} required />
+            <Field label="Legal due date" {...field("due_date")} type="date" />
+            <Field label="Reason for this date" {...field("due_reason")} />
+            <div className="wide">
+              <Choice legend="Was this matter pending before 1 July 2024?" name="pending" value={form.pending} onChange={(v) => set({ pending: v })} options={YES_NO} />
+              <span className="sub">This decides which certificate the court needs.</span>
+            </div>
+          </div>
+        </Card>
+      </div>
+      <div className="stack">
+        <Card title="Documents">
+          <ul>
+            {DOC_KINDS.map(([kind, name]) => (
+              <li className="row" key={kind}>
+                <span className="tile-icon"><Icon name={kind === "seal_impression" ? "image" : "file"} /></span>
+                <span className="grow">
+                  {name}
+                  {kind === "other" && <span className="sub">Optional</span>}
+                  {docs.filter((d) => d.kind === kind).map((d) => (
+                    <span className="sub" key={d.sha256}>
+                      {d.name} · {fileSize(d.size)} · SHA-256 <Hash value={d.sha256} />
+                    </span>
+                  ))}
+                </span>
+                <PickFile label={`Attach ${name.toLowerCase()}`} text="Attach" onPicked={(f) => addDoc({ ...f, kind })} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Before you continue">
+          <ul>
+            <li><Note icon="file">Each document receives a SHA-256 fingerprint when you attach it.</Note></li>
+            <li><Note icon="clock">Enter the legal due date yourself. The system does not calculate it.</Note></li>
+            <li><Note icon="flag">The Lab Manager decides the final priority. Your request is kept beside it.</Note></li>
+            <li><Note icon="usb">You sign once with your DSC in step 3. One signature covers the case and all its items.</Note></li>
+          </ul>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+const DOTS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+export type Lock = { kind: "pin" | "password" | "pattern"; value: string };
+const NO_LOCK: Lock = { kind: "pin", value: "" };
+
+/** The device's lock, not the DSC PIN. What is typed stays hidden. */
+export function LockField({ held, lock, set }: { held: boolean; lock: Lock; set: (l: Lock) => void }) {
+  return (
+    <div className="lock">
+      <h3>Device lock PIN or pattern, if known</h3>
+      {held && <strong className="held"><Icon name="lock" size={16} />Held, hidden</strong>}
+      <Choice legend="Kind of lock" name="lock-kind" value={lock.kind} onChange={(kind) => set({ kind, value: "" })}
+        options={[["pin", "PIN"], ["password", "Password"], ["pattern", "Pattern"]]} />
+      {lock.kind === "pattern" && (
+        <div className="pattern" role="group" aria-label="Draw the pattern dot by dot">
+          {DOTS.map((d) => (
+            <button type="button" key={d} aria-label={`Dot ${d}`} aria-pressed={lock.value.includes(d)} onClick={() => lock.value.includes(d) || set({ ...lock, value: lock.value + d })} />
+          ))}
+          <p className="sub" role="status">{lock.value.length} dots entered</p>
+          <button type="button" className="link" onClick={() => set({ ...lock, value: "" })}>Clear</button>
+        </div>
+      )}
+      {lock.kind !== "pattern" && (
+        <label className="field">
+          Device lock {lock.kind === "pin" ? "PIN" : "password"}
+          <input type="password" autoComplete="off" value={lock.value} onChange={(ev) => set({ ...lock, value: ev.target.value })} />
+        </label>
+      )}
+      <p className="sub">Only the analyst assigned to this item can reveal it. Each reveal is signed and recorded.</p>
+    </div>
+  );
+}
+
+export function ItemEditor({ item, lock, partA, set, setLock, addPartA, onSave, problems }: {
+  item: ItemForm;
+  lock: Lock;
+  partA: Doc[];
+  set: (patch: Partial<ItemForm>) => void;
+  setLock: (l: Lock) => void;
+  addPartA: (f: Attached) => void;
+  onSave: () => void;
+  problems: string[];
+}) {
+  const field = (key: "make" | "model" | "colour" | "serial_no" | "imei" | "mac" | "uin" | "cloud_id" | "iccid" | "seal_no" | "seized_by" | "seized_at" | "seized_place" | "battery" | "damage") => ({
+    value: item[key],
+    set: (v: string) => set({ [key]: v }),
+  });
+  const name = ITEM_TYPES.find((t) => t[0] === item.type)?.[1] ?? item.type;
+  const submit = (ev: FormEvent) => {
+    ev.preventDefault();
+    onSave();
+  };
+  return (
+    <Card title={`Item ${item.mark} · ${name}`} note="Editing">
+      <Problems list={problems} />
+      <form className="two-halves" onSubmit={submit} noValidate>
+        <div>
+          <h3>Device details, for the court certificate</h3>
+          <div className="form">
+            <Field label="Make" {...field("make")} required={isDevice(item.type)} />
+            <Field label="Model" {...field("model")} required={isDevice(item.type)} />
+            <Field label="Colour" {...field("colour")} />
+            <Field label="Serial number" {...field("serial_no")} className="mono" />
+            {item.type === "mobile" && <Field label="IMEI" {...field("imei")} inputMode="numeric" className="mono" />}
+            {item.type === "computer" && <Field label="MAC address" {...field("mac")} className="mono" />}
+            {item.type === "drone" && <Field label="UIN" {...field("uin")} className="mono" />}
+            {item.type === "sim" && <Field label="ICCID" {...field("iccid")} className="mono" />}
+            {item.type === "online_account" && <Field label="Account ID" {...field("cloud_id")} />}
+          </div>
+          <h3>Seizure</h3>
+          <div className="form">
+            <Field label="Seal number" {...field("seal_no")} required className="mono" />
+            <Field label="Seized by" {...field("seized_by")} required />
+            <Field label="Seized on (IST)" {...field("seized_at")} type="datetime-local" required />
+            <Field label="Place" {...field("seized_place")} required />
+          </div>
+          <h3>Photographs</h3>
+          <ul>
+            {item.photographs.map((p) => (
+              <li className="row" key={p.sha256}>
+                <Icon name="image" />
+                <span className="grow">{p.name} · {fileSize(p.size)} · SHA-256 <Hash value={p.sha256} /></span>
+              </li>
+            ))}
+          </ul>
+          <PickFile label="Attach photograph" onPicked={(f) => set({ photographs: [...item.photographs.filter((p) => p.sha256 !== f.sha256), f] })} />
+          <h3>Part A certificate from the source, if any</h3>
+          {partA.map((d) => <p className="sub" key={d.sha256}>{d.name} · SHA-256 <Hash value={d.sha256} /></p>)}
+          <PickFile label="Attach Part A certificate" onPicked={addPartA} />
+        </div>
+        <div>
+          <h3>Condition at seizure</h3>
+          <div className="form">
+            <Choice legend="Power" name="power" value={item.power} onChange={(v) => set({ power: v })} options={[["on", "On"], ["off", "Off"], ["not_applicable", "Not applicable"]]} />
+            <Choice legend="Flight mode or shielded bag" name="isolation" value={item.isolation} onChange={(v) => set({ isolation: v })}
+              options={[["flight_mode", "Flight mode"], ["shielded_bag", "Shielded bag"], ["none", "None"], ["not_applicable", "Not applicable"]]} />
+            <Field label="Battery level (%)" {...field("battery")} inputMode="numeric" />
+            <Field label="Visible damage" {...field("damage")} />
+            {item.type === "mobile" && (
+              <>
+                <Choice legend="SIM card present" name="sim" value={item.sim_present} onChange={(v) => set({ sim_present: v })} options={YES_NO} />
+                <Choice legend="Memory card present" name="card" value={item.card_present} onChange={(v) => set({ card_present: v })} options={YES_NO} />
+              </>
+            )}
+          </div>
+          <LockField held={item.lock_held} lock={lock} set={setLock} />
+          <button className="btn primary wide">Save item</button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export function ItemsTable({ items, docs, onEdit }: { items: ItemForm[]; docs: Doc[]; onEdit: (i: ItemForm) => void }) {
+  return (
+    <Card title="Items in this case" note={`${items.length} ${items.length === 1 ? "item" : "items"}`}>
+      <Table
+        label="Items in this case"
+        empty="No item is added yet. Choose a type above."
+        rows={items}
+        rowKey={(i) => i.mark}
+        columns={[
+          { head: "Mark", cell: (i) => <button type="button" className="link" aria-label={`Edit item ${i.mark}`} onClick={() => onEdit(i)}>{i.mark}</button> },
+          { head: "Item", cell: (i) => <strong>{[ITEM_TYPES.find((t) => t[0] === i.type)?.[1], i.make, i.model].filter(Boolean).join(" ")}</strong> },
+          { head: "Identification", cell: (i) => <span className="mono">{identification(i)}</span> },
+          { head: "Seal number", cell: (i) => <span className="mono">{i.seal_no}</span> },
+          { head: "Lock", cell: (i) => (i.lock_held ? "Held, hidden" : "—") },
+          { head: "Part A certificate from the source", cell: (i) => (docs.some((d) => d.kind === "source_part_a" && d.mark === i.mark) ? <Status kind="done" label="Attached" /> : "—") },
+          { head: "Status", cell: () => <Status kind="waiting" label="To be deposited" /> },
+        ]}
+      />
+    </Card>
+  );
+}
+
+export function NewCaseScreen({ me }: { me: Me }) {
+  const [step, setStep] = useState<1 | 2>(1);
+  const [details, setDetails] = useState(EMPTY_DETAILS);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [items, setItems] = useState<ItemForm[]>([]);
+  const [editing, setEditing] = useState<ItemForm | null>(null);
+  const [lock, setLock] = useState<Lock>(NO_LOCK);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [draftId, setDraftId] = useState("");
+  const [savedAt, setSavedAt] = useState("");
+  const [saveError, setSaveError] = useState("");
+
+  const addDoc = (d: Doc) => setDocs((all) => [...all.filter((o) => !(o.sha256 === d.sha256 && o.mark === d.mark)), d]);
+
+  const store = async (list: ItemForm[]) => {
+    const body = draftBody(details, list, docs);
+    const id = draftId || (await createDraft(body)).id;
+    if (draftId) await saveDraft(id, body);
+    setDraftId(id);
+    setSavedAt(formatDateTime(new Date().toISOString()).slice(12, 17));
+    return id;
+  };
+  const save = async (): Promise<Outcome> => {
+    try {
+      await store(items);
+    } catch (e) {
+      return { ok: false, message: `The draft was not saved. ${failureText(e)}` };
+    }
+    return { ok: true, message: "" };
+  };
+
+  const saveItem = async () => {
+    if (!editing) return;
+    const found = itemProblems(editing);
+    setProblems(found);
+    if (found.length) return;
+    const item = { ...editing, lock_held: editing.lock_held || lock.value !== "" };
+    const list = [...items.filter((i) => i.mark !== item.mark), item].sort((a, b) => a.mark.length - b.mark.length || a.mark.localeCompare(b.mark));
+    setSaveError("");
+    try {
+      // The lock secret is only kept by the server, so the draft must be saved with it.
+      if (lock.value) await saveLock(await store(list), item.mark, lock.kind, lock.value);
+    } catch (e) {
+      setSaveError(failureText(e));
+      return;
+    }
+    setItems(list);
+    setEditing(null);
+    setLock(NO_LOCK);
+  };
+
+  const next = () => {
+    const found = detailsProblems(details);
+    setProblems(found);
+    if (found.length === 0) setStep(2);
+  };
+  const edit = (item: ItemForm) => {
+    setEditing(item);
+    setLock(NO_LOCK);
+    setProblems([]);
+  };
+
+  return (
+    <>
+      <PageHead trail={step === 1 ? "Home › New case" : `Home › New case › ${details.case_ref}`} title={step === 1 ? "Case details" : "Evidence items"}>
+        {savedAt && <span>Draft saved {savedAt}</span>}
+        <ActionButton act={save} resetKey={JSON.stringify(draftBody(details, items, docs))}>Save draft</ActionButton>
+        {step === 1 ? (
+          <button type="button" className="btn primary" onClick={next}>Next: evidence items</button>
+        ) : (
+          <button type="button" className="btn" onClick={() => { setStep(1); setProblems([]); }}>Back</button>
+        )}
+      </PageHead>
+      <Stepper step={step} />
+      {step === 1 && (
+        <>
+          <Problems list={problems} />
+          <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} />
+        </>
+      )}
+      {step === 2 && (
+        <div className="stack">
+          <Card title="Add an item" note="Choose the type">
+            <div className="tiles">
+              {ITEM_TYPES.map(([type, name, icon]) => (
+                <button type="button" key={type} className={editing?.type === type ? "tile on" : "tile"} aria-pressed={editing?.type === type}
+                  onClick={() => edit(newItem(type as ItemType, nextMark(items.map((i) => i.mark))))}>
+                  <Icon name={icon} size={20} />
+                  {name}
+                </button>
+              ))}
+            </div>
+          </Card>
+          <ItemsTable items={items} docs={docs} onEdit={edit} />
+          {saveError && <Banner icon="warning" title="The item was not saved">{saveError}</Banner>}
+          {editing && (
+            <ItemEditor
+              key={editing.mark}
+              item={editing}
+              lock={lock}
+              partA={docs.filter((d) => d.kind === "source_part_a" && d.mark === editing.mark)}
+              set={(p) => setEditing((i) => i && { ...i, ...p })}
+              setLock={setLock}
+              addPartA={(f) => addDoc({ ...f, kind: "source_part_a", mark: editing.mark })}
+              onSave={saveItem}
+              problems={problems}
+            />
+          )}
+          <Note>Step 3, review and sign, is not built yet: its design is not approved. The case cannot be submitted from this page.</Note>
+        </div>
+      )}
+    </>
+  );
+}

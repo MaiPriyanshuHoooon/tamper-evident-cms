@@ -142,11 +142,12 @@ export const pickKey = (case_ref: string, mark: string) => `${case_ref} ${mark}`
 /** One signed block for each case (SDS §10.3). Cases with no choice are left out. */
 export function assignActions(assign: TeamLeadDashboard["assign"], picks: Picks): Signable[] {
   return assign.flatMap((c) => {
-    const items = c.items.flatMap((i) => {
+    const assignments = c.items.flatMap((i) => {
       const analyst = picks[pickKey(c.case_ref, i.mark)];
       return analyst ? [{ mark: i.mark, analyst }] : [];
     });
-    return items.length ? [{ action: "items.assigned", case_ref: c.case_ref, data: { items } }] : [];
+    const data = { items: assignments.map((a) => a.mark), assignments };
+    return assignments.length ? [{ action: "items.assigned", case_ref: c.case_ref, data }] : [];
   });
 }
 
@@ -254,7 +255,7 @@ export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; no
                   <strong className="held"><Icon name="lock" size={16} />Held, hidden</strong>
                   <span className="sub">You can reveal it because this item is assigned to you. Each reveal is signed and recorded.</span>
                 </span>
-                <SignButton primary={false} icon="lock" label="Reveal lock PIN · Sign" actions={[{ action: "secret.revealed", case_ref: next.case_ref, data: { item: next.mark } }]} />
+                <SignButton primary={false} icon="lock" label="Reveal lock PIN · Sign" actions={[{ action: "secret.revealed", case_ref: next.case_ref, data: { items: [next.mark] } }]} />
               </div>
             </Card>
           )}

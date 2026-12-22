@@ -65,8 +65,8 @@ describe("Team Lead assignment", () => {
   it("makes one signed action for each case that has a choice", () => {
     expect(assignActions(assign, {})).toEqual([]);
     expect(assignActions(assign, { [pickKey("299/2026", "B")]: "sdas", [pickKey("305/2026", "A")]: "mgill" })).toEqual([
-      { action: "items.assigned", case_ref: "299/2026", data: { items: [{ mark: "B", analyst: "sdas" }] } },
-      { action: "items.assigned", case_ref: "305/2026", data: { items: [{ mark: "A", analyst: "mgill" }] } },
+      { action: "items.assigned", case_ref: "299/2026", data: { items: ["B"], assignments: [{ mark: "B", analyst: "sdas" }] } },
+      { action: "items.assigned", case_ref: "305/2026", data: { items: ["A"], assignments: [{ mark: "A", analyst: "mgill" }] } },
     ]);
   });
 

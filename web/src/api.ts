@@ -185,3 +185,38 @@ export interface Timeline {
   remaining: { step: number; action: string; state: "awaiting" | "progress" }[];
   files: { name: string; sha256: string }[];
 }
+
+// ---- Intake: files and drafts
+
+export interface Stored {
+  sha256: string;
+  alg: string;
+}
+/** The server fingerprints what it receives. limit: the browser holds the file while it is sent. */
+export function uploadFile(name: string, bytes: Blob) {
+  const form = new FormData();
+  form.append("file", bytes, name);
+  return request<Stored>("POST", "/api/files", form);
+}
+export const createDraft = (draft: unknown) => request<{ id: string }>("POST", "/api/drafts", draft);
+export const saveDraft = (id: string, draft: unknown) => request<void>("PUT", `/api/drafts/${encodeURIComponent(id)}`, draft);
+/** The lock secret goes on its own, is encrypted by the server at once and never comes back (FR-ITEM-05). */
+export const saveLock = (draft: string, mark: string, kind: string, value: string) =>
+  request<void>("PUT", `/api/drafts/${encodeURIComponent(draft)}/items/${encodeURIComponent(mark)}/lock`, { kind, value });
+
+// ---- Receiving (step 6) and return (step 12)
+
+export interface Receiving {
+  case_ref: string;
+  title: string;
+  priority: Priority;
+  handed_over_by: string;
+  items: { mark: string; description: string; seal_no: string; upload?: boolean }[];
+}
+
+export interface Returning {
+  case_ref: string;
+  title: string;
+  released_at: string;
+  items: { mark: string; description: string; seal_no: string; resealed_by: string; condition: string; examination: string; photographs: number }[];
+}

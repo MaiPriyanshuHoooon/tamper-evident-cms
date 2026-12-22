@@ -1,7 +1,9 @@
 // The built screens, by page id.
 import { ActivityScreen, UsersScreen } from "./admin";
 import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
+import { NewCaseScreen } from "./intake";
 import type { PageId } from "./nav";
+import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
 import { NotBuilt, type Screen } from "./pages";
 
@@ -18,5 +20,8 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   assign: TeamLeadDashboardScreen,
   users: UsersScreen,
   activity: ActivityScreen,
+  "new-case": NewCaseScreen,
+  receive: ({ loc }) => <ReceiveScreen caseRef={loc.ref} />,
+  return: ({ loc }) => <ReturnScreen caseRef={loc.ref} />,
   custody: ({ loc }) => <CustodyScreen caseRef={loc.ref} />,
 };
