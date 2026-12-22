@@ -114,6 +114,7 @@ incidents(alert_no, version, …)                                      -- §7
 alerts(alert_no, time, kind, detail, after_check, reason, session, from_line)   alert_notes(alert_no, time, by, note)
 audit_log(event_no, time, user_id, role, ip, action, target, result)
 db_log(received_at, time, account, address, session, line, program, result, command, notice)  -- §6
+signature_checks(id, blocks, lists)                                  -- how far signatures are checked, §5.3
 file_checks(sha256, time, result)      clock_checks(time, server, difference)
 secrets(case_ref, mark, ciphertext)                                   -- encrypted lock PIN, no key
 audit_head(time, code, sent_to_main)                                 -- audit_log and alerts are chained; head sent hourly
@@ -121,7 +122,7 @@ gateway_sessions(…)                                                  -- P2
 ```
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log` or `case_check` (a case reported by the main server, §5.1). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log` or `case_check` (a case reported by the main server, §5.1). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Working places (may be rewritten).** The schemas `expected` and `rebuilt` hold the expected rows: what `cases`, `case_files`, `items` and `users` on the main server should hold. The Auditor writes them from its own blocks. `expected.built` says up to which block.
 - They are **not add-only**, on purpose. They record nothing and prove nothing. They can be built again from `blocks` at any time, and every hourly check does so.
@@ -392,7 +393,7 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 1. Note the Auditor's own last block number, N. *Then* open one `REPEATABLE READ, READ ONLY` transaction on the main database, so that everything is read as at one moment. It must hold at least N blocks; any above N are **waiting**.
 2. **Chain:** for each block in order, the code is SHA-256 of the envelope, `prev` is the code before, and the search columns equal the envelope.
 3. **Copy:** every code equals the Auditor's own; both Merkle roots are equal; the first `size` codes still give the root of the last signed checkpoint. Both trees are taken at size N.
-4. **Signatures:** check every signature added since the last check that matched.
+4. **Signatures:** check every signature added since the last check that matched. When a list of cancelled DSCs has been stored since that check, by any way, check **every** signature again. Each signature is judged as at its saving, and a certificate that the newest list withdraws at or before the saving is named, even if that list was issued later (§3.6).
 5. **Tables:** for every case, and for the users, the rows equal `project` of **the Auditor's own blocks**, followed by any waiting blocks, once these pass §3.6 checks 1–5. The expected rows are frozen at N, so a block that arrives meanwhile is not a false alarm.
 6. **If anything differs:** pinpoint the block (§4) and the record and field, place the hold (§7), alert.
 7. **Every hour,** sign and store a checkpoint (size, root, time) over the Auditor's **own** copy, whether or not the main server matches. The result of the comparison is stored separately in `checks`.
@@ -411,6 +412,8 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 - The full check verifies the Auditor's own copy first. If it fails, the main database is not compared and no checkpoint is signed; the differences name the table `auditor_copy`. If only a signature does not hold, the copy is as it was received, so the checkpoint is signed.
 - A checkpoint is the signature (ECDSA P-256, SHA-256) over the canonical JSON of `alg`, `root`, `size` and `time`.
 - The signature check of a stored block does not look again at the revocation lists the block itself names; see §8.
+- A full check that matches stores, in `signature_checks`, the number of blocks and the number of revocation lists stored when it began. The lists are add-only, so another number means a new list. A list that is loaded again is not new. The first check after an upgrade checks every signature.
+- `limit:` while a signature does not hold, no check matches, so every signature is checked again every hour.
 - A block is named by its number and case, with the two codes, never the envelope. A row is named by table, case and key (item mark, file fingerprint or user ID), with the column, the right value and the value found.
 - Measured with 100,000 test blocks on a shared 4-core machine: the full check took 1 minute 14 seconds (NFR-PERF-02: under 5 minutes).
 

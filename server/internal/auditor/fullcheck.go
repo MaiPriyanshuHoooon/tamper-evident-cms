@@ -80,7 +80,12 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	if err != nil {
 		return fail(err)
 	}
-	copyDiffs, signatures, err := a.checkCopy(ctx, n)
+	// Counted before the lists are read: a list that arrives during the check is taken up by the next one.
+	var lists int64
+	if err := a.conn.QueryRowContext(ctx, `SELECT count(*) FROM public.revocation_lists`).Scan(&lists); err != nil {
+		return fail(err)
+	}
+	copyDiffs, signatures, err := a.checkCopy(ctx, n, lists)
 	if err != nil {
 		return fail(err)
 	}
@@ -144,6 +149,11 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	if _, err := a.record(ctx, tx, kindFull, n, rootMain, rootAuditor, res.Differences); err != nil {
 		return fail(err)
 	}
+	if len(res.Differences) == 0 {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO public.signature_checks (blocks, lists) VALUES ($1, $2)`, n, lists); err != nil {
+			return fail(err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fail(err)
 	}
@@ -177,14 +187,16 @@ type signed struct {
 }
 
 // checkCopy checks the Auditor's own blocks 1 to n: each against its code, its columns and its receipt, the
-// chain, the signed checkpoint, and every signature added since the last full check that matched. copyDiffs are
+// chain, the signed checkpoint, and every signature added since the last full check that matched. When a list of
+// cancelled DSCs has been stored since then (lists is their number now), every signature is checked again. copyDiffs are
 // faults of the copy itself. signatures are blocks whose signature does not hold: the copy is as received, so
 // they do not stop the checkpoint.
 //
-// limit: every block is read and hashed each time, and one Merkle root is worked out over all.
-func (a *Auditor) checkCopy(ctx context.Context, n int64) (copyDiffs, signatures []Difference, err error) {
+// limit: every block is read and hashed each time, and one Merkle root is worked out over all. After a finding,
+// every signature is checked again each time, as no check matches.
+func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, signatures []Difference, err error) {
 	var matched int64
-	if err := a.conn.QueryRowContext(ctx, `SELECT coalesce(max(blocks), 0) FROM public.checks WHERE kind = 'full' AND result = 'match'`).
+	if err := a.conn.QueryRowContext(ctx, `SELECT coalesce(max(blocks), 0) FROM public.signature_checks WHERE lists = $1`, stored).
 		Scan(&matched); err != nil {
 		return nil, nil, err
 	}
@@ -213,8 +225,7 @@ func (a *Auditor) checkCopy(ctx context.Context, n int64) (copyDiffs, signatures
 						u, _ := history.At(j.n, s.By) // no such user: no certificate matches
 						cert = u.CertSHA256
 					}
-					err := auth.CheckStoredSignature(ctx, lists, s, j.envelope.Content, a.roots, cert, j.envelope.SavedAt)
-					if err != nil && !errors.Is(err, auth.ErrNoCurrentList) {
+					if err := a.signatureHolds(ctx, lists, s, j.envelope, cert); err != nil {
 						mu.Lock()
 						signatures = append(signatures, Difference{Table: tableBlocks, Block: j.n, Case: j.caseRef,
 							What: whatChanged, Field: fieldSignature})
@@ -312,6 +323,19 @@ func (a *Auditor) checkCopy(ctx context.Context, n int64) (copyDiffs, signatures
 		return nil, nil, err
 	}
 	return copyDiffs, signatures, nil
+}
+
+// signatureHolds is the check of one stored signature: as it stood when its block was saved, and against the
+// newest list now held, which may withdraw the certificate from before the saving although it was issued after it
+// (SDS §3.6). A block stored without a current list passes the first part.
+func (a *Auditor) signatureHolds(ctx context.Context, lists *auth.RevocationLists, s ledger.Signature, e ledger.Envelope, cert [32]byte) error {
+	err := auth.CheckStoredSignature(ctx, lists, s, e.Content, a.roots, cert, e.SavedAt)
+	if err != nil && !errors.Is(err, auth.ErrNoCurrentList) {
+		return err
+	}
+	// At the time of saving, so that only a withdrawal from then or before is an error.
+	_, err = auth.CheckEnded(ctx, lists, s, a.roots, e.SavedAt, e.SavedAt)
+	return err
 }
 
 // checkLastCheckpoint holds the copy to the last signed checkpoint: its first size codes must still give the
