@@ -234,6 +234,32 @@ func TestApply_AWorkingRowRemovedOrAddedByHandRefusesTheAction_FR_AUD_05(t *test
 	}
 }
 
+// A case that has blocks and no row at all has lost its rows: that is a failed check, also for an action that writes
+// none. The application never writes them again by itself.
+func TestApply_ACaseWithBlocksAndNoRowsRefusesEveryAction_FR_AUD_05(t *testing.T) {
+	for name, s := range map[string]func(t *testing.T) ledger.Signed{
+		"an action that writes rows": func(t *testing.T) ledger.Signed {
+			return dsc(t, tl, recvA, "items.assigned", assignData("M-1", an.ID, "M-2", an2.ID))
+		},
+		"an action that writes no row": func(t *testing.T) ledger.Signed {
+			return sess(t, io, recvA, "comment.added", comment("note"))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			e.acceptedCase(recvA)
+			// case_files refuses changes by a trigger, which the database owner can switch off.
+			for _, q := range []string{`ALTER TABLE case_files DISABLE TRIGGER USER`, `DELETE FROM case_files`,
+				`DELETE FROM items`, `DELETE FROM cases`} {
+				if _, err := e.super.Exec(q); err != nil {
+					t.Fatalf("%s: %v", q, err)
+				}
+			}
+			e.refusedForRows(s(t))
+		})
+	}
+}
+
 // One click for two cases is all or nothing (FR-WF-04): a changed row in one refuses both.
 func TestApplyAll_ARowChangedByHandInOneCaseRefusesTheWholeClick_FR_AUD_05(t *testing.T) {
 	e := newEnv(t)

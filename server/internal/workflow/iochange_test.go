@@ -241,6 +241,10 @@ func TestApply_TheNamedAnalystIsReadFromTheLedgerNotTheWorkingTable_FR_WF_18(t *
 		t.Fatal(err)
 	}
 	e.refusedRows(dsc(t, an2, chgA, "items.resealed", goodReseal1()), workflow.ErrNotAssigned) // the row says an2, the ledger says an
+	e.refusedRows(dsc(t, tl, chgA, "item.reseal_assigned", rsaData(an2.ID, "M-1")), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE items SET analyst = $2 WHERE case_ref = $1 AND mark = 'M-1'`, chgA, an.ID); err != nil {
+		t.Fatal(err)
+	}
 	e.mustApply(dsc(t, tl, chgA, "item.reseal_assigned", rsaData(an2.ID, "M-1")))
 	if _, err := e.super.Exec(`UPDATE items SET analyst = $2 WHERE case_ref = $1 AND mark = 'M-1'`, chgA, an.ID); err != nil {
 		t.Fatal(err)
@@ -552,6 +556,10 @@ func TestApply_TheIOAfterAChangeIsReadFromTheLedgerNotTheWorkingTable_FR_WF_18(t
 		t.Fatal(err)
 	}
 	e.refusedRows(dsc(t, io, chgA, "items.returned", goodReturn1()), workflow.ErrNotIO)
+	e.refusedRows(dsc(t, io2, chgA, "items.returned", goodReturn1()), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE cases SET io = $2 WHERE case_ref = $1`, chgA, io2.ID); err != nil {
+		t.Fatal(err)
+	}
 	e.mustApply(dsc(t, io2, chgA, "items.returned", goodReturn1()))
 }
 

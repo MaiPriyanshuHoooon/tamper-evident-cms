@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"reflect"
 	"sync"
 	"testing"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
@@ -111,11 +113,23 @@ func (e env) mustApply(s ledger.Signed) ledger.Block {
 	return b
 }
 
-// register puts a case.registered block in the ledger with a permissive check.
+// register puts a case.registered block in the ledger without judging it, and writes its working rows with the
+// projection that Rebuild uses. The items are those of the marks, all mobiles.
 func (e env) register(ref string, marks ...string) {
 	e.t.Helper()
-	_, err := ledger.AppendChecked(e.ctx, e.app, dsc(e.t, io, ref, "case.registered", regData(marks...)), now,
-		func(context.Context, *sql.Tx, ledger.Block) error { return nil })
+	d := regReal("urgent")
+	mobile := d["items"].([]any)[0].(map[string]any)
+	items := []any{}
+	for _, m := range marks {
+		it := maps.Clone(mobile)
+		it["mark"] = m
+		items = append(items, it)
+	}
+	d["items"] = items
+	_, err := ledger.AppendChecked(e.ctx, e.app, dsc(e.t, io, ref, "case.registered", d), now,
+		func(ctx context.Context, tx *sql.Tx, b ledger.Block) error {
+			return cases.WriteRegistration(ctx, tx, b)
+		})
 	if err != nil {
 		e.t.Fatalf("seed registration: %v", err)
 	}

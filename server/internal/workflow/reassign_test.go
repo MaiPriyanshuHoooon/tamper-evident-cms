@@ -331,6 +331,10 @@ func TestApply_ChangeOfAnalystAfterReceiptNeedsExactlyTheRightSigners_FR_WF_04(t
 		t.Fatal(err)
 	}
 	e.refusedRows(reassign(t, recvA, good, tl, an3, an2), workflow.ErrInvalid)
+	e.refusedRows(reassign(t, recvA, good, tl, an, an2), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE items SET analyst = $1 WHERE case_ref = $2 AND mark = 'M-1'`, an.ID, recvA); err != nil {
+		t.Fatal(err)
+	}
 	e.mustApply(reassign(t, recvA, good, tl, an, an2))
 }
 

@@ -474,6 +474,13 @@ func TestApply_TheRightToCorrectAndTheCurrentValueAreReadFromTheLedger_FR_LED_04
 	// "Forgery" and "X1" are what the ledger holds: no change
 	e.refusedRows(fix(t, io, corrA, corr(reg, chg("offence", "Forgery"))), workflow.ErrInvalid)
 	e.refusedRows(fixTwo(t, corrA, approvedBy(corr(reg, chgItem("M-1", "model", "X1")), lm), io, lm), workflow.ErrInvalid)
+	e.refusedRows(fix(t, io, corrA, corr(reg, chg("offence", "Fraud"))), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE cases SET io = $1, offence = 'Forgery'`, io.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.super.Exec(`UPDATE items SET model = 'X1' WHERE mark = $1`, "M-1"); err != nil {
+		t.Fatal(err)
+	}
 	e.free(corrA, io, corr(reg, chg("offence", "Fraud")))
 }
 

@@ -427,6 +427,10 @@ func TestApply_TheAssignedAnalystOfAReportIsReadFromTheLedgerNotTheWorkingTable_
 		}
 		e.refused(dsc(t, an2, recvA, "report.signed", goodReport("M-1")), workflow.ErrNotAssigned)
 	}
+	e.refusedRows(dsc(t, an, recvA, "report.signed", goodReport("M-1")), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE items SET analyst = $2 WHERE case_ref = $1 AND mark = 'M-1'`, recvA, an.ID); err != nil {
+		t.Fatal(err)
+	}
 	e.mustApply(dsc(t, an, recvA, "report.signed", goodReport("M-1"))) // the ledger says an
 	if r := e.itemRow(recvA, "M-1"); r.status != "reported" {
 		t.Fatalf("M-1 = %+v", r)

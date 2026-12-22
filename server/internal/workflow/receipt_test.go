@@ -400,6 +400,10 @@ func TestApply_RegisteredSealIsReadFromTheLedgerNotTheWorkingTable_FR_WF_05(t *t
 	}
 	forged := map[string]any{"mark": "M-1", "seal": map[string]any{"intact": true, "seen": "S-FORGED", "registered": "S-FORGED"}}
 	e.refused(dsc(t, an, recvA, "items.received", recvData(false, forged)), workflow.ErrInvalid)
+	e.refusedRows(dsc(t, an, recvA, "items.received", recvData(false, devEntry("M-1"))), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE items SET seal_no = $2 WHERE case_ref = $1`, recvA, sealReg); err != nil {
+		t.Fatal(err)
+	}
 	e.mustApply(dsc(t, an, recvA, "items.received", recvData(false, devEntry("M-1"))))
 }
 
@@ -648,6 +652,10 @@ func TestApply_TheAssignedAnalystIsReadFromTheLedgerNotTheWorkingTable_FR_WF_05(
 			t.Fatal(err)
 		}
 		e.refused(dsc(t, an2, recvA, "items.received", recvData(false, devEntry("M-1"))), workflow.ErrNotAssigned)
+	}
+	e.refusedRows(dsc(t, an, recvA, "items.received", recvData(false, devEntry("M-1"))), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE items SET analyst = $2 WHERE case_ref = $1 AND mark = 'M-1'`, recvA, an.ID); err != nil {
+		t.Fatal(err)
 	}
 	e.mustApply(dsc(t, an, recvA, "items.received", recvData(false, devEntry("M-1")))) // the ledger says an
 	if r := e.itemRow(recvA, "M-1"); r.status != "received" {

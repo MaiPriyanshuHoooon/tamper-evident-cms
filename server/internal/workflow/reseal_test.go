@@ -254,6 +254,10 @@ func TestApply_TheResealingAnalystIsReadFromTheLedgerNotTheWorkingTable_FR_WF_13
 		}
 		e.refusedRows(dsc(t, an2, recvA, "items.resealed", resealData(resealEntry("M-1", newSeal1, photoABCDBC, photoABC))), workflow.ErrNotAssigned)
 	}
+	e.refusedRows(dsc(t, an, recvA, "items.resealed", goodReseal1()), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE items SET analyst = $2 WHERE case_ref = $1 AND mark = 'M-1'`, recvA, an.ID); err != nil {
+		t.Fatal(err)
+	}
 	b := e.mustApply(dsc(t, an, recvA, "items.resealed", goodReseal1())) // the ledger says an
 	if r := e.itemRow(recvA, "M-1"); r.status != "resealed" || r.lastBlock != b.N {
 		t.Fatalf("M-1 = %+v", r)

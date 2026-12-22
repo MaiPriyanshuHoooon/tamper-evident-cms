@@ -281,6 +281,13 @@ func TestApply_TheIOAndTheSealAreReadFromTheLedgerNotTheWorkingTables_FR_WF_14(t
 	}
 	e.refusedRows(dsc(t, io2, retA, "items.returned", goodReturn1()), workflow.ErrNotIO)
 	e.refusedRows(dsc(t, io, retA, "items.returned", giveBack(retEntry("M-1", "S-7777"))), workflow.ErrMismatch)
+	e.refusedRows(dsc(t, io, retA, "items.returned", goodReturn1()), workflow.ErrCheckFailed)
+	if _, err := e.super.Exec(`UPDATE cases SET io = $2 WHERE case_ref = $1`, retA, io.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.super.Exec(`UPDATE items SET new_seal_no = $2, seal_no = $3 WHERE case_ref = $1 AND mark = 'M-1'`, retA, newSeal1, sealReg); err != nil {
+		t.Fatal(err)
+	}
 	b := e.mustApply(dsc(t, io, retA, "items.returned", goodReturn1())) // the ledger says io and newSeal1
 	if r := e.itemRow(retA, "M-1"); r.status != "returned" || r.lastBlock != b.N {
 		t.Fatalf("M-1 = %+v", r)
