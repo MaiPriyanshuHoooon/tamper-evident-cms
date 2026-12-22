@@ -32,6 +32,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q6 · Installation gaps (installation guide).** Who issues and renews the server certificates and keeps the CA key? Who keeps the disk passphrases? How long must files stay on the write-once storage? May one person look after both the main server and the storage? *Going on with:* blanks to fill in the guide. *Answer before:* installation.
 - [ ] **Q12 · Forgotten password or lost phone (D-44).** The documents name no way to set a new password or authenticator. Who may allow it, and with how many signatures? *Going on with:* not possible yet; nobody can replace a password that is set. *Answer before:* pilot.
 - [ ] **Q13 · Time for the second officer (F5.9).** When two or three officers must sign one action, is 10 minutes enough for the next officer to sign at another computer? *Going on with:* 10 minutes; after that the officers start again.
+- [ ] **Q14 · Audit log, storage and time (D-53).** (a) How long must the audit log be kept? (b) How will the Auditor server get read-only access to the evidence storage, and at what hours may it read? (c) Who compares the clock with Indian Standard Time each month, against what source, and where is it written down? *Going on with:* nothing is deleted; files are read at night; the monthly comparison is not built.
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
 - [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
 - [ ] **Q9 · Lists of cancelled DSCs (D-38).** The certifying authorities publish a new list regularly. The system has no internet, so the IT staff must bring each new list to both servers. If the newest list is out of date, nobody can sign in or sign. Who brings the lists, and how often? *Going on with:* strict, with a warning in the log. *Answer before:* installation.
@@ -483,6 +484,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-53 · Audit log, nightly file check and clock (F7.1 to F7.3, F6.10, F6.13) — 2026-12-22
+- **Every request that acts, and every refused attempt, gives one entry.** Opening a case is logged too; if this entry cannot be written, the case is not shown.
+- **Who reads the log:** nobody on the main server, whatever the role. It is read on the Auditor's own screens (F6.14).
+- **Numbers without gaps:** a missing number shows that an entry was removed. **Limit:** someone who controls the main server can leave out an entry before it gets a number.
+- **Nightly file check:** the Auditor reads the files itself, some each night, all within 30 days. It needs read-only access to the evidence storage.
+- **Test changed:** one test wanted no entry after a refused attempt. The SRS wants one (FR-LOG-01). The test now asks for exactly one entry, marked refused, for each attempt.
 
 ### [ ] D-52 · Checks when a case is opened, released or downloaded (F6.8, F6.9) — 2026-12-22
 - **Auditor switched off:** a case can still be opened, and the page says that the Auditor's copy was not compared. A release or a download is refused.
