@@ -183,9 +183,16 @@ func userRec(a actor, name string) map[string]any {
 	return map[string]any{"user_id": a.ID, "name": name, "role": string(a.Role), "cert_sha256": certHex(a.Cert), "active": true}
 }
 
+// parallel holds the tests already marked to run side by side.
+var parallel sync.Map
+
 // newEnv makes an empty test database with the installation sequence and one io user.
+// Each test has its own database and store, so the tests of this package run side by side.
 func newEnv(t *testing.T) env {
 	t.Helper()
+	if _, again := parallel.LoadOrStore(t, true); !again {
+		t.Parallel() // allowed once per test; some tests make two databases
+	}
 	u, super := dbtest.New(t)
 	if err := db.Migrate(context.Background(), super, db.Migrations); err != nil {
 		t.Fatal(err)
