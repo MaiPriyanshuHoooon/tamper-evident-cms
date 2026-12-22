@@ -131,17 +131,37 @@ export function itemData(i: ItemForm) {
   };
 }
 
-/** What the server would refuse across fields; single empty fields are marked "required" in the form. */
-export function detailsProblems(f: DetailsForm): string[] {
-  const refs = [[f.fir_no, f.fir_date], [f.gd_no, f.gd_date], [f.order_no, f.order_date]];
-  const out: string[] = [];
-  if (!refs.some(([no, date]) => no && date)) out.push("Give the number and date of the FIR, the General Diary entry or the court order.");
-  if (refs.some(([no, date]) => !no !== !date)) out.push("Each FIR, General Diary entry or court order needs both its number and its date.");
-  if (!f.due_date !== !f.due_reason) out.push("Give the legal due date and its reason together, or neither.");
-  if (!f.priority_requested) out.push("Choose the priority requested.");
-  if (!f.pending) out.push("Say whether the matter was pending before 1 July 2024.");
+const REQUIRED: [keyof DetailsForm, string][] = [
+  ["registered_on", "Enter the date registered."],
+  ["unit", "Enter the unit."],
+  ["offence", "Enter the nature of the offence."],
+  ["exam_required", "Enter the examination required."],
+  ["priority_requested", "Choose the priority requested."],
+  ["priority_reason", "Enter the reason for the priority."],
+  ["police_station", "Enter the police station."],
+  ["court", "Enter the forwarding court."],
+  ["pending", "Say whether the matter was pending before 1 July 2024."],
+];
+const REFS = [["fir_no", "fir_date"], ["gd_no", "gd_date"], ["order_no", "order_date"]] as const;
+
+/** What the server (cases.ParseDetails) would refuse as missing, by the field to show it at. Checked before step 2. */
+export function detailsFieldProblems(f: DetailsForm): Partial<Record<keyof DetailsForm, string>> {
+  const out: Partial<Record<keyof DetailsForm, string>> = {};
+  const blank = (key: keyof DetailsForm) => !f[key].trim();
+  // The server's form of a case reference (D-13).
+  if (!/^[0-9]{1,6}\/[0-9]{4}$/.test(f.case_ref)) out.case_ref = "Enter the case reference as number/year, for example 311/2026.";
+  for (const [key, message] of REQUIRED) if (blank(key)) out[key] = message;
+  if (!f.sections.split(";").some((s) => s.trim())) out.sections = "Enter at least one section of law.";
+  if (REFS.every(([no, date]) => blank(no) && blank(date))) out.fir_no = "Give the number and date of the FIR, the General Diary entry or the court order.";
+  for (const [no, date] of REFS) {
+    if (blank(no) !== blank(date)) out[blank(no) ? no : date] = "Each FIR, General Diary entry or court order needs both its number and its date.";
+  }
+  if (f.due_date && blank("due_reason")) out.due_reason = "Give the reason for the legal due date.";
+  if (!f.due_date && !blank("due_reason")) out.due_date = "Give the legal due date for this reason, or clear the reason.";
   return out;
 }
+
+export const detailsProblems = (f: DetailsForm) => [...new Set(Object.values(detailsFieldProblems(f)))];
 
 export function itemProblems(i: ItemForm): string[] {
   const out: string[] = [];

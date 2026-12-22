@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Receiving, Returning } from "./api";
 import { CaseDetails, isTyped, ItemEditor, ItemsTable, LockField, NewCaseScreen } from "./intake";
-import { detailsData, detailsProblems, EMPTY_DETAILS, itemData, itemProblems, newItem, nextMark, type DetailsForm, type ItemForm } from "./intakeData";
+import { detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, itemData, itemProblems, newItem, nextMark, type DetailsForm, type ItemForm } from "./intakeData";
 import { EMPTY_RECEIPT, receiveData, ReceiveView, returnData, ReturnView, seenDiffers, type Receipt } from "./signing";
 
 const noop = () => {};
@@ -57,6 +57,36 @@ describe("what would be lost if the sign-in ended", () => {
     expect(isTyped(EMPTY_DETAILS, [{ kind: "request_letter", name: "a.pdf", size: 1, sha256: hash }], [], null)).toBe(true);
     expect(isTyped(EMPTY_DETAILS, [], [item], null)).toBe(true);
     expect(isTyped(EMPTY_DETAILS, [], [], newItem("sim", "A"))).toBe(true);
+  });
+});
+
+describe("leaving step 1", () => {
+  const required = ["case_ref", "registered_on", "unit", "offence", "exam_required", "priority_requested", "priority_reason", "police_station", "sections", "court", "pending"] as const;
+
+  it("asks for every field the server requires, each at its own field", () => {
+    const empty = detailsFieldProblems(EMPTY_DETAILS);
+    expect(Object.keys(empty).sort()).toEqual([...required, "fir_no"].sort());
+    for (const key of required) {
+      const blank = key === "sections" ? " ; " : key === "priority_requested" || key === "pending" ? "" : "  ";
+      expect(Object.keys(detailsFieldProblems({ ...details, [key]: blank }))).toEqual([key]);
+    }
+    expect(detailsFieldProblems(details)).toEqual({});
+  });
+
+  it("marks the missing half of a pair, and a case reference the server would refuse", () => {
+    expect(Object.keys(detailsFieldProblems({ ...details, fir_date: "" }))).toContain("fir_date");
+    expect(Object.keys(detailsFieldProblems({ ...details, gd_date: "2026-12-01" }))).toEqual(["gd_no"]);
+    expect(Object.keys(detailsFieldProblems({ ...details, due_date: "2027-01-01" }))).toEqual(["due_reason"]);
+    expect(detailsFieldProblems({ ...details, case_ref: "318-2026" }).case_ref).toContain("311/2026");
+  });
+
+  it("shows the message at the field, and opens the folded part that holds one", () => {
+    const form = { ...details, unit: "", gd_date: "2026-12-01" };
+    const page = html(<CaseDetails form={form} set={noop} officer="R. Sharma" docs={[]} addDoc={noop} errors={detailsFieldProblems(form)} />);
+    expect(page).toMatch(/Unit<input[^>]*aria-invalid="true"[^>]*\/><span class="field-error">Enter the unit\./);
+    expect(page.match(/class="field-error"/g)).toHaveLength(2);
+    expect(page).toContain('<details class="more wide" open="">');
+    expect(html(<CaseDetails form={details} set={noop} officer="R. Sharma" docs={[]} addDoc={noop} />)).not.toContain("field-error");
   });
 });
 

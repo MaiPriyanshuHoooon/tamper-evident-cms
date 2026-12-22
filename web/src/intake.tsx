@@ -6,7 +6,7 @@ import { formatDateTime } from "./format";
 import { fileSize, PickFile } from "./files";
 import { Icon } from "./icons";
 import {
-  detailsData, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemProblems, newItem, nextMark,
+  detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemProblems, newItem, nextMark,
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
 import { ActionButton, type Outcome } from "./motion";
@@ -31,7 +31,12 @@ export function draftBody(details: DetailsForm, items: ItemForm[], docs: Doc[]) 
   };
 }
 
-function Field({ label, value, set, wide, ...input }: {
+function FieldError({ message }: { message?: string }) {
+  return message ? <span className="field-error">{message}</span> : null;
+}
+
+function Field({ label, value, set, wide, error, ...input }: {
+  error?: string;
   label: string;
   value: string;
   set?: (v: string) => void;
@@ -40,7 +45,8 @@ function Field({ label, value, set, wide, ...input }: {
   return (
     <label className={wide ? "field wide" : "field"}>
       {label}
-      <input {...input} value={value} readOnly={!set} onChange={(ev) => set?.(ev.target.value)} />
+      <input {...input} value={value} readOnly={!set} onChange={(ev) => set?.(ev.target.value)} aria-invalid={error ? true : undefined} />
+      <FieldError message={error} />
     </label>
   );
 }
@@ -68,14 +74,15 @@ export function Problems({ list }: { list: string[] }) {
   );
 }
 
-export function CaseDetails({ form, set, officer, docs, addDoc }: {
+export function CaseDetails({ form, set, officer, docs, addDoc, errors = {} }: {
+  errors?: ReturnType<typeof detailsFieldProblems>;
   form: DetailsForm;
   set: (patch: Partial<DetailsForm>) => void;
   officer: string;
   docs: Doc[];
   addDoc: (d: Doc) => void;
 }) {
-  const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }) });
+  const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }), error: errors[key] });
   return (
     <div className="columns">
       <div className="stack">
@@ -88,10 +95,14 @@ export function CaseDetails({ form, set, officer, docs, addDoc }: {
             <Field label="Nature of offence" {...field("offence")} required />
             <label className="field wide">
               Examination required, in order of importance
-              <textarea rows={3} required value={form.exam_required} onChange={(ev) => set({ exam_required: ev.target.value })} />
+              <textarea rows={3} required value={form.exam_required} onChange={(ev) => set({ exam_required: ev.target.value })} aria-invalid={errors.exam_required ? true : undefined} />
+              <FieldError message={errors.exam_required} />
             </label>
-            <Choice legend="Priority requested" name="priority" value={form.priority_requested} onChange={(v) => set({ priority_requested: v })}
-              options={[["critical", "Critical"], ["urgent", "Urgent"], ["routine", "Routine"]]} />
+            <div className="field">
+              <Choice legend="Priority requested" name="priority" value={form.priority_requested} onChange={(v) => set({ priority_requested: v })}
+                options={[["critical", "Critical"], ["urgent", "Urgent"], ["routine", "Routine"]]} />
+              <FieldError message={errors.priority_requested} />
+            </div>
             <Field label="Reason" {...field("priority_reason")} required />
           </div>
         </Card>
@@ -100,7 +111,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc }: {
             <Field label="FIR number" {...field("fir_no")} />
             <Field label="FIR date" {...field("fir_date")} type="date" />
             <Field label="Police station" {...field("police_station")} required />
-            <details className="more wide">
+            <details className="more wide" open={errors.gd_no || errors.gd_date || errors.order_no || errors.order_date ? true : undefined}>
               <summary>General Diary entry or court order</summary>
               <div className="form">
                 <Field label="General Diary number" {...field("gd_no")} />
@@ -115,6 +126,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc }: {
             <Field label="Reason for this date" {...field("due_reason")} />
             <div className="wide">
               <Choice legend="Was this matter pending before 1 July 2024?" name="pending" value={form.pending} onChange={(v) => set({ pending: v })} options={YES_NO} />
+              <FieldError message={errors.pending} />
               <span className="sub">This decides which certificate the court needs.</span>
             </div>
           </div>
@@ -302,6 +314,8 @@ export function NewCaseScreen({ me }: { me: Me }) {
   const [editing, setEditing] = useState<ItemForm | null>(null);
   const [lock, setLock] = useState<Lock>(NO_LOCK);
   const [problems, setProblems] = useState<string[]>([]);
+  // Set by "Next": the messages at the fields then follow what is typed.
+  const [checked, setChecked] = useState(false);
   const [draftId, setDraftId] = useState("");
   const [savedAt, setSavedAt] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -352,10 +366,13 @@ export function NewCaseScreen({ me }: { me: Me }) {
     setLock(NO_LOCK);
   };
 
+  const errors = checked ? detailsFieldProblems(details) : {};
   const next = () => {
-    const found = detailsProblems(details);
-    setProblems(found);
-    if (found.length === 0) setStep(2);
+    setChecked(true);
+    if (detailsProblems(details).length === 0) {
+      setProblems([]);
+      setStep(2);
+    }
   };
   const edit = (item: ItemForm) => {
     setEditing(item);
@@ -377,8 +394,8 @@ export function NewCaseScreen({ me }: { me: Me }) {
       <Stepper step={step} />
       {step === 1 && (
         <>
-          <Problems list={problems} />
-          <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} />
+          <Problems list={Object.keys(errors).length > 0 ? ["Correct the fields marked below."] : []} />
+          <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} errors={errors} />
         </>
       )}
       {step === 2 && (
