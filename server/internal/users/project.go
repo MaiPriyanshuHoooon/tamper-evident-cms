@@ -79,10 +79,16 @@ func Project(blocks []ledger.Block) ([]User, error) {
 // the certificate registered for its actor, and the record each confirming
 // block put in force, in block order.
 type projection struct {
-	users   []User
-	checked []userBlock
-	history []User
+	users      []User
+	checked    []userBlock
+	history    []User
+	proposals  []Proposal // not confirmed, oldest first
+	installing bool       // no block has ended installation
+	other      bool       // the blocks hold an action that is not a user action
 }
+
+// open reports whether the first users may still be made (D-9).
+func (p projection) open() bool { return p.installing && !p.other }
 
 // History is the record of every user after each confirming block, built by
 // VerifiedHistory from signature-checked user blocks only.
@@ -185,7 +191,8 @@ func project(blocks []ledger.Block) (projection, error) {
 	byID := map[string]User{}
 	proposals := map[string]*proposal{} // by the proposal's one-time ID
 	named := map[string]User{}          // installation proposals, by user_id
-	installing := true
+	installing, other := true, false
+	var order []string         // the IDs of the proposals, oldest first
 	var installActors []string // proposer and confirmer of each record confirmed during installation
 	for _, b := range blocks {
 		e, err := ledger.ParseEnvelope(b.Envelope)
@@ -204,6 +211,7 @@ func project(blocks []ledger.Block) (projection, error) {
 			return projection{}, fmt.Errorf("users: block %d: content: %w", b.N, err)
 		}
 		if c.Action != actionProposed && c.Action != actionConfirmed {
+			other = true
 			continue
 		}
 		signer, err := checkSigned(b.N, e, c.Actor, c.Case)
@@ -252,6 +260,7 @@ func project(blocks []ledger.Block) (projection, error) {
 				named[rec.UserID] = rec
 			}
 			proposals[c.ID] = &proposal{proposer: c.Actor, rec: rec, version: cur.LastBlock}
+			order = append(order, c.ID)
 			continue
 		}
 		p, ok := proposals[proposalID]
@@ -298,7 +307,14 @@ func project(blocks []ledger.Block) (projection, error) {
 		out = append(out, u)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UserID < out[j].UserID })
-	return projection{users: out, checked: checked, history: history}, nil
+	var waiting []Proposal
+	for _, id := range order {
+		if p := proposals[id]; !p.confirmed {
+			waiting = append(waiting, Proposal{ID: id, Proposer: p.proposer, Record: p.rec})
+		}
+	}
+	return projection{users: out, checked: checked, history: history,
+		proposals: waiting, installing: installing, other: other}, nil
 }
 
 // rolesActive reports whether an active Super Admin, Lab Manager and Auditor all exist.

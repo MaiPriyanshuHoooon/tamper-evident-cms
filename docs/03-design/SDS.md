@@ -86,7 +86,7 @@ decisions(case_ref, block, step, by, decision, reason, handed_by, received_by)
 ```
 files(sha256, alg, size, media_type, path, stored_at)       -- what is in write-once storage
 drafts(id, io, body, updated_at)                            -- a case before the IO signs it
-pending_actions(id, user_id, content, expires_at)           -- prepared, not yet signed
+pending_actions(id, user_id, content, expires_at)           -- prepared case actions, not yet signed (F5.7; no migration makes it yet)
 item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
                                                              -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc)
@@ -162,14 +162,14 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 - `sig` is over the `content` bytes exactly as they stand in the envelope. In Go they are read as `json.RawMessage`, never decoded and re-encoded.
 - `certs` is the full certificate chain. `crls` is the fingerprint of each revocation list used; the lists themselves are in `revocation_lists` and at the Auditor (FR-SIG-01).
 - A **session action** has no `signatures`. In its place the block holds `"session":{"no":<sign-in record number>}` and the kind `"session"`. The number is not secret. It is never the session ID or token. A session block is a case block: it has the case's running number `case_seq` and is counted with the others. The code covers it in the same way (§3.7).
-- Normally there is one signature. A hold release has two, and the installation blocks have three. A hold block is signed with the Auditor server's own key.
+- Normally there is one signature. A hold release has two. A hold block is signed with the Auditor server's own key.
 
 `limit:` the full chain is repeated in every block; store issuer certificates once by fingerprint if the ledger's size becomes a problem.
 
 ### 3.3 Append
 **Prepare** (`POST …/prepare`)
 1. Check the session, role, state and hold (§7).
-2. Make the content and its one-time ID. Keep the bytes in `pending_actions` for 10 minutes. Return them to the browser.
+2. Make the content and its one-time ID. Keep the bytes in `pending_actions` for 10 minutes. Return them to the browser. Installation is different: it keeps them in memory (§11).
 
 **Commit** (`POST …/commit` with the ID, signature and certificate; a session action sends the ID only, and the server uses the sign-in)
 1. *Before any lock:* load the stored content by ID. It must belong to this user and not have expired. Check the signature over those bytes, the certificate chain and the revocation lists. Ask the Auditor about the hold.
@@ -482,6 +482,19 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Web pages:** `cms-server` serves the built pages from the `web` folder. No path or link leaves that folder. Files under `assets/` are cached for a year, everything else is asked again. An address without a file ending gets `index.html`; a missing file gets 404.
 - **Web API:** JSON over HTTPS under `/api/`. Session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes. Each endpoint lists the roles allowed; anything not listed is refused (FR-AUTH-03).
 - **Signing:** `prepare`, then `commit` (§3.3).
+- **Endpoints without a sign-in** (first users and account set-up; nobody has an account yet, the DSC proves the officer):
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /api/setup/installation` | | `{open, users, proposals}`; once installation has ended only `{open: false}` |
+| `POST /api/setup/installation/prepare` | `user.proposed` with the record and its certificate chain, or `user.confirmed` with the proposal | `{id, content}`; the server reads the fingerprint from the certificate |
+| `POST /api/setup/installation/commit` | `{id, chain, signature}` | `{block}`; the server adds the fingerprint of the list of cancelled DSCs |
+| `POST /api/setup/challenge` | | `{id, challenge}`, in the sign-in form, held apart from the sign-in challenges |
+| `POST /api/setup/account` | `{id, user_id, password, chain, signature}` | `{setup_id, secret, otpauth}`; nothing is stored |
+| `POST /api/setup/account/confirm` | `{setup_id, otp}` | 204; the password hash and the encrypted secret are stored |
+
+  - Installation is open while the ledger holds only user blocks and no block has ended it (D-9). This is read from the ledger, never from who is active now. `commit` checks it again under the ledger lock. Both calls answer 409 once it has ended.
+  - A prepared installation step is held in the memory of the server for 10 minutes, at most 20 for one address and 50 in all. Any `commit` uses it up. A restart loses it; the officer prepares it again.
 - **DSC in the browser:** a local signing helper on the officer's PC talks to the USB token over PKCS#11. It **shows the content it was given to sign**. The token PIN is typed once per sitting, at sign-in; after that each signature is one click on "Sign" (§3.7, FR-SIG-05). It opens any file being uploaded **with its own file picker**, works out its SHA-256 itself and refuses if it differs; for an action that adds files (`case.registered`, `case.resubmitted`, `case.accepted`, `items.received`, `item.imaged`, `report.signed`, `items.resealed`) it refuses content that names the fingerprint of a file the officer did not pick in this sitting; for every other action it shows the fingerprints. The sign-in challenge has a form of its own, `cms-sign-in:v1:` and 64 hexadecimal characters, so that it can never be read as an action. It keeps a list of what was signed and checks each Auditor receipt with the Auditor's key, installed with it; an entry with no receipt after 5 minutes is shown to the officer as a warning. At step 10 it fingerprints the report received and compares it with the fingerprint named in the release block, fetched directly from the Auditor (§5.2, FR-SIG-04, FR-AUD-12). Which helper is decided by an ADR in B1.
 - **Between the servers,** with mutual TLS:
 
@@ -532,7 +545,13 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **One-time codes:** TOTP (RFC 6238) from an authenticator device. No SMS.
 - **Two-person user changes:** `user.proposed`, then `user.confirmed`, by two people with DSC. `project` builds `users` from these blocks, so a certificate changed directly in the database does not match and is found. The Auditor works out who holds which certificate from its own blocks.
 - **Auditor server:** one named administrator from outside the laboratory's IT staff, with no account in the system; encrypted disk and backups. Replacing the Auditor needs the Super Admin, the Lab Manager and this person (FR-ADM-05).
-- **Installation:** the first blocks register the Super Admin, the Lab Manager and the Auditor, signed by all three together.
+- **Installation:** six blocks register the Super Admin, the Lab Manager and the Auditor. Each step carries one signature, and each record is proposed by one person and confirmed by another (D-9). A refused `commit` is recorded as `installation`, `refused:…`, user `unknown`, with the fingerprint of the certificate presented.
+- **Account set-up** (F5.6):
+  - Both calls judge the user and the certificate from the ledger with its signatures checked, not from the `users` table alone: active user, this certificate, not on the current list of cancelled DSCs, no password set.
+  - A password has at least 12 characters and at most 1024 bytes.
+  - The authenticator secret is 20 random bytes, shown once. It waits in memory for 10 minutes, takes 5 codes, and a new start replaces it. The code used is remembered, so it cannot sign in. A stored password is never replaced.
+  - Attempts are limited with the same numbers as sign-in. With the DSC token, each start also counts until a code confirms it.
+  - Every refusal of a started attempt gets the same answer. Audit action `account.setup`.
 - **Uploads:** size and type limits; stored under the fingerprint only, with no user-supplied path.
 - **Secrets on disk:** files with 0600 permissions, never in git. The Auditor's signing key exists only on the Auditor server. The servers share no credentials.
 - **Signing programs and the Auditor:** a signing program reaches the Auditor only through the three calls in §11, over TLS with the officer's DSC certificate as its client certificate (the token is unlocked for the sitting). The Auditor checks the certificate against its own user blocks and applies the same rule as FR-AUTH-03: an officer gets receipts only for blocks they signed, and release blocks only for their own cases. Every call is in the Auditor's audit log. Mismatch alerts are limited per officer, and each names the officer who sent it.

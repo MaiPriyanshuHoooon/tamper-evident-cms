@@ -33,3 +33,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 27 | [Limits on sign-in](27-limits-on-sign-in.md) | Sign-in |
 | 28 | [Correcting a record that cannot be changed](28-correcting-an-add-only-record.md) | FR-LED-05 |
 | 29 | [What a server tells the browser](29-what-a-server-tells-the-browser.md) | The server program |
+| 30 | [The first password and authenticator](30-first-password-and-authenticator.md) | FR-AUTH-01 |

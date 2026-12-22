@@ -16,8 +16,8 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 )
 
-// maxBody is the largest sign-in request: an ID, a password, a code, a
-// certificate chain and a signature.
+// maxBody is the largest request without a session, such as a sign-in: an ID, a
+// password, a code, a certificate chain and a signature.
 const maxBody = 32 << 10
 
 // signIns serves the sign-in, sign-out and "who am I" endpoints.
@@ -29,9 +29,9 @@ type signIns struct {
 
 // ownPage reports whether the request may come from the system's own pages: a
 // browser names another site in Origin.
-func (s *signIns) ownPage(w http.ResponseWriter, r *http.Request) bool {
+func ownPage(w http.ResponseWriter, r *http.Request, origin string) bool {
 	w.Header().Set("Cache-Control", "no-store")
-	if o := r.Header.Get("Origin"); o != "" && o != s.cfg.Origin {
+	if o := r.Header.Get("Origin"); o != "" && o != origin {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return false
 	}
@@ -62,16 +62,29 @@ func fail(w http.ResponseWriter, what string, err error) {
 	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 }
 
-func (s *signIns) challenge(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
-	if !s.ownPage(w, r) {
+// tooMany answers 429, and says how long to wait if that is known.
+func tooMany(w http.ResponseWriter, wait time.Duration) {
+	if wait > 0 {
+		w.Header().Set("Retry-After", strconv.FormatInt(int64((wait+time.Second-1)/time.Second), 10))
+	}
+	http.Error(w, "too many attempts", http.StatusTooManyRequests)
+}
+
+// giveChallenge answers with a new challenge of store.
+func giveChallenge(w http.ResponseWriter, r *http.Request, cfg Config, store *challenges) {
+	if !ownPage(w, r, cfg.Origin) {
 		return
 	}
-	id, raw, ok := s.challenges.issue(address(r), s.cfg.Now())
+	id, raw, ok := store.issue(address(r), cfg.Now())
 	if !ok {
-		http.Error(w, "too many attempts", http.StatusTooManyRequests)
+		tooMany(w, 0)
 		return
 	}
 	writeJSON(w, map[string]any{"id": id, "challenge": raw})
+}
+
+func (s *signIns) challenge(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
+	giveChallenge(w, r, s.cfg, s.challenges)
 }
 
 type signInForm struct {
@@ -85,7 +98,7 @@ type signInForm struct {
 
 // readForm reads exactly one JSON object of known fields, at most maxBody long.
 // If it cannot, it answers and returns false.
-func readForm(w http.ResponseWriter, r *http.Request, f *signInForm) bool {
+func readForm(w http.ResponseWriter, r *http.Request, f any) bool {
 	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
 		http.Error(w, http.StatusText(http.StatusUnsupportedMediaType), http.StatusUnsupportedMediaType)
 		return false
@@ -127,7 +140,7 @@ func parseChain(der [][]byte) []*x509.Certificate {
 
 func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	var f signInForm
-	if !s.ownPage(w, r) || !readForm(w, r, &f) {
+	if !ownPage(w, r, s.cfg.Origin) || !readForm(w, r, &f) {
 		return
 	}
 	// An attempt is checked and recorded to the end even if the caller hangs up,
@@ -136,7 +149,7 @@ func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session
 	ip, now := address(r), s.cfg.Now()
 	// Every attempt uses up its challenge. nil, for one that is unknown, used or
 	// expired, is refused like a wrong signature.
-	expected := s.challenges.take(f.ID, now)
+	expected, _ := s.challenges.take(f.ID, now)
 	attempt := auth.Attempt{Password: f.Password, Code: f.OTP, Chain: parseChain(f.Chain),
 		Challenge: expected, ChallengeSig: f.Signature}
 
@@ -152,8 +165,7 @@ func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session
 			fail(w, "record a limited sign-in", err)
 			return
 		}
-		w.Header().Set("Retry-After", strconv.FormatInt(int64((wait+time.Second-1)/time.Second), 10))
-		http.Error(w, "too many attempts", http.StatusTooManyRequests)
+		tooMany(w, wait)
 		return
 	}
 

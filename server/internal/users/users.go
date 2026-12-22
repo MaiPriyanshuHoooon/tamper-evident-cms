@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -19,6 +20,77 @@ import (
 // certificate. A confirmation writes the changed users row in the same
 // transaction as the block.
 func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
+	return save(ctx, conn, s, savedAt, roots, lists, false)
+}
+
+// ErrInstallationEnded means that the first users can no longer be made.
+var ErrInstallationEnded = errors.New("users: installation has ended")
+
+// SaveFirst is Save for installation (D-9), which needs no sign-in. It returns ErrInstallationEnded, under
+// the ledger lock, unless installation is still open when the block is saved (see FirstUsers).
+func SaveFirst(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
+	return save(ctx, conn, s, savedAt, roots, lists, true)
+}
+
+// Installation is the state of the first users (D-9), as the ledger tells it.
+type Installation struct {
+	Open      bool       // false for ever once it is false; the lists below are then empty
+	Users     []User     // confirmed records
+	Proposals []Proposal // not yet confirmed, oldest first
+}
+
+// Proposal is a user record that waits for its confirmation.
+type Proposal struct {
+	ID       string // the one-time ID of the user.proposed block
+	Proposer string
+	Record   User
+}
+
+// FirstUsers reads the state of installation from the ledger. It is open while the ledger holds nothing but
+// user blocks and no block has ended installation. Who is active now does not open it again. While it is open,
+// every block's signature is checked as VerifiedHistory checks it.
+func FirstUsers(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *auth.RevocationLists) (Installation, error) {
+	blocks, err := allBlocks(ctx, conn)
+	if err != nil {
+		return Installation{}, err
+	}
+	p, err := project(blocks)
+	if err != nil || !p.open() {
+		return Installation{}, err
+	}
+	if p, err = verified(ctx, blocks, roots, lists); err != nil {
+		return Installation{}, err
+	}
+	return Installation{Open: true, Users: p.users, Proposals: p.proposals}, nil
+}
+
+// Current returns the record of userID as the ledger holds it now, with the rules and every signature checked
+// (VerifiedHistory). It is false when the ledger holds no such user. It does not read the users table.
+//
+// limit: every block is read, as in Save.
+func Current(ctx context.Context, conn *sql.DB, userID string, roots *x509.CertPool, lists *auth.RevocationLists) (User, bool, error) {
+	blocks, err := allBlocks(ctx, conn)
+	if err != nil {
+		return User{}, false, err
+	}
+	h, err := VerifiedHistory(ctx, blocks, roots, lists)
+	if err != nil {
+		return User{}, false, err
+	}
+	u, ok := h.At(math.MaxInt64, userID)
+	return u, ok, nil
+}
+
+func allBlocks(ctx context.Context, conn *sql.DB) ([]ledger.Block, error) {
+	tx, err := conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("users: read blocks: begin: %w", err)
+	}
+	defer tx.Rollback() // nothing to commit
+	return readBlocks(ctx, tx)
+}
+
+func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, first bool) (ledger.Block, error) {
 	var c struct {
 		Action string `json:"action"`
 	}
@@ -37,6 +109,15 @@ func Save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 			blocks, err := readBlocks(ctx, tx)
 			if err != nil {
 				return err
+			}
+			if first {
+				before, err := project(blocks)
+				if err != nil {
+					return err
+				}
+				if !before.open() {
+					return ErrInstallationEnded
+				}
 			}
 			blocks = append(blocks, next)
 			if err := checkChain(blocks); err != nil {

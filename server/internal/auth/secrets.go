@@ -47,15 +47,10 @@ func (s Secrets) SetCredentials(ctx context.Context, db *sql.DB, userID, passwor
 	if err != nil {
 		return err
 	}
-	g, err := s.gcm()
+	enc, err := s.seal(userID, totpSecret)
 	if err != nil {
 		return err
 	}
-	nonce := make([]byte, g.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return fmt.Errorf("auth: nonce: %w", err)
-	}
-	enc := g.Seal(nonce, nonce, totpSecret, []byte(userID))
 	_, err = db.ExecContext(ctx, `
 		INSERT INTO user_secrets (user_id, password_hash, totp_enc, totp_last_step)
 		VALUES ($1, $2, $3, 0)
@@ -64,6 +59,59 @@ func (s Secrets) SetCredentials(ctx context.Context, db *sql.DB, userID, passwor
 		userID, hash, enc)
 	if err != nil {
 		return fmt.Errorf("auth: store credentials: %w", err)
+	}
+	return nil
+}
+
+// seal encrypts the TOTP secret of userID under a fresh random nonce.
+func (s Secrets) seal(userID string, totpSecret []byte) ([]byte, error) {
+	g, err := s.gcm()
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, g.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, fmt.Errorf("auth: nonce: %w", err)
+	}
+	return g.Seal(nonce, nonce, totpSecret, []byte(userID)), nil
+}
+
+// ErrAlreadySet means the account has a password and an authenticator.
+var ErrAlreadySet = errors.New("auth: the account is already set up")
+
+// CreateCredentials stores the first password hash and TOTP secret of e.UserID and queues e, in one
+// transaction. step is the TOTP step the officer proved the authenticator with, so that the same code cannot
+// sign in. It never replaces a stored row: it returns ErrAlreadySet.
+func (s Secrets) CreateCredentials(ctx context.Context, db *sql.DB, passwordHash string, totpSecret []byte, step int64, e auditlog.Event) error {
+	if len(totpSecret) < minTOTPSecret {
+		return errShortTOTPSecret
+	}
+	enc, err := s.seal(e.UserID, totpSecret)
+	if err != nil {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("auth: begin: %w", err)
+	}
+	defer tx.Rollback() // no-op after Commit
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO user_secrets (user_id, password_hash, totp_enc, totp_last_step)
+		VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING`,
+		e.UserID, passwordHash, enc, step)
+	if err != nil {
+		return fmt.Errorf("auth: store credentials: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("auth: store credentials: %w", err)
+	} else if n != 1 {
+		return ErrAlreadySet
+	}
+	if err := auditlog.Queue(ctx, tx, e); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("auth: commit: %w", err)
 	}
 	return nil
 }
@@ -97,38 +145,44 @@ func (s Secrets) Identify(ctx context.Context, db *sql.DB, userID string, a Atte
 	if err != nil || !found {
 		return Caller{}, err
 	}
-	c := Caller{Known: true, Role: role}
-	if possession(acct, a, expected, roots, now) == nil {
-		err = notWithdrawn(ctx, db, acct, a, roots, now)
-		if err != nil && !errors.Is(err, ErrSignInRefused) {
-			return Caller{}, err
-		}
-		c.HasToken = err == nil
+	err = CheckToken(ctx, db, a, acct.CertSHA256, expected, roots, now)
+	if err != nil && !errors.Is(err, ErrSignInRefused) {
+		return Caller{}, err
 	}
-	return c, nil
+	return Caller{Known: true, Role: role, HasToken: err == nil}, nil
 }
 
-// notWithdrawn applies to a sign-in the rule a signature has (CheckSignature):
-// the newest stored revocation list of the certificate's issuer must be current
-// and must not revoke it. It refuses as "certificate"; any other error is a
-// fault. The certificate has already passed CheckCertificate.
-func notWithdrawn(ctx context.Context, db *sql.DB, acct Account, a Attempt, roots *x509.CertPool, now time.Time) error {
-	path, err := signerPath(a.Chain, roots, acct.CertSHA256, now)
+// CheckToken refuses an attempt that does not show the DSC token of the registered certificate: the
+// certificate, its signature over the server's challenge, and the rule of CurrentList. It checks no password
+// and no code. A refusal wraps ErrSignInRefused; any other error is a fault.
+func CheckToken(ctx context.Context, db *sql.DB, a Attempt, registered [32]byte, expected []byte, roots *x509.CertPool, now time.Time) error {
+	if err := possession(Account{CertSHA256: registered}, a, expected, roots, now); err != nil {
+		return err
+	}
+	_, err := CurrentList(ctx, db, a.Chain, roots, registered, now)
+	return err
+}
+
+// CurrentList applies to a certificate in use the rule a signature has (CheckSignature): it passes
+// CheckCertificate, and the newest stored revocation list of its issuer is current and does not revoke it. It
+// returns the SHA-256 of that list. It refuses as "certificate"; any other error is a fault.
+func CurrentList(ctx context.Context, db *sql.DB, chain []*x509.Certificate, roots *x509.CertPool, registered [32]byte, now time.Time) ([32]byte, error) {
+	path, err := signerPath(chain, roots, registered, now)
 	if err != nil {
-		return refuse("certificate")
+		return [32]byte{}, refuse("certificate")
 	}
 	leaf, issuer := path[0], path[1]
-	_, crl, err := (&RevocationLists{DB: db}).NewestAt(ctx, issuer, now)
+	hash, crl, err := (&RevocationLists{DB: db}).NewestAt(ctx, issuer, now)
 	switch {
 	case errors.Is(err, ErrNoRevocationList):
-		return refuse("certificate")
+		return [32]byte{}, refuse("certificate")
 	case err != nil:
-		return err
+		return [32]byte{}, err
 	case !crl.NextUpdate.IsZero() && crl.NextUpdate.Before(now),
 		CheckNotRevoked(leaf, issuer, crl, now) != nil:
-		return refuse("certificate")
+		return [32]byte{}, refuse("certificate")
 	}
-	return nil
+	return hash, nil
 }
 
 // unknownUser is recorded in place of a user ID that names no account, because
@@ -149,7 +203,7 @@ var noAccountHash = fmt.Sprintf("$argon2id$v=%d$%s$%s$%s", argon2.Version, argon
 	b64.EncodeToString(make([]byte, argonSaltLen)), b64.EncodeToString(make([]byte, argonKeyLen)))
 
 // Authenticate runs SignIn for userID against the stored account, then checks
-// that the certificate is not withdrawn (notWithdrawn). On success
+// that the certificate is not withdrawn (CurrentList). On success
 // it records the used TOTP step, creates the session and queues a "signin ok"
 // event in one transaction, with the permanent sign-in record. On a refusal it queues only the refusal event and
 // returns the refusal error. Other errors are returned as they are.
@@ -164,7 +218,7 @@ func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a 
 	}
 	step, err := SignIn(acct, a, expected, roots, now)
 	if err == nil {
-		err = notWithdrawn(ctx, db, acct, a, roots, now)
+		_, err = CurrentList(ctx, db, a.Chain, roots, acct.CertSHA256, now)
 		if err != nil && !errors.Is(err, ErrSignInRefused) {
 			return "", Session{}, err
 		}

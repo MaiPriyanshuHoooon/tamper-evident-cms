@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -42,6 +43,25 @@ func argonKey(password string, salt []byte) []byte {
 	argonSlots <- struct{}{}
 	defer func() { <-argonSlots }()
 	return argon2.IDKey([]byte(password), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+}
+
+// The length of a password that an officer sets (D-44): at least MinPasswordChars characters, so that a
+// letter of any script counts once, and at most MaxPasswordBytes bytes, so that nobody can give Argon2id an
+// input without end.
+const (
+	MinPasswordChars = 12
+	MaxPasswordBytes = 1024
+)
+
+// ErrPasswordLength means a new password is too short or too long.
+var ErrPasswordLength = fmt.Errorf("the password must have at least %d characters and at most %d bytes", MinPasswordChars, MaxPasswordBytes)
+
+// CheckNewPassword refuses a password that may not be set. Sign-in does not use it.
+func CheckNewPassword(password string) error {
+	if utf8.RuneCountInString(password) < MinPasswordChars || len(password) > MaxPasswordBytes {
+		return ErrPasswordLength
+	}
+	return nil
 }
 
 // HashPassword returns the Argon2id hash of password in PHC form (NFR-SEC-01).

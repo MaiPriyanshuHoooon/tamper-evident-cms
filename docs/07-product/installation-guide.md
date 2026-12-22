@@ -11,7 +11,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - `cms-auditor`, which receives the blocks.
 
 **What is still missing**
-- The first users cannot be registered (section 11, feature F5.6). So nobody can sign in on a newly installed system.
+- The screens for the first users and for passwords and authenticator devices are not built (section 11, module M5). The server does this work, but nobody can carry it out yet. So nobody can sign in on a newly installed system.
 - The pages show no case data: the server side behind them is not built (feature F5.7).
 
 **Rules**
@@ -481,31 +481,58 @@ Then `sudo systemctl enable --now cms-server` and `journalctl -u cms-server`.
 
 ## 11. First users
 
-The first accounts are made together, in one sitting. They are the first blocks of the ledger.
+The first accounts are made together, in one sitting. They are the first blocks of the ledger. Then each person sets a password and an authenticator device.
+
+**State**
+- `cms-server` does all the steps below.
+- The screens that carry them out: **Not available yet (screens of module M5).**
 
 **Before you start**
-- The first Super Admin, Lab Manager and Auditor are present, each with their own DSC token.
-- Only these people and the installers can reach the server.
+- The first Super Admin, Lab Manager and Auditor are present, each with their own DSC token and PIN.
+- Each has an authenticator device (a phone or device that shows one-time codes).
+- One computer with a browser, the signing program and the token driver (section 12). The people use it in turn, each with their own token.
+- Only these people and the installers can reach the server. Keep it so until section 11.3 is finished. These pages need no sign-in.
+- The server holds the current list of cancelled DSCs of each authority (section 9).
+- Each person notes the SHA-256 fingerprint of their own certificate from their own certificate file:
+```
+openssl x509 -inform der -in <certificate file> -noout -fingerprint -sha256
+```
+This command shows capital letters with colons. The system shows small letters without colons.
 
-**Order of steps** (each step is signed with the DSC of the person who acts)
+### 11.1 Order of steps
+Each step is signed with the DSC of the person who acts.
 1. The Super Admin proposes their own record.
 2. The Lab Manager proposes their own record.
-3. The Super Admin proposes the Auditor.
+3. The Super Admin proposes the Auditor. The Auditor's token is needed first, to read the Auditor's certificate. Then the Super Admin's token signs.
 4. The Lab Manager confirms the Auditor.
 5. The Auditor confirms the Super Admin.
 6. The Auditor confirms the Lab Manager. Installation ends here.
 
-**Rules**
+**Before each signature**
+- For a proposal, the signing program shows the user ID, name, role and certificate fingerprint. The person who signs compares the fingerprint with the note of its owner. Nobody types it.
+- For a confirmation, the signing program shows only the number of the proposal. Compare it with the "One-time ID" that the proposer's window showed. Write that ID down at each proposal. Check the name, role and fingerprint of the proposal on the set-up screen.
+
+### 11.2 Rules
 - Use one user ID and one certificate for each person.
 - Make only these three kinds of record during installation.
+- A step must be signed within 10 minutes after it is prepared. After that, or after a refusal, prepare it again.
+- An installation that was interrupted goes on where it stopped. Finished steps stay.
+- When installation has ended, these steps can never be opened again.
 - The Auditor checks the first blocks before the system is used.
 - If a mistake is made and installation cannot end, throw away the database and start again. Do this only before go-live.
-- Every later user is proposed and confirmed by two people.
+- Every later user is proposed and confirmed by two people. Steps for this from the pages: **Not available yet (feature F5.7).**
 
-**What is not built**
-- The rules above are in the program. A screen or command to carry them out: **Not available yet (feature F5.6).**
-- Signing in with the token works. Signing actions from the pages needs the server side of those pages: **Not available yet (feature F5.7).**
-- Setting each person's password and authenticator device: **Not available yet (feature F5.6).**
+### 11.3 Password and authenticator device
+Each person does this alone. Nobody else looks at the screen.
+1. Prove who you are with your DSC token and PIN.
+2. Type a user ID and a new password of at least 12 characters.
+3. Add the secret shown to your authenticator device. It is shown only once.
+4. Type the code that the device shows. Only now are the password and the device saved.
+
+- The secret must be typed or saved within 10 minutes. Five wrong codes end the attempt. Then start again.
+- A password that is set cannot be replaced. A forgotten password or a lost device has no remedy yet (open question for the owner).
+
+Signing actions from the pages needs the server side of those pages: **Not available yet (feature F5.7).**
 
 ## 12. Officers' computers
 
@@ -660,7 +687,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 7 | Master password of the main server sealed in two halves | [ ] | |
 | 8 | Keys in place with the right file rights; sealed copy of the lock PIN key | [ ] | |
 | 9 | Write-once storage refuses deletion; retention period recorded | [ ] | |
-| 10 | First users registered and first blocks checked by the Auditor | [ ] | |
+| 10 | First users registered, their passwords and authenticator devices set, and first blocks checked by the Auditor | [ ] | |
 | 11 | Checks of section 14 passed | [ ] | |
 | 12 | Items still "Not available yet" listed and accepted | [ ] | |
 

@@ -26,6 +26,9 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Configuration file**: the file that tells a server program its addresses, folders, keys and certificates. Only the program's account can read it.
 - **Content Security Policy** [L 28]: the instruction a server sends with each page that limits what the page may load and call.
 - **Release**: the built programs and web pages of one version, with a list of their fingerprints (`make release`).
+- **Account set-up** [L 30]: what an officer does once before the first sign-in: proves who they are with the DSC, sets a password and adds the authenticator device.
+- **Installation (first users)** [L 22]: the one sitting in which the first Super Admin, Lab Manager and Auditor are registered. Once ended it can never be opened again.
+- **otpauth address** [L 30]: the standard text that hands an authenticator secret to an authenticator device. It holds the secret, so it is shown once and never written down by the system.
 - **Emergency account** [L 19]: the one database account that may act as the table owner. Its password is in two sealed halves, held by the Lab Manager and the Auditor; using it raises a live alert.
 - **Reduced motion** [L 26]: a setting of the officer's computer. The screens then show everything at once, without animation.
 - **Removed item**: an item that a corrected registration leaves out. It is no longer part of the case; its row stays with the status "removed".

@@ -1,10 +1,10 @@
 package api
 
-// The open sign-in challenges and the counts of wrong attempts (SDS §12).
+// What is held for a short time (open challenges, prepared installation steps) and the
+// counts of wrong attempts (SDS §12).
 //
-// limit: both are held in the memory of one server process. A restart loses
-// them: an officer with an open challenge only tries again, and the counts start
-// from nothing. A second server process would need them in the database.
+// limit: all are held in the memory of one server process. A restart loses
+// them: an officer only tries again, and the counts start from nothing. A second server process would need them in the database.
 
 import (
 	"crypto/rand"
@@ -29,20 +29,26 @@ const (
 	countedAtOnce = 10_000
 )
 
-type openChallenge struct {
-	raw     []byte
+// held keeps values under IDs for a limited time, in memory, with a bound for one address and in all. What is
+// held is never pushed out to make room.
+type held[T any] struct {
+	mu          sync.Mutex
+	open        map[string]heldValue[T] // by ID
+	perAddress  map[string]int
+	life        time.Duration
+	mostAddress int
+	mostInAll   int
+}
+
+type heldValue[T any] struct {
+	value   T
 	address string
 	expires time.Time
 }
 
-type challenges struct {
-	mu         sync.Mutex
-	open       map[string]openChallenge // by ID
-	perAddress map[string]int
-}
-
-func newChallenges() *challenges {
-	return &challenges{open: map[string]openChallenge{}, perAddress: map[string]int{}}
+func newHeld[T any](life time.Duration, perAddress, atOnce int) *held[T] {
+	return &held[T]{open: map[string]heldValue[T]{}, perAddress: map[string]int{},
+		life: life, mostAddress: perAddress, mostInAll: atOnce}
 }
 
 func random32() []byte {
@@ -51,51 +57,64 @@ func random32() []byte {
 	return b
 }
 
-// issue makes a challenge in the form the signing program signs. It refuses
-// when the address or the whole store is full; a challenge already given is
-// never pushed out.
-func (c *challenges) issue(address string, now time.Time) (id string, raw []byte, ok bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	full := func() bool { return c.perAddress[address] >= challengesPerIP || len(c.open) >= challengesAtOnce }
+// put holds value under id. It refuses when the address or the whole store is full.
+func (h *held[T]) put(id string, value T, address string, now time.Time) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	full := func() bool { return h.perAddress[address] >= h.mostAddress || len(h.open) >= h.mostInAll }
 	if full() {
-		for id, o := range c.open {
+		for id, o := range h.open {
 			if now.After(o.expires) {
-				c.remove(id, o)
+				h.remove(id, o)
 			}
 		}
 		if full() {
-			return "", nil, false
+			return false
 		}
 	}
+	h.open[id] = heldValue[T]{value: value, address: address, expires: now.Add(h.life)}
+	h.perAddress[address]++
+	return true
+}
+
+// remove is called with h.mu held.
+func (h *held[T]) remove(id string, o heldValue[T]) {
+	delete(h.open, id)
+	if h.perAddress[o.address]--; h.perAddress[o.address] == 0 {
+		delete(h.perAddress, o.address)
+	}
+}
+
+// take uses up what is held under id. It is false if that is unknown, used or expired.
+func (h *held[T]) take(id string, now time.Time) (value T, ok bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	o, ok := h.open[id]
+	if !ok {
+		return value, false
+	}
+	h.remove(id, o)
+	if now.After(o.expires) {
+		return value, false
+	}
+	return o.value, true
+}
+
+type challenges struct{ *held[[]byte] }
+
+func newChallenges() *challenges {
+	return &challenges{newHeld[[]byte](challengeLife, challengesPerIP, challengesAtOnce)}
+}
+
+// issue makes a challenge in the form the signing program signs. It refuses
+// when the address or the whole store is full.
+func (c *challenges) issue(address string, now time.Time) (id string, raw []byte, ok bool) {
 	id = hex.EncodeToString(random32())
 	raw = []byte("cms-sign-in:v1:" + hex.EncodeToString(random32()))
-	c.open[id] = openChallenge{raw: raw, address: address, expires: now.Add(challengeLife)}
-	c.perAddress[address]++
+	if !c.put(id, raw, address, now) {
+		return "", nil, false
+	}
 	return id, raw, true
-}
-
-// remove is called with c.mu held.
-func (c *challenges) remove(id string, o openChallenge) {
-	delete(c.open, id)
-	if c.perAddress[o.address]--; c.perAddress[o.address] == 0 {
-		delete(c.perAddress, o.address)
-	}
-}
-
-// take uses up a challenge and returns it, or nil if it is unknown, used or expired.
-func (c *challenges) take(id string, now time.Time) []byte {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	o, ok := c.open[id]
-	if !ok {
-		return nil
-	}
-	c.remove(id, o)
-	if now.After(o.expires) {
-		return nil
-	}
-	return o.raw
 }
 
 // countKey names one count. The value is kept as a hash, so that a long typed

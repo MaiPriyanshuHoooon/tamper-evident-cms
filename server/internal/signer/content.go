@@ -115,6 +115,7 @@ var actionNames = map[string]string{
 	"items.resealed": "Items re-sealed", "item.kept": "Item kept",
 	"items.returned": "Items returned", "case.io_changed": "Investigating officer changed",
 	"secret.revealed": "Lock PIN revealed", "record.corrected": "Record corrected",
+	"user.proposed": "User record proposed", "user.confirmed": "User record confirmed",
 }
 
 func actionName(action string) string {

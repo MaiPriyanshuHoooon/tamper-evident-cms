@@ -2,8 +2,23 @@
 
 <!-- Maintainers: describe only what is shipped. A section stays "Planned" until its feature is built and approved; then replace the note with the real steps in the same commit. Items marked P2 or P3 are in later phases (see ../05-delivery/build-phases.md). -->
 
+## 1.0 Your first password and authenticator device
+*The server does this (F5.6). The screen is not built yet, so it cannot be done yet.*
+
+You can do this once your user record has been proposed and confirmed by two people.
+1. Do it alone. Nobody else should see the screen.
+2. Insert your DSC token and start the CMS Signing Program. Type your PIN in its window.
+3. Type your user ID and a new password of at least 12 characters. A sentence that you can remember is a good password.
+4. The page shows a secret once. Add it to your authenticator device.
+5. Type the code that the device shows. Your password and device are saved only now.
+
+- You have 10 minutes. After five wrong codes, start again. A new start shows a new secret; remove the old entry from your device.
+- The code you typed here cannot be used to sign in. Wait for the next code.
+- If set-up is refused, the message does not say why. Check your user ID, your token, and that you have not set a password before. After 5 tries in 15 minutes you are asked to wait.
+- You cannot change a password that is set. There is no way yet to replace a forgotten password or a lost device.
+
 ## 1. Signing in
-*Sign-in works on an installed server (F5.5). Passwords and authenticator devices cannot be set for officers yet (F5.6).*
+*Sign-in works on an installed server (F5.5). Set your password and authenticator device once, before your first sign-in (section 1.0).*
 1. Insert your DSC token and start the CMS Signing Program.
 2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
 3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it.
