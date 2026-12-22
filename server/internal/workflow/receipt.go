@@ -76,14 +76,6 @@ type step struct {
 	entries  []entry
 }
 
-// regItem is what the latest registration of the case says about one item.
-type regItem struct {
-	lockHeld bool // a lock PIN, password or pattern is held for it
-	upload   bool
-	seal     string
-	prints   [][32]byte // fingerprints of the documents of kind "other" with this item's mark
-}
-
 // checkStep refuses a receipt, an imaging or a mismatch whose data or analyst is wrong, or whose
 // evidence differs from the registered value. cur and prior are the state and the blocks of the case before
 // this one. The order of the checks is: shape (ErrInvalid), analyst (ErrNotAssigned), registered values
@@ -324,98 +316,6 @@ func parseEntry(raw json.RawMessage, name string) (en entry, err error) {
 		}
 	}
 	return en, nil
-}
-
-// ---------- the ledger: who is assigned, what is registered ----------
-
-// checkAnalyst refuses an actor who is not the analyst of every item, as assignedAnalysts says (not the
-// items.analyst working copy).
-func checkAnalyst(actor string, marks []string, prior *cases.Log) error {
-	by, err := assignedAnalysts(prior)
-	if err != nil {
-		return err
-	}
-	for _, mark := range marks {
-		if by[mark] != actor {
-			return fmt.Errorf("%w: %q is not the analyst of item %q", ErrNotAssigned, actor, mark)
-		}
-	}
-	return nil
-}
-
-// assignedAnalysts maps each item mark to the analyst of its latest items.assigned, item.reassigned or
-// item.reseal_assigned block.
-func assignedAnalysts(prior *cases.Log) (map[string]string, error) {
-	by := map[string]string{}
-	for _, b := range prior.Blocks {
-		var err error
-		switch c := b.Content; c.Action {
-		case actionResealAssigned:
-			var marks []string
-			var analyst string
-			marks, analyst, err = parseResealAssigned(c.Data)
-			for _, m := range marks {
-				by[m] = analyst
-			}
-		case actionReassigned:
-			var r reassignment
-			r, err = parseReassignment(c.Data)
-			for _, m := range r.marks {
-				by[m] = r.analyst
-			}
-		case actionAssigned:
-			var as []Assignee
-			as, err = ParseAssignment(c.Data)
-			for _, a := range as {
-				by[a.Mark] = a.Analyst
-			}
-		}
-		if err != nil {
-			return nil, damaged(b.N, err)
-		}
-	}
-	return by, nil
-}
-
-// registeredItems reads the items of the case from its latest case.registered or case.resubmitted block, with the
-// corrections made to it.
-func registeredItems(prior *cases.Log) (map[string]regItem, error) {
-	var n int64
-	for _, b := range prior.Blocks {
-		if a := b.Content.Action; a == actionRegistered || a == actionResubmitted {
-			n = b.N
-		}
-	}
-	rec, ok, err := prior.Current(n)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, fmt.Errorf("workflow: the case has no registration block")
-	}
-	d, err := cases.ParseData(rec.Data, rec.SavedAt)
-	if err != nil {
-		return nil, damaged(n, err)
-	}
-	out := make(map[string]regItem, len(d.Items))
-	for _, it := range d.Items {
-		out[it.Mark] = regItem{upload: it.Type == typeUpload, seal: it.SealNo, lockHeld: it.LockHeld}
-	}
-	for _, doc := range d.Documents {
-		if ri, ok := out[doc.Mark]; ok && doc.Kind == "other" {
-			ri.prints = append(ri.prints, doc.SHA256)
-			out[doc.Mark] = ri
-		}
-	}
-	return out, nil
-}
-
-// registeredPrint is the one registered fingerprint of an uploaded file.
-func (ri regItem) registeredPrint(mark string) ([32]byte, error) {
-	if len(ri.prints) != 1 {
-		return [32]byte{}, fmt.Errorf("%w: item %q needs exactly one registered fingerprint, the case has %d", ErrInvalid, mark, len(ri.prints))
-	}
-	return ri.prints[0], nil
 }
 
 // ---------- registered values ----------

@@ -83,7 +83,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c cases.Content, savedAt tim
 }
 
 // Rebuild fills empty cases, case_files and items tables from the ledger in one transaction: the registrations
-// as cases.Rebuild does, then every other block of a case, in ledger order. Each must pass what Apply checked
+// by cases.RebuildRegistrations, then every other block of a case, in ledger order. Each must pass what Apply checked
 // (checkBlock), with the users as at that block (users.VerifiedHistory); the hold blocks have their own rule
 // (holdStep). Nothing is written if any check fails or a table is not empty.
 func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *auth.RevocationLists) error {

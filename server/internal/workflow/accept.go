@@ -215,7 +215,7 @@ func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt
 	case actionResealed:
 		return checkReseal(ctx, files, c, prior)
 	case actionKept:
-		return checkKept(c.Data)
+		return checkReasons(c.Data)
 	case actionReturned:
 		return checkReturn(c, prior)
 	case actionAssigned:

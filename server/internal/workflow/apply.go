@@ -133,11 +133,10 @@ func checkBlock(ctx context.Context, files fileStore, c cases.Content, e ledger.
 	if err := checkKind(c.Action, kind, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
 		return State{}, fmt.Errorf("%w: %s", err, c.Action)
 	}
-	// The number of signatures of an action of which it varies is known only after its data: checkSignatures.
-	if kind == DSC && !rules[c.Action].varies {
-		if err := checkSignerCount(c.Action, len(e.Signatures), max(rules[c.Action].signers, 1)); err != nil {
-			return State{}, err
-		}
+	// case.io_changed always has two signatures (the Lab Manager and the new IO), so a wrong number is refused
+	// before who signs is looked at. For the other actions of several signers the data says how many.
+	if c.Action == actionIOChanged && len(e.Signatures) != 2 {
+		return State{}, fmt.Errorf("%w: %s has %d signatures", ErrWrongKind, c.Action, len(e.Signatures))
 	}
 	u, err := who(ctx, c.Actor)
 	if err != nil {
@@ -206,26 +205,17 @@ func liveUsers(tx *sql.Tx) userLookup {
 	}
 }
 
-// checkKind refuses a DSC action without the number of signatures its rule wants or with a session number, and a
-// session action with a signature or without a session number. An action with more than one signer (case.io_changed,
-// item.reassigned, record.corrected) is only refused here when it has no signature at all: the hold and the state
-// of the case are refused before anything else, so the exact count is checked after the state, by checkSignerCount.
+// checkKind refuses a DSC action without a signature or with a session number, and a session action with a
+// signature or without a session number. Only an action of several signers may carry more than one signature; how
+// many it must carry is known from its data, and the hold and the state of the case are refused before anything
+// else, so checkSignatures counts them.
 func checkKind(action string, k Kind, s ledger.Signed) error {
-	want := max(rules[action].signers, 1)
-	ok := s.Session == 0 && (len(s.Signatures) == want || (want > 1 && len(s.Signatures) > 0))
+	ok := s.Session == 0 && (len(s.Signatures) == 1 || (rules[action].several && len(s.Signatures) > 1))
 	if k == Session {
 		ok = len(s.Signatures) == 0 && s.Session > 0
 	}
 	if !ok {
 		return ErrWrongKind
-	}
-	return nil
-}
-
-// checkSignerCount refuses a DSC block of the action with a number of signatures other than want.
-func checkSignerCount(action string, n, want int) error {
-	if n != want {
-		return fmt.Errorf("%w: %s has %d signatures", ErrWrongKind, action, n)
 	}
 	return nil
 }
@@ -256,8 +246,8 @@ func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c cases.C
 	if err != nil {
 		return err
 	}
-	if err := checkSignerCount(c.Action, len(e.Signatures), len(signers)); err != nil {
-		return err
+	if len(e.Signatures) != len(signers) {
+		return fmt.Errorf("%w: %s has %d signatures", ErrWrongKind, c.Action, len(e.Signatures))
 	}
 	var notCurrent error
 	for i, sig := range e.Signatures {

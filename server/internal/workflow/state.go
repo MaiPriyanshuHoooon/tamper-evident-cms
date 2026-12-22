@@ -86,11 +86,8 @@ const (
 // rule is one row of the transition table: where an action is allowed and what it changes.
 type rule struct {
 	kind Kind
-	// signers is the number of signatures a DSC block of the action carries; zero means one.
-	// case.io_changed has two: the Lab Manager and the new IO. With varies the number depends on the data and
-	// the case (item.reassigned, record.corrected), and signers is the most it can be; signersOf names them.
-	signers int
-	varies  bool
+	// several is true when a DSC block of the action may carry more than one signature; signersOf says whose.
+	several bool
 	cases   []CaseState // the case states that allow the action
 	// roles may take the action (SDS 10.3 "Who"); an empty list refuses every role. Which officer of
 	// the case may take it is a rule of checkContent.
@@ -126,14 +123,14 @@ var rules = map[string]rule{
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
 	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
 	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: everyCase[7:]},
-	"case.io_changed":   {kind: DSC, signers: 2, roles: []auth.Role{auth.LabManager}, cases: notClosed},
+	"case.io_changed":   {kind: DSC, several: true, roles: []auth.Role{auth.LabManager}, cases: notClosed},
 	"comment.added":     {kind: Session, roles: caseRoles, cases: everyCase},
 	// From acceptance until release. The Lab Manager's signature is added for an identity field.
-	actionCorrected: {kind: DSC, signers: 2, varies: true, roles: []auth.Role{auth.IO, auth.LabManager}, cases: everyCase[2:7]},
+	actionCorrected: {kind: DSC, several: true, roles: []auth.Role{auth.IO, auth.LabManager}, cases: everyCase[2:7]},
 
 	"items.assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
 		from: []ItemState{ItemRegistered}, to: ItemAssigned, derive: deriveExam},
-	actionReassigned: {kind: DSC, signers: 3, varies: true, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
+	actionReassigned: {kind: DSC, several: true, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned, ItemReceived, ItemVerified}, to: ItemAssigned, derive: deriveExam},
 	"items.received": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned}, to: ItemReceived, uploadTo: ItemVerified, derive: inExamination},

@@ -16,7 +16,7 @@ var (
 	reasonKeys      = []string{"mark", "reason"}
 )
 
-// checkReasons refuses the data of item.not_examined (FR-WF-17), review.returned and final.returned (FR-WF-07)
+// checkReasons refuses the data of item.not_examined (FR-WF-17), review.returned and final.returned (FR-WF-07) and item.kept
 // unless it is exactly {"items": marks, "reasons": [{"mark", "reason"}, ...]} with one non-blank reason for each mark.
 func checkReasons(data json.RawMessage) (err error) {
 	defer func() { err = invalid(err) }()

@@ -93,39 +93,6 @@ func parseReturns(data json.RawMessage) (seals map[string]string, err error) {
 	return seals, nil
 }
 
-// checkIO refuses an actor who is not the IO of the case.
-func checkIO(actor string, prior *cases.Log) error {
-	ios, err := caseIOs(prior)
-	if err != nil {
-		return err
-	}
-	if len(ios) == 0 {
-		return fmt.Errorf("workflow: the case has no registration block")
-	}
-	if ios[len(ios)-1] != actor {
-		return fmt.Errorf("%w: %q is not the IO of the case", ErrNotIO, actor)
-	}
-	return nil
-}
-
-// caseIOs lists the IOs the case has had, the present one last: the actor of its case.registered block, then the
-// new IO of each case.io_changed block (not the cases.io working copy).
-func caseIOs(prior *cases.Log) (ios []string, err error) {
-	for _, b := range prior.Blocks {
-		switch b.Content.Action {
-		case actionRegistered:
-			ios = append(ios, b.Content.Actor)
-		case actionIOChanged:
-			_, newIO, err := parseIOChange(b.Content.Data)
-			if err != nil {
-				return nil, damaged(b.N, err)
-			}
-			ios = append(ios, newIO)
-		}
-	}
-	return ios, nil
-}
-
 // latestSeals maps each item mark to the new seal number of its latest items.resealed block.
 func latestSeals(prior *cases.Log) (map[string]string, error) {
 	out := map[string]string{}

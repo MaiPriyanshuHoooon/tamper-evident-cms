@@ -130,9 +130,6 @@ func parseReseals(data json.RawMessage) (marks []string, entries []reseal, err e
 	return marks, entries, nil
 }
 
-// checkKept refuses the data of item.kept unless it has the shape of item.not_examined (a reason for each item).
-func checkKept(data json.RawMessage) error { return checkReasons(data) }
-
 // writeReseal sets status, new seal number, condition and last block of each item the block names, and the case row.
 func writeReseal(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, after State) error {
 	_, entries, err := parseReseals(c.Data)
