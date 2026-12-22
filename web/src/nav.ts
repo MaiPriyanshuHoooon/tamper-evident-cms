@@ -10,7 +10,7 @@ export type PageId =
   | "examinations" | "reports"
   | "checks" | "ledger" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
-  | "receive" | "return";
+  | "receive" | "return" | "cosign";
 
 export interface MenuEntry {
   page: PageId;
@@ -71,6 +71,8 @@ export const UNDER: Partial<Record<PageId, { role: Role; menu: PageId }>> = {
 };
 
 export function canOpen(role: Role, page: PageId): boolean {
+  // Every role that signs may be asked for a signature. The Super Admin confirms nothing (FR-ADM-04).
+  if (page === "cosign") return role !== "super_admin";
   return entries(role).some((m) => m.page === page) || UNDER[page]?.role === role;
 }
 

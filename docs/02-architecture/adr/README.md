@@ -24,5 +24,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [018](ADR-018-rows-written-with-their-block.md) | Working-copy rows written in the same transaction as their block | Accepted 2026-12-15 |
 | [019](ADR-019-pinned-certificates.md) | The main server and the Auditor pin each other's certificate | Accepted 2026-12-22 |
 | [020](ADR-020-case-check-by-temporary-tables.md) | A case is checked by writing its rows again into temporary tables | Proposed 2026-12-22 |
+| [021](ADR-021-signatures-collected-before-the-block.md) | Signatures are collected in an add-only table before the block is made | Proposed 2026-12-22 |
 
 Template: copy any ADR and keep the four headings.

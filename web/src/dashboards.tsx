@@ -1,5 +1,5 @@
 // Role dashboards (ui-spec §4.1: io-dash, labmanager, tl-dash, an-dash).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Priority, TeamLeadDashboard } from "./api";
 import { formatDate, formatDateTime, formatToday, initials } from "./format";
 import { Icon } from "./icons";
@@ -8,6 +8,7 @@ import { RevealPin } from "./reveal";
 import { SignButton, type Signable } from "./sign";
 import { caseStatus, isProblem, itemStatus, Status } from "./status";
 import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
+import { WaitingPanel } from "./waiting";
 
 const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
 const priority = (p?: Priority) => (p ? PRIORITY[p] : "—");
@@ -21,13 +22,14 @@ function OpenBar({ value, max }: { value: number; max: number }) {
 }
 const barMax = (analysts: Analyst[]) => Math.max(8, ...analysts.map((a) => a.open_items));
 
-export function IoDashboardView({ data }: { data: IoDashboard }) {
+export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?: ReactNode }) {
   return (
     <>
       <PageHead trail="Home" title="Dashboard">
         <a className="btn primary" href={href("new-case")}><Icon name="plus" size={16} />New case</a>
       </PageHead>
       <Kpis items={[["Open cases", data.open_cases], ["On hold", data.on_hold, true], ["Returned to me", data.returned_to_me], ["Items to collect", data.items_to_collect]]} />
+      {waiting}
       <div className="columns">
         <Card title="My cases" note="Latest activity first">
           <Table
@@ -89,7 +91,7 @@ export function IoDashboardView({ data }: { data: IoDashboard }) {
   );
 }
 
-export function LabManagerDashboardView({ data, now }: { data: LabManagerDashboard; now: Date }) {
+export function LabManagerDashboardView({ data, now, waiting }: { data: LabManagerDashboard; now: Date; waiting?: ReactNode }) {
   const max = barMax(data.analysts);
   return (
     <>
@@ -98,6 +100,7 @@ export function LabManagerDashboardView({ data, now }: { data: LabManagerDashboa
       </PageHead>
       {data.alert && <Banner icon="warning" title={`Integrity alert · Case ${data.alert.case_ref} is on hold`}>{data.alert.detail}</Banner>}
       <Kpis items={[["Awaiting acceptance", data.awaiting_acceptance], ["Awaiting final review", data.awaiting_final_review], ["On hold", data.on_hold, true], ["Awaiting return of items", data.awaiting_return]]} />
+      {waiting}
       <div className="columns narrow-side">
         <Card title="Cases" note="Sorted by approved priority, then legal due date">
           <Table
@@ -155,7 +158,7 @@ export function assignActions(assign: TeamLeadDashboard["assign"], picks: Picks)
   });
 }
 
-export function TeamLeadDashboardView({ data, picks, onPick }: { data: TeamLeadDashboard; picks: Picks; onPick: (key: string, analyst: string) => void }) {
+export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: TeamLeadDashboard; picks: Picks; onPick: (key: string, analyst: string) => void; waiting?: ReactNode }) {
   const max = barMax(data.analysts);
   const selected = (userId: string) =>
     data.assign.flatMap((c) =>
@@ -169,6 +172,7 @@ export function TeamLeadDashboardView({ data, picks, onPick }: { data: TeamLeadD
         )}
       </PageHead>
       <Kpis items={[["Cases awaiting assignment", data.awaiting_assignment], ["Cases in examination", data.in_examination], ["Awaiting my review", data.awaiting_review], ["Returned for changes", data.returned]]} />
+      {waiting}
       <div className="columns">
         <Card title="Analysts available" note="Open items">
           <Table
@@ -224,7 +228,7 @@ export function TeamLeadDashboardView({ data, picks, onPick }: { data: TeamLeadD
   );
 }
 
-export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; now: Date }) {
+export function AnalystDashboardView({ data, now, waiting }: { data: AnalystDashboard; now: Date; waiting?: ReactNode }) {
   const next = data.next;
   return (
     <>
@@ -232,6 +236,7 @@ export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; no
         <span>{formatToday(now)}</span>
       </PageHead>
       <Kpis items={[["Items with me", data.items_with_me], ["Critical", data.critical], ["On hold", data.on_hold, true], ["Returned by reviewer", data.returned]]} />
+      {waiting}
       <div className="columns">
         <div className="stack">
           <Card title="My items" note="Sorted by priority, then legal due date">
@@ -281,22 +286,22 @@ export function AnalystDashboardView({ data, now }: { data: AnalystDashboard; no
 
 export function IoDashboardScreen() {
   const [load, retry] = useLoad<IoDashboard>("/api/dashboard");
-  return <Loaded load={load} retry={retry}>{(d) => <IoDashboardView data={d} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <IoDashboardView data={d} waiting={<WaitingPanel />} />}</Loaded>;
 }
 export function LabManagerDashboardScreen() {
   const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
-  return <Loaded load={load} retry={retry}>{(d) => <LabManagerDashboardView data={d} now={new Date()} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <LabManagerDashboardView data={d} now={new Date()} waiting={<WaitingPanel />} />}</Loaded>;
 }
 export function TeamLeadDashboardScreen() {
   const [load, retry] = useLoad<TeamLeadDashboard>("/api/dashboard");
   const [picks, setPicks] = useState<Picks>({});
   return (
     <Loaded load={load} retry={retry}>
-      {(d) => <TeamLeadDashboardView data={d} picks={picks} onPick={(k, a) => setPicks((p) => ({ ...p, [k]: a }))} />}
+      {(d) => <TeamLeadDashboardView data={d} picks={picks} onPick={(k, a) => setPicks((p) => ({ ...p, [k]: a }))} waiting={<WaitingPanel />} />}
     </Loaded>
   );
 }
 export function AnalystDashboardScreen() {
   const [load, retry] = useLoad<AnalystDashboard>("/api/dashboard");
-  return <Loaded load={load} retry={retry}>{(d) => <AnalystDashboardView data={d} now={new Date()} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <AnalystDashboardView data={d} now={new Date()} waiting={<WaitingPanel />} />}</Loaded>;
 }

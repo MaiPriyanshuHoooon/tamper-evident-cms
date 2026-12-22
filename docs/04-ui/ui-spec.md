@@ -71,9 +71,21 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 
 | Phase | Screens |
 |---|---|
-| P1 | Review and sign (step 3 of 3) · acceptance check and priority · receive and verify an item (one signature) · upload and sign a report · technical review · final review · re-seal an item · confirm a user change · verify a case · roles, system health and backups |
+| P1 | Review and sign (step 3 of 3) · acceptance check and priority · receive and verify an item (one signature) · upload and sign a report · technical review · final review · re-seal an item · propose a user change · verify a case · roles, system health and backups |
 | P2 | Acting officer · amended report · turnaround time, time at each step, rejections by unit · system validation record |
 | P3 | Retention and court-ordered erasure |
+
+### 4.3 Actions waiting for your signature (F5.9)
+No mockup. Built from the cards, tables and buttons of the approved screens. To be approved by the user.
+
+| Where | Shows |
+|---|---|
+| Dashboard of each role that signs; "Integrity checks" for the Auditor | "Waiting for your signature": the action, the case, who started it, the time it ends (IST) and a link "Open". "Started by you": the officer who signs next and a "Withdraw" button. "User changes to confirm". A "Refresh" button. Nothing is shown when nothing waits |
+| Page of one action | Every field that will be signed, the same as in the signing program's window; the signers in order, each "Signed" or "Awaiting"; "Sign" and "Refuse". After either, both buttons are off |
+| Page of one user change | User ID, name, role, certificate fingerprint and whether the account stays open; "Sign". There is no "Refuse": a proposal that nobody confirms changes nothing |
+
+- The answer says whether the action was saved, with its block number, or whom it waits for and until when.
+- An action that has ended shows that it is no longer waiting.
 
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.

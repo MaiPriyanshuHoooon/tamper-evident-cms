@@ -5,6 +5,7 @@ import { NewCaseScreen } from "./intake";
 import type { PageId } from "./nav";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
+import { CosignScreen, WaitingPanel } from "./waiting";
 import { NotBuilt, type Screen } from "./pages";
 
 const Dashboard: Screen = ({ me }) => {
@@ -24,4 +25,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   receive: ({ loc }) => <ReceiveScreen caseRef={loc.ref} />,
   return: ({ loc }) => <ReturnScreen caseRef={loc.ref} />,
   custody: ({ loc }) => <CustodyScreen caseRef={loc.ref} />,
+  cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
+  // The Auditor has no dashboard yet and confirms some user changes, so the list is on the first page.
+  checks: () => <><NotBuilt title="Integrity checks" /><WaitingPanel /></>,
 };

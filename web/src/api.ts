@@ -46,7 +46,8 @@ const codes: Record<string, string> = {
   out_of_order: "The case is not in a state for this action. Open the page again.",
   held: "The case is on hold. No action can be taken on it.",
   case_exists: "A case with this reference is already registered.",
-  second_signature: "This action needs a second officer to sign, which cannot be done from the screens yet.",
+  signer_changed: "An officer named in this action no longer has that role or an active account. Start it again.",
+  user_rules: "The rules for changing users do not allow this.",
   not_available: "Release and download of a report are not available yet.",
   use_reveal: "A lock PIN is revealed from its own button.",
   unknown_action: "The server does not know this action.",
@@ -146,9 +147,52 @@ export interface SignedAction {
   chain: string[];
   signature: string;
 }
-/** Saves every action or none (D-19). */
+export interface Signer {
+  user_id: string;
+  name: string;
+  role: Role;
+  signed: boolean;
+}
+export interface Saved {
+  block: number;
+  code: string;
+}
+/** Saves every action or none (D-19). An action of several signers goes alone; until its last signature the
+ * answer has no block and says who has signed (`waiting`). */
 export const commitActions = (actions: SignedAction[]) =>
-  request<{ blocks: { block: number; code: string }[] }>("POST", "/api/actions/commit", { actions });
+  request<{ blocks: Saved[]; waiting?: { id: string; expires_at: string; signers: Signer[] } }>("POST", "/api/actions/commit", { actions });
+
+// ---- Several signers and user changes (SDS §3.3, §10)
+
+export interface WaitingAction {
+  id: string;
+  action: string;
+  case_ref: string;
+  /** The exact bytes that every signer signs. */
+  content: string;
+  started_by: string;
+  expires_at: string;
+  signers: Signer[];
+}
+export interface UserChange {
+  proposal: string;
+  user_id: string;
+  name: string;
+  role: Role;
+  cert_sha256: string;
+  active: boolean;
+  proposed_by: string;
+}
+export interface Waiting {
+  to_sign: WaitingAction[];
+  mine: WaitingAction[];
+  user_changes: UserChange[];
+}
+/** The officer whose turn it is refuses, or the first one withdraws. */
+export const refuseAction = (id: string) => request<object>("POST", `/api/actions/${encodeURIComponent(id)}/refuse`);
+export const prepareConfirmation = (proposal: string) =>
+  request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.confirmed", proposal });
+export const commitUserChange = (signed: SignedAction) => request<Saved>("POST", "/api/users/changes/commit", signed);
 
 /** The signed reveal of a lock secret. `secret` (base64) is absent if the block was saved but the value could not be read. */
 export const revealAction = (id: string, chain: string[], signature: string) =>

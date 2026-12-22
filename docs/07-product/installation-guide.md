@@ -603,7 +603,7 @@ Each step is signed with the DSC of the person who acts.
 
 **Before each signature**
 - For a proposal, the signing program shows the user ID, name, role and certificate fingerprint. The person who signs compares the fingerprint with the note of its owner. Nobody types it.
-- For a confirmation, the signing program shows only the number of the proposal. Compare it with the "One-time ID" that the proposer's window showed. Write that ID down at each proposal. Check the name, role and fingerprint of the proposal on the set-up screen.
+- For a confirmation, the signing program shows the number of the proposal, the user ID, name, role, certificate fingerprint and whether the account is open. Compare the number with the "One-time ID" that the proposer's window showed. Write that ID down at each proposal. Compare the fingerprint with the note of its owner.
 
 ### 11.2 Rules
 - Use one user ID and one certificate for each person.
@@ -613,7 +613,7 @@ Each step is signed with the DSC of the person who acts.
 - When installation has ended, these steps can never be opened again.
 - The Auditor checks the first blocks before the system is used.
 - If a mistake is made and installation cannot end, throw away the database and start again. Do this only before go-live.
-- Every later user is proposed and confirmed by two people. Screens for this: **Not available yet.**
+- Every later user is proposed and confirmed by two people. The screen to confirm is built (see the user guide). The screen to propose is **not available yet.**
 
 ### 11.3 Password and authenticator device
 Each person does this alone. Nobody else looks at the screen.

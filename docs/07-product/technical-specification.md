@@ -53,6 +53,7 @@ How to maintain this file:
 17. After a fingerprint mismatch, an item signed "Not examined" by the Lab Manager with the reason. <!-- FR-WF-17 | planned -->
 18. Change of IO signed by the Lab Manager and the new IO; re-sealing given to another analyst when the first is absent. <!-- FR-WF-18 | planned -->
 19. Custody timeline per case showing each step, the officer, the signature status, where the record is saved and its ledger block. <!-- FR-DASH-02 | planned -->
+20. Where an action needs more than one officer, each signs the same content in his or her own session, in a fixed order, within 10 minutes. Nothing is saved before the last signature. The officer whose turn it is can refuse, and the first officer can withdraw. <!-- FR-WF-09, FR-WF-18 | shipped -->
 
 ## 4. Hash-Chained Ledger and Integrity
 1. Hash-chained ledger with one block per recorded action, holding the block number, the case's own running number, time, case, action, officer and role, every recorded field, file fingerprints, DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the code of the previous block. <!-- FR-LED-01 | shipped -->

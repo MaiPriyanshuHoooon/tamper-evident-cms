@@ -52,6 +52,22 @@ When one click covers several cases, all of them are saved or none. If you cance
 
 Only custody and decision steps are signed. Only the report download and comments are recorded as session actions, marked "session"; they change no record.
 
+### Records that more than one officer signs
+These are a change of Investigating Officer, a change of analyst after receipt, and a correction of what identifies a device.
+
+*No screen starts them yet. The signing by the other officers is on screen.*
+
+1. The first officer starts the action and signs it. Nothing is saved yet. The message names the officer who signs next and the time it must be signed by.
+2. **Tell that officer at once.** All signatures must be given within 10 minutes of the start. The system sends no message.
+3. The next officer signs in on his or her own computer. The dashboard shows "Waiting for your signature". Select **Open**.
+4. Read every field. It is the same as in the signing program's window. Select **Sign**, or **Refuse**.
+5. When the last officer signs, the record is saved and the block number is shown.
+
+- **Refuse:** nothing is saved. The first officer must start again if the action is still needed.
+- **Withdraw:** the first officer can withdraw it from "Started by you" before the last signature.
+- **Out of time:** after 10 minutes the action is removed. Start it again.
+- Being asked to sign does not let you open the case.
+
 ## 1b. Reading the screens
 The screens show the records of the system. No list is split into pages by the server.
 
@@ -141,7 +157,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **A record that cannot be read:** if a step is refused because an earlier record of the case cannot be read, the message names its number. Do not try another way; report it to the Auditor.
 
 ## 3. Lab Manager
-*The dashboard and the custody history are built. Accepting, rejecting, final review and user changes have no screen yet; the server takes these actions.*
+*The dashboard, the custody history and the confirmation of a user change are built. Accepting, rejecting and final review have no screen yet; the server takes these actions.*
 - **Incoming cases:** check seals, documents and condition, and who handed the items over → accept with a priority, or reject with a reason. Your priority is shown beside the one the IO asked for. When you accept, you record the condition of every item on arrival, with at least one photograph each. A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting. Only the Lab Manager can accept or reject.
 - **Final review:** approve and release, or return with a reason. You cannot do the final review if you did the technical review. You cannot accept, reject or release a case that you registered or held as IO.
 - **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5). When an IO corrects what identifies a device, a Lab Manager signs after the IO.
@@ -149,7 +165,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Integrity alert:** shown at the top of the dashboard. An alert raised out of hours is shown at your next sign-in. The case is on hold. It is released only when you and the Auditor have both signed the incident record.
 - **Hold release:** read the incident record, then sign. The case stays on hold until the Auditor has signed too.
 - **Change of IO:** when a case moves to another Investigating Officer, you and the new IO both sign one record with the reason. From then on only the new IO can sign for the case; the old IO is refused. It is not allowed on a closed case.
-- **User changes:** the Super Admin proposes a change to a user, role or certificate. Check it and confirm with your DSC.
+- **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard shows "User changes to confirm". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Sign**. The signing program's window shows the same.
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report** (P2): reopen a released case. The old report stays.
 
@@ -175,6 +191,8 @@ You can correct a mistake from the acceptance of the case until its release. The
 
 ## 6. Auditor
 *Planned (M6, M7).* You sign in on the Auditor server, which works even if the main server is down.
+
+**Built now:** to confirm a change to the Lab Manager's account or a Super Admin's record, sign in to the main system and open **Integrity checks**. It lists the user changes that wait for you.
 
 **Setting up the Auditor server** (its administrator, once). Built: the program receives blocks, checks the signer, the action, the state and the time of each, and answers with a receipt. It refuses a block that fails, and marks a receipt "late" when only the time or the revocation list is at fault. No screen shows this yet. The main server does not send them yet.
 

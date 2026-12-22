@@ -93,6 +93,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Signing program (`cms-signer`)** [L 15]: our own small program on the officer's computer. It shows what is about to be signed in its own window, reads the files the officer picks, takes the token PIN and signs with the DSC. The web page can ask it to sign but cannot click for the officer.
 - **Signing sitting** [L 16]: the period in which the DSC token stays unlocked: from typing the PIN until 30 minutes idle, sign-out or removal of the token. The PIN is typed into the signing program at sign-in, and again after an idle lock; the officer stays signed in.
 - **Prepared action**: the exact content of an action, made by the server and kept for 10 minutes until the officer's signature comes back.
+- **Waiting action** [L 33]: a prepared action that more than one officer signs, before its last signature. Nothing of it is in the ledger.
+- **Officer due** [L 33]: the officer whose turn it is to sign a waiting action.
 - **Check on opening a case** [L 31]: before a case's history is shown, its blocks, receipts and table rows are compared. A case that differs is not shown.
 - **Probe** [L 32]: a statement with a new random value that the Auditor runs on the main database. The value must come back through the command log; if it does not, the log is not complete.
 - **Notice** [L 32]: a Super Admin's ordinary database sign-in or health query. It is kept and shown, and is not an alert.

@@ -6,7 +6,7 @@ import { Banner, Card, Note, PageHead } from "./ui";
 /** Pages that hold case records. Admin accounts never get them (FR-ADM, CLAUDE.md §6). */
 const CASE_PAGES: ReadonlySet<PageId> = new Set([
   "new-case", "my-cases", "collect", "court-packages", "custody", "incoming", "priority", "final-review",
-  "analyst-items", "assign", "technical-review", "examinations", "reports", "receive", "return", "verify",
+  "analyst-items", "assign", "technical-review", "examinations", "reports", "receive", "return", "verify", "cosign",
 ]);
 
 export type Screen = (props: { me: Me; loc: Location }) => React.ReactNode;
@@ -41,7 +41,7 @@ export function resolve(me: Me, hash: string, screens: Partial<Record<PageId, Sc
         : <Refused title="This page is not available to your role">Choose a page from the menu.</Refused>;
     return { active: "", body };
   }
-  const active = UNDER[page]?.menu ?? page;
+  const active = page === "cosign" ? homePage(me.role) : UNDER[page]?.menu ?? page;
   const Screen = screens[page];
   const title = entries(me.role).find((m) => m.page === active)?.label ?? "Page";
   return { active, body: Screen ? <Screen key={hash} me={me} loc={{ ...loc, page }} /> : <NotBuilt title={title} /> };

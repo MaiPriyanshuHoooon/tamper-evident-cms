@@ -1,0 +1,242 @@
+// Actions that wait for an officer's signature (ui-spec §4.1): a further signature of an action started by
+// another officer, and the confirmation of a user change. Being asked to sign gives no access to the case, so the
+// page shows what is signed and no more.
+import { useState } from "react";
+import { commitActions, commitUserChange, prepareConfirmation, refuseAction, type UserChange, type Waiting, type WaitingAction } from "./api";
+import { formatDateTime } from "./format";
+import { ActionButton, type Outcome } from "./motion";
+import { href, ROLE_NAMES } from "./nav";
+import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal, waitingWords } from "./sign";
+import { sign, SignerError } from "./signer";
+import { Status } from "./status";
+import { Card, Loaded, Note, PageHead, useLoad } from "./ui";
+
+// The actions of several signers and the confirmation, in the words of the pages.
+const ACTIONS: Record<string, string> = {
+  "case.io_changed": "Change of Investigating Officer",
+  "record.corrected": "Correction of a record",
+  "item.reassigned": "Change of analyst",
+  "user.confirmed": "Confirmation of a user change",
+};
+const actionName = (action: string) => ACTIONS[action] ?? action.replaceAll(".", " ");
+const before = (iso: string) => `Sign before ${formatDateTime(iso)} IST`;
+
+/** Every value of the data with the names that lead to it, as the signing program lists it. */
+function fields(value: unknown, name: string[] = []): [string, string][] {
+  if (value !== null && typeof value === "object") {
+    const entries: [string, unknown][] = Array.isArray(value)
+      ? value.map((v, i) => [String(i + 1), v])
+      : Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+    if (entries.length) return entries.flatMap(([k, v]) => fields(v, [...name, k]));
+    return name.length ? [[name.join(" › "), Array.isArray(value) ? "(empty list)" : "(empty group)"]] : [];
+  }
+  return [[name.join(" › "), value === "" ? "(empty text)" : String(value)]];
+}
+
+interface Content {
+  actor: string;
+  role: string;
+  id: string;
+  time: string;
+  data: unknown;
+}
+const decode = (content: string): Content =>
+  JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content), (c) => c.charCodeAt(0)))) as Content;
+
+/** Signs the bytes the server holds. Nothing is prepared again: every signer signs the same content. */
+export async function signWaiting(item: WaitingAction, signal: AbortSignal): Promise<Outcome> {
+  let sent = false;
+  try {
+    await ensureSitting(signal);
+    const { chain, signatures } = await sign([item.content], signal);
+    sent = true;
+    const { blocks, waiting } = await commitActions([{ id: item.id, chain, signature: signatures[0] ?? "" }]);
+    if (waiting) return { ok: true, message: waitingWords(waiting) };
+    if (blocks.length !== 1) throw new SignerError("failed", "The server's answer was not complete.");
+    return { ok: true, message: `Signed and saved as block ${blocks[0]?.block}.` };
+  } catch (e) {
+    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Check the custody history before you sign again." : "Nothing was saved.";
+    return { ok: false, message: `${saved} ${failureText(e)}` };
+  }
+}
+
+/** The server makes the confirmation with the name, role and certificate of the proposal; then it is signed. */
+export async function signConfirmation(proposal: string, signal: AbortSignal): Promise<Outcome> {
+  let sent = false;
+  try {
+    await ensureSitting(signal);
+    const prepared = await prepareConfirmation(proposal);
+    const { chain, signatures } = await sign([prepared.content], signal);
+    sent = true;
+    const { block } = await commitUserChange({ id: prepared.id, chain, signature: signatures[0] ?? "" });
+    return { ok: true, message: `Confirmed and saved as block ${block}.` };
+  } catch (e) {
+    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the list again before you sign." : "Nothing was saved.";
+    return { ok: false, message: `${saved} ${failureText(e)}` };
+  }
+}
+
+async function drop(id: string, done: string): Promise<Outcome> {
+  try {
+    await refuseAction(id);
+    return { ok: true, message: `${done} Nothing was saved.` };
+  } catch (e) {
+    return { ok: false, message: failureText(e) };
+  }
+}
+
+const Withdraw = ({ id }: { id: string }) => <ActionButton once act={() => drop(id, "Withdrawn.")}>Withdraw</ActionButton>;
+
+const stillToSign = (item: WaitingAction) => item.signers.filter((s) => !s.signed).map((s) => s.name).join(", then ");
+
+export function WaitingView({ data, onRefresh }: { data: Waiting; onRefresh?: () => void }) {
+  return (
+    <div className="stack waiting-list">
+      <Card
+        title="Waiting for your signature"
+        action={onRefresh && <button type="button" className="btn" onClick={onRefresh}>Refresh</button>}
+      >
+        {data.to_sign.length + data.user_changes.length === 0 && <p className="empty">Nothing is waiting for your signature.</p>}
+        <ul>
+          {data.to_sign.map((i) => (
+            <li className="row" key={i.id}>
+              <span className="grow">
+                Case <span className="mono">{i.case_ref}</span> · {actionName(i.action)}
+                <span className="sub">Started by {i.started_by} · {before(i.expires_at)}</span>
+              </span>
+              <a className="btn primary" href={href("cosign", i.id)}>Open</a>
+            </li>
+          ))}
+          {data.user_changes.map((c) => (
+            <li className="row" key={c.proposal}>
+              <span className="grow">
+                User change · {c.name} · {ROLE_NAMES[c.role] ?? c.role}
+                <span className="sub">Proposed by {c.proposed_by}{c.active ? "" : " · the account is to be closed"}</span>
+              </span>
+              <a className="btn primary" href={href("cosign", c.proposal)}>Open</a>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      {data.mine.length > 0 && (
+        <Card title="Started by you">
+          <ul>
+            {data.mine.map((i) => (
+              <li className="row" key={i.id}>
+                <span className="grow">
+                  Case <span className="mono">{i.case_ref}</span> · {actionName(i.action)}
+                  <span className="sub">Waiting for {stillToSign(i)} · {before(i.expires_at)}. Nothing is saved until then.</span>
+                </span>
+                <Withdraw id={i.id} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+export function CosignView({ item }: { item: WaitingAction }) {
+  const leave = useLeaveSignal();
+  const c = decode(item.content);
+  // Signed or refused: there is nothing more for this officer to do here.
+  const [done, setDone] = useState(false);
+  const once = async (act: Promise<Outcome>) => {
+    const outcome = await act;
+    if (outcome.ok) setDone(true);
+    return outcome;
+  };
+  return (
+    <>
+      <PageHead trail="Home › Waiting for your signature" title={actionName(item.action)}>
+        <span>Case {item.case_ref} · started by {item.started_by}</span>
+      </PageHead>
+      <div className="columns">
+        <Card title="What you sign" note="Your signing program shows the same">
+          <dl className="pairs">
+            <dt>Action</dt><dd>{actionName(item.action)}</dd>
+            <dt>Case</dt><dd className="mono">{item.case_ref}</dd>
+            <dt>First officer</dt><dd className="mono">{c.actor}</dd>
+            <dt>Role</dt><dd className="mono">{c.role}</dd>
+            <dt>Time</dt><dd className="mono">{formatDateTime(c.time)} IST</dd>
+            <dt>One-time ID</dt><dd className="mono">{c.id}</dd>
+            {fields(c.data).map(([name, value]) => (
+              <div className="pair" key={name}><dt>{name}</dt><dd>{value}</dd></div>
+            ))}
+          </dl>
+        </Card>
+        <Card title="Signatures" note={before(item.expires_at)}>
+          <ol>
+            {item.signers.map((s) => (
+              <li className="row" key={s.user_id}>
+                <span className="grow">{s.name}<span className="sub">{ROLE_NAMES[s.role] ?? s.role}</span></span>
+                {s.signed ? <Status kind="done" label="Signed" /> : <Status kind="waiting" label="Awaiting" />}
+              </li>
+            ))}
+          </ol>
+          <Note>Nothing is saved until every officer has signed. Signing gives you no access to the case.</Note>
+          <div className="card-foot">
+            <ActionButton className="primary" icon="usb" disabled={done} act={() => once(signWaiting(item, leave()))}>Sign</ActionButton>
+            <ActionButton disabled={done} act={() => once(drop(item.id, "Refused."))}>Refuse</ActionButton>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+export function UserChangeView({ change }: { change: UserChange }) {
+  const leave = useLeaveSignal();
+  return (
+    <>
+      <PageHead trail="Home › Waiting for your signature" title="Confirm a user change">
+        <span>Proposed by {change.proposed_by}</span>
+      </PageHead>
+      <Card title="The record after your confirmation" note="Your signing program shows the same">
+        <dl className="pairs">
+          <dt>Name</dt><dd><strong>{change.name}</strong></dd>
+          <dt>User ID</dt><dd className="mono">{change.user_id}</dd>
+          <dt>Role</dt><dd>{ROLE_NAMES[change.role] ?? change.role}</dd>
+          <dt>Account</dt><dd>{change.active ? "Active" : <strong>Deactivate the account</strong>}</dd>
+          <dt>Certificate fingerprint (SHA-256)</dt><dd className="mono">{change.cert_sha256}</dd>
+          <dt>Proposed by</dt><dd>{change.proposed_by}</dd>
+        </dl>
+        <Note>Check the name, the role and the fingerprint before you sign. If anything is wrong, do not sign.</Note>
+        <div className="card-foot">
+          <ActionButton className="primary" icon="usb" once act={() => signConfirmation(change.proposal, leave())}>Confirm and sign</ActionButton>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+/** The list on a dashboard. */
+export function WaitingPanel() {
+  const [load, retry] = useLoad<Waiting>("/api/waiting");
+  return <Loaded load={load} retry={retry}>{(d) => <WaitingView data={d} onRefresh={retry} />}</Loaded>;
+}
+
+function Cosign({ id }: { id: string }) {
+  // Read once: the screen keeps showing what was signed, with the answer under the button.
+  const [load, retry] = useLoad<Waiting>("/api/waiting");
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) => {
+        const item = d.to_sign.find((i) => i.id === id);
+        if (item) return <CosignView item={item} />;
+        const change = d.user_changes.find((c) => c.proposal === id);
+        if (change) return <UserChangeView change={change} />;
+        return (
+          <>
+            <PageHead trail="Home" title="Waiting for your signature" />
+            {id && <Card title="This action"><p className="empty">This is no longer waiting for your signature.</p></Card>}
+            <WaitingView data={d} onRefresh={retry} />
+          </>
+        );
+      }}
+    </Loaded>
+  );
+}
+
+export const CosignScreen = ({ id }: { id: string }) => <Cosign key={id} id={id} />;

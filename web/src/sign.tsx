@@ -2,7 +2,8 @@
 // and signs it, the page sends the signature back (commit). The PIN is typed
 // only in the program.
 import { useEffect, useRef } from "react";
-import { ApiError, asApiError, commitActions, getChallenge, prepareAction, signIn } from "./api";
+import { ApiError, asApiError, commitActions, getChallenge, prepareAction, signIn, type Signer } from "./api";
+import { formatDateTime } from "./format";
 import { ActionButton, type Outcome } from "./motion";
 import { endSitting, hasSitting, pair, sign, SignerError } from "./signer";
 
@@ -24,7 +25,13 @@ export async function ensureSitting(signal: AbortSignal) {
 export const outcomeUnknown = (e: unknown, sent: boolean) =>
   sent && !(e instanceof ApiError && ["rejected", "refused", "signed_out", "not_found"].includes(e.kind));
 
-/** `ok` only when the server has saved every block. One request, so all are saved or none (D-19). */
+/** What an officer reads after a signature that is not the last one. */
+export function waitingWords(w: { expires_at: string; signers: Signer[] }) {
+  const next = w.signers.find((s) => !s.signed)?.name ?? "the next officer";
+  return `Signed. Waiting for ${next}. Nothing is saved until then. Tell ${next}: the signature is needed before ${formatDateTime(w.expires_at)} IST.`;
+}
+
+/** `ok` only when the server has saved every block, or has kept a signature that is not the last one. One request, so all are saved or none (D-19). */
 export async function signActions(actions: Signable[], signal: AbortSignal): Promise<Outcome> {
   let sent = false;
   try {
@@ -34,7 +41,8 @@ export async function signActions(actions: Signable[], signal: AbortSignal): Pro
     const { chain, signatures } = await sign(prepared.map((p) => p.content), signal);
     if (signatures.length !== prepared.length) throw new SignerError("failed", "The signing program did not sign every item.");
     sent = true;
-    const { blocks } = await commitActions(prepared.map((p, i) => ({ id: p.id, chain, signature: signatures[i] ?? "" })));
+    const { blocks, waiting } = await commitActions(prepared.map((p, i) => ({ id: p.id, chain, signature: signatures[i] ?? "" })));
+    if (waiting) return { ok: true, message: waitingWords(waiting) };
     if (blocks.length !== prepared.length) throw new ApiError("server", "The server's answer was not complete.");
     return { ok: true, message: `Signed and saved as block ${blocks.map((b) => b.block).join(", ")}.` };
   } catch (e) {

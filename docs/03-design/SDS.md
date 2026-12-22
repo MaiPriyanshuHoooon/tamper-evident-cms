@@ -87,7 +87,8 @@ decisions(case_ref, block, step, by, decision, reason, handed_by, received_by)
 files(sha256, alg, size, media_type, path, stored_at)       -- what is in write-once storage
 file_uploads(sha256, user_id)                               -- who uploaded which file; add-only
 drafts(id, io, case_ref, body, locks, updated_at)           -- a case before the IO signs it; lock secrets encrypted
-pending_actions(id, user_id, content, expires_at)           -- prepared case actions, not yet signed
+pending_actions(id, user_id, content, expires_at, signers)  -- prepared actions, not yet saved
+pending_signatures(action_id, position, signature, signed_at) -- collected before the last; add-only
 item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
                                                              -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc)
@@ -184,7 +185,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 ### 3.3 Append
 **Prepare** (`POST …/prepare`)
 1. Check the session, role, state and hold (§7).
-2. Make the content and its one-time ID. Keep the bytes in `pending_actions` for 10 minutes. Return them to the browser. Installation is different: it keeps them in memory (§11).
+2. Make the content and its one-time ID. Keep the bytes in `pending_actions` for 10 minutes. Return them to the browser. Where several officers sign, the answer also names them in their order (below). Installation is different: it keeps the bytes in memory (§11).
 
 **Commit** (`POST …/commit` with the ID, signature and certificate; a session action sends the ID only, and the server uses the sign-in)
 1. *Before any lock:* load the stored content by ID. It must belong to this user and not have expired. Check the signature over those bytes, the certificate chain and the revocation lists. A revocation list that the block names and the server does not hold refuses it. Ask the Auditor about the hold.
@@ -196,6 +197,18 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 7. After commit, send the envelope to the Auditor and store the receipt. A block without a receipt is sent again, in order of `n`, until it has one.
 
 - **Replay protection:** the one-time ID is unique in `ledger_blocks`, and the content names the user, case and action. A signature cannot be used twice or for anything else.
+**Several officers sign one action** (F5.9; which actions, and in which order: §10.3).
+- Prepare keeps the content, its signers and their order. Only the first signer can prepare it.
+- Each officer signs the same bytes in his or her own session, and only when it is that officer's turn. A signature is checked against the officer's registered certificate when it is given.
+- At every signature the server checks the case again as it is now: hold, state, roles, signers and that every signer is an active user.
+- A signature that is not the last is kept in `pending_signatures`, which is add-only. Nothing is in the ledger yet. The answer is `waiting`, with the officer who signs next.
+- The last signature saves the block, with all signatures in order. The waiting action and its signatures are removed in the same transaction. If the action is no longer waiting (withdrawn, refused, used or expired), nothing is saved.
+- **Time:** all signatures within 10 minutes of prepare. After that the first signer starts again. The limit of 11 minutes in §3.6 is not changed (D-49).
+- The officer whose turn it is can refuse; the first signer can withdraw. Both remove the waiting action and are recorded in the audit log.
+- Being asked to sign gives no access to the case, only to the content to be signed.
+
+**A confirmed user change** (`user.confirmed`) names the user's name, role, certificate fingerprint and whether the account stays open, with the number of the proposal. The server refuses a value that differs from the proposal (D-46, D-49).
+
 - **Officers signing together** wait for the lock in turn; none is refused. If the *same* case changed while the officer was signing, the officer is shown the change and signs again.
 
 **An earlier block that cannot be read.** The case's blocks are read once for each action. If one cannot be read, the action is refused and the refusal names that block (`ledger.ErrDamagedBlock`).
@@ -302,6 +315,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 - **DSC actions** are the custody and decision actions listed in FR-WF-09 and marked "DSC" in the "Kind" column of §10.3. That column is the authoritative list. **Session actions** are only the report download at step 10 and comments that change no record. They never change a record, custody or decision (ADR-014).
 - **Signing sitting (FR-SIG-05):** the officer types the token PIN once, at sign-in, into the signing program on the officer's own computer, never into the web page. After the signing program has shown the content, one click on "Sign" gives one signature. After 30 minutes idle the token locks, but the officer stays signed in; the next signature asks for the PIN again, in the signing program. Sign-out or removing the token ends both the sign-in and the sitting (ADR-014 #6). Idle means no use of the application or the signing program; each click, key or signature restarts the 30 minutes, so an officer who keeps working is never asked again. (As built, the signing program sees only its own window and requests to sign or pick a file, so it can lock earlier; D-31.) Work in another program, such as a forensic tool, does not count. Signing unseen actions in a batch is refused. One click may sign the assignments of several cases shown on one screen, but the signing program makes one signed block for each case.
 - **Session action:** it is made, saved and sent to the Auditor in the same way as any other (§3.3, without the signature checks). The Auditor receipts it. The block holds the sign-in record number in place of a signature.
+- **Several signers:** an action stays with one officer for the sitting (D-31), except `case.io_changed`, `item.reassigned` and a `record.corrected` that names a Lab Manager. These the signing program also signs for the further officers, and says that more than one officer signs.
 - **Which sign-in:** the number is `sign_ins.no` of the server's own session, never one sent by the browser. Under the ledger lock the server refuses the block unless that sign-in is the actor's and is live at the saving time: the session still exists, began at or before that time, and is inside its age and idle limits (§12). Rebuilding the tables and the Auditor have no table of sessions, so they only check that the number is there.
 - `limit:` a token left plugged in leaves a 30-minute window in which someone else could click "Sign". The idle lock, the computer's screen lock and the rule that officers take their token reduce this.
 - `limit:` a session action rests on the main server's record and the Auditor's receipt, not on the officer's signature. A person with full control of the main server could add a false comment or download record. That is why session actions never change a record, custody or decision, and the Auditor refuses one that tries to (§3.6).
@@ -574,7 +588,18 @@ Each action makes exactly one block. One signature covers everything on the scre
 
   - **Own case:** the Lab Manager and the Team Lead see every case, an IO the cases he or she holds now, an analyst those with an item assigned to him or her. An unknown case and another officer's case give the same answer (404 `not_found`).
   - **Refusals** carry a fixed code in the header `Cms-Error` and plain words. Nothing from inside the server is sent.
-  - `release` and download are refused (`not_available`) until F6.8. An action that needs a second signer is refused (`second_signature`) until F5.9.
+  - `release` and download are refused (`not_available`) until F6.8.
+  - For an action with several signers, `prepare` also answers `signers`, in order. `commit` by any signer but the last answers `{blocks: [], waiting: {id, name}}`. It goes alone, not with other actions.
+- **Endpoints for several signers and user changes** (F5.9). Same rules for sign-in and `Origin`.
+
+| Call | Roles | What it does |
+|---|---|---|
+| `GET /api/waiting` | IO, Lab Manager, Team Lead, Analyst, Auditor | Actions waiting for your signature, actions you started that wait for another officer, and user changes you can confirm. Each with its content and, for signing, its 10-minute end time |
+| `POST /api/actions/{id}/refuse` | IO, Lab Manager, Team Lead, Analyst | The officer due refuses, or the first signer withdraws. Only for an action with several signers |
+| `POST /api/users/changes/prepare` | Super Admin, Lab Manager, Auditor | A proposal, or the confirmation of one: `{id, content}`, kept 10 minutes. Who may do which: the rules of `user.proposed` and `user.confirmed` |
+| `POST /api/users/changes/commit` | the same | `{id, chain, signature}` gives `{block, code}` |
+
+  - A change of users that the rules do not allow is refused (422 `user_rules`). An action whose signer lost the role or the account is refused (409 `signer_changed`).
   - `limit:` no list is paged. Request bodies of actions and drafts are at most 1 MiB.
 - **Endpoints without a sign-in** (first users and account set-up; nobody has an account yet, the DSC proves the officer):
 
