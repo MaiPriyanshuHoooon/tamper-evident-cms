@@ -238,8 +238,15 @@ func TestApply_EveryActionIsRefusedOnAClosedCase_FR_WF_14(t *testing.T) {
 	e.mustApply(dsc(t, io, retG, "items.returned", giveBack(retEntry("M-1", newSeal1), retEntry("M-2", newSeal2))))
 	e.wantCase(retG, "closed", e.caseRow(retG).lastBlock)
 	data := map[string]any{"items": []any{"M-1"}}
+	key := secretsKey(t)
 	for _, name := range workflow.Actions() {
 		if name == "case.registered" || name == "comment.added" {
+			continue
+		}
+		if name == "secret.revealed" { // only RevealSecret writes it; Apply refuses it by name (D-36)
+			for _, a := range []actor{io, an, tl, lm} {
+				e.notRevealed(key, dsc(t, a, retG, name, data), workflow.ErrOutOfOrder)
+			}
 			continue
 		}
 		k, err := workflow.KindOf(name)

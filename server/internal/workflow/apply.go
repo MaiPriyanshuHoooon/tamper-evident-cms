@@ -217,9 +217,9 @@ func signersOf(c content, prior []ledger.Block) ([]string, error) {
 	return []string{c.Actor}, nil
 }
 
-// checkSignatures checks the signatures of a DSC block, over the same content bytes: there is one for each signer, each is by the signer
-// signersOf names for its place and verifies against that signer's registered certificate, as who tells it, at
-// the time of saving.
+// checkSignatures checks the signatures of a DSC block, over the same content bytes: there is one for each signer,
+// each is by the signer signersOf names for its place, and it verifies against that signer's registered
+// certificate, as who tells it, at the time of saving.
 func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content, prior []ledger.Block, e ledger.Envelope,
 	roots *x509.CertPool, who userLookup) error {
 	signers, err := signersOf(c, prior)

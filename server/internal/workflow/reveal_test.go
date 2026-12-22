@@ -426,6 +426,23 @@ func TestSeal_IsRefusedForAnEarlierRegistrationAndForOtherBlocks_FR_ITEM_05(t *t
 	e.seal(k, recvA, "M-2", second, lockPIN)
 }
 
+func TestSeal_IsRefusedForAnItemThatTheLatestRegistrationDoesNotHoldALockFor_FR_ITEM_05(t *testing.T) {
+	e := newEnv(t)
+	k := secretsKey(t)
+	first := e.registerLocked(k, recvA) // M-1 is locked, M-2 is not
+	if err := secrets.Seal(e.ctx, e.app, k, recvA, "M-2", first, []byte(lockPIN)); err == nil {
+		t.Error("Seal for an item with lock_held false: want an error")
+	}
+	second := e.resubmitted(recvA, version(func(d map[string]any) {
+		itemOf(d, 1)["lock_held"] = true
+		d["items"] = d["items"].([]any)[1:] // M-1 is left out
+	}))
+	if err := secrets.Seal(e.ctx, e.app, k, recvA, "M-1", second, []byte(lockPIN)); err == nil {
+		t.Error("Seal for an item the new version leaves out: want an error")
+	}
+	e.seal(k, recvA, "M-2", second, lockPIN) // positive control
+}
+
 func TestRevealSecret_ASecretMovedFromAnEarlierRegistrationIsNotDecrypted_FR_ITEM_05(t *testing.T) {
 	e := newEnv(t)
 	k := secretsKey(t)
