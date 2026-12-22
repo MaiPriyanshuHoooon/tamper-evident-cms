@@ -52,9 +52,8 @@ export function SignInForm({ error, refused, userId, onSubmit }: { error: string
 export function SignInWaiting({ userId, checking, onCancel }: { userId: string; checking: boolean; onCancel: () => void }) {
   const step = (label: string, detail: string, state: "done" | "now" | "next") => (
     <li className={state}>
-      <span className={state === "done" ? "draw" : undefined}>
-        <Icon name={state === "done" ? "check" : state === "now" ? "progress" : "clock"} size={22} />
-      </span>
+      {/* No tick: the server has not answered yet (ui-spec §6). */}
+      <Icon name={state === "done" ? "usb" : state === "now" ? "progress" : "clock"} size={22} />
       <div>
         {label}
         <small>{detail}</small>

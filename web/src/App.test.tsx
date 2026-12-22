@@ -4,6 +4,7 @@ import { App, AppView, type Session } from "./App";
 import { ApiError, asApiError, errorFor, type Role } from "./api";
 import { formatDate, formatDateTime, formatToday, initials, shortHash } from "./format";
 import { canOpen, entries, parseHash, href, type PageId } from "./nav";
+import { Icon } from "./icons";
 import { SignInForm, SignInWaiting } from "./signin";
 import { caseStatus, isProblem, itemStatus, Status, type StatusKind } from "./status";
 import { Hash, Loaded } from "./ui";
@@ -43,6 +44,15 @@ describe("sign in", () => {
     expect(form).toContain("PIN entered in the signing program");
     expect(waiting).toContain("This page never asks for the PIN");
     expect(view({ state: "signed_out" })).toContain("including failed attempts, is recorded");
+  });
+});
+
+describe("waiting for the server's answer to a sign-in", () => {
+  it("draws no tick at the unlocked token", () => {
+    const checking = renderToString(<SignInWaiting userId="rsharma" checking onCancel={noop} />);
+    expect(checking).toContain("Unlocked in the signing program");
+    expect(checking).not.toContain('class="draw"');
+    expect(checking).not.toContain(renderToString(<Icon name="check" size={22} />));
   });
 });
 
