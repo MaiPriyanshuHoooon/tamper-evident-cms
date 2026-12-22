@@ -1132,3 +1132,33 @@ func TestSetup_NoSecretInLogsEventsAnswersOrBlocks_NFR_SEC_01(t *testing.T) {
 		}
 	}
 }
+
+// A real clock has parts of a second, which the ledger refuses in a signed time.
+func TestSetup_WorksWithAClockThatHasPartsOfASecond_FR_ADM_04(t *testing.T) {
+	e := newSetupEnv(t)
+	e.now = e.now.Add(123456789 * time.Nanosecond)
+	e.install()
+	e.finish(e.sa)
+}
+
+// D-44: at least 12 characters, counted as characters and not as bytes, and an upper limit.
+func TestSetupAccount_LengthOfThePassword_FR_AUTH_01(t *testing.T) {
+	e := installedEnv(t)
+	for _, c := range []struct {
+		name, password string
+		want           int
+	}{
+		{"11 characters", strings.Repeat("a", 11), http.StatusUnprocessableEntity},
+		{"11 Hindi letters, 33 bytes", strings.Repeat("क", 11), http.StatusUnprocessableEntity},
+		{"1025 bytes", strings.Repeat("a", 1025), http.StatusUnprocessableEntity},
+		{"12 characters", strings.Repeat("a", 12), http.StatusOK},
+		{"12 Hindi letters", strings.Repeat("क", 12), http.StatusOK},
+		{"1024 bytes", strings.Repeat("a", 1024), http.StatusOK},
+	} {
+		f := e.form(e.sa)
+		f.Password = c.password
+		if rec := e.post("/api/setup/account", f); rec.Code != c.want {
+			t.Errorf("%s: status %d, want %d", c.name, rec.Code, c.want)
+		}
+	}
+}
