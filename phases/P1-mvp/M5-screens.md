@@ -30,6 +30,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
-- **Screens, 2026-12-22:** F5.1, F5.2, F5.4 and F5.8 are built and tested with sample answers; their walkthrough pages are missing. F5.3 has the case form, the items, receipt, return and signing screens. Missing in F5.3: "Review and sign" (step 3 of New case, no approved mockup), opening a saved draft again, uploaded-file items at receipt, recording a seal mismatch. No screen shows real data until F5.7.
+- **Screens, 2026-12-22:** F5.1, F5.2, F5.4 and F5.8 are built and tested with sample answers. F5.3 has the case form, the items, receipt, return and signing screens. Missing in F5.3: "Review and sign" (step 3 of New case, no approved mockup), opening a saved draft again, uploaded-file items at receipt, recording a seal mismatch. No screen shows real data until F5.7.
 - F5.5–F5.7 were added on 2026-12-22: the plan had no row for running the server, installing it or its endpoints. They come before the module can be reviewed.
 - **From the M4 audit, blocking for M5:** S6, a session action must carry the number of a real, live sign-in of that officer, taken from the server's session and never from the caller; `sessions` needs a permanent record number for this. S12, no release or download screen before the file fingerprints are recalculated (F6.8). The request body has the same 1 MB limit as a block (S11).
+- **Agreed calls for F5.7, added 2026-12-22:** `GET /api/me` also gives `csrf_token`. `POST /api/actions/commit` takes a list of `{id, chain, signature}` and saves all or none (D-19). `POST /api/actions/{id}/reveal` saves the signed reveal and answers `{block, code, secret}` once; the general commit refuses a reveal.
