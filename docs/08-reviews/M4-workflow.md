@@ -86,3 +86,20 @@ Commit: `fix(workflow): one set of checks for saving and rebuilding; close the M
 - **S6 built, waiting for the re-audit:** a session action must carry the number of a live sign-in of that officer.
 - **Still open:** S12, before the first M5 endpoint that saves an action; S13, in M6.
 - **Tests run:** `make test`, all Go packages and the web test passed.
+
+## Second code review, with F1.6 and F1.7 (code-reviewer, 2026-12-22): one blocking finding, fixed
+B1 to B5, N1 to N7 and S1 to S11 were checked again and are closed. S12 and S13 stay open as planned.
+
+| # | Finding | State |
+|---|---|---|
+| R1 (blocking) | A person who is no longer an analyst could sign a change of analyst as the present analyst, also a Super Admin or an Auditor (`workflow/reassign.go`) | Fixed, with tests for live saving and rebuilding (D-41) |
+| R2 | The IO could not download the report after the case closed | Fixed (D-41) |
+| R3 | The rules table allowed corrections before acceptance and by more roles than the SDS; the check itself refused them | Fixed (D-41) |
+| R4 | A damaged earlier block is reported as the officer's own wrong data | Open |
+| R5 | `cases.Rebuild` gives uncorrected values; only tests call it | Open: delete it |
+| R6 | The cost of an action grows with the square of the blocks of one case (400 corrections: 216 ms for one more, 41 s for a rebuild) | Open: read each block once, with F6.4 |
+| R7 | A rebuild checks every user signature twice | Open, with F6.4 |
+| R8 | Some refusal tests accept any error | Open: name the expected error |
+| R9 | SDS row on uploaded files; "shipped" marks | SDS fixed; the marks are open |
+
+Also open: smaller clean-ups named by the reviewer (`rule.varies`, duplicate readers, two long files). R4 to R9 come after F6.3–F6.5 are merged, because both change the same files. The second security audit follows.

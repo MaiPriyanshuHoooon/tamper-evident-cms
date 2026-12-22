@@ -20,7 +20,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | 🟡 | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | FR-DASH-01 | Each matches its mockup | — |
 | 🟡 | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | — | Match `intake-a/b.png`, `sp-*.png` | — |
 | 🟡 | F5.4 | Custody timeline: each step, officer, signature status, ledger block | FR-DASH-02 | Matches `case-timeline.png` | — |
-| ⬜ | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | — | Installed from the guide on an empty server | — |
+| 🟡 | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | — | Installed from the guide on an empty server | `feat(server): cms-server runs as a service with a checked configuration` |
 | ⬜ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | — | Three officers finish D-9 on an empty system | — |
 | ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | — |
 | 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | — |
@@ -35,3 +35,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **From the M4 audit, blocking for M5:** S6, a session action must carry the number of a real, live sign-in of that officer, taken from the server's session and never from the caller; `sessions` needs a permanent record number for this. S12, no release or download screen before the file fingerprints are recalculated (F6.8). The request body has the same 1 MB limit as a block (S11).
 - **Agreed calls for F5.7, added 2026-12-22:** `GET /api/me` also gives `csrf_token`. `POST /api/actions/commit` takes a list of `{id, chain, signature}` and saves all or none (D-19). `POST /api/actions/{id}/reveal` saves the signed reveal and answers `{block, code, secret}` once; the general commit refuses a reveal.
 - If a reveal is saved but the PIN cannot be read, F5.7 answers 200 with `{block, code}` and no `secret`; the page then says so.
+- **F5.5, 2026-12-22:** built, tested and run once with a real browser. Left: a full installation from the guide on an empty server, with F5.6.
+- **Browser policy:** Chromium blocks calls to the officer's own computer unless the policy `LoopbackNetworkAllowedForUrls` names the server.
