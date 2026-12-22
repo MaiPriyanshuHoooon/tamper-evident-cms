@@ -81,6 +81,10 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | not built |
 | ⬜ | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | not built |
 | ⬜ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | not built |
+| ⬜ | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | not built |
+| ⬜ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | not built |
+| ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | not built |
+| ⬜ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | not built |
 
 ## P1-mvp / M6-auditor
 
@@ -111,8 +115,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | not built |
 | ⬜ | F7.3 | Admins refused access to their own activity log | not built |
 | ⬜ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | not built |
-| ⬜ | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | not built |
-| ⬜ | F7.6 | One named person for the main server and one for evidence storage | not built |
+| 🟡 | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | not built |
+| ✅ | F7.6 | One named person for the main server and one for evidence storage | missing |
 | ⬜ | F7.7 | Evidence files copied every night to a second write-once store | not built |
 
 ## P2-court-and-pilot / M10-pilot-readiness
@@ -144,7 +148,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | not built |
 | ⬜ | F9.2 | Nightly encrypted backup and a tested restore drill | not built |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
-| ⬜ | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
+| 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention
 
