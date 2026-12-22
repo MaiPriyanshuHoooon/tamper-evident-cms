@@ -42,6 +42,7 @@ var (
 	fileType       = refusal{http.StatusUnsupportedMediaType, "file_type", "Only PDF, JPEG, PNG and raw image files are taken."}
 	fileHeld       = refusal{http.StatusConflict, "file_stored", "The server holds a different record of this file and cannot take it. Tell your administrator."}
 	tooManyDrafts  = refusal{http.StatusTooManyRequests, "too_many", "Too many cases are waiting as drafts. Register one of them first."}
+	checkFailed    = refusal{http.StatusConflict, "check_failed", "This case did not pass its check and is not shown. The refusal has been recorded. Tell the Lab Manager."}
 	invalidData    = refusal{http.StatusUnprocessableEntity, "invalid", "Something in the record is missing or not in the expected form."}
 	mismatch       = refusal{http.StatusUnprocessableEntity, "mismatch", "The evidence does not match what was registered. Do not sign. Tell the Lab Manager."}
 	badSignature   = refusal{http.StatusUnprocessableEntity, "signature", "The signature was not accepted. Sign with your own registered DSC."}
@@ -54,6 +55,7 @@ var refusals = []struct {
 	err error
 	as  refusal
 }{
+	{workflow.ErrCheckFailed, checkFailed},
 	{workflow.ErrHeld, caseOnHold},
 	{workflow.ErrOutOfOrder, outOfOrder},
 	{workflow.ErrStale, outOfOrder},

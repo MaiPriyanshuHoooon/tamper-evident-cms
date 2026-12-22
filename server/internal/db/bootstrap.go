@@ -64,6 +64,8 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 		`GRANT cms_owner TO cms_emergency WITH INHERIT FALSE, SET TRUE`,
 		`REVOKE ALL ON DATABASE ` + db + ` FROM PUBLIC`,
 		`GRANT CONNECT ON DATABASE ` + db + ` TO cms_app, cms_auditor_ro, cms_backup, cms_emergency`,
+		// For the expected rows of the check on opening a case (SDS §5.1): tables of one transaction only.
+		`GRANT TEMPORARY ON DATABASE ` + db + ` TO cms_app`,
 		`ALTER DATABASE ` + db + ` OWNER TO cms_owner`,
 		`ALTER SCHEMA public OWNER TO cms_owner`,
 		`REVOKE ALL ON SCHEMA public FROM PUBLIC`,

@@ -147,34 +147,38 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 // given only after every other check has passed.
 func CheckReceived(ctx context.Context, next ledger.Block, earlier []ledger.Block, h users.History,
 	roots *x509.CertPool, lists *auth.RevocationLists) error {
-	e, err := ledger.ParseEnvelope(next.Envelope)
+	b, err := cases.ReadBlock(next)
 	if err != nil {
 		return fmt.Errorf("workflow: %w", err)
-	}
-	c, err := cases.ReadContent(e.Content)
-	if err != nil {
-		return err
 	}
 	cur, prior, err := readCase(earlier)
 	if err != nil {
 		return err
 	}
+	_, err = checkStored(ctx, b, cur, prior, h, roots, lists)
+	return err
+}
+
+// checkStored is CheckReceived for a block and a case that are already read. It returns the state after the block.
+func checkStored(ctx context.Context, b cases.Block, cur State, prior *cases.Log, h users.History,
+	roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
+	c, e := b.Content, b.Envelope
 	if c.Action != actionRegistered {
-		_, err = checkBlock(ctx, fileStore{}, c, e, cur, prior, historyUsers(h, next.N), roots, lists)
-		return err
+		return checkBlock(ctx, fileStore{}, c, e, cur, prior, historyUsers(h, b.N), roots, lists)
 	}
 	// A registration has its own checks, in package cases.
 	if err := precheckKind(c.Action, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
-		return err
+		return State{}, err
 	}
 	a, err := actionOf(c)
 	if err != nil {
-		return err
+		return State{}, err
 	}
-	if _, err := Next(cur, a); err != nil {
-		return err
+	after, err := Next(cur, a)
+	if err != nil {
+		return State{}, err
 	}
-	return cases.CheckRegistration(ctx, next, h, roots, lists)
+	return after, cases.CheckRegistration(ctx, b.Block, h, roots, lists)
 }
 
 // historyUsers looks users up as they were just before block n.

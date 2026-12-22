@@ -25,7 +25,10 @@ type QueueRow struct {
 const queueQuery = `SELECT case_ref, status, priority_requested, priority_approved, due_date, due_reason, registered_on
 FROM cases
 WHERE status = ANY($1::text[])
-ORDER BY CASE COALESCE(priority_approved, priority_requested)
+ORDER BY ` + QueueOrder
+
+// QueueOrder is the order of the work queue, for a query of the cases table.
+const QueueOrder = `CASE COALESCE(priority_approved, priority_requested)
 		WHEN 'critical' THEN 0 WHEN 'urgent' THEN 1 ELSE 2 END,
 	due_date ASC NULLS LAST, registered_on, case_ref`
 

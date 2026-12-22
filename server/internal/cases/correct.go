@@ -185,3 +185,34 @@ func (c Correction) Apply(action string, data json.RawMessage) (json.RawMessage,
 	}
 	return out, nil
 }
+
+// Old returns the values that data, the data of a block of action, holds where the changes go, one for each
+// change. Apply must accept the same data.
+func (c Correction) Old(action string, data json.RawMessage) ([]any, error) {
+	var d map[string]any
+	if err := json.Unmarshal(data, &d); err != nil {
+		return nil, fmt.Errorf("cases: old values: %w", err)
+	}
+	places := correctable[action]
+	out := make([]any, len(c.Changes))
+	for i, ch := range c.Changes {
+		var holder any = d
+		place := places.ofCase[ch.Field]
+		if ch.Mark != "" {
+			place = places.ofItem[ch.Field]
+			list, _ := d["items"].([]any)
+			holder = nil
+			for _, it := range list {
+				if m, ok := it.(map[string]any); ok && m["mark"] == ch.Mark {
+					holder = m
+				}
+			}
+		}
+		m, _ := holder.(map[string]any)
+		if place != "" {
+			m, _ = m[place].(map[string]any)
+		}
+		out[i] = m[ch.Field]
+	}
+	return out, nil
+}

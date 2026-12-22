@@ -331,7 +331,8 @@ func project(blocks []ledger.Block) (projection, error) {
 	sort.Slice(out, func(i, j int) bool { return out[i].UserID < out[j].UserID })
 	var waiting []Proposal
 	for _, id := range order {
-		if p := proposals[id]; !p.confirmed {
+		// A proposal made before the last change of its user can no longer be confirmed.
+		if p := proposals[id]; !p.confirmed && p.version == byID[p.rec.UserID].LastBlock {
 			waiting = append(waiting, Proposal{ID: id, Proposer: p.proposer, Record: p.rec})
 		}
 	}
@@ -498,4 +499,31 @@ func parseConfirmation(n int64, data json.RawMessage) (string, error) {
 		return "", err
 	}
 	return text(n, m["proposal"], "proposal")
+}
+
+// PendingChange is a proposal that still waits for its confirmation, and the role that may confirm it.
+type PendingChange struct {
+	Proposal
+	Confirmer auth.Role
+}
+
+// Pending returns the proposals that wait, oldest first. blocks are the blocks of no case, checked when stored.
+func Pending(blocks []ledger.Block) ([]PendingChange, error) {
+	p, err := project(blocks)
+	if err != nil {
+		return nil, err
+	}
+	current := map[string]User{}
+	for _, u := range p.users {
+		current[u.UserID] = u
+	}
+	var out []PendingChange
+	for _, w := range p.proposals {
+		for _, role := range auth.Roles() {
+			if confirmerMayChange(role, current[w.Record.UserID], w.Record) {
+				out = append(out, PendingChange{Proposal: w, Confirmer: role})
+			}
+		}
+	}
+	return out, nil
 }

@@ -60,6 +60,7 @@ func Routes(cfg Config) []Route {
 	a := &actions{cfg: cfg, lists: &auth.RevocationLists{DB: cfg.DB}}
 	up := &uploads{cfg: cfg}
 	d := &drafts{cfg: cfg}
+	l := &lists{cfg: cfg}
 	routes := []Route{
 		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Handle: s.challenge},
 		{Method: "POST", Path: "/api/sign-in", Public: true, Handle: s.signIn},
@@ -72,6 +73,11 @@ func Routes(cfg Config) []Route {
 		{Method: "POST", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.create},
 		{Method: "PUT", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.save},
 		{Method: "PUT", Path: "/api/drafts/{id}/items/{mark}/lock", Roles: []auth.Role{auth.IO}, Handle: d.lock},
+		{Method: "GET", Path: "/api/dashboard", Roles: officers, Handle: l.dashboard},
+		{Method: "GET", Path: "/api/users", Roles: []auth.Role{auth.SuperAdmin}, Handle: l.users},
+		{Method: "GET", Path: "/api/cases/timeline", Roles: officers, Handle: l.timeline},
+		{Method: "GET", Path: "/api/cases/receive", Roles: []auth.Role{auth.Analyst}, Handle: l.receive},
+		{Method: "GET", Path: "/api/cases/return", Roles: []auth.Role{auth.IO}, Handle: l.giveBack},
 	}
 	for i := range routes {
 		routes[i].Handle = onlyOwnPages(cfg.Origin, routes[i].Handle)
