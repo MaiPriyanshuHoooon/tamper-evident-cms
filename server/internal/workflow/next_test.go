@@ -103,12 +103,12 @@ func fixtures() []fixture {
 	}})
 
 	submitted := st(workflow.CaseSubmitted, reg)
-	add("submitted", submitted, true, true,
+	add("submitted", submitted, false, true, // no correction before acceptance (SDS 3.5, D-41)
 		move{act("case.rejected"), st(workflow.CaseRejected, reg)},
 		move{act("case.accepted"), st(workflow.CaseAccepted, reg)})
 
 	rejected := st(workflow.CaseRejected, reg)
-	add("rejected", rejected, true, true,
+	add("rejected", rejected, false, true,
 		move{act("case.resubmitted"), st(workflow.CaseSubmitted, reg)})
 
 	accepted := st(workflow.CaseAccepted, reg)
@@ -223,7 +223,8 @@ func fixtures() []fixture {
 		move{act("item.kept", "M-2"), st(workflow.CaseClosed, two(workflow.ItemReturned, workflow.ItemKept))})
 
 	closed := st(workflow.CaseClosed, both(workflow.ItemReturned))
-	add("closed", closed, false, false)
+	add("closed", closed, false, false,
+		same(closed, act("report.downloaded"))) // the IO may still fetch the report (D-41)
 
 	return fs
 }

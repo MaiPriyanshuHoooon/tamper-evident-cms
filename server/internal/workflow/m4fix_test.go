@@ -48,7 +48,7 @@ func chainFor(action string) []string {
 	switch action {
 	case "case.resubmitted":
 		return []string{"case.rejected"}
-	case "items.assigned":
+	case "items.assigned", "record.corrected":
 		return []string{"case.accepted"}
 	case "item.reassigned", "items.received", "item.mismatch":
 		return assigned
@@ -67,7 +67,7 @@ func chainFor(action string) []string {
 	case "items.returned":
 		return append(slices.Clone(released), "items.resealed")
 	}
-	return nil // case.rejected, case.accepted, case.io_changed, comment.added, record.corrected: submitted
+	return nil // case.rejected, case.accepted, case.io_changed, comment.added: submitted
 }
 
 // blockOfKind is a block of the right kind for the action, by actor a.

@@ -23,6 +23,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
@@ -437,5 +438,54 @@ func TestRebuild_RefusesAChangeOfAnalystThatApplyWouldRefuse_FR_LED_04(t *testin
 		e.rebuildsAsLive() // the control
 		e.seedAssigned(reassign(t, recvA, reassignData(an3.ID, "M-1"), tl))
 		e.refusedRebuildIs(workflow.ErrWrongKind, "a second change by the team lead alone")
+	})
+}
+
+// changeRole gives a user another role by two signed user blocks.
+func (e env) changeRole(u actor, name string, role auth.Role) {
+	e.t.Helper()
+	u.Role = role
+	proposer, confirmer := sa, lm
+	switch role {
+	case auth.SuperAdmin:
+		proposer, confirmer = lm, au
+	case auth.LabManager:
+		confirmer = au
+	}
+	p := e.userBlock("user.proposed", proposer, userRec(u, name))
+	e.userBlock("user.confirmed", confirmer, map[string]any{"proposal": p})
+}
+
+// The present analyst signs as an analyst. Someone who has another role by now does not sign: an administrator
+// never signs a case record, and one person never signs twice. The Team Lead gives the reason instead.
+func TestApply_APresentAnalystWhoHasAnotherRoleNowDoesNotSignTheChange_FR_WF_04(t *testing.T) {
+	for _, role := range []auth.Role{auth.SuperAdmin, auth.Auditor, auth.IO, auth.LabManager, auth.TeamLead} {
+		t.Run(string(role), func(t *testing.T) {
+			e := newEnv(t)
+			e.ready(recvA, an, an)
+			e.mustApply(recvM1(t, an, recvA))
+			e.changeRole(an, "Analyst One", role)
+			bad := reassign(t, recvA, reassignData(an2.ID, "M-1"), tl, an, an2)
+			e.refusedRows(bad, workflow.ErrInvalid)
+			e.mustApply(reassign(t, recvA, absentData(an2.ID, "He is no longer an analyst.", "M-1"), tl, an2))
+			e.rebuildsAsLive()
+		})
+	}
+	t.Run("rebuild", func(t *testing.T) {
+		e := newEnv(t)
+		e.ready(recvA, an, an)
+		e.mustApply(recvM1(t, an, recvA))
+		e.changeRole(an, "Analyst One", auth.SuperAdmin)
+		e.seedAssigned(reassign(t, recvA, reassignData(an2.ID, "M-1"), tl, an, an2))
+		e.refusedRebuildIs(workflow.ErrInvalid, "a change signed by a former analyst")
+	})
+	t.Run("the present analyst is the acting team lead", func(t *testing.T) {
+		e := newEnv(t)
+		e.ready(recvA, an, an)
+		e.mustApply(recvM1(t, an, recvA))
+		e.changeRole(an, "Analyst One", auth.TeamLead)
+		both := an
+		both.Role = auth.TeamLead
+		e.refusedRows(reassign(t, recvA, reassignData(an2.ID, "M-1"), both, both, an2), workflow.ErrInvalid)
 	})
 }

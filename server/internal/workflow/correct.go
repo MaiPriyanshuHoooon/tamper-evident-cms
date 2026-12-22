@@ -10,15 +10,12 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
-// checkCorrection refuses record.corrected (FR-LED-05, SDS 3.5) unless the case is accepted and not released,
-// the block it names can be corrected, the actor signed that block and still has the case, the changed data
-// passes the parser of that block's action, and a Lab Manager is named exactly when an identity field changes.
+// checkCorrection refuses record.corrected (FR-LED-05, SDS 3.5) unless the block it names can be corrected, the
+// actor signed that block and still has the case, the changed data passes the parser of that block's action, and
+// a Lab Manager is named exactly when an identity field changes. Next has refused it before acceptance, after
+// release and on a held case.
 // The signer, the IO and the values that count now come from prior, never from the working rows.
-func checkCorrection(ctx context.Context, c content, cur State, prior []ledger.Block, who userLookup) error {
-	// Next has refused a held or released case. Before acceptance a rejected case is resubmitted instead.
-	if cur.Case == CaseSubmitted || cur.Case == CaseRejected {
-		return fmt.Errorf("%w: %s in case state %q", ErrOutOfOrder, c.Action, cur.Case)
-	}
+func checkCorrection(ctx context.Context, c content, prior []ledger.Block, who userLookup) error {
 	corr, err := cases.ParseCorrection(c.Data)
 	if err != nil {
 		return invalid(err)

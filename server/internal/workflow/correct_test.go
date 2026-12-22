@@ -530,9 +530,9 @@ func TestApply_ACorrectionMustNameACorrectableBlockOfItsOwnCase_FR_LED_05(t *tes
 			e.refusedRows(fix(t, io, corrA, corr(n, offence)), workflow.ErrInvalid)
 		})
 	}
-	// the officer of the block is refused too: the block is of the wrong action
-	e.refusedRows(fix(t, an, corrA, corr(received, chg("notes", "x"))), workflow.ErrInvalid)
-	e.refusedRows(fix(t, an, corrA, corr(report, chgItem("M-1", "tool", "Other"))), workflow.ErrInvalid)
+	// the officer of the block is refused too: no analyst signs a block that can be corrected (D-41)
+	e.refusedRows(fix(t, an, corrA, corr(received, chg("notes", "x"))), workflow.ErrRole)
+	e.refusedRows(fix(t, an, corrA, corr(report, chgItem("M-1", "tool", "Other"))), workflow.ErrRole)
 	e.free(corrA, io, corr(reg, offence))
 }
 

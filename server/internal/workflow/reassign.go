@@ -83,8 +83,9 @@ func reassignSigners(c content, prior []ledger.Block) ([]string, error) {
 	return signers, nil
 }
 
-// checkReassignment refuses item.reassigned unless it is well formed, names an active analyst as who tells at
-// the block, and its items allow one list of signers. The signatures are checked by checkSignatures.
+// checkReassignment refuses item.reassigned unless it is well formed, its items allow one list of signers, and
+// everyone who signs besides the Team Lead is an active analyst as who tells at the block. A present analyst who
+// has another role by now is treated as absent. The signatures are checked by checkSignatures.
 func checkReassignment(ctx context.Context, c content, prior []ledger.Block, who userLookup) error {
 	r, err := parseReassignment(c.Data)
 	if err != nil {
@@ -93,8 +94,16 @@ func checkReassignment(ctx context.Context, c content, prior []ledger.Block, who
 	if err := checkUserRole(ctx, who, r.analyst, auth.Analyst); err != nil {
 		return err
 	}
-	_, err = reassignSigners(c, prior)
-	return err
+	signers, err := reassignSigners(c, prior)
+	if err != nil {
+		return err
+	}
+	for _, id := range signers[1:] {
+		if err := checkUserRole(ctx, who, id, auth.Analyst); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // receivedItems tells which items an items.received block has named since the latest registration.

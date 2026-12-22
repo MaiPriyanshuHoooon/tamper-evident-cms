@@ -444,7 +444,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 3 | `case.rejected` | DSC | Lab Manager | Reason |
 | 3–4 | `case.accepted` | DSC | Lab Manager | Priority; condition on arrival; who handed over and who received |
 | 5 | `items.assigned` | DSC | Team Lead | The analyst for each item; allowed until release. Items of several cases may be on one screen with one click on "Sign"; the signing program makes one signed block for each case |
-| 5 | `item.reassigned` | DSC | Team Lead; after receipt also the present and the new analyst, in that order | Only the Team Lead starts it. An item never received since the latest registration: the Team Lead alone. Once received, every later change needs all three, or the Team Lead and the new analyst with the reason why the present one cannot sign. The new analyst is active and not the present one. Items in one block need the same signers |
+| 5 | `item.reassigned` | DSC | Team Lead; after receipt also the present and the new analyst, in that order | Only the Team Lead starts it. An item never received since the latest registration: the Team Lead alone. Once received, every later change needs all three, or the Team Lead and the new analyst with the reason why the present one cannot sign. A present analyst who has another role by now does not sign; the reason is given instead. The new analyst is active and not the present one. Items in one block need the same signers |
 | 6 | `items.received` | DSC | The item's analyst | Receipt, seal condition and who handed it over. For an uploaded file, also the fingerprint check against intake, in the same signature. If it differs, the step is refused and `item.mismatch` is signed instead |
 | 6 | `item.imaged` (device) | DSC | The item's analyst | A second block, signed when imaging ends: the fingerprint at imaging = at verification. If not, `item.mismatch` is signed instead |
 | 6 | `item.mismatch` | DSC | The item's analyst | The seal numbers or fingerprints that differ: seal and file before receipt, image after. Followed by `item.not_examined` |
@@ -452,9 +452,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 7 | `report.signed` | DSC | The item's analyst | Tool and version. The report and its log are different files |
 | 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author. Approval: names every item with the fingerprint of its latest report, or "not examined". Return: items and reason |
 | 9 | `report.released`, `final.returned` | DSC | Lab Manager | Not an author, and not the step 8 reviewer. §5.2 |
-| 10 | `report.downloaded` | session | IO | The download, only through the signing program. It records the fingerprints computed, after the signing program has compared them with the release block (§5.2, FR-AUD-12). No change of state |
+| 10 | `report.downloaded` | session | IO | The download, only through the signing program. It records the fingerprints computed, after the signing program has compared them with the release block (§5.2, FR-AUD-12). From release on, also after the case is closed (D-41). No change of state |
 | 11 | `item.reseal_assigned` | DSC | Team Lead | If the analyst is absent, another analyst re-seals. The reason |
-| 11 | `items.resealed` | DSC | The item's analyst, or the one named for re-sealing | New seal (letters, digits and `- / . _`; used once in the case, letter case ignored), condition, photograph. Uploaded files become Kept on release, with no action |
+| 11 | `items.resealed` | DSC | The item's analyst, or the one named for re-sealing | New seal (letters, digits and `- / . _`; used once in the case, letter case ignored), condition, photograph. An uploaded file is not re-sealed; the Lab Manager keeps it with `item.kept` (D-26) |
 | 11 | `item.kept` | DSC | Lab Manager | The reason for keeping |
 | 12 | `items.returned` | DSC | IO | Only items that are re-sealed; who handed them over |
 | any | `case.io_changed` | DSC | Lab Manager and the new IO | The reason. The old IO loses access |

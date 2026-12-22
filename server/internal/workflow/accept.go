@@ -188,7 +188,7 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 func checkContent(ctx context.Context, files fileStore, c content, savedAt time.Time, cur State, prior []ledger.Block, who userLookup) error {
 	switch c.Action {
 	case actionCorrected:
-		return checkCorrection(ctx, c, cur, prior, who)
+		return checkCorrection(ctx, c, prior, who)
 	case actionResubmitted:
 		return checkResubmission(ctx, files, c, savedAt, prior)
 	case actionReassigned:

@@ -115,8 +115,7 @@ var (
 	// is the states before a point.
 	everyCase = []CaseState{CaseSubmitted, CaseRejected, CaseAccepted, CaseAssigned, CaseInExamination,
 		CaseTechReview, CaseFinalReview, CaseReleased, CaseResealed, CaseClosed}
-	beforeRelease = everyCase[:7]
-	notClosed     = everyCase[:9]
+	notClosed = everyCase[:9]
 )
 
 var rules = map[string]rule{
@@ -126,11 +125,11 @@ var rules = map[string]rule{
 	"case.accepted":     {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseAccepted},
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
 	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
-	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseReleased, CaseResealed}},
+	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: everyCase[7:]},
 	"case.io_changed":   {kind: DSC, signers: 2, roles: []auth.Role{auth.LabManager}, cases: notClosed},
 	"comment.added":     {kind: Session, roles: caseRoles, cases: everyCase},
-	// The Lab Manager's signature is added for an identity field. Before acceptance checkCorrection refuses it.
-	actionCorrected: {kind: DSC, signers: 2, varies: true, roles: caseRoles, cases: beforeRelease},
+	// From acceptance until release. The Lab Manager's signature is added for an identity field.
+	actionCorrected: {kind: DSC, signers: 2, varies: true, roles: []auth.Role{auth.IO, auth.LabManager}, cases: everyCase[2:7]},
 
 	"items.assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
 		from: []ItemState{ItemRegistered}, to: ItemAssigned, derive: deriveExam},

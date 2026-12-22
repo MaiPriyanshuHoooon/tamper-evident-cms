@@ -230,7 +230,8 @@ func TestApply_KeepingTheLastResealedItemAfterTheOtherIsReturnedClosesTheCase_FR
 	e.wantCaseState(retA, workflow.CaseClosed, workflow.ItemReturned, workflow.ItemKept)
 }
 
-// After the close nothing can be added to the case except a comment (D-16: comments in every state). Every action of the table is
+// After the close nothing can be added to the case except a comment (D-16: comments in every state)
+// and the IO's download of the report (D-41). Every other action of the table is
 // refused with ErrOutOfOrder, whoever signs it; the refusal saves no block and changes no row.
 func TestApply_EveryActionIsRefusedOnAClosedCase_FR_WF_14(t *testing.T) {
 	e := newEnv(t)
@@ -240,7 +241,7 @@ func TestApply_EveryActionIsRefusedOnAClosedCase_FR_WF_14(t *testing.T) {
 	data := map[string]any{"items": []any{"M-1"}}
 	key := secretsKey(t)
 	for _, name := range workflow.Actions() {
-		if name == "case.registered" || name == "comment.added" {
+		if name == "case.registered" || name == "comment.added" || name == "report.downloaded" {
 			continue
 		}
 		if name == "secret.revealed" { // only RevealSecret writes it; Apply refuses it by name (D-36)
@@ -645,4 +646,23 @@ func TestRebuild_GivesTheSameRowsForCasesClosedByKeeping_FR_LED_04(t *testing.T)
 	if got := e.dump(); !reflect.DeepEqual(got, live) {
 		t.Fatalf("rebuilt rows differ from the live rows\nlive:    %v\nrebuilt: %v", live, got)
 	}
+}
+
+// Closing a case does not take the report away from its IO (FR-WF-08, D-41). Nobody else gets it.
+func TestApply_TheIOStillDownloadsTheReportOfAClosedCase_FR_WF_08(t *testing.T) {
+	e := newEnv(t)
+	e.releasedFiles(recvA)
+	e.mustApply(dsc(t, lm, recvA, "item.kept", keptData(neReason("M-1", keepWhy), neReason("M-2", keepWhy))))
+	if s := e.stateOf(recvA); s.Case != workflow.CaseClosed {
+		t.Fatalf("state %+v, want closed", s)
+	}
+	for _, a := range []actor{an, tl, lm} {
+		e.refusedRows(sess(t, a, recvA, "report.downloaded", goodRelease()), workflow.ErrRole)
+	}
+	before := e.stateOf(recvA)
+	e.mustApply(sess(t, io, recvA, "report.downloaded", goodRelease()))
+	if after := e.stateOf(recvA); !reflect.DeepEqual(after, before) {
+		t.Fatalf("a download changed the state: %+v -> %+v", before, after)
+	}
+	e.rebuildsAsLive()
 }
