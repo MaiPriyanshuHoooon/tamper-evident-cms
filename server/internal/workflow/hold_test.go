@@ -236,8 +236,8 @@ func TestApply_HeldCaseRefusesEveryActionOfTheRules_FR_WF_10(t *testing.T) {
 
 	for _, name := range workflow.Actions() {
 		want := workflow.ErrHeld
-		if name == "case.registered" {
-			want = workflow.ErrUnknownAction // written by cases.Register, never by Apply (F4.1)
+		if name == "case.registered" || name == "secret.revealed" {
+			want = workflow.ErrUnknownAction // written by cases.Register and RevealSecret, never by Apply
 		}
 		_, err := e.apply(heldBlock(t, caseRef, name))
 		if !errors.Is(err, want) {

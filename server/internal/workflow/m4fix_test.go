@@ -164,8 +164,8 @@ func TestCheckRole_SuperAdminAuditorAndUnlistedRolesRefusedForEveryAction_FR_AUT
 func TestApply_SuperAdminAndAuditorRefusedForEveryActionThatIsInOrder_FR_AUTH_03(t *testing.T) {
 	e := newEnv(t)
 	for i, name := range workflow.Actions() {
-		if name == "case.registered" {
-			continue // never written by Apply (ErrUnknownAction); cases.Register refuses other roles
+		if name == "case.registered" || name == "secret.revealed" {
+			continue // never written by Apply (ErrUnknownAction); their own writers refuse other roles
 		}
 		ref := fmt.Sprintf("%d/2026", 600+i)
 		e.seedChain(ref, chainFor(name)...)

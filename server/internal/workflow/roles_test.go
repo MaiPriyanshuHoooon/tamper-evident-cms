@@ -22,7 +22,7 @@ import (
 // Actions whose SDS 10.3 "Who" is not one fixed role set are NOT in the table below and are not tested here:
 // comment.added ("any officer on the case") and record.corrected ("the officer who signed the earlier block").
 // Their per-case rules need the case's officers and belong to a later feature. They are left permissive (D-16 gap, reported).
-// Multi-signer rows (item.reassigned, case.io_changed) are checked only for the first signer Apply sees: either named role may sign.
+// Multi-signer rows (item.reassigned, case.io_changed) name only the role of the first signer, the actor.
 
 var roleTable = []struct {
 	action  string
@@ -34,7 +34,7 @@ var roleTable = []struct {
 	{"case.rejected", []auth.Role{auth.LabManager}, auth.IO},
 	{"case.accepted", []auth.Role{auth.LabManager}, auth.IO},
 	{"items.assigned", []auth.Role{auth.TeamLead}, auth.LabManager},
-	{"item.reassigned", []auth.Role{auth.TeamLead, auth.Analyst}, auth.IO},
+	{"item.reassigned", []auth.Role{auth.TeamLead}, auth.Analyst},
 	{"items.received", []auth.Role{auth.Analyst}, auth.TeamLead},
 	{"item.imaged", []auth.Role{auth.Analyst}, auth.LabManager},
 	{"item.mismatch", []auth.Role{auth.Analyst}, auth.LabManager},

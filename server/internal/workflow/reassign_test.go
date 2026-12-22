@@ -5,10 +5,14 @@ package workflow_test
 // item.reassigned is saved by workflow.Apply. Data: {"items": marks, "analyst": new analyst}, plus
 // "absent_reason": text only when the present analyst does not sign. The actor is the Team Lead.
 //
-//	item state (ledger)      signatures, in this order, over the same content
-//	assigned (not received)  Team Lead                                   (no "absent_reason")
-//	received or verified     Team Lead, present analyst, new analyst
-//	received or verified     Team Lead, new analyst                      (with "absent_reason")
+//	item                                          signatures, in this order, over the same content
+//	never received                                Team Lead                              (no "absent_reason")
+//	received since the latest registration        Team Lead, present analyst, new analyst
+//	received since the latest registration        Team Lead, new analyst                 (with "absent_reason")
+//
+// "Received" means an items.received block names it since the latest registration, also when an earlier change put its
+// state back to "assigned": once the item has been handed over, the Team Lead never changes it alone again. The actor
+// is the Team Lead; the rules row names no other role.
 //
 // The present analyst is the one of the ledger. The new one is an active analyst and not the present one. One block may
 // name several items only if the signers are the same for all. Every named item goes to "assigned" (SDS 10.1), so after
@@ -186,18 +190,38 @@ func TestApply_TeamLeadAndNewAnalystSignWithTheReasonForTheAbsence_FR_WF_04(t *t
 	e.rebuildsAsLive()
 }
 
-// After a change the item is "assigned", that is before receipt by the new analyst: the Team Lead alone changes it again.
-func TestApply_AChangedItemNotYetReceivedAgainIsChangedByTheTeamLeadAlone_FR_WF_04(t *testing.T) {
+// After a change the item is "assigned" again, but it has been handed over: the next change is not the Team Lead's alone.
+func TestApply_ASecondChangeAfterReceiptStillNeedsBothAnalysts_FR_WF_04(t *testing.T) {
 	e := newEnv(t)
 	e.addUser(an3, "Third Analyst")
 	e.ready(recvA, an, an)
 	e.mustApply(recvM1(t, an, recvA))
 	e.mustApply(reassign(t, recvA, reassignData(an2.ID, "M-1"), tl, an, an2))
-	b := e.mustApply(reassign(t, recvA, reassignData(an3.ID, "M-1"), tl))
+	next := reassignData(an3.ID, "M-1")
+	e.refusedRows(reassign(t, recvA, next, tl), workflow.ErrWrongKind)
+	e.refusedRows(reassign(t, recvA, next, tl, an, an3), workflow.ErrInvalid) // the present analyst is the last named
+	b := e.mustApply(reassign(t, recvA, next, tl, an2, an3))
 	e.wantItem(recvA, "M-1", "assigned", an3.ID, b.N)
-	e.refusedRows(recvM1(t, an2, recvA), workflow.ErrNotAssigned)
-	e.mustApply(recvM1(t, an3, recvA))
+
+	// The third change, the present analyst absent.
+	b = e.mustApply(reassign(t, recvA, absentData(an.ID, absentWhy, "M-1"), tl, an))
+	e.wantItem(recvA, "M-1", "assigned", an.ID, b.N)
+	e.refusedRows(recvM1(t, an3, recvA), workflow.ErrNotAssigned)
+	e.mustApply(recvM1(t, an, recvA))
 	e.rebuildsAsLive()
+}
+
+func TestApply_AnItemHandedOverAndOneNeverReceivedDoNotShareABlock_FR_WF_04(t *testing.T) {
+	e := newEnv(t)
+	e.addUser(an3, "Third Analyst")
+	e.ready(recvA, an, an)
+	e.mustApply(recvM1(t, an, recvA))
+	e.mustApply(reassign(t, recvA, reassignData(an2.ID, "M-1"), tl, an, an2)) // M-1 is "assigned" again
+	e.mustApply(reassign(t, recvA, reassignData(an2.ID, "M-2"), tl))          // M-2 never received
+	both := reassignData(an3.ID, "M-1", "M-2")
+	e.refusedBuilt(reassign(t, recvA, both, tl))
+	e.refusedBuilt(reassign(t, recvA, both, tl, an2, an3))
+	e.mustApply(reassign(t, recvA, reassignData(an3.ID, "M-2"), tl))
 }
 
 // ---------- several items in one block ----------
@@ -210,6 +234,17 @@ func TestApply_OneBlockChangesSeveralItemsWithTheSameSigners_FR_WF_04(t *testing
 	b := e.mustApply(reassign(t, recvA, reassignData(an2.ID, "M-1", "M-2"), tl, an, an2))
 	e.wantItem(recvA, "M-1", "assigned", an2.ID, b.N)
 	e.wantItem(recvA, "M-2", "assigned", an2.ID, b.N)
+	e.rebuildsAsLive()
+}
+
+// Before receipt the Team Lead alone signs, so items of different present analysts may share a block.
+func TestApply_OneBlockChangesItemsOfDifferentAnalystsBeforeReceipt_FR_WF_04(t *testing.T) {
+	e := newEnv(t)
+	e.addUser(an3, "Third Analyst")
+	e.ready(recvA, an, an2)
+	b := e.mustApply(reassign(t, recvA, reassignData(an3.ID, "M-1", "M-2"), tl))
+	e.wantItem(recvA, "M-1", "assigned", an3.ID, b.N)
+	e.wantItem(recvA, "M-2", "assigned", an3.ID, b.N)
 	e.rebuildsAsLive()
 }
 
@@ -275,6 +310,7 @@ func TestApply_ChangeOfAnalystAfterReceiptNeedsExactlyTheRightSigners_FR_WF_04(t
 	e.refusedBuilt(reassign(t, recvA, good, an))
 	e.refusedBuilt(reassign(t, recvA, good, an2))
 	e.refusedBuilt(reassign(t, recvA, good, an, an2))
+	e.refusedRows(reassign(t, recvA, good, an, an, an2), workflow.ErrRole)
 	e.refusedRows(reassign(t, recvA, good, lm, an, an2), workflow.ErrRole)
 	e.refusedRows(sess(t, tl, recvA, "item.reassigned", good), workflow.ErrWrongKind)
 
@@ -303,7 +339,7 @@ func TestApply_ChangeOfAnalystBeforeReceiptTakesTheTeamLeadOnly_FR_WF_04(t *test
 	e.refusedRows(reassign(t, recvA, reassignData(an2.ID, "M-1"), tl, an, an2), workflow.ErrWrongKind)
 	e.refusedRows(reassign(t, recvA, reassignData(an2.ID, "M-1"), tl, an2), workflow.ErrWrongKind)
 	e.refusedRows(reassign(t, recvA, absentData(an2.ID, absentWhy, "M-1"), tl), workflow.ErrInvalid) // nothing to excuse
-	e.refusedBuilt(reassign(t, recvA, reassignData(an2.ID, "M-1"), an))
+	e.refusedRows(reassign(t, recvA, reassignData(an2.ID, "M-1"), an), workflow.ErrRole)
 }
 
 func TestApply_ChangeOfAnalystNeedsAnotherActiveAnalystAndExactData_FR_WF_04(t *testing.T) {
@@ -392,4 +428,14 @@ func TestRebuild_RefusesAChangeOfAnalystThatApplyWouldRefuse_FR_LED_04(t *testin
 			e.refusedRebuildIs(c.want, c.name)
 		})
 	}
+	t.Run("a second change by the team lead alone", func(t *testing.T) {
+		e := newEnv(t)
+		e.addUser(an3, "Third Analyst")
+		e.ready(recvA, an, an)
+		e.mustApply(recvM1(t, an, recvA))
+		e.mustApply(reassign(t, recvA, good, tl, an, an2))
+		e.rebuildsAsLive() // the control
+		e.seedAssigned(reassign(t, recvA, reassignData(an3.ID, "M-1"), tl))
+		e.refusedRebuildIs(workflow.ErrWrongKind, "a second change by the team lead alone")
+	})
 }

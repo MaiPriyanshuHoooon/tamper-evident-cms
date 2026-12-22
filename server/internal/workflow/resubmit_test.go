@@ -275,6 +275,19 @@ func TestApply_AnItemRemovedAndAddedBackIsRegisteredAgain_FR_WF_02(t *testing.T)
 	e.rebuildsAsLive()
 }
 
+// A mark that differs from an earlier mark of the case only in letter case is refused, also when that item was removed.
+func TestApply_AResubmittedMarkMayNotDifferOnlyInLetterCase_FR_ITEM_02(t *testing.T) {
+	e := newEnv(t)
+	e.rejectedCase(recvA)
+	lower := version(func(d map[string]any) { itemOf(d, 1)["mark"] = "m-2" })
+	e.refusedRows(resubmit(t, io, recvA, lower), workflow.ErrInvalid)
+	e.mustApply(resubmit(t, io, recvA, version(func(d map[string]any) { d["items"] = d["items"].([]any)[:1] })))
+	e.reject(recvA)
+	e.refusedRows(resubmit(t, io, recvA, lower), workflow.ErrInvalid) // M-2 was a mark of an earlier version
+	e.mustApply(resubmit(t, io, recvA, regReal("urgent")))            // the same spelling is fine
+	e.rebuildsAsLive()
+}
+
 // case_files is add-only: the documents of the latest version are all listed, the earlier rows stay.
 func TestApply_ResubmissionAddsTheRowsOfNewDocuments_FR_CASE_02(t *testing.T) {
 	e := newEnv(t)
@@ -499,6 +512,9 @@ func TestRebuild_RefusesAResubmissionThatApplyWouldRefuse_FR_LED_04(t *testing.T
 			return resubmit(e.t, io, recvA, version(func(d map[string]any) {
 				d["documents"].([]any)[0].(map[string]any)["sha256"] = photoAbsent
 			}))
+		}, workflow.ErrInvalid},
+		{"with a mark in another letter case", func(e env) ledger.Signed {
+			return resubmit(e.t, io, recvA, version(func(d map[string]any) { itemOf(d, 1)["mark"] = "m-2" }))
 		}, workflow.ErrInvalid},
 		{"with a wrong signature", forged, cases.ErrRefused},
 	} {
