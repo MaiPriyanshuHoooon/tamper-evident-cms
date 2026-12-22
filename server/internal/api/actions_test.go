@@ -335,6 +335,18 @@ func TestCommit_WrongSignatureSavesNothingAndMayBeTriedAgain_FR_SIG_01(t *testin
 	w.saved(w.commit(uLM, w.sig(uLM, p)), 1, "the right signature")
 }
 
+// The signing program sends the officer's certificate alone; the server then finds the issuer among its own roots.
+func TestCommit_CertificateWithoutItsIssuer_FR_SIG_01(t *testing.T) {
+	w := newWorld(t)
+	w.register(caseA, uIO, caseOpts{})
+	p := w.prepare(uLM, "case.rejected", caseA, map[string]any{"reason": "r"})
+	alone := func(by string) map[string]any {
+		return map[string]any{"id": p.ID, "chain": w.chain(by)[:1], "signature": w.signature(by, p.Content)}
+	}
+	w.wantError(w.commit(uLM, alone(uTL)), http.StatusUnprocessableEntity, "signature", "another officer's certificate alone")
+	w.saved(w.commit(uLM, alone(uLM)), 1, "the officer's certificate alone")
+}
+
 func TestCommit_PreparedContentLastsTenMinutes_SDS_3_3(t *testing.T) {
 	w := newWorld(t)
 	w.register(caseA, uIO, caseOpts{})
