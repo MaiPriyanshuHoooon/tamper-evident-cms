@@ -4,6 +4,8 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Receiving } from "./api";
 import { imagingAction, reportData, reportErrors, WorkView, emptyWork, type Work } from "./examine";
+import { ItemEditor, uploadProblems, withUpload } from "./intake";
+import { newItem } from "./intakeData";
 import { sealMismatch, uploadStep, UploadCard } from "./receiveExtra";
 import { ReceiveView } from "./signing";
 import type { CaseRecord } from "./record";
@@ -122,5 +124,25 @@ describe("an uploaded file at receipt", () => {
     const none = { ...item, sha256: undefined };
     expect(uploadStep(receiving, none, { seal: "S-2", intact: "yes" }, file(HASH))).toBeNull();
     expect(html(<UploadCard data={receiving} item={none} seen={{ seal: "", intact: "" }} onSeen={noop} onPicked={noop} />)).toContain("No fingerprint is registered");
+  });
+});
+
+describe("an uploaded file at registration", () => {
+  const item = { ...newItem("digital_files", "B"), seal_no: "S-2", seized_by: "SI Rao", seized_at: "2026-12-07T11:00", seized_place: "Bank", power: "not_applicable" as const, isolation: "none" as const, photographs: [file(HASH)] };
+  const uploaded = { ...file(HASH2), kind: "other" as const, mark: "B" };
+
+  it("is asked for on the item, because receipt compares it with this fingerprint", () => {
+    expect(uploadProblems(item, [])).toEqual(["Attach the uploaded file."]);
+    expect(uploadProblems(item, [{ ...uploaded, mark: "A" }])).toHaveLength(1);
+    expect(uploadProblems(item, [uploaded])).toEqual([]);
+    expect(uploadProblems(newItem("mobile", "A"), [])).toEqual([]);
+    const editor = html(<ItemEditor item={item} lock={{ kind: "pin", value: "" }} partA={[]} uploaded={[uploaded]} set={noop} setLock={noop} addPartA={noop} addUpload={noop} onSave={noop} problems={[]} />);
+    expect(editor).toContain("Attach the uploaded file");
+    expect(editor).toContain("f.pdf");
+  });
+
+  it("replaces the earlier file of the same item, and no other document", () => {
+    const docs = [uploaded, { ...file(HASH), kind: "other" as const }, { ...file(HASH), kind: "source_part_a" as const, mark: "B" }];
+    expect(withUpload(docs, { ...file(HASH), mark: "B", kind: "other" })).toEqual([docs[1], docs[2], { ...file(HASH), mark: "B", kind: "other" }]);
   });
 });

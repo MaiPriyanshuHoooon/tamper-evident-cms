@@ -148,7 +148,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, errors = {} }: {
                 <span className="grow">
                   {name}
                   {kind === "other" && <span className="sub">Optional</span>}
-                  {docs.filter((d) => d.kind === kind).map((d) => (
+                  {docs.filter((d) => d.kind === kind && !d.mark).map((d) => (
                     <span className="sub" key={d.sha256}>
                       {d.name} · {fileSize(d.size)} · SHA-256 <Hash value={d.sha256} />
                     </span>
@@ -204,10 +204,19 @@ export function LockField({ held, lock, set }: { held: boolean; lock: Lock; set:
   );
 }
 
-export function ItemEditor({ item, lock, partA, set, setLock, addPartA, onSave, problems }: {
+/** Receipt compares an uploaded file with the one fingerprint registered for its item (FR-WF-05). */
+export const uploadProblems = (item: ItemForm, docs: Doc[]) =>
+  item.type === "digital_files" && !docs.some((d) => d.kind === "other" && d.mark === item.mark) ? ["Attach the uploaded file."] : [];
+
+/** One uploaded file for each item: a new one takes the place of the earlier one. */
+export const withUpload = (docs: Doc[], file: Doc) => [...docs.filter((d) => !(d.kind === "other" && d.mark === file.mark)), file];
+
+export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, addPartA, addUpload, onSave, problems }: {
   item: ItemForm;
   lock: Lock;
   partA: Doc[];
+  uploaded?: Doc[];
+  addUpload?: (f: Attached) => void;
   set: (patch: Partial<ItemForm>) => void;
   setLock: (l: Lock) => void;
   addPartA: (f: Attached) => void;
@@ -247,6 +256,14 @@ export function ItemEditor({ item, lock, partA, set, setLock, addPartA, onSave, 
             <Field label="Seized on (IST)" {...field("seized_at")} type="datetime-local" required />
             <Field label="Place" {...field("seized_place")} required />
           </div>
+          {item.type === "digital_files" && addUpload && (
+            <>
+              <h3>The uploaded file</h3>
+              {uploaded.map((d) => <p className="sub" key={d.sha256}>{d.name} · {fileSize(d.size)} · SHA-256 <Hash value={d.sha256} /></p>)}
+              <PickFile label="Attach the uploaded file" onPicked={addUpload} />
+              <p className="sub">The analyst checks the file against this fingerprint when receiving it.</p>
+            </>
+          )}
           <h3>Photographs</h3>
           <ul>
             {item.photographs.map((p) => (
@@ -403,7 +420,7 @@ export function NewCaseScreen({ me }: { me: Me }) {
 
   const saveItem = async () => {
     if (!editing) return;
-    const found = itemProblems(editing);
+    const found = [...itemProblems(editing), ...uploadProblems(editing, docs)];
     setProblems(found);
     if (found.length) return;
     const item = { ...editing, lock_held: editing.lock_held || lock.value !== "" };
@@ -478,6 +495,8 @@ export function NewCaseScreen({ me }: { me: Me }) {
               item={editing}
               lock={lock}
               partA={docs.filter((d) => d.kind === "source_part_a" && d.mark === editing.mark)}
+              uploaded={docs.filter((d) => d.kind === "other" && d.mark === editing.mark)}
+              addUpload={(f) => setDocs((all) => withUpload(all, { ...f, kind: "other", mark: editing.mark }))}
               set={(p) => setEditing((i) => i && { ...i, ...p })}
               setLock={setLock}
               addPartA={(f) => addDoc({ ...f, kind: "source_part_a", mark: editing.mark })}
