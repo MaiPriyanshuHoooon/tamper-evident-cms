@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
@@ -33,8 +33,8 @@ type reseal struct {
 // checkReseal refuses the data of items.resealed (FR-WF-13) unless it is exactly
 // {"items": marks, "reseals": [{"mark", "new_seal_no", "seal_impression", "condition_resealed"}, ...]} with one
 // entry for each mark. The order is: shape (ErrInvalid), analyst (ErrNotAssigned), then the values (ErrInvalid):
-// the new seal differs from the registered one, the item is not an uploaded file, and the impression and every
-// condition photograph are stored files. prior are the blocks of the case before this one. Apply and Rebuild both call it.
+// the item is not an uploaded file, the new seal number is no registered or new seal number of the case (letter
+// case ignored), and the impression and every condition photograph are stored files. prior are the blocks of the case before this one. Apply and Rebuild both call it.
 func checkReseal(ctx context.Context, tx *sql.Tx, c content, prior []ledger.Block) error {
 	marks, entries, err := parseReseals(c.Data)
 	if err != nil {
@@ -47,6 +47,17 @@ func checkReseal(ctx context.Context, tx *sql.Tx, c content, prior []ledger.Bloc
 	if err != nil {
 		return err
 	}
+	latest, err := latestSeals(prior)
+	if err != nil {
+		return err
+	}
+	used := map[string]bool{}
+	for _, ri := range reg {
+		used[strings.ToLower(ri.seal)] = true
+	}
+	for _, seal := range latest {
+		used[strings.ToLower(seal)] = true
+	}
 	var files []cases.Document
 	for _, r := range entries {
 		ri, ok := reg[r.mark]
@@ -56,21 +67,16 @@ func checkReseal(ctx context.Context, tx *sql.Tx, c content, prior []ledger.Bloc
 		if ri.upload {
 			return fmt.Errorf("%w: item %q is an uploaded file and has no seal to renew", ErrInvalid, r.mark)
 		}
-		if r.newSeal == ri.seal {
-			return fmt.Errorf("%w: item %q: the new seal number is the registered one", ErrInvalid, r.mark)
+		if used[strings.ToLower(r.newSeal)] {
+			return fmt.Errorf("%w: item %q: seal number %q is already used in this case", ErrInvalid, r.mark, r.newSeal)
 		}
+		used[strings.ToLower(r.newSeal)] = true
 		files = append(files, cases.Document{SHA256: r.impression})
 		for _, p := range r.condition.Photographs {
 			files = append(files, cases.Document{SHA256: p})
 		}
 	}
-	if err := cases.CheckStored(ctx, tx, files); err != nil {
-		if errors.Is(err, cases.ErrInvalid) {
-			return invalid(err)
-		}
-		return err
-	}
-	return nil
+	return invalid(cases.CheckStored(ctx, tx, files))
 }
 
 // parseReseals reads the data of items.resealed and returns the marks and the entry of each.
@@ -111,7 +117,7 @@ func parseReseals(data json.RawMessage) (marks []string, entries []reseal, err e
 			return nil, nil, fmt.Errorf("%w: %s: mark %q appears twice", ErrInvalid, name, r.mark)
 		}
 		seen[r.mark] = true
-		if r.newSeal, err = cases.Text(o["new_seal_no"], name+".new_seal_no"); err != nil {
+		if r.newSeal, err = cases.SealNumber(o["new_seal_no"], name+".new_seal_no"); err != nil {
 			return nil, nil, err
 		}
 		if r.impression, err = cases.ReadHash(o["seal_impression"], name+".seal_impression"); err != nil {

@@ -6,14 +6,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"unicode/utf8"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // ErrInvalid wraps every refusal of a block's data.
 var ErrInvalid = errors.New("workflow: invalid data")
+
+// ErrNotBuilt is the refusal of an action of the rules table whose checks are not written yet.
+var ErrNotBuilt = errors.New("workflow: the action is not available yet")
+
+// ErrStale is the refusal of an action whose signed time is too old or too far from the time of saving.
+var ErrStale = errors.New("workflow: the signature is out of date")
 
 // Person is someone named in the acceptance record. Rank and ID are empty when not given.
 type Person struct{ Name, Rank, ID string }
@@ -48,9 +57,10 @@ var (
 	arrivalKey = []string{"mark", "condition_arrived"}
 )
 
-// invalid marks an error from the strict readers of package cases as a refusal of the data.
+// invalid marks an error from the strict readers of package cases as a refusal of the data. Any other error,
+// such as one of the database, is left as it is.
 func invalid(err error) error {
-	if err == nil || errors.Is(err, ErrInvalid) {
+	if errors.Is(err, ErrInvalid) || !errors.Is(err, cases.ErrInvalid) {
 		return err
 	}
 	return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -171,29 +181,27 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 	return r, err
 }
 
-// checkContent refuses a decision whose data is wrong for the case it is made on. For an
-// acceptance the marks must be exactly the case's items, and every photograph a stored file. For an
-// assignment every analyst must be an active analyst, as who tells. For a receipt, an imaging and a
-// mismatch the analyst and the registered values are read from prior, the blocks of the case before this one.
-func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior []ledger.Block, who roleLookup) error {
+// checkContent refuses an action whose data is wrong for the case it is made on, or whose actor is not the
+// officer of the case it needs. An action it does not know is refused with ErrNotBuilt. cur and prior are the
+// state and the blocks of the case before this one, and who tells the users as of the block.
+func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior []ledger.Block, who userLookup) error {
 	switch c.Action {
 	case actionReceived, actionImaged, actionMismatch:
-		return checkStep(c, prior)
+		return checkStep(c, cur, prior)
 	case actionNotExamined, actionReviewReturned, actionFinalReturned:
 		if err := checkReasons(c.Data); err != nil {
 			return err
 		}
 		return checkSelfReview(c, prior)
-	case actionReviewApproved:
-		if err := checkApproved(c.Data); err != nil {
-			return err
-		}
-		return checkSelfReview(c, prior)
-	case actionReleased:
+	case actionReviewApproved, actionReleased:
 		if err := checkReleased(c.Data, cur, prior); err != nil {
 			return err
 		}
 		return checkSelfReview(c, prior)
+	case actionDownloaded:
+		return checkDownload(c, prior)
+	case actionComment:
+		return checkComment(c, prior)
 	case actionReport:
 		return checkReport(ctx, tx, c, prior)
 	case actionResealed:
@@ -208,31 +216,62 @@ func checkContent(ctx context.Context, tx *sql.Tx, c content, cur State, prior [
 		return checkResealAssigned(ctx, c.Data, who)
 	case actionIOChanged:
 		return checkIOChange(ctx, c, who)
-	case "case.rejected":
-		_, err := ParseRejection(c.Data)
+	case actionRejected:
+		if _, err := ParseRejection(c.Data); err != nil {
+			return err
+		}
+		return checkSelfReview(c, prior)
+	case actionAccepted:
+		if err := checkAcceptance(ctx, tx, c.Data, cur); err != nil {
+			return err
+		}
+		return checkSelfReview(c, prior)
+	}
+	return fmt.Errorf("%w: %s", ErrNotBuilt, c.Action)
+}
+
+// checkAcceptance refuses the data of case.accepted unless the marks are exactly the case's items and every
+// photograph is a stored file.
+func checkAcceptance(ctx context.Context, tx *sql.Tx, data json.RawMessage, cur State) error {
+	a, err := ParseAcceptance(data)
+	if err != nil {
 		return err
-	case "case.accepted":
-		a, err := ParseAcceptance(c.Data)
+	}
+	if len(a.Items) != len(cur.Items) {
+		return fmt.Errorf("%w: items must be exactly the %d items of the case", ErrInvalid, len(cur.Items))
+	}
+	var photos []cases.Document
+	for _, it := range a.Items {
+		if _, ok := cur.Items[it.Mark]; !ok {
+			return fmt.Errorf("%w: %q is not an item of the case", ErrInvalid, it.Mark)
+		}
+		for _, p := range it.Condition.Photographs {
+			photos = append(photos, cases.Document{SHA256: p})
+		}
+	}
+	return invalid(cases.CheckStored(ctx, tx, photos))
+}
+
+// checkComment refuses the data of comment.added unless it is exactly {"text": text}, an IO who is not the IO
+// of the case, and an analyst with no item of the case.
+func checkComment(c content, prior []ledger.Block) error {
+	m, err := cases.ReadObject(c.Data, "data", []string{"text"}, nil)
+	if err == nil {
+		_, err = cases.Text(m["text"], "text")
+	}
+	if err != nil {
+		return invalid(err)
+	}
+	switch auth.Role(c.Role) {
+	case auth.IO:
+		return checkIO(c.Actor, prior)
+	case auth.Analyst:
+		by, err := assignedAnalysts(prior)
 		if err != nil {
 			return err
 		}
-		if len(a.Items) != len(cur.Items) {
-			return fmt.Errorf("%w: items must be exactly the %d items of the case", ErrInvalid, len(cur.Items))
-		}
-		var photos []cases.Document
-		for _, it := range a.Items {
-			if _, ok := cur.Items[it.Mark]; !ok {
-				return fmt.Errorf("%w: %q is not an item of the case", ErrInvalid, it.Mark)
-			}
-			for _, p := range it.Condition.Photographs {
-				photos = append(photos, cases.Document{SHA256: p})
-			}
-		}
-		if err := cases.CheckStored(ctx, tx, photos); err != nil {
-			if errors.Is(err, cases.ErrInvalid) {
-				return invalid(err)
-			}
-			return err
+		if !slices.Contains(slices.Collect(maps.Values(by)), c.Actor) {
+			return fmt.Errorf("%w: %q has no item of the case", ErrNotAssigned, c.Actor)
 		}
 	}
 	return nil

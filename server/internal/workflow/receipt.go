@@ -15,7 +15,8 @@ import (
 
 // ErrMismatch is the refusal of a step whose evidence does not match what was registered: a seal number
 // or a file fingerprint in a receipt, or the two fingerprints of an image (FR-WF-05). The analyst then
-// signs item.mismatch, which records the difference.
+// signs item.mismatch, which records the difference. A seal or a report that differs from the one recorded is
+// refused the same way at return and at download.
 var ErrMismatch = errors.New("workflow: evidence does not match the registered value")
 
 // ErrNotAssigned is the refusal of an analyst who is not the analyst of the item.
@@ -65,7 +66,6 @@ type entry struct {
 	mark, kind           string
 	registeredSeal, seen string
 	registered, computed [32]byte
-	imaged, verified     [32]byte
 }
 
 // step is a parsed items.received, item.imaged or item.mismatch block. Only the fields of its action are set.
@@ -85,10 +85,10 @@ type regItem struct {
 }
 
 // checkStep refuses a receipt, an imaging or a mismatch whose data or analyst is wrong, or whose
-// evidence differs from the registered value. prior are the blocks of the case before this one, in
-// order. The order of the checks is: shape (ErrInvalid), analyst (ErrNotAssigned), registered values
-// (ErrInvalid), comparison (ErrMismatch). Apply and Rebuild both call it.
-func checkStep(c content, prior []ledger.Block) error {
+// evidence differs from the registered value. cur and prior are the state and the blocks of the case before
+// this one. The order of the checks is: shape (ErrInvalid), analyst (ErrNotAssigned), registered values
+// (ErrInvalid), then the state of each item of a mismatch (ErrOutOfOrder) or the comparison (ErrMismatch).
+func checkStep(c content, cur State, prior []ledger.Block) error {
 	st, err := parseStep(c)
 	if err != nil {
 		return err
@@ -102,6 +102,16 @@ func checkStep(c content, prior []ledger.Block) error {
 	}
 	if err := checkRegistered(st, reg); err != nil {
 		return err
+	}
+	// A seal or a fingerprint is compared at receipt, so before it; the two image fingerprints after it.
+	for _, en := range st.entries {
+		want := ItemAssigned
+		if en.kind == "image" {
+			want = ItemReceived
+		}
+		if cur.Items[en.mark] != want {
+			return fmt.Errorf("%w: a %s mismatch of item %q in state %q", ErrOutOfOrder, en.kind, en.mark, cur.Items[en.mark])
+		}
 	}
 	return compare(c.Action, st, reg)
 }
@@ -334,40 +344,27 @@ func checkAnalyst(actor string, marks []string, prior []ledger.Block) error {
 }
 
 // assignedAnalysts maps each item mark to the analyst of its latest items.assigned or item.reseal_assigned block.
-// limit: item.reassigned is not read here yet.
+// limit: item.reassigned is refused (ErrNotBuilt), so it is not read here.
 func assignedAnalysts(prior []ledger.Block) (map[string]string, error) {
 	by := map[string]string{}
-	for _, b := range prior {
-		e, err := ledger.ParseEnvelope(b.Envelope)
-		if err != nil {
-			return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		c, err := parseContent(e.Content)
-		if err != nil {
-			return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		if c.Action == actionResealAssigned {
+	err := eachBlock(prior, func(n int64, c content) error {
+		switch c.Action {
+		case actionResealAssigned:
 			marks, analyst, err := parseResealAssigned(c.Data)
-			if err != nil {
-				return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
-			}
 			for _, m := range marks {
 				by[m] = analyst
 			}
-			continue
+			return err
+		case actionAssigned:
+			as, err := ParseAssignment(c.Data)
+			for _, a := range as {
+				by[a.Mark] = a.Analyst
+			}
+			return err
 		}
-		if c.Action != actionAssigned {
-			continue
-		}
-		as, err := ParseAssignment(c.Data)
-		if err != nil {
-			return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		for _, a := range as {
-			by[a.Mark] = a.Analyst
-		}
-	}
-	return by, nil
+		return nil
+	})
+	return by, err
 }
 
 // registeredItems reads the items of the case from its case.registered block in prior.

@@ -3,16 +3,16 @@
 A case moves through 12 steps (FR-WF-01). The system must refuse any action taken out of order, and every action must leave exactly one ledger block (FR-WF-09).
 
 ## The state is never stored on its own
-There is no "status" column that the application changes. The state of a case is worked out each time from the case's own ledger blocks, read in order:
+The case and item tables have a "status" column, for lists and screens. It decides nothing. The state of a case is worked out each time from the case's own ledger blocks, read in order:
 1. Start with no case.
 2. The registration block gives the case the state *submitted* and lists its items.
 3. Each later block is one action. The rules table says, for that action, which case states allow it, which item states it needs and what the new states are.
 4. The result is the state after the last block.
 
-So the ledger stays the master copy (FR-LED-04). A changed status column could not move a case forward, because no such column decides anything.
+So the ledger stays the master copy (FR-LED-04). A changed status column cannot move a case forward.
 
 ## Case state and item state
-Steps 5–7 and 11–12 happen per item: each item has its own state (assigned, received, verified, reported, re-sealed, returned, and so on). The case moves on only when every item has reached the needed state, for example to technical review only when every item is reported or marked "Not examined".
+Steps 5–7 and 11–12 happen per item: each item has its own state (assigned, received, verified, reported, re-sealed, returned, and so on). The case moves on only when every item has reached the needed state, for example to technical review only when every item is reported or marked "Not examined". After release, an item marked "Not examined" is still re-sealed and returned, or kept.
 
 ## Saving an action
 1. The action is checked for the right kind: custody and decision actions need the officer's DSC signature; the report download and comments are session actions (ADR-014).

@@ -109,7 +109,7 @@ func (e env) finalReviewNotExamined(ref string) {
 	e.m1Reported(ref)
 	e.mustApply(dsc(e.t, an, ref, "item.mismatch", mismatchData(fileMis("M-2", photoABC))))
 	e.mustApply(dsc(e.t, lm, ref, "item.not_examined", notExaminedData(neReason("M-2", neWhy))))
-	e.mustApply(dsc(e.t, tl, ref, "review.approved", approveData()))
+	e.mustApply(dsc(e.t, tl, ref, "review.approved", releaseData(relEntry("M-1", repSHA1), relNotExamined("M-2"))))
 }
 
 // finalReviewReReported readies case ref in final review after M-1 was returned in the final review and reported again with a
@@ -122,7 +122,7 @@ func (e env) finalReviewReReported(ref string) {
 	en := repEntry("M-1", tool1, ver1)
 	en["report"] = hashOf(repSHA1v2)
 	e.mustApply(dsc(e.t, an, ref, "report.signed", reportData(en)))
-	e.mustApply(dsc(e.t, tl, ref, "review.approved", approveData()))
+	e.mustApply(dsc(e.t, tl, ref, "review.approved", releaseData(relEntry("M-1", repSHA1v2), relEntry("M-2", repSHA2))))
 	e.wantCaseState(ref, workflow.CaseFinalReview, workflow.ItemReported, workflow.ItemReported)
 }
 
@@ -281,7 +281,7 @@ func TestRebuild_GivesTheSameRowsAsTheLiveReleaseBlocks_FR_LED_04(t *testing.T) 
 	e := newEnv(t)
 	e.finalReview(recvA)
 	e.mustApply(dsc(t, lm, recvA, "report.released", goodRelease()))
-	e.mustApply(sess(t, io, recvA, "report.downloaded", map[string]any{"items": []any{relEntry("M-1", repSHA1)}}))
+	e.mustApply(sess(t, io, recvA, "report.downloaded", goodRelease()))
 	e.finalReviewNotExamined(recvB)
 	e.mustApply(dsc(t, lm, recvB, "report.released", releaseData(relEntry("M-1", repSHA1), relNotExamined("M-2"))))
 	e.finalReviewReReported(recvC)

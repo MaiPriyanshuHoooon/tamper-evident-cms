@@ -3,6 +3,7 @@ package workflow
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
@@ -14,6 +15,7 @@ type content struct {
 	Case   string          `json:"case"`
 	Role   string          `json:"role"`
 	Data   json.RawMessage `json:"data"`
+	Time   time.Time       `json:"time"` // the signed time
 }
 
 func parseContent(raw []byte) (content, error) {
@@ -22,6 +24,25 @@ func parseContent(raw []byte) (content, error) {
 		return content{}, fmt.Errorf("workflow: content: %w", err)
 	}
 	return c, nil
+}
+
+// eachBlock reads the content of each of blocks, in order, and gives it to f with the block number. It stops at
+// the first error.
+func eachBlock(blocks []ledger.Block, f func(n int64, c content) error) error {
+	for _, b := range blocks {
+		e, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+		c, err := parseContent(e.Content)
+		if err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+		if err := f(b.N, c); err != nil {
+			return fmt.Errorf("workflow: block %d: %w", b.N, err)
+		}
+	}
+	return nil
 }
 
 // action reads the items of a block's data, only for the actions that name items: item marks as

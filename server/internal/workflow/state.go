@@ -84,8 +84,8 @@ type rule struct {
 	// case.io_changed has two: the Lab Manager and the new IO.
 	signers int
 	cases   []CaseState // the case states that allow the action
-	// roles may take the action (SDS 10.3 "Who"); empty means any role, for the actions whose
-	// per-case rule is not in this table: comment.added and record.corrected.
+	// roles may take the action (SDS 10.3 "Who"); an empty list refuses every role. Which officer of
+	// the case may take it is a rule of checkContent.
 	roles []auth.Role
 	// Case-level action: toCase is the new case state; empty keeps it.
 	toCase CaseState
@@ -98,9 +98,13 @@ type rule struct {
 	derive   func(prev CaseState, items map[string]ItemState) CaseState
 }
 
+// caseRoles are the roles that work on a case record.
+var caseRoles = []auth.Role{auth.IO, auth.LabManager, auth.TeamLead, auth.Analyst}
+
 var (
 	preRelease = []CaseState{CaseAccepted, CaseAssigned, CaseInExamination}
-	// everyCase is every state of a registered case; the generic actions use its prefixes.
+	// everyCase is every state of a registered case, in the order of its life, so that a first part of it
+	// is the states before a point.
 	everyCase = []CaseState{CaseSubmitted, CaseRejected, CaseAccepted, CaseAssigned, CaseInExamination,
 		CaseTechReview, CaseFinalReview, CaseReleased, CaseResealed, CaseClosed}
 	beforeRelease = everyCase[:7]
@@ -115,11 +119,11 @@ var rules = map[string]rule{
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
 	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
 	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseReleased, CaseResealed}},
-	"case.io_changed":   {kind: DSC, signers: 2, roles: []auth.Role{auth.LabManager, auth.IO}, cases: notClosed},
-	"comment.added":     {kind: Session, cases: everyCase},
-	"record.corrected":  {kind: DSC, cases: beforeRelease},
+	"case.io_changed":   {kind: DSC, signers: 2, roles: []auth.Role{auth.LabManager}, cases: notClosed},
+	"comment.added":     {kind: Session, roles: caseRoles, cases: everyCase},
+	"record.corrected":  {kind: DSC, roles: caseRoles, cases: beforeRelease},
 
-	"items.assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseAccepted}, items: true,
+	"items.assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: preRelease, items: true,
 		from: []ItemState{ItemRegistered}, to: ItemAssigned, derive: deriveExam},
 	"item.reassigned": {kind: DSC, roles: []auth.Role{auth.TeamLead, auth.Analyst}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned, ItemReceived, ItemVerified}, to: ItemAssigned, derive: deriveExam},
@@ -138,11 +142,11 @@ var rules = map[string]rule{
 	"final.returned": {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, items: true,
 		from: []ItemState{ItemReported}, to: ItemVerified, derive: inExamination},
 	"item.reseal_assigned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseReleased}, items: true,
-		from: []ItemState{ItemReported}},
+		from: []ItemState{ItemReported, ItemNotExamined}},
 	"items.resealed": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: []CaseState{CaseReleased}, items: true,
-		from: []ItemState{ItemReported}, to: ItemResealed, derive: deriveRelease},
+		from: []ItemState{ItemReported, ItemNotExamined}, to: ItemResealed, derive: deriveRelease},
 	"item.kept": {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseReleased, CaseResealed}, items: true,
-		from: []ItemState{ItemReported, ItemResealed}, to: ItemKept, derive: deriveRelease},
+		from: []ItemState{ItemReported, ItemNotExamined, ItemResealed}, to: ItemKept, derive: deriveRelease},
 	"items.returned": {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseResealed}, items: true,
 		from: []ItemState{ItemResealed}, to: ItemReturned, derive: deriveRelease},
 	"secret.revealed": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: everyCase, items: true,
@@ -165,15 +169,14 @@ func deriveExam(prev CaseState, items map[string]ItemState) CaseState {
 	return prev
 }
 
-// deriveRelease works out the case state after release from its items: closed when nothing is left to return
-// (every item is returned, kept or not examined, FR-WF-14), resealed when the items are re-sealed or kept and
-// some still wait to be returned, otherwise unchanged. An item that was not examined has no further step, so it
-// does not hold the case back.
+// deriveRelease works out the case state after release from its items: closed when every item is returned or
+// kept (FR-WF-14), resealed when the items are re-sealed or kept and some still wait to be returned, otherwise
+// unchanged. An item that was not examined is re-sealed or kept like any other, so it holds the case open until then.
 func deriveRelease(prev CaseState, items map[string]ItemState) CaseState {
 	switch {
-	case allIn(items, ItemReturned, ItemKept, ItemNotExamined):
+	case allIn(items, ItemReturned, ItemKept):
 		return CaseClosed
-	case prev == CaseReleased && allIn(items, ItemResealed, ItemKept, ItemNotExamined):
+	case prev == CaseReleased && allIn(items, ItemResealed, ItemKept):
 		return CaseResealed
 	}
 	return prev
@@ -212,14 +215,13 @@ func KindOf(name string) (Kind, error) {
 }
 
 // CheckRole refuses a role that SDS 10.3 does not name for the action. Admin and Auditor roles
-// are in no list, so they never act on a case record (CLAUDE.md 6). comment.added and
-// record.corrected have no list yet: they need the case's officers, which is a later feature.
+// are in no list, so they never act on a case record (CLAUDE.md 6).
 func CheckRole(action string, role auth.Role) error {
 	r, ok := rules[action]
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrUnknownAction, action)
 	}
-	if len(r.roles) > 0 && !slices.Contains(r.roles, role) {
+	if !slices.Contains(r.roles, role) {
 		return fmt.Errorf("%w: %q for role %q", ErrRole, action, role)
 	}
 	return nil

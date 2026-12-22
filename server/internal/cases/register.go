@@ -82,6 +82,7 @@ func parseRegistration(b ledger.Block) (*registration, error) {
 		Case   string          `json:"case"`
 		Role   string          `json:"role"`
 		Data   json.RawMessage `json:"data"`
+		Time   time.Time       `json:"time"`
 	}
 	if err := json.Unmarshal(e.Content, &c); err != nil {
 		return nil, refuse(b.N, "content: %v", err)
@@ -91,6 +92,9 @@ func parseRegistration(b ledger.Block) (*registration, error) {
 	}
 	if c.Role != string(auth.IO) {
 		return nil, refuse(b.N, "only an io registers a case, not %q", c.Role)
+	}
+	if e.SavedAt.Sub(c.Time).Abs() > ledger.MaxClockSkew {
+		return nil, refuse(b.N, "signed %s, too far from the time of saving %s", c.Time, e.SavedAt)
 	}
 	if !caseRefPattern.MatchString(c.Case) {
 		return nil, refuse(b.N, "case reference %q must look like 311/2026", c.Case)

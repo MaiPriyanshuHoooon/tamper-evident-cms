@@ -49,7 +49,7 @@ var roleTable = []struct {
 	{"items.resealed", []auth.Role{auth.Analyst}, auth.IO},
 	{"item.kept", []auth.Role{auth.LabManager}, auth.Analyst},
 	{"items.returned", []auth.Role{auth.IO}, auth.Analyst},
-	{"case.io_changed", []auth.Role{auth.LabManager, auth.IO}, auth.Analyst},
+	{"case.io_changed", []auth.Role{auth.LabManager}, auth.IO}, // D-29: the Lab Manager signs first
 	{"secret.revealed", []auth.Role{auth.Analyst}, auth.LabManager},
 }
 

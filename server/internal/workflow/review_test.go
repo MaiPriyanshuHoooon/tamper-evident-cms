@@ -29,7 +29,8 @@ import (
 //
 // DATA SHAPES (strict, as D-14 and D-17 to D-22).
 //
-//	review.approved  {}                          exactly an empty object: no key at all (not "items", not "reason")
+//	review.approved  {"items": [...]}            the shape of report.released: every item once, with its latest signed
+//	                                             report or the "not_examined" marker (changed by D-29, was {})
 //	review.returned  {"items": ["M-1", ...],
 //	final.returned    "reasons": [{"mark": "M-1", "reason": "text"}, ...]}
 //
@@ -84,7 +85,8 @@ const (
 // tl2 is a second Team Lead; a test adds the user with addUser.
 var tl2 = actor{"u-tl2", auth.TeamLead, 34}
 
-func approveData() map[string]any { return map[string]any{} }
+// approveData names the latest report of both items, when each was reported once (D-29: the same shape as report.released).
+func approveData() map[string]any { return goodRelease() }
 
 func returnReason(mark, reason string) map[string]any { return neReason(mark, reason) }
 
@@ -173,7 +175,7 @@ func TestApply_TechnicalReviewWaitsForEveryItemAndNotExaminedCounts_FR_WF_12(t *
 	e.mustApply(dsc(t, an, recvA, "item.mismatch", mismatchData(fileMis("M-2", photoABC))))
 	e.mustApply(dsc(t, lm, recvA, "item.not_examined", notExaminedData(neReason("M-2", neWhy))))
 	e.wantCaseState(recvA, workflow.CaseTechReview, workflow.ItemReported, workflow.ItemNotExamined)
-	data := approveData()
+	data := releaseData(relEntry("M-1", repSHA1), relNotExamined("M-2"))
 	b := e.applied(dsc(t, tl, recvA, "review.approved", data), data)
 	e.wantCase(recvA, "final_review", b.N)
 	e.wantItem(recvA, "M-2", "not_examined", an.ID, e.itemRow(recvA, "M-2").lastBlock)

@@ -19,9 +19,6 @@ const actionAssigned = "items.assigned"
 // Assignee is one item given to one analyst (FR-WF-04).
 type Assignee struct{ Mark, Analyst string }
 
-// roleLookup tells the role of a user and whether the user is active, at the moment of the check.
-type roleLookup func(ctx context.Context, userID string) (role auth.Role, active bool, err error)
-
 var (
 	assignKeys = []string{"items", "assignments"}
 	assignedBy = []string{"mark", "analyst"}
@@ -108,7 +105,7 @@ func parseMarks(raw json.RawMessage) ([]string, error) {
 
 // checkAssignment reads the data of items.assigned and refuses an analyst who is not an active
 // user of role analyst (FR-WF-04). who tells the users as of the moment of the block.
-func checkAssignment(ctx context.Context, data json.RawMessage, who roleLookup) error {
+func checkAssignment(ctx context.Context, data json.RawMessage, who userLookup) error {
 	as, err := ParseAssignment(data)
 	if err != nil {
 		return err
@@ -155,7 +152,6 @@ func ApplyAll(ctx context.Context, conn *sql.DB, blocks []ledger.Signed, savedAt
 	if len(blocks) == 0 {
 		return nil, fmt.Errorf("%w: no block to save", ErrInvalid)
 	}
-	var kind Kind
 	seen := map[string]bool{}
 	for _, s := range blocks {
 		c, err := parseContent(s.Content)
@@ -169,9 +165,9 @@ func ApplyAll(ctx context.Context, conn *sql.DB, blocks []ledger.Signed, savedAt
 			return nil, fmt.Errorf("%w: two blocks for case %q", ErrInvalid, c.Case)
 		}
 		seen[c.Case] = true
-		if kind, err = precheck(s); err != nil {
+		if err = precheck(s); err != nil {
 			return nil, err
 		}
 	}
-	return ledger.AppendAllChecked(ctx, conn, blocks, savedAt, blockCheck(kind, savedAt, roots, lists))
+	return ledger.AppendAllChecked(ctx, conn, blocks, savedAt, blockCheck(roots, lists))
 }

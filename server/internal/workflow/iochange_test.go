@@ -344,7 +344,6 @@ func TestApply_ResealAssignedIsRefusedOutsideTheResealStep_FR_WF_18(t *testing.T
 	}{
 		{chgA, []string{"M-1"}}, // accepted: out of order
 		{chgB, []string{"M-1"}}, // case resealed, items resealed
-		{chgC, []string{"M-2"}}, // item not examined
 		{chgD, []string{"M-1"}}, // final review
 		{chgE, []string{"M-1"}}, // this item is re-sealed already; M-2 is not
 		{chgE, []string{"M-1", "M-2"}},

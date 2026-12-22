@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
@@ -18,38 +19,36 @@ import (
 // so two actions that race cannot both pass. A DSC action carries exactly one signature,
 // checked against the actor's registered certificate; a session action carries a sign-in
 // session number and no signature (ADR-014). case.registered is written by cases.Register.
-// The role of the actor must be one SDS 10.3 names for the action (CheckRole), and the data of a
-// decision must be valid (checkContent). The checks run in that order, then the signature.
+// The checks are those of checkBlock.
 func Apply(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error) {
-	kind, err := precheck(s)
-	if err != nil {
+	if err := precheck(s); err != nil {
 		return ledger.Block{}, err
 	}
-	return ledger.AppendChecked(ctx, conn, s, savedAt, blockCheck(kind, savedAt, roots, lists))
+	return ledger.AppendChecked(ctx, conn, s, savedAt, blockCheck(roots, lists))
 }
 
-// precheck reads the action of s and returns its kind, refusing a block of the wrong kind.
-// The kind is checked before the lock: the ledger itself refuses a block with neither signature nor session.
-func precheck(s ledger.Signed) (Kind, error) {
+// precheck refuses a block of an action Apply does not write, or of the wrong kind, before the lock: the ledger
+// itself refuses a block with neither signature nor session.
+func precheck(s ledger.Signed) error {
 	pre, err := parseContent(s.Content)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if pre.Action == actionRegistered {
-		return 0, fmt.Errorf("%w: %q is written by cases.Register", ErrUnknownAction, pre.Action)
+		return fmt.Errorf("%w: %q is written by cases.Register", ErrUnknownAction, pre.Action)
 	}
 	kind, err := KindOf(pre.Action)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if err := checkKind(pre.Action, kind, s); err != nil {
-		return 0, fmt.Errorf("%w: %s", err, pre.Action)
+		return fmt.Errorf("%w: %s", err, pre.Action)
 	}
-	return kind, nil
+	return nil
 }
 
 // blockCheck is the check of one block under the ledger lock, the same for Apply and ApplyAll.
-func blockCheck(kind Kind, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckFunc {
+func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckFunc {
 	return func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 		e, err := ledger.ParseEnvelope(next.Envelope)
 		if err != nil {
@@ -62,10 +61,6 @@ func blockCheck(kind Kind, savedAt time.Time, roots *x509.CertPool, lists *auth.
 		if c.Case == "" {
 			return fmt.Errorf("workflow: %s names no case", c.Action)
 		}
-		a, err := c.action()
-		if err != nil {
-			return err
-		}
 		blocks, err := ledger.CaseBlocks(ctx, tx, c.Case)
 		if err != nil {
 			return err
@@ -74,56 +69,100 @@ func blockCheck(kind Kind, savedAt time.Time, roots *x509.CertPool, lists *auth.
 		if err != nil {
 			return err
 		}
-		after, err := Next(cur, a)
+		after, err := checkBlock(ctx, tx, c, e, cur, blocks, liveUsers(tx), roots, lists)
 		if err != nil {
-			return err
-		}
-		if kind == DSC {
-			if err := checkSignerCount(c.Action, len(e.Signatures)); err != nil {
-				return err
-			}
-		}
-		role, cert, err := users.ActiveCert(ctx, tx, c.Actor)
-		if errors.Is(err, users.ErrNotActive) {
-			return fmt.Errorf("workflow: %s is not an active user", c.Actor)
-		}
-		if err != nil {
-			return err
-		}
-		if string(role) != c.Role {
-			return fmt.Errorf("workflow: %s is a %s, not a %s", c.Actor, role, c.Role)
-		}
-		if err := CheckRole(c.Action, role); err != nil {
-			return err
-		}
-		if err := checkContent(ctx, tx, c, cur, blocks, liveRoles(tx)); err != nil {
-			return err
-		}
-		if kind == Session {
-			return nil
-		}
-		certOf := func(id string) ([32]byte, error) {
-			if id == c.Actor {
-				return cert, nil
-			}
-			_, cert, err := users.ActiveCert(ctx, tx, id)
-			return cert, err
-		}
-		if err := checkSignatures(ctx, lists, c, e, roots, savedAt, certOf); err != nil {
 			return err
 		}
 		return writeDecision(ctx, tx, c, next.N, after)
 	}
 }
 
-// liveRoles looks a user up in the users table: the role, and false when the user is not active.
-func liveRoles(tx *sql.Tx) roleLookup {
-	return func(ctx context.Context, id string) (auth.Role, bool, error) {
-		role, _, err := users.ActiveCert(ctx, tx, id)
-		if errors.Is(err, users.ErrNotActive) {
-			return "", false, nil
+// checkBlock is the one set of checks of a case action, for a new block (Apply, ApplyAll) and for a stored one
+// (Rebuild). cur and prior are the state and the blocks of the case before it, and who tells the users as of the
+// block. In order: the state (Next), the kind and number of signatures, the actor and his role, the data and the
+// officer (checkContent, which also refuses an action that is not built), the signed time, the signatures.
+// It returns the state after the block.
+func checkBlock(ctx context.Context, tx *sql.Tx, c content, e ledger.Envelope, cur State, prior []ledger.Block,
+	who userLookup, roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
+	a, err := c.action()
+	if err != nil {
+		return State{}, err
+	}
+	after, err := Next(cur, a)
+	if err != nil {
+		return State{}, err
+	}
+	kind := rules[c.Action].kind
+	if err := checkKind(c.Action, kind, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {
+		return State{}, fmt.Errorf("%w: %s", err, c.Action)
+	}
+	if kind == DSC {
+		if err := checkSignerCount(c.Action, len(e.Signatures)); err != nil {
+			return State{}, err
 		}
-		return role, err == nil, err
+	}
+	u, err := who(ctx, c.Actor)
+	if err != nil {
+		return State{}, err
+	}
+	if !u.active || string(u.role) != c.Role {
+		return State{}, fmt.Errorf("%w: %s is not an active %s", cases.ErrRefused, c.Actor, c.Role)
+	}
+	if err := CheckRole(c.Action, u.role); err != nil {
+		return State{}, err
+	}
+	if err := checkContent(ctx, tx, c, cur, prior, who); err != nil {
+		return State{}, err
+	}
+	if err := checkSignedTime(c.Time, e.SavedAt, prior); err != nil {
+		return State{}, err
+	}
+	if kind == Session {
+		return after, nil
+	}
+	if err := checkSignatures(ctx, lists, c, e, roots, who); err != nil {
+		return State{}, fmt.Errorf("%w: %w", cases.ErrRefused, err)
+	}
+	return after, nil
+}
+
+// checkSignedTime refuses an action signed before the last block of its case was saved, or more than
+// ledger.MaxClockSkew from its own saving, so that a signature held back cannot be used later (SDS §3.6).
+func checkSignedTime(signed, savedAt time.Time, prior []ledger.Block) error {
+	if savedAt.Sub(signed).Abs() > ledger.MaxClockSkew {
+		return fmt.Errorf("%w: signed %s, saved %s", ErrStale, signed, savedAt)
+	}
+	if len(prior) == 0 {
+		return nil
+	}
+	last, err := ledger.ParseEnvelope(prior[len(prior)-1].Envelope)
+	if err != nil {
+		return fmt.Errorf("workflow: block %d: %w", prior[len(prior)-1].N, err)
+	}
+	if signed.Before(last.SavedAt) {
+		return fmt.Errorf("%w: signed %s, before the last block of the case", ErrStale, signed)
+	}
+	return nil
+}
+
+// user is what the checks need to know of a user at the moment of a block.
+type user struct {
+	role   auth.Role
+	cert   [32]byte // fingerprint of the registered certificate
+	active bool
+}
+
+// userLookup tells a user as of the block being checked. A user who is not active has active false.
+type userLookup func(ctx context.Context, id string) (user, error)
+
+// liveUsers looks a user up in the users table.
+func liveUsers(tx *sql.Tx) userLookup {
+	return func(ctx context.Context, id string) (user, error) {
+		role, cert, err := users.ActiveCert(ctx, tx, id)
+		if errors.Is(err, users.ErrNotActive) {
+			return user{}, nil
+		}
+		return user{role: role, cert: cert, active: err == nil}, err
 	}
 }
 
@@ -162,10 +201,10 @@ func signersOf(c content) ([]string, error) {
 }
 
 // checkSignatures checks the signatures of a DSC block, over the same content bytes: each is by the signer
-// signersOf names for its place and verifies against that signer's registered certificate, certOf, at savedAt.
-// Apply (with the users table) and Rebuild (with the users as at the block) both call it.
+// signersOf names for its place and verifies against that signer's registered certificate, as who tells it, at
+// the time of saving.
 func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content, e ledger.Envelope, roots *x509.CertPool,
-	savedAt time.Time, certOf func(id string) ([32]byte, error)) error {
+	who userLookup) error {
 	signers, err := signersOf(c)
 	if err != nil {
 		return err
@@ -177,11 +216,14 @@ func checkSignatures(ctx context.Context, lists *auth.RevocationLists, c content
 			}
 			return fmt.Errorf("%w: signature %d is by %q, not %q", ErrInvalid, i+1, sig.By, signers[i])
 		}
-		cert, err := certOf(sig.By)
+		u, err := who(ctx, sig.By)
 		if err != nil {
 			return fmt.Errorf("workflow: signature: %w", err)
 		}
-		if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, cert, savedAt); err != nil {
+		if !u.active {
+			return fmt.Errorf("workflow: signature: %s is not an active user", sig.By)
+		}
+		if err := auth.CheckSignature(ctx, lists, sig, e.Content, roots, u.cert, e.SavedAt); err != nil {
 			return fmt.Errorf("workflow: signature: %w", err)
 		}
 	}

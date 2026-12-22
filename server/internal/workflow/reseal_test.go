@@ -229,8 +229,8 @@ func TestApply_OneBlockMayResealSeveralItemsOfTheSigningAnalyst_FR_WF_13(t *test
 	e.wantCaseState(recvA, workflow.CaseResealed, workflow.ItemResealed, workflow.ItemResealed)
 }
 
-// An item signed "Not examined" has nothing to re-seal and does not hold the case back (D-16).
-func TestApply_AnItemNotExaminedDoesNotHoldBackTheCaseAfterTheOtherIsResealed_FR_WF_13(t *testing.T) {
+// An item signed "Not examined" still has to be re-sealed or kept: the case stays released until then (D-29).
+func TestApply_AnItemNotExaminedHoldsTheCaseAfterTheOtherIsResealed_FR_WF_13(t *testing.T) {
 	e := newEnv(t)
 	e.releasedNotExamined(recvA)
 	m2, m2c := e.itemRow(recvA, "M-2"), e.resealCols(recvA, "M-2")
@@ -240,8 +240,8 @@ func TestApply_AnItemNotExaminedDoesNotHoldBackTheCaseAfterTheOtherIsResealed_FR
 	if e.itemRow(recvA, "M-2") != m2 || !reflect.DeepEqual(e.resealCols(recvA, "M-2"), m2c) {
 		t.Fatal("the row of the item not examined changed")
 	}
-	e.wantCase(recvA, "resealed", b.N)
-	e.wantCaseState(recvA, workflow.CaseResealed, workflow.ItemResealed, workflow.ItemNotExamined)
+	e.wantCase(recvA, "released", b.N)
+	e.wantCaseState(recvA, workflow.CaseReleased, workflow.ItemResealed, workflow.ItemNotExamined)
 }
 
 // The analyst of an item is the one the ledger names. items.analyst is a working copy: changing it changes nobody's right.
@@ -372,7 +372,7 @@ func TestApply_ResealIsRefusedForBadDataRoleKindAnalystAndState_FR_WF_13(t *test
 	// Only after the release, and only for a reported item; the state is checked before the data.
 	e.refusedRows(dsc(t, an, recvC, "items.resealed", goodReseal1()), workflow.ErrOutOfOrder)
 	e.refusedRows(dsc(t, an, recvC, "items.resealed", badShape), workflow.ErrOutOfOrder)
-	e.refusedRows(dsc(t, an, recvB, "items.resealed", goodReseal2()), workflow.ErrOutOfOrder) // M-2 is not examined
+	e.refusedRows(dsc(t, an, recvB, "items.resealed", goodReseal2()), workflow.ErrInvalid) // M-2, not examined, is a file (D-29)
 	e.refusedRows(dsc(t, an, recvA, "items.resealed", resealData(resealEntry("M-9", newSeal1, photoABC, photoABC))), workflow.ErrUnknownItem)
 }
 
@@ -472,13 +472,13 @@ func TestApply_KeepingIsRefusedWithoutAReasonOrByTheWrongRoleOrInTheWrongState_F
 	// Only a released case and a reported or resealed item; the state is checked before the data.
 	e.refusedRows(dsc(t, lm, recvC, "item.kept", keptData(neReason("M-2", keepWhy))), workflow.ErrOutOfOrder)
 	e.refusedRows(dsc(t, lm, recvC, "item.kept", badShape), workflow.ErrOutOfOrder)
-	e.refusedRows(dsc(t, lm, recvB, "item.kept", keptData(neReason("M-2", keepWhy))), workflow.ErrOutOfOrder) // not examined
 	e.refusedRows(dsc(t, lm, recvA, "item.kept", keptData(neReason("M-9", keepWhy))), workflow.ErrUnknownItem)
+	e.mustApply(dsc(t, lm, recvB, "item.kept", keptData(neReason("M-2", keepWhy)))) // D-29: an item not examined may be kept
 }
 
 // ---------- Rebuild ----------
 
-// A: devices, both re-sealed. B: a file kept, a device re-sealed. C: M-2 not examined, M-1 re-sealed. P: one of two re-sealed
+// A: devices, both re-sealed. B: a file kept, a device re-sealed. C: M-2 not examined, M-1 re-sealed, M-2 kept. P: one of two re-sealed
 // (still released). Q: both re-sealed, then one kept. R: released, nothing done.
 func (e env) resealPaths() {
 	e.t.Helper()
@@ -490,6 +490,7 @@ func (e env) resealPaths() {
 	e.mustApply(dsc(e.t, an, recvB, "items.resealed", goodReseal1()))
 	e.releasedNotExamined(recvC)
 	e.mustApply(dsc(e.t, an, recvC, "items.resealed", goodReseal1()))
+	e.mustApply(dsc(e.t, lm, recvC, "item.kept", keptData(neReason("M-2", keepWhy))))
 	e.releasedDevices(caseP, an, an2)
 	e.mustApply(dsc(e.t, an2, caseP, "items.resealed", goodReseal2()))
 	e.releasedDevices(caseQ, an, an)

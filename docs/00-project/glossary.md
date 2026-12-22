@@ -17,6 +17,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Case block number**: each case's own running number for its blocks (1, 2, 3…). The Auditor signs the count, so a missing block is visible.
 - **Case Merkle tree / case root** [L 04] (P2): a small Merkle tree over one case's block codes; its root goes into the court package.
 - **Chain of custody**: the unbroken record of who held or handled evidence, when and why.
+- **Change of IO**: moving a case to another Investigating Officer. The Lab Manager and the new IO both sign one record with the reason. Only the new IO can then sign for the case.
 - **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time). It also proves the time of a signature [L 12].
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.
 - **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
@@ -34,12 +35,15 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Inclusion proof** [L 04]: about log₂ n hashes proving one block is in the ledger tree.
 - **Integrity alert / on hold**: what a mismatch causes. The Lab Manager and Auditor are alerted in the application, and the Auditor holds the case. Work stops until the incident is released.
 - **Internal address** [L 20]: an address of the organisation's own network: this machine, the private IPv4 ranges or IPv6 unique local addresses. The programs may connect only to these.
+- **Kept**: an item the laboratory holds instead of returning it. The Lab Manager signs the reason.
 - **Live alert**: an alert within 60 seconds when the database's own command log shows a sign-in or command that is not from a service account.
 - **Live standby** [L 08]: a second server that copies every change and takes over if the main server fails.
 - **Master copy** [L 10]: the ledger. It holds every recorded field; the case tables are a working copy that can be rebuilt from it.
 - **Merkle tree / Merkle root** [L 04]: a tree of pairwise hashes whose top value (root) fingerprints all leaves; used to pinpoint a changed block and to prove one block without the whole ledger.
 - **Migration** [L 18]: one numbered SQL file that changes the database's structure. Applied once, in order, and never edited afterwards.
+- **Mismatch (item)**: a seal number or fingerprint that differs from the recorded one. The step is refused, and the analyst signs a record of both values.
 - **Module / feature**: a module is a group of features (e.g. M1 Ledger); a feature is one ticket. The user reviews every feature, then every module.
+- **Not examined**: an item the Lab Manager has signed as not examined, after a mismatch. It does not hold back the report. After release it is still returned or kept.
 - **Orchestrator**: the main Opus 5.6 session; plans, splits work, briefs subagents and logs everything in `REVIEW.md` for the user's review.
 - **Part A / Part B**: the two halves of the Section 63 certificate. Part A is by the person in charge of the source of the record; Part B is by the expert.
 - **Phases (P1–P3)**: P1 MVP, P2 court and pilot, P3 retention. Build phases B0–B7 are the order of work.

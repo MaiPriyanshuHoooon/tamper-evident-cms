@@ -94,59 +94,50 @@ func parseReturns(data json.RawMessage) (seals map[string]string, err error) {
 	return seals, nil
 }
 
-// checkIO refuses an actor who is not the IO of the case: the new IO of its latest case.io_changed block, else the
-// actor of its case.registered block (not the cases.io working copy).
+// checkIO refuses an actor who is not the IO of the case.
 func checkIO(actor string, prior []ledger.Block) error {
-	io, registered := "", false
-	for _, b := range prior {
-		e, err := ledger.ParseEnvelope(b.Envelope)
-		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		c, err := parseContent(e.Content)
-		if err != nil {
-			return fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		switch c.Action {
-		case actionRegistered:
-			io, registered = c.Actor, true
-		case actionIOChanged:
-			if _, io, err = parseIOChange(c.Data); err != nil {
-				return fmt.Errorf("workflow: block %d: %w", b.N, err)
-			}
-		}
+	ios, err := caseIOs(prior)
+	if err != nil {
+		return err
 	}
-	if !registered {
+	if len(ios) == 0 {
 		return fmt.Errorf("workflow: the case has no registration block")
 	}
-	if io != actor {
+	if ios[len(ios)-1] != actor {
 		return fmt.Errorf("%w: %q is not the IO of the case", ErrNotIO, actor)
 	}
 	return nil
 }
 
+// caseIOs lists the IOs the case has had, the present one last: the actor of its case.registered block, then the
+// new IO of each case.io_changed block (not the cases.io working copy).
+func caseIOs(prior []ledger.Block) (ios []string, err error) {
+	err = eachBlock(prior, func(n int64, c content) error {
+		switch c.Action {
+		case actionRegistered:
+			ios = append(ios, c.Actor)
+		case actionIOChanged:
+			_, newIO, err := parseIOChange(c.Data)
+			ios = append(ios, newIO)
+			return err
+		}
+		return nil
+	})
+	return ios, err
+}
+
 // latestSeals maps each item mark to the new seal number of its latest items.resealed block.
 func latestSeals(prior []ledger.Block) (map[string]string, error) {
 	out := map[string]string{}
-	for _, b := range prior {
-		e, err := ledger.ParseEnvelope(b.Envelope)
-		if err != nil {
-			return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
-		c, err := parseContent(e.Content)
-		if err != nil {
-			return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
+	err := eachBlock(prior, func(n int64, c content) error {
 		if c.Action != actionResealed {
-			continue
+			return nil
 		}
 		_, entries, err := parseReseals(c.Data)
-		if err != nil {
-			return nil, fmt.Errorf("workflow: block %d: %w", b.N, err)
-		}
 		for _, r := range entries {
 			out[r.mark] = r.newSeal
 		}
-	}
-	return out, nil
+		return err
+	})
+	return out, err
 }

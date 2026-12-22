@@ -142,6 +142,15 @@ func fixtures() []fixture {
 		move{act("item.mismatch", "M-2"), st(workflow.CaseInExamination, two(workflow.ItemReceived, workflow.ItemMismatch))},
 		same(inexam, act("secret.revealed", "M-1")))
 
+	unassigned := st(workflow.CaseInExamination, two(workflow.ItemReceived, workflow.ItemRegistered))
+	add("in_examination_one_unassigned", unassigned, true, true,
+		// Items may be assigned until release (D-29, B1).
+		move{act("items.assigned", "M-2"), st(workflow.CaseInExamination, two(workflow.ItemReceived, workflow.ItemAssigned))},
+		move{act("item.imaged", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemVerified, workflow.ItemRegistered))},
+		move{act("item.reassigned", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemAssigned, workflow.ItemRegistered))},
+		move{act("item.mismatch", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemMismatch, workflow.ItemRegistered))},
+		same(unassigned, act("secret.revealed", "M-1")))
+
 	verified := st(workflow.CaseInExamination, both(workflow.ItemVerified))
 	add("in_examination_verified", verified, true, true,
 		move{act("report.signed", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemReported, workflow.ItemVerified))},

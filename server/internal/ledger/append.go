@@ -15,6 +15,15 @@ import (
 // ErrIDUsed means the content's one-time ID is already in the ledger (FR-LED-06).
 var ErrIDUsed = errors.New("ledger: one-time id already used")
 
+// MaxClockSkew is how far the signed time of an action may be from the time it is saved, either way (SDS §3.6).
+const MaxClockSkew = 11 * time.Minute
+
+// maxContent is the largest content of one block: a larger one would hold the one ledger lock for too long.
+const maxContent = 1 << 20
+
+// ErrTooLarge means the content of a block is larger than 1 MiB.
+var ErrTooLarge = errors.New("ledger: content is larger than 1 MiB")
+
 // Signed is a finished action: the canonical content bytes plus either the
 // officer's DSC signatures or a sign-in session number (exactly one).
 type Signed struct {
@@ -24,7 +33,8 @@ type Signed struct {
 }
 
 // checkedPrefixes are the action name prefixes that only a package with its own check may write.
-var checkedPrefixes = []string{"user.", "case.", "items.", "item.", "report.", "review.", "final.", "secret.", "record.", "comment."}
+var checkedPrefixes = []string{"user.", "case.", "items.", "item.", "report.", "review.", "final.", "secret.", "record.", "comment.",
+	"hold.", "incident.", "maintenance.", "revocation.", "erasure."}
 
 // Append saves s as the next block (SDS 3.3, commit steps 2-6) and returns it.
 // Any failure rolls back, so nothing is saved.
@@ -64,9 +74,16 @@ func AppendAllChecked(ctx context.Context, conn *sql.DB, list []Signed, savedAt 
 	if len(list) == 0 {
 		return nil, errors.New("ledger: append: no block")
 	}
+	for _, s := range list {
+		if len(s.Content) > maxContent {
+			return nil, fmt.Errorf("ledger: append: %w", ErrTooLarge)
+		}
+	}
 	// N6, S5, N1: user.* blocks change who may act and case.* blocks change the case tables, so only
 	// users.Save and cases.Register write them, through AppendChecked with their rules as the check.
 	// The other case actions are written only by workflow.Apply, which checks the order of steps.
+	// Hold, incident, maintenance, revocation and erasure blocks change what the system may do; their own
+	// packages will write them with their checks.
 	if check == nil {
 		for _, s := range list {
 			var c struct {

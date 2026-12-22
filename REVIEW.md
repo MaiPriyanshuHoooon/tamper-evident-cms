@@ -11,8 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M2 F2.5, first part (token layer)
-- **Next feature:** fix the M4 review and audit findings (`docs/08-reviews/M4-workflow.md`, D-29), then M4 F4.14, F4.15, F4.16 and M1 F1.7, then the M4 re-audit, then the rest of F2.5 and F2.6, then M5.
+- **Last feature done:** fixes of the M4 review and audit findings
+- **Next feature:** M4 F4.14, F4.15, F4.16 and M1 F1.7, then the M4 re-audit; S6 and S12 before the first M5 endpoint.
+- **In progress at the same time, each in its own git worktree:** the signing program (M2 F2.5, F2.6), the web screens with motion (M5 F5.1–F5.4, F5.8), the Auditor's feed and receipts (M6 F6.1). Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -44,6 +45,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 · fixes of the review and audit — `fix(workflow): one set of checks for saving and rebuilding; close the M4 review findings`
+- **Built:** saving an action and rebuilding the tables from the ledger now use the same checks (`checkBlock`): state, signers, role, data, signed time, signatures. An item can be assigned until release. An approval names each report. A seal number is used once in a case. An action not built yet is refused.
+- **Read first:** `server/internal/workflow/apply.go` (`checkBlock`), `server/internal/workflow/review.go`
+- **Tests:** `make test` → all Go packages and the web test passed.
+- **Check this:** D-29 and Q3, the stricter rules. A signature must be saved within 11 minutes of signing.
+- **Not done / uncertain:** a rejected case cannot be sent again until F4.14. S6, S12 and S13 are open (`docs/08-reviews/M4-workflow.md`). The walkthrough pages of M4 are being brought up to date in a separate change.
 
 ### [ ] M7 · F7.6 (and parts of F7.5, F9.4) — `docs(install): installation guide with named administrators for each server`
 - **Built:** `docs/07-product/installation-guide.md`. SRS: FR-ADM-06, part of FR-ADM-05.

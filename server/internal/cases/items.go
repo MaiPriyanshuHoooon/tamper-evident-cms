@@ -44,6 +44,7 @@ var (
 	markPattern     = regexp.MustCompile(`^[A-Za-z0-9/._-]{1,32}$`)
 	imeiPattern     = regexp.MustCompile(`^[0-9]{15}$`)
 	macPattern      = regexp.MustCompile(`^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$`)
+	sealPattern     = regexp.MustCompile(`^[A-Za-z0-9/._-]+$`)
 	fieldKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 	intPattern      = regexp.MustCompile(`^-?[0-9]+$`)
 )
@@ -104,7 +105,10 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 	default:
 		return it, invalid("type", "must be mobile, computer, storage_media, cctv, drone, sim, digital_files or online_account")
 	}
-	for k, dst := range map[string]*string{"seal_no": &it.SealNo, "seized_place": &it.SeizedPlace, "seized_by": &it.SeizedBy} {
+	if it.SealNo, err = SealNumber(m["seal_no"], "seal_no"); err != nil {
+		return it, err
+	}
+	for k, dst := range map[string]*string{"seized_place": &it.SeizedPlace, "seized_by": &it.SeizedBy} {
 		if *dst, err = Text(m[k], k); err != nil {
 			return it, err
 		}
@@ -141,6 +145,16 @@ func parseItem(raw json.RawMessage, name string, now time.Time) (Item, error) {
 		return it, err
 	}
 	return it, nil
+}
+
+// SealNumber reads a seal number: text of ASCII letters, digits and - / . _ only, so that two numbers that look
+// alike cannot differ by a space or a look-alike character. Registration and re-sealing both use it.
+func SealNumber(raw json.RawMessage, key string) (string, error) {
+	s, err := Text(raw, key)
+	if err == nil && !sealPattern.MatchString(s) {
+		err = invalid(key, "may have only letters, digits and - / . _")
+	}
+	return s, err
 }
 
 // ParseCondition reads a condition object. Keys are matched exactly.

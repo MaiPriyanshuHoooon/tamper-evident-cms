@@ -343,8 +343,8 @@ stateDiagram-v2
   Assigned --> Verified: uploaded file: one signature for receipt, seal and fingerprint (6)
   Received --> Verified: device: item.imaged, fingerprints equal (6)
   Received --> Assigned: analyst changed, both sign
-  Assigned --> NotExamined: file fingerprint mismatch, Lab Manager's reason
-  Received --> NotExamined: device fingerprint mismatch, Lab Manager's reason
+  Assigned --> NotExamined: seal or file fingerprint mismatch, Lab Manager's reason
+  Received --> NotExamined: image fingerprint mismatch, Lab Manager's reason
   Verified --> Assigned: analyst changed, both sign
   Verified --> Reported: report signed (7)
   Reported --> Verified: returned by a reviewer (8 or 9)
@@ -354,8 +354,10 @@ stateDiagram-v2
   Resealed --> Kept: Lab Manager's reason
   Returned --> [*]
   Kept --> [*]
-  NotExamined --> [*]
+  NotExamined --> Resealed: case released, device re-sealed (11)
+  NotExamined --> Kept: case released, Lab Manager's reason
 ```
+"Not examined" ends an item only for the technical review and the release. After release the item is re-sealed and returned, or kept, like any other (FR-WF-14). An uploaded file has no seal, so it can only be kept.
 
 ### 10.2 The case
 ```mermaid
@@ -376,7 +378,7 @@ stateDiagram-v2
   Resealed --> Closed: every item returned or kept (12)
   Closed --> [*]
 ```
-Accepted, Assigned, InExamination, TechReview, Resealed and Closed follow from the states of the items. `project` works them out.
+Accepted, Assigned, InExamination, TechReview, Resealed and Closed follow from the states of the items. `project` works them out. Items may be assigned until release, so an item left unassigned at the first receipt can still be examined.
 
 ### 10.3 Actions
 Each action makes exactly one block. One signature covers everything on the screen, so one action may name several items. The "Kind" column shows how the block is made: **DSC** (signed, FR-WF-09) or **session** (§3.7). This column is the authoritative list.
@@ -386,18 +388,18 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 1–2 | `case.registered`, `case.resubmitted` | DSC | IO | The case and all its items |
 | 3 | `case.rejected` | DSC | Lab Manager | Reason |
 | 3–4 | `case.accepted` | DSC | Lab Manager | Priority; condition on arrival; who handed over and who received |
-| 5 | `items.assigned` | DSC | Team Lead | The analyst for each item. Items of several cases may be on one screen with one click on "Sign"; the signing program makes one signed block for each case |
+| 5 | `items.assigned` | DSC | Team Lead | The analyst for each item; allowed until release. Items of several cases may be on one screen with one click on "Sign"; the signing program makes one signed block for each case |
 | 5 | `item.reassigned` | DSC | Team Lead, and both analysts | After receipt. If the first analyst is absent, the Team Lead signs the reason |
 | 6 | `items.received` | DSC | The item's analyst | Receipt, seal condition and who handed it over. For an uploaded file, also the fingerprint check against intake, in the same signature. If it differs, the step is refused and `item.mismatch` is signed instead |
 | 6 | `item.imaged` (device) | DSC | The item's analyst | A second block, signed when imaging ends: the fingerprint at imaging = at verification. If not, `item.mismatch` is signed instead |
-| 6 | `item.mismatch` | DSC | The item's analyst | The fingerprints that differ. Followed by `item.not_examined` |
-| 6 | `item.not_examined` | DSC | Lab Manager | After `item.mismatch`. The reason; counts as finished for FR-WF-12 |
-| 7 | `report.signed` | DSC | The item's analyst | Tool and version |
-| 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author. Return: items and reason |
+| 6 | `item.mismatch` | DSC | The item's analyst | The seal numbers or fingerprints that differ: seal and file before receipt, image after. Followed by `item.not_examined` |
+| 6 | `item.not_examined` | DSC | Lab Manager | After `item.mismatch`, and not by whoever signed it. The reason; counts as finished for FR-WF-12 |
+| 7 | `report.signed` | DSC | The item's analyst | Tool and version. The report and its log are different files |
+| 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author. Approval: names every item with the fingerprint of its latest report, or "not examined". Return: items and reason |
 | 9 | `report.released`, `final.returned` | DSC | Lab Manager | Not an author, and not the step 8 reviewer. §5.2 |
 | 10 | `report.downloaded` | session | IO | The download, only through the signing program. It records the fingerprints computed, after the signing program has compared them with the release block (§5.2, FR-AUD-12). No change of state |
 | 11 | `item.reseal_assigned` | DSC | Team Lead | If the analyst is absent, another analyst re-seals. The reason |
-| 11 | `items.resealed` | DSC | The item's analyst, or the one named for re-sealing | New seal, condition, photograph. Uploaded files become Kept on release, with no action |
+| 11 | `items.resealed` | DSC | The item's analyst, or the one named for re-sealing | New seal (letters, digits and `- / . _`; used once in the case, letter case ignored), condition, photograph. Uploaded files become Kept on release, with no action |
 | 11 | `item.kept` | DSC | Lab Manager | The reason for keeping |
 | 12 | `items.returned` | DSC | IO | Only items that are re-sealed; who handed them over |
 | any | `case.io_changed` | DSC | Lab Manager and the new IO | The reason. The old IO loses access |
@@ -412,6 +414,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 | — | `revocation.imported` (P2) | DSC | Two people (FR-SIG-03) | §8 |
 
 - An IO acts only on their own cases, and an analyst only on their own items (FR-AUTH-03).
+- Whoever registered a case, or was its IO, may not accept, reject, review or release it, even after a change of role (FR-WF-11).
+- The signed time of an action may not be earlier than the case's last block, nor more than 11 minutes from the time of saving (§3.6).
 - A case **on hold** refuses every action except the three hold actions (FR-WF-10).
 - The Auditor checks role, case, state and time for every action (FR-AUD-11). For a session action there is no signature to check; a block marked "session" for a DSC action is refused (§3.6).
 - **P2, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).

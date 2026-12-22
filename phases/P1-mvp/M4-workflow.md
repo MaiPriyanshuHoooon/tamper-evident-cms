@@ -34,8 +34,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | SDS §9 (requirement listed at M3 F3.9) | No block, no PIN; another analyst is refused | — |
 
 ## Module review
-- Code review: FAIL, 5 blocking (B1–B5), being fixed. Record: [`docs/08-reviews/M4-workflow.md`](../../docs/08-reviews/M4-workflow.md)
-- Security audit: FAIL, 5 blocking (S1–S5), being fixed; re-audit after F4.14–F4.16
+- Code review: FAIL, 5 blocking (B1–B5), fixed, waiting for the re-audit. Record: [`docs/08-reviews/M4-workflow.md`](../../docs/08-reviews/M4-workflow.md)
+- Security audit: FAIL, 5 blocking (S1–S5), fixed or refused until built; re-audit after F4.14–F4.16
 
 ## Notes
 - F4.1: transitions the SDS leaves open are D-16. Roles per action start with F4.2.

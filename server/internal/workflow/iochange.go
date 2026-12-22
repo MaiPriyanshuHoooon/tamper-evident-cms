@@ -43,7 +43,7 @@ func parseResealAssigned(data json.RawMessage) (marks []string, analyst string, 
 
 // checkResealAssigned refuses the data of item.reseal_assigned unless it is well formed and names an active
 // analyst, as who tells at the block.
-func checkResealAssigned(ctx context.Context, data json.RawMessage, who roleLookup) error {
+func checkResealAssigned(ctx context.Context, data json.RawMessage, who userLookup) error {
 	_, analyst, err := parseResealAssigned(data)
 	if err != nil {
 		return err
@@ -68,13 +68,10 @@ func parseIOChange(data json.RawMessage) (reason, newIO string, err error) {
 	return reason, newIO, err
 }
 
-// checkIOChange refuses a case.io_changed block whose actor, the first signer, is not the Lab Manager (the IO of
-// the rules table is the second signer's role), or whose data is not well formed or names someone who is not an
-// active IO, as who tells at the block. The second signature is checked with the others, by checkSignatures.
-func checkIOChange(ctx context.Context, c content, who roleLookup) error {
-	if auth.Role(c.Role) != auth.LabManager {
-		return fmt.Errorf("%w: %q for role %q, the Lab Manager signs first", ErrRole, c.Action, c.Role)
-	}
+// checkIOChange refuses a case.io_changed block whose data is not well formed or names someone who is not an
+// active IO, as who tells at the block. The actor, who signs first, is the Lab Manager of the rules table; the
+// second signature is checked with the others, by checkSignatures.
+func checkIOChange(ctx context.Context, c content, who userLookup) error {
 	_, newIO, err := parseIOChange(c.Data)
 	if err != nil {
 		return err
@@ -83,12 +80,12 @@ func checkIOChange(ctx context.Context, c content, who roleLookup) error {
 }
 
 // checkUserRole refuses a user who is not active with the given role.
-func checkUserRole(ctx context.Context, who roleLookup, id string, want auth.Role) error {
-	role, active, err := who(ctx, id)
+func checkUserRole(ctx context.Context, who userLookup, id string, want auth.Role) error {
+	u, err := who(ctx, id)
 	if err != nil {
 		return err
 	}
-	if !active || role != want {
+	if !u.active || u.role != want {
 		return fmt.Errorf("%w: %q is not an active %s", ErrInvalid, id, want)
 	}
 	return nil

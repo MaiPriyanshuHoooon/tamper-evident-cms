@@ -131,11 +131,13 @@ func (e env) resealedKeptFile(ref string) {
 	e.mustApply(dsc(e.t, an, ref, "items.resealed", goodReseal1()))
 }
 
-// resealedNotExamined readies case ref as resealed: M-1 re-sealed, M-2 not examined.
+// resealedNotExamined readies case ref as resealed: M-1 re-sealed, M-2 (a file) not examined and then kept (D-29: an item
+// not examined is re-sealed or kept like any other).
 func (e env) resealedNotExamined(ref string) {
 	e.t.Helper()
 	e.releasedNotExamined(ref)
 	e.mustApply(dsc(e.t, an, ref, "items.resealed", goodReseal1()))
+	e.mustApply(dsc(e.t, lm, ref, "item.kept", keptData(neReason("M-2", keepWhy))))
 }
 
 // wantReturned checks that item mark is returned by block n and that no other column of it changed since before.
@@ -194,8 +196,8 @@ func TestApply_OneBlockMayReturnSeveralItemsAndNamesWhoHandedThemOver_FR_WF_14(t
 	e.wantCaseState(retA, workflow.CaseClosed, workflow.ItemReturned, workflow.ItemReturned)
 }
 
-// An uploaded file is kept, not returned: the case closes when the device is back (FR-WF-14). An item not examined has nothing
-// to return and does not hold the case back (D-16). The kept file and the not-examined item keep their rows.
+// An uploaded file is kept, not returned: the case closes when the device is back (FR-WF-14). An item not examined that is a
+// file is kept too (D-29). The kept files keep their rows.
 func TestApply_ACaseClosesWithAKeptFileOrAnItemNotExaminedWhenTheRestIsReturned_FR_WF_14(t *testing.T) {
 	e := newEnv(t)
 	e.resealedKeptFile(retC)
@@ -212,7 +214,7 @@ func TestApply_ACaseClosesWithAKeptFileOrAnItemNotExaminedWhenTheRestIsReturned_
 		e.wantCase(ref, "closed", b.N)
 	}
 	e.wantCaseState(retC, workflow.CaseClosed, workflow.ItemReturned, workflow.ItemKept)
-	e.wantCaseState(retD, workflow.CaseClosed, workflow.ItemReturned, workflow.ItemNotExamined)
+	e.wantCaseState(retD, workflow.CaseClosed, workflow.ItemReturned, workflow.ItemKept)
 }
 
 // The Lab Manager may keep the last resealed item after the other is returned: that keep closes the case, and item.kept writes it.
@@ -371,7 +373,7 @@ func TestApply_ReturnIsRefusedForBadDataRoleKindIOSealAndState_FR_WF_14(t *testi
 	e.refusedRows(dsc(t, io, retB, "items.returned", giveBack(retEntry("M-1", newSeal1), retEntry("M-2", newSeal2))), workflow.ErrOutOfOrder)
 	e.refusedRows(dsc(t, io, retC, "items.returned", goodReturn2()), workflow.ErrOutOfOrder) // M-2 is kept
 	e.refusedRows(dsc(t, io, retC, "items.returned", giveBack(retEntry("M-1", newSeal1), retEntry("M-2", newSeal2))), workflow.ErrOutOfOrder)
-	e.refusedRows(dsc(t, io, retD, "items.returned", goodReturn2()), workflow.ErrOutOfOrder) // M-2 is not examined
+	e.refusedRows(dsc(t, io, retD, "items.returned", goodReturn2()), workflow.ErrOutOfOrder) // M-2 was not examined and is kept
 	e.refusedRows(dsc(t, io, retE, "items.returned", goodReturn1()), workflow.ErrOutOfOrder) // not re-sealed: the case is released
 	e.refusedRows(dsc(t, io, retE, "items.returned", badShape), workflow.ErrOutOfOrder)
 	e.refusedRows(dsc(t, io, retF, "items.returned", goodReturn1()), workflow.ErrOutOfOrder)
@@ -565,7 +567,7 @@ func TestNext_ACaseClosesWhenNothingIsLeftToReturnAndNotBefore_FR_WF_14(t *testi
 	}{
 		{"released, every item kept at once", st(workflow.CaseReleased, both(workflow.ItemReported)), act("item.kept", "M-1", "M-2"), st(workflow.CaseClosed, both(k))},
 		{"released, the last item kept", st(workflow.CaseReleased, two(k, workflow.ItemReported)), act("item.kept", "M-2"), st(workflow.CaseClosed, both(k))},
-		{"released, one kept and one not examined", st(workflow.CaseReleased, two(workflow.ItemNotExamined, workflow.ItemReported)), act("item.kept", "M-2"), st(workflow.CaseClosed, two(workflow.ItemNotExamined, k))},
+		{"released, one kept and one not examined stays released", st(workflow.CaseReleased, two(workflow.ItemNotExamined, workflow.ItemReported)), act("item.kept", "M-2"), st(workflow.CaseReleased, two(workflow.ItemNotExamined, k))},
 		{"released, one resealed and one kept still needs the return", st(workflow.CaseReleased, two(workflow.ItemResealed, workflow.ItemReported)), act("item.kept", "M-2"), st(workflow.CaseResealed, two(workflow.ItemResealed, k))},
 		{"released, one kept and one resealed still needs the return", st(workflow.CaseReleased, two(k, workflow.ItemReported)), act("items.resealed", "M-2"), st(workflow.CaseResealed, two(k, workflow.ItemResealed))},
 		{"resealed, the return of the last item", st(workflow.CaseResealed, two(k, workflow.ItemResealed)), act("items.returned", "M-2"), st(workflow.CaseClosed, two(k, workflow.ItemReturned))},
@@ -582,7 +584,7 @@ func TestNext_ACaseClosesWhenNothingIsLeftToReturnAndNotBefore_FR_WF_14(t *testi
 }
 
 // Through Apply: the keep that finishes the case closes it from released, in the same block, and the case row says so.
-// A: a device and a file, both kept in one block. B: one kept, then the other. C: M-2 not examined, M-1 kept.
+// A: a device and a file, both kept in one block. B: one kept, then the other. C: M-2 not examined, M-1 kept, then M-2.
 func TestApply_KeepingTheLastItemClosesTheCaseWhenNothingIsLeftToReturn_FR_WF_14(t *testing.T) {
 	e := newEnv(t)
 	e.releasedFiles(retA)
@@ -603,8 +605,11 @@ func TestApply_KeepingTheLastItemClosesTheCaseWhenNothingIsLeftToReturn_FR_WF_14
 	e.wantCaseState(retB, workflow.CaseClosed, workflow.ItemKept, workflow.ItemKept)
 
 	b3 := e.mustApply(dsc(t, lm, retC, "item.kept", keptData(neReason("M-1", keepWhy))))
-	e.wantCase(retC, "closed", b3.N)
-	e.wantCaseState(retC, workflow.CaseClosed, workflow.ItemKept, workflow.ItemNotExamined)
+	e.wantCase(retC, "released", b3.N) // D-29: the item not examined still holds the case open
+	e.wantCaseState(retC, workflow.CaseReleased, workflow.ItemKept, workflow.ItemNotExamined)
+	b4 := e.mustApply(dsc(t, lm, retC, "item.kept", keptData(neReason("M-2", keepWhy))))
+	e.wantCase(retC, "closed", b4.N)
+	e.wantCaseState(retC, workflow.CaseClosed, workflow.ItemKept, workflow.ItemKept)
 
 	// Closed: nothing more, not even another keep or a return.
 	e.refusedRows(dsc(t, lm, retA, "item.kept", keptData(neReason("M-1", keepWhy))), workflow.ErrOutOfOrder)
@@ -617,6 +622,7 @@ func TestRebuild_GivesTheSameRowsForCasesClosedByKeeping_FR_LED_04(t *testing.T)
 	e.mustApply(dsc(t, lm, retA, "item.kept", keptData(neReason("M-1", keepWhy), neReason("M-2", keepWhy))))
 	e.releasedNotExamined(retC)
 	e.mustApply(dsc(t, lm, retC, "item.kept", keptData(neReason("M-1", keepWhy))))
+	e.mustApply(dsc(t, lm, retC, "item.kept", keptData(neReason("M-2", keepWhy))))
 	e.releasedFiles(retB)
 	e.mustApply(dsc(t, lm, retB, "item.kept", keptData(neReason("M-1", keepWhy)))) // stays released
 	live := e.dump()
