@@ -31,7 +31,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F4.13 | Change of IO; re-sealing given to another analyst when the first is absent | FR-WF-18 | Both changes are signed blocks | `feat(workflow): Lab Manager and new IO jointly sign a change of IO; Team Lead names another analyst for re-sealing` |
 | ⬜ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | FR-WF-02, SDS §3.5 | Another IO is refused; rows and receipts use the new version | — |
 | ⬜ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | FR-WF-04 | The new analyst is in charge in ledger and rows; an analyst alone is refused | — |
-| ⬜ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | FR-ITEM-05 | No block, no PIN; another analyst is refused | — |
+| ⬜ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | SDS §9 (requirement listed at M3 F3.9) | No block, no PIN; another analyst is refused | — |
 
 ## Module review
 - Code review: FAIL, 5 blocking (B1–B5), being fixed. Record: [`docs/08-reviews/M4-workflow.md`](../../docs/08-reviews/M4-workflow.md)
