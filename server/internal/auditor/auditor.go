@@ -51,12 +51,14 @@ type Auditor struct {
 	// in its own database.
 	roots *x509.CertPool
 	lists *auth.RevocationLists
+	// started is when New ran: the 60 seconds without a comparison count from it until one has finished.
+	started time.Time
 }
 
 // New returns an Auditor. conn is signed in as cms_auditor; now is its clock;
 // roots are the root certificates that officers' certificates must chain to.
 func New(conn *sql.DB, key *Key, now func() time.Time, roots *x509.CertPool) *Auditor {
-	return &Auditor{conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}}
+	return &Auditor{conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}, started: now()}
 }
 
 // Receive checks one block, stores it with its receipt and returns the receipt.
@@ -144,8 +146,24 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 		return none, fmt.Errorf("auditor: receive block %d: read its one-time ID: %w", b.N, err)
 	}
 
-	// Checks 4 and 5: signers, permission and state.
-	late, err := a.judge(ctx, tx, b, e)
+	// Checks 4 and 5: signers, permission and state. The users are read again, under the lock, for every
+	// block: nothing is kept between blocks, so a second process decides from what is stored now.
+	//
+	// limit: one block costs a read and a replay of every block of no case (user changes) and of every block
+	// of its own case. It does not grow with the rest of the ledger. If the user blocks become many, keep the
+	// history between blocks, filled after commit and compared under the lock.
+	noCase, err := storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref IS NULL ORDER BY n`)
+	if err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	var prior []ledger.Block
+	if b.CaseRef != "" {
+		prior, err = storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref = $1 ORDER BY case_seq`, b.CaseRef)
+		if err != nil {
+			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+		}
+	}
+	late, err := a.judge(ctx, noCase, prior, b, e, a.lists)
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}

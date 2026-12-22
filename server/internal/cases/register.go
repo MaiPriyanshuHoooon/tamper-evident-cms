@@ -366,6 +366,18 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	return nil
 }
 
+// WriteRegistration writes the rows of a stored case.registered block, without judging it (workflow.WriteRows).
+func WriteRegistration(ctx context.Context, tx *sql.Tx, b ledger.Block) error {
+	r, err := parseRegistration(b, false)
+	if err != nil {
+		return err
+	}
+	if r == nil {
+		return refuse(b.N, "not a %s action", actionRegistered)
+	}
+	return insert(ctx, tx, r.tables(), false)
+}
+
 // BeginRebuild starts the transaction of a rebuild. It takes the ledger lock, so no block is added
 // while the rows are rebuilt, refuses working tables that are not empty, and returns every block
 // after ledger.CheckChain has passed. The caller must roll the transaction back or commit it.

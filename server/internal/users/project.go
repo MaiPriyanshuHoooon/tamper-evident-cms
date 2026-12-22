@@ -125,6 +125,17 @@ func HistoryOf(blocks []ledger.Block) (History, error) {
 	return History{records: p.history}, err
 }
 
+// Registered is HistoryOf, and also returns for each user block its number and the certificate registered for its
+// actor: the one its signature must verify against. blocks are the blocks of no case, checked when stored.
+func Registered(blocks []ledger.Block) (History, map[int64][32]byte, error) {
+	p, err := project(blocks)
+	certs := make(map[int64][32]byte, len(p.checked))
+	for _, b := range p.checked {
+		certs[b.n] = b.registered
+	}
+	return History{records: p.history}, certs, err
+}
+
 // CheckNext judges the user block next against earlier, the blocks of no case before it, which were checked when
 // they were stored: the rules of Project and the signature of next (SDS §3.6 checks 4 and 5). An error that
 // wraps auth.ErrNoCurrentList means that everything else passed.

@@ -1,5 +1,6 @@
 // Command cms-auditor runs on the separate Auditor server: it keeps its own copy
-// of every block and answers each with a signed receipt (FR-AUD-01).
+// of every block, answers each with a signed receipt (FR-AUD-01) and checks the
+// main server's database against its copy (FR-AUD-02, FR-AUD-10).
 //
 //	cms-auditor install -db <superuser database URL>
 //	cms-auditor serve -config <file>
@@ -15,6 +16,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 
@@ -26,7 +28,7 @@ import (
 
 const usage = `usage:
   cms-auditor install -db <URL>    prepare the Auditor's database (as the PostgreSQL superuser)
-  cms-auditor serve -config <file> receive blocks`
+  cms-auditor serve -config <file> receive blocks and run the checks`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -84,6 +86,7 @@ type config struct {
 	TLSKey          string `json:"tls_key"`          // PEM
 	MainFingerprint string `json:"main_fingerprint"` // SHA-256 of the main server's certificate (DER), hex
 	Roots           string `json:"roots"`            // PEM, the root certificates of officers' DSCs
+	MainDatabase    string `json:"main_database"`    // URL of the main database, as cms_auditor_ro
 }
 
 func readConfig(path string) (config, error) {
@@ -91,8 +94,13 @@ func readConfig(path string) (config, error) {
 	if err := settings.Read(path, &c); err != nil {
 		return c, err
 	}
-	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" {
-		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint and roots are all required", path)
+	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" || c.MainDatabase == "" {
+		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint, roots and main_database are all required", path)
+	}
+	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
+	// a password, so it is never repeated in a message.
+	if u, err := url.Parse(c.MainDatabase); err != nil || u.Query().Get("sslmode") != "verify-full" {
+		return c, fmt.Errorf("configuration %s: main_database must be a postgres:// URL with sslmode=verify-full", path)
 	}
 	return c, nil
 }
@@ -134,9 +142,28 @@ func serve(ctx context.Context, path string) error {
 	if err := conn.PingContext(ctx); err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
+	// Not reached for here: the Auditor starts and receives while the main server is down (FR-AUD-09).
+	mainDB, err := sql.Open("pgx", c.MainDatabase)
+	if err != nil {
+		return errors.New("configuration: main_database is not a usable database URL")
+	}
+	defer mainDB.Close()
+	aud := auditor.New(conn, key, time.Now, roots)
+	watchCtx, stop := context.WithCancel(ctx)
+	ticker := time.NewTicker(time.Second)
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		aud.Watch(watchCtx, mainDB, ticker.C)
+	}()
+	defer func() {
+		stop()
+		ticker.Stop()
+		<-watched
+	}()
 	server := &http.Server{
 		Addr:              c.Listen,
-		Handler:           auditor.New(conn, key, time.Now, roots).Handler(),
+		Handler:           aud.Handler(),
 		TLSConfig:         auditor.ServerTLS(cert, fingerprint),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

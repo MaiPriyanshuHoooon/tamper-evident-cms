@@ -217,6 +217,21 @@ func upsert(ctx context.Context, tx *sql.Tx, u User) error {
 	return nil
 }
 
+// WriteRows writes into users the rows that stored blocks of no case give, without judging them again: the
+// Auditor's expected rows (SDS §5.3). tx decides which table is written.
+func WriteRows(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error {
+	p, err := project(blocks)
+	if err != nil {
+		return err
+	}
+	for _, u := range p.users {
+		if err := upsert(ctx, tx, u); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ErrNotActive means the user does not exist or is not active.
 var ErrNotActive = errors.New("users: not an active user")
 

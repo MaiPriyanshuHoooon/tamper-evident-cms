@@ -18,35 +18,21 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
-// judge runs checks 4 and 5 on the block b. It returns a *Refusal when one fails.
+// judge runs checks 4 and 5 on the block b: noCase are the blocks of no case before it, prior the blocks of its
+// case before it, and lists the Auditor's revocation lists. It returns a *Refusal when one fails.
 // late is true when they pass but the block must be marked late: no revocation
 // list was current when it was saved, or a certificate ended or was withdrawn
 // between then and now, or the signed time is too far from saved_at.
-func (a *Auditor) judge(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Envelope) (late bool, err error) {
-	// The users are read again, under the lock, for every block: nothing is kept
-	// between blocks, so a second process decides from what is stored now.
-	//
-	// limit: one block costs a read and a replay of every block of no case (user
-	// changes) and of every block of its own case. It does not grow with the rest
-	// of the ledger. If the user blocks become many, keep the history between
-	// blocks, filled after commit and compared under the lock.
-	noCase, err := storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref IS NULL ORDER BY n`)
-	if err != nil {
-		return false, err
-	}
+func (a *Auditor) judge(ctx context.Context, noCase, prior []ledger.Block, b ledger.Block, e ledger.Envelope,
+	lists *auth.RevocationLists) (late bool, err error) {
 	if b.CaseRef == "" {
-		err = users.CheckNext(ctx, noCase, b, a.roots, a.lists)
+		err = users.CheckNext(ctx, noCase, b, a.roots, lists)
 	} else {
 		var h users.History
-		var prior []ledger.Block
 		if h, err = users.HistoryOf(noCase); err != nil {
 			return false, fmt.Errorf("stored user blocks: %w", err)
 		}
-		prior, err = storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref = $1 ORDER BY case_seq`, b.CaseRef)
-		if err != nil {
-			return false, err
-		}
-		err = workflow.CheckReceived(ctx, b, prior, h, a.roots, a.lists)
+		err = workflow.CheckReceived(ctx, b, prior, h, a.roots, lists)
 	}
 	switch {
 	case err == nil:
@@ -70,7 +56,7 @@ func (a *Auditor) judge(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledge
 
 	now := a.now()
 	for _, s := range e.Signatures {
-		ended, err := auth.CheckEnded(ctx, a.lists, s, a.roots, e.SavedAt, now)
+		ended, err := auth.CheckEnded(ctx, lists, s, a.roots, e.SavedAt, now)
 		if errors.Is(err, auth.ErrListStore) {
 			return false, err
 		}

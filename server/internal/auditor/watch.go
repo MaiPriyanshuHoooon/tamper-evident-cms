@@ -1,0 +1,179 @@
+package auditor
+
+// The alerts of the checks, the watch on a missing comparison (FR-AUD-10) and the loop of cms-auditor.
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"slices"
+	"time"
+)
+
+const (
+	// AlertMismatch is a difference found by a check.
+	AlertMismatch = "mismatch"
+	// AlertNoComparison is no finished comparison for 60 seconds.
+	AlertNoComparison = "no_comparison"
+
+	compareEvery = 30 * time.Second
+	overdueAfter = 60 * time.Second
+	fullEvery    = time.Hour
+
+	// A run that hangs, on a locked table for example, is given up so that the next can start.
+	compareLimit = 5 * time.Minute
+	fullLimit    = 30 * time.Minute
+)
+
+// Alert is one stored alert.
+type Alert struct {
+	No          int64
+	Time        time.Time
+	Kind        string
+	Differences []Difference
+}
+
+// Alerts returns the alerts, the oldest first.
+func (a *Auditor) Alerts(ctx context.Context) ([]Alert, error) {
+	var out []Alert
+	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+		var v Alert
+		var detail string
+		if err := rows.Scan(&v.No, &v.Time, &v.Kind, &detail); err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(detail), &v.Differences); err != nil {
+			return err
+		}
+		v.Time = v.Time.UTC()
+		out = append(out, v)
+		return nil
+	}, `SELECT alert_no, time, kind, detail FROM public.alerts ORDER BY alert_no`)
+	if err != nil {
+		return nil, fmt.Errorf("auditor: read alerts: %w", err)
+	}
+	return out, nil
+}
+
+// quickSees tells whether the quick comparison would find these differences again. It does not look at the
+// Auditor's own copy.
+func quickSees(diffs []Difference) bool {
+	return !slices.ContainsFunc(diffs, func(d Difference) bool { return d.Table == tableCopy })
+}
+
+// record stores a finished check and, for a difference not yet alerted, its alert. fresh is true when it raised
+// one. tx holds lockRows.
+//
+// One incident has one alert: the same differences raise no second one until a check that could have seen them
+// has matched. A changed list of differences is a new one.
+func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks int64, rootMain, rootAuditor []byte,
+	diffs []Difference) (fresh bool, err error) {
+	result := "match"
+	var alert sql.NullInt64
+	if len(diffs) > 0 {
+		result = "mismatch"
+		detail, err := json.Marshal(diffs)
+		if err != nil {
+			return false, err
+		}
+		err = tx.QueryRowContext(ctx, `SELECT alert_no FROM public.alerts WHERE kind = $1 AND detail = $2 AND after_check >=
+			(SELECT coalesce(max(id), 0) FROM public.checks WHERE result = 'match' AND (kind = 'full' OR $3))
+			ORDER BY alert_no DESC LIMIT 1`, AlertMismatch, string(detail), quickSees(diffs)).Scan(&alert)
+		if errors.Is(err, sql.ErrNoRows) {
+			fresh = true
+			err = tx.QueryRowContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
+				VALUES ($1, $2, $3, (SELECT coalesce(max(id), 0) FROM public.checks)) RETURNING alert_no`,
+				a.now().UTC(), AlertMismatch, string(detail)).Scan(&alert)
+		}
+		if err != nil {
+			return false, fmt.Errorf("store the alert: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO public.checks (time, kind, blocks, alg, root_main, root_auditor, result, alert_no)
+		VALUES ($1, $2, $3, 'SHA-256', $4, $5, $6, $7)`, a.now().UTC(), kind, blocks, rootMain, rootAuditor, result, alert); err != nil {
+		return false, fmt.Errorf("store the check: %w", err)
+	}
+	return fresh, nil
+}
+
+// CheckOverdue raises the alert when no comparison has finished for more than 60 seconds. It waits for no check.
+func (a *Auditor) CheckOverdue(ctx context.Context) error {
+	_, err := a.overdue(ctx)
+	return err
+}
+
+// overdue is CheckOverdue; raised is true when it stored a new alert.
+func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
+	var id int64
+	since := a.started
+	err = a.conn.QueryRowContext(ctx, `SELECT id, time FROM public.checks WHERE kind = 'quick' ORDER BY id DESC LIMIT 1`).Scan(&id, &since)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("auditor: read the last comparison: %w", err)
+	}
+	now := a.now()
+	if now.Sub(since) <= overdueAfter {
+		return false, nil
+	}
+	// One alert for one silence: none yet since the last comparison.
+	res, err := a.conn.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
+		SELECT $1::timestamptz, $2::text, '[]', (SELECT coalesce(max(id), 0) FROM public.checks)
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3)`,
+		now.UTC(), AlertNoComparison, id)
+	if err != nil {
+		return false, fmt.Errorf("auditor: store the alert: %w", err)
+	}
+	stored, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("auditor: store the alert: %w", err)
+	}
+	if stored > 0 {
+		log.Printf("cms-auditor: alert: no comparison with the main server has finished for more than %s", overdueAfter)
+	}
+	return stored > 0, nil
+}
+
+// Watch runs the checks until ctx ends. On each tick, by the Auditor's clock: a comparison starts when 30 seconds
+// have passed since the last start and none is running; the watch on a missing comparison runs every time, also
+// while a run hangs.
+func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time) {
+	var (
+		lastStart time.Time
+		comparing bool
+		compared  = make(chan struct{}, 1)
+	)
+	// The run ends with ctx; wait for it.
+	defer func() {
+		if comparing {
+			<-compared
+		}
+	}()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-compared:
+			comparing = false
+		case <-tick:
+			now := a.now()
+			if !comparing && now.Sub(lastStart) >= compareEvery {
+				comparing, lastStart = true, now
+				go func() {
+					defer func() { compared <- struct{}{} }()
+					run, cancel := context.WithTimeout(ctx, compareLimit)
+					defer cancel()
+					if _, fresh, err := a.quick(run, main); err != nil && ctx.Err() == nil {
+						log.Printf("cms-auditor: the comparison did not finish: %v", err)
+					} else if fresh {
+						log.Print("cms-auditor: alert: the main server differs from the Auditor's copy")
+					}
+				}()
+			}
+			if _, err := a.overdue(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("cms-auditor: %v", err)
+			}
+		}
+	}
+}

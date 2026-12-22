@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -32,7 +33,68 @@ var (
 )
 
 // RevocationLists is the add-only store of certificate revocation lists.
-type RevocationLists struct{ DB *sql.DB }
+type RevocationLists struct {
+	DB *sql.DB
+	// held is the copy made by Loaded; nil means that every look-up reads the database.
+	held *heldLists
+}
+
+type heldLists struct {
+	lists   []heldList // newest first
+	byHash  map[[32]byte]*x509.RevocationList
+	checked sync.Map // checkedKey to bool: the signature of a list, checked once per issuer
+}
+
+type heldList struct {
+	hash     [32]byte
+	issuer   string
+	issuedOn time.Time
+	crl      *x509.RevocationList
+}
+
+type checkedKey struct {
+	hash   [32]byte
+	issuer string // the issuer's certificate, DER
+}
+
+// Loaded reads every stored list once and returns a store that answers from that copy, for one check of many
+// signatures. It is safe for use by several goroutines. A list stored later is not seen.
+func (r *RevocationLists) Loaded(ctx context.Context) (*RevocationLists, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT sha256, issuer, issued_on, body FROM revocation_lists ORDER BY issued_on DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("%w: query: %w", ErrListStore, err)
+	}
+	defer rows.Close()
+	h := &heldLists{byHash: map[[32]byte]*x509.RevocationList{}}
+	for rows.Next() {
+		var l heldList
+		var hash, body []byte
+		if err := rows.Scan(&hash, &l.issuer, &l.issuedOn, &body); err != nil {
+			return nil, fmt.Errorf("%w: scan: %w", ErrListStore, err)
+		}
+		copy(l.hash[:], hash)
+		if l.crl, err = x509.ParseRevocationList(body); err != nil {
+			continue // as NewestAt does with a list it cannot read
+		}
+		h.byHash[l.hash] = l.crl
+		h.lists = append(h.lists, l)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
+	}
+	return &RevocationLists{DB: r.DB, held: h}, nil
+}
+
+// signedBy tells whether the list carries issuer's signature.
+func (h *heldLists) signedBy(l heldList, issuer *x509.Certificate) bool {
+	k := checkedKey{l.hash, string(issuer.Raw)}
+	if ok, found := h.checked.Load(k); found {
+		return ok.(bool)
+	}
+	ok := l.crl.CheckSignatureFrom(issuer) == nil
+	h.checked.Store(k, ok)
+	return ok
+}
 
 // Store keeps a DER revocation list and returns the SHA-256 of its bytes.
 // Storing the same list again is not an error.
@@ -60,6 +122,15 @@ func (r *RevocationLists) Newest(ctx context.Context, issuer *x509.Certificate) 
 
 // NewestAt is Newest limited to lists issued (ThisUpdate) at or before at.
 func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate, at time.Time) ([32]byte, *x509.RevocationList, error) {
+	if h := r.held; h != nil {
+		name := issuer.Subject.String()
+		for _, l := range h.lists {
+			if l.issuer == name && !l.issuedOn.After(at) && h.signedBy(l, issuer) {
+				return l.hash, l.crl, nil
+			}
+		}
+		return [32]byte{}, nil, ErrNoRevocationList
+	}
 	rows, err := r.DB.QueryContext(ctx,
 		`SELECT sha256, body FROM revocation_lists WHERE issuer = $1 AND issued_on <= $2 ORDER BY issued_on DESC`,
 		issuer.Subject.String(), at.UTC())
@@ -91,6 +162,12 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 
 // Get returns the stored list with this SHA-256.
 func (r *RevocationLists) Get(ctx context.Context, hash [32]byte) (*x509.RevocationList, error) {
+	if h := r.held; h != nil {
+		if crl, ok := h.byHash[hash]; ok {
+			return crl, nil
+		}
+		return nil, fmt.Errorf("auth: get revocation list: %w", sql.ErrNoRows)
+	}
 	var body []byte
 	if err := r.DB.QueryRowContext(ctx, `SELECT body FROM revocation_lists WHERE sha256 = $1`, hash[:]).Scan(&body); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -123,7 +200,18 @@ func CheckNotRevoked(cert, issuer *x509.Certificate, crl *x509.RevocationList, a
 // A refusal wraps ErrSigner. When no list of the issuer was current at receivedAt, the other checks are still
 // made, with the newest list held, and the error then wraps ErrNoCurrentList instead.
 func CheckSignature(ctx context.Context, lists *RevocationLists, s ledger.Signature, msg []byte, roots *x509.CertPool, registered [32]byte, receivedAt time.Time) error {
-	err := checkSignature(ctx, lists, s, msg, roots, registered, receivedAt)
+	err := checkSignature(ctx, lists, s, msg, roots, registered, receivedAt, true)
+	if err != nil && !errors.Is(err, ErrNoCurrentList) {
+		return fmt.Errorf("%w: %w", ErrSigner, err)
+	}
+	return err
+}
+
+// CheckStoredSignature is CheckSignature for a signature that was accepted when its block was stored (SDS §8):
+// the same tests as at the time of saving, with the newest list then issued. The lists the block itself names are
+// not looked at: they were judged at receipt, and a block marked late may name one this server never held.
+func CheckStoredSignature(ctx context.Context, lists *RevocationLists, s ledger.Signature, msg []byte, roots *x509.CertPool, registered [32]byte, savedAt time.Time) error {
+	err := checkSignature(ctx, lists, s, msg, roots, registered, savedAt, false)
 	if err != nil && !errors.Is(err, ErrNoCurrentList) {
 		return fmt.Errorf("%w: %w", ErrSigner, err)
 	}
@@ -156,7 +244,7 @@ func signerPath(chain []*x509.Certificate, roots *x509.CertPool, registered [32]
 	return path, err
 }
 
-func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signature, msg []byte, roots *x509.CertPool, registered [32]byte, receivedAt time.Time) error {
+func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signature, msg []byte, roots *x509.CertPool, registered [32]byte, receivedAt time.Time, named bool) error {
 	chain, err := parseChain(s)
 	if err != nil {
 		return err
@@ -179,7 +267,7 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 		notCurrent = ErrStaleRevocationList
 	}
 	// With no current list here, the block may name a newer one that this server does not hold.
-	if notCurrent == nil {
+	if notCurrent == nil && named {
 		if err := checkNamedLists(ctx, lists, s.CRLs, issuer, receivedAt); err != nil {
 			return err
 		}
