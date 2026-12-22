@@ -356,6 +356,15 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-31 · How the signing program behaves where the documents are silent — 2026-12-22
+- **Question:** building F2.5 and F2.6, the SDS leaves some points open.  **Chosen:**
+  - The sign-in challenge has a form of its own, so a sign-in can never be turned into a signed action, or the other way round.
+  - The 30 idle minutes count only what the signing program sees: its own window, and requests to sign or pick a file. Reading case pages does not count, so the token may lock a little earlier than the SDS says. The officer stays signed in and types the PIN again.
+  - For an action that adds files (registration, acceptance, receipt, imaging, report, re-seal), every fingerprint must belong to a file the officer picked in this sitting. A review, a release and a mismatch only show their fingerprints, because the officer does not hold those files. SDS §11 read word for word would refuse them; it will be reworded.
+  - Only the first officer who signs may sign in one sitting.
+  - F2.5 cannot be finished before M6: receipts and the 5-minute warning need the Auditor server.
+  **Undo cost:** low.
+
 ### [ ] D-30 · Motion on the screens without a library — 2026-12-22
 - **Question:** you asked for the SANGRAH animations here, and some more, from a trusted source, without slowing the screens.  **Chosen:** your own SANGRAH code is the source; it is plain CSS and small browser features. The extra ones (page change, timeline drawing) use web standards built into the browser. No library was added.  **Why:** nothing extra to download or to keep safe, and it works offline. If you later want drag or physics effects, Motion (`motion`, MIT licence) would be the library to consider; it needs an ADR. Rules: `docs/04-ui/ui-spec.md` §6.  **Undo cost:** low (one CSS section).
 
