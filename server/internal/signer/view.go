@@ -1,0 +1,276 @@
+package signer
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"log/slog"
+	"maps"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+)
+
+var (
+	//go:embed window.html
+	windowHTML string
+	//go:embed style.css
+	styleCSS []byte
+
+	windowPage = template.Must(template.New("window").Parse(windowHTML))
+)
+
+// Times are stored in UTC and shown in IST (CLAUDE.md 6). IST has no summer time.
+var ist = time.FixedZone("IST", 5*60*60+30*60)
+
+func showTime(t time.Time) string { return t.In(ist).Format("02 Jan 2006, 15:04:05 IST") }
+
+// part is a piece of shown text. Esc marks a character written as its code.
+type part struct {
+	S   string
+	Esc bool
+}
+
+// visible writes characters that cannot be seen, or that change the order of
+// what is around them, as their code, so the officer reads what is signed.
+func visible(s string) (out []part) {
+	start := 0
+	for i, r := range s {
+		if unicode.IsPrint(r) && !unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) {
+			continue
+		}
+		if i > start {
+			out = append(out, part{S: s[start:i]})
+		}
+		out = append(out, part{S: fmt.Sprintf(`\u%04x`, r), Esc: true})
+		start = i + len(string(r))
+	}
+	if start < len(s) {
+		out = append(out, part{S: s[start:]})
+	}
+	return out
+}
+
+// row is one field of what is signed.
+type row struct{ Name, Value []part }
+
+func plain(name, value string) row { return row{visible(name), visible(value)} }
+
+// rows lists every value of v with the names that lead to it. Nothing is left
+// out, whatever the field is called.
+func rows(out []row, name []string, v any) []row {
+	leaf := func(value string) []row {
+		return append(out, plain(strings.Join(name, " › "), value))
+	}
+	switch v := v.(type) {
+	case map[string]any:
+		if len(v) == 0 && len(name) > 0 {
+			return leaf("(empty group)")
+		}
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			// A key cannot pass itself off as a field inside another one.
+			out = rows(out, append(slices.Clip(name), strings.ReplaceAll(k, "›", `\u203a`)), v[k])
+		}
+	case []any:
+		if len(v) == 0 {
+			return leaf("(empty list)")
+		}
+		for i, e := range v {
+			out = rows(out, append(slices.Clip(name), fmt.Sprint(i+1)), e)
+		}
+	case string:
+		if v == "" {
+			return leaf("(empty text)")
+		}
+		return leaf(v)
+	case bool, json.Number:
+		return leaf(fmt.Sprint(v))
+	}
+	return out
+}
+
+// shown is one content in the window.
+type shown struct{ Head, Data []row }
+
+func show(c signed) shown {
+	head := []row{plain("Action", actionName(c.action)+" ("+c.action+")")}
+	if c.caseRef != "" {
+		head = append(head, plain("Case", c.caseRef))
+	}
+	head = append(head,
+		plain("Officer", c.actor), plain("Role", c.role),
+		plain("Time", showTime(c.when)), plain("Time as signed (UTC)", c.when.Format(time.RFC3339)),
+		plain("One-time ID", c.id))
+	return shown{Head: head, Data: rows(nil, nil, c.data)}
+}
+
+// fileRow is a picked file whose fingerprint is being signed.
+type fileRow struct {
+	Name, Path []part
+	Size       int64
+	SHA256     string
+}
+
+type link struct {
+	Name []part
+	URL  string
+	Path string
+}
+
+// view is what the window template is given.
+type view struct {
+	Kind    string // pair, sign, file, signed or idle
+	Key     string
+	Action  string // address the forms are posted to
+	Request string
+	Problem []part
+	NeedPIN bool
+	Holder  []part
+	Cert    []part
+	Asked   string
+
+	Contents []shown
+	Files    []fileRow
+
+	Folder  string
+	Up      string
+	Folders []link
+	Entries []link
+
+	Signed [][]part
+	At     string
+}
+
+func (p *Program) showWindow(w http.ResponseWriter, r *http.Request) {
+	if o := r.Header.Get("Origin"); o != "" && o != "http://"+p.cfg.Addr {
+		http.Error(w, "wrong origin", http.StatusForbidden)
+		return
+	}
+	if !p.windowAllowed(w, r) {
+		return
+	}
+	v, pickFrom := p.look()
+	if pickFrom {
+		v.list(r.URL.Query().Get("dir"))
+	}
+	var page bytes.Buffer
+	if err := windowPage.Execute(&page, v); err != nil {
+		slog.Error("signer: draw the window", "err", err)
+		http.Error(w, "the window cannot be drawn", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if _, err := w.Write(page.Bytes()); err != nil {
+		slog.Warn("signer: the window was not sent", "err", err)
+	}
+}
+
+// look describes the newest waiting request. It reports whether a file is to be
+// picked: only then may a folder be listed.
+func (p *Program) look() (v view, pickFrom bool) {
+	p.enter()
+	defer p.mu.Unlock()
+	v = view{Kind: "idle", Key: p.secret, Action: "/?key=" + p.secret}
+
+	var q *request
+	for _, o := range slices.Backward(p.requests) {
+		if o.state == waiting {
+			q = o
+			break
+		}
+	}
+	if q == nil {
+		if p.signed != nil {
+			v.Kind, v.At = "signed", showTime(p.signed.at)
+			for _, c := range p.signed.contents {
+				what := actionName(c.action)
+				if c.caseRef != "" {
+					what += " · Case " + c.caseRef
+				}
+				v.Signed = append(v.Signed, visible(what))
+			}
+		}
+		return v, false
+	}
+	v.Request, v.Problem = q.id, visible(q.problem)
+	switch q.kind {
+	case kindPair:
+		v.Kind, v.NeedPIN, v.Asked = "pair", true, showTime(q.at)
+		p.holder(&v)
+	case kindSign:
+		v.Kind, v.NeedPIN = "sign", !p.unlocked
+		p.holder(&v)
+		for _, c := range q.contents {
+			v.Contents = append(v.Contents, show(c))
+		}
+		files, err := p.picksFor(q.contents)
+		if err != nil {
+			v.Problem = visible(err.Error())
+		}
+		for _, f := range files {
+			v.Files = append(v.Files, fileRow{visible(f.name), visible(f.path), f.size, f.sha256})
+		}
+	case kindFile:
+		v.Kind = "file"
+		return v, true
+	}
+	return v, false
+}
+
+// holder names whose token is inserted. p.mu is held.
+func (p *Program) holder(v *view) {
+	chain, err := p.cfg.Token.Chain()
+	if err != nil || len(chain) == 0 {
+		v.Holder, v.Cert = visible("No DSC token can be read"), visible("Insert your token and reload this window")
+		if err != nil {
+			v.Cert = visible(err.Error())
+		}
+		return
+	}
+	c := chain[0]
+	v.Holder = visible(c.Subject.CommonName)
+	v.Cert = visible("Issued by " + c.Issuer.CommonName + " · valid to " + c.NotAfter.In(ist).Format("Jan 2006"))
+}
+
+// list fills the picker with the folder dir, or the officer's home folder.
+func (v *view) list(dir string) {
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			v.Problem = visible("type the folder to look in")
+			return
+		}
+		dir = home
+	}
+	dir = filepath.Clean(dir)
+	v.Folder = dir
+	entries, err := listFolder(dir)
+	if err != nil {
+		v.Problem = visible("this folder cannot be listed: " + err.Error())
+	}
+	to := func(dir string) string { return "/?" + url.Values{"key": {v.Key}, "dir": {dir}}.Encode() }
+	if up := filepath.Dir(dir); up != dir {
+		v.Up = to(up)
+	}
+	for _, e := range entries {
+		if e.Dir {
+			v.Folders = append(v.Folders, link{Name: visible(e.Name), URL: to(e.Path)})
+		} else {
+			v.Entries = append(v.Entries, link{Name: visible(e.Name), Path: e.Path})
+		}
+	}
+}
+
+func serveStyle(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	if _, err := w.Write(styleCSS); err != nil {
+		slog.Warn("signer: the style was not sent", "err", err)
+	}
+}

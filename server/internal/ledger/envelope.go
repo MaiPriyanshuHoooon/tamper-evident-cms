@@ -210,20 +210,27 @@ func (e Envelope) Bytes() ([]byte, error) {
 // checkContent requires canonical content that meets the schema, with "case"
 // present exactly when case_seq is set. It returns the case and one-time ID.
 func (e Envelope) checkContent() (caseRef, id string, err error) {
-	canon, err := Canonical(e.Content)
-	if err != nil {
-		return "", "", fmt.Errorf("ledger: envelope content: %w", err)
-	}
-	if !bytes.Equal(canon, e.Content) {
-		return "", "", errors.New("ledger: envelope content is not in canonical form")
-	}
-	if caseRef, id, err = readContent(e.Content); err != nil {
+	if caseRef, id, err = ReadContent(e.Content); err != nil {
 		return "", "", err
 	}
 	if (caseRef != "") != (e.CaseSeq > 0) {
 		return "", "", errors.New("ledger: envelope case_seq is set exactly when the content names a case")
 	}
 	return caseRef, id, nil
+}
+
+// ReadContent accepts only signed content that is in canonical form and meets
+// the schema of SDS 3.1. It returns the case ("" for none) and one-time ID. The
+// signing program uses it, so that it signs only what a block can hold.
+func ReadContent(content []byte) (caseRef, id string, err error) {
+	canon, err := Canonical(content)
+	if err != nil {
+		return "", "", fmt.Errorf("ledger: envelope content: %w", err)
+	}
+	if !bytes.Equal(canon, content) {
+		return "", "", errors.New("ledger: envelope content is not in canonical form")
+	}
+	return readContent(content)
 }
 
 // checkContentSchema enforces the content schema of SDS 3.1 on canonical

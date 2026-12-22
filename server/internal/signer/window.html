@@ -1,0 +1,83 @@
+{{define "text"}}{{range .}}{{if .Esc}}<span class="esc">{{.S}}</span>{{else}}{{.S}}{{end}}{{end}}{{end -}}
+{{define "rows"}}<dl>{{range .}}<dt>{{template "text" .Name}}</dt><dd>{{template "text" .Value}}</dd>{{end}}</dl>{{end -}}
+{{define "pin"}}<label for="pin">Token PIN</label>
+<input type="password" id="pin" name="pin" autocomplete="off" autofocus>{{end -}}
+{{define "holder"}}<div class="line"><div class="mark" aria-hidden="true">DSC</div><div><p>DSC token · {{template "text" .Holder}}</p><p class="muted">{{template "text" .Cert}}</p></div></div>{{end -}}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS Signing Program</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<header><strong>CMS Signing Program</strong> <span>· on this computer</span></header>
+<div class="body">
+{{if .Problem}}<p class="problem" role="alert">{{template "text" .Problem}}</p>{{end}}
+{{if eq .Kind "pair"}}
+<h1>Unlock your DSC token</h1>
+<p class="muted">Asked when you sign in, and again only after the token has locked.</p>
+{{template "holder" .}}
+<div class="line"><div class="mark" aria-hidden="true">IN</div><div><p>Requested by: sign-in to the Case Management System</p><p class="muted">{{.Asked}}</p></div></div>
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="request" value="{{.Request}}">
+{{template "pin"}}
+<div class="buttons"><button class="primary" name="do" value="confirm">Unlock</button><button name="do" value="cancel">Cancel</button></div>
+</form>
+<p class="note">The PIN goes only to the token. It is never sent to the server or typed into the web page.</p>
+<p class="note">The token stays unlocked for this sitting. After 30 minutes idle it locks and you stay signed in; your next signature asks for the PIN. Signing out or removing the token ends the sitting.</p>
+{{else if eq .Kind "sign"}}
+<h1>You are about to sign</h1>
+{{template "holder" .}}
+{{range .Contents}}
+<section>
+{{template "rows" .Head}}
+<h2>Recorded fields</h2>
+{{template "rows" .Data}}
+</section>
+{{end}}
+{{if .Files}}
+<section>
+<h2>Files you picked, read again when you click Sign</h2>
+{{range .Files}}<dl><dt>File</dt><dd>{{template "text" .Name}}</dd><dt>Folder and name</dt><dd>{{template "text" .Path}}</dd><dt>Size in bytes</dt><dd>{{.Size}}</dd><dt>SHA-256</dt><dd class="code">{{.SHA256}}</dd></dl>{{end}}
+</section>
+{{end}}
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="request" value="{{.Request}}">
+{{if .NeedPIN}}<p class="status">The token is locked. Type the PIN to sign.</p>
+{{template "pin"}}{{else}}<p class="status">Token unlocked for this sitting. No PIN needed.</p>{{end}}
+<div class="buttons"><button class="primary" name="do" value="confirm">Sign</button><button name="do" value="cancel">Cancel</button></div>
+</form>
+<p class="note">Shown by the program on your computer, not by the web page.</p>
+{{else if eq .Kind "file"}}
+<h1>Pick a file</h1>
+<p class="muted">The web page asked for a file. This program reads it and works out its fingerprint (SHA-256).</p>
+<form method="get" action="/" class="folder">
+<input type="hidden" name="key" value="{{.Key}}">
+<label for="dir">Folder</label>
+<div><input type="text" id="dir" name="dir" value="{{.Folder}}"><button>Open</button></div>
+</form>
+<ul>
+{{if .Up}}<li><a href="{{.Up}}">Up one folder</a></li>{{end}}
+{{range .Folders}}<li><a href="{{.URL}}">{{template "text" .Name}}/</a></li>{{end}}
+{{range .Entries}}<li><form method="post" action="{{$.Action}}"><input type="hidden" name="request" value="{{$.Request}}"><input type="hidden" name="path" value="{{.Path}}"><span>{{template "text" .Name}}</span><button name="do" value="pick">Pick</button></form></li>{{end}}
+</ul>
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="request" value="{{.Request}}">
+<div class="buttons"><button name="do" value="cancel">Cancel</button></div>
+</form>
+{{else if eq .Kind "signed"}}
+<h1>Signed</h1>
+{{range .Signed}}<div class="line"><div class="mark" aria-hidden="true">OK</div><div><p>{{template "text" .}}</p><p class="muted">Signed with your DSC at {{$.At}}</p></div></div>{{end}}
+<p>The signature has gone back to the web page, which saves the record and sends it to the Auditor server.</p>
+<p class="note">This program does not yet check the Auditor's receipt. Check the state of the record in the Case Management System. You can close this window.</p>
+{{else}}
+<h1>Nothing is waiting</h1>
+<p class="muted">You can close this window. The program opens a new one when it needs you.</p>
+{{end}}
+</div>
+</main>
+</body>
+</html>

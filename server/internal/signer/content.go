@@ -1,0 +1,125 @@
+package signer
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+)
+
+// signed is one content to be signed: the exact bytes and what they say.
+type signed struct {
+	raw                              []byte
+	action, actor, role, caseRef, id string
+	when                             time.Time
+	data                             map[string]any
+	// fingerprints must each match a picked file before this is signed.
+	fingerprints []string
+}
+
+// assignment is the one action where one click signs several cases (FR-WF-04).
+const assignment = "items.assigned"
+
+// fileActions record fingerprints of files the officer holds, so each one must
+// be of a file this program read itself (SDS 11). Other actions repeat
+// fingerprints of files that are with the server; they are shown only.
+var fileActions = []string{"case.registered", "case.resubmitted", "case.accepted",
+	"items.received", "item.imaged", "report.signed", "items.resealed"}
+
+var fingerprintForm = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+
+// readContents accepts only ledger content, and several of them only for the
+// assignments of one officer.
+func readContents(all [][]byte) ([]signed, error) {
+	if len(all) == 0 {
+		return nil, errors.New("there is nothing to sign")
+	}
+	out := make([]signed, len(all))
+	for i, raw := range all {
+		s, err := readSigned(raw)
+		if err != nil {
+			return nil, err
+		}
+		if len(all) > 1 && (s.action != assignment || i > 0 && s.actor != out[0].actor) {
+			return nil, errors.New("one click signs several contents only for the assignments of one officer")
+		}
+		out[i] = s
+	}
+	return out, nil
+}
+
+func readSigned(raw []byte) (signed, error) {
+	// The ledger's own reader: canonical form and the exact keys, so that what
+	// is read below is what every other reader of these bytes sees.
+	caseRef, id, err := ledger.ReadContent(raw)
+	if err != nil {
+		return signed{}, err
+	}
+	var c struct {
+		Action, Actor, Role, Time string
+		Data                      map[string]any
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&c); err != nil {
+		return signed{}, fmt.Errorf("read the content: %w", err)
+	}
+	when, err := time.Parse(time.RFC3339, c.Time)
+	if err != nil {
+		return signed{}, fmt.Errorf("read the content time: %w", err)
+	}
+	s := signed{raw: raw, action: c.Action, actor: c.Actor, role: c.Role, caseRef: caseRef, id: id, when: when, data: c.Data}
+	if slices.Contains(fileActions, s.action) {
+		s.fingerprints = fingerprints(nil, c.Data)
+	}
+	return s, nil
+}
+
+// fingerprints adds every value in v that has the form of a SHA-256 hash,
+// wherever it stands, so that no new field can carry one past the check.
+func fingerprints(found []string, v any) []string {
+	switch v := v.(type) {
+	case string:
+		if fingerprintForm.MatchString(v) && !slices.Contains(found, v) {
+			found = append(found, v)
+		}
+	case []any:
+		for _, e := range v {
+			found = fingerprints(found, e)
+		}
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			found = fingerprints(found, v[k])
+		}
+	}
+	return found
+}
+
+// actionNames are the words for the actions of SDS 10.3.
+var actionNames = map[string]string{
+	"case.registered": "Case registered", "case.resubmitted": "Case submitted again",
+	"case.rejected": "Case rejected", "case.accepted": "Case accepted",
+	"items.assigned": "Items assigned", "item.reassigned": "Item reassigned",
+	"items.received": "Items received", "item.imaged": "Item imaged",
+	"item.mismatch": "Fingerprint mismatch", "item.not_examined": "Item not examined",
+	"report.signed": "Report signed", "review.approved": "Review approved",
+	"review.returned": "Review returned", "report.released": "Report released",
+	"final.returned": "Returned at final review", "item.reseal_assigned": "Re-sealing assigned",
+	"items.resealed": "Items re-sealed", "item.kept": "Item kept",
+	"items.returned": "Items returned", "case.io_changed": "Investigating officer changed",
+	"secret.revealed": "Lock PIN revealed", "record.corrected": "Record corrected",
+}
+
+func actionName(action string) string {
+	if n, ok := actionNames[action]; ok {
+		return n
+	}
+	return strings.ReplaceAll(action, ".", " ")
+}
