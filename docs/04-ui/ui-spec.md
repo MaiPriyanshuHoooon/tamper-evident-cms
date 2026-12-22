@@ -82,3 +82,10 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 - Show hashes shortened as `a3f9…02be`; the full value appears on hover or copy.
 - Never use "tamper-proof". On court documents, say "hash-chained, add-only ledger with an independent auditor".
 - Show a lock PIN or pattern only as "Held, hidden".
+
+## 6. Motion
+Asked for by the project owner on 2026-12-22, after the motion of the SANGRAH app. It uses the browser's own features (CSS, the View Transitions API), with no animation library.
+- **Used for:** a page or list appearing, the menu highlight moving, numbers counting up, bars growing, loading placeholders, button states, dialogs and messages opening and closing, the custody timeline drawing in order, and the change from one page to the next.
+- **Speed:** only position, scale and opacity move. Normal actions take 120 to 350 ms. No control waits for an animation to end.
+- **Less motion:** if the officer's computer asks for reduced motion, everything appears at once.
+- **Motion never misleads.** A tick is drawn only after the server has answered. Hashes, times, seal numbers and legal text do not move. Alerts, holds and mismatches appear at once and never blink.
