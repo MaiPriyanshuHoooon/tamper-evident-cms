@@ -18,9 +18,9 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 |---|---|---|---|---|---|
 | ✅ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | FR-AUD-01, NFR-SEC-02 | Auditor shares no credential with the main server | `feat(auditor): Auditor server keeps every block and answers with a signed receipt` |
 | ✅ | F6.2 | Auditor checks signer, action, state and time before storing a block | FR-AUD-11 | A back-dated or not-allowed block is refused | `feat(auditor): the Auditor checks signer, action, state and time of each block by itself` |
-| ⬜ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | FR-AUD-10 | A changed row is found within 30 seconds | — |
-| ⬜ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | FR-AUD-02, NFR-PERF-02 | 100,000 blocks checked in under 5 minutes | — |
-| ⬜ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | FR-AUD-03 | The exact block and record are named | — |
+| ✅ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | FR-AUD-10 | A changed row is found within 30 seconds | `feat(auditor): the main database is compared every 30 seconds` |
+| ✅ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | FR-AUD-02, NFR-PERF-02 | 100,000 blocks checked in under 5 minutes | `feat(auditor): an hourly full check with a signed checkpoint` |
+| ✅ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | FR-AUD-03 | The exact block and record are named | `feat(auditor): the changed block and record are named` |
 | ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | FR-ALR-02 | Any non-service command raises an alert | — |
 | ⬜ | F6.7 | Check on demand, and at once after a live alert | FR-AUD-04 | Alert triggers a check | — |
 | ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | FR-AUD-05 | A changed file blocks the release | — |
@@ -45,7 +45,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F6.1: `feed.Sender` has no caller until the main server runs (F5.5), so FR-AUD-01 and NFR-SEC-02 stay *planned* in the technical specification. F6.2 must also limit the size of the whole block in `ledger`, below the Auditor's 2 MiB, and send the main server's clock with each block.
 - F6.2: the Auditor needs its own root certificates and revocation lists. No command loads new lists yet, on either server; plan it with F5.5 (D-34).
 - **F6.2, 2026-12-22:** checks 1 to 6 are built; check 7 (hold) is F6.11. No server has a command to load revocation lists yet (F5.5); until then the Auditor would mark every signed block late.
-- **F6.3–F6.5, speed:** rebuilding all rows with today's code took 58 s for 10,000 blocks, so 100,000 would miss the 5 minutes of NFR-PERF-02. Most of the time goes on reading each block again and again, not on signatures. The check must read each block once.
+- **F6.3–F6.5, speed, 2026-12-22:** a full check of 100,000 blocks took 1 minute 14 seconds on 4 shared cores (limit: 5 minutes); a comparison took about 3 seconds.
+- **Not found by these checks:** a value changed and changed back between two comparisons. The command log finds it (F6.6).
 - **M4 S13** changes how the main server saves, so it needs its own ticket after F1.7.
 - **F6.6** (D-40) needs a way for `cms-server dblog` to read log files that belong to the `postgres` account; the installation guide must give the steps. The nightly backup account must be able to finish its work without an alert.
 - **Lists of cancelled DSCs on the Auditor:** `cms-auditor` must read them from a folder as `cms-server` does (`cmd/cms-server/lists.go`). Built with F6.6.

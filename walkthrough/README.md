@@ -93,9 +93,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 |---|---|---|---|
 | ✅ | F6.1 | Separate `cms-auditor` with its own credentials; whole-block feed and signed receipts; TLS with both sides verified | [F6.1-block-feed.md](P1-mvp/M6-auditor/F6.1-block-feed.md) |
 | ✅ | F6.2 | Auditor checks signer, action, state and time before storing a block | [F6.2-auditor-checks.md](P1-mvp/M6-auditor/F6.2-auditor-checks.md) |
-| ⬜ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | [F6.3-comparison.md](P1-mvp/M6-auditor/F6.3-comparison.md) |
-| ⬜ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | [F6.4-full-check.md](P1-mvp/M6-auditor/F6.4-full-check.md) |
-| ⬜ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | [F6.5-pinpoint.md](P1-mvp/M6-auditor/F6.5-pinpoint.md) |
+| ✅ | F6.3 | Comparison every 30 seconds; no comparison for 60 seconds is an alert | [F6.3-comparison.md](P1-mvp/M6-auditor/F6.3-comparison.md) |
+| ✅ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | [F6.4-full-check.md](P1-mvp/M6-auditor/F6.4-full-check.md) |
+| ✅ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | [F6.5-pinpoint.md](P1-mvp/M6-auditor/F6.5-pinpoint.md) |
 | ⬜ | F6.6 | Live alert from the database's command log within 60 seconds | not built |
 | ⬜ | F6.7 | Check on demand, and at once after a live alert | not built |
 | ⬜ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | not built |

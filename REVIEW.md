@@ -11,9 +11,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B3 / M4 Workflow — in progress
-- **Last feature done:** M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
-- **Next feature:** M6 F6.3–F6.5 and the M4 re-audit (it covers F1.7); S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M6 F6.3–F6.5 (regular checks) M5 F5.7 (web addresses behind the screens). The tests for the audit findings of M4 (D-43) are ready; their code starts after F6.3–F6.5 too. The tests of F6.6, F6.8 and F6.9 are ready; their code starts after F6.3–F6.5 are merged. Each is merged after its own check.
+- **Last feature done:** M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
+- **Next feature:** the audit findings of M4 (D-43); then M6 F6.6, F6.8 and F6.9 (tests ready). S12 closes with F6.8.
+- **In progress at the same time, each in its own git worktree:** M5 F5.7 (web addresses behind the screens), the audit findings of M4 (D-43) and M6 F6.6 (live alert). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -51,6 +51,15 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 · F6.3 to F6.5 — `feat(auditor): the main database is compared every 30 seconds`, `feat(auditor): an hourly full check with a signed checkpoint`, `feat(auditor): the changed block and record are named`
+- **Built:** the Auditor reads the main database itself, every 30 seconds, and compares it with what its own copy says. Every hour it checks everything again from the start and signs the result. An alert names the exact record, field, right value and value found. No comparison for 60 seconds is an alert too. SRS: FR-AUD-02, FR-AUD-03, FR-AUD-10, NFR-PERF-02.
+- **Attacked by hand** as an administrator with full control of the main database, in about 20 ways. All were found but one: a value changed and changed back between two comparisons. The live alert (F6.6) is for that.
+- **Speed:** 100,000 records in 1 minute 14 seconds (limit: 5 minutes).
+- **Read first:** `server/internal/auditor/compare.go`, `fullcheck.go`, `watch.go`
+- **Tests:** `cd server && go test ./...` → all packages passed.
+- **Check this:** D-39. Expected values are kept in the Auditor's own database; if the Auditor's own copy is damaged, it says so and signs nothing.
+- **Not done / uncertain:** no hold (F6.11) and no screen (F6.14) yet; the two programs were not run together on two machines.
 
 ### [ ] M5 · F5.6 — `feat(users): the first users and each officer's password and authenticator are set up` (server side)
 - **Built:** the first three users of an empty system are made in six signed steps, and this can never be opened again. Each officer sets the password and authenticator alone, after proving who he or she is with the DSC.
