@@ -97,7 +97,7 @@ func routeTable() []routeRow {
 		}
 		return w.newDraft(owner, draftOf(w, "77/2026"))
 	}
-	return []routeRow{
+	return append([]routeRow{
 		{route: "POST /api/sign-in/challenge"}, // public
 		{route: "POST /api/sign-in"},           // public
 		{route: "POST /api/sign-out", roles: auth.Roles(), own: func(*world, string) shot { return shot{method: "POST", path: "/api/sign-out"} }},
@@ -142,7 +142,7 @@ func routeTable() []routeRow {
 			own: draftPut(self, made, false), other: draftPut(io2, made, false)},
 		{route: "PUT /api/drafts/{id}/items/{mark}/lock", roles: []auth.Role{auth.IO},
 			own: draftPut(self, made, true), other: draftPut(io2, made, true)},
-	}
+	}, cosignRouteRows()...)
 }
 
 func TestRoutes_TheTableHasEveryRouteAndNoOther_FR_AUTH_03(t *testing.T) {

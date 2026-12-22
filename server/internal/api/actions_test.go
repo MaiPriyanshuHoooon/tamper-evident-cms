@@ -221,30 +221,6 @@ func TestPrepare_UnknownAndAnothersCaseGiveTheSameAnswer_FR_AUTH_03(t *testing.T
 	}
 }
 
-// limit of this ticket: no screen, endpoint or signing-program rule lets a second
-// officer sign the same content yet. The co-signing ticket replaces this test.
-func TestPrepare_ActionNeedingASecondSignerIsRefusedForNow_FR_WF_09(t *testing.T) {
-	w := newWorld(t)
-	first := w.register(caseA, uIO, caseOpts{})
-	w.wantError(w.tryPrepare(uLM, "case.io_changed", caseA, map[string]any{"new_io": uIO2, "reason": "Transfer"}),
-		http.StatusConflict, "second_signature", "change of IO")
-	w.accept(caseA, "urgent")
-	w.wantError(w.tryPrepare(uIO, "record.corrected", caseA, map[string]any{"block": first.N, "reason": "Typing mistake",
-		"lab_manager": uLM, "changes": []any{map[string]any{"field": "model", "mark": "M-1", "value": "X9"}}}),
-		http.StatusConflict, "second_signature", "identity correction")
-	w.assign(caseA, uAN, uAN)
-	w.receive(caseA, "M-1", uAN)
-	w.wantError(w.tryPrepare(uTL, "item.reassigned", caseA, map[string]any{"items": []any{"M-1"}, "analyst": uAN2}),
-		http.StatusConflict, "second_signature", "change of analyst after receipt")
-
-	// The same actions with one signer work.
-	p := w.prepare(uTL, "item.reassigned", caseA, map[string]any{"items": []any{"M-2"}, "analyst": uAN2})
-	w.saved(w.commit(uTL, w.sig(uTL, p)), 1, "change of analyst before receipt")
-	p = w.prepare(uIO, "record.corrected", caseA, map[string]any{"block": first.N, "reason": "Typing mistake",
-		"changes": []any{map[string]any{"field": "offence", "value": "Forgery"}}})
-	w.saved(w.commit(uIO, w.sig(uIO, p)), 1, "free text correction")
-}
-
 func TestActions_ABodyOverOneMegabyteIsRefused_S11(t *testing.T) {
 	w := newWorld(t)
 	w.register(caseA, uIO, caseOpts{})

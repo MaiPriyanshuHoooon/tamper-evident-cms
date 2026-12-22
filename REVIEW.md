@@ -480,6 +480,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **New settings of the database** (times in UTC, messages in English, names of the log files) are required and stand in the installation guide.
 - **Certificate:** the sending program uses the main server's certificate. So a person who controls the web program could send false log lines, but cannot remove an alert.
 
+### [ ] D-49 · How several officers sign one action (F5.9) — 2026-12-22
+- **Time:** all officers sign the same content within 10 minutes of its preparation. After that they start again. The next officer must be told and be ready. The ledger's limit of 11 minutes is not changed. Correction to D-45: an officer can try again within 10 minutes, not 11.
+- **Order:** the officers sign in a fixed order. Before the last signature nothing is in the ledger. The officer whose turn it is can refuse, and the first officer can withdraw.
+- **Being asked to sign gives no access to the case,** only to the content that is to be signed.
+- **Confirming a user change (D-46):** the second officer signs a text with the name, role, certificate and also whether the account is open or being closed.
+- **Test removed:** the one that expected such actions to be refused "for now". Its own comment said that F5.9 replaces it. The new addresses were added to the table of every address with every role.
+
 ### [ ] D-48 · After the last security check of M4 — 2026-12-22
 - **N1, a cancelled DSC found late:** the hourly check looks at each signature only once. If a list of cancelled DSCs arrives after that, an old signature is not checked again. **Chosen:** when the Auditor gets a new list, it checks every signature again. This must be done before M6 can pass.
 - **N2, a "late" record:** the Auditor must also store an alert for it, not only the mark.
