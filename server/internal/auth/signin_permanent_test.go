@@ -140,7 +140,8 @@ func TestSignInRecord_AddOnly_FR_LED_03(t *testing.T) {
 	if got := signInRows(t, app); len(got) != 1 || len(before) != 1 || got[0] != before[0] {
 		t.Errorf("sign_ins changed: %+v, was %+v", got, before)
 	}
-	for who, want := range map[string]string{"cms_app": "INSERT,SELECT", "cms_auditor_ro": "SELECT", "cms_backup": "SELECT", "PUBLIC": ""} {
+	// cms_app inserts into named columns only, so it holds no INSERT on the table (signin_number_test.go).
+	for who, want := range map[string]string{"cms_app": "SELECT", "cms_auditor_ro": "SELECT", "cms_backup": "SELECT", "PUBLIC": ""} {
 		var got string
 		if err := super.QueryRow(`SELECT coalesce(string_agg(privilege_type, ',' ORDER BY privilege_type), '')
 			FROM information_schema.role_table_grants WHERE table_name = 'sign_ins' AND grantee = $1`, who).Scan(&got); err != nil {

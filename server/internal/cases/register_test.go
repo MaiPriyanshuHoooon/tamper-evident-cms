@@ -27,6 +27,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // RULES UNDER TEST (F3.10, FR-CASE-03, SDS 10.3 case.registered; MVP step 1; FR-LED-04 for the case tables).
@@ -36,7 +37,7 @@ import (
 //
 //	func Register(ctx, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists) (ledger.Block, error)
 //	func Project(blocks []ledger.Block) (Tables, error)   // pure; Tables has slices Cases, Files, Items
-//	func Rebuild(ctx, conn *sql.DB, roots *x509.CertPool, lists *auth.RevocationLists) error
+//	(the tables are rebuilt by workflow.Rebuild, which runs BeginRebuild and RebuildRegistrations)
 //	var ErrRefused error  // every refusal of Register and Rebuild wraps it; a refusal of the
 //	                      // data shape (ParseDetails, ParseDocuments, ParseItems, marks) wraps ErrInvalid as well
 //
@@ -700,7 +701,7 @@ func TestRebuild_DropAndRebuildGivesIdenticalTables_FR_LED_04(t *testing.T) {
 	if got := snapshot(t, e.super); len(got[0])+len(got[1])+len(got[2]) != 0 {
 		t.Fatal("tables not emptied")
 	}
-	if err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists); err != nil {
+	if err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists); err != nil {
 		t.Fatal(err)
 	}
 	if got := snapshot(t, e.super); !reflect.DeepEqual(got, want) {
@@ -713,7 +714,7 @@ func TestRebuild_RefusesNonEmptyTables_FR_LED_04(t *testing.T) {
 	e.storeFiles()
 	e.mustRegister(io1, "311/2026", regData())
 	want := snapshot(t, e.super)
-	if err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists); err == nil || !errors.Is(err, cases.ErrRefused) {
+	if err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists); err == nil || !errors.Is(err, cases.ErrRefused) {
 		t.Fatalf("rebuild over filled tables: %v", err)
 	}
 	if got := snapshot(t, e.super); !reflect.DeepEqual(got, want) {
@@ -735,7 +736,7 @@ func TestRebuild_RefusesForgedCaseBlockAndWritesNothing_FR_LED_04(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists)
+	err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists)
 	if err == nil || !errors.Is(err, cases.ErrRefused) {
 		t.Fatalf("rebuild with a forged block: %v", err)
 	}
@@ -753,7 +754,7 @@ func TestRebuild_RefusesCaseBlockSignedByWrongCertificate_FR_LED_04(t *testing.T
 	if _, err := ledger.AppendChecked(e.ctx, e.app, s, now, accept); err != nil {
 		t.Fatal(err)
 	}
-	if err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists); err == nil || !errors.Is(err, cases.ErrRefused) {
+	if err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists); err == nil || !errors.Is(err, cases.ErrRefused) {
 		t.Fatalf("rebuild: %v", err)
 	}
 	if e.count("cases")+e.count("items")+e.count("case_files") != 0 {

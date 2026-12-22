@@ -12,6 +12,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // Tests of the M3 review findings B1, B2, N2, N7 (docs/08-reviews/M3-intake.md).
@@ -42,7 +43,7 @@ func (e env) rawBlock(s ledger.Signed, envSeq int64, colRef, colSeq any) {
 
 func (e env) rebuildRefusedAndNothingWritten(name string) {
 	e.t.Helper()
-	err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists)
+	err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists)
 	if err == nil || !errors.Is(err, cases.ErrRefused) {
 		e.t.Errorf("%s: rebuild = %v, want ErrRefused", name, err)
 	}
@@ -108,7 +109,7 @@ func TestRebuild_RefusesAnyBlockWhoseColumnsDifferFromEnvelope_B1(t *testing.T) 
 		if _, err := ledger.Append(e.ctx, e.app, note(t, e, "311/2026"), now); err != nil {
 			t.Fatal(err)
 		}
-		if err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists); err != nil {
+		if err := e.rebuildRegistrations(); err != nil {
 			t.Fatalf("a ledger with a matching note block must rebuild: %v", err)
 		}
 	})
@@ -223,4 +224,18 @@ func TestRegister_MissingPhotographNamesItemAndPhotographs_N7(t *testing.T) {
 	if e.state() != before {
 		t.Error("state changed")
 	}
+}
+
+// rebuildRegistrations rebuilds the case tables from the registrations alone. The "evidence.noted" blocks of the
+// ledger tests are no action of package workflow, so workflow.Rebuild cannot read a sound ledger that holds one.
+func (e env) rebuildRegistrations() error {
+	tx, blocks, err := cases.BeginRebuild(e.ctx, e.app)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // no-op after Commit
+	if err := cases.RebuildRegistrations(e.ctx, tx, blocks, pki().pool, e.lists); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

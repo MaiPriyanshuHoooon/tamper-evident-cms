@@ -90,15 +90,15 @@ func (e env) rejectedCase(ref string) {
 	e.reject(ref)
 }
 
-// refusedBuilt is refusedRows for a refusal whose sentinel is not fixed. It must be a refusal of the built action,
-// not ErrNotBuilt.
-func (e env) refusedBuilt(s ledger.Signed) {
+// refusedBuilt is refusedRows for a refusal by a rule of the built action: want names the error, so that a
+// refusal for another reason does not pass (second code review of M4, R8). It is never ErrNotBuilt.
+func (e env) refusedBuilt(s ledger.Signed, want error) {
 	e.t.Helper()
 	rows := e.dump()
 	n := e.countBlocks()
 	_, err := e.apply(s)
-	if err == nil || errors.Is(err, workflow.ErrNotBuilt) {
-		e.t.Fatalf("err = %v, want a refusal by a rule of the action", err)
+	if !errors.Is(err, want) || errors.Is(err, workflow.ErrNotBuilt) {
+		e.t.Fatalf("err = %v, want %v", err, want)
 	}
 	if e.countBlocks() != n || !reflect.DeepEqual(e.dump(), rows) {
 		e.t.Fatal("a refused action saved a block or changed rows")

@@ -220,8 +220,8 @@ func TestApply_AnItemHandedOverAndOneNeverReceivedDoNotShareABlock_FR_WF_04(t *t
 	e.mustApply(reassign(t, recvA, reassignData(an2.ID, "M-1"), tl, an, an2)) // M-1 is "assigned" again
 	e.mustApply(reassign(t, recvA, reassignData(an2.ID, "M-2"), tl))          // M-2 never received
 	both := reassignData(an3.ID, "M-1", "M-2")
-	e.refusedBuilt(reassign(t, recvA, both, tl))
-	e.refusedBuilt(reassign(t, recvA, both, tl, an2, an3))
+	e.refusedBuilt(reassign(t, recvA, both, tl), workflow.ErrInvalid)
+	e.refusedBuilt(reassign(t, recvA, both, tl, an2, an3), workflow.ErrInvalid)
 	e.mustApply(reassign(t, recvA, reassignData(an3.ID, "M-2"), tl))
 }
 
@@ -256,15 +256,15 @@ func TestApply_OneBlockMayNotNameItemsWithDifferentSigners_FR_WF_04(t *testing.T
 	e.mustApply(recvM1(t, an, recvA))
 	e.mustApply(recvM2(t, an2, recvA))
 	both := reassignData(an3.ID, "M-1", "M-2")
-	e.refusedBuilt(reassign(t, recvA, both, tl, an, an3))
-	e.refusedBuilt(reassign(t, recvA, both, tl, an2, an3))
-	e.refusedBuilt(reassign(t, recvA, both, tl, an, an2, an3))
+	e.refusedBuilt(reassign(t, recvA, both, tl, an, an3), workflow.ErrInvalid)
+	e.refusedBuilt(reassign(t, recvA, both, tl, an2, an3), workflow.ErrInvalid)
+	e.refusedBuilt(reassign(t, recvA, both, tl, an, an2, an3), workflow.ErrInvalid)
 
 	e.ready(recvB, an, an) // M-1 received, M-2 not: one needs three signatures, the other one
 	e.mustApply(recvM1(t, an, recvB))
 	mixed := reassignData(an2.ID, "M-1", "M-2")
-	e.refusedBuilt(reassign(t, recvB, mixed, tl, an, an2))
-	e.refusedBuilt(reassign(t, recvB, mixed, tl))
+	e.refusedBuilt(reassign(t, recvB, mixed, tl, an, an2), workflow.ErrInvalid)
+	e.refusedBuilt(reassign(t, recvB, mixed, tl), workflow.ErrInvalid)
 
 	// The control: one item by itself, with its own signers, is accepted.
 	e.mustApply(reassign(t, recvA, reassignData(an3.ID, "M-1"), tl, an, an3))
@@ -308,9 +308,9 @@ func TestApply_ChangeOfAnalystAfterReceiptNeedsExactlyTheRightSigners_FR_WF_04(t
 	e.t = t
 
 	// An analyst alone, as the actor, is refused.
-	e.refusedBuilt(reassign(t, recvA, good, an))
-	e.refusedBuilt(reassign(t, recvA, good, an2))
-	e.refusedBuilt(reassign(t, recvA, good, an, an2))
+	e.refusedBuilt(reassign(t, recvA, good, an), workflow.ErrRole)
+	e.refusedBuilt(reassign(t, recvA, good, an2), workflow.ErrRole)
+	e.refusedBuilt(reassign(t, recvA, good, an, an2), workflow.ErrRole)
 	e.refusedRows(reassign(t, recvA, good, an, an, an2), workflow.ErrRole)
 	e.refusedRows(reassign(t, recvA, good, lm, an, an2), workflow.ErrRole)
 	e.refusedRows(sess(t, tl, recvA, "item.reassigned", good), workflow.ErrWrongKind)

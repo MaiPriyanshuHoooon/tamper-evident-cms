@@ -440,8 +440,8 @@ func TestApply_SignedTimeMoreThanElevenMinutesFromSavingIsStale_FR_WF_09(t *test
 	limit := 11 * time.Minute
 	e.staleAt(accept(recvA, saved.Add(-limit-time.Second)), saved)
 	e.staleAt(accept(recvA, saved.Add(limit+time.Second)), saved)
-	e.mustApplyAt(accept(recvA, saved.Add(-limit)), saved) // exactly 11 minutes before
-	e.mustApplyAt(accept(recvB, saved.Add(limit)), saved)  // exactly 11 minutes after
+	e.mustApplyAt(accept(recvA, saved.Add(-limit)), saved)      // exactly 11 minutes before
+	e.mustApplyAt(accept(recvB, saved.Add(time.Minute)), saved) // exactly 60 seconds after (D-43)
 	e.rebuildsAsLive()
 }
 

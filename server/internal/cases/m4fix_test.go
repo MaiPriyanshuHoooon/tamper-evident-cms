@@ -12,6 +12,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 func regSignedAt(t *testing.T, caseRef string, at time.Time) ledger.Signed {
@@ -27,9 +28,9 @@ func TestRegister_SignedTimeMoreThanElevenMinutesFromSavingIsRefused_FR_CASE_03(
 	limit := 11 * time.Minute
 	e.refused("signed 11 minutes and a second before saving", regSignedAt(t, "311/2026", now.Add(-limit-time.Second)))
 	e.refused("signed 11 minutes and a second after saving", regSignedAt(t, "311/2026", now.Add(limit+time.Second)))
-	for ref, at := range map[string]time.Time{"311/2026": now.Add(-limit), "312/2026": now.Add(limit)} {
+	for ref, at := range map[string]time.Time{"311/2026": now.Add(-limit), "312/2026": now.Add(time.Minute)} {
 		if _, err := e.register(regSignedAt(t, ref, at)); err != nil {
-			t.Errorf("exactly 11 minutes (%s): %v", at, err)
+			t.Errorf("at the limit, 11 minutes before or 60 seconds after (%s): %v", at, err)
 		}
 	}
 }
@@ -41,7 +42,7 @@ func TestRebuild_RefusesAStaleRegistration_FR_LED_04(t *testing.T) {
 	if _, err := ledger.AppendChecked(e.ctx, e.app, regSignedAt(t, "311/2026", now.Add(-time.Hour)), now, accept); err != nil {
 		t.Fatal(err)
 	}
-	if err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists); !errors.Is(err, cases.ErrRefused) {
+	if err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists); !errors.Is(err, cases.ErrRefused) {
 		t.Fatalf("Rebuild: err = %v, want ErrRefused", err)
 	}
 	if got := e.state(); got[1] != 0 || got[2] != 0 || got[3] != 0 {

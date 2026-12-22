@@ -9,6 +9,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // M3 security audit, finding S3 (docs/08-reviews/M3-intake.md; CLAUDE.md section 6: the algorithm name is
@@ -176,7 +177,7 @@ func TestProjectAndRebuild_RefusePhotographWithoutSHA256Alg_S3(t *testing.T) {
 				t.Error("Project accepted the photograph")
 			}
 			dropRows(t, e.super)
-			err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists)
+			err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists)
 			if !errors.Is(err, cases.ErrRefused) {
 				t.Errorf("Rebuild err = %v, want ErrRefused", err)
 			}

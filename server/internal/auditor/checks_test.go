@@ -160,11 +160,6 @@ func TestReceive_RefusesWrongSignerOrActionAndStoresNothing_FR_AUD_11(t *testing
 				s.Signatures = []ledger.Signature{foreign.Sign(audittest.LM.Cert, audittest.LM.ID, s.Content)}
 			})
 		}, []int{4}},
-		"revocation list the Auditor does not hold": {func() ledger.Signed {
-			return signedOtherwise(func(s *ledger.Signed) {
-				s.Signatures[0].CRLs = []string{audittest.FileSHA}
-			})
-		}, []int{4}},
 		"role the signer does not hold": {func() ledger.Signed {
 			return c.DSC(as(audittest.TL, audittest.LM), other, "case.accepted", audittest.AcceptData())
 		}, []int{4}},
@@ -224,8 +219,10 @@ func TestReceive_RefusesWrongSignerOrActionAndStoresNothing_FR_AUD_11(t *testing
 	} {
 		t.Run(name, func(t *testing.T) { e.refusedAs(t, c.Make(v.s()), v.checks...) })
 	}
-	// Nothing above left a trace: the honest blocks are still the next ones.
-	c.Push(accept())
+	// Nothing above left a trace: the honest blocks are still the next ones. The
+	// first names a revocation list the Auditor does not hold: stored, late (D-43).
+	unknown := signedOtherwise(func(s *ledger.Signed) { s.Signatures[0].CRLs = []string{audittest.FileSHA} })
+	e.deliver(t, c.Push(unknown), e.clock.T, e.clock.T, true)
 	c.Push(c.DSC(audittest.IO, "77/2026", "case.registered", audittest.RegData()))
 	e.load(t, c)
 }
@@ -387,7 +384,7 @@ func TestReceive_MarksSignedBlockLateOutsideTheTimeLimits_FR_AUD_11(t *testing.T
 		{"main clock not sent", 0, none, 0, true},
 		{"signed 11 min before saving", 0, 0, -11 * m, false},
 		{"signed over 11 min before saving", 0, 0, -11*m - s, true},
-		{"signed 11 min after saving", 0, 0, 11 * m, false},
+		{"signed 60 s after saving", 0, 0, 60 * s, false},
 		{"signed over 11 min after saving", 0, 0, 11*m + s, true},
 		{"queued for two hours", -2 * time.Hour, 0, 0, true},
 	} {

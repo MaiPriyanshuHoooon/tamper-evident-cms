@@ -376,11 +376,16 @@ func TestApply_OnlyTheOfficerWhoSignedTheBlockMayCorrectIt_FR_LED_05(t *testing.
 	offence := corr(reg, chg("offence", "Forgery"))
 	notes := corr(acc, chg("notes", "Seals intact"))
 
-	for _, a := range []actor{lm, tl, an, io9} {
-		e.refusedBuilt(fix(t, a, corrA, offence))
+	// A role that corrects nothing is refused for its role; one that does, for not having signed the block.
+	for _, a := range []actor{lm, io9} {
+		e.refusedBuilt(fix(t, a, corrA, offence), cases.ErrRefused)
 	}
-	for _, a := range []actor{io, tl, an, lm2} {
-		e.refusedBuilt(fix(t, a, corrA, notes))
+	for _, a := range []actor{io, lm2} {
+		e.refusedBuilt(fix(t, a, corrA, notes), cases.ErrRefused)
+	}
+	for _, a := range []actor{tl, an} {
+		e.refusedBuilt(fix(t, a, corrA, offence), workflow.ErrRole)
+		e.refusedBuilt(fix(t, a, corrA, notes), workflow.ErrRole)
 	}
 	for _, a := range []actor{sa, au} {
 		e.refusedRows(fix(t, a, corrA, offence), workflow.ErrRole)
@@ -388,9 +393,9 @@ func TestApply_OnlyTheOfficerWhoSignedTheBlockMayCorrectIt_FR_LED_05(t *testing.
 	}
 	// an identity field: the Lab Manager cannot take the officer's place, nor start it
 	ident := approvedBy(corr(reg, chgItem("M-1", "model", "X2")), lm)
-	e.refusedBuilt(fixTwo(t, corrA, ident, lm, lm))
-	e.refusedBuilt(fixTwo(t, corrA, ident, lm, io))
-	e.refusedBuilt(fixTwo(t, corrA, ident, tl, lm))
+	e.refusedBuilt(fixTwo(t, corrA, ident, lm, lm), cases.ErrRefused)
+	e.refusedBuilt(fixTwo(t, corrA, ident, lm, io), cases.ErrRefused)
+	e.refusedBuilt(fixTwo(t, corrA, ident, tl, lm), workflow.ErrRole)
 
 	// the controls
 	e.free(corrA, io, offence)
@@ -413,7 +418,7 @@ func TestApply_TheSecondSignatureIsByTheNamedActiveLabManager_FR_LED_05(t *testi
 
 	s := fixTwo(t, corrA, approvedBy(model(), lm), io, lm)
 	s.Signatures[1] = sign(t, tl.Cert, lm.ID, s.Content) // the Lab Manager's name, another key
-	e.refusedBuilt(s)
+	e.refusedBuilt(s, cases.ErrRefused)
 
 	gone := userRec(lm2, "Second Lab Manager")
 	gone["active"] = false
@@ -435,7 +440,7 @@ func TestApply_ACorrectionIsSignedByTheRightNumberOfDSCsAndNeverASession_FR_WF_0
 	e.refusedRows(fixTwo(t, corrA, approvedBy(corr(reg, chg("offence", "Forgery")), lm), io, lm), workflow.ErrInvalid)
 	s := fix(t, io, corrA, data)
 	s.Signatures = []ledger.Signature{sign(t, lm.Cert, io.ID, s.Content)}
-	e.refusedBuilt(s)
+	e.refusedBuilt(s, cases.ErrRefused)
 
 	e.free(corrA, io, data)
 }
@@ -446,8 +451,8 @@ func TestApply_AfterAChangeOfIONobodyCorrectsTheRegistration_FR_LED_05(t *testin
 	reg, acc := e.correctable(corrA)
 	e.mustApply(ioChange(t, corrA, io9))
 	offence := corr(reg, chg("offence", "Forgery"))
-	e.refusedBuilt(fix(t, io, corrA, offence))  // lost access
-	e.refusedBuilt(fix(t, io9, corrA, offence)) // did not sign it
+	e.refusedBuilt(fix(t, io, corrA, offence), workflow.ErrNotIO) // lost access
+	e.refusedBuilt(fix(t, io9, corrA, offence), cases.ErrRefused) // did not sign it
 	e.free(corrA, lm, corr(acc, chg("notes", "Seals intact")))
 }
 
@@ -465,7 +470,7 @@ func TestApply_TheRightToCorrectAndTheCurrentValueAreReadFromTheLedger_FR_LED_04
 			t.Fatal(err)
 		}
 	}
-	e.refusedBuilt(fix(t, io9, corrA, corr(reg, chg("offence", "Fraud"))))
+	e.refusedBuilt(fix(t, io9, corrA, corr(reg, chg("offence", "Fraud"))), cases.ErrRefused)
 	// "Forgery" and "X1" are what the ledger holds: no change
 	e.refusedRows(fix(t, io, corrA, corr(reg, chg("offence", "Forgery"))), workflow.ErrInvalid)
 	e.refusedRows(fixTwo(t, corrA, approvedBy(corr(reg, chgItem("M-1", "model", "X1")), lm), io, lm), workflow.ErrInvalid)
@@ -522,11 +527,10 @@ func TestApply_ACorrectionMustNameACorrectableBlockOfItsOwnCase_FR_LED_05(t *tes
 		t.Run(name, func(t *testing.T) {
 			e := e
 			e.t = t
-			for _, a := range []actor{io, lm, tl, an} {
-				if a != io { // the officer who signed the named block, when it is not the IO
-					e.refusedBuilt(fix(t, a, corrA, corr(n, offence)))
-				}
-			}
+			// The Lab Manager may correct, so the block named is what refuses; the others may not.
+			e.refusedBuilt(fix(t, lm, corrA, corr(n, offence)), workflow.ErrInvalid)
+			e.refusedBuilt(fix(t, tl, corrA, corr(n, offence)), workflow.ErrRole)
+			e.refusedBuilt(fix(t, an, corrA, corr(n, offence)), workflow.ErrRole)
 			e.refusedRows(fix(t, io, corrA, corr(n, offence)), workflow.ErrInvalid)
 		})
 	}
@@ -607,7 +611,7 @@ func TestApply_FieldsThatAreNeverCorrectedAreRefused_FR_LED_05(t *testing.T) {
 		t.Helper()
 		e.refusedRows(fix(t, by, corrA, corr(block, c)), workflow.ErrInvalid)
 		second := lm
-		e.refusedBuilt(fixTwo(t, corrA, approvedBy(corr(block, c), second), by, second))
+		e.refusedBuilt(fixTwo(t, corrA, approvedBy(corr(block, c), second), by, second), workflow.ErrInvalid)
 	}
 	for _, c := range []map[string]any{
 		chg("registered_on", "2026-12-09"), chg("unit", "Other Unit"), chg("police_station", "North PS"),

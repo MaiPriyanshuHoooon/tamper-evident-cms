@@ -7,6 +7,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // M3 security audit, finding S2 (docs/08-reviews/M3-intake.md). cases.Rebuild must run ledger.CheckChain on
@@ -117,7 +118,7 @@ func TestRebuild_RefusesBrokenChainOfSessionBlock_S2(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			e := newEnv(t)
 			e.insertRaw(e.noteSigned(), e.opts(m), "", 0)
-			err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists)
+			err := e.rebuildRegistrations()
 			if m.isControl() {
 				if err != nil {
 					t.Fatalf("a sound ledger must rebuild: %v", err)
@@ -145,7 +146,7 @@ func TestRebuild_RefusesForgedRegistrationWithBrokenChain_S2(t *testing.T) {
 			e.mustRegister(io1, "311/2026", regData())
 			dropRows(t, e.super)
 			e.insertRaw(regSigned(t, io1, "5/2026", regData()), e.opts(m), "5/2026", 1)
-			err := cases.Rebuild(e.ctx, e.app, pki().pool, e.lists)
+			err := workflow.Rebuild(e.ctx, e.app, pki().pool, e.lists)
 			if m.isControl() {
 				if err != nil {
 					t.Fatalf("a sound ledger must rebuild: %v", err)

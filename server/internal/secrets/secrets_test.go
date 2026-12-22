@@ -253,8 +253,9 @@ func TestSecrets_StoredCiphertextHasNoPlaintext_FR_ITEM_05(t *testing.T) {
 	if len(nonce) != 12 {
 		t.Errorf("nonce is %d bytes, want 12", len(nonce))
 	}
-	if len(ct) != len(pin)+16 { // AES-GCM adds a 16-byte tag
-		t.Errorf("ciphertext is %d bytes, want %d", len(ct), len(pin)+16)
+	// Filled up before encryption to hide the length (pinlength_test.go); AES-GCM adds a 16-byte tag.
+	if len(ct) < 256+16 {
+		t.Errorf("ciphertext is %d bytes, want at least %d", len(ct), 256+16)
 	}
 	if keyID != k.ID {
 		t.Errorf("key_id = %q, want %q", keyID, k.ID)
