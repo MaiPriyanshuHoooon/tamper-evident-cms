@@ -44,6 +44,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Not done / uncertain:** …
 -->
 
+### [ ] M2 · F2.5, first part — `feat(token): sign with the officer's DSC token through its PKCS#11 driver`
+- **Built:** package `token`, used only by the coming `cms-signer`: finds the token, unlocks it once with the PIN, gives the certificate chain, signs, locks. Each signature is checked against the certificate before it is returned. New dependency `github.com/miekg/pkcs11` (ADR-017). SRS: part of FR-SIG-04, FR-SIG-05, FR-AUTH-05.
+- **Read first:** `server/internal/token/token.go` (`Unlock`, `Sign`, `check`)
+- **Tests:** `cd server && go test -race ./internal/token` → ok, against a software token (SoftHSM 2) with a real driver. Needs the `softhsm2` and `opensc` packages.
+- **Check this:** which certificate is chosen when a token holds several: the newest one valid today.
+- **Not done / uncertain:** not tried on a real token. Not tested: a PIN blocked after too many tries (the software token never blocks), and that a token put back must be unlocked again. Not supported: a PIN typed on the token's own keypad, a token that asks for the PIN at every signature, a token without a public key object.
+
 ### [ ] Process · Opus 5.6 and repository tidy-up — `docs(process): use Opus 5.6 for the orchestrator and reviews; bring README and workflow up to date`
 - **Built:** the model is set by its full ID in `.claude/settings.json` and the two Opus agents, and named in the documents. Past review records still say "Opus": they record what was used then. `README.md` no longer says "no code yet" and lists `phases/`, `walkthrough/` and `REVIEW.md`. `docs/06-process/workflow.md` now shows the autonomous mode instead of two STOP boxes that no longer apply. Compaction starts at about 400,000 tokens (CLAUDE.md §3).
 - **Tests:** `test(workflow): run the database tests side by side` — the helper marks each test parallel; no check was changed. 98 s → 43 s; also passes with the race detector.
