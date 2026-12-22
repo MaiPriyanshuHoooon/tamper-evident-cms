@@ -261,7 +261,7 @@ export function AnalystDashboardView({ data, now, waiting }: { data: AnalystDash
               columns={[
                 { head: "Case", cell: (i) => <a className="mono" href={href("custody", i.case_ref)}>{i.case_ref}</a> },
                 { head: "Item", cell: (i) => <span className="mono">{i.mark}</span> },
-                { head: "Description", cell: (i) => (i.status === "assigned" ? <a href={href("receive", i.case_ref)}>{i.description}</a> : <strong>{i.description}</strong>) },
+                { head: "Description", cell: (i) => <a href={href(i.status === "assigned" ? "receive" : "examinations", i.case_ref)}>{i.description}</a> },
                 { head: "Priority", cell: (i) => priority(i.priority) },
                 { head: "Legal due date", cell: (i) => due(i.due_date) },
                 { head: "Status", cell: (i) => <Status {...itemStatus(i.status, i.on_hold)} /> },

@@ -1,6 +1,6 @@
 // Shared parts of the action screens (F5.3): messages at the fields, the
 // condition of an item, and the Sign button of a form that is not complete yet.
-import type { MouseEvent, ReactNode } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import type { Priority } from "./api";
 import { fileSize, PickFile } from "./files";
 import { Field, FieldError } from "./intake";
@@ -68,11 +68,12 @@ export function SignForm({ errors, actions, onShow }: { errors: Errors; actions:
   );
 }
 
-export function FilePick({ label, files, onPicked, error }: {
+export function FilePick({ label, files, onPicked, error, read }: {
   label: string;
   files: { name: string; size: number; sha256: string }[];
   onPicked: (f: { name: string; size: number; sha256: string }) => void;
   error?: string;
+  read?: ComponentProps<typeof PickFile>["read"];
 }) {
   return (
     <div className="pick-field wide">
@@ -81,7 +82,7 @@ export function FilePick({ label, files, onPicked, error }: {
           <li className="sub" key={f.sha256}>{f.name}{f.size > 0 && ` · ${fileSize(f.size)}`} · SHA-256 <Hash value={f.sha256} /></li>
         ))}
       </ul>
-      <PickFile label={label} onPicked={onPicked} />
+      <PickFile label={label} read={read} onPicked={onPicked} />
       <FieldError message={error} />
     </div>
   );
@@ -125,13 +126,15 @@ export function ConditionFields({ value, set, errors, at, type, mark }: {
 }
 
 /** A menu page that lists the cases waiting for this officer, each with a link to its own page. */
-export function CaseList<T extends { case_ref: string; title: string }>({ title, page, empty, open, rows, columns = [], children }: {
+export function CaseList<T extends { case_ref: string; title: string }>({ title, page, empty, open, rows, about = "Title", columns = [], children }: {
   title: string;
   page: PageId;
   empty: string;
   /** The words of the link to the case. */
   open: (row: T) => string;
   rows: T[];
+  /** The heading of the second column, which shows each row's title. */
+  about?: string;
   columns?: Column<T>[];
   children?: ReactNode;
 }) {
@@ -146,7 +149,7 @@ export function CaseList<T extends { case_ref: string; title: string }>({ title,
           rowKey={(r) => r.case_ref}
           columns={[
             { head: "Case", cell: (r) => <span className="mono">{r.case_ref}</span> },
-            { head: "Title", cell: (r) => <strong>{r.title}</strong> },
+            { head: about, cell: (r) => <strong>{r.title}</strong> },
             ...columns,
             { head: "Open", cell: (r) => <a href={href(page, r.case_ref)}>{open(r)}<span className="sr-only"> {r.case_ref}</span></a> },
           ]}

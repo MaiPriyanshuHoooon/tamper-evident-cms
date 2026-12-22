@@ -311,7 +311,7 @@ export interface Receiving {
   title: string;
   priority: Priority;
   handed_over_by: string;
-  items: { mark: string; description: string; seal_no: string; upload?: boolean }[];
+  items: { mark: string; description: string; seal_no: string; upload?: boolean; sha256?: string }[];
 }
 
 export interface Returning {

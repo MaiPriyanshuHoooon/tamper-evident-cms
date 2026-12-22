@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Receiving, Returning } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
+import { MismatchSign, Uploads } from "./receiveExtra";
 import { SignButton } from "./sign";
 import { Status } from "./status";
 import { Card, Choice, Loaded, Note, PageHead, Table, useLoad } from "./ui";
@@ -43,7 +44,7 @@ export function ReceiveView({ data, seen, onSeen }: { data: Receiving; seen: See
       <PageHead trail={`Examinations › ${data.case_ref}`} title={`Receive items · Case ${data.case_ref}`}>
         <span>{data.title} · priority {data.priority}</span>
       </PageHead>
-      <Card title="Items handed to you" note={`Handed over by ${data.handed_over_by}`}>
+      {(items.length > 0 || data.items.length === 0) && <Card title="Items handed to you" note={`Handed over by ${data.handed_over_by}`}>
         <Table
           label="Items handed to you"
           empty="No item is waiting to be received."
@@ -69,12 +70,13 @@ export function ReceiveView({ data, seen, onSeen }: { data: Receiving; seen: See
           ]}
         />
         {items.some((i) => seenDiffers(i.seal_no, of(i.mark))) && <Note icon="warning">Do not receive this item. Tell the Lab Manager.</Note>}
-        {data.items.some((i) => i.upload) && <Note>Uploaded files need their fingerprint checked. That screen is not built yet.</Note>}
+        <MismatchSign data={data} seen={seen} />
         <div className="card-foot">
           <SignButton disabled={!body} actions={body ? [{ action: "items.received", case_ref: data.case_ref, data: body }] : []} />
           <span className="sub">Your signing program shows what you sign.</span>
         </div>
-      </Card>
+      </Card>}
+      <Uploads data={data} seen={seen} onSeen={onSeen} />
     </>
   );
 }

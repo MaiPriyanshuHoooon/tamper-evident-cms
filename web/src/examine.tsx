@@ -1,0 +1,196 @@
+// The Analyst's work on the items of a case (steps 6, 7 and 11, F5.3): the two
+// imaging fingerprints, the report of each item and re-sealing. No mockup
+// exists: one card for each item, by the state it is in.
+import { useState } from "react";
+import type { AnalystDashboard } from "./api";
+import { readFingerprint } from "./files";
+import { CaseList, FilePick, HeldBanner, print, SignForm, type Errors } from "./forms";
+import { Field } from "./intake";
+import type { Attached } from "./intakeData";
+import { href } from "./nav";
+import { useRecord, type CaseItem, type CaseRecord } from "./record";
+import { SignButton, type Signable } from "./sign";
+import { itemStatus, Status } from "./status";
+import { Card, Hash, Loaded, Note, PageHead, useLoad } from "./ui";
+
+export interface Images {
+  image?: Attached;
+  verified?: Attached;
+}
+export interface ReportForm {
+  report?: Attached;
+  log?: Attached;
+  tool: string;
+  version: string;
+}
+const NO_REPORT: ReportForm = { tool: "", version: "" };
+
+/** What is typed and picked, by item mark. */
+export interface Work {
+  images: Record<string, Images>;
+  reports: Record<string, ReportForm>;
+}
+export const emptyWork = (): Work => ({ images: {}, reports: {} });
+
+/** The imaging, or the record of a mismatch when the two fingerprints differ (FR-WF-05). */
+export function imagingAction(caseRef: string, mark: string, images: Images): Signable | null {
+  const { image, verified } = images;
+  if (!image || !verified) return null;
+  const values = { imaged: print(image.sha256), verified: print(verified.sha256) };
+  return image.sha256 === verified.sha256
+    ? { action: "item.imaged", case_ref: caseRef, data: { items: [mark], ...values } }
+    : { action: "item.mismatch", case_ref: caseRef, data: { items: [mark], mismatches: [{ mark, kind: "image", ...values }] } };
+}
+
+export function reportErrors(mark: string, f: ReportForm = NO_REPORT): Errors {
+  const errors: Errors = {};
+  if (!f.report) errors[`${mark}.report`] = "Attach the report.";
+  if (!f.log) errors[`${mark}.log`] = "Attach the tool's own log.";
+  else if (f.log.sha256 === f.report?.sha256) errors[`${mark}.log`] = "The report and the log must be two different files.";
+  if (!f.tool.trim()) errors[`${mark}.tool`] = "Enter the tool used.";
+  if (!f.version.trim()) errors[`${mark}.version`] = "Enter the version of the tool.";
+  return errors;
+}
+
+export function reportData(mark: string, f: ReportForm) {
+  return {
+    items: [mark],
+    reports: [{ mark, report: print(f.report!.sha256), log: print(f.log!.sha256), tool: f.tool.trim(), tool_version: f.version.trim() }],
+  };
+}
+
+interface Step {
+  data: CaseRecord;
+  item: CaseItem;
+  form: Work;
+  set: (f: Work) => void;
+  shown: boolean;
+  onShow: () => void;
+}
+
+function Imaging({ data, item, form, set }: Step) {
+  const images = form.images[item.mark] ?? {};
+  const action = imagingAction(data.case_ref, item.mark, images);
+  const pick = (key: keyof Images) => (f: Attached) => set({ ...form, images: { ...form.images, [item.mark]: { ...images, [key]: f } } });
+  const differ = action?.action === "item.mismatch";
+  return (
+    <div className="form one">
+      <FilePick label={`Read the image of item ${item.mark}`} read={readFingerprint} files={images.image ? [images.image] : []} onPicked={pick("image")} />
+      <FilePick label={`Read the image of item ${item.mark} again, after verification`} read={readFingerprint} files={images.verified ? [images.verified] : []} onPicked={pick("verified")} />
+      <Note>The signing program fingerprints each file on this computer. The images are not sent to the server.</Note>
+      {action && (
+        <dl className="pairs">
+          <div className="pair"><dt>Fingerprint at imaging</dt><dd className="mono">{images.image!.sha256}</dd></div>
+          <div className="pair"><dt>Fingerprint at verification</dt><dd className="mono">{images.verified!.sha256}</dd></div>
+        </dl>
+      )}
+      {differ && <Status kind="mismatch" label="The two fingerprints differ. Record the mismatch and tell the Lab Manager." />}
+      <div className="card-foot">
+        <SignButton disabled={!action} actions={action ? [action] : []} />
+        <span className="sub">{differ ? "You sign the two values as a mismatch." : "Read both files, then sign the two fingerprints."}</span>
+      </div>
+    </div>
+  );
+}
+
+function Report({ data, item, form, set, shown, onShow }: Step) {
+  const report = form.reports[item.mark] ?? NO_REPORT;
+  const change = (patch: Partial<ReportForm>) => set({ ...form, reports: { ...form.reports, [item.mark]: { ...report, ...patch } } });
+  const errors = reportErrors(item.mark, report);
+  const see = (key: string) => (shown ? errors[`${item.mark}.${key}`] : undefined);
+  return (
+    <div className="form one" data-form>
+      <FilePick label={`Attach the report of item ${item.mark}`} files={report.report ? [report.report] : []} error={see("report")} onPicked={(f) => change({ report: f })} />
+      <FilePick label={`Attach the tool's log for item ${item.mark}`} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} />
+      <Field label="Tool used" value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
+      <Field label="Version of the tool" value={report.version} set={(version) => change({ version })} error={see("version")} />
+      <div className="card-foot">
+        <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "report.signed", case_ref: data.case_ref, data: reportData(item.mark, report) }]} />
+        <span className="sub">You sign the fingerprints of both files, the tool and its version.</span>
+      </div>
+    </div>
+  );
+}
+
+function ItemWork(step: Step) {
+  const { data, item } = step;
+  const back = data.returned.find((r) => r.mark === item.mark);
+  return (
+    <Card title={`Item ${item.mark} · ${item.description}`} note={`Seal ${item.seal_no}`}>
+      <p><Status {...itemStatus(item.status, data.on_hold)} /></p>
+      {item.status === "assigned" && <p><a href={href("receive", data.case_ref)}>Receive this item</a> before any other step.</p>}
+      {item.status === "mismatch" && <Note icon="warning">A mismatch is recorded. No further step can be taken until the Lab Manager decides.</Note>}
+      {item.status === "received" && !data.on_hold && <Imaging {...step} />}
+      {item.status === "verified" && !data.on_hold && (
+        <>
+          {back && <p className="note"><strong>Returned: </strong><span>{back.reason}</span></p>}
+          <Report {...step} />
+        </>
+      )}
+      {item.report && (
+        <p className="sub">
+          Report by {item.report.by}: <Hash value={item.report.sha256} />, tool {item.report.tool} {item.report.tool_version}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+export function WorkView({ data, form, set, shown, onShow }: {
+  data: CaseRecord;
+  form: Work;
+  set: (f: Work) => void;
+  /** Which item marks show their messages. */
+  shown: Record<string, boolean>;
+  onShow: (mark: string) => void;
+}) {
+  const items = data.items.filter((i) => i.mine);
+  return (
+    <>
+      <PageHead trail={`Examinations › ${data.case_ref}`} title={`Examination · Case ${data.case_ref}`}>
+        <span>{data.title}</span>
+      </PageHead>
+      {data.on_hold && <HeldBanner />}
+      <div className="stack">
+        {items.length === 0 && <Card title="Your items"><p className="empty">No item of this case is assigned to you.</p></Card>}
+        {items.map((item) => (
+          <ItemWork key={item.mark} data={data} item={item} form={form} set={set} shown={shown[item.mark] === true} onShow={() => onShow(item.mark)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Case({ caseRef }: { caseRef: string }) {
+  const [load, retry] = useRecord(caseRef);
+  const [form, set] = useState(emptyWork);
+  const [shown, setShown] = useState<Record<string, boolean>>({});
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) => <WorkView data={d} form={form} set={set} shown={shown} onShow={(mark) => setShown((s) => ({ ...s, [mark]: true }))} />}
+    </Loaded>
+  );
+}
+
+function Mine({ reports }: { reports?: boolean }) {
+  const [load, retry] = useLoad<AnalystDashboard>("/api/dashboard");
+  return (
+    <Loaded load={load} retry={retry}>
+      {(d) => {
+        const rows = new Map<string, { case_ref: string; title: string }>();
+        for (const i of d.items) {
+          if (reports && i.status !== "verified" && i.status !== "reported") continue;
+          const marks = rows.get(i.case_ref)?.title;
+          rows.set(i.case_ref, { case_ref: i.case_ref, title: marks ? `${marks}; ${i.mark}: ${i.description}` : `${i.mark}: ${i.description}` });
+        }
+        return (
+          <CaseList title={reports ? "Reports" : "Examinations"} page={reports ? "reports" : "examinations"}
+            empty={reports ? "No item is waiting for a report." : "No items are assigned to you."} open={() => "Open"} rows={[...rows.values()]} about="Your items" />
+        );
+      }}
+    </Loaded>
+  );
+}
+
+export const ExaminationsScreen = ({ caseRef, reports }: { caseRef: string; reports?: boolean }) =>
+  caseRef ? <Case key={caseRef} caseRef={caseRef} /> : <Mine reports={reports} />;
