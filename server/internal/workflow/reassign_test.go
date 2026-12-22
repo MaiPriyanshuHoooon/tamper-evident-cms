@@ -229,6 +229,10 @@ func TestApply_OneBlockMayNotNameItemsWithDifferentSigners_FR_WF_04(t *testing.T
 	mixed := reassignData(an2.ID, "M-1", "M-2")
 	e.refusedBuilt(reassign(t, recvB, mixed, tl, an, an2))
 	e.refusedBuilt(reassign(t, recvB, mixed, tl))
+
+	// The control: one item by itself, with its own signers, is accepted.
+	e.mustApply(reassign(t, recvA, reassignData(an3.ID, "M-1"), tl, an, an3))
+	e.mustApply(reassign(t, recvB, reassignData(an2.ID, "M-2"), tl))
 }
 
 // ---------- refusals ----------
