@@ -60,18 +60,36 @@ func NewPKI(t testing.TB) *PKI {
 	}
 	p := &PKI{t: t, root: root, rootKey: key, Pool: x509.NewCertPool(), officers: map[byte]officer{}}
 	p.Pool.AddCert(root)
-	p.CRL = p.List(Time.Add(-time.Hour))
-	h := sha256.Sum256(p.CRL)
-	p.crlHex = hex.EncodeToString(h[:])
+	p.FirstListUntil(Time.Add(7 * 24 * time.Hour))
 	return p
+}
+
+// FirstListUntil replaces the first list, the one every signature names, by one
+// with this next-update date. Call it before anything is signed or stored.
+func (p *PKI) FirstListUntil(nextUpdate time.Time) {
+	p.t.Helper()
+	p.CRL = p.ListUntil(Time.Add(-time.Hour), nextUpdate)
+	p.crlHex = ListHash(p.CRL)
+}
+
+// ListHash is the name of a list in a signature: its SHA-256 in hex.
+func ListHash(der []byte) string {
+	h := sha256.Sum256(der)
+	return hex.EncodeToString(h[:])
 }
 
 // List makes a revocation list issued at thisUpdate that withdraws the given entries.
 func (p *PKI) List(thisUpdate time.Time, revoked ...x509.RevocationListEntry) []byte {
 	p.t.Helper()
+	return p.ListUntil(thisUpdate, Time.Add(7*24*time.Hour), revoked...)
+}
+
+// ListUntil is List with its own next-update date.
+func (p *PKI) ListUntil(thisUpdate, nextUpdate time.Time, revoked ...x509.RevocationListEntry) []byte {
+	p.t.Helper()
 	p.number++
 	der, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
-		Number: big.NewInt(p.number), ThisUpdate: thisUpdate, NextUpdate: Time.Add(7 * 24 * time.Hour),
+		Number: big.NewInt(p.number), ThisUpdate: thisUpdate, NextUpdate: nextUpdate,
 		RevokedCertificateEntries: revoked,
 	}, p.root, p.rootKey)
 	if err != nil {

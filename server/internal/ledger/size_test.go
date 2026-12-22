@@ -67,6 +67,17 @@ func TestAppend_RefusesBlockLargerThanTheAuditorTakes_FR_AUD_11(t *testing.T) {
 	if n != 0 {
 		t.Fatalf("%d blocks were saved", n)
 	}
+	// The limit on the content alone (1 MiB) answers with the same error.
+	big, err := ledger.Content{Action: "test.note", Actor: "officer-1", Data: map[string]any{"note": strings.Repeat("a", 1<<20)},
+		ID: id, Role: "io", Time: at}.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	large := ledger.Signed{Content: big, Signatures: signed(1000).Signatures}
+	if _, err := ledger.Append(ctx, app, large, at); !errors.Is(err, ledger.ErrTooLarge) {
+		t.Fatalf("Append of content over 1 MiB = %v, want ErrTooLarge", err)
+	}
+
 	b, err := ledger.Append(ctx, app, signed(ledger.MaxEnvelopeBytes), at)
 	if err != nil {
 		t.Fatalf("a block of exactly the limit: %v", err)

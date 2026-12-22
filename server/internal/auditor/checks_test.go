@@ -435,42 +435,148 @@ func TestReceive_StoresLateCaseStepAndKeepsItsReceipt_FR_AUD_11(t *testing.T) {
 	e.deliver(t, c.Push(ahead), now, now, true)
 }
 
-// A session block may wait for the Auditor: it is timed between the receipt of the
-// block before it and its own receipt (FR-AUD-11).
+// ioComment is a session block of the case's IO.
+func ioComment(c *audittest.Chain) ledger.Signed {
+	return c.Session(audittest.IO, caseA, "comment.added", map[string]any{"text": "n"})
+}
+
+// A session block is timed against two receipts, with the 60 seconds allowed for
+// the clocks on both sides (FR-AUD-11): saved_at may be up to 60 s before the
+// receipt of the block before it and up to 60 s after its own receipt.
 func TestReceive_TimesSessionBlockBetweenTwoReceipts_FR_AUD_11(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	c := e.chain(t)
 	c.Add(caseA)
 	e.load(t, c)
-	comment := func() ledger.Signed {
-		return c.Session(audittest.IO, caseA, "comment.added", map[string]any{"text": "n"})
-	}
 	at := func(d time.Duration) time.Time { return audittest.Time.Add(d) }
+	const s, h = time.Second, time.Hour
+	// send adds a comment saved at saved, received when both clocks read received.
+	send := func(saved, received time.Duration, late bool) {
+		t.Helper()
+		c.At = at(saved)
+		b := c.Push(ioComment(c))
+		t.Logf("block %d: saved %v, received %v", b.N, saved, received)
+		e.deliver(t, b, at(received), at(received), late)
+	}
 
-	// Two saved during an outage, received two hours later. The first is on time.
-	// The second was saved before the first was received, so by SDS §3.6 it is
-	// late; it is stored and receipted all the same.
-	c.At = at(time.Second)
-	b1 := c.Push(comment())
-	c.At = at(2 * time.Second)
-	b2 := c.Push(comment())
-	e.deliver(t, b1, at(2*time.Hour), at(2*time.Hour), false)
-	e.deliver(t, b2, at(2*time.Hour), at(2*time.Hour), true)
+	// A busy day: the second is saved before the receipt of the first is signed.
+	send(0, 2*s, false)
+	send(1*s, 3*s, false)
+	// The main server's clock a few seconds ahead of the Auditor's.
+	send(8*s, 5*s, false)
 
-	// Saved before the block before it was received.
-	c.At = at(3*time.Hour - 5*time.Minute)
-	e.deliver(t, c.Push(comment()), at(3*time.Hour), at(3*time.Hour), false) // after the receipt at 2 h
-	c.At = at(3*time.Hour - time.Minute*4)
-	e.deliver(t, c.Push(comment()), at(3*time.Hour), at(3*time.Hour), true) // before the receipt at 3 h
+	// 60 s before the receipt of the block before it: in time. 61 s: late.
+	// Each pair starts with a block that sets that receipt.
+	send(1*h, 1*h+600*s, false)
+	send(1*h+540*s, 1*h+600*s, false)
+	send(2*h, 2*h+600*s, false)
+	send(2*h+539*s, 2*h+600*s, true)
 
-	// Saved after its own receipt.
-	c.At = at(4*time.Hour + 5*time.Minute)
-	e.deliver(t, c.Push(comment()), at(4*time.Hour), at(4*time.Hour), true)
+	// 60 s after its own receipt: in time. 61 s: late.
+	send(3*h+60*s, 3*h, false)
+	send(4*h+61*s, 4*h, true)
+
+	// Two queued during an outage, received two hours later. The first is on
+	// time. The second is more than 60 s before the receipt of the first, so it
+	// is stored and marked late: late is true of it.
+	send(5*h, 7*h, false)
+	send(5*h+2*s, 7*h, true)
 
 	// The main server's clock is checked for a session block too.
-	c.At = at(5 * time.Hour)
-	e.deliver(t, c.Push(comment()), at(5*time.Hour), at(5*time.Hour+62*time.Second), true)
+	c.At = at(8 * h)
+	e.deliver(t, c.Push(ioComment(c)), at(8*h), at(8*h+62*s), true)
+}
+
+// ---------- the 11 minutes between signing and saving, against the other checks ----------
+
+// A signed time out by more than 11 minutes is check 6 only when nothing else is
+// wrong: the block is still refused for its signature (check 4), and for being
+// signed before the last step of its case (check 5).
+func TestReceive_OldSignedTimeDoesNotHideOtherFailures_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	c := e.chain(t)
+	c.Case("9/2026", audittest.Registered)
+	e.load(t, c)
+	now := audittest.Time
+	signedAt := func(offset time.Duration, a audittest.Actor, ref, action string, data map[string]any) ledger.Signed {
+		c.At = now.Add(offset)
+		s := c.DSC(a, ref, action, data)
+		c.At = now
+		return s
+	}
+	forge := func(s ledger.Signed, cert byte, by string) ledger.Signed {
+		s.Signatures = []ledger.Signature{e.pki.Sign(cert, by, s.Content)}
+		return s
+	}
+
+	// Signed 12 minutes ahead, so not before the last step; wrong certificate.
+	reg := signedAt(12*time.Minute, audittest.IO, caseA, "case.registered", audittest.RegData())
+	e.refusedAs(t, c.Make(forge(reg, audittest.LM.Cert, audittest.IO.ID)), 4)
+	accept := signedAt(12*time.Minute, audittest.LM, "9/2026", "case.accepted", audittest.AcceptData())
+	e.refusedAs(t, c.Make(forge(accept, audittest.IO.Cert, audittest.LM.ID)), 4)
+
+	// Held back: signed 12 minutes ago, before the registration was saved.
+	held := signedAt(-12*time.Minute, audittest.LM, "9/2026", "case.accepted", audittest.AcceptData())
+	e.refusedAs(t, c.Make(held), 5)
+}
+
+// ---------- a revocation list past its next-update date ----------
+
+// staleEnv is an Auditor whose only list is good until 30 s after audittest.Time.
+func staleEnv(t *testing.T) (env, *audittest.Chain) {
+	t.Helper()
+	u, admin := audittest.NewDB(t)
+	pki := audittest.NewPKI(t)
+	pki.FirstListUntil(audittest.Time.Add(30 * time.Second))
+	e := envWith(t, u, admin, dbtest.As(t, u, "cms_auditor"), pki)
+	c := e.chain(t)
+	e.load(t, c) // the list is good when these are saved
+	return e, c
+}
+
+// The list is judged as at saved_at, not at receipt.
+func TestReceive_ListThatEndsAfterSavingIsOnTime_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	e, c := staleEnv(t)
+	c.At = audittest.Time.Add(10 * time.Second)
+	received := audittest.Time.Add(50 * time.Second)
+	e.deliver(t, c.Add(""), received, received, false)
+}
+
+// The Auditor holds no list that was valid at saved_at: an honest officer cannot
+// help that, so the block is stored and marked late, and the feed goes on. This
+// also covers a block that names a newer list, which the main server has and the
+// Auditor does not.
+func TestReceive_NoValidListAtSavingStoresTheBlockLate_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	e, c := staleEnv(t)
+	now := audittest.Time.Add(40 * time.Second)
+	c.At = now
+	e.deliver(t, c.Push(c.DSC(audittest.IO, caseA, "case.registered", audittest.RegData())), now, now, true)
+	e.deliver(t, c.Add(""), now, now, true) // a user block
+
+	newer := e.pki.List(audittest.Time.Add(35 * time.Second))
+	accept := c.DSC(audittest.LM, caseA, "case.accepted", audittest.AcceptData())
+	accept.Signatures[0].CRLs = []string{audittest.ListHash(newer)}
+	e.deliver(t, c.Push(accept), now, now, true)
+}
+
+// A stale list excuses nothing else.
+func TestReceive_StaleListDoesNotHideOtherFailures_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	e, c := staleEnv(t)
+	sec := func(n int) time.Time { return audittest.Time.Add(time.Duration(n) * time.Second) }
+	c.At = sec(40)
+	e.clock.T = sec(40)
+	bad := c.DSC(audittest.IO, caseA, "case.registered", audittest.RegData())
+	bad.Signatures = []ledger.Signature{e.pki.Sign(audittest.LM.Cert, audittest.IO.ID, bad.Content)}
+	e.refusedAs(t, c.Make(bad), 4)
+
+	// The newest list held, stale as it is, says the IO was withdrawn before saving.
+	audittest.StoreList(t, e.admin, e.pki.ListUntil(sec(25), sec(30), e.pki.Revoked(audittest.IO.Cert, sec(20))))
+	e.refusedAs(t, c.Make(c.DSC(audittest.IO, caseA, "case.registered", audittest.RegData())), 4)
 }
 
 // ---------- certificates that end or are withdrawn around the signing ----------
@@ -556,10 +662,6 @@ func deactivateIO(t *testing.T, e env, c *audittest.Chain) ledger.Signed {
 	p := c.Propose(audittest.SA, audittest.IO, "IO", false)
 	e.load(t, c)
 	return c.Confirmation(audittest.LM, p)
-}
-
-func ioComment(c *audittest.Chain) ledger.Signed {
-	return c.Session(audittest.IO, caseA, "comment.added", map[string]any{"text": "n"})
 }
 
 func TestReceive_RefusedUserBlockLeavesNoTrace_FR_AUD_11(t *testing.T) {
