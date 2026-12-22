@@ -635,8 +635,15 @@ func TestCosign_OthersCannotRefuse_FR_AUTH_03(t *testing.T) {
 		}
 	}
 	w.wantError(w.refuse(uTL, strings.Repeat("0", 32)), http.StatusNotFound, "not_prepared", "unknown id")
-	if len(w.audit()) != events {
-		t.Error("an audit event says that something was refused")
+	// Each attempt is in the audit log as refused (FR-LOG-01); none says that the action was dropped.
+	attempts := w.audit()[events:]
+	if len(attempts) != 7 {
+		t.Errorf("%d audit events, want one for each of the 7 attempts", len(attempts))
+	}
+	for _, e := range attempts {
+		if !strings.HasPrefix(e["result"], "refused") {
+			t.Errorf("audit event %v, want a refused attempt", e)
+		}
 	}
 	w.keptSignature(uAN, p, "it still waits")
 }
