@@ -152,23 +152,35 @@ export function Table<T>({ label, columns, rows, rowKey, alert, problem, empty }
   problem?: (row: T) => boolean;
   empty: string;
 }) {
-  useLongPage(rows.length > MAX_ROWS);
+  // A long table is drawn in parts, so that the page answers at once. A row on hold or with a problem is never left out.
+  const [limit, setLimit] = useState(MAX_ROWS);
+  const shown = rows.filter((row, i) => i < limit || alert?.(row) || problem?.(row));
+  useLongPage(shown.length > MAX_ROWS);
   if (rows.length === 0) return <p className="empty">{empty}</p>;
   return (
-    <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
-      <table>
-        <thead>
-          <tr>{columns.map((c) => <th scope="col" key={c.head}>{c.head}</th>)}</tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={rowKey(row)} className={alert?.(row) ? "alert-row" : problem?.(row) ? "at-once" : undefined}>
-              {columns.map((c) => <td key={c.head}>{c.cell(row)}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
+        <table>
+          <thead>
+            <tr>{columns.map((c) => <th scope="col" key={c.head}>{c.head}</th>)}</tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={rowKey(row)} className={alert?.(row) ? "alert-row" : problem?.(row) ? "at-once" : undefined}>
+                {columns.map((c) => <td key={c.head}>{c.cell(row)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shown.length < rows.length && (
+        <div className="table-more">
+          <span role="status">Showing {shown.length} of {rows.length}{alert || problem ? ", with every row that has a problem" : ""}.</span>
+          <button type="button" className="btn" onClick={() => setLimit((n) => n + MAX_ROWS)}>Show more</button>
+          <button type="button" className="btn" onClick={() => setLimit(rows.length)}>Show all</button>
+        </div>
+      )}
+    </>
   );
 }
 

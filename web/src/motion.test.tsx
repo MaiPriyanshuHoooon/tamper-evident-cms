@@ -114,6 +114,28 @@ describe("alerts and holds", () => {
   });
 });
 
+describe("a long table", () => {
+  const rows = Array.from({ length: 200 }, (_, i) => ({ id: `r${i}`, held: i === 180, bad: i === 190 }));
+  const draw = (n: number) =>
+    renderToString(<Table label="t" empty="" rows={rows.slice(0, n)} rowKey={(r) => r.id} alert={(r) => r.held} problem={(r) => r.bad} columns={[{ head: "h", cell: (r) => r.id }]} />).replace(/<!-- -->/g, "");
+  const drawn = (html: string) => html.match(/<td>/g)?.length;
+
+  it("is drawn in parts, and a row on hold or with a problem is never left out", () => {
+    const html = draw(200);
+    expect(drawn(html)).toBe(52);
+    expect(html).toContain("<td>r180</td>");
+    expect(html).toContain("<td>r190</td>");
+    expect(html).not.toContain("<td>r50</td>");
+    expect(html).toContain("Showing 52 of 200, with every row that has a problem.");
+    expect(html).toContain("Show all");
+  });
+
+  it("of 50 rows or fewer is drawn whole, with no buttons", () => {
+    expect(drawn(draw(50))).toBe(50);
+    expect(draw(50)).not.toContain("Show more");
+  });
+});
+
 describe("limits", () => {
 
   it("moves only transform, opacity and stroke-dashoffset", () => {

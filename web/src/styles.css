@@ -216,6 +216,8 @@ tbody tr:nth-child(10) { animation-delay: 225ms; }
 .bar span { transform-origin: left; animation: grow 350ms var(--ease-out) backwards; }
 
 /* A long table is on the page: no entrance motion (see motion.tsx). */
+.table-more { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.table-more span { margin-right: auto; }
 .long-page .card, .long-page tbody tr, .long-page .bar span { animation: none !important; }
 
 /* Loading: shimmer by moving a sheen, only while a skeleton is on the page. */
