@@ -24,6 +24,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | — | Three officers finish D-9 on an empty system | — |
 | ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | — |
 | 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | — |
+| ⬜ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | FR-WF-03, FR-WF-04, FR-LED-05 | A change of IO is made from two computers | — |
 
 ## Module review
 - Code review: not run
@@ -37,3 +38,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - If a reveal is saved but the PIN cannot be read, F5.7 answers 200 with `{block, code}` and no `secret`; the page then says so.
 - **F5.5, 2026-12-22:** built, tested and run once with a real browser. Left: a full installation from the guide on an empty server, with F5.6.
 - **Browser policy:** Chromium blocks calls to the officer's own computer unless the policy `LoopbackNetworkAllowedForUrls` names the server.
+- **F5.9 was added on 2026-12-22 (D-45):** the rules for several signers are built (M4), but no document said how the second officer signs from his or her own computer.

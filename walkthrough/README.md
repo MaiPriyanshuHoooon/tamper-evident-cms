@@ -85,6 +85,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | not built |
 | ⬜ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | not built |
 | 🟡 | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
+| ⬜ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | not built |
 
 ## P1-mvp / M6-auditor
 
