@@ -37,3 +37,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 31 | [Checking a record by building it again](31-checking-a-record-by-building-it-again.md) | FR-AUD-05 |
 | 32 | [Watching a log that must not go silent](32-watching-a-log.md) | FR-ALR-02 |
 | 33 | [Several officers sign one record](33-several-officers-sign-one-record.md) | FR-WF-09, FR-WF-18 |
+| 34 | [Asking with a number used once](34-asking-with-a-number-used-once.md) | FR-AUD-05 |

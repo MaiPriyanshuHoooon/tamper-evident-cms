@@ -87,8 +87,15 @@ The screens show the records of the system. No list is split into pages by the s
 - **Blockchain check:** whether records are missing and whether each check matched. "Not checked yet" does not mean it matched.
 - "Checked against the ledger on opening" is shown only when every check matched.
 - If the page says "This case did not pass every check", do not rely on it. Tell the Auditor.
-- "Some checks have not run yet" means that nothing differed so far. The comparison with the Auditor's copy is not built into this page yet, so you see this on every case.
-- If the system says the case "did not pass its check and is not shown", tell the Lab Manager. The refusal is recorded.
+- "Some checks have not run yet" means that nothing differed so far. You see it when the Auditor server cannot be reached, so the case could not be compared with its copy, and while a record still waits for the Auditor.
+- If the system says the case "did not pass its check, so nothing is shown or released", tell the Lab Manager. Do not try another way. The refusal is recorded and the Auditor server is told.
+- **When a check stops a release or a download.** The system checks the case, asks the Auditor server and reads every file of the case again. A large file takes a few seconds for each gigabyte. If a check stops it, nothing is saved, and the message says why:
+  - "did not pass its check": a record or a file is not as it was recorded, or a file is missing. Tell the Lab Manager.
+  - "The Auditor server cannot be reached": try again later. Tell your administrator if it continues.
+  - "A record of this case has not reached the Auditor server yet": wait a few minutes and try again. After 5 minutes of waiting an alert is recorded.
+  - "The case is on hold": no action can be taken on it.
+  - "A record was added while the case was being checked": open the page again and repeat.
+- A receipt of an uploaded evidence file is also stopped if the stored file has changed. Record the difference instead.
 - A corrected record shows the old value, the new value and the reason.
 - **Remaining steps** and **Files and fingerprints** are below. Point at a shortened fingerprint to see it in full.
 

@@ -95,7 +95,9 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Prepared action**: the exact content of an action, made by the server and kept for 10 minutes until the officer's signature comes back.
 - **Waiting action** [L 33]: a prepared action that more than one officer signs, before its last signature. Nothing of it is in the ledger.
 - **Officer due** [L 33]: the officer whose turn it is to sign a waiting action.
-- **Check on opening a case** [L 31]: before a case's history is shown, its blocks, receipts and table rows are compared. A case that differs is not shown.
+- **Signed count** [L 34]: the Auditor's signed answer to "how many records of this case do you hold, and which is the newest?" It shows a record removed from the end of a case.
+- **Nonce** [L 34]: a random value sent with a question and repeated in the signed answer, so that an old answer cannot be used again.
+- **Check on opening a case** [L 31]: before a case's history is shown, the Auditor's signed count, the blocks, receipts and table rows are compared. A case that differs is not shown.
 - **Probe** [L 32]: a statement with a new random value that the Auditor runs on the main database. The value must come back through the command log; if it does not, the log is not complete.
 - **Notice** [L 32]: a Super Admin's ordinary database sign-in or health query. It is kept and shown, and is not an alert.
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.

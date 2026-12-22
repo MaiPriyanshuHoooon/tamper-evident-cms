@@ -36,7 +36,6 @@ var (
 	caseExists     = refusal{http.StatusConflict, "case_exists", "A case with this reference is already registered."}
 	signerChanged  = refusal{http.StatusConflict, "signer_changed", "An officer named in this action no longer has that role or an active account. Start it again."}
 	userRules      = refusal{http.StatusUnprocessableEntity, "user_rules", "The rules for changing users do not allow this."}
-	notAvailable   = refusal{http.StatusConflict, "not_available", "Release and download of a report are not available yet."}
 	useReveal      = refusal{http.StatusConflict, "use_reveal", "A lock PIN is revealed from its own button."}
 	unknownName    = refusal{http.StatusUnprocessableEntity, "unknown_action", "The server does not know this action."}
 	notYourFile    = refusal{http.StatusUnprocessableEntity, "file", "A file named here is not one you uploaded. Upload it again."}
@@ -44,7 +43,10 @@ var (
 	fileType       = refusal{http.StatusUnsupportedMediaType, "file_type", "Only PDF, JPEG, PNG and raw image files are taken."}
 	fileHeld       = refusal{http.StatusConflict, "file_stored", "The server holds a different record of this file and cannot take it. Tell your administrator."}
 	tooManyDrafts  = refusal{http.StatusTooManyRequests, "too_many", "Too many cases are waiting as drafts. Register one of them first."}
-	checkFailed    = refusal{http.StatusConflict, "check_failed", "This case did not pass its check and is not shown. The refusal has been recorded. Tell the Lab Manager."}
+	checkFailed    = refusal{http.StatusConflict, "check_failed", "This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager."}
+	noAuditor      = refusal{http.StatusConflict, "no_auditor", "The Auditor server cannot be reached, so the report cannot be released or downloaded. Try again later."}
+	awaitingRecord = refusal{http.StatusConflict, "awaiting_auditor", "A record of this case has not reached the Auditor server yet. Try again in a few minutes."}
+	caseChanged    = refusal{http.StatusConflict, "case_changed", "A record was added while the case was being checked. Open the page again."}
 	invalidData    = refusal{http.StatusUnprocessableEntity, "invalid", "Something in the record is missing or not in the expected form."}
 	mismatch       = refusal{http.StatusUnprocessableEntity, "mismatch", "The evidence does not match what was registered. Do not sign. Tell the Lab Manager."}
 	badSignature   = refusal{http.StatusUnprocessableEntity, "signature", "The signature was not accepted. Sign with your own registered DSC."}
@@ -59,6 +61,9 @@ var refusals = []struct {
 }{
 	{workflow.ErrCheckFailed, checkFailed},
 	{workflow.ErrHeld, caseOnHold},
+	{workflow.ErrNoAuditor, noAuditor},
+	{workflow.ErrAwaitingReceipt, awaitingRecord},
+	{workflow.ErrCaseChanged, caseChanged},
 	{workflow.ErrOutOfOrder, outOfOrder},
 	{workflow.ErrStale, outOfOrder},
 	{ledger.ErrIDUsed, notPrepared},

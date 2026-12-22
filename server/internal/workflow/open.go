@@ -1,12 +1,11 @@
 package workflow
 
-// The check made every time a case is opened (FR-AUD-05, SDS §5.1), as far as this server can make it alone: the
-// blocks and their codes, the Auditor's receipts, the signatures and rules of every block, and the working rows
-// against what the blocks give. The Auditor's signed count and the alert to it are added by F6.8.
+// The check made every time a case is opened (FR-AUD-05, SDS §5.1): the Auditor's signed count, the blocks and
+// their codes, the Auditor's receipts, the signatures and rules of every block, and the working rows against what
+// the blocks give. A case that fails is reported to the Auditor.
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"crypto/x509"
 	"database/sql"
 	"errors"
@@ -19,92 +18,152 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
-// ErrCheckFailed means that a case did not pass its check: it must not be shown.
+// ErrCheckFailed means that a case or one of its files did not pass its check: it must not be shown or released.
 var ErrCheckFailed = errors.New("workflow: the case did not pass its check")
 
-// Guard opens cases.
+// Guard opens cases and saves actions. The web addresses use it for both.
 type Guard struct {
-	DB    *sql.DB
+	DB *sql.DB
+	// Auditor asks the Auditor server and checks its receipts.
+	Auditor *feed.Sender
+	// Files is needed by Apply and CheckDownload only.
+	Files *storage.Store
 	Roots *x509.CertPool
 	Lists *auth.RevocationLists
-	// AuditorKey checks the receipts.
-	AuditorKey *ecdsa.PublicKey
-	Now        func() time.Time
+	Now   func() time.Time
 	// Who is put into the audit event of a refusal: the user, the role and the address.
 	Who auditlog.Event
 }
 
 // Opened is a case that passed its check.
 type Opened struct {
-	AuditorReached bool // always false until F6.8 asks the Auditor
+	AuditorReached bool // the Auditor's signed count was compared
 	Held           bool
 	Awaiting       []int64        // the numbers of the blocks of the case without a receipt
 	Blocks         []ledger.Block // the blocks that were checked, in case order
 }
 
-// failedCheck names the check that failed, for the log: it never holds anything of the record.
+// failedCheck names the check that failed, for the log: what never holds anything of the record.
 type failedCheck struct {
 	what  string
 	block int64
+	cause error // may be nil
 }
 
-func (f failedCheck) Error() string { return fmt.Sprintf("%s (block %d)", f.what, f.block) }
-func (f failedCheck) Unwrap() error { return ErrCheckFailed }
+func (f failedCheck) Error() string {
+	s := fmt.Sprintf("%s: %s (block %d)", ErrCheckFailed, f.what, f.block)
+	if f.cause != nil {
+		s += ": " + f.cause.Error()
+	}
+	return s
+}
 
-// Open reads the case at one moment and checks it. A case that fails is an error wrapping ErrCheckFailed, and the
-// refusal is queued as an audit event.
+func (f failedCheck) Unwrap() []error {
+	if f.cause == nil {
+		return []error{ErrCheckFailed}
+	}
+	return []error{ErrCheckFailed, f.cause}
+}
+
+// Open reads the case at one moment and checks it. A case that fails is an error wrapping ErrCheckFailed: the
+// Auditor is told and the refusal is queued as an audit event. An Auditor that does not answer is no error.
 func (g Guard) Open(ctx context.Context, caseRef string) (Opened, error) {
+	c, err := g.check(ctx, caseRef)
+	if err != nil {
+		return Opened{}, g.refused(ctx, caseRef, err)
+	}
+	return c.Opened, nil
+}
+
+// refused reports a failed check; any other error is returned as it is. The report is made also when the caller has
+// hung up. An Auditor that cannot be told does not turn the refusal into something else: it is logged.
+func (g Guard) refused(ctx context.Context, caseRef string, err error) error {
+	var failed failedCheck
+	if !errors.As(err, &failed) {
+		return err
+	}
+	ctx = context.WithoutCancel(ctx)
+	slog.Error("workflow: a case failed its check", "case", caseRef, "check", failed.what, "block", failed.block)
+	if rerr := g.Auditor.ReportCase(ctx, caseRef); rerr != nil {
+		slog.Error("workflow: the Auditor was not told of a case that failed its check", "case", caseRef, "err", rerr)
+		err = errors.Join(err, rerr)
+	}
+	e := g.Who
+	e.Time, e.Action, e.Target, e.Result = g.Now(), "case.check", caseRef, "refused"
+	if qerr := auditlog.Queue(ctx, g.DB, e); qerr != nil {
+		return fmt.Errorf("%w; and the refusal was not recorded: %w", err, qerr)
+	}
+	return err
+}
+
+// checked is a case that passed, with what a release needs of it.
+type checked struct {
+	Opened
+	count ledger.CaseCount // the Auditor's; zero when it was not reached
+	state State
+	log   *cases.Log
+}
+
+// check asks the Auditor, then reads and checks the case in one transaction, which is always rolled back: what it
+// writes are only the expected rows, in temporary tables. No row is ever repaired.
+func (g Guard) check(ctx context.Context, caseRef string) (checked, error) {
+	fail := func(err error) (checked, error) { return checked{}, fmt.Errorf("workflow: open: %w", err) }
+	var c checked
+	// The Auditor is asked first, so that a block saved in between is not taken for a removed one.
+	count, err := g.Auditor.CaseCount(ctx, caseRef)
+	switch {
+	case ctx.Err() != nil:
+		return fail(ctx.Err())
+	case err == nil:
+		c.AuditorReached, c.count = true, count
+	case !errors.Is(err, feed.ErrNoAnswer):
+		return fail(failedCheck{what: "the Auditor's answer", cause: err})
+	}
 	// The lists are read before the transaction: after this, no judgment of a signature needs the database.
 	lists, err := g.Lists.Loaded(ctx)
 	if err != nil {
-		return Opened{}, fmt.Errorf("workflow: open: %w", err)
+		return fail(err)
 	}
-	opened, err := g.check(ctx, caseRef, lists)
-	var failed failedCheck
-	if !errors.As(err, &failed) {
-		return opened, err
-	}
-	slog.Error("workflow: a case failed its check", "case", caseRef, "check", failed.what, "block", failed.block)
-	e := g.Who
-	e.Time, e.Action, e.Target, e.Result = g.Now(), "case.check", caseRef, "refused"
-	if qerr := auditlog.Queue(context.WithoutCancel(ctx), g.DB, e); qerr != nil {
-		return Opened{}, fmt.Errorf("%w; and the refusal was not recorded: %w", err, qerr)
-	}
-	return Opened{}, err
-}
-
-// check does the reading and the checks in one transaction, which is always rolled back: what it writes are only
-// the expected rows, in temporary tables.
-func (g Guard) check(ctx context.Context, caseRef string, lists *auth.RevocationLists) (Opened, error) {
-	fail := func(err error) (Opened, error) { return Opened{}, fmt.Errorf("workflow: open: %w", err) }
 	tx, err := g.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
 	if err != nil {
 		return fail(err)
 	}
 	defer tx.Rollback()
 
-	blocks, err := ledger.CaseBlocks(ctx, tx, caseRef)
+	if c.Blocks, err = ledger.CaseBlocks(ctx, tx, caseRef); err != nil {
+		return fail(err)
+	}
+	if err := checkBytes(ctx, tx, c.Blocks); err != nil {
+		return fail(err)
+	}
+	// c.count.Count is 0 when the Auditor was not reached.
+	if n := c.count.Count; n > int64(len(c.Blocks)) {
+		return fail(failedCheck{what: "a block the Auditor holds is missing", block: n})
+	} else if n > 0 && c.Blocks[n-1].Code != c.count.LastCode {
+		return fail(failedCheck{what: "the Auditor's copy of a block", block: c.Blocks[n-1].N})
+	}
+	awaiting, bad, err := g.Auditor.CaseReceipts(ctx, tx, caseRef)
 	if err != nil {
 		return fail(err)
 	}
-	if err := checkBytes(ctx, tx, blocks); err != nil {
+	if len(bad) > 0 {
+		return fail(failedCheck{what: "a receipt", block: bad[0]})
+	}
+	c.Awaiting = awaiting
+	if c.state, c.log, err = checkRules(ctx, tx, c.Blocks, g.Roots, lists); err != nil {
 		return fail(err)
 	}
-	opened := Opened{Blocks: blocks}
-	if opened.Awaiting, err = g.checkReceipts(ctx, tx, blocks); err != nil {
+	c.Held = c.state.Held || c.count.Held
+	if err := checkRows(ctx, tx, caseRef, c.Blocks); err != nil {
 		return fail(err)
 	}
-	if opened.Held, err = checkRules(ctx, tx, blocks, g.Roots, lists); err != nil {
-		return fail(err)
-	}
-	if err := checkRows(ctx, tx, caseRef, blocks); err != nil {
-		return fail(err)
-	}
-	return opened, nil
+	return c, nil
 }
 
 // checkBytes: the blocks of the case are 1 to k with no gap, each envelope gives the code and the search columns
@@ -134,7 +193,7 @@ func checkBytes(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error {
 		return err
 	}
 	for i, b := range blocks {
-		bad := failedCheck{"the chain of blocks", b.N}
+		bad := failedCheck{what: "the chain of blocks", block: b.N}
 		e, err := ledger.ParseEnvelope(b.Envelope)
 		if err != nil {
 			return bad
@@ -152,95 +211,51 @@ func checkBytes(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error {
 	return nil
 }
 
-// checkReceipts verifies every receipt of the blocks and returns the blocks that have none.
-func (g Guard) checkReceipts(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) ([]int64, error) {
-	numbers := make([]int64, len(blocks))
-	for i, b := range blocks {
-		numbers[i] = b.N
-	}
-	rows, err := tx.QueryContext(ctx, `SELECT n, alg, code, received_at, sig, late FROM receipts WHERE n = ANY($1::bigint[])`, numbers)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	receipts := map[int64]ledger.Receipt{}
-	for rows.Next() {
-		var r ledger.Receipt
-		var code []byte
-		if err := rows.Scan(&r.N, &r.Alg, &code, &r.Time, &r.Sig, &r.Late); err != nil {
-			return nil, err
-		}
-		if len(code) != 32 {
-			return nil, failedCheck{"a receipt", r.N}
-		}
-		r.Code, r.Time = [32]byte(code), r.Time.UTC()
-		receipts[r.N] = r
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if len(receipts) > 0 && g.AuditorKey == nil {
-		return nil, errors.New("no Auditor key is configured")
-	}
-	var awaiting []int64
-	for _, b := range blocks {
-		r, ok := receipts[b.N]
-		if !ok {
-			awaiting = append(awaiting, b.N)
-			continue
-		}
-		r.CaseRef, r.CaseSeq = b.CaseRef, b.CaseSeq
-		if r.Code != b.Code || r.Verify(g.AuditorKey) != nil {
-			return nil, failedCheck{"a receipt", b.N}
-		}
-	}
-	return awaiting, nil
-}
-
 // checkRules judges each block as it was judged when saved, signatures included, with the users as at that block,
-// and returns whether the case is held.
+// and returns the state of the case and its blocks as read.
 //
 // limit: every block of no case is read on each opening, and the user blocks among them are taken as checked when
 // stored (users.HistoryOf); the Auditor's full check judges them. A hold block is checked by its bytes and
 // receipt only, until the Auditor writes holds (F6.11).
-func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (bool, error) {
+func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (State, *cases.Log, error) {
+	fail := func(err error) (State, *cases.Log, error) { return State{}, nil, err }
 	rows, err := tx.QueryContext(ctx, `SELECT n, envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n`)
 	if err != nil {
-		return false, err
+		return fail(err)
 	}
 	defer rows.Close()
 	var noCase []ledger.Block
 	for rows.Next() {
 		var b ledger.Block
 		if err := rows.Scan(&b.N, &b.Envelope); err != nil {
-			return false, err
+			return fail(err)
 		}
 		noCase = append(noCase, b)
 	}
 	if err := rows.Err(); err != nil {
-		return false, err
+		return fail(err)
 	}
 	h, err := users.HistoryOf(noCase)
 	if err != nil {
-		return false, failedCheck{"the record of users", 0}
+		return fail(failedCheck{what: "the record of users"})
 	}
 	var s State
 	prior := &cases.Log{}
 	for _, raw := range blocks {
 		b, err := cases.ReadBlock(raw)
 		if err != nil {
-			return false, failedCheck{"the content of a block", raw.N}
+			return fail(failedCheck{what: "the content of a block", block: raw.N})
 		}
 		after, hold := holdStep(s, b.Content, b.Envelope)
 		if !hold {
 			if after, err = checkStored(ctx, b, s, prior, h, roots, lists); err != nil {
-				return false, failedCheck{"the rules and signatures of a block", b.N}
+				return fail(failedCheck{what: "the rules and signatures of a block", block: b.N})
 			}
 		}
 		s = after
 		prior.Add(b)
 	}
-	return s.Held, nil
+	return s, prior, nil
 }
 
 // checkRows builds the rows that the blocks give (WriteRows) in temporary tables and compares the working rows of
@@ -262,7 +277,7 @@ func checkRows(ctx context.Context, tx *sql.Tx, caseRef string, blocks []ledger.
 		if ctx.Err() != nil || errors.As(err, &pg) && pg.Code[:2] != "23" && pg.Code[:2] != "22" {
 			return err
 		}
-		return failedCheck{"the working rows", 0}
+		return failedCheck{what: "the working rows"}
 	}
 	for _, t := range tables {
 		expected := `SELECT to_jsonb(r) FROM pg_temp.` + t + ` r WHERE case_ref = $1`
@@ -273,7 +288,7 @@ func checkRows(ctx context.Context, tx *sql.Tx, caseRef string, blocks []ledger.
 			return err
 		}
 		if differ {
-			return failedCheck{"the working rows", 0}
+			return failedCheck{what: "the working rows"}
 		}
 	}
 	return nil

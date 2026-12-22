@@ -1,6 +1,7 @@
-// Package feed is the main server's side of the block feed: it sends every saved
-// block to the Auditor server and keeps the signed receipt (SDS §3.3 step 7).
-// It holds only the Auditor's public key.
+// Package feed is the main server's side of the Auditor link: it sends every saved
+// block to the Auditor server and keeps the signed receipt (SDS §3.3 step 7), asks
+// for the signed count of a case (SDS §5.1) and raises the alert for a block that
+// waits too long (FR-AUD-06). It holds only the Auditor's public key.
 package feed
 
 import (
@@ -13,8 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -22,9 +25,16 @@ import (
 )
 
 const (
-	timeout   = 30 * time.Second // one block and its receipt
-	maxAnswer = 64 << 10         // a receipt is a few hundred bytes
+	timeout    = 30 * time.Second // one block and its receipt
+	askTimeout = 5 * time.Second  // a question about a case: an officer waits for it
+	maxAnswer  = 64 << 10         // a receipt is a few hundred bytes
 )
+
+// ErrNoAnswer is in the error of a question that the Auditor did not answer: it
+// could not be reached, or it said that it cannot answer now (a 5xx status, as
+// while it starts again). Any other error means that an answer came and is not
+// the Auditor's signed answer to this question.
+var ErrNoAnswer = errors.New("feed: the Auditor did not answer")
 
 // ErrRefused is in the error when the Auditor answered that it will not store a
 // block (409). That is not a fault of the line: it needs a person.
@@ -47,10 +57,15 @@ func ClientTLS(cert tls.Certificate, auditorFingerprint [32]byte) *tls.Config {
 // Sender sends blocks to one Auditor.
 type Sender struct {
 	conn       *sql.DB
-	url        string
+	base       *url.URL
 	client     *http.Client
 	auditorKey *ecdsa.PublicKey
 	now        func() time.Time
+	// have is the newest block that the Auditor is known to hold, and with it every block before it: it takes
+	// blocks only in order.
+	have atomic.Int64
+	// judged is the block up to which AlertWaiting needs no second look.
+	judged atomic.Int64
 }
 
 // New returns a Sender. url is the Auditor's https address, tlsCfg comes from
@@ -69,7 +84,7 @@ func New(conn *sql.DB, address string, tlsCfg *tls.Config, auditorKey *ecdsa.Pub
 	}
 	return &Sender{
 		conn:       conn,
-		url:        u.JoinPath("blocks").String(),
+		base:       u,
 		auditorKey: auditorKey,
 		now:        now,
 		client: &http.Client{
@@ -82,63 +97,142 @@ func New(conn *sql.DB, address string, tlsCfg *tls.Config, auditorKey *ecdsa.Pub
 	}, nil
 }
 
-type block struct {
-	n        int64
-	caseRef  sql.NullString
-	caseSeq  sql.NullInt64
-	code     []byte
-	envelope []byte
-}
-
 // Send sends every block that has no receipt, in order of n, and returns how
 // many receipts it stored. It stops at the first failure; the next call starts
 // there again. Two Senders may run at once: the Auditor gives each the same
 // receipt and one of them stores it. No database lock or transaction is held
 // while the network is used.
 //
+// A row in receipts is not proof that the Auditor has the block: it is checked
+// with the Auditor's key when the Auditor refuses a later block, and for the
+// newest block when nothing else waits. A block whose row is not the Auditor's
+// receipt is then sent too.
+//
 // limit: the first look for an unreceipted block reads past all receipted ones.
 // If that becomes slow, start from a stored mark.
 func (s *Sender) Send(ctx context.Context) (int, error) {
 	stored := 0
 	for last := int64(0); ; {
-		var b block
+		var n int64
 		err := s.conn.QueryRowContext(ctx,
-			`SELECT n, case_ref, case_seq, code, envelope FROM ledger_blocks b
+			`SELECT n FROM ledger_blocks b
 			 WHERE n > $1 AND NOT EXISTS (SELECT 1 FROM receipts r WHERE r.n = b.n)
-			 ORDER BY n LIMIT 1`, last).
-			Scan(&b.n, &b.caseRef, &b.caseSeq, &b.code, &b.envelope)
+			 ORDER BY n LIMIT 1`, last).Scan(&n)
 		if errors.Is(err, sql.ErrNoRows) {
-			return stored, nil
+			break
 		}
 		if err != nil {
 			return stored, fmt.Errorf("feed: read the next block: %w", err)
 		}
-		r, err := s.post(ctx, b)
-		if err != nil {
-			return stored, fmt.Errorf("feed: block %d: %w", b.n, err)
+		new, err := s.deliver(ctx, n)
+		if errors.Is(err, ErrRefused) {
+			// The Auditor may lack an earlier block whose row in receipts is not its receipt.
+			sent, again, resendErr := s.resend(ctx, n-1)
+			stored += again
+			if resendErr != nil {
+				return stored, resendErr
+			}
+			if sent > 0 {
+				continue
+			}
 		}
-		// A row that is already there was stored by another Sender.
-		res, err := s.conn.ExecContext(ctx,
-			`INSERT INTO receipts (n, alg, code, received_at, sig, late) VALUES ($1, $2, $3, $4, $5, $6)
-			 ON CONFLICT (n) DO NOTHING`,
-			r.N, r.Alg, r.Code[:], r.Time, r.Sig, r.Late)
 		if err != nil {
-			return stored, fmt.Errorf("feed: store receipt %d: %w", b.n, err)
+			return stored, err
 		}
-		rows, err := res.RowsAffected()
-		if err != nil {
-			return stored, fmt.Errorf("feed: store receipt %d: %w", b.n, err)
-		}
-		stored += int(rows)
-		last = b.n
+		stored += new
+		last = n
 	}
+	var newest int64
+	if err := s.conn.QueryRowContext(ctx, `SELECT coalesce(max(n), 0) FROM ledger_blocks`).Scan(&newest); err != nil {
+		return stored, fmt.Errorf("feed: read the newest block: %w", err)
+	}
+	_, new, err := s.resend(ctx, newest)
+	return stored + new, err
+}
+
+// deliver sends block n and keeps its receipt. It returns 1 when the receipt was stored now.
+func (s *Sender) deliver(ctx context.Context, n int64) (int, error) {
+	b := ledger.Block{N: n}
+	var caseRef sql.NullString
+	var caseSeq sql.NullInt64
+	var code []byte
+	err := s.conn.QueryRowContext(ctx, `SELECT case_ref, case_seq, code, envelope FROM ledger_blocks WHERE n = $1`, n).
+		Scan(&caseRef, &caseSeq, &code, &b.Envelope)
+	if err != nil {
+		return 0, fmt.Errorf("feed: read block %d: %w", n, err)
+	}
+	b.CaseRef, b.CaseSeq = caseRef.String, caseSeq.Int64
+	copy(b.Code[:], code)
+	r, err := s.post(ctx, b)
+	if err != nil {
+		return 0, fmt.Errorf("feed: block %d: %w", n, err)
+	}
+	// A row that is already there was stored by another Sender, or is not a receipt at all.
+	res, err := s.conn.ExecContext(ctx,
+		`INSERT INTO receipts (n, alg, code, received_at, sig, late) VALUES ($1, $2, $3, $4, $5, $6)
+		 ON CONFLICT (n) DO NOTHING`,
+		r.N, r.Alg, r.Code[:], r.Time, r.Sig, r.Late)
+	if err != nil {
+		return 0, fmt.Errorf("feed: store receipt %d: %w", n, err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("feed: store receipt %d: %w", n, err)
+	}
+	s.holds(n)
+	return int(rows), nil
+}
+
+func (s *Sender) holds(n int64) {
+	for old := s.have.Load(); n > old && !s.have.CompareAndSwap(old, n); old = s.have.Load() {
+	}
+}
+
+// resend looks down from block top for the newest block with the Auditor's own receipt, which proves that the
+// Auditor has it and all before it, and sends the blocks above that one. It returns how many it sent and how many
+// receipts it stored.
+func (s *Sender) resend(ctx context.Context, top int64) (sent, stored int, err error) {
+	var gap []int64 // newest first
+	for from, proven := top, false; !proven && from > s.have.Load(); {
+		lowest := from
+		err := s.receipts(ctx, s.conn, `b.n <= $1 AND b.n > $2 ORDER BY b.n DESC LIMIT 100`, []any{from, s.have.Load()},
+			func(n int64, state receiptState) {
+				lowest = n
+				switch {
+				case proven:
+				case state == receiptGood:
+					proven = true
+					s.holds(n)
+				default:
+					gap = append(gap, n)
+					if state == receiptFalse {
+						slog.Error("feed: a stored receipt is not the Auditor's; the block is sent again", "block", n)
+					}
+				}
+			})
+		if err != nil {
+			return 0, 0, err
+		}
+		if lowest == from && !proven && (len(gap) == 0 || gap[len(gap)-1] != from) {
+			break // no block left
+		}
+		from = lowest - 1
+	}
+	for i := len(gap) - 1; i >= 0; i-- {
+		new, err := s.deliver(ctx, gap[i])
+		if err != nil {
+			return sent, stored, err
+		}
+		sent, stored = sent+1, stored+new
+	}
+	return sent, stored, nil
 }
 
 // post sends one block and returns its receipt, after checking that the Auditor
 // signed it and that it is the receipt of the block as saved.
-func (s *Sender) post(ctx context.Context, b block) (ledger.Receipt, error) {
+func (s *Sender) post(ctx context.Context, b ledger.Block) (ledger.Receipt, error) {
 	var r ledger.Receipt
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url, bytes.NewReader(b.envelope))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.base.JoinPath("blocks").String(), bytes.NewReader(b.Envelope))
 	if err != nil {
 		return r, err
 	}
@@ -165,13 +259,21 @@ func (s *Sender) post(ctx context.Context, b block) (ledger.Receipt, error) {
 	if err := json.Unmarshal(body, &r); err != nil {
 		return r, fmt.Errorf("the answer is not a receipt: %w", err)
 	}
-	if err := r.Verify(s.auditorKey); err != nil {
+	// b.Code is the code saved with the block. A receipt for other bytes means
+	// the stored block was changed after it was saved.
+	if err := s.checkReceipt(r, b); err != nil {
 		return r, err
 	}
-	// b.code is the code saved with the block. A receipt for other bytes means
-	// the stored block was changed after it was saved.
-	if r.N != b.n || !bytes.Equal(r.Code[:], b.code) || r.CaseRef != b.caseRef.String || r.CaseSeq != b.caseSeq.Int64 {
-		return r, errors.New("the receipt is not for this block as it was saved")
-	}
 	return r, nil
+}
+
+// checkReceipt refuses a receipt that the Auditor did not sign, or that is not the receipt of block b.
+func (s *Sender) checkReceipt(r ledger.Receipt, b ledger.Block) error {
+	if err := r.Verify(s.auditorKey); err != nil {
+		return err
+	}
+	if r.N != b.N || r.Code != b.Code || r.CaseRef != b.CaseRef || r.CaseSeq != b.CaseSeq {
+		return errors.New("the receipt is not for this block as it was saved")
+	}
+	return nil
 }

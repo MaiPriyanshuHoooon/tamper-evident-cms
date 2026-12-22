@@ -1,0 +1,124 @@
+package auditor
+
+// What the main server asks about one case (SDS §5.1, §11): the signed count, and the report of a case that
+// failed its check.
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+)
+
+// AlertCaseCheck is a case that the main server found wrong (FR-AUD-05).
+const AlertCaseCheck = "case_check"
+
+const (
+	maxNonce      = 64
+	maxCaseReport = 4 << 10 // {"case": ref}
+)
+
+// caseCount is the signed count of the case, from the Auditor's own blocks and clock.
+func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.CaseCount, error) {
+	c := ledger.CaseCount{CaseRef: caseRef, Alg: ledger.Alg, Time: a.now().UTC().Truncate(time.Second), Nonce: nonce}
+	var code []byte
+	// One statement, so that the count and the code are of the same moment.
+	err := a.conn.QueryRowContext(ctx,
+		`SELECT count(*) OVER (), code FROM blocks WHERE case_ref = $1 ORDER BY case_seq DESC LIMIT 1`, caseRef).
+		Scan(&c.Count, &code)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)
+	}
+	copy(c.LastCode[:], code)
+	signed, err := c.Bytes()
+	if err != nil {
+		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)
+	}
+	if c.Sig, err = a.key.sign(signed); err != nil {
+		return c, fmt.Errorf("auditor: sign the count of case %q: %w", caseRef, err)
+	}
+	return c, nil
+}
+
+// caseFailed stores the alert for a case that failed its check on the main server. A case that is reported again
+// before a full check has matched raises no second one (as record does for a difference).
+func (a *Auditor) caseFailed(ctx context.Context, caseRef string) error {
+	detail, err := json.Marshal([]Difference{{Case: caseRef, What: whatChanged, Field: "case check",
+		Right: "passes", Found: "failed on the main server"}})
+	if err != nil {
+		return err
+	}
+	tx, err := a.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // no effect after Commit
+	if err := lock(ctx, tx, lockRows); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
+		SELECT $1::timestamptz, $2::text, $3::text, (SELECT coalesce(max(id), 0) FROM public.checks)
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND detail = $3::text AND after_check >=
+			(SELECT coalesce(max(id), 0) FROM public.checks WHERE result = 'match' AND kind = 'full'))`,
+		a.now().UTC(), AlertCaseCheck, string(detail))
+	if err != nil {
+		return err
+	}
+	stored, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if stored > 0 {
+		log.Printf("cms-auditor: alert: case %q failed its check on the main server", caseRef)
+	}
+	return nil
+}
+
+func (a *Auditor) getCase(w http.ResponseWriter, r *http.Request) {
+	if !fromMain(w, r) {
+		return
+	}
+	nonce := r.URL.Query().Get("nonce")
+	if nonce == "" || len(nonce) > maxNonce {
+		http.Error(w, "a nonce of at most 64 characters is required", http.StatusBadRequest)
+		return
+	}
+	count, err := a.caseCount(r.Context(), r.PathValue("ref"), nonce)
+	if err != nil {
+		log.Print(err)
+		http.Error(w, "the case could not be counted", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(count); err != nil {
+		log.Printf("auditor: answer for case %q: %v", count.CaseRef, err) // the main server asks again
+	}
+}
+
+func (a *Auditor) postCheck(w http.ResponseWriter, r *http.Request) {
+	if !fromMain(w, r) {
+		return
+	}
+	var body struct {
+		Case string `json:"case"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxCaseReport)).Decode(&body); err != nil || body.Case == "" {
+		http.Error(w, `the body must be {"case": "<case number>"}`, http.StatusBadRequest)
+		return
+	}
+	if err := a.caseFailed(r.Context(), body.Case); err != nil {
+		log.Printf("auditor: alert for case %q: %v", body.Case, err)
+		http.Error(w, "the alert could not be stored", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

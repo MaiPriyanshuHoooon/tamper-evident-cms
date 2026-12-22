@@ -89,15 +89,18 @@ func (l *lists) timeline(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		refuse(w, err)
 		return
 	}
-	guard := workflow.Guard{DB: l.cfg.DB, Roots: l.cfg.Roots, Lists: &auth.RevocationLists{DB: l.cfg.DB},
-		AuditorKey: l.cfg.AuditorKey, Now: l.cfg.Now,
-		Who: auditlog.Event{UserID: sess.UserID, Role: string(sess.Role), IP: address(r)}}
-	opened, err := guard.Open(ctx, ref)
+	opened, err := guardFor(l.cfg, &auth.RevocationLists{DB: l.cfg.DB}, sess, address(r)).Open(ctx, ref)
 	if err != nil {
 		refuse(w, err)
 		return
 	}
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) { return story(ctx, tx, ref, opened) })
+}
+
+// guardFor is the guard of one request: a refusal is recorded for this officer.
+func guardFor(cfg Config, lists *auth.RevocationLists, sess *auth.Session, ip string) workflow.Guard {
+	return workflow.Guard{DB: cfg.DB, Auditor: cfg.Auditor, Files: cfg.Files, Roots: cfg.Roots, Lists: lists, Now: cfg.Now,
+		Who: auditlog.Event{UserID: sess.UserID, Role: string(sess.Role), IP: ip}}
 }
 
 // story builds the answer from the checked blocks.
@@ -191,11 +194,14 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 	if len(opened.Awaiting) > 0 {
 		receipts = "pending"
 	}
+	auditorCopy := "pending" // the Auditor could not be reached
+	if opened.AuditorReached {
+		auditorCopy = "match"
+	}
 	return m{"case_ref": c.ref, "title": c.title, "on_hold": opened.Held,
 		"case_blocks": m{"count": len(opened.Blocks), "missing": 0},
-		// The Auditor's copy is compared once the signed count is asked for (F6.8).
-		"checks": m{"chain": "match", "tables": "match", "auditor_copy": "pending", "receipts": receipts},
-		"steps":  steps, "remaining": remaining(c, done), "files": files}, nil
+		"checks":      m{"chain": "match", "tables": "match", "auditor_copy": auditorCopy, "receipts": receipts},
+		"steps":       steps, "remaining": remaining(c, done), "files": files}, nil
 }
 
 // correctionOf is what a record.corrected block changed, given the blocks before it: the values before it, as the earlier

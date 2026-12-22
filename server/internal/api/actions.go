@@ -163,9 +163,9 @@ func contentData(raw json.RawMessage) (map[string]any, error) {
 	return m, err
 }
 
-// mayPrepare refuses early what saving would refuse: first whose case it is, then what is not offered yet, then
-// the state of the case and the data. It returns who must sign, in order; none for a registration or a session
-// action.
+// mayPrepare refuses early what saving would refuse: first whose case it is, then the state of the case and the
+// data. The checks before a release or a download (workflow.Guard) are made when it is saved. It returns who must
+// sign, in order; none for a registration or a session action.
 func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm, content []byte) ([]string, error) {
 	if f.Action == actionRegistered {
 		return nil, a.mayRegister(ctx, tx, sess, f)
@@ -173,9 +173,6 @@ func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session
 	blocks, err := ownCase(ctx, tx, sess, f.CaseRef)
 	if err != nil {
 		return nil, err
-	}
-	if f.Action == actionReleased || f.Action == actionDownloaded {
-		return nil, notAvailable // until the checks before a release are built (F6.8, audit S12)
 	}
 	return workflow.Check(ctx, tx, content, func(docs []cases.Document) error {
 		return mayName(ctx, tx, sess.UserID, blocks, docs)
@@ -283,7 +280,8 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		refuse(w, badRequest)
 		return
 	}
-	// Saving goes on if the page is left: the officer has signed.
+	// Saving goes on if the page is left: the officer has signed. Only the checks before a release or a download,
+	// which may read large files, stop then.
 	ctx := context.WithoutCancel(r.Context())
 	var list []ledger.Signed
 	var first signedContent
@@ -330,7 +328,14 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		}
 		list = append(list, signed)
 	}
-	blocks, err := a.save(ctx, sess.UserID, first, list)
+	if first.Action == actionReleased || first.Action == actionDownloaded {
+		// Every file of the case is read again: allow the time of an upload.
+		ctx = r.Context()
+		if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(uploadTime)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			slog.Warn("api: the time limit of a release was not extended", "err", err)
+		}
+	}
+	blocks, err := a.save(ctx, sess, address(r), first, list)
 	if err != nil {
 		refuse(w, err)
 		return
@@ -362,9 +367,6 @@ func (a *actions) signed(ctx context.Context, sess *auth.Session, p pendingActio
 	})
 	if err != nil {
 		return ledger.Signed{}, err
-	}
-	if c.Action == actionReleased || c.Action == actionDownloaded {
-		return ledger.Signed{}, notAvailable
 	}
 	kind, err := workflow.KindOf(c.Action)
 	if err != nil {
@@ -411,8 +413,8 @@ func (a *actions) dsc(ctx context.Context, userID string, sig signature) (ledger
 }
 
 // save writes the block or blocks with the package that holds the rules of the action.
-func (a *actions) save(ctx context.Context, userID string, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
-	now, roots := a.now(), a.cfg.Roots
+func (a *actions) save(ctx context.Context, sess *auth.Session, ip string, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
+	now, roots, userID := a.now(), a.cfg.Roots, sess.UserID
 	switch first.Action {
 	case actionAssigned:
 		return workflow.ApplyAll(ctx, a.cfg.DB, list, now, roots, a.lists, used)
@@ -423,7 +425,7 @@ func (a *actions) save(ctx context.Context, userID string, first signedContent, 
 		b, err := workflow.Apply(ctx, a.cfg.DB, list[0], now, roots, a.lists, used, a.endDrafts(userID, first, now))
 		return []ledger.Block{b}, err
 	}
-	b, err := workflow.Apply(ctx, a.cfg.DB, list[0], now, roots, a.lists, used)
+	b, err := guardFor(a.cfg, a.lists, sess, ip).Apply(ctx, list[0], now, used)
 	return []ledger.Block{b}, err
 }
 

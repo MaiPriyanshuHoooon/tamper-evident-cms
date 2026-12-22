@@ -26,8 +26,9 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 	}
 }
 
-// Handler serves POST /blocks: one envelope in, its receipt out (SDS §11). The
-// POST /dblog takes records of the command log (SDS §6). The
+// Handler serves the calls of the main server (SDS §11): GET /cases/{ref}, the signed
+// count of a case; POST /checks, a case that failed its check; POST /dblog, records of
+// the command log (SDS §6); and POST /blocks, one envelope in, its receipt out. The
 // header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
 // status 409 with {"check": n, "error": text}.
 // It must be served with ServerTLS; a request without a client certificate is refused.
@@ -35,12 +36,23 @@ func (a *Auditor) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /blocks", a.postBlock)
 	mux.HandleFunc("POST /dblog", a.postLog)
+	mux.HandleFunc("GET /cases/{ref}", a.getCase)
+	mux.HandleFunc("POST /checks", a.postCheck)
 	return mux
 }
 
-func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
+// fromMain refuses a request without a client certificate. ServerTLS has already refused every certificate but
+// the main server's.
+func fromMain(w http.ResponseWriter, r *http.Request) bool {
 	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
 		http.Error(w, "a client certificate is required", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
+	if !fromMain(w, r) {
 		return
 	}
 	envelope, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBlockBytes))

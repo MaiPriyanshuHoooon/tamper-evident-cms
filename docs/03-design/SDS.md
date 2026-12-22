@@ -120,7 +120,7 @@ gateway_sessions(…)                                                  -- P2
 ```
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command` or `log`. `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log` or `case_check` (a case reported by the main server, §5.1). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Working places (may be rewritten).** The schemas `expected` and `rebuilt` hold the expected rows: what `cases`, `case_files`, `items` and `users` on the main server should hold. The Auditor writes them from its own blocks. `expected.built` says up to which block.
 - They are **not add-only**, on purpose. They record nothing and prove nothing. They can be built again from `blocks` at any time, and every hourly check does so.
@@ -311,6 +311,16 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
 
+**As built (F6.8).**
+- `GET /cases/{ref}?nonce=…` on the Auditor, with the main server's certificate. The case number is escaped in the path. The nonce is 1 to 64 characters; the main server sends a new random one each time.
+- The answer is JSON with the case, the count, the code of the newest block, the algorithm, the Auditor's time, the nonce, `held` and the signature. The signature is ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `code`, `count`, `held`, `nonce`, `time`. A case the Auditor does not know has count 0. `held` is always false until the hold is built (F6.11).
+- The main server takes an answer only if the Auditor's key signed it for this case and this nonce, so an old answer cannot be given again.
+- **No answer** means: the connection failed, it took more than 5 seconds, or the status was 5xx, as while the Auditor starts again. Any other status, and any 200 that is not such a signed answer, fails the check.
+- `POST /checks` with `{"case": ref}` stores an alert of kind `case_check` before it answers. The same case raises no second one until a full check has matched.
+- A receipt counts only after its signature, number, code, case and `case_seq` are checked with the Auditor's key. A row in `receipts` alone proves nothing.
+
+`limit:` if the Auditor cannot be told of a failed case, the report is not sent again. The refusal is in the audit queue and the server's log, and the Auditor's own comparison looks at the same data.
+
 ### 3.7 Signing sitting and session actions
 - **DSC actions** are the custody and decision actions listed in FR-WF-09 and marked "DSC" in the "Kind" column of §10.3. That column is the authoritative list. **Session actions** are only the report download at step 10 and comments that change no record. They never change a record, custody or decision (ADR-014).
 - **Signing sitting (FR-SIG-05):** the officer types the token PIN once, at sign-in, into the signing program on the officer's own computer, never into the web page. After the signing program has shown the content, one click on "Sign" gives one signature. After 30 minutes idle the token locks, but the officer stays signed in; the next signature asks for the PIN again, in the signing program. Sign-out or removing the token ends both the sign-in and the sitting (ADR-014 #6). Idle means no use of the application or the signing program; each click, key or signature restarts the 30 minutes, so an officer who keeps working is never asked again. (As built, the signing program sees only its own window and requests to sign or pick a file, so it can lock earlier; D-31.) Work in another program, such as a forensic tool, does not count. Signing unseen actions in a batch is refused. One click may sign the assignments of several cases shown on one screen, but the signing program makes one signed block for each case.
@@ -337,7 +347,15 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 4. The case's rows equal `project(blocks)`, field by field.
 5. **On failure:** refuse to open the case, alert the Auditor, which runs the full check (§5.3), and record the refusal.
 
-**As built (F5.7, `workflow.Guard.Open`):** steps 2 to 4 and the record of the refusal (audit action `case.check`, answer 409 `check_failed`). The rows are compared by writing what the blocks give into temporary tables with the function that the Auditor uses, and comparing the case's rows of `cases`, `case_files` and `items` both ways. Each block is judged by the rules of the action as at its receipt, signatures included; the signature of a hold block and the blocks of users are taken as judged when they were saved. **Not built yet (F6.8):** step 1, so a block removed from the end of a case is not seen here, and the alert to the Auditor.
+**As built (F5.7 and F6.8, `workflow.Guard.Open`).**
+- Steps 1 to 4 in this order, then on failure: the Auditor is told (`POST /checks`), the refusal is recorded (audit action `case.check`) and the answer is 409 `check_failed`. No row is repaired.
+- The Auditor's count may not be above k, and the code of its newest block must be the code of that block here.
+- The rows are compared by writing what the blocks give into temporary tables with the function that the Auditor uses, and comparing the case's rows of `cases`, `case_files` and `items` both ways. The transaction is rolled back.
+- Each block is judged by the rules of the action as at its receipt, signatures included; the signature of a hold block and the blocks of users are taken as judged when they were saved.
+- If the Auditor gives no answer, the other checks are still made, the page says the Auditor's copy was not compared, and a block removed from the end of the case is not seen.
+- The full check that step 5 asks for is not started by the report (F6.7).
+
+Time measured on a shared 4-core machine, with test blocks most of which are comments: 0.1 s for a case of 100 blocks, 0.3 to 0.5 s for 400.
 
 `limit:` dashboards and lists read the working copy without this check; only opening a case runs it. Whether a case is on hold is read from the hold blocks of all cases, with one indexed query.
 
@@ -347,6 +365,19 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 3. On a release, save the release block. The IO can download only after that block also has its receipt.
 4. **The IO's own check (step 10, FR-AUD-12):** the IO downloads the report only through the signing program, never by a plain browser download. The program connects **directly to the Auditor server** over TLS (a read-only endpoint for signing programs, and an alert endpoint). It fetches the `report.released` block and the item `report.signed` blocks it names, checks the analysts' DSC signatures and the Auditor's receipts with the Auditor key installed with it, fingerprints each downloaded item report and compares it with the fingerprint **named in the release block**, so an older superseded version cannot pass. A difference is shown to the IO and sent straight to the Auditor as an alert. The download is a session action that records the fingerprints computed; there is no signed `report.received`. This catches a report changed by someone who controls the main server.
 5. On failure, refuse and alert.
+
+**As built (F6.8, F6.9, `workflow.Guard.Apply` and `CheckDownload`).**
+- `report.released` and `report.downloaded` are saved only after step 1. A refusal says which part failed: `check_failed`, `no_auditor`, `held`, `awaiting_auditor` or `case_changed`. Only a failed check raises an alert.
+- **Every file that a block of the case names** is read again from storage, in pieces: documents, photographs, uploaded evidence files, every report and tool log, superseded ones too, and seal impressions. A changed or missing file fails the check.
+- The files are read before the ledger lock is taken. Under the lock the case must still have exactly the blocks that were checked.
+- The reading stops if the page that asked is closed. A release that has passed is saved even then. These two requests may take up to one hour.
+- The receipt of an uploaded evidence file (`items.received`) reads that file again first. It needs no Auditor. Recording a mismatch stays possible.
+- A rebuild of the tables and the Auditor's checks read no file.
+- Measured on a shared 4-core machine: a 2 GB file took 2.6 s to read.
+
+`limit:` not built: sending the report to the IO and the IO's own check (step 4), and skipping a file named as not restorable.
+
+`limit:` a file changed after it was read and before the block is saved is not seen here; the IO's own check and the nightly file check (§5.4) are the controls.
 
 `limit:` a file is read in full once to check it and again to send it.
 
@@ -588,7 +619,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 
   - **Own case:** the Lab Manager and the Team Lead see every case, an IO the cases he or she holds now, an analyst those with an item assigned to him or her. An unknown case and another officer's case give the same answer (404 `not_found`).
   - **Refusals** carry a fixed code in the header `Cms-Error` and plain words. Nothing from inside the server is sent.
-  - `release` and download are refused (`not_available`) until F6.8.
+  - A release and a download are saved by `commit` after the checks of §5.2.
   - For an action with several signers, `prepare` also answers `signers`, in order. `commit` by any signer but the last answers `{blocks: [], waiting: {id, name}}`. It goes alone, not with other actions.
 - **Endpoints for several signers and user changes** (F5.9). Same rules for sign-in and `Origin`.
 
@@ -620,8 +651,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 | From → to | Call | Purpose |
 |---|---|---|
 | Main → Auditor | `POST /blocks` | One envelope, with the main server's clock in `Cms-Server-Time`; the answer is a receipt, or 409 with `{"check": n, "error": text}` |
-| Main → Auditor | `GET /cases/{ref}` | Hold and signed count |
-| Main → Auditor | `POST /checks` | Ask for a full check at once |
+| Main → Auditor | `GET /cases/{ref}?nonce=` | Hold and signed count (§3.6) |
+| Main → Auditor | `POST /checks` | `{"case": ref}`: a case failed its check. Built: the Auditor stores an alert and answers 204. Planned: a full check at once (F6.7) |
 | Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |

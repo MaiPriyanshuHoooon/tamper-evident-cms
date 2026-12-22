@@ -48,7 +48,6 @@ const codes: Record<string, string> = {
   case_exists: "A case with this reference is already registered.",
   signer_changed: "An officer named in this action no longer has that role or an active account. Start it again.",
   user_rules: "The rules for changing users do not allow this.",
-  not_available: "Release and download of a report are not available yet.",
   use_reveal: "A lock PIN is revealed from its own button.",
   unknown_action: "The server does not know this action.",
   invalid: "Something in the record is missing or not in the expected form.",
@@ -59,7 +58,10 @@ const codes: Record<string, string> = {
   fingerprint: "The file arrived changed: its fingerprint is not the one your computer made. Attach it again.",
   file_type: "Only PDF, JPEG, PNG and raw image files are taken.",
   file_stored: "The server holds a different record of this file and cannot take it. Tell your administrator.",
-  check_failed: "This case did not pass its check and is not shown. The refusal has been recorded. Tell the Lab Manager.",
+  check_failed: "This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager.",
+  no_auditor: "The Auditor server cannot be reached, so the report cannot be released or downloaded. Try again later.",
+  awaiting_auditor: "A record of this case has not reached the Auditor server yet. Try again in a few minutes.",
+  case_changed: "A record was added while the case was being checked. Open the page again.",
 };
 
 export function errorFor(status: number, detail = "", retryAfter: string | null = null, code = ""): ApiError {

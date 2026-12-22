@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
@@ -47,6 +48,9 @@ type Config struct {
 	// LockKey seals and opens device lock PINs. AuditorKey checks the Auditor's receipts.
 	LockKey    secrets.Key
 	AuditorKey *ecdsa.PublicKey
+	// Auditor is the connection to the Auditor server. Without it no case is compared with the Auditor's copy,
+	// and no report is released or downloaded.
+	Auditor *feed.Sender
 }
 
 // The officers who work on case records. No admin or Auditor role is among them (CLAUDE.md §6).
@@ -59,6 +63,9 @@ var userChangers = []auth.Role{auth.SuperAdmin, auth.LabManager, auth.Auditor}
 // and the counts of wrong attempts belong to the routes of one call, so the
 // server calls it once.
 func Routes(cfg Config) []Route {
+	if cfg.Auditor == nil {
+		cfg.Auditor = feed.Offline(cfg.AuditorKey)
+	}
 	s := &signIns{cfg: cfg, challenges: newChallenges(), failures: newLimiter()}
 	a := &actions{cfg: cfg, lists: &auth.RevocationLists{DB: cfg.DB}}
 	up := &uploads{cfg: cfg}

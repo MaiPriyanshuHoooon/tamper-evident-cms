@@ -95,7 +95,7 @@ func (s *Store) Put(ctx context.Context, r io.Reader, mediaType string, maxSize 
 		if !errors.Is(err, os.ErrExist) {
 			return File{}, err
 		}
-		if err := s.check(target, sum); err != nil {
+		if err := s.check(ctx, target, sum); err != nil {
 			return File{}, err
 		}
 	}
@@ -188,12 +188,12 @@ func (s *Store) pathOf(sha [32]byte) string {
 	return filepath.Join(s.Dir, hex.EncodeToString(sha[:]))
 }
 
-// Verify re-hashes the stored file and reports ErrMismatch if it has changed.
+// Verify re-hashes the stored file and reports ErrMismatch if it has changed. It stops when ctx ends.
 func (s *Store) Verify(ctx context.Context, sha [32]byte) error {
 	if _, err := s.row(ctx, sha); err != nil {
 		return err
 	}
-	err := s.check(s.pathOf(sha), sha)
+	err := s.check(ctx, s.pathOf(sha), sha)
 	if errors.Is(err, os.ErrNotExist) {
 		return ErrNotFound
 	}
@@ -214,14 +214,14 @@ func (s *Store) row(ctx context.Context, sha [32]byte) (File, error) {
 }
 
 // check hashes the file at path (streaming) and compares it with want.
-func (s *Store) check(path string, want [32]byte) error {
+func (s *Store) check(ctx context.Context, path string, want [32]byte) error {
 	fh, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer fh.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, fh); err != nil {
+	if _, err := io.Copy(h, untilDone{ctx, fh}); err != nil {
 		return err
 	}
 	var got [32]byte
@@ -230,6 +230,20 @@ func (s *Store) check(path string, want [32]byte) error {
 		return fmt.Errorf("%w: %s", ErrMismatch, filepath.Base(path))
 	}
 	return nil
+}
+
+// untilDone is a reader that stops when its context ends, so that a large file is not read for a caller who has
+// gone.
+type untilDone struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (u untilDone) Read(p []byte) (int, error) {
+	if err := u.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return u.r.Read(p)
 }
 
 func syncDir(dir string) error {
