@@ -149,7 +149,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
  "id":"<one-time id>","role":"analyst","time":"2026-12-09T04:18:11Z"}
 ```
 - `id` is the **one-time ID**: 16 random bytes, made by the server. The block number is not signed, because it is not known yet (FR-LED-06).
-- `data` holds **every field recorded** on the screen. A lock PIN appears only as `"lock":"held"` with the SHA-256 of its **encrypted** form (§9). The encryption uses a random nonce, so the PIN cannot be guessed from this fingerprint.
+- `data` holds **every field recorded** on the screen. Of a lock PIN it says only that one is held (`"lock_held": true`). The PIN itself is encrypted and stored apart (§9), after the registration is saved (D-33). `limit:` the block holds no fingerprint of the encrypted PIN, so the ledger cannot prove later which PIN was stored (D-43).
 - **The bytes are made once and stored.** The signature and the code are always checked over the stored bytes, which are never rebuilt.
 
 ### 3.2 The block: the envelope

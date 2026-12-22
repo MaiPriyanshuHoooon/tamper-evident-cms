@@ -13,7 +13,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
 - **Next feature:** M6 F6.3–F6.5 and the M4 re-audit (it covers F1.7); S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M6 F6.3–F6.5 (regular checks) the tests of M5 F5.7 (web addresses behind the screens) and the second security audit of M4. The tests of F6.6, F6.8 and F6.9 are ready; their code starts after F6.3–F6.5 are merged. Each is merged after its own check.
+- **In progress at the same time, each in its own git worktree:** M6 F6.3–F6.5 (regular checks) the tests of M5 F5.7 (web addresses behind the screens) and F5.6 (first users), and the tests for the audit findings of M4 (D-43). The tests of F6.6, F6.8 and F6.9 are ready; their code starts after F6.3–F6.5 are merged. Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -30,6 +30,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q3 · Items "Not examined" (D-29).** Must they also be re-sealed and signed for by the IO, or kept with a reason? *Going on with:* yes, as FR-WF-14 says every item is returned or kept. *Answer before:* the pilot; please ask the laboratory.
 - [ ] **Q4 · Uploaded files at release (D-26).** Should they become "Kept" by themselves, as the SDS says? *Now:* the Lab Manager signs "kept" for each one. *Answer before:* the pilot.
 - [ ] **Q6 · Installation gaps (installation guide).** Who issues and renews the server certificates and keeps the CA key? Who keeps the disk passphrases? How long must files stay on the write-once storage? May one person look after both the main server and the storage? *Going on with:* blanks to fill in the guide. *Answer before:* installation.
+- [ ] **Q12 · Forgotten password or lost phone (D-44).** The documents name no way to set a new password or authenticator. Who may allow it, and with how many signatures? *Going on with:* not possible yet; nobody can replace a password that is set. *Answer before:* pilot.
+- [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
+- [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
 - [ ] **Q9 · Lists of cancelled DSCs (D-38).** The certifying authorities publish a new list regularly. The system has no internet, so the IT staff must bring each new list to both servers. If the newest list is out of date, nobody can sign in or sign. Who brings the lists, and how often? *Going on with:* strict, with a warning in the log. *Answer before:* installation.
 - [ ] **Q8 · What may be corrected (D-37).** After acceptance only free text (offence, exam required, reasons, colour, place of seizure, damage, notes) and, with the Lab Manager's signature, what identifies a device (make, model, serial number, IMEI and similar). A wrong FIR number, date, section, court or police station cannot be corrected. Is that right for the laboratory? *Going on with:* yes, the strict list. *Answer before:* the pilot.
 - [ ] **Q7 · Sign-in time limit (D-11, ADR-014).** An officer is signed out after 2 hours without activity, and after 12 hours in any case. ADR-014 says an analyst back from a long imaging run should not have to sign in again. Is 2 hours right? *Going on with:* 2 and 12 hours. *Answer before:* the pilot.
@@ -432,6 +435,24 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-44 · First users and account set-up (F5.6) — 2026-12-22
+- **Question:** the documents say who the first three users are and that each signs, but not how it is done.  **Chosen:**
+  - One computer with a browser and the signing program, and each officer's token in turn. The server reads the certificate from the token; nobody types a fingerprint. The officers read it on the screen before they sign.
+  - An interrupted installation goes on where it stopped. Once it is finished it can never be opened again.
+  - Each officer sets the password alone, after proving who he or she is with the DSC. The authenticator secret is shown once, as text, and counts only after a correct code is entered. Nobody else learns either.
+  - A password has at least 12 characters. Limits on attempts are as at sign-in (D-35).
+  - These pages need no sign-in, because nobody has an account yet. They are listed apart from the two sign-in addresses.
+  - During installation only the installers may be able to reach the server (installation guide §11). Anyone else with a valid DSC could disturb it, and it would have to be started again.  **Undo cost:** low.
+
+### [ ] D-43 · Rules put right after the second security audit of M4 — 2026-12-22
+- **A newer list of cancelled DSCs:** the two servers receive new lists at different moments. A record that names a list the Auditor does not have yet is stored and marked late, not refused. Refusing it would stop every later record of every officer. Everything else about the record is still checked.
+- **Signed time:** more than 60 seconds in the future is refused. Up to 11 minutes in the past stays allowed.
+- **Text:** a reason needs at least one visible letter or digit. Hidden characters that change the reading order are refused; those that Hindi needs are allowed. Serial number, UIN, UID and cloud ID take plain (ASCII) characters only.
+- **Case number:** no leading zeros, a possible year.
+- **Lock PIN:** its length can no longer be seen in the database. The record does not hold a fingerprint of the stored PIN, so nobody can prove later which PIN was stored; the SDS now says so.
+- **Limit:** at most 500 items in one case.
+- **Tests changed:** the Auditor's test for an unknown list now expects "late".  **Undo cost:** low before real data; the PIN format cannot be changed for rows already stored.
+
 ### [ ] D-42 · Checks before a release or download (F6.8, F6.9) — 2026-12-22
 - **Question:** the SDS leaves some points open.  **Chosen:**
   - Before a release, every file that any record of the case names is read again and compared, older reports too. The Auditor must answer, and must have every record of the case. Any error stops the release.
@@ -675,7 +696,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M4 Workflow (F4.1–F4.13) — code review: FAIL, security audit: FAIL (2026-12-22), being fixed
+### [ ] M4 Workflow (F4.1–F4.16, with F1.6 and F1.7) — second code review: one blocking finding, fixed; second security audit: FAIL, one blocking finding (T1), being fixed (2026-12-22)
 - **Main cause:** six actions were open in the state machine with nothing checking them, so wrong roles, other people's cases and forged blocks got through. F4.4 had been marked done without the change of analyst, and F4.2 without the resubmission. Both are now features of their own.
 - **Blocking:** B1–B5 and S1–S5. **Full record:** [`docs/08-reviews/M4-workflow.md`](docs/08-reviews/M4-workflow.md)
 

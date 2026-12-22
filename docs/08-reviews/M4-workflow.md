@@ -82,7 +82,7 @@ Joint signing of a change of IO; signatures on every checked action; replay and 
 Commit: `fix(workflow): one set of checks for saving and rebuilding; close the M4 review findings`.
 - **Closed in code and tests, waiting for the re-audit:** B1 to B5, N1 to N7, S1, S4, S5, S7 to S11.
 - **Built since, waiting for the re-audit:** S2 (F4.15) and the resubmission and PIN parts of S3 (F4.14, F4.16).
-- **Corrections (F1.7) are built** (2026-12-22). They wait for the re-audit.
+- **Corrections (F1.7) are built** (2026-12-22).
 - **S6 built, waiting for the re-audit:** a session action must carry the number of a live sign-in of that officer.
 - **Still open:** S12, before the first M5 endpoint that saves an action; S13, in M6.
 - **Tests run:** `make test`, all Go packages and the web test passed.
@@ -103,3 +103,23 @@ B1 to B5, N1 to N7 and S1 to S11 were checked again and are closed. S12 and S13 
 | R9 | SDS row on uploaded files; "shipped" marks | SDS fixed; the marks are open |
 
 Also open: smaller clean-ups named by the reviewer (`rule.varies`, duplicate readers, two long files). R4 to R9 come after F6.3–F6.5 are merged, because both change the same files. The second security audit follows.
+
+## Second security audit, with F1.6 and F1.7 (security-auditor, 2026-12-22): FAIL, one blocking finding
+S1 to S11 are closed, checked by attacks and by the committed tests. S12 (F6.8) and S13 stay open as planned; the download check must also run on each download after the case is closed.
+
+| # | Finding | Decision |
+|---|---|---|
+| T1 (blocking) | The Auditor refuses an honest record that names a newer list of cancelled DSCs than it holds, and the whole feed then waits behind it (`auth/revocation.go`) | Such a record is stored and marked late; all other checks still run (D-43) |
+| T2 | A signed time may lie 11 minutes in the future, so a signature can be held back for up to 22 minutes | More than 60 seconds in the future is refused |
+| T3 | An invisible character counts as a reason; look-alike letters pass in device numbers | One visible letter or digit is needed; device numbers are plain letters and digits |
+| T4 | After the Team Lead's approval a correction can still change what was approved; the screen and the second signer do not see the old value | Q10; the screens must show old and new value (F5.7) |
+| T5 | The stored PIN shows its length | Filled up to a fixed length before encryption |
+| T6 | SDS §3.1 says the record holds the fingerprint of the encrypted PIN; it does not | SDS corrected, limit stated |
+| T7 | A PIN reveal reads the analyst again from the working row | With S13 |
+| T8 | The server's database account can choose the number of a sign-in record | Right removed by a migration |
+| T9 | A false receipt in the main database makes the feed skip a record | The receipt's signature is checked before it counts (F6.3, F6.9) |
+| T10 | `318/2026` and `0318/2026` are two cases | Leading zeros and impossible years refused |
+| T11 | A user change signed long ago is saved | The same time rule as for cases |
+| T12 | Very many items in one case hold up everyone | A limit on the items of a case |
+
+T1 to T3, T5, T8 and T10 to T12 are being fixed together with R4 to R8. M4 passes when T1 is fixed and checked again.
