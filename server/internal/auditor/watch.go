@@ -59,9 +59,9 @@ func (a *Auditor) Alerts(ctx context.Context) ([]Alert, error) {
 }
 
 // quickSees tells whether the quick comparison would find these differences again. It does not look at the
-// Auditor's own copy.
+// Auditor's own copy, nor at signatures.
 func quickSees(diffs []Difference) bool {
-	return !slices.ContainsFunc(diffs, func(d Difference) bool { return d.Table == tableCopy })
+	return !slices.ContainsFunc(diffs, func(d Difference) bool { return d.Table == tableCopy || d.Field == fieldSignature })
 }
 
 // record stores a finished check and, for a difference not yet alerted, its alert. fresh is true when it raised
@@ -136,44 +136,76 @@ func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
 }
 
 // Watch runs the checks until ctx ends. On each tick, by the Auditor's clock: a comparison starts when 30 seconds
-// have passed since the last start and none is running; the watch on a missing comparison runs every time, also
-// while a run hangs.
+// have passed since the last start and none is running; the full check starts at the first tick, then each hour,
+// and when an alert is raised; the watch on a missing comparison runs every time, also while a run hangs.
 func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time) {
 	var (
-		lastStart time.Time
-		comparing bool
-		compared  = make(chan struct{}, 1)
+		lastStart, lastFull            time.Time
+		comparing, checking, fullAsked bool
+		compared                       = make(chan bool, 1) // true: a new difference
+		checked                        = make(chan struct{}, 1)
 	)
-	// The run ends with ctx; wait for it.
+	// The runs end with ctx; wait for them.
 	defer func() {
 		if comparing {
 			<-compared
 		}
+		if checking {
+			<-checked
+		}
 	}()
+	startFull := func(now time.Time) {
+		checking, fullAsked, lastFull = true, false, now
+		go func() {
+			defer func() { checked <- struct{}{} }()
+			run, cancel := context.WithTimeout(ctx, fullLimit)
+			defer cancel()
+			res, err := a.Check(run, main)
+			switch {
+			case ctx.Err() != nil:
+			case err != nil:
+				log.Printf("cms-auditor: the full check did not finish: %v", err)
+			case len(res.Differences) > 0:
+				log.Printf("cms-auditor: the full check found %d differences; see the alerts", len(res.Differences))
+			}
+		}()
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-compared:
-			comparing = false
+		case fresh := <-compared:
+			comparing, fullAsked = false, fullAsked || fresh
+		case <-checked:
+			checking = false
 		case <-tick:
 			now := a.now()
 			if !comparing && now.Sub(lastStart) >= compareEvery {
 				comparing, lastStart = true, now
 				go func() {
-					defer func() { compared <- struct{}{} }()
+					fresh := false
+					defer func() { compared <- fresh }()
 					run, cancel := context.WithTimeout(ctx, compareLimit)
 					defer cancel()
-					if _, fresh, err := a.quick(run, main); err != nil && ctx.Err() == nil {
+					var err error
+					if _, fresh, err = a.quick(run, main); err != nil && ctx.Err() == nil {
 						log.Printf("cms-auditor: the comparison did not finish: %v", err)
 					} else if fresh {
 						log.Print("cms-auditor: alert: the main server differs from the Auditor's copy")
 					}
 				}()
 			}
-			if _, err := a.overdue(ctx); err != nil && ctx.Err() == nil {
+			raised, err := a.overdue(ctx)
+			if err != nil && ctx.Err() == nil {
 				log.Printf("cms-auditor: %v", err)
 			}
+			fullAsked = fullAsked || raised
+			if now.Sub(lastFull) >= fullEvery {
+				fullAsked = true
+			}
+		}
+		if fullAsked && !checking {
+			startFull(a.now())
 		}
 	}
 }

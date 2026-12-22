@@ -1,7 +1,7 @@
 package auditor
 
 // The quick comparison of SDS §5.3 (FR-AUD-10): the block codes and working tables of the main database against
-// what the Auditor's own blocks say they should be.
+// what the Auditor's own blocks say they should be. The full check (fullcheck.go) uses the same comparison.
 
 import (
 	"bytes"
@@ -75,13 +75,19 @@ var workingTables = []struct{ name, caseColumn, keyColumn string }{
 
 // Compare compares the main database with the Auditor's blocks once. main is signed in as cms_auditor_ro. An
 // error means that the comparison could not finish. A difference is no error: it is in the result, and its alert
-// is stored before Compare returns.
+// is stored before Compare returns. A new difference also runs the full check.
 func (a *Auditor) Compare(ctx context.Context, main *sql.DB) (Result, error) {
-	res, _, err := a.quick(ctx, main)
-	return res, err
+	res, fresh, err := a.quick(ctx, main)
+	if err != nil || !fresh {
+		return res, err
+	}
+	if _, err := a.Check(ctx, main); err != nil {
+		return res, fmt.Errorf("auditor: full check after a difference: %w", err)
+	}
+	return res, nil
 }
 
-// quick is Compare; fresh is true when it raised a new alert.
+// quick is Compare without the full check. fresh is true when it raised a new alert.
 //
 // limit: every block number, block code and working row is read each time, and the blocks of no case are read
 // again when one is added. Upgrade path (SDS §5.3): read only the rows whose xmin changed.
