@@ -414,18 +414,18 @@ func (a *actions) dsc(ctx context.Context, userID string, sig signature) (ledger
 
 // save writes the block or blocks with the package that holds the rules of the action.
 func (a *actions) save(ctx context.Context, sess *auth.Session, ip string, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
-	now, roots, userID := a.now(), a.cfg.Roots, sess.UserID
+	now, userID, guard := a.now(), sess.UserID, guardFor(a.cfg, a.lists, sess, ip)
 	switch first.Action {
 	case actionAssigned:
-		return workflow.ApplyAll(ctx, a.cfg.DB, list, now, roots, a.lists, used)
+		return guard.ApplyAll(ctx, list, now, used)
 	case actionRegistered:
-		b, err := cases.Register(ctx, a.cfg.DB, list[0], now, roots, a.lists, used, a.endDrafts(userID, first, now))
+		b, err := guard.Register(ctx, list[0], now, used, a.endDrafts(userID, first, now))
 		return []ledger.Block{b}, err
 	case actionResubmitted:
-		b, err := workflow.Apply(ctx, a.cfg.DB, list[0], now, roots, a.lists, used, a.endDrafts(userID, first, now))
+		b, err := guard.Apply(ctx, list[0], now, used, a.endDrafts(userID, first, now))
 		return []ledger.Block{b}, err
 	}
-	b, err := guardFor(a.cfg, a.lists, sess, ip).Apply(ctx, list[0], now, used)
+	b, err := guard.Apply(ctx, list[0], now, used)
 	return []ledger.Block{b}, err
 }
 
@@ -452,7 +452,7 @@ func (a *actions) reveal(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		refuse(w, err)
 		return
 	}
-	secret, b, err := workflow.RevealSecret(ctx, a.cfg.DB, s, a.now(), a.cfg.Roots, a.lists, a.cfg.LockKey, used)
+	secret, b, err := guardFor(a.cfg, a.lists, sess, address(r)).RevealSecret(ctx, s, a.now(), a.cfg.LockKey, used)
 	defer clear(secret)
 	if errors.Is(err, workflow.ErrNotRevealed) {
 		// The block is saved and stays; the cause names key IDs only.

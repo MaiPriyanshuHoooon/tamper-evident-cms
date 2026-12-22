@@ -42,7 +42,7 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 	case actionReleased:
 		return g.release(ctx, c.Case, s, savedAt, also)
 	case actionDownloaded:
-		if _, err := g.ready(ctx, c.Case, nil); err != nil {
+		if _, err := g.ready(ctx, c.Case, nil, false); err != nil {
 			return ledger.Block{}, g.refused(ctx, c.Case, err)
 		}
 	case actionReceived:
@@ -50,7 +50,8 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 			return ledger.Block{}, g.refused(ctx, c.Case, err)
 		}
 	}
-	return Apply(ctx, g.DB, s, savedAt, g.Roots, g.Lists, also...)
+	b, err := Apply(ctx, g.DB, s, savedAt, g.Roots, g.Lists, also...)
+	return b, g.refused(ctx, c.Case, err)
 }
 
 // release saves report.released. The checks and the reading of the files are made before the ledger lock is taken;
@@ -59,7 +60,7 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 // limit: a file changed between its reading and the saving is not seen here; the officer's own comparison at
 // download (FR-AUD-12) and the nightly file check (F6.10) are the controls.
 func (g Guard) release(ctx context.Context, caseRef string, s ledger.Signed, savedAt time.Time, also []ledger.CheckFunc) (ledger.Block, error) {
-	c, err := g.ready(ctx, caseRef, nil)
+	c, err := g.ready(ctx, caseRef, nil, false)
 	if err != nil {
 		return ledger.Block{}, g.refused(ctx, caseRef, err)
 	}
@@ -74,12 +75,13 @@ func (g Guard) release(ctx context.Context, caseRef string, s ledger.Signed, sav
 		}
 		return check(ctx, tx, next)
 	}
-	return ledger.AppendChecked(context.WithoutCancel(ctx), g.DB, s, savedAt, ledger.Then(unchanged, also...))
+	b, err := ledger.AppendChecked(context.WithoutCancel(ctx), g.DB, s, savedAt, ledger.Then(unchanged, also...))
+	return b, g.refused(ctx, caseRef, err)
 }
 
 // CheckDownload makes the checks of a release before a released report is given out, each time.
 func (g Guard) CheckDownload(ctx context.Context, caseRef string) error {
-	_, err := g.ready(ctx, caseRef, rules[actionDownloaded].cases)
+	_, err := g.ready(ctx, caseRef, rules[actionDownloaded].cases, true)
 	if err != nil {
 		return g.refused(ctx, caseRef, err)
 	}
@@ -88,9 +90,9 @@ func (g Guard) CheckDownload(ctx context.Context, caseRef string) error {
 
 // ready is the check of SDS §5.2: the check of an opening, then an Auditor that answers, no hold, a receipt for
 // every block, the same count on both servers and every file as recorded. states, when given, are the case states
-// that allow what is asked.
-func (g Guard) ready(ctx context.Context, caseRef string, states []CaseState) (checked, error) {
-	c, err := g.check(ctx, caseRef)
+// that allow what is asked; rows is false when a block is saved next (Guard.check).
+func (g Guard) ready(ctx context.Context, caseRef string, states []CaseState, rows bool) (checked, error) {
+	c, err := g.check(ctx, caseRef, rows)
 	if err != nil {
 		return c, err
 	}

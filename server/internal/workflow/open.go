@@ -21,7 +21,6 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
 // ErrCheckFailed means that a case or one of its files did not pass its check: it must not be shown or released.
@@ -51,9 +50,10 @@ type Opened struct {
 
 // failedCheck names the check that failed, for the log: what never holds anything of the record.
 type failedCheck struct {
-	what  string
-	block int64
-	cause error // may be nil
+	what    string
+	block   int64
+	cause   error  // may be nil
+	caseRef string // set when the caller may not know which case it was
 }
 
 func (f failedCheck) Error() string {
@@ -74,7 +74,7 @@ func (f failedCheck) Unwrap() []error {
 // Open reads the case at one moment and checks it. A case that fails is an error wrapping ErrCheckFailed: the
 // Auditor is told and the refusal is queued as an audit event. An Auditor that does not answer is no error.
 func (g Guard) Open(ctx context.Context, caseRef string) (Opened, error) {
-	c, err := g.check(ctx, caseRef)
+	c, err := g.check(ctx, caseRef, true)
 	if err != nil {
 		return Opened{}, g.refused(ctx, caseRef, err)
 	}
@@ -112,7 +112,9 @@ type checked struct {
 
 // check asks the Auditor, then reads and checks the case in one transaction, which is always rolled back: what it
 // writes are only the expected rows, in temporary tables. No row is ever repaired.
-func (g Guard) check(ctx context.Context, caseRef string) (checked, error) {
+// Without rows the working rows are not compared: the caller saves a block next, and compares them then, under the
+// ledger lock.
+func (g Guard) check(ctx context.Context, caseRef string, rows bool) (checked, error) {
 	fail := func(err error) (checked, error) { return checked{}, fmt.Errorf("workflow: open: %w", err) }
 	var c checked
 	// The Auditor is asked first, so that a block saved in between is not taken for a removed one.
@@ -160,8 +162,10 @@ func (g Guard) check(ctx context.Context, caseRef string) (checked, error) {
 		return fail(err)
 	}
 	c.Held = c.state.Held || c.count.Held
-	if err := checkRows(ctx, tx, caseRef, c.Blocks); err != nil {
-		return fail(err)
+	if rows {
+		if err := checkRows(ctx, tx, caseRef, c.Blocks); err != nil {
+			return fail(err)
+		}
 	}
 	return c, nil
 }
@@ -219,25 +223,9 @@ func checkBytes(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error {
 // receipt only, until the Auditor writes holds (F6.11).
 func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (State, *cases.Log, error) {
 	fail := func(err error) (State, *cases.Log, error) { return State{}, nil, err }
-	rows, err := tx.QueryContext(ctx, `SELECT n, envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n`)
+	h, err := userHistory(ctx, tx)
 	if err != nil {
 		return fail(err)
-	}
-	defer rows.Close()
-	var noCase []ledger.Block
-	for rows.Next() {
-		var b ledger.Block
-		if err := rows.Scan(&b.N, &b.Envelope); err != nil {
-			return fail(err)
-		}
-		noCase = append(noCase, b)
-	}
-	if err := rows.Err(); err != nil {
-		return fail(err)
-	}
-	h, err := users.HistoryOf(noCase)
-	if err != nil {
-		return fail(failedCheck{what: "the record of users"})
 	}
 	var s State
 	prior := &cases.Log{}

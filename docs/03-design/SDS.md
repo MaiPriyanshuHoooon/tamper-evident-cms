@@ -215,6 +215,16 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 
 **An earlier block that cannot be read.** The case's blocks are read once for each action. If one cannot be read, the action is refused and the refusal names that block (`ledger.ErrDamagedBlock`).
 
+**As built: the rows are compared before every action** (step 4; `workflow.compareRows`).
+- **The case's rows** of `cases`, `case_files` and `items` are compared with what its blocks give, by the same code as on opening (§5.1): the blocks are written into temporary tables inside a savepoint, compared both ways, and the savepoint is rolled back. A case that has blocks and no rows fails. This is done after every other check, just before the new rows are written.
+- **The users the action relies on** (the actor, the other signers and the officers named in the data): each row of `users` must equal the record that the user blocks give at that moment. A registration compares the row of the officer who registers.
+- **A difference** refuses the action (`ErrCheckFailed`): no block is saved and no row is written. The web address answers `check_failed`, as for a failed opening check, the refusal is recorded (audit action `case.check`) and the Auditor is told.
+- One click for several cases compares each case; one changed row refuses the whole click. A reveal of a lock PIN is compared before its block is saved, so no block says that a secret was shown when it was not.
+- The temporary tables must never be committed: a prepared statement of the same connection would then keep writing to the real tables behind them.
+- Time added to one action, measured on a shared 4-core machine under other load: about 10 to 40 ms for a case of 100 blocks, and about 10 to 150 ms for 400 blocks, most when many of them are corrections.
+- `limit:` the blocks of the case are written again for each action, under the one lock. For very large cases the expected rows could be kept between actions.
+- `limit:` not compared here: sign-ins, sessions, secrets, files of the store, and the rows of users the action does not rely on. A change of users does not compare the row that it replaces.
+
 **Limits on what is entered** (refused when the block is made, and by every later check):
 - The case number looks like `311/2026`: no leading zero, and a year from 2000 to the year of saving in India.
 - A case has at most 500 items.
@@ -379,6 +389,7 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 - `report.released` and `report.downloaded` are saved only after step 1. A refusal says which part failed: `check_failed`, `no_auditor`, `held`, `awaiting_auditor` or `case_changed`. Only a failed check raises an alert.
 - **Every file that a block of the case names** is read again from storage, in pieces: documents, photographs, uploaded evidence files, every report and tool log, superseded ones too, and seal impressions. A changed or missing file fails the check.
 - The files are read before the ledger lock is taken. Under the lock the case must still have exactly the blocks that were checked.
+- Before a release or a download is saved, the working rows are compared once, under the lock (§3.3), not also before the files are read. A download that saves nothing (`CheckDownload`) compares them in the check of step 1.
 - The reading stops if the page that asked is closed. A release that has passed is saved even then. These two requests may take up to one hour.
 - The receipt of an uploaded evidence file (`items.received`) reads that file again first. It needs no Auditor. Recording a mismatch stays possible.
 - A rebuild of the tables and the Auditor's checks read no file.

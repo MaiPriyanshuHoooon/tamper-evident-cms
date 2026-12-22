@@ -8,10 +8,12 @@
 
 ## Decision
 - `cms-server` uses the same function. It writes into temporary tables with the form of `cases`, `case_files` and `items`, and compares both ways. The transaction is rolled back.
+- The same comparison is made before an action is saved, under the ledger lock, inside a savepoint that is rolled back (SDS §3.3). The action's own transaction is committed afterwards, so the temporary tables must be undone first: a prepared statement would otherwise keep writing to `public` behind a temporary table of the same name.
 - `bootstrap` grants `cms_app` the right to make temporary tables in the database.
 
 ## Consequences
 - One rule for the rows, in one place.
 - `cms_app` has one right more. It still cannot make a permanent table, and cannot change the ledger.
-- Each opening makes and drops three tables. `limit:` under heavy use this grows the database's own catalogue; the upgrade is to compare in the program instead.
+- An action of 100 blocks takes about 10 to 40 ms longer (measured on a shared 4-core machine).
+- Each opening and each action makes and drops three tables. `limit:` under heavy use this grows the database's own catalogue; the upgrade is to compare in the program instead.
 - An installation made before this runs `bootstrap` again.

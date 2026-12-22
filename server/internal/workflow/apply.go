@@ -81,7 +81,8 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 		if err != nil {
 			return err
 		}
-		after, err := checkBlock(ctx, fileStore{tx: tx}, c, e, cur, prior, liveUsers(tx), roots, lists)
+		who, relied := recordingUsers(liveUsers(tx))
+		after, err := checkBlock(ctx, fileStore{tx: tx}, c, e, cur, prior, who, roots, lists)
 		if err != nil {
 			return err
 		}
@@ -90,6 +91,10 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 			if err := auth.CheckSignIn(ctx, tx, e.Session, c.Actor, e.SavedAt); err != nil {
 				return fmt.Errorf("workflow: %w", err)
 			}
+		}
+		// Last before the write: what is refused for another reason is refused with that reason.
+		if err := compareRows(ctx, tx, c.Case, blocks, relied(), next.N); err != nil {
+			return err
 		}
 		return writeDecision(ctx, tx, c, e.SavedAt, next.N, prior, after)
 	}

@@ -96,6 +96,7 @@ The screens show the records of the system. No list is split into pages by the s
   - "The case is on hold": no action can be taken on it.
   - "A record was added while the case was being checked": open the page again and repeat.
 - A receipt of an uploaded evidence file is also stopped if the stored file has changed. Record the difference instead.
+- **When a signed step is refused because a record was changed.** Before any step is saved, the system compares what it holds about the case, and about the officers the step names, with the ledger. If something was changed outside the system, the step is not saved. The message says the case "did not pass its check"; it is the same message as on opening a case. Do not sign again and do not try another way. Tell the Lab Manager. The refusal is recorded, the Auditor server is told, and the changed record is left as it is.
 - A corrected record shows the old value, the new value and the reason.
 - **Remaining steps** and **Files and fingerprints** are below. Point at a shortened fingerprint to see it in full.
 
