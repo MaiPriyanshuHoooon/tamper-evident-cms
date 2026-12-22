@@ -6,6 +6,8 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
@@ -35,6 +37,11 @@ var (
 	notAvailable   = refusal{http.StatusConflict, "not_available", "Release and download of a report are not available yet."}
 	useReveal      = refusal{http.StatusConflict, "use_reveal", "A lock PIN is revealed from its own button."}
 	unknownName    = refusal{http.StatusUnprocessableEntity, "unknown_action", "The server does not know this action."}
+	notYourFile    = refusal{http.StatusUnprocessableEntity, "file", "A file named here is not one you uploaded. Upload it again."}
+	wrongPrint     = refusal{http.StatusUnprocessableEntity, "fingerprint", "The file arrived changed: its fingerprint is not the one your computer made. Upload it again."}
+	fileType       = refusal{http.StatusUnsupportedMediaType, "file_type", "Only PDF, JPEG, PNG and raw image files are taken."}
+	fileHeld       = refusal{http.StatusConflict, "file_stored", "The server holds a different record of this file and cannot take it. Tell your administrator."}
+	tooManyDrafts  = refusal{http.StatusTooManyRequests, "too_many", "Too many cases are waiting as drafts. Register one of them first."}
 	invalidData    = refusal{http.StatusUnprocessableEntity, "invalid", "Something in the record is missing or not in the expected form."}
 	mismatch       = refusal{http.StatusUnprocessableEntity, "mismatch", "The evidence does not match what was registered. Do not sign. Tell the Lab Manager."}
 	badSignature   = refusal{http.StatusUnprocessableEntity, "signature", "The signature was not accepted. Sign with your own registered DSC."}
@@ -88,3 +95,6 @@ func refuse(w http.ResponseWriter, err error) {
 	w.Header().Set("Cms-Error", r.code)
 	http.Error(w, r.words, r.status)
 }
+
+// utf8NoNUL reports whether the database can hold s as text.
+func utf8NoNUL(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }

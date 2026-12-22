@@ -58,6 +58,8 @@ var officers = []auth.Role{auth.IO, auth.LabManager, auth.TeamLead, auth.Analyst
 func Routes(cfg Config) []Route {
 	s := &signIns{cfg: cfg, challenges: newChallenges(), failures: newLimiter()}
 	a := &actions{cfg: cfg, lists: &auth.RevocationLists{DB: cfg.DB}}
+	up := &uploads{cfg: cfg}
+	d := &drafts{cfg: cfg}
 	routes := []Route{
 		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Handle: s.challenge},
 		{Method: "POST", Path: "/api/sign-in", Public: true, Handle: s.signIn},
@@ -66,6 +68,10 @@ func Routes(cfg Config) []Route {
 		{Method: "POST", Path: "/api/actions/prepare", Roles: officers, Handle: a.prepare},
 		{Method: "POST", Path: "/api/actions/commit", Roles: officers, Handle: a.commit},
 		{Method: "POST", Path: "/api/actions/{id}/reveal", Roles: []auth.Role{auth.Analyst}, Handle: a.reveal},
+		{Method: "POST", Path: "/api/files", Roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst}, Handle: up.upload},
+		{Method: "POST", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.create},
+		{Method: "PUT", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.save},
+		{Method: "PUT", Path: "/api/drafts/{id}/items/{mark}/lock", Roles: []auth.Role{auth.IO}, Handle: d.lock},
 	}
 	for i := range routes {
 		routes[i].Handle = onlyOwnPages(cfg.Origin, routes[i].Handle)

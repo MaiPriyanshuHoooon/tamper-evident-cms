@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -46,6 +47,17 @@ func (d Data) CheckStored(ctx context.Context, tx *sql.Tx) error {
 		return err
 	}
 	return checkPhotographs(ctx, tx, d.Items)
+}
+
+// Files is every stored file that the data names: its documents and the condition photographs of its items.
+func (d Data) Files() []Document {
+	out := slices.Clone(d.Documents)
+	for _, it := range d.Items {
+		for _, p := range it.ConditionSeized.Photographs {
+			out = append(out, Document{SHA256: p})
+		}
+	}
+	return out
 }
 
 // registration is one parsed case.registered or case.resubmitted block.

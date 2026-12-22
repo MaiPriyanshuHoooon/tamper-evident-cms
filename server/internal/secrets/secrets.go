@@ -178,27 +178,96 @@ func Seal(ctx context.Context, db *sql.DB, k Key, caseRef, mark string, registra
 	if !held[mark] {
 		return fmt.Errorf("secrets: the latest registration of case %s holds no lock for item %q", caseRef, mark)
 	}
-	g, err := k.gcm()
-	if err != nil {
+	if err := SealNew(ctx, tx, k, caseRef, mark, registration, secret); err != nil {
 		return err
-	}
-	nonce := make([]byte, g.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return fmt.Errorf("secrets: nonce: %w", err)
-	}
-	filled := make([]byte, filledLen)
-	defer clear(filled)
-	binary.BigEndian.PutUint16(filled, uint16(len(secret)))
-	copy(filled[2:], secret)
-	ct := g.Seal(nil, nonce, filled, aad(caseRef, mark, registration))
-	if _, err := tx.ExecContext(ctx, `INSERT INTO item_secrets (case_ref, mark, registration, key_id, nonce, ciphertext)
-		VALUES ($1, $2, $3, $4, $5, $6)`, caseRef, mark, registration, k.ID, nonce, ct); err != nil {
-		return fmt.Errorf("secrets: store: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("secrets: store: %w", err)
 	}
 	return nil
+}
+
+// SealNew is Seal without its checks, in the transaction of the registration block itself, so that the block and
+// the secret are saved together or not at all. The caller has read from that block's data that the item holds a
+// lock; registration is that block's number.
+func SealNew(ctx context.Context, tx *sql.Tx, k Key, caseRef, mark string, registration int64, secret []byte) error {
+	if len(secret) == 0 || len(secret) > maxSecret {
+		return fmt.Errorf("secrets: secret must be 1 to %d bytes", maxSecret)
+	}
+	nonce, ct, err := k.seal(secret, aad(caseRef, mark, registration))
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO item_secrets (case_ref, mark, registration, key_id, nonce, ciphertext)
+		VALUES ($1, $2, $3, $4, $5, $6)`, caseRef, mark, registration, k.ID, nonce, ct); err != nil {
+		return fmt.Errorf("secrets: store: %w", err)
+	}
+	return nil
+}
+
+// seal encrypts secret, filled up to filledLen, under a fresh nonce, bound to aad.
+func (k Key) seal(secret, aad []byte) (nonce, ct []byte, err error) {
+	g, err := k.gcm()
+	if err != nil {
+		return nil, nil, err
+	}
+	nonce = make([]byte, g.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, nil, fmt.Errorf("secrets: nonce: %w", err)
+	}
+	filled := make([]byte, filledLen)
+	defer clear(filled)
+	binary.BigEndian.PutUint16(filled, uint16(len(secret)))
+	copy(filled[2:], secret)
+	return nonce, g.Seal(nil, nonce, filled, aad), nil
+}
+
+// errDecrypt: the key is not the one used, or the stored value is not what was stored for this item.
+var errDecrypt = errors.New("cannot decrypt")
+
+// open gives back the secret that seal encrypted.
+func (k Key) open(nonce, ct, aad []byte) ([]byte, error) {
+	g, err := k.gcm()
+	if err != nil {
+		return nil, err
+	}
+	if len(nonce) != g.NonceSize() {
+		return nil, errors.New("secrets: stored nonce has the wrong length")
+	}
+	plain, err := g.Open(nil, nonce, ct, aad)
+	if err != nil {
+		return nil, errDecrypt // the cause names no data
+	}
+	if len(plain) != filledLen || int(binary.BigEndian.Uint16(plain)) > maxSecret {
+		clear(plain)
+		return nil, errors.New("secrets: stored secret is not in the expected form")
+	}
+	return plain[2 : 2+binary.BigEndian.Uint16(plain)], nil
+}
+
+// draftAAD binds a ciphertext to its draft and item. It can never equal an aad of a stored secret, whose first
+// four bytes are the length of a case reference.
+func draftAAD(draft, mark string) []byte {
+	b := append([]byte("draft\x00"), draft...)
+	b = append(b, 0)
+	return append(b, mark...)
+}
+
+// SealDraft encrypts the lock secret of an item of a case that is not registered yet (D-33).
+func SealDraft(k Key, draft, mark string, secret []byte) (nonce, ciphertext []byte, err error) {
+	if len(secret) == 0 || len(secret) > maxSecret {
+		return nil, nil, fmt.Errorf("secrets: secret must be 1 to %d bytes", maxSecret)
+	}
+	return k.seal(secret, draftAAD(draft, mark))
+}
+
+// OpenDraft decrypts what SealDraft made, to store it under the registration. The caller zeroes the result.
+func OpenDraft(k Key, draft, mark string, nonce, ciphertext []byte) ([]byte, error) {
+	secret, err := k.open(nonce, ciphertext, draftAAD(draft, mark))
+	if errors.Is(err, errDecrypt) {
+		return nil, fmt.Errorf("secrets: cannot decrypt the secret of a draft with key %s", k.ID)
+	}
+	return secret, err
 }
 
 // Reveal returns the secret to the analyst assigned to the item and to no one else.
@@ -233,21 +302,10 @@ func Reveal(ctx context.Context, db *sql.DB, k Key, caseRef, mark, actor string,
 		caseRef, mark, registration).Scan(&keyID, &nonce, &ct); err != nil {
 		return nil, fmt.Errorf("secrets: read: %w", err)
 	}
-	g, err := k.gcm()
-	if err != nil {
-		return nil, err
-	}
-	if len(nonce) != g.NonceSize() {
-		return nil, errors.New("secrets: stored nonce has the wrong length")
-	}
-	plain, err := g.Open(nil, nonce, ct, aad(caseRef, mark, registration))
-	if err != nil {
-		// The cause names no data. keyID helps an operator find the right key.
+	secret, err := k.open(nonce, ct, aad(caseRef, mark, registration))
+	if errors.Is(err, errDecrypt) {
+		// keyID helps an operator find the right key.
 		return nil, fmt.Errorf("secrets: cannot decrypt (stored key %s, given key %s)", keyID, k.ID)
 	}
-	if len(plain) != filledLen || int(binary.BigEndian.Uint16(plain)) > maxSecret {
-		clear(plain)
-		return nil, errors.New("secrets: stored secret is not in the expected form")
-	}
-	return plain[2 : 2+binary.BigEndian.Uint16(plain)], nil
+	return secret, err
 }

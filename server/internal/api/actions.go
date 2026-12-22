@@ -143,22 +143,25 @@ func contentData(raw json.RawMessage) (map[string]any, error) {
 // the state of the case and the data.
 func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm, content []byte) error {
 	if f.Action == actionRegistered {
-		return a.mayRegister(ctx, tx, f)
+		return a.mayRegister(ctx, tx, sess, f)
 	}
-	if _, err := ownCase(ctx, tx, sess, f.CaseRef); err != nil {
+	blocks, err := ownCase(ctx, tx, sess, f.CaseRef)
+	if err != nil {
 		return err
 	}
 	if f.Action == actionReleased || f.Action == actionDownloaded {
 		return notAvailable // until the checks before a release are built (F6.8, audit S12)
 	}
-	signers, err := workflow.Check(ctx, tx, content)
+	signers, err := workflow.Check(ctx, tx, content, func(docs []cases.Document) error {
+		return mayName(ctx, tx, sess.UserID, blocks, docs)
+	})
 	if err == nil && len(signers) > 1 {
 		return secondSigner // F5.9
 	}
 	return err
 }
 
-func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, f actionForm) error {
+func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm) error {
 	if !cases.ValidRef(f.CaseRef) {
 		return invalidData
 	}
@@ -171,6 +174,9 @@ func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, f actionForm) err
 	}
 	d, err := cases.ParseData(f.Data, a.now())
 	if err != nil {
+		return err
+	}
+	if err := mayName(ctx, tx, sess.UserID, nil, d.Files()); err != nil {
 		return err
 	}
 	return d.CheckStored(ctx, tx)
@@ -280,7 +286,7 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		}
 		list = append(list, signed)
 	}
-	blocks, err := a.save(ctx, first, list)
+	blocks, err := a.save(ctx, sess.UserID, first, list)
 	if err != nil {
 		refuse(w, err)
 		return
@@ -353,13 +359,16 @@ func (a *actions) dsc(ctx context.Context, userID string, sig signature) (ledger
 }
 
 // save writes the block or blocks with the package that holds the rules of the action.
-func (a *actions) save(ctx context.Context, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
+func (a *actions) save(ctx context.Context, userID string, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
 	now, roots := a.now(), a.cfg.Roots
 	switch first.Action {
 	case actionAssigned:
 		return workflow.ApplyAll(ctx, a.cfg.DB, list, now, roots, a.lists, used)
 	case actionRegistered:
-		b, err := cases.Register(ctx, a.cfg.DB, list[0], now, roots, a.lists, used)
+		b, err := cases.Register(ctx, a.cfg.DB, list[0], now, roots, a.lists, used, a.endDrafts(userID, first, now))
+		return []ledger.Block{b}, err
+	case actionResubmitted:
+		b, err := workflow.Apply(ctx, a.cfg.DB, list[0], now, roots, a.lists, used, a.endDrafts(userID, first, now))
 		return []ledger.Block{b}, err
 	}
 	b, err := workflow.Apply(ctx, a.cfg.DB, list[0], now, roots, a.lists, used)

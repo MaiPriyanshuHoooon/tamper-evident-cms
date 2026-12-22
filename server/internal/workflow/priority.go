@@ -124,7 +124,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
 		default:
-			if after, err = checkBlock(ctx, fileStore{tx}, c, e, cur, prior, historyUsers(h, b.N), roots, lists); err != nil {
+			if after, err = checkBlock(ctx, fileStore{tx: tx}, c, e, cur, prior, historyUsers(h, b.N), roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
 			if err := writeDecision(ctx, tx, c, e.SavedAt, b.N, prior, after); err != nil {

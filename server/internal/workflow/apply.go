@@ -81,7 +81,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 		if err != nil {
 			return err
 		}
-		after, err := checkBlock(ctx, fileStore{tx}, c, e, cur, prior, liveUsers(tx), roots, lists)
+		after, err := checkBlock(ctx, fileStore{tx: tx}, c, e, cur, prior, liveUsers(tx), roots, lists)
 		if err != nil {
 			return err
 		}
@@ -97,11 +97,20 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 
 // fileStore tells whether the files a block names are stored. The Auditor has no file store (SDS §3.6), so its
 // fileStore is empty and that one check is not made; the nightly file check does it there.
-type fileStore struct{ tx *sql.Tx }
+type fileStore struct {
+	tx *sql.Tx
+	// named, when set, is told which files the action names and may refuse them before they are looked up.
+	named func([]cases.Document) error
+}
 
 func (f fileStore) check(ctx context.Context, docs []cases.Document) error {
 	if f.tx == nil {
 		return nil
+	}
+	if f.named != nil {
+		if err := f.named(docs); err != nil {
+			return err
+		}
 	}
 	return cases.CheckStored(ctx, f.tx, docs)
 }
@@ -109,6 +118,11 @@ func (f fileStore) check(ctx context.Context, docs []cases.Document) error {
 func (f fileStore) checkData(ctx context.Context, d cases.Data) error {
 	if f.tx == nil {
 		return nil
+	}
+	if f.named != nil {
+		if err := f.named(d.Files()); err != nil {
+			return err
+		}
 	}
 	return d.CheckStored(ctx, f.tx)
 }
