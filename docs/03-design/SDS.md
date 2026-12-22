@@ -95,6 +95,7 @@ user_secrets(user_id, password_hash, totp_enc)
 sign_ins(no, user_id, at, ip)                               -- one row for each sign-in; add-only
 sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
 audit_queue(id, event)                                      -- waiting to be sent to the Auditor
+receipt_alerts(n, alerted_at)                               -- blocks alerted as waiting too long; add-only
 ```
 - A file may be named in an action or a draft only by the officer who uploaded it, or in a case whose blocks already name it.
 - A draft keeps each lock secret encrypted and bound to the draft, the case and the mark. In the transaction of the registration it is encrypted again under the block number, stored in `item_secrets`, and the drafts of that case are removed (D-33).
@@ -311,13 +312,19 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
 
-**As built (F6.8).**
+**As built (F6.8, F6.9).**
 - `GET /cases/{ref}?nonce=…` on the Auditor, with the main server's certificate. The case number is escaped in the path. The nonce is 1 to 64 characters; the main server sends a new random one each time.
 - The answer is JSON with the case, the count, the code of the newest block, the algorithm, the Auditor's time, the nonce, `held` and the signature. The signature is ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `code`, `count`, `held`, `nonce`, `time`. A case the Auditor does not know has count 0. `held` is always false until the hold is built (F6.11).
 - The main server takes an answer only if the Auditor's key signed it for this case and this nonce, so an old answer cannot be given again.
 - **No answer** means: the connection failed, it took more than 5 seconds, or the status was 5xx, as while the Auditor starts again. Any other status, and any 200 that is not such a signed answer, fails the check.
 - `POST /checks` with `{"case": ref}` stores an alert of kind `case_check` before it answers. The same case raises no second one until a full check has matched.
 - A receipt counts only after its signature, number, code, case and `case_seq` are checked with the Auditor's key. A row in `receipts` alone proves nothing.
+- **Sending again.** The feed sends each block without a row in `receipts`. Because the Auditor takes blocks only in order, a row that is not its receipt is found when it refuses a later block, or when it is on the newest block: the feed then goes down to the newest genuine receipt and sends the blocks above it.
+- **The 5 minutes.** While it runs, `cms-server` looks every 15 seconds for blocks saved more than 5 minutes ago with no genuine receipt. Each gets one audit event, `receipt.overdue`, with result `alert`, and a line in the server's log. The row in `receipt_alerts` stops a second one.
+
+`limit:` the alert for a waiting block is shown on no screen yet (F6.14), and it reaches the Auditor server only when the audit log is sent there.
+
+`limit:` receipts already checked are not checked again by this watch until the server restarts; opening the case checks them each time.
 
 `limit:` if the Auditor cannot be told of a failed case, the report is not sent again. The refusal is in the audit queue and the server's log, and the Auditor's own comparison looks at the same data.
 

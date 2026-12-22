@@ -97,6 +97,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Officer due** [L 33]: the officer whose turn it is to sign a waiting action.
 - **Signed count** [L 34]: the Auditor's signed answer to "how many records of this case do you hold, and which is the newest?" It shows a record removed from the end of a case.
 - **Nonce** [L 34]: a random value sent with a question and repeated in the signed answer, so that an old answer cannot be used again.
+- **Waiting too long** (alert): raised once for a record that has had no receipt from the Auditor for more than 5 minutes.
 - **Check on opening a case** [L 31]: before a case's history is shown, the Auditor's signed count, the blocks, receipts and table rows are compared. A case that differs is not shown.
 - **Probe** [L 32]: a statement with a new random value that the Auditor runs on the main database. The value must come back through the command log; if it does not, the log is not complete.
 - **Notice** [L 32]: a Super Admin's ordinary database sign-in or health query. It is kept and shown, and is not an alert.

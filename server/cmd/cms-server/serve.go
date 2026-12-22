@@ -23,6 +23,8 @@ const (
 	stopWait = 30 * time.Second
 	// The pause of the block feed after a success and after a failure.
 	feedPause, feedRetry = 2 * time.Second, 5 * time.Second
+	// How often it looks for a block that waits too long for its receipt.
+	waitingEvery = 15 * time.Second
 )
 
 // serve runs the server until ctx ends.
@@ -65,6 +67,7 @@ func (s *server) serve(ctx context.Context) error {
 	defer stop()
 	running.Go(func() { s.lists.Keep(background, store) })
 	running.Go(func() { send(background, sender) })
+	running.Go(func() { watchReceipts(background, sender) })
 
 	served := make(chan error, 1)
 	go func() { served <- srv.ServeTLS(listener, "", "") }()
@@ -93,6 +96,20 @@ func wait(ctx context.Context, d time.Duration) bool {
 		return false
 	case <-time.After(d):
 		return true
+	}
+}
+
+// watchReceipts raises the alert for a block that waits too long for the
+// Auditor's receipt (FR-AUD-06), until ctx ends.
+func watchReceipts(ctx context.Context, sender *feed.Sender) {
+	for pause := time.Duration(0); wait(ctx, pause); pause = waitingEvery {
+		blocks, err := sender.AlertWaiting(ctx)
+		if len(blocks) > 0 {
+			slog.Error("cms-server: alert: blocks have waited more than 5 minutes for the Auditor's receipt; tell the Lab Manager and the Auditor", "blocks", blocks)
+		}
+		if err != nil && ctx.Err() == nil {
+			slog.Error("cms-server: the waiting blocks could not be checked", "err", err)
+		}
 	}
 }
 

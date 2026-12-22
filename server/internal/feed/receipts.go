@@ -6,11 +6,17 @@ package feed
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
+
+// receiptWait is how long a block may wait for its receipt before the alert (FR-AUD-06).
+const receiptWait = 5 * time.Minute
 
 type receiptState int
 
@@ -79,4 +85,103 @@ func (s *Sender) CaseReceipts(ctx context.Context, q querier, caseRef string) (a
 		}
 	})
 	return awaiting, bad, err
+}
+
+// AlertWaiting raises one alert for each block that has waited more than 5 minutes, by the Sender's clock, for the
+// Auditor's receipt, and returns the numbers of the blocks alerted now. An alert is an audit event "receipt.overdue";
+// receipt_alerts remembers it, because the event leaves audit_queue once it is in a block. No network is used: the
+// Auditor cannot know of a block it never got.
+//
+// limit: every receipt is verified at the first call after a start, and then only the new ones; a row changed
+// later is found when its case is opened.
+func (s *Sender) AlertWaiting(ctx context.Context) ([]int64, error) {
+	after := s.judged.Load()
+	var waiting []int64
+	last := after
+	err := s.receipts(ctx, s.conn, `(r.n IS NULL OR b.n > $1)
+		AND NOT EXISTS (SELECT 1 FROM receipt_alerts a WHERE a.n = b.n) ORDER BY b.n`, []any{after},
+		func(n int64, state receiptState) {
+			if state != receiptGood {
+				waiting = append(waiting, n)
+			}
+			last = max(last, n)
+		})
+	if err != nil {
+		return nil, err
+	}
+	// Every block up to here is receipted or alerted, and need not be judged again.
+	if len(waiting) > 0 {
+		last = max(after, waiting[0]-1)
+	}
+	s.judged.Store(last)
+
+	overdue, err := s.overdue(ctx, waiting)
+	if err != nil {
+		return nil, err
+	}
+	var raised []int64
+	for _, n := range overdue {
+		stored, err := s.alert(ctx, n)
+		if err != nil {
+			return raised, fmt.Errorf("feed: alert for block %d: %w", n, err)
+		}
+		if stored {
+			raised = append(raised, n)
+		}
+	}
+	return raised, nil
+}
+
+// overdue returns those of the waiting blocks that were saved more than receiptWait ago.
+func (s *Sender) overdue(ctx context.Context, waiting []int64) (out []int64, err error) {
+	if len(waiting) == 0 {
+		return nil, nil
+	}
+	rows, err := s.conn.QueryContext(ctx, `SELECT n, envelope FROM ledger_blocks WHERE n = ANY($1::bigint[]) ORDER BY n`, waiting)
+	if err != nil {
+		return nil, fmt.Errorf("feed: read the waiting blocks: %w", err)
+	}
+	defer rows.Close()
+	now := s.now()
+	for rows.Next() {
+		var n int64
+		var envelope []byte
+		if err := rows.Scan(&n, &envelope); err != nil {
+			return nil, fmt.Errorf("feed: read the waiting blocks: %w", err)
+		}
+		// A block that cannot be read has no age to wait for: it is alerted at once.
+		var saved struct {
+			At time.Time `json:"saved_at"`
+		}
+		if err := json.Unmarshal(envelope, &saved); errors.Is(err, nil) && now.Sub(saved.At) <= receiptWait {
+			continue
+		}
+		out = append(out, n)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("feed: read the waiting blocks: %w", err)
+	}
+	return out, nil
+}
+
+// alert records the alert of block n once; stored is false when another call had recorded it.
+func (s *Sender) alert(ctx context.Context, n int64) (stored bool, err error) {
+	tx, err := s.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() // no effect after Commit
+	now := s.now()
+	res, err := tx.ExecContext(ctx, `INSERT INTO receipt_alerts (n, alerted_at) VALUES ($1, $2) ON CONFLICT (n) DO NOTHING`, n, now.UTC())
+	if err != nil {
+		return false, err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil || rows == 0 {
+		return false, err
+	}
+	if err := auditlog.Queue(ctx, tx, auditlog.Event{Time: now, Action: "receipt.overdue", Target: fmt.Sprintf("block %d", n), Result: "alert"}); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
 }
