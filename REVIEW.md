@@ -10,9 +10,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B3 / M4 Workflow — in progress
+- **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.6, F6.8 and F6.9 (tests ready, code being written). S12 closes with F6.8.
+- **Next feature:** M6 F6.6, F6.8 and F6.9 (tests ready, code being written). S12 closes with F6.8. Then findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); F5.9; the missing screens of F5.3.
 - **In progress at the same time, each in its own git worktree:** M6 F6.6 (live alert), M6 F6.8 and F6.9 (checks before a release). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
@@ -459,6 +459,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
 
+### [ ] D-48 · After the last security check of M4 — 2026-12-22
+- **N1, a cancelled DSC found late:** the hourly check looks at each signature only once. If a list of cancelled DSCs arrives after that, an old signature is not checked again. **Chosen:** when the Auditor gets a new list, it checks every signature again. This must be done before M6 can pass.
+- **N2, a "late" record:** the Auditor must also store an alert for it, not only the mark.
+- **N3, hidden characters:** a text may hold no invisible character, except the two that Hindi needs. Without this, a correction could add only a character that nobody can see.
+
 ### [ ] D-47 · Choices made for the addresses behind the screens (F5.7) — 2026-12-22
 - **How a case is checked on opening:** its rows are written again from the ledger into temporary tables and compared (ADR-020, Proposed). The application account needs one more right for this: temporary tables only.
 - **Limits:** 100 waiting actions for one officer, 200 drafts for one IO, 20 GiB and one hour for one upload.
@@ -741,7 +746,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M4 Workflow (F4.1–F4.16, with F1.6 and F1.7) — second code review: one blocking finding, fixed; second security audit: one blocking finding (T1), fixed, being checked again (2026-12-22)
+### [ ] M4 Workflow (F4.1–F4.16, with F1.6 and F1.7) — second code review: one blocking finding, fixed; second security audit: one blocking finding (T1), fixed; check of the fixes: PASS (2026-12-22)
 - **Main cause:** six actions were open in the state machine with nothing checking them, so wrong roles, other people's cases and forged blocks got through. F4.4 had been marked done without the change of analyst, and F4.2 without the resubmission. Both are now features of their own.
 - **Blocking:** B1–B5 and S1–S5. **Full record:** [`docs/08-reviews/M4-workflow.md`](docs/08-reviews/M4-workflow.md)
 

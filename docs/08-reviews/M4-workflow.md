@@ -129,4 +129,11 @@ T1 to T3, T5, T8 and T10 to T12 are being fixed together with R4 to R8. M4 passe
 - **Speed (R6):** one more action on a case with 400 corrections went from about 600 ms to 85 ms; a rebuild of it from 70 s to 1.5 s, on a busy computer.
 - **Open as planned:** S12 (F6.8), S13 and T7 (one ticket), T9 (F6.9), T4 (screens of F5.7, Q10), R9 ("shipped" marks).
 - **Tests run:** all Go packages passed; the workflow package also with the race detector.
-- T1 is being checked again by the security auditor before M4 is marked as passed.
+
+## Check of the fixes by the security auditor (2026-12-22): PASS
+- **T1, T2, T3, T5, T8, T10, T11, T12 closed**, each tried by attack on a real database. R4 to R7: old and new code compared, no rule lost.
+- **N1 (blocking for M6, not for M4):** the hourly full check looks only at signatures added since the last matching check (`auditor/fullcheck.go`). A list that reaches the Auditor later and cancels a DSC is not applied to blocks already checked. Someone who controls the main server and holds a cancelled DSC could use this. Fix: check all signatures again when the lists have changed, and refuse a certificate cancelled at or before the saving even if the list was issued later (SDS §3.6).
+- **N2:** a late mark is written in the receipt, but no alert is stored (SDS §3.6 asks for one).
+- **N3:** invisible characters inside a text still pass, and the free fields of an item accept look-alike letters.
+- **For F6.11:** the rebuild accepts a stored hold block without looking at its time, role or signatures.
+- **Not checked:** T4, T7, T9, S12, S13, R9; the web addresses and screens.

@@ -50,3 +50,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **M4 S13** changes how the main server saves, so it needs its own ticket after F1.7.
 - **F6.6** (D-40) needs a way for `cms-server dblog` to read log files that belong to the `postgres` account; the installation guide must give the steps. The nightly backup account must be able to finish its work without an alert.
 - **Lists of cancelled DSCs on the Auditor:** `cms-auditor` must read them from a folder as `cms-server` does (`cmd/cms-server/lists.go`). Built with F6.6.
+- **N1, blocking for M6, 2026-12-22:** the full check (F6.4) must check all signatures again when a new revocation list arrives. **N2:** a late receipt also stores an alert. Both are in `docs/08-reviews/M4-workflow.md` (D-48).
