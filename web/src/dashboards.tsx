@@ -168,7 +168,7 @@ export function TeamLeadDashboardView({ data, picks, onPick }: { data: TeamLeadD
           <span>Case {data.assign[0].case_ref} · accepted by the Lab Manager on {formatDateTime(data.assign[0].accepted_at)}</span>
         )}
       </PageHead>
-      <Kpis items={[["Cases awaiting assignment", data.awaiting_assignment], ["Items in examination", data.in_examination], ["Awaiting my review", data.awaiting_review], ["Returned for changes", data.returned]]} />
+      <Kpis items={[["Cases awaiting assignment", data.awaiting_assignment], ["Cases in examination", data.in_examination], ["Awaiting my review", data.awaiting_review], ["Returned for changes", data.returned]]} />
       <div className="columns">
         <Card title="Analysts available" note="Open items">
           <Table

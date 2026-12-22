@@ -19,6 +19,8 @@ export class ApiError extends Error {
   constructor(
     readonly kind: ErrorKind,
     message: string,
+    /** The server's fixed code for a refusal of a case endpoint (Cms-Error). */
+    readonly code = "",
   ) {
     super(message);
   }
@@ -33,8 +35,35 @@ const messages: Record<ErrorKind, string> = {
   server: "The server reported an error. Try again, and tell your administrator if it continues.",
 };
 
-export function errorFor(status: number, detail = "", retryAfter: string | null = null): ApiError {
-  if (status === 429) {
+// The words for each code of the header Cms-Error (server/internal/api/refuse.go).
+const codes: Record<string, string> = {
+  bad_request: "The server could not read the request.",
+  too_large: "What was sent is too large.",
+  not_allowed: "You may not take this action.",
+  not_found: "There is no such record for you.",
+  not_prepared: "This action is no longer waiting. Start it again.",
+  too_many: "Too many actions or drafts are waiting. Finish or sign them first, or try again in a few minutes.",
+  out_of_order: "The case is not in a state for this action. Open the page again.",
+  held: "The case is on hold. No action can be taken on it.",
+  case_exists: "A case with this reference is already registered.",
+  second_signature: "This action needs a second officer to sign, which cannot be done from the screens yet.",
+  not_available: "Release and download of a report are not available yet.",
+  use_reveal: "A lock PIN is revealed from its own button.",
+  unknown_action: "The server does not know this action.",
+  invalid: "Something in the record is missing or not in the expected form.",
+  mismatch: "The evidence does not match what was registered. Do not sign. Tell the Lab Manager.",
+  signature: "The signature was not accepted. Sign with your own registered DSC.",
+  revocation_list: "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator.",
+  file: "A file named here is not one you uploaded. Attach it again.",
+  fingerprint: "The file arrived changed: its fingerprint is not the one your computer made. Attach it again.",
+  file_type: "Only PDF, JPEG, PNG and raw image files are taken.",
+  file_stored: "The server holds a different record of this file and cannot take it. Tell your administrator.",
+  check_failed: "This case did not pass its check and is not shown. The refusal has been recorded. Tell the Lab Manager.",
+};
+
+export function errorFor(status: number, detail = "", retryAfter: string | null = null, code = ""): ApiError {
+  const known = Object.hasOwn(codes, code) ? codes[code] : undefined;
+  if (status === 429 && !known) {
     const wait = retryAfter && /^\d+$/.test(retryAfter) ? `after ${retryAfter} seconds` : "later";
     return new ApiError("rejected", `Too many tries. Try again ${wait}.`);
   }
@@ -44,6 +73,7 @@ export function errorFor(status: number, detail = "", retryAfter: string | null 
     : status === 404 ? "not_found"
     : status >= 500 ? "server"
     : "rejected";
+  if (known) return new ApiError(kind, known, code);
   const text = kind === "rejected" && detail.trim() ? `${messages.rejected} ${detail.trim()}` : messages[kind];
   return new ApiError(kind, text);
 }
@@ -83,7 +113,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
     throw new ApiError("unreachable", messages.unreachable);
   }
   if (res.status === 401 && !MAY_BE_SIGNED_OUT.test(path)) sessionEnded();
-  if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"));
+  if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"), res.headers.get("Cms-Error") ?? "");
   if (res.status === 204) return undefined as T;
   // A page that is not JSON means the endpoint is not there.
   if (!res.headers.get("Content-Type")?.includes("application/json")) {
@@ -201,6 +231,8 @@ export interface Timeline {
     ledger_block: number;
     receipt: boolean;
     fingerprint?: string;
+    /** On a correction: the block it corrects, why, and each value before and after. */
+    correction?: { corrects: number; reason: string; changes: { field: string; mark?: string; old: string; new: string }[] };
   }[];
   remaining: { step: number; action: string; state: "awaiting" | "progress" }[];
   files: { name: string; sha256: string }[];
@@ -213,9 +245,11 @@ export interface Stored {
   alg: string;
 }
 /** The server fingerprints what it receives. limit: the browser holds the file while it is sent. */
-export function uploadFile(name: string, bytes: Blob) {
+export function uploadFile(name: string, bytes: Blob, sha256: string) {
   const form = new FormData();
   form.append("file", bytes, name);
+  // After the file: the server compares it with what arrived and keeps nothing that differs.
+  form.append("sha256", sha256);
   return request<Stored>("POST", "/api/files", form);
 }
 export const createDraft = (draft: unknown) => request<{ id: string }>("POST", "/api/drafts", draft);

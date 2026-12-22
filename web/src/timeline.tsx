@@ -25,6 +25,9 @@ export function checkStatus(result: CheckResult, good: string): StatusValue {
 
 export const allMatch = (t: Timeline) => !t.on_hold && t.case_blocks.missing === 0 && CHECKS.every(([k]) => t.checks[k] === "match");
 
+/** A check that has not run is not a failed one, and is not said to be one. */
+const differs = (t: Timeline) => t.case_blocks.missing > 0 || CHECKS.some(([k]) => t.checks[k] !== "match" && t.checks[k] !== "pending");
+
 export function TimelineView({ data }: { data: Timeline }) {
   const { count, missing } = data.case_blocks;
   return (
@@ -35,9 +38,12 @@ export function TimelineView({ data }: { data: Timeline }) {
       {data.on_hold && (
         <Banner icon="pause" title={`Case ${data.case_ref} is on hold`}>No action can be taken on it until the hold is released.</Banner>
       )}
-      {!allMatch(data) && !data.on_hold && (
-        <Banner icon="warning" title="This case did not pass every check">Do not rely on this page. Tell the Auditor.</Banner>
-      )}
+      {!allMatch(data) && !data.on_hold &&
+        (differs(data) ? (
+          <Banner icon="warning" title="This case did not pass every check">Do not rely on this page. Tell the Auditor.</Banner>
+        ) : (
+          <Banner icon="clock" title="Some checks have not run yet">Nothing that was checked differs. See the list of checks below.</Banner>
+        ))}
       <div className="columns custody">
         <Card title="Custody timeline" note="Every custody step and decision is signed with DSC and added to the ledger">
           {data.steps.length > MAX_ROWS && <p className="total">{data.steps.length} steps are recorded for this case.</p>}
@@ -58,6 +64,16 @@ export function TimelineView({ data }: { data: Timeline }) {
                   <>
                     <strong>{s.action}</strong>
                     {s.fingerprint && <span className="sub">Fingerprint <Hash value={s.fingerprint} /></span>}
+                    {s.correction && (
+                      <>
+                        <span className="sub">Corrects block #{s.correction.corrects}. Reason: {s.correction.reason}</span>
+                        {s.correction.changes.map((c) => (
+                          <span className="sub" key={`${c.mark ?? ""} ${c.field}`}>
+                            {c.mark ? `Item ${c.mark}, ` : ""}{c.field.replaceAll("_", " ")}: was <q>{c.old || "empty"}</q>, now <q>{c.new || "empty"}</q>
+                          </span>
+                        ))}
+                      </>
+                    )}
                     <span className="sub">
                       {s.officer}
                       {s.signature === "session" ? " (session)" : ""} · {ROLE_NAMES[s.role] ?? s.role}

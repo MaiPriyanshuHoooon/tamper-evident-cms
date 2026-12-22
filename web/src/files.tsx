@@ -10,7 +10,7 @@ import { fileBytes, pickFile, SignerError } from "./signer";
 export async function attachFile(signal: AbortSignal): Promise<Attached> {
   await ensureSitting(signal);
   const picked = await pickFile(signal);
-  const stored = await uploadFile(picked.name, await fileBytes(picked, signal));
+  const stored = await uploadFile(picked.name, await fileBytes(picked, signal), picked.sha256);
   if (stored.sha256 !== picked.sha256) {
     throw new ApiError("rejected", "The server's fingerprint differs from the one on this computer. The file was not attached.");
   }

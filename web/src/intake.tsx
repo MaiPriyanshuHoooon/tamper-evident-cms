@@ -1,5 +1,6 @@
-// New case, steps 1 and 2 (ui-spec §4.1: intake-a, intake-b). Step 3, review
-// and sign, has no approved design yet.
+// New case (ui-spec §4.1: intake-a, intake-b). Step 3, review and sign, has no
+// approved design yet: it is a plain list of what is signed, built from the
+// cards of steps 1 and 2.
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { createDraft, saveDraft, saveLock, type Me } from "./api";
 import { formatDateTime } from "./format";
@@ -10,7 +11,7 @@ import {
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
 import { ActionButton, type Outcome } from "./motion";
-import { failureText } from "./sign";
+import { failureText, SignButton, type Signable } from "./sign";
 import { Status } from "./status";
 import { Banner, Card, Choice, Hash, Note, PageHead, Table } from "./ui";
 
@@ -29,6 +30,12 @@ export function draftBody(details: DetailsForm, items: ItemForm[], docs: Doc[]) 
     documents: docs.map((d) => ({ kind: d.kind, name: d.name, sha256: d.sha256, alg: "SHA-256", mark: d.mark })),
     items: items.map(itemData),
   };
+}
+
+/** The one signed block that registers the case and all its items (SDS §10.3). */
+export function registration(details: DetailsForm, items: ItemForm[], docs: Doc[]): Signable {
+  const { case_ref, ...data } = draftBody(details, items, docs);
+  return { action: "case.registered", case_ref, data };
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -51,7 +58,7 @@ function Field({ label, value, set, wide, error, ...input }: {
   );
 }
 
-function Stepper({ step }: { step: 1 | 2 }) {
+function Stepper({ step }: { step: 1 | 2 | 3 }) {
   return (
     <ol className="stepper">
       {["Case details", "Evidence items", "Review and sign"].map((name, i) => (
@@ -299,6 +306,49 @@ export function ItemsTable({ items, docs, onEdit }: { items: ItemForm[]; docs: D
   );
 }
 
+/** Step 3: what the officer signs. The signing program shows the same content before it signs it. */
+export function Review({ details, items, docs, officer, onEdit }: { details: DetailsForm; items: ItemForm[]; docs: Doc[]; officer: string; onEdit: (i: ItemForm) => void }) {
+  const given = (...parts: string[]) => parts.filter(Boolean).join(", ");
+  const rows: [string, string][] = [
+    ["Case reference", details.case_ref], ["Date registered", details.registered_on], ["Unit", details.unit], ["Investigating Officer", officer],
+    ["Nature of offence", details.offence], ["Examination required", details.exam_required],
+    ["Priority requested", given(details.priority_requested, details.priority_reason)],
+    ["FIR", given(details.fir_no, details.fir_date)], ["General Diary", given(details.gd_no, details.gd_date)], ["Court order", given(details.order_no, details.order_date)],
+    ["Police station", details.police_station], ["Sections of law", details.sections], ["Forwarding court", details.court],
+    ["Legal due date", given(details.due_date, details.due_reason)], ["Pending before 1 July 2024", details.pending],
+  ];
+  return (
+    <div className="stack">
+      <Card title="Check before you sign">
+        <dl className="pairs">
+          {rows.filter(([, v]) => v !== "").map(([name, value]) => (
+            <div className="pair" key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      <Card title="Documents">
+        {docs.length === 0 && <p className="empty">No document is attached.</p>}
+        <ul>
+          {docs.map((d) => (
+            <li className="row" key={`${d.mark ?? ""} ${d.sha256}`}>
+              <span className="tile-icon"><Icon name="file" /></span>
+              <span className="grow">{d.name}<span className="sub">SHA-256 <Hash value={d.sha256} /></span></span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <ItemsTable items={items} docs={docs} onEdit={onEdit} />
+      <section className="card pad">
+        <Note icon="usb">One signature covers the case and all its items.</Note>
+        <SignButton wide actions={[registration(details, items, docs)]} />
+      </section>
+    </div>
+  );
+}
+
 /** Whether the form holds anything that is lost when it is closed. A saved draft cannot yet be opened again. */
 export const isTyped = (details: DetailsForm, docs: Doc[], items: ItemForm[], editing: ItemForm | null) =>
   docs.length > 0 || items.length > 0 || editing !== null || Object.values(details).some((v) => v !== "");
@@ -307,7 +357,7 @@ let typed = false;
 export const newCaseTyped = () => typed;
 
 export function NewCaseScreen({ me }: { me: Me }) {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [details, setDetails] = useState(EMPTY_DETAILS);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [items, setItems] = useState<ItemForm[]>([]);
@@ -375,6 +425,7 @@ export function NewCaseScreen({ me }: { me: Me }) {
     }
   };
   const edit = (item: ItemForm) => {
+    setStep(2);
     setEditing(item);
     setLock(NO_LOCK);
     setProblems([]);
@@ -382,13 +433,16 @@ export function NewCaseScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <PageHead trail={step === 1 ? "Home › New case" : `Home › New case › ${details.case_ref}`} title={step === 1 ? "Case details" : "Evidence items"}>
+      <PageHead trail={step === 1 ? "Home › New case" : `Home › New case › ${details.case_ref}`} title={step === 1 ? "Case details" : step === 2 ? "Evidence items" : "Review and sign"}>
         {savedAt && <span>Draft saved {savedAt}</span>}
         <ActionButton act={save} resetKey={JSON.stringify(draftBody(details, items, docs))}>Save draft</ActionButton>
         {step === 1 ? (
           <button type="button" className="btn primary" onClick={next}>Next: evidence items</button>
         ) : (
-          <button type="button" className="btn" onClick={() => { setStep(1); setProblems([]); }}>Back</button>
+          <button type="button" className="btn" onClick={() => { setStep(step === 3 ? 2 : 1); setProblems([]); }}>Back</button>
+        )}
+        {step === 2 && (
+          <button type="button" className="btn primary" disabled={items.length === 0 || editing !== null} onClick={() => setStep(3)}>Next: review and sign</button>
         )}
       </PageHead>
       <Stepper step={step} />
@@ -426,9 +480,9 @@ export function NewCaseScreen({ me }: { me: Me }) {
               problems={problems}
             />
           )}
-          <Note>Step 3, review and sign, is not built yet: its design is not approved. The case cannot be submitted from this page.</Note>
         </div>
       )}
+      {step === 3 && <Review details={details} items={items} docs={docs} officer={me.name ?? me.user_id} onEdit={edit} />}
     </>
   );
 }
