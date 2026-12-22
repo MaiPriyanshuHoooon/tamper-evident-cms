@@ -26,4 +26,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - Security audit: not run
 
 ## Notes
-_None yet._
+- **From the M4 audit, blocking for M5:** S6, a session action must carry the number of a real, live sign-in of that officer, taken from the server's session and never from the caller; `sessions` needs a permanent record number for this. S12, no release or download screen before the file fingerprints are recalculated (F6.8). The request body has the same 1 MB limit as a block (S11).
