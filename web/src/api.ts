@@ -101,8 +101,14 @@ export interface Prepared {
 /** Action names are those of SDS §10.3. One call makes one block, so one case. */
 export const prepareAction = (action: string, case_ref: string, data: unknown) =>
   request<Prepared>("POST", "/api/actions/prepare", { action, case_ref, data });
-export const commitAction = (id: string, chain: string[], signature: string) =>
-  request<{ block: number; code: string }>("POST", `/api/actions/${encodeURIComponent(id)}/commit`, { chain, signature });
+export interface SignedAction {
+  id: string;
+  chain: string[];
+  signature: string;
+}
+/** Saves every action or none (D-19). */
+export const commitActions = (actions: SignedAction[]) =>
+  request<{ blocks: { block: number; code: string }[] }>("POST", "/api/actions/commit", { actions });
 
 // ---- Dashboards: GET /api/dashboard answers for the signed-in role
 

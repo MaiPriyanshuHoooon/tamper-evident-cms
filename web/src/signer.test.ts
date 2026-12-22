@@ -32,7 +32,7 @@ beforeEach(() => {
     "POST /api/actions/prepare": { json: { id: "a1", content: "Y29udGVudA==" } },
     "POST signer:/v1/sign": { json: { id: "s1" } },
     "GET signer:/v1/sign/s1": { json: { state: "done", signatures: ["c2lnMQ=="], chain: ["Y2VydA=="] } },
-    "POST /api/actions/a1/commit": { json: { block: 48223, code: "ab" } },
+    "POST /api/actions/commit": { json: { blocks: [{ block: 48223, code: "ab" }] } },
     "POST signer:/v1/end": { status: 204 },
     "POST /api/sign-out": { status: 204 },
   };
@@ -94,8 +94,8 @@ describe("a signed action", () => {
   it("is prepared, signed and committed, and only then reported as done", async () => {
     const outcome = await settle(signActions(actions, signal()));
     expect(outcome).toEqual({ ok: true, message: "Signed and saved as block 48223." });
-    expect(made().slice(3)).toEqual(["POST /api/actions/prepare", "POST signer:/v1/sign", "GET signer:/v1/sign/s1", "POST /api/actions/a1/commit"]);
-    expect(calls.at(-1)?.body).toEqual({ chain: ["Y2VydA=="], signature: "c2lnMQ==" });
+    expect(made().slice(3)).toEqual(["POST /api/actions/prepare", "POST signer:/v1/sign", "GET signer:/v1/sign/s1", "POST /api/actions/commit"]);
+    expect(calls.at(-1)?.body).toEqual({ actions: [{ id: "a1", chain: ["Y2VydA=="], signature: "c2lnMQ==" }] });
   });
 
   const fails: [string, string, Reply, string][] = [
@@ -111,14 +111,58 @@ describe("a signed action", () => {
     expect(outcome.ok).toBe(false);
     expect(outcome.message).toContain("Nothing was saved.");
     expect(outcome.message).toContain(words);
-    expect(made()).not.toContain("POST /api/actions/a1/commit");
+    expect(made()).not.toContain("POST /api/actions/commit");
   });
 
   it("is not done when the server refuses the commit", async () => {
-    routes["POST /api/actions/a1/commit"] = { status: 409, text: "the case changed" };
+    routes["POST /api/actions/commit"] = { status: 409, text: "the case changed" };
     const outcome = await settle(signActions(actions, signal()));
     expect(outcome.ok).toBe(false);
     expect(outcome.message).toContain("the case changed");
+    expect(outcome.message).toContain("Nothing was saved.");
+  });
+});
+
+describe("several cases signed with one click (D-19)", () => {
+  const two = ["299/2026", "305/2026"].map((case_ref) => ({ action: "items.assigned", case_ref, data: { items: [] } }));
+  const commits = () => calls.filter((c) => c.url.includes("commit"));
+  beforeEach(() => {
+    routes["GET signer:/v1/sign/s1"] = { json: { state: "done", signatures: ["c2lnMQ==", "c2lnMg=="], chain: ["Y2VydA=="] } };
+    routes["POST /api/actions/commit"] = { json: { blocks: [{ block: 48223, code: "ab" }, { block: 48224, code: "cd" }] } };
+  });
+
+  it("sends one request with every signature, after all of them exist", async () => {
+    const outcome = await settle(signActions(two, signal()));
+    expect(outcome).toEqual({ ok: true, message: "Signed and saved as block 48223, 48224." });
+    expect(commits()).toHaveLength(1);
+    expect(commits()[0]?.url).toBe("/api/actions/commit");
+    expect(commits()[0]?.body).toEqual({
+      actions: [
+        { id: "a1", chain: ["Y2VydA=="], signature: "c2lnMQ==" },
+        { id: "a1", chain: ["Y2VydA=="], signature: "c2lnMg==" },
+      ],
+    });
+    expect(made().indexOf("POST /api/actions/commit")).toBeGreaterThan(made().indexOf("GET signer:/v1/sign/s1"));
+  });
+
+  it("sends nothing when the program returns a signature for only some", async () => {
+    routes["GET signer:/v1/sign/s1"] = { json: { state: "done", signatures: ["c2lnMQ=="], chain: ["Y2VydA=="] } };
+    const outcome = await settle(signActions(two, signal()));
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain("Nothing was saved.");
+    expect(commits()).toHaveLength(0);
+  });
+
+  it.each<[string, Reply]>([
+    ["no answer", "down"],
+    ["a server error", { status: 500, text: "x" }],
+    ["fewer blocks than actions", { json: { blocks: [{ block: 48223, code: "ab" }] } }],
+  ])("does not say that nothing was saved after %s to the commit", async (_name, reply) => {
+    routes["POST /api/actions/commit"] = reply;
+    const outcome = await settle(signActions(two, signal()));
+    expect(outcome.ok).toBe(false);
+    expect(outcome.message).toContain("It is not known whether this was saved. Check the custody history before you sign again.");
+    expect(outcome.message).not.toContain("Nothing was saved");
   });
 });
 

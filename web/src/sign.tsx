@@ -2,7 +2,7 @@
 // and signs it, the page sends the signature back (commit). The PIN is typed
 // only in the program.
 import { useEffect, useRef } from "react";
-import { ApiError, asApiError, commitAction, getChallenge, prepareAction, signIn } from "./api";
+import { ApiError, asApiError, commitActions, getChallenge, prepareAction, signIn } from "./api";
 import type { IconName } from "./icons";
 import { ActionButton, type Outcome } from "./motion";
 import { endSitting, hasSitting, pair, sign, SignerError } from "./signer";
@@ -21,20 +21,27 @@ export async function ensureSitting(signal: AbortSignal) {
   if (!hasSitting()) await pair((await getChallenge()).challenge, signal);
 }
 
-/** `ok` only when the server has saved every block. */
+/** True when the request may have been saved: it was sent, and no clear refusal came back. */
+export const outcomeUnknown = (e: unknown, sent: boolean) =>
+  sent && !(e instanceof ApiError && ["rejected", "refused", "signed_out", "not_found"].includes(e.kind));
+
+/** `ok` only when the server has saved every block. One request, so all are saved or none (D-19). */
 export async function signActions(actions: Signable[], signal: AbortSignal): Promise<Outcome> {
-  const blocks: number[] = [];
+  let sent = false;
   try {
     await ensureSitting(signal);
     const prepared = [];
     for (const a of actions) prepared.push(await prepareAction(a.action, a.case_ref, a.data));
     const { chain, signatures } = await sign(prepared.map((p) => p.content), signal);
-    for (const [i, p] of prepared.entries()) blocks.push((await commitAction(p.id, chain, signatures[i] ?? "")).block);
+    if (signatures.length !== prepared.length) throw new SignerError("failed", "The signing program did not sign every item.");
+    sent = true;
+    const { blocks } = await commitActions(prepared.map((p, i) => ({ id: p.id, chain, signature: signatures[i] ?? "" })));
+    if (blocks.length !== prepared.length) throw new ApiError("server", "The server's answer was not complete.");
+    return { ok: true, message: `Signed and saved as block ${blocks.map((b) => b.block).join(", ")}.` };
   } catch (e) {
-    const saved = blocks.length ? `Saved: block ${blocks.join(", ")}. The rest was not saved.` : "Nothing was saved.";
+    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Check the custody history before you sign again." : "Nothing was saved.";
     return { ok: false, message: `${saved} ${failureText(e)}` };
   }
-  return { ok: true, message: `Signed and saved as block ${blocks.join(", ")}.` };
 }
 
 export async function signInWithToken(
