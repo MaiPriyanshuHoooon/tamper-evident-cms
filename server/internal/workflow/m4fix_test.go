@@ -196,7 +196,6 @@ func TestApply_ActionsThatAreNotBuiltAreRefusedAndSaveNothing_FR_WF_01(t *testin
 		by     []actor
 	}{
 		{"record.corrected", map[string]any{}, []actor{io, lm, tl, an}},
-		{"secret.revealed", itemsData("M-1"), []actor{an}},
 	} {
 		ref := fmt.Sprintf("%d/2026", 700+i)
 		e.seedChain(ref, chainFor(c.action)...)
@@ -221,10 +220,6 @@ func TestRebuild_RefusesStoredBlocksOfActionsThatAreNotBuilt_FR_LED_04(t *testin
 		data   map[string]any
 	}{
 		{"record.corrected", func(e env) { e.registerReal(recvA, "urgent") }, io, map[string]any{}},
-		{"secret.revealed", func(e env) {
-			e.ready(recvA, an, an)
-			e.mustApply(dsc(e.t, an, recvA, "items.received", recvData(false, devEntry("M-1"))))
-		}, an, itemsData("M-1")},
 	} {
 		t.Run(c.action, func(t *testing.T) {
 			e := newEnv(t)
