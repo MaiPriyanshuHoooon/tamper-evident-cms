@@ -13,7 +13,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Phase / module:** B3 / M4 Workflow — in progress
 - **Last feature done:** M6 F6.2; M4 F4.14, F4.15, F4.16; the first web screens (M5 F5.1–F5.4, F5.8, partly done)
 - **Next feature:** M1 F1.7, then the M4 re-audit; S12 before the first M5 endpoint.
-- **In progress at the same time, each in its own git worktree:** M1 F1.7 (corrections) and M5 F5.5 (the server program). Each is merged after its own check.
+- **In progress at the same time, each in its own git worktree:** M1 F1.7 (corrections) and M5 F5.5 (the server program). The tests of M6 F6.3–F6.5 are ready; their code starts after F1.7 is merged, because both change `internal/workflow`. Each is merged after its own check.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`. M1 F1.7 comes after the M4 review (D-6).
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -416,6 +416,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-39 · The regular checks of the Auditor (F6.3 to F6.5) — 2026-12-22
+- **Question:** SDS §5.3 leaves some points open.  **Chosen:**
+  - A difference in the main database does not stop the signed checkpoint, as §5.3 step 7 says. Only a fault in the Auditor's own copy does.
+  - The same difference raises one alert, not one every 30 seconds. A changed difference, or the same one after a clean check, raises a new alert.
+  - The 60 seconds without a comparison are counted from the last finished one, or from the start of the program.
+  - The checks do not cover passwords, open sign-ins, lock PINs, stored files (F6.10), database rights (F6.6) or the clock (F6.13).
+  **Undo cost:** low.
 
 ### [ ] D-38 · The server program (F5.5) — 2026-12-22
 - **Question:** the documents leave some points of the installation open.  **Chosen:**

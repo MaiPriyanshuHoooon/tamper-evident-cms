@@ -45,3 +45,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F6.1: `feed.Sender` has no caller until the main server runs (F5.5), so FR-AUD-01 and NFR-SEC-02 stay *planned* in the technical specification. F6.2 must also limit the size of the whole block in `ledger`, below the Auditor's 2 MiB, and send the main server's clock with each block.
 - F6.2: the Auditor needs its own root certificates and revocation lists. No command loads new lists yet, on either server; plan it with F5.5 (D-34).
 - **F6.2, 2026-12-22:** checks 1 to 6 are built; check 7 (hold) is F6.11. No server has a command to load revocation lists yet (F5.5); until then the Auditor would mark every signed block late.
+- **F6.3–F6.5, speed:** rebuilding all rows with today's code took 58 s for 10,000 blocks, so 100,000 would miss the 5 minutes of NFR-PERF-02. Most of the time goes on reading each block again and again, not on signatures. The check must read each block once.
+- **M4 S13** changes how the main server saves, so it needs its own ticket after F1.7.
