@@ -73,12 +73,13 @@ func quickSees(diffs []Difference) bool {
 }
 
 // record stores a finished check and, for a difference not yet alerted, its alert. fresh is true when it raised
-// one. tx holds lockRows.
+// one. tx holds lockRows. An overtaken check raises its alerts and holds but is not written down as made: rows are
+// read by their number as "made since", and this one read the main server before what was found meanwhile.
 //
 // One incident has one alert: the same differences raise no second one until a check that could have seen them
 // has matched. A changed list of differences is a new one.
 func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, newest int64, rootMain, rootAuditor []byte,
-	diffs []Difference) (fresh bool, err error) {
+	diffs []Difference, overtaken bool) (fresh bool, err error) {
 	result := "match"
 	var alert sql.NullInt64
 	if len(diffs) > 0 {
@@ -103,6 +104,9 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, n
 		if err := a.place(ctx, tx, diffs, alert.Int64, newest); err != nil {
 			return false, err
 		}
+	}
+	if overtaken {
+		return fresh, nil
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO public.checks (time, kind, blocks, alg, root_main, root_auditor, result, alert_no)
 		VALUES ($1, $2, $3, 'SHA-256', $4, $5, $6, $7)`, a.now().UTC(), kind, blocks, rootMain, rootAuditor, result, alert); err != nil {

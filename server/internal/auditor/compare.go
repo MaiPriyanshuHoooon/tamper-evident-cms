@@ -148,7 +148,7 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	}
 	res = Result{Blocks: n, Waiting: int64(len(view.waiting)), Differences: diffs}
 	rootMain, rootAuditor := view.roots(own)
-	if fresh, err = a.record(ctx, tx, kindQuick, n, view.newest(n), rootMain, rootAuditor, diffs); err != nil {
+	if fresh, err = a.record(ctx, tx, kindQuick, n, view.newest(n), rootMain, rootAuditor, diffs, false); err != nil {
 		return fail(err)
 	}
 	if err := tx.Commit(); err != nil {

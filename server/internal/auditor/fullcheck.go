@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -74,6 +75,11 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	}
 	defer tx.Rollback() // no effect after Commit
 	if err := lock(ctx, tx, lockFull); err != nil {
+		return fail(err)
+	}
+	// The last check written before this one reads anything: see overtaken.
+	var began int64
+	if err := a.conn.QueryRowContext(ctx, `SELECT coalesce(max(id), 0) FROM public.checks`).Scan(&began); err != nil {
 		return fail(err)
 	}
 	n, err := a.lastBlock(ctx)
@@ -153,7 +159,14 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		}
 	}
 	rootMain, rootAuditor := view.roots(own)
-	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences); err != nil {
+	// A fault of the own copy stops every release anyway, and the main server is then not compared.
+	late := false
+	if len(copyDiffs) == 0 {
+		if late, err = overtaken(ctx, tx, began, res.Differences); err != nil {
+			return fail(err)
+		}
+	}
+	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences, late); err != nil {
 		return fail(err)
 	}
 	if len(res.Differences) == 0 {
@@ -164,7 +177,29 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	if err := tx.Commit(); err != nil {
 		return fail(err)
 	}
+	if late {
+		a.askFullCheck() // one that counts
+	}
 	return res, nil
+}
+
+// overtaken tells whether a comparison that was written down after check number began, while a full check ran,
+// found a difference that the full check did not: the main server changed after the full check had read it. tx
+// holds lockRows.
+func overtaken(ctx context.Context, tx *sql.Tx, began int64, diffs []Difference) (yes bool, err error) {
+	err = each(ctx, tx, func(rows *sql.Rows) error {
+		var detail string
+		if err := rows.Scan(&detail); err != nil {
+			return err
+		}
+		var found []Difference
+		if err := json.Unmarshal([]byte(detail), &found); err != nil {
+			return err
+		}
+		yes = yes || slices.ContainsFunc(found, func(d Difference) bool { return !slices.Contains(diffs, d) })
+		return nil
+	}, `SELECT al.detail FROM public.checks c JOIN public.alerts al ON al.alert_no = c.alert_no WHERE c.id > $1`, began)
+	return yes, err
 }
 
 // checkpoint signs and stores a checkpoint of the first size blocks.
