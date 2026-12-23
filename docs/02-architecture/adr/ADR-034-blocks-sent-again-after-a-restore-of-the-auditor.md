@@ -11,6 +11,7 @@
 - **The number is not signed.** It comes over TLS with the pinned certificate. A false number can only make blocks be sent again. An Auditor that has them answers with the receipts it gave.
 - **Each block goes with its receipt.** A receipt signed by the Auditor's key proves what that block number held. A block that differs is refused and raises an alert. The same block is stored with the old receipt, unchanged, also during a hold.
 - **No second judgement** of a block with its receipt: signatures, permission, times and holds were judged when the receipt was given.
+- **A forgotten `restored` command:** a receipt of its own for a block that the Auditor lacks holds the whole ledger, as the command does. A comparison does so at the second look; a lost block that is sent again does so at once.
 - **Blocks without a receipt** are new to the Auditor: all checks apply, and the hold keeps them without a receipt until the release.
 
 ## Other choices not taken
