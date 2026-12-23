@@ -52,6 +52,10 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_emergency') THEN
 				CREATE ROLE cms_emergency LOGIN;
 			END IF;
+			-- What a Super Admin's account is a member of: it may run cms_health() (BootstrapHealth).
+			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_health') THEN
+				CREATE ROLE cms_health NOLOGIN;
+			END IF;
 		END $$`,
 		// A role made earlier by hand could have been given LOGIN or other role
 		// attributes: undo them. Memberships made by hand are refused at the end.
@@ -60,6 +64,7 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 		`ALTER ROLE cms_auditor_ro NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`ALTER ROLE cms_backup NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`ALTER ROLE cms_emergency NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
+		`ALTER ROLE cms_health NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		// The emergency account may act as the owner, but only by an explicit SET ROLE.
 		`GRANT cms_owner TO cms_emergency WITH INHERIT FALSE, SET TRUE`,
 		`REVOKE ALL ON DATABASE ` + db + ` FROM PUBLIC`,
@@ -108,14 +113,15 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 // membership Bootstrap did not give: one made by hand earlier could carry the
 // owner's power to drop the add-only triggers. The only memberships allowed are
 // cms_emergency in cms_owner (SET only, no INHERIT, no ADMIN) and the Super
-// Admin accounts (cms_admin_*) in pg_monitor.
+// Admin accounts (cms_admin_*) in cms_health, or in pg_monitor as installations
+// made before cms_health had them (BootstrapHealth takes that away).
 func checkMemberships(ctx context.Context, c *sql.Conn) error {
 	rows, err := c.QueryContext(ctx, `SELECT m.rolname, r.rolname
 		FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
 		WHERE (r.rolname LIKE 'cms\_%' OR m.rolname LIKE 'cms\_%')
 		  AND NOT (m.rolname = 'cms_emergency' AND r.rolname = 'cms_owner'
 		           AND NOT a.admin_option AND NOT a.inherit_option AND a.set_option)
-		  AND NOT (m.rolname LIKE 'cms\_admin\_%' AND r.rolname = 'pg_monitor' AND NOT a.admin_option)`)
+		  AND NOT (m.rolname LIKE 'cms\_admin\_%' AND r.rolname IN ('cms_health', 'pg_monitor') AND NOT a.admin_option)`)
 	if err != nil {
 		return fmt.Errorf("bootstrap: check memberships: %w", err)
 	}
