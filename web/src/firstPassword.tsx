@@ -187,8 +187,8 @@ export function FirstPasswordView({ state, busy, userId, onBegin, onConfirm, onR
         <input name="again" type="password" autoComplete="new-password" required />
       </label>
       <p className="muted">
-        At least {MIN_CHARS} characters. A sentence that you can remember is a good password. A password that is set cannot
-        be changed, and a forgotten one cannot be replaced yet.
+        At least {MIN_CHARS} characters. A sentence that you can remember is a good password. You cannot change a password
+        after you set it, and a forgotten one cannot be replaced yet.
       </p>
       <button className="btn primary wide">Continue with your DSC</button>
       <a href="#/">Back to sign-in</a>
