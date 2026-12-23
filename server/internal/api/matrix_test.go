@@ -136,6 +136,22 @@ func routeTable() []routeRow {
 			other: at("/api/cases/return" + q(caseB))},
 		{route: "GET /api/cases/record", roles: officers, own: at("/api/cases/record" + q(caseA)),
 			other: at("/api/cases/record" + q(caseB)), everyCase: managers},
+		// F5.3: the report files of the review step. The case is brought to the step of the caller's role.
+		{route: "GET /api/cases/file", roles: managers, own: func(w *world, who string) shot {
+			if who == uTL {
+				w.toTechReview(caseTR, uIO)
+				return get(filePath(caseTR, "M-1", "report"))
+			}
+			w.toFinalReview(caseFR, uIO)
+			return get(filePath(caseFR, "M-1", "report"))
+		}},
+		// F6.15: the released report needs an Auditor, which this subtest alone is given.
+		{route: "GET /api/cases/report", roles: []auth.Role{auth.IO}, own: func(w *world, _ string) shot {
+			old := w.h
+			w.t.Cleanup(func() { w.h = old })
+			withAuditor(w).deliver()
+			return get(reportPath(caseD, "M-1"))
+		}, other: at(reportPath(caseB, "M-1"))},
 		{route: "GET /api/drafts", roles: []auth.Role{auth.IO}, own: at("/api/drafts")},
 		{route: "GET /api/drafts/{id}", roles: []auth.Role{auth.IO},
 			own:   func(w *world, who string) shot { return get("/api/drafts/" + made(w, who)) },
