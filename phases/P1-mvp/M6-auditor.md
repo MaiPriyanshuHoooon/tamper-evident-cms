@@ -34,7 +34,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | `feat(auditor): the whole ledger is held after the Auditor's own check fails or it is restored` |
 
 ## Module review
-- Code review: not run
+- Code review: four blocking findings, being fixed (`docs/08-reviews/M6-auditor.md`)
 - Security audit: not run
 
 ## Notes
