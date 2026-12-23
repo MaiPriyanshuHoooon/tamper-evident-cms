@@ -103,6 +103,16 @@ func (a *Auditor) CheckFiles(ctx context.Context, dir string) (FileCheck, error)
 // checkStore reads tonight's files of one of the two stores and keeps their results.
 func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string, second bool, named map[string]namedFile) ([]FileResult, error) {
 	listed, err := os.ReadDir(dir)
+	there := map[string]bool{}
+	for _, e := range listed {
+		// Stored files are named by their fingerprint; anything else is not a stored file.
+		if isFingerprint(e.Name()) {
+			there[e.Name()] = true
+		}
+	}
+	if err == nil {
+		err = a.isStore(dir, second, there, named)
+	}
 	if serr := a.storeSeen(ctx, second, err); serr != nil {
 		return nil, errors.Join(err, serr)
 	}
@@ -112,13 +122,6 @@ func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string
 	last, err := a.lastChecks(ctx, second)
 	if err != nil {
 		return nil, err
-	}
-	there := map[string]bool{}
-	for _, e := range listed {
-		// Stored files are named by their fingerprint; anything else is a file being taken in.
-		if isFingerprint(e.Name()) {
-			there[e.Name()] = true
-		}
 	}
 	// Of the storage, every named file is looked at, and any other file in it. Of the second store, the named
 	// files that are in it; a missing one is reported below.
@@ -180,6 +183,30 @@ func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string
 func isFingerprint(name string) bool {
 	raw, err := hex.DecodeString(name)
 	return err == nil && len(raw) == sha256.Size && name == strings.ToLower(name)
+}
+
+var errNotTheStore = errors.New("the folder holds none of the files that the records name, and not the mark of the store")
+
+// isStore tells the store from the empty folder of a disk that is not mounted: its error is errNotTheStore when
+// files are expected in it, it holds not one of those that the records name, and it has no mark
+// (storage.MarkName). With one named file there, or with the mark, each missing file is a fault of that file.
+// Whoever takes away every file and the mark gets an alert all the same, for the store as a whole.
+func (a *Auditor) isStore(dir string, second bool, there map[string]bool, named map[string]namedFile) error {
+	expected := false
+	for sha, f := range named {
+		if there[sha] {
+			return nil
+		}
+		expected = expected || !second || a.now().Sub(f.since) > copyWait
+	}
+	if !expected {
+		return nil
+	}
+	_, err := os.Lstat(filepath.Join(dir, storage.MarkName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return errNotTheStore
+	}
+	return err
 }
 
 // namedFiles gives each file that the Auditor's blocks name, with the cases that name it and the time of the first
@@ -311,6 +338,9 @@ func (a *Auditor) storeSeen(ctx context.Context, second bool, listing error) err
 	reason := "the evidence storage cannot be read by the Auditor server, so no stored file is checked"
 	if second {
 		reason = "the second store of the evidence files cannot be read by the Auditor server, so no copy is checked"
+	}
+	if errors.Is(listing, errNotTheStore) {
+		reason += ": " + errNotTheStore.Error() + " (is the disk mounted?)"
 	}
 	return a.keepFileResult(ctx, second, nil, result, nil, reason)
 }

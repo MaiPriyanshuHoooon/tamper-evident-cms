@@ -3,9 +3,15 @@ package auditor_test
 // The findings of the code review of M6 (docs/08-reviews/M6-auditor.md). Each test is named after its finding.
 
 import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
 
 // B1: one incident holds two cases. After the first release the page must offer the second case for signature:
@@ -49,4 +55,95 @@ func TestM6B1_AnIncidentOfTwoCasesShowsOnlyTheSignaturesOfTheHoldShown_FR_ALR_04
 	if got := p.incident(v, alert); len(got.Signatures) != 1 || got.CaseRef != second {
 		t.Fatalf("after the signature: case %q, signatures %+v", got.CaseRef, got.Signatures)
 	}
+}
+
+// mountPoint is what is left when the storage disk is not mounted: the folder, possibly with what is not a
+// stored file.
+func mountPoint(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "lost+found"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "readme.txt"), []byte("mount the storage here"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func (s *fileSite) fileAlertReasons(t *testing.T) (reasons []string) {
+	t.Helper()
+	alerts, err := s.aud.Alerts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range ofKind(alerts, auditor.AlertFile) {
+		reasons = append(reasons, a.Reason)
+	}
+	return reasons
+}
+
+// B2: an unmounted storage disk leaves an empty folder. That is a store that cannot be read, not the loss of
+// every file.
+func TestM6B2_AStoreWithNoneOfTheNamedFilesIsNotReadable_FR_AUD_07(t *testing.T) {
+	t.Parallel()
+	s := newStoreSite(t)
+	dir := mountPoint(t)
+	for range 2 {
+		s.clk.advance(day)
+		res, err := s.aud.CheckFiles(context.Background(), dir)
+		if err == nil || len(res.Files) != 0 {
+			t.Fatalf("CheckFiles of an empty mount point = %+v, %v: want no file result and an error", res.Files, err)
+		}
+	}
+	if got := s.files.fileAlertReasons(t); len(got) != 1 || got[0] == "" {
+		t.Fatalf("file alerts %q, want one that says why", got)
+	}
+	s.files.wantAlerts(t)
+	s.wantHeld(t)
+	// The disk is mounted again.
+	s.night(t)
+	s.wantHeld(t)
+}
+
+// B2: the mark that the storage wrote when it was made tells its folder from a mount point, so that the loss of
+// the only file, or of every file, still holds.
+func TestM6B2_AMarkedStoreThatLostEveryFileStillHolds_FR_ALR_01(t *testing.T) {
+	t.Parallel()
+	s := newStoreSite(t)
+	s.files.put(t, storage.MarkName, "mark")
+	for _, sha := range []string{audittest.PhotoABC, audittest.PhotoABCDBC, audittest.FileSHA} {
+		if err := os.Remove(filepath.Join(s.files.dir, sha)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := s.night(t)
+	if len(got) != 3 || got[audittest.PhotoABC].Result != "missing" {
+		t.Fatalf("results %+v, want three missing files", got)
+	}
+	s.wantHeld(t, caseA)
+}
+
+// B2: the second store in the same way. Nothing is held for it, and one alert is enough.
+func TestM6B2_AnUnmountedSecondStoreIsOneAlert_NFR_AVL_02(t *testing.T) {
+	t.Parallel()
+	s, _ := newSecondStoreSite(t)
+	s.aud.SecondDir = mountPoint(t)
+	s.clk.advance(2 * day)
+	for range 2 {
+		if _, err := s.aud.CheckFiles(context.Background(), s.dir); err == nil {
+			t.Fatal("no error for a second store that is not mounted")
+		}
+		s.clk.advance(day)
+	}
+	if got := s.fileAlertReasons(t); len(got) != 1 || !strings.Contains(got[0], "second") {
+		t.Fatalf("file alerts %q, want one that names the second store", got)
+	}
+	s.wantSecond(t)
+	// A marked second store without the copies: each copy is told of.
+	s.aud.SecondDir = t.TempDir()
+	putIn(t, s.aud.SecondDir, storage.MarkName, "mark")
+	s.run(t)
+	s.wantSecond(t, audittest.PhotoABC+" "+caseA+" missing", audittest.PhotoABCDBC+" "+caseA+" missing",
+		audittest.FileSHA+" "+caseA+" missing")
 }

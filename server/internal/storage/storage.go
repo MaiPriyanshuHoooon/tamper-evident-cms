@@ -38,6 +38,42 @@ var allowedTypes = map[string]bool{
 // Allowed reports whether mediaType is accepted for evidence.
 func Allowed(mediaType string) bool { return allowedTypes[mediaType] }
 
+// MarkName is the file that says that a folder is a store of evidence files. The Auditor asks for it when the
+// folder holds none of the files that the records name: without it the folder is a disk that is not mounted.
+const MarkName = ".cms-evidence-store"
+
+// Mark writes the mark while the store has never held a file, which is when it is made. Later it writes nothing:
+// an empty folder that stands where the files were must not look like the store.
+func (s *Store) Mark(ctx context.Context) error {
+	var held bool
+	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM files)`).Scan(&held); err != nil {
+		return fmt.Errorf("storage: mark the store: %w", err)
+	}
+	if held {
+		return nil
+	}
+	return writeMark(s.Dir)
+}
+
+// writeMark puts the mark into dir, unless it is there.
+func writeMark(dir string) error {
+	f, err := os.OpenFile(filepath.Join(dir, MarkName), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o444)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err == nil {
+		_, err = f.WriteString("A store of evidence files of the case management system. Do not remove this file.\n")
+		err = errors.Join(err, f.Sync(), f.Close())
+	}
+	if err == nil {
+		err = syncDir(dir)
+	}
+	if err != nil {
+		return fmt.Errorf("storage: mark the store: %w", err)
+	}
+	return nil
+}
+
 // File is one stored evidence file.
 type File struct {
 	SHA256    [32]byte

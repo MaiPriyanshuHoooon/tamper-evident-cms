@@ -60,6 +60,11 @@ func (s *Store) CopyTo(ctx context.Context, second string, fault func(sha string
 	if err := CheckSecond(s.Dir, second); err != nil {
 		return out, err
 	}
+	if _, err := os.Lstat(filepath.Join(s.Dir, MarkName)); err == nil {
+		if err := writeMark(second); err != nil {
+			return out, err
+		}
+	}
 	// The list is read whole, so that no transaction is open while files are copied.
 	files, err := s.list(ctx)
 	if err != nil {
