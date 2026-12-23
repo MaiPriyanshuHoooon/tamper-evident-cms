@@ -51,6 +51,7 @@ type setup struct {
 	prepared   *held[preparedStep] // installation steps waiting for a signature
 	challenges *challenges         // its own: a challenge of the sign-in is not one of set-up
 	failures   *limiter
+	refusals   *auditlog.Limit // of the entries of attempts refused before anything was checked
 	pending    pendingSetups
 
 	mu    sync.Mutex
@@ -71,7 +72,7 @@ func SetupRoutes(cfg Config) []Route {
 func newSetup(cfg Config) *setup {
 	return &setup{cfg: cfg, accounts: cfg.accounts(), lists: &auth.RevocationLists{DB: cfg.DB},
 		prepared:   newHeld[preparedStep](preparedLife, preparedPerAddress, preparedAtOnce),
-		challenges: newChallenges(forSetUp), failures: newLimiter(),
+		challenges: newChallenges(forSetUp), failures: newLimiter(), refusals: limited(cfg.Now, cfg.accounts()),
 		pending: pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}}}
 }
 
@@ -271,9 +272,11 @@ func (s *setup) commit(w http.ResponseWriter, r *http.Request, _ *auth.Session) 
 			sum := sha256.Sum256(f.Chain[0])
 			e.Target = hex.EncodeToString(sum[:]) // whose token: nobody is a user yet
 		}
-		if err := auditlog.Queue(ctx, s.cfg.DB, e); err != nil {
-			fail(w, "record a refused installation step", err)
-			return
+		if admitRefusal(ctx, s.refusals, "", r) {
+			if err := auditlog.Queue(ctx, s.cfg.DB, e); err != nil {
+				fail(w, "record a refused installation step", err)
+				return
+			}
 		}
 		http.Error(w, message, status)
 	}
@@ -399,10 +402,11 @@ func (s *setup) refuse(ctx context.Context, w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// admit counts one attempt. If a limit is reached it records that and answers 429.
-func (s *setup) admit(ctx context.Context, w http.ResponseWriter, r *http.Request, userID, role string, limits ...limit) bool {
+// admit counts one attempt. If a limit is reached it records that and answers 429. holder is the officer whose
+// DSC the caller showed, or empty.
+func (s *setup) admit(ctx context.Context, w http.ResponseWriter, r *http.Request, holder, userID, role string, limits ...limit) bool {
 	wait := s.failures.admit(s.cfg.Now(), limits...)
-	if wait > 0 && s.note(ctx, w, r, userID, role, "limit") {
+	if wait > 0 && (!admitRefusal(ctx, s.refusals, holder, r) || s.note(ctx, w, r, userID, role, "limit")) {
 		tooMany(w, wait)
 	}
 	return wait == 0
@@ -477,7 +481,11 @@ func (s *setup) begin(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	// Counted as at sign-in. A set-up also counts for the token holder until a code confirms it, so that
 	// the reading of the ledger and the password hash below stay few.
 	caller := auth.Caller{Known: known, HasToken: known && reason == ""}
-	if !s.admit(ctx, w, r, userID, role, limitsFor(caller, f.UserID, address(r))...) {
+	holder := ""
+	if caller.HasToken {
+		holder = f.UserID
+	}
+	if !s.admit(ctx, w, r, holder, userID, role, limitsFor(caller, f.UserID, address(r))...) {
 		return
 	}
 	if caller.HasToken {
@@ -524,8 +532,13 @@ func (s *setup) confirm(w http.ResponseWriter, r *http.Request, _ *auth.Session)
 	now := s.cfg.Now()
 	p, ok := s.pending.try(f.SetupID, now)
 	if !ok {
-		if s.admit(ctx, w, r, unknownUser, "", limit{key(byAddress, address(r)), addressFailures}) {
-			s.refuse(ctx, w, r, unknownUser, "", "expired")
+		// No code is checked: the entry comes under the limit of such attempts.
+		if s.admit(ctx, w, r, "", unknownUser, "", limit{key(byAddress, address(r)), addressFailures}) {
+			if admitRefusal(ctx, s.refusals, "", r) {
+				s.refuse(ctx, w, r, unknownUser, "", "expired")
+			} else {
+				http.Error(w, "set-up refused", http.StatusUnauthorized)
+			}
 		}
 		return
 	}

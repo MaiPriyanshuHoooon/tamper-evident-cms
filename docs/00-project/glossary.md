@@ -10,7 +10,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Command log** [L 32]: PostgreSQL's own record of every sign-in and command. The main server sends it to the Auditor, which raises the live alert from it.
 - **Recording (of the gateway)** [L 57]: what an administrator typed and saw in one session on the gateway, with its number. The Auditor server keeps a copy that the gateway cannot change.
 - **Audit log**: the read-only record of every action and attempt (who, role, IP, time, result), stored on the Auditor server.
-- **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, no finished comparison for 60 seconds, a database command that is not expected, a change of case or user data without a ledger record, or a log that stopped. It is never changed or removed.
+- **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, no finished comparison for 60 seconds, no finished full check for 3 hours, a database command that is not expected, a change of case or user data without a ledger record, or a log that stopped. It is never changed or removed.
 - **Auditor server** [L 05]: a separate machine with its own administrator and credentials. It keeps every whole block, answers each with a signed receipt, raises a live alert, checks the ledger every hour, keeps the hold on a case and is the clock for all servers.
 - **Block** [L 03]: one ledger record per action. It holds every recorded field, the DSC signature and the signer's certificate (or, for a session action, the number of the sign-in record) and the previous block's code.
 - **Block code** [L 03]: SHA-256 of the whole block, including the signature and certificate, plus the previous block's code.

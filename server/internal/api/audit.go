@@ -33,6 +33,22 @@ func limited(now func() time.Time, accounts Accounts) *auditlog.Limit {
 	})
 }
 
+// admitRefusal tells whether an attempt that was refused before any password or code was checked gets its entry,
+// by the limit of such attempts. holder is the officer whose DSC the caller showed, or empty. An attempt over the
+// limit is marked as recorded: the entry of the limit stands for it.
+func admitRefusal(ctx context.Context, l *auditlog.Limit, holder string, r *http.Request) bool {
+	ok := false
+	if holder != "" {
+		ok = l.AdmitUser(holder)
+	} else {
+		ok = l.Admit(address(r))
+	}
+	if !ok {
+		auditlog.Written(ctx)
+	}
+	return ok
+}
+
 // audited is the answer to one request. It queues the event of the request before the first byte is sent.
 type audited struct {
 	http.ResponseWriter

@@ -18,6 +18,7 @@ export interface Difference {
 const KINDS: Record<string, string> = {
   mismatch: "Ledger mismatch",
   no_comparison: "Records could not be compared",
+  no_full_check: "The full check has not finished for three hours",
   command: "Database command from outside the application",
   log: "Database command log is not complete",
   case_check: "A case failed its check",

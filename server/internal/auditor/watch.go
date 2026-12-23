@@ -18,10 +18,14 @@ const (
 	AlertMismatch = "mismatch"
 	// AlertNoComparison is no finished comparison for 60 seconds.
 	AlertNoComparison = "no_comparison"
+	// AlertNoFullCheck is no finished full check for three hours.
+	AlertNoFullCheck = "no_full_check"
 
 	compareEvery = 30 * time.Second
 	overdueAfter = 60 * time.Second
 	fullEvery    = time.Hour
+	// Three hours: two hourly runs in a row have not finished, each given up after fullLimit.
+	fullOverdueAfter = 3 * time.Hour
 
 	// A run that hangs, on a locked table for example, is given up so that the next can start.
 	compareLimit = 5 * time.Minute
@@ -238,6 +242,44 @@ func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
 	return stored > 0, nil
 }
 
+// fullOverdue raises the alert when no full check has finished for three hours. A log or a ledger made so large
+// that the check is always given up would otherwise stop it without a word.
+//
+// limit: the three hours count from the start of cms-auditor when that is later, so that a start does not alert. A
+// server that is restarted more often than that is not caught here.
+func (a *Auditor) fullOverdue(ctx context.Context) error {
+	var id int64
+	since := a.started
+	var last time.Time
+	err := a.conn.QueryRowContext(ctx, `SELECT id, time FROM public.checks WHERE kind = 'full' ORDER BY id DESC LIMIT 1`).Scan(&id, &last)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("auditor: read the last full check: %w", err)
+	}
+	if last.After(since) {
+		since = last
+	}
+	now := a.now()
+	if now.Sub(since) <= fullOverdueAfter {
+		return nil
+	}
+	// One alert for one silence, as for a comparison.
+	res, err := a.conn.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
+		SELECT $1::timestamptz, $2::text, '[]', $3::bigint
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3::bigint)`,
+		now.UTC(), AlertNoFullCheck, id)
+	if err != nil {
+		return fmt.Errorf("auditor: store the alert: %w", err)
+	}
+	stored, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("auditor: store the alert: %w", err)
+	}
+	if stored > 0 {
+		log.Printf("cms-auditor: alert: no full check has finished for more than %s", fullOverdueAfter)
+	}
+	return nil
+}
+
 // askFullCheck makes Watch run a full check as soon as none is running.
 func (a *Auditor) askFullCheck() {
 	select {
@@ -339,6 +381,9 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 				log.Printf("cms-auditor: %v", err)
 			}
 			fullAsked = fullAsked || raised
+			if err := a.fullOverdue(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("cms-auditor: %v", err)
+			}
 			if a.LogRules.AuditorAddress != "" {
 				if !probing && now.Sub(lastProbe) >= compareEvery {
 					probing, lastProbe = true, now

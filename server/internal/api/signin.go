@@ -30,6 +30,7 @@ type signIns struct {
 	accounts   Accounts
 	challenges *challenges
 	failures   *limiter
+	refusals   *auditlog.Limit // of the entries of attempts that failures refused
 }
 
 // ownPage reports whether the request may come from the system's own pages: a
@@ -180,9 +181,15 @@ func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session
 	// The attempt is counted before the password is checked, so that guesses
 	// sent at the same moment cannot all pass the limit.
 	if wait := s.failures.admit(now, limitsFor(caller, f.UserID, ip)...); wait > 0 {
-		if err := s.cfg.Secrets.RefuseLimited(ctx, s.accounts, f.UserID, caller, ip, now); err != nil {
-			fail(w, "record a limited sign-in", err)
-			return
+		holder := ""
+		if caller.HasToken {
+			holder = f.UserID
+		}
+		if admitRefusal(ctx, s.refusals, holder, r) {
+			if err := s.cfg.Secrets.RefuseLimited(ctx, s.accounts, f.UserID, caller, ip, now); err != nil {
+				fail(w, "record a limited sign-in", err)
+				return
+			}
 		}
 		tooMany(w, wait)
 		return
