@@ -463,6 +463,8 @@ Print these at installation and have them signed. A court needs them, and must n
 | The program `cms-verify` | the line for it in `SHA256SUMS` | |
 | The program `cms-verify.exe` | the line for it in `SHA256SUMS` | |
 
+- **Never send the paper with a court package.** A person who checks a package must get it apart from the package. A paper that travels with a package proves nothing.
+- The reader can also take the root certificate from the CCA itself and work out its fingerprint. The paper's line for the root must match it.
 - A new release has new program fingerprints. Keep the old sheets with the packages made under them.
 
 ## 10. Evidence storage and the Auditor server

@@ -378,6 +378,8 @@ The system does not tell you when a nightly backup fails. The named server perso
 **What you need, and where to get it.** Never take these from the package.
 - The program `cms-verify` (Linux) or `cms-verify.exe` (Windows). It is one file, with nothing to install.
 - The signed paper from the installation of the system. It gives the fingerprint of the Auditor's key, of the root certificate and of the program.
+- The paper must reach you apart from the package. Never take a paper that travels with the package, or that the sender of the package gives you with it: whoever made a false package could make a false paper for it.
+- The fingerprint of the root certificate does not have to come from the laboratory. It is the certificate of the root authority of India, the Controller of Certifying Authorities (CCA). You can take the certificate from the CCA itself and work out its fingerprint: `openssl x509 -in <root certificate> -outform DER | sha256sum`.
 
 **How to check**
 1. Use a computer of your own. It needs no network.
