@@ -80,8 +80,8 @@ func (a *audited) record(status int) bool {
 	if a.event.Done || !refused && a.route != nil && a.route.Quiet {
 		return true
 	}
-	// After a fault of the server it is not known whether there was a session.
-	if a.sess == nil && status < http.StatusInternalServerError && !a.anon.Admit(address(a.r)) {
+	// Also after a fault of the server: a caller can bring one about, and nothing shows that there was a session.
+	if a.sess == nil && !a.anon.Admit(address(a.r)) {
 		return true
 	}
 	result := "ok"

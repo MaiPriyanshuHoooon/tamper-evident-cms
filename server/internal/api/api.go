@@ -28,6 +28,9 @@ import (
 // and with no Domain, so no other site under the same parent name can set it (M6 A10).
 const CookieName = "__Host-cms_session"
 
+// lookupWait is how long the look-up of a session may take.
+const lookupWait = 10 * time.Second
+
 // Route is one endpoint. A route is either Public or lists the roles allowed. A Quiet route changes nothing and
 // shows no case: its use is not in the audit log. A refusal on it is.
 type Route struct {
@@ -259,7 +262,10 @@ func signedIn(r *http.Request, accounts Accounts) (*auth.Session, int) {
 	if err != nil {
 		return nil, http.StatusUnauthorized
 	}
-	sess, err := accounts.Lookup(r.Context(), c.Value)
+	// To the end even if the caller hangs up: the audit log names who asked.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), lookupWait)
+	defer cancel()
+	sess, err := accounts.Lookup(ctx, c.Value)
 	if errors.Is(err, auth.ErrNoSession) {
 		return nil, http.StatusUnauthorized
 	}

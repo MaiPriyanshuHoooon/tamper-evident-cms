@@ -97,8 +97,14 @@ func (c *officeCall) refuseCertificate() {
 }
 
 func (c *officeCall) fault(err error) {
+	const words = "the Auditor could not answer"
 	log.Printf("auditor: %s: %v", c.event.Action, err)
-	c.answerError(http.StatusInternalServerError, "fault", "the Auditor could not answer")
+	// A caller whom nothing has named yet is under the limit after a fault too.
+	if c.event.UserID == "unknown" && !c.a.limit.Admit(c.event.IP) {
+		http.Error(c.w, words, http.StatusInternalServerError)
+		return
+	}
+	c.answerError(http.StatusInternalServerError, "fault", words)
 }
 
 // logCall adds one event of the Auditor's own to the audit log.
@@ -129,7 +135,7 @@ func (c *officeCall) send(v any) {
 	if c.event.Action == routeReleases {
 		record = c.a.logRelease
 	}
-	err = record(c.r.Context(), c.event)
+	err = record(context.WithoutCancel(c.r.Context()), c.event)
 	if errors.Is(err, errTooMany) {
 		c.answerError(http.StatusTooManyRequests, "limit", errTooMany.Error())
 		return
@@ -173,7 +179,10 @@ func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) 
 		return refused()
 	}
 	registered := sha256.Sum256(r.TLS.PeerCertificates[0].Raw)
-	blocks, _, err := a.userRecords(r.Context(), a.conn)
+	// Who it is, is found out to the end even if the caller hangs up: the entry and its limit rest on it.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), logWait)
+	defer cancel()
+	blocks, _, err := a.userRecords(ctx, a.conn)
 	var list []users.User
 	if err == nil {
 		list, err = users.Project(blocks)
@@ -190,7 +199,7 @@ func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) 
 	if !list[i].Active {
 		return refused()
 	}
-	_, err = auth.CurrentList(r.Context(), a.conn, r.TLS.PeerCertificates, a.roots, registered, a.now())
+	_, err = auth.CurrentList(ctx, a.conn, r.TLS.PeerCertificates, a.roots, registered, a.now())
 	if errors.Is(err, auth.ErrSignInRefused) {
 		return refused()
 	}
