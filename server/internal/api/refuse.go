@@ -44,9 +44,11 @@ var (
 	fileHeld       = refusal{http.StatusConflict, "file_stored", "The server holds a different record of this file and cannot take it. Tell your administrator."}
 	tooManyDrafts  = refusal{http.StatusTooManyRequests, "too_many", "Too many cases are waiting as drafts. Register one of them first."}
 	checkFailed    = refusal{http.StatusConflict, "check_failed", "This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager."}
-	noAuditor      = refusal{http.StatusConflict, "no_auditor", "The Auditor server cannot be reached, so the report cannot be released or downloaded. Try again later."}
+	noAuditor      = refusal{http.StatusConflict, "no_auditor", "The Auditor server cannot be reached, so a report cannot be released or downloaded and a court package cannot be made. Try again later."}
 	awaitingRecord = refusal{http.StatusConflict, "awaiting_auditor", "A record of this case has not reached the Auditor server yet. Try again in a few minutes."}
 	caseChanged    = refusal{http.StatusConflict, "case_changed", "A record was added while the case was being checked. Open the page again."}
+	notReleased    = refusal{http.StatusConflict, "not_released", "The reports of this case are not released, so no court package or certificate can be made."}
+	notChecked     = refusal{http.StatusConflict, "not_checked", "The Auditor server has not yet checked the newest record of this case. A check has been asked for. Try again in a few minutes."}
 	invalidData    = refusal{http.StatusUnprocessableEntity, "invalid", "Something in the record is missing or not in the expected form."}
 	mismatch       = refusal{http.StatusUnprocessableEntity, "mismatch", "The evidence does not match what was registered. Do not sign. Tell the Lab Manager."}
 	badSignature   = refusal{http.StatusUnprocessableEntity, "signature", "The signature was not accepted. Sign with your own registered DSC."}

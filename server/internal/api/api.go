@@ -103,6 +103,7 @@ func Routes(cfg Config) []Route {
 		{Method: "GET", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.read},
 	}...)
 	routes = append(routes, l.filesRoutes()...)
+	routes = append(routes, l.courtRoutes()...)
 	return ownPagesOnly(cfg, routes)
 }
 

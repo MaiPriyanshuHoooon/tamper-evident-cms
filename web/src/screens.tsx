@@ -7,6 +7,7 @@ import { NewCaseScreen } from "./intake";
 import { DraftScreen, MyCasesScreen } from "./mycases";
 import type { PageId } from "./nav";
 import { CaseItemsScreen } from "./caseItems";
+import { CourtPackageScreen } from "./courtpackage";
 import { ExaminationsScreen } from "./examine";
 import { ReviewScreen } from "./review";
 import { TeamScreen } from "./several";
@@ -42,6 +43,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   receive: ({ loc }) => <ReceiveScreen caseRef={loc.ref} />,
   return: ({ loc }) => <ReturnScreen caseRef={loc.ref} />,
   custody: ({ loc }) => <CustodyScreen caseRef={loc.ref} />,
+  "court-packages": ({ loc }) => <CourtPackageScreen caseRef={loc.ref} />,
   cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
   // The Auditor has no dashboard yet and confirms some user changes, so the list is on the first page.
   checks: () => <><NotBuilt title="Integrity checks" /><WaitingPanel /></>,

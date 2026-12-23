@@ -795,7 +795,18 @@ Each action makes exactly one block. One signature covers everything on the scre
 
   - A change of users that the rules do not allow is refused (422 `user_rules`). An action whose signer lost the role or the account is refused (409 `signer_changed`).
   - `limit:` no list is paged. Request bodies of actions and drafts are at most 1 MiB.
-- **Court package** (ADR-028; no web address on `cms-server` yet). `cms-server` asks the Auditor with `POST /cases/{ref}/export` `{"blocks": [ledger numbers]}`, under the same TLS as the block feed. The answer is the signed case statement, the newest signed checkpoint and one inclusion proof for each number. 423 means the case is on hold, 409 that no checkpoint covers every block yet.
+- **Court package** (ADR-028). Two addresses on `cms-server`, for the Lab Manager and the IO who holds the case. Another IO is answered as if the case did not exist (404 `not_found`).
+
+| Call | Answer |
+|---|---|
+| `GET /api/cases/court-package?case=` | the ZIP, as an attachment `court-package-<ref>.zip`, never cached |
+| `GET /api/cases/certificate?case=` | `certificate.txt` as plain text, for printing |
+
+  - Both make the same checks and build the same package in memory (the reports are not held, only named). No database transaction is open while the file is written.
+  - Refusals: 409 `held`, `check_failed`, `not_released`, `not_checked`, `no_auditor`. A refusal writes no byte of the file. `not_checked` also asks the Auditor for a full check (`POST /checks/full`); the Auditor keeps at most one such wish waiting.
+  - A failure after the first byte breaks the connection, so a part file is never taken for a whole one. The write time is extended to one hour.
+  - Audit events: `case.export` and `case.certificate`, or the address with the refusal code.
+  - `cms-server` asks the Auditor with `POST /cases/{ref}/export` `{"blocks": [ledger numbers]}`, under the same TLS as the block feed. The answer is the signed case statement, the newest signed checkpoint and one inclusion proof for each number. 423 means the case is on hold, 409 that no checkpoint covers every block yet.
 - **`cms-verify`:** `-auditor <sha256> -root <sha256> [-root …] [-crl file] <ZIP or folder>`. Exit code 0 passed, 1 a check failed, 2 the check could not be made.
 - **Endpoints without a sign-in** (first users and account set-up; nobody has an account yet, the DSC proves the officer):
 

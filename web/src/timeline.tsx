@@ -5,7 +5,7 @@ import type { CheckResult, Timeline } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
 import { MAX_ROWS } from "./motion";
-import { href, ROLE_NAMES } from "./nav";
+import { href, ROLE_NAMES, type PageId } from "./nav";
 import { Status, type StatusValue } from "./status";
 import { Banner, Card, Hash, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
@@ -139,15 +139,16 @@ export function TimelineView({ data }: { data: Timeline }) {
   );
 }
 
-export function FindCase() {
+/** Asks for a case reference and opens the page given for it: the custody history unless another is named. */
+export function FindCase({ page = "custody", trail = "Records", title = "Custody history" }: { page?: PageId; trail?: string; title?: string }) {
   const open = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const ref = String(new FormData(ev.currentTarget).get("case")).trim();
-    if (ref) window.location.hash = href("custody", ref);
+    if (ref) window.location.hash = href(page, ref);
   };
   return (
     <>
-      <PageHead trail="Records" title="Custody history" />
+      <PageHead trail={trail} title={title} />
       <Card title="Open a case">
         <form className="find" onSubmit={open}>
           <label>

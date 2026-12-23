@@ -145,7 +145,7 @@ Only the officer who holds the case can send it again. An item you leave out is 
 - To take an item out, select **Remove** in its row and confirm. The files attached to it and its lock PIN go with it. A new item may get the same mark: it starts empty, so type its PIN again if it has one. The same **Remove** is there while you register a new case. Do not give an item a mark that differs from an earlier mark only in capital letters.
 
 ### 2.4 Receive the report and the items
-*Built: the report download and signing for returned items. Court packages: not available yet.*
+*Built: the report download, the court package and signing for returned items.*
 1. Open the **Dashboard**. Under **Reports ready**, select **Download** on the released case.
    - The signing program's window asks you to check with the Auditor. Select **Check with the Auditor**.
    - The program asks the Auditor server what was released. It does not believe the web page or the main server about this.
@@ -156,7 +156,7 @@ Only the officer who holds the case can send it again. An item you leave out is 
    - If a report differs, the signing program tells the Auditor. Do not use the report. Tell the Auditor yourself too.
    - If the window says the Auditor was **not** told, tell the Auditor yourself.
 3. If the screen says the report is saved but not recorded, select **Download** again.
-4. **Court packages** → download the package for the released case. The system checks the case and its files first, and refuses if they do not match.
+4. **Court packages** → type the case reference → **Open** → **Export draft**. Your browser saves one ZIP file. **Open the certificate to print it** shows the certificate on its own. Both work as described under **Court package** in section 3.
 5. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who holds the case can sign: the one who registered it, or the new IO after a change of IO. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
 - You can sign for returned items only when every item of the case is re-sealed or kept. Until then the server refuses with "The case is not in a state for this action."
 6. The case closes when every item is returned, or kept by the laboratory with a signed reason. An item marked "Not examined" is also returned or kept.
@@ -183,7 +183,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **A record that cannot be read:** if a step is refused because an earlier record of the case cannot be read, the message names its number. Do not try another way; report it to the Auditor.
 
 ## 3. Lab Manager
-*The dashboard, acceptance and rejection, the final review, decisions on single items, the change of Investigating Officer, the custody history and the confirmation of a user change are built.*
+*The dashboard, acceptance and rejection, the final review, decisions on single items, the change of Investigating Officer, the custody history, the court package and the confirmation of a user change are built.*
 
 - **Accept or reject:** **Incoming cases** → **Accept or reject**.
   1. Read the registration as the Investigating Officer signed it.
@@ -198,6 +198,14 @@ You can correct a mistake from the acceptance of the case until its release. The
   - **Return for changes:** tick the items, give a reason for each, and sign.
   - You cannot do the final review if you did the technical review.
   - Under **Files**, select **Report** or **Log** to get a copy of the file of an item. The system checks it against its fingerprint before it gives it to you. The files cannot be opened while the case is on hold.
+- **Court package:** **Court packages** → type the case reference → **Open**. The case's Investigating Officer has the same page.
+  - The package is made after the reports are released, and never while the case is on hold.
+  - **Export draft** checks the case again and reads every released report again. Then your browser saves one ZIP file. If a check fails, nothing is saved and the page says why.
+  - "The Auditor server has not yet checked the newest record of this case": the system has asked it to check now. Wait a few minutes and select **Export draft** again.
+  - The certificate is in the ZIP file as `certificate.txt`. **Open the certificate to print it** shows the same text.
+  - The certificate is a draft. Each person who signs fills in every line marked "To be filled in by the person signing", ticks the boxes that are true, and signs on paper. The wording is still to be approved by the law officer.
+  - The check program `cms-verify` is not inside the ZIP file. The court or the defence gets it separately (section 8).
+  - Every export and every certificate is recorded in the audit log.
 - **Items of a case:** **Dashboard** → **Items**.
   - **Not examined:** offered for an item with a recorded mismatch. Give the reason and sign.
   - **Keep an item:** offered after release. Give the reason and sign. This applies to uploaded files and to items marked "Not examined" too. An uploaded file is not re-sealed, so it must be kept before any item of the case can be returned.
@@ -304,7 +312,7 @@ The system does not tell you when a nightly backup fails. The named server perso
 
 **What the system is.** A police forensic laboratory records every step on digital evidence in a hash-chained, add-only ledger with an independent auditor. Each entry is a **block**. A block holds the fingerprint of the block before it. A second server, the **Auditor**, keeps its own copy and signs what it holds.
 
-**What you receive.** A **court package**: one ZIP file about one case. It holds the case's blocks, the released reports, a timeline in plain words, every incident on record, and the proofs that tie them together. `README.txt` in the package lists each file.
+**What you receive.** A **court package**: one ZIP file about one case. It holds the case's blocks, the released reports, a timeline in plain words, a draft certificate, every incident on record, and the proofs that tie them together. `README.txt` in the package lists each file.
 
 **What you need, and where to get it.** Never take these from the package.
 - The program `cms-verify` (Linux) or `cms-verify.exe` (Windows). It is one file, with nothing to install.
@@ -329,16 +337,17 @@ cms-verify -auditor <Auditor's key> -root <root certificate> package.zip
 **What a pass shows**
 - The case's blocks are all there, in order, and are those the Auditor signed.
 - Each custody or decision step carries a valid signature of the officer named.
-- The released reports, the timeline and the incidents match the signed records.
+- The released reports, the timeline, the draft certificate and the incidents match the signed records.
 
 **What a pass does not show**
 - That what an officer wrote or examined is correct.
+- Anything about the lines a person filled in or signed on paper. The program compares `certificate.txt` only as the system wrote it.
 - Anything about the evidence before it was first recorded.
 - Who performed a step that carries no signature (comments, downloads and the like). The timeline says which these are.
 - That no newer block was added after the date in `incidents.txt`.
 - The checks of the content of each step, such as whether a named officer held a role, were made by the Auditor when it received the step. The program does not repeat them.
 
-**Making a package (laboratory).** The package is made for a released case, for the Lab Manager or the case's Investigating Officer. It is refused while the case is on hold, while a check of the case fails, or until the Auditor has checked every block of it (its next full check). *There is no screen or web address for this yet.*
+**Making a package (laboratory).** The package is made for a released case, for the Lab Manager or the case's Investigating Officer. It is refused while the case is on hold, while a check of the case fails, or until the Auditor has checked every block of it (its next full check; a try that is too early asks for one).
 
 ## 9. Status words
 | Shown | Means |

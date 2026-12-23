@@ -71,6 +71,19 @@ func (s *Sender) ReportCase(ctx context.Context, caseRef string) error {
 	return nil
 }
 
+// AskFullCheck asks the Auditor to check everything now, which also signs a new checkpoint. It answers before the
+// check runs. The Auditor keeps at most one such wish waiting, so asking again does not queue checks.
+func (s *Sender) AskFullCheck(ctx context.Context) error {
+	status, answer, err := s.ask(ctx, http.MethodPost, "", nil, "checks", "full")
+	if err == nil && status/100 != 2 {
+		err = fmt.Errorf("the Auditor answered status %d: %.300q", status, answer)
+	}
+	if err != nil {
+		return fmt.Errorf("feed: ask for a full check: %w", err)
+	}
+	return nil
+}
+
 // Offline is a Sender of a program that has no connection to the Auditor: it checks receipts with the key, and
 // every question gets ErrNoAnswer. It cannot send blocks.
 func Offline(auditorKey *ecdsa.PublicKey) *Sender {

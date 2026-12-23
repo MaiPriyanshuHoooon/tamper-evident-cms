@@ -59,8 +59,10 @@ const codes: Record<string, string> = {
   file_type: "Only PDF, JPEG, PNG and raw image files are taken.",
   file_stored: "The server holds a different record of this file and cannot take it. Tell your administrator.",
   check_failed: "This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager.",
-  no_auditor: "The Auditor server cannot be reached. Reports, alerts and releases of a hold need it. Try again later.",
+  no_auditor: "The Auditor server cannot be reached. Reports, court packages, alerts and releases of a hold need it. Try again later.",
   release_refused: "The Auditor server did not take this signature. Open the page again.",
+  not_released: "The reports of this case are not released, so no court package or certificate can be made.",
+  not_checked: "The Auditor server has not yet checked the newest record of this case. A check has been asked for. Try again in a few minutes.",
   awaiting_auditor: "A record of this case has not reached the Auditor server yet. Try again in a few minutes.",
   case_changed: "A record was added while the case was being checked. Open the page again.",
 };
