@@ -24,9 +24,9 @@ describe("IO dashboard", () => {
     expect(html).toContain("05 Feb 2027");
   });
 
-  it("offers no report download yet, and shows the release time in IST", () => {
+  it("never lets the browser save a report, and shows the release time in IST", () => {
     expect(html).toContain("08 Dec 2026 17:10:00");
-    expect(html).toContain("Downloading is not available yet");
+    expect(html).not.toContain("Downloading is not available yet");
     expect(html).not.toMatch(/<a[^>]*download/);
   });
 
