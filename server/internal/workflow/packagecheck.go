@@ -1,0 +1,85 @@
+package workflow
+
+// The checks of the blocks of a court package, for the offline verifier (FR-VER-01).
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/x509"
+	"fmt"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+)
+
+// signedOnly leaves the data of an action unjudged: it may name officers and files that a court package does not
+// hold. The Auditor judged it when it received the block.
+func signedOnly(context.Context, cases.Content, time.Time, State, *cases.Log, userLookup) error {
+	return nil
+}
+
+// checkSession judges a session block by what a court package holds: the order, the kind, the role the block
+// states and the signed time. Who the officer was is not judged: the block carries no signature and the package
+// holds no user block for it; the Auditor judged it when it received the block, and its receipt says so.
+func checkSession(s State, b cases.Block, prior *cases.Log) (State, error) {
+	c, e := b.Content, b.Envelope
+	a, err := actionOf(c)
+	if err != nil {
+		return State{}, err
+	}
+	after, err := Next(s, a)
+	if err != nil {
+		return State{}, err
+	}
+	if err := precheckKind(c.Action, ledger.Signed{Content: e.Content, Session: e.Session}); err != nil {
+		return State{}, err
+	}
+	if err := CheckRole(c.Action, auth.Role(c.Role)); err != nil {
+		return State{}, err
+	}
+	return after, checkSignedTime(c.Time, e.SavedAt, prior)
+}
+
+// CheckPackage judges the blocks of one case as a court package holds them, in case order, and calls fault for
+// each that fails. The checks are those of the server, by the same code: the order of the actions, the role,
+// the signed time, and every signature with its signer, registered certificate, chain to roots and revocation
+// lists (a session block as checkSession says); a hold.placed block must be signed with auditorKey. The data of an action is not judged again
+// (signedOnly). h gives the users who signed. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList
+// means that everything else passed, as at the Auditor, which marks such a block late.
+func CheckPackage(ctx context.Context, blocks []ledger.Block, h users.History, roots *x509.CertPool,
+	lists *auth.RevocationLists, auditorKey *ecdsa.PublicKey, fault func(b ledger.Block, err error)) {
+	var s State
+	prior := &cases.Log{}
+	for _, raw := range blocks {
+		b, err := cases.ReadBlock(raw)
+		if err != nil {
+			fault(raw, err)
+			continue
+		}
+		c, e := b.Content, b.Envelope
+		after, held := holdStep(s, c, e)
+		if held {
+			err = checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
+			if err == nil && c.Action == actionHoldPlaced &&
+				(len(e.Signatures) != 1 || !ledger.SignedWith(auditorKey, e.Content, e.Signatures[0])) {
+				err = fmt.Errorf("%w: the signature of hold.placed is not the Auditor's", auth.ErrSigner)
+			}
+		} else if e.Session != 0 {
+			after, err = checkSession(s, b, prior)
+		} else {
+			after, err = checkStored(ctx, signedOnly, b, s, prior, h, roots, lists)
+		}
+		if err != nil {
+			fault(raw, err)
+			// Follow the state as far as the action allows, so that the next blocks are judged.
+			if after, _, err = advance(s, b); err != nil {
+				after = s
+			}
+		}
+		s = after
+		prior.Add(b)
+	}
+}

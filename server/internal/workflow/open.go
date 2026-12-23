@@ -262,7 +262,7 @@ func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x
 				return fail(failedCheck{what: "a hold block", block: b.N, cause: err})
 			}
 		} else {
-			if after, err = checkStored(ctx, b, s, prior, h, roots, lists); err != nil {
+			if after, err = checkStored(ctx, dataRules(fileStore{}), b, s, prior, h, roots, lists); err != nil {
 				return fail(failedCheck{what: "the rules and signatures of a block", block: b.N})
 			}
 		}

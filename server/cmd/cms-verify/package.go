@@ -1,0 +1,207 @@
+package main
+
+// Reading a package, which may be made to harm the reader: nothing is written, no link is followed, no name may
+// leave the package, and no part that is read into memory is larger than courtpkg.MaxPart.
+
+import (
+	"archive/zip"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/courtpkg"
+)
+
+// maxReport bounds a released report: the largest file the system takes (20 GiB). A report is streamed.
+const maxReport = 20 << 30
+
+// maxEntries bounds the number of files of a package.
+const maxEntries = 200_000
+
+type packageFiles struct {
+	files  map[string]func() (io.ReadCloser, error)
+	faults []fault // names and entries that are refused
+	// refused holds the names of the refused entries, so that they are not also reported as missing.
+	refused map[string]bool
+	close   func() error
+}
+
+type fault struct{ name, what string }
+
+func (p *packageFiles) refuse(name, what string) {
+	p.faults = append(p.faults, fault{name, what})
+	p.refused[name] = true
+}
+
+// add takes one entry of the package.
+func (p *packageFiles) add(name string, mode fs.FileMode, size uint64, open func() (io.ReadCloser, error)) {
+	limit := uint64(courtpkg.MaxPart)
+	if strings.HasPrefix(name, "files/") {
+		limit = maxReport
+	}
+	switch {
+	case !filepath.IsLocal(name) || strings.ContainsAny(name, `\:`):
+		p.refuse(name, "a name that leaves the package or is not allowed")
+	case mode&fs.ModeSymlink != 0:
+		p.refuse(name, "a link, not a file")
+	case !mode.IsRegular():
+		p.refuse(name, "not an ordinary file")
+	case p.files[name] != nil || p.refused[name]:
+		p.refuse(name, "the same name twice")
+	case size > limit:
+		p.refuse(name, "too large for a part of a package")
+	default:
+		p.files[name] = open
+	}
+}
+
+// open reads the list of files of a ZIP file or a folder.
+func open(path string) (*packageFiles, error) {
+	p := &packageFiles{files: map[string]func() (io.ReadCloser, error){}, refused: map[string]bool{},
+		close: func() error { return nil }}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		return p, p.folder(path)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("not a file and not a folder")
+	}
+	z, err := zip.OpenReader(path)
+	if errors.Is(err, zip.ErrInsecurePath) { // the names are checked here
+		err = nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("not a ZIP file: %w", err)
+	}
+	p.close = z.Close
+	if len(z.File) > maxEntries {
+		z.Close()
+		return nil, errors.New("too many files for a court package")
+	}
+	for _, f := range z.File {
+		if strings.HasSuffix(f.Name, "/") && f.Mode().IsDir() {
+			continue
+		}
+		p.add(f.Name, f.Mode(), f.UncompressedSize64, f.Open)
+	}
+	return p, nil
+}
+
+func (p *packageFiles) folder(root string) error {
+	root, err := filepath.EvalSymlinks(root) // the folder itself may be reached by a link
+	if err != nil {
+		return err
+	}
+	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		name, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if len(p.files) >= maxEntries {
+			return errors.New("too many files for a court package")
+		}
+		p.add(filepath.ToSlash(name), info.Mode(), uint64(info.Size()), func() (io.ReadCloser, error) { return os.Open(path) })
+		return nil
+	})
+}
+
+// looksLikeOne tells whether there is anything of a court package here.
+func (p *packageFiles) looksLikeOne() bool {
+	if p.files[courtpkg.StatementFile] != nil || len(p.faults) > 0 {
+		return true
+	}
+	for name := range p.files {
+		if strings.HasPrefix(name, "blocks/") {
+			return true
+		}
+	}
+	return false
+}
+
+var errMissing = errors.New("missing")
+
+// read is the whole content of a part that is not under files/.
+func (p *packageFiles) read(name string) ([]byte, error) {
+	open := p.files[name]
+	if open == nil {
+		return nil, errMissing
+	}
+	r, err := open()
+	if err != nil {
+		return nil, fmt.Errorf("it cannot be read: %w", err)
+	}
+	defer r.Close()
+	body, err := io.ReadAll(io.LimitReader(r, courtpkg.MaxPart+1))
+	if err != nil {
+		return nil, fmt.Errorf("it cannot be read: %w", err)
+	}
+	if len(body) > courtpkg.MaxPart {
+		return nil, errors.New("too large for a part of a package")
+	}
+	return body, nil
+}
+
+// sum is the SHA-256 of a report, read in pieces.
+func (p *packageFiles) sum(name string) ([32]byte, error) {
+	r, err := p.files[name]()
+	if err != nil {
+		return [32]byte{}, err
+	}
+	defer r.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(r, maxReport+1))
+	if err == nil && n > maxReport {
+		err = errors.New("too large for a part of a package")
+	}
+	return [32]byte(h.Sum(nil)), err
+}
+
+// names are the files whose name starts with prefix, sorted.
+func (p *packageFiles) names(prefix string) []string {
+	var out []string
+	for name := range p.files {
+		if strings.HasPrefix(name, prefix) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// readList reads a revocation list given with -crl, DER or PEM.
+func readList(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, courtpkg.MaxPart))
+	if err != nil {
+		return nil, err
+	}
+	if block, _ := pem.Decode(raw); block != nil {
+		raw = block.Bytes
+	}
+	if _, err := x509.ParseRevocationList(raw); err != nil {
+		return nil, errors.New("not a list of cancelled certificates")
+	}
+	return raw, nil
+}

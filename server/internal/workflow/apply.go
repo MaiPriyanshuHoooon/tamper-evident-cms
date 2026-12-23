@@ -82,7 +82,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 			return err
 		}
 		who, relied := recordingUsers(liveUsers(tx))
-		after, err := checkBlock(ctx, fileStore{tx: tx}, c, e, cur, prior, who, roots, lists)
+		after, err := checkBlock(ctx, dataRules(fileStore{tx: tx}), c, e, cur, prior, who, roots, lists)
 		if err != nil {
 			return err
 		}
@@ -132,13 +132,23 @@ func (f fileStore) checkData(ctx context.Context, d cases.Data) error {
 	return d.CheckStored(ctx, f.tx)
 }
 
+// contentCheck judges the data of an action and which officer of the case takes it.
+type contentCheck func(ctx context.Context, c cases.Content, savedAt time.Time, cur State, prior *cases.Log, who userLookup) error
+
+// dataRules is checkContent with the files of the server that checks.
+func dataRules(files fileStore) contentCheck {
+	return func(ctx context.Context, c cases.Content, savedAt time.Time, cur State, prior *cases.Log, who userLookup) error {
+		return checkContent(ctx, files, c, savedAt, cur, prior, who)
+	}
+}
+
 // checkBlock is the one set of checks of a case action, for a new block (Apply, ApplyAll) and for a stored one
-// (Rebuild, CheckReceived). cur and prior are the state and the blocks of the case before it, and who tells the users as of the
+// (Rebuild, CheckReceived, CheckPackage). cur and prior are the state and the blocks of the case before it, and who tells the users as of the
 // block. In order: the state (Next), the kind and number of signatures, the actor and his role, the data and the
 // officer (checkContent, which also refuses an action that is not built), the signed time, the signatures.
 // It returns the state after the block. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList is
 // given only after every other check has passed.
-func checkBlock(ctx context.Context, files fileStore, c cases.Content, e ledger.Envelope, cur State, prior *cases.Log,
+func checkBlock(ctx context.Context, content contentCheck, c cases.Content, e ledger.Envelope, cur State, prior *cases.Log,
 	who userLookup, roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
 	a, err := actionOf(c)
 	if err != nil {
@@ -167,7 +177,7 @@ func checkBlock(ctx context.Context, files fileStore, c cases.Content, e ledger.
 	if err := CheckRole(c.Action, u.role); err != nil {
 		return State{}, err
 	}
-	if err := checkContent(ctx, files, c, e.SavedAt, cur, prior, who); err != nil {
+	if err := content(ctx, c, e.SavedAt, cur, prior, who); err != nil {
 		return State{}, err
 	}
 	// late is kept until the signatures are checked: the Auditor keeps a block that fails only in this way.
