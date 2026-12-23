@@ -132,10 +132,15 @@ legend { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; padding: 0
 .waiting { color: var(--text-2); cursor: default; }
 .recorded { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-2); }
 /* Installation and account set-up: no sign-in yet, so no menu. The list of records needs the width. */
-.sign-in-page.setup-page > .card, .sign-in-page.setup-page > .banner { width: min(1040px, 100%); }
-.setup-page > p.card { flex-direction: row; align-items: center; padding-block: 16px; }
+.sign-in-page.setup-page > .card, .sign-in-page.setup-page > .banner, .setup-grid { width: min(1200px, 100%); }
+/* The step to do now stands beside the list of steps, so that it is seen without scrolling. */
+.setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.setup-grid .stack { gap: 14px; }
+.setup-page p.said { flex-direction: row; align-items: center; padding-block: 16px; }
 .setup-page form.card { gap: 14px; }
-.setup-page label, .setup-page form .btn.wide { width: min(420px, 100%); }
+@media (max-width: 900px) {
+  .setup-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (max-width: 1100px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
@@ -371,3 +376,9 @@ td .full-hash, .full-hash { overflow-wrap: anywhere; white-space: normal; displa
 @media (max-width: 1340px) {
   .columns.log { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Installation and account set-up: text and links inside a sign-in card start at its own edge. */
+.sign-in > p:not([class]), .sign-in > p.muted, .sign-in > p.secret { padding: 0; margin: 0; }
+.sign-in > p.sub { padding: 0; margin: -12px 0 0; }
+.setup-page .card.sign-in > p:not([class]) { padding: 0; }
+.sign-in > button.link { align-self: flex-start; }

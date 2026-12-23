@@ -198,8 +198,9 @@ function Step({ state, at, certificateRead, busy, onRead, onSign, onCancel }: Vi
       )}
       {confirmed && (
         <p>
-          You confirm {confirmed.name} ({confirmed.user_id}). The signing program shows the One-time ID, name, role and
-          certificate fingerprint. Compare them with the list and with the note of the owner.
+          You confirm {confirmed.name} ({confirmed.user_id}). The signing program shows the one-time ID of the proposal
+          (field &quot;proposal&quot;), the name, role and certificate fingerprint. Compare them with the list and with the note
+          of the owner.
         </p>
       )}
       {needsCertificate ? (
@@ -252,29 +253,33 @@ export function InstallationView(props: ViewProps) {
   const at = currentStep(state);
   return (
     <>
-      <section className="card sign-in">
-        <h1>Installation: the first users</h1>
-        <p>
-          The first Super Admin, Lab Manager and Auditor make these records together, on this computer, each with their
-          own DSC token. A step that is finished stays.
-        </p>
-        <ol className="steps-list">
-          {STEPS.map((s, i) => (
-            <li key={s.words} className={i === at ? "now" : undefined} aria-current={i === at ? "step" : undefined}>
-              <Icon name={i === at ? "progress" : at < 0 || i < at ? "check" : "clock"} size={20} />
-              <div>
-                {i + 1}. {s.words}
-                <small>{at < 0 || i < at ? "Done" : i === at ? "Do this now" : "Later"}</small>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <a href="#/">Go to sign-in</a>
-      </section>
+      <div className="setup-grid">
+        <section className="card sign-in">
+          <h1>Installation: the first users</h1>
+          <p>
+            The first Super Admin, Lab Manager and Auditor make these records together, on this computer, each with their
+            own DSC token. A step that is finished stays.
+          </p>
+          <ol className="steps-list">
+            {STEPS.map((s, i) => (
+              <li key={s.words} className={i === at ? "now" : undefined} aria-current={i === at ? "step" : undefined}>
+                <Icon name={i === at ? "progress" : at < 0 || i < at ? "check" : "clock"} size={20} />
+                <div>
+                  {i + 1}. {s.words}
+                  <small>{at < 0 || i < at ? "Done" : i === at ? "Do this now" : "Later"}</small>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <a href="#/">Go to sign-in</a>
+        </section>
+        <div className="stack">
+          {done && <p className="card sign-in said" role="status">{done}</p>}
+          {message && <p className="card sign-in said form-error shake" role="alert"><Icon name="ban" size={16} />{message}</p>}
+          {at >= 0 && <Step key={at} {...props} state={state} at={at} />}
+        </div>
+      </div>
       <Records state={state} />
-      {done && <p className="card sign-in" role="status">{done}</p>}
-      {message && <p className="card sign-in form-error shake" role="alert"><Icon name="ban" size={16} />{message}</p>}
-      {at >= 0 && <Step key={at} {...props} state={state} at={at} />}
     </>
   );
 }
