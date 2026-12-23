@@ -61,7 +61,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Read first:** `server/internal/auditor/writes.go`, `commandlog.go`
 - **Tests:** all Go packages passed.
 - **Check this:** D-50.
-- **Not done / uncertain:** no button yet (F6.14). One way around the rule was found, by a special sign-in setting; it is being closed. The alert for a stopped log came after 59.7 seconds; the limit is 60.
+- **Not done / uncertain:** no button yet (F6.14). One way around the rule was found, by a special sign-in setting, and closed (`fix(auditor): a search path given at sign-in cannot hide a change`). The alert for a stopped log came after 59.7 seconds; the limit is 60.
 
 ### [ ] M4 and M6 · Audit findings N1, N2, N3, S13, T7 — four `fix(…)` commits, 2026-12-23
 - **N1:** when a new list of cancelled DSCs arrives, the Auditor checks every old signature again. **N2:** a late record raises an alert. **N3:** a text with an invisible character is refused.
@@ -534,6 +534,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Super Admin:** reading and routine care of the database are noted; anything else raises an alert.
 - **New settings of the database** (times in UTC, messages in English, names of the log files) are required and stand in the installation guide.
 - **Certificate:** the sending program uses the main server's certificate. So a person who controls the web program could send false log lines, but cannot remove an alert.
+- **Two test cases changed, 2026-12-23:** both imitate the commands of the main server when a case is opened. The server now sends one command more, first, and the tests send it too. Without it the Auditor raises an alert, as it should.
+- **At an update** the programs of the main server and of the Auditor must be replaced together.
 
 ### [ ] D-49 · How several officers sign one action (F5.9) — 2026-12-22
 - **Time:** all officers sign the same content within 10 minutes of its preparation. After that they start again. The next officer must be told and be ready. The ledger's limit of 11 minutes is not changed. Correction to D-45: an officer can try again within 10 minutes, not 11.
