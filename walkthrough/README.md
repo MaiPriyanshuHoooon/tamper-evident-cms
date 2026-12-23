@@ -115,10 +115,10 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F7.1 | Add-only audit log of every action and attempt, stored on the Auditor server | [F7.1-audit-log.md](P1-mvp/M7-admin-limits/F7.1-audit-log.md) |
 | ✅ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | [F7.2-super-admin-and-case-records.md](P1-mvp/M7-admin-limits/F7.2-super-admin-and-case-records.md) |
 | ✅ | F7.3 | Admins refused access to their own activity log | [F7.3-own-activity-log.md](P1-mvp/M7-admin-limits/F7.3-own-activity-log.md) |
-| ⬜ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | [F7.4-admin-account-and-backup.md](P1-mvp/M7-admin-limits/F7.4-admin-account-and-backup.md) |
+| ✅ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | [F7.4-admin-account-and-backup.md](P1-mvp/M7-admin-limits/F7.4-admin-account-and-backup.md) |
 | 🟡 | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | not built |
 | ✅ | F7.6 | One named person for the main server and one for evidence storage | missing |
-| ⬜ | F7.7 | Evidence files copied every night to a second write-once store | [F7.7-second-store.md](P1-mvp/M7-admin-limits/F7.7-second-store.md) |
+| ✅ | F7.7 | Evidence files copied every night to a second write-once store | [F7.7-second-store.md](P1-mvp/M7-admin-limits/F7.7-second-store.md) |
 
 ## P2-court-and-pilot / M10-pilot-readiness
 

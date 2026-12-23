@@ -19,10 +19,10 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F7.1 | Add-only audit log of every action and attempt, stored on the Auditor server | FR-LOG-01 | Every attempt is logged with user, role, IP, time, result | `feat(auditlog): every action and attempt is logged and kept on the Auditor` |
 | ✅ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | FR-ADM-01 | MVP scenario step 4 passes | `feat(auditlog): every action and attempt is logged and kept on the Auditor` |
 | ✅ | F7.3 | Admins refused access to their own activity log | FR-ADM-02 | Refused and logged | `feat(auditlog): every action and attempt is logged and kept on the Auditor` |
-| ⬜ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | FR-ADM-03 | MVP scenario step 6 passes | — |
+| ✅ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | FR-ADM-03 | MVP scenario step 6 passes | `feat(db): the admin account sees health figures only, and backups are encrypted` |
 | 🟡 | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | FR-ADM-05 | Documented and checked in the install guide | — |
 | ✅ | F7.6 | One named person for the main server and one for evidence storage | FR-ADM-06 | Documented in the install guide | `docs(install): installation guide with named administrators for each server` |
-| ⬜ | F7.7 | Evidence files copied every night to a second write-once store | NFR-AVL-02 | Copy job runs and is checked | — |
+| ✅ | F7.7 | Evidence files copied every night to a second write-once store | NFR-AVL-02 | Copy job runs and is checked | `feat(storage): evidence files are copied every night to a second store` |
 
 ## Module review
 - Code review: not run
@@ -31,3 +31,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 ## Notes
 - F7.5 is written in the installation guide, but the encrypted backup of the Auditor server is not built (F9.2). F7.6 is in the guide with a form of names.
 - **F7.1 to F7.3, 2026-12-23.** For the module review: the pages that refresh by themselves (dashboard, waiting list, list of users, sign-in state) are not logged when they succeed, only when refused; the head of the audit log is not sent to the main server (SDS §2.5); a main server in wrong hands can leave out an entry before it gets a number.
+- **F7.4 and F7.7, for the module review:** putting a lost file back (`filerestore`) writes no ledger record (Q16); `bootstrap` needs the superuser, whom the closed server refuses, so an existing installation must open that door for the update; a restore with the emergency account on a closed server and the systemd units are not tried; a missing second copy raises an alert and no hold.

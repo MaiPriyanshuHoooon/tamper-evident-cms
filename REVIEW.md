@@ -11,14 +11,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.14 with the open parts of F6.11 and F6.12; M7 F7.4 and F7.7 (being built); the missing screens of F5.3.
-- **In progress at the same time, each in its own git worktree:** M6 F6.7 with the rule of D-50, M5 F5.3 (the missing screens), the open audit points (D-48, D-51). Each is merged after the full tests pass.
+- **Last feature done:** M7 F7.4 and F7.7; most of M5 F5.3; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** M6 F6.14 with the open parts of F6.11 and F6.12 (tests written, D-56); F6.15 with the rest of F5.3.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
-- **Last updated:** 2026-12-22
+- **Last updated:** 2026-12-23
 
 ---
 
@@ -34,7 +33,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q13 · Time for the second officer (F5.9).** When two or three officers must sign one action, is 10 minutes enough for the next officer to sign at another computer? *Going on with:* 10 minutes; after that the officers start again.
 - [ ] **Q14 · Audit log, storage and time (D-53).** (a) How long must the audit log be kept? (b) How will the Auditor server get read-only access to the evidence storage, and at what hours may it read? (c) Who compares the clock with Indian Standard Time each month, against what source, and where is it written down? *Going on with:* nothing is deleted; files are read at night; the monthly comparison is not built.
 - [ ] **Q15 · Holds (D-54).** (a) If the Auditor refuses a record of the main server, must the whole system stop, as the SDS says, or is an alert enough? A fault in the program could then stop all work. (b) Who acts when the only Auditor or Lab Manager is away? (c) How is a hold closed when nothing had to be restored, for example after a mistake of the program? *Going on with:* (a) an alert; (b) nobody else; (c) with the same two signatures and a written cause. (d) If a changed record **cannot** be restored, may the case still be released with both signatures? The SRS seems to allow it (FR-ALR-04). Now such a case stays on hold.
-- [ ] **Q16 · Backup and second store (D-55).** (a) Who keeps the key that opens the backups, and where is its second copy? (b) On which machine is the second evidence store, and does it allow a file to be written once only? (c) How long are backups kept? (d) Are four health figures enough for the Super Admin? *Going on with:* the installation guide leaves the names open; nothing is deleted; four figures.
+- [ ] **Q16 · Backup and second store (D-55).** (a) Who keeps the key that opens the backups, and where is its second copy? (b) On which machine is the second evidence store, and does it allow a file to be written once only? (c) How long are backups kept? (d) Are four health figures enough for the Super Admin? *Going on with:* the installation guide leaves the names open; nothing is deleted; four figures. (e) Must putting a lost evidence file back from the second store be a signed record in the ledger? Now it is only written in the incident record.
+- [ ] **Q17 · Broken seal at receipt (F5.3).** The seal number is right but the seal is broken. The server can record this, the present screen refuses it and sends the Analyst to the Lab Manager. Should the Analyst be able to record it and go on?
+- [ ] **Q18 · The Auditor's own server (D-56).** (a) Who sets up the Auditor's account there, and in whose presence? (b) Who keeps its key for the sign-in codes, and where is the copy? (c) From which computers may its pages be opened? (d) Must the Lab Manager also be able to sign in there when the main server is down?
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
 - [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
 - [ ] **Q9 · Lists of cancelled DSCs (D-38).** The certifying authorities publish a new list regularly. The system has no internet, so the IT staff must bring each new list to both servers. If the newest list is out of date, nobody can sign in or sign. Who brings the lists, and how often? *Going on with:* strict, with a warning in the log. *Answer before:* installation.
@@ -55,6 +56,22 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.3, the screens of the other steps — `feat(web): the Lab Manager accepts or rejects a case from its row, and the server gives each officer the checked record of a case` and the ten commits after it
+- **Built:** a page for every step that had none: accept or reject, imaging, fingerprint mismatch, uploaded files, report, both reviews, "Not examined", re-sealing, keeping, sending again, corrections, change of analyst and of IO, user changes. Field names in plain words, also in the signing program.
+- **Tried by hand:** a whole case and its side paths by clicking, with both servers running (61 records). The run stopped once at a mistake in its own script and was continued on the same installation.
+- **Read first:** `docs/04-ui/ui-spec.md` 4.4, `web/src/accept.tsx`, `web/src/review.tsx`, `server/internal/api/record.go`
+- **Tests:** 178 web tests and all Go packages passed on the merged code.
+- **Check this:** none of these screens has an approved picture. Please look at them (ui-spec 4.4). Q17.
+- **Not done / uncertain:** reviewers cannot open the report files yet, only see their fingerprints; no page to name an analyst for re-sealing; an item cannot be removed when a case is sent again. F5.3 is not ticked until then.
+
+### [ ] M7 · F7.4, F7.7 — `feat(db): the admin account sees health figures only, and backups are encrypted`, `feat(storage): evidence files are copied every night to a second store`
+- **Built:** the Super Admin's database account sees four figures and nothing else. The backup is encrypted for a key that is not on the server. Each evidence file is copied every night to a second store and read back; a lost file can be put back from there. The Auditor checks both stores. SRS: FR-ADM-03, NFR-AVL-02.
+- **Tried by hand:** backup during work, restore on a second new server, the Auditor's full check of the restored database without a difference; a changed and a removed file were named and the removed one put back.
+- **Read first:** `server/internal/backup/backup.go`, `server/internal/storage/copy.go`, ADR-024
+- **Tests:** all Go packages passed. One new test read the number of sessions before it had opened its second one; it now opens it first.
+- **Check this:** D-55, Q16.
+- **Not done / uncertain:** the nightly timers, the off-site copy and the restore drill are F9.2.
 
 ### [ ] M6 · F6.16, and the servers' part of F6.11 and F6.12 — `feat(auditor): a mismatch holds the case and the hold is kept on the Auditor`, `feat(auditor): an incident record, and a release by the Auditor and the Lab Manager`, `feat(auditor): the whole ledger is held after the Auditor's own check fails or it is restored`
 - **Built:** a changed record puts its case on hold; a changed user, the newest record or a fault of the Auditor's own copy puts everything on hold. The hold is kept on the Auditor. It ends only when the difference is gone, the incident record is written and the Auditor and the Lab Manager have signed. SRS: FR-ALR-01 (part), FR-ALR-03, FR-ALR-04, FR-AUD-13, FR-WF-10.
@@ -519,6 +536,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-56 · The Auditor's screens (F6.14 with F6.11, F6.12) — 2026-12-23
+- **Taken:** only the Auditor signs in on the Auditor server. The screens have their own address; their settings are optional, so that an installation without them still starts. The accounts there are set up apart from the main server.
+- The two officers sign the differences too, as part of the content. The files of a held case are read every night. A file that no case names, or a store that cannot be read, raises an alert and holds nothing.
+- The signing program takes a second allowed address, that of the Auditor server.
+- The page says "Hash-chained ledger", not "Blockchain" as in the picture: no blockchain product is used.
+- **Existing test extended:** the table of routes and roles (`matrix_test.go`) gets two rows; no existing row changed.
 
 ### [ ] D-55 · Admin account, encrypted backup, second copy of the files (F7.4, F7.7) — 2026-12-23
 - **Super Admin's database account:** sees four numbers only: size of the database, connections, their limit, running time. The SDS gave it PostgreSQL's own monitoring role, but that role shows the commands of others, which can hold case data. So it is taken away.
