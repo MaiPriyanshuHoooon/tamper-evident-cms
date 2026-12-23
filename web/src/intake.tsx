@@ -513,8 +513,10 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
       {step === 1 && (
         <>
           <Problems list={Object.keys(errors).length > 0 ? ["Correct the fields marked below."] : []} />
-          {again}
-          <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} errors={errors} fixedRef={resent} />
+          <div className="stack">
+            {again}
+            <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} errors={errors} fixedRef={resent} />
+          </div>
         </>
       )}
       {step === 2 && (

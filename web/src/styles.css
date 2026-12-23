@@ -323,7 +323,7 @@ textarea { resize: vertical; }
 .two-halves h3, .lock h3 { padding: 10px 18px 8px; }
 .two-halves > div > .pick, .two-halves > div > .sub { margin-inline: 18px; }
 .two-halves > div > .btn { margin: 14px 18px 0; width: calc(100% - 36px); }
-.lock .choice, .lock .field, .lock .sub, .lock .held, .lock .pattern { margin: 0 18px 10px; }
+.lock .choice, .lock .field, .lock .field-error, .lock .sub, .lock .held, .lock .pattern { margin: 0 18px 10px; }
 .pattern { display: grid; grid-template-columns: repeat(3, 34px); gap: 10px; align-items: center; }
 .pattern button[aria-label^="Dot"] { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #c7c7cc; background: radial-gradient(circle, var(--text-3) 4px, transparent 5px); cursor: pointer; }
 .pattern button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); }
@@ -339,5 +339,6 @@ td input:not([type="radio"]) { min-width: 130px; }
 }
 
 /* A fingerprint shown in full, so that it can be compared before signing. */
-.full-hash { overflow-wrap: anywhere; display: inline-block; max-width: 34ch; }
+td .full-hash, .full-hash { overflow-wrap: anywhere; white-space: normal; display: inline-block; max-width: 34ch; }
+.card > p:not([class]), .card > p.sub { margin: 0; padding: 0 18px 10px; }
 .pick-field { border: 0; padding: 0; margin: 0; }
