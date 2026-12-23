@@ -231,7 +231,7 @@ func TestApply_KeepingTheLastResealedItemAfterTheOtherIsReturnedClosesTheCase_FR
 }
 
 // After the close nothing can be added to the case except a comment (D-16: comments in every state)
-// and the IO's download of the report (D-41). Every other action of the table is
+// and the IO's download of the report (D-41), unless the Lab Manager reopens it. Every other action of the table is
 // refused with ErrOutOfOrder, whoever signs it; the refusal saves no block and changes no row.
 func TestApply_EveryActionIsRefusedOnAClosedCase_FR_WF_14(t *testing.T) {
 	e := newEnv(t)
@@ -247,6 +247,12 @@ func TestApply_EveryActionIsRefusedOnAClosedCase_FR_WF_14(t *testing.T) {
 		if name == "secret.revealed" { // only RevealSecret writes it; Apply refuses it by name (D-36)
 			for _, a := range []actor{io, an, tl, lm} {
 				e.notRevealed(key, dsc(t, a, retG, name, data), workflow.ErrOutOfOrder)
+			}
+			continue
+		}
+		if name == "case.reopened" { // only the Lab Manager may, for an amended report (FR-WF-16; reopen_test.go)
+			for _, a := range []actor{io, an, tl} {
+				e.refusedRows(dsc(t, a, retG, name, data), workflow.ErrRole)
 			}
 			continue
 		}
