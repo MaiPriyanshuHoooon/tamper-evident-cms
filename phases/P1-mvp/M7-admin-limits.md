@@ -26,10 +26,10 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: 2026-12-23, changes required, all fixed ([record](../../docs/08-reviews/M7-admin-limits.md))
-- Security audit: under way
+- Security audit: 2026-12-23, blocked by A1, A2, A3; being fixed
 
 ## Notes
-- F7.5 is written in the installation guide, but the encrypted backup of the Auditor server is not built (F9.2). F7.6 is in the guide with a form of names.
+- F7.6 is in the guide with a form of names.
 - **F7.1 to F7.3, 2026-12-23.** For the module review: the pages that refresh by themselves (dashboard, waiting list, list of users, sign-in state) are not logged when they succeed, only when refused; the head of the audit log is not sent to the main server (SDS §2.5); a main server in wrong hands can leave out an entry before it gets a number.
 - **F7.4 and F7.7, for the module review:** putting a lost file back (`filerestore`) writes no ledger record (Q16); `bootstrap` needs the superuser, whom the closed server refuses, so an existing installation must open that door for the update; a restore with the emergency account on a closed server and the systemd units are not tried; a missing second copy raises an alert and no hold.
 - **F7.5, 2026-12-23:** the Auditor's encrypted backup is built. The encrypted disk and the named outside administrator are steps of the installation guide.

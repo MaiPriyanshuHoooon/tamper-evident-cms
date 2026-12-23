@@ -930,7 +930,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M7 Admin limits (F7.1–F7.7, with F9.2) — code review: one blocking finding, fixed; security audit: under way (2026-12-23)
+### [ ] M7 Admin limits (F7.1–F7.7, with F9.2) — code review: one blocking finding, fixed; security audit: blocked by three findings in the audit log, being fixed (2026-12-23)
 - **Blocking:** B1, a full check could raise a false alarm and hold the whole ledger with no way to release it. Looking for the same fault elsewhere found two more, fixed too: one could have allowed a release while a difference was still there.
 - **Full record:** [`docs/08-reviews/M7-admin-limits.md`](docs/08-reviews/M7-admin-limits.md)
 
