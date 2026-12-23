@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -31,7 +32,9 @@ type packageFiles struct {
 	faults []fault // names and entries that are refused
 	// refused holds the names of the refused entries, so that they are not also reported as missing.
 	refused map[string]bool
-	close   func() error
+	// seen holds every name in lower case: on some computers two names that differ only in case are one file.
+	seen  map[string]string
+	close func() error
 }
 
 type fault struct{ name, what string }
@@ -48,7 +51,8 @@ func (p *packageFiles) add(name string, mode fs.FileMode, size uint64, open func
 		limit = maxReport
 	}
 	switch {
-	case !filepath.IsLocal(name) || strings.ContainsAny(name, `\:`):
+	case !filepath.IsLocal(name) || path.Clean(name) != name || strings.ContainsAny(name, `\:`) ||
+		strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r > '~' }):
 		p.refuse(name, "a name that leaves the package or is not allowed")
 	case mode&fs.ModeSymlink != 0:
 		p.refuse(name, "a link, not a file")
@@ -58,26 +62,29 @@ func (p *packageFiles) add(name string, mode fs.FileMode, size uint64, open func
 		p.refuse(name, "the same name twice")
 	case size > limit:
 		p.refuse(name, "too large for a part of a package")
+	case p.seen[strings.ToLower(name)] != "":
+		p.refuse(name, "a name that differs only in case from "+p.seen[strings.ToLower(name)])
 	default:
-		p.files[name] = open
+		p.files[name], p.seen[strings.ToLower(name)] = open, name
 	}
 }
 
 // open reads the list of files of a ZIP file or a folder.
-func open(path string) (*packageFiles, error) {
+func open(file string) (*packageFiles, error) {
 	p := &packageFiles{files: map[string]func() (io.ReadCloser, error){}, refused: map[string]bool{},
+		seen:  map[string]string{},
 		close: func() error { return nil }}
-	info, err := os.Stat(path)
+	info, err := os.Stat(file)
 	if err != nil {
 		return nil, err
 	}
 	if info.IsDir() {
-		return p, p.folder(path)
+		return p, p.folder(file)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("not a file and not a folder")
 	}
-	z, err := zip.OpenReader(path)
+	z, err := zip.OpenReader(file)
 	if errors.Is(err, zip.ErrInsecurePath) { // the names are checked here
 		err = nil
 	}
@@ -90,10 +97,24 @@ func open(path string) (*packageFiles, error) {
 		return nil, errors.New("too many files for a court package")
 	}
 	for _, f := range z.File {
-		if strings.HasSuffix(f.Name, "/") && f.Mode().IsDir() {
-			continue
+		if !strings.HasSuffix(f.Name, "/") {
+			p.add(f.Name, f.Mode(), f.UncompressedSize64, f.Open)
 		}
-		p.add(f.Name, f.Mode(), f.UncompressedSize64, f.Open)
+	}
+	raw, err := os.Open(file)
+	if err != nil {
+		z.Close()
+		return nil, err
+	}
+	defer raw.Close()
+	info, err = raw.Stat()
+	if err != nil {
+		z.Close()
+		return nil, err
+	}
+	if err := asWritten(&z.Reader, raw, info.Size()); err != nil {
+		p.faults = append(p.faults, fault{"the ZIP file", fmt.Sprintf("it is not as the system writes it (%v). "+
+			"Check the file exactly as you received it; do not unpack it and pack it again", err)})
 	}
 	return p, nil
 }
