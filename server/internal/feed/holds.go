@@ -4,9 +4,6 @@ package feed
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -113,7 +110,5 @@ func (s *Sender) SignRelease(ctx context.Context, content []byte, sig ledger.Sig
 
 // SignedByAuditor tells whether sig is the Auditor server's signature over content, as on hold.placed.
 func (s *Sender) SignedByAuditor(content []byte, sig ledger.Signature) bool {
-	raw, err := base64.StdEncoding.DecodeString(sig.Sig)
-	sum := sha256.Sum256(content)
-	return err == nil && s.auditorKey != nil && ecdsa.VerifyASN1(s.auditorKey, sum[:], raw)
+	return ledger.SignedWith(s.auditorKey, content, sig)
 }

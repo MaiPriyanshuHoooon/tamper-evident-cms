@@ -45,6 +45,7 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("GET /clock", a.getClock)
 	mux.HandleFunc("POST /clock", a.postClock)
 	mux.HandleFunc("GET /cases/{ref}", a.getCase)
+	mux.HandleFunc("POST /cases/{ref}/export", a.postExport) // the court package's part (court.go)
 	mux.HandleFunc("POST /checks", a.postCheck)
 	mux.HandleFunc("POST /checks/full", a.postFullCheck)
 	mux.HandleFunc("GET /holds", a.getCase) // the same answer, with no case
