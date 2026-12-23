@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; most of M5 F5.3; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); M6 F6.15 with the rest of F5.3; the fixes from the code review of M7 (one blocking: a false hold on the whole ledger). Then the security audit of M7, and M8 F8.3 (web), F8.4, F8.5, F8.6.
+- **Last feature done:** M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); the tests for the rest of M8; the fixes from the code review of M7 (one blocking: a false hold on the whole ledger). Then the security audit of M7, and M8 F8.3 (web), F8.4, F8.5, F8.6.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -58,6 +58,15 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 F6.15 and the rest of M5 F5.3 — `feat(signer): the IO's report only through the signing program, checked with the Auditor server (F6.15)`, `feat(screens): report files on the review pages, naming an analyst for re-sealing and removing an item (F5.3)`
+- **Built:** the IO gets a report only through the signing program, which asks the Auditor server itself what was released. A report that differs is not saved and the Auditor gets an alert. The Team Lead and the Lab Manager can open reports and tool logs at their own step. Naming an analyst for re-sealing, and removing an item before a case is sent again. SRS: FR-AUD-12, FR-WF-07, FR-WF-10, FR-WF-18.
+- **Tried by hand** with the built programs, a browser and software tokens: two reports saved and their fingerprints matched. A report changed on the way, a changed stored file, a held case and a stopped Auditor were each refused with nothing saved.
+- **Found while trying it and fixed:** reports opened as `.bin` files; a removed item's lock code could go to a new item with the same mark in a draft; a message squeezed the text of the report card.
+- **Tests:** all Go packages and 203 web tests passed after merging. One old web test changed: it expected the words "Downloading is not available yet".
+- **Read first:** ADR-030, `server/internal/signer/report.go`, `server/internal/auditor/officers.go`
+- **Check this:** D-60, Q20.
+- **Not done / uncertain:** no real DSC token and no Windows computer were used.
 
 ### [ ] M8 · F8.1, F8.2, F8.7 and the server part of F8.3 — `feat(courtpkg): case Merkle tree and audit paths that reuse subtree hashes`, `feat(auditor): signed statement of a case with its checkpoint and audit paths`, `feat(courtpkg): export of the court package for a released case`, `feat(verify): offline verifier cms-verify for court packages`
 - **Built:** one ZIP file for a released case with everything a court needs to check it, and one small program that checks it without a network. SRS: FR-MRK-03, FR-CRT-01 (part), FR-CRT-05, FR-ALR-05, FR-VER-01.
@@ -559,6 +568,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Taken:** each server has its own backup account and its own key. The drill needs only one account with an empty database on a spare computer; it does not test accounts and rights. When the Auditor cannot be asked, the drill can still pass and its report says "not compared".
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
+
+### [ ] D-60 · The IO's report download (F6.15) — 2026-12-23
+- **Taken:** the Auditor server gets a second address for officers' signing programs only. It accepts the officer's DSC certificate, shows an IO the release of the officer's own case, and takes an alert. Nothing can be changed there. Every call is in the audit log.
+- All reports of a case are saved, or none. An earlier file is never written over.
+- A report that differs raises an alert, not a hold, because the word of one computer is no proof. One officer can raise at most 5 such alerts in an hour.
+- With elliptic keys only the P-256 kind works for this connection.
 
 ### [ ] D-57 · Court package (F8.1 to F8.3, F8.7) — 2026-12-23
 - **Taken:** the Lab Manager and the case's present IO may export, only for a released case that is not on hold and that the Auditor has fully checked. The export is written in the audit log, not in the ledger (the SDS names no such ledger action).

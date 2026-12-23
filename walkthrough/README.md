@@ -79,7 +79,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 |---|---|---|---|
 | ✅ | F5.1 | Layout, tokens and status style from ui-spec §1–3; sign-in screens | [F5.1-layout-and-sign-in.md](P1-mvp/M5-screens/F5.1-layout-and-sign-in.md) |
 | ✅ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | [F5.2-role-dashboards.md](P1-mvp/M5-screens/F5.2-role-dashboards.md) |
-| 🟡 | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | [F5.3-intake-and-signing-screens.md](P1-mvp/M5-screens/F5.3-intake-and-signing-screens.md) |
+| ✅ | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | [F5.3-intake-and-signing-screens.md](P1-mvp/M5-screens/F5.3-intake-and-signing-screens.md) |
 | ✅ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | [F5.4-custody-timeline.md](P1-mvp/M5-screens/F5.4-custody-timeline.md) |
 | 🟡 | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | [F5.5-server-program.md](P1-mvp/M5-screens/F5.5-server-program.md) |
 | 🟡 | F5.6 | First-users ceremony, password and authenticator set-up for each officer | [F5.6-first-users-and-account-set-up.md](P1-mvp/M5-screens/F5.6-first-users-and-account-set-up.md) |
@@ -105,7 +105,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | 🟡 | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | [F6.12-incident-record-and-release.md](P1-mvp/M6-auditor/F6.12-incident-record-and-release.md) |
 | ✅ | F6.13 | Auditor is the clock for all servers; alert on more than 60 seconds' difference | [F6.13-clock.md](P1-mvp/M6-auditor/F6.13-clock.md) |
 | ⬜ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | not built |
-| ⬜ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | [F6.15-report-through-the-signing-program.md](P1-mvp/M6-auditor/F6.15-report-through-the-signing-program.md) |
+| ✅ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | [F6.15-report-through-the-signing-program.md](P1-mvp/M6-auditor/F6.15-report-through-the-signing-program.md) |
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | [F6.16-whole-ledger-hold.md](P1-mvp/M6-auditor/F6.16-whole-ledger-hold.md) |
 
 ## P1-mvp / M7-admin-limits
