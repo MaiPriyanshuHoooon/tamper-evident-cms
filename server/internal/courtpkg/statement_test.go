@@ -4,7 +4,13 @@ package courtpkg_test
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,5 +41,32 @@ func TestExport_TheAuditorRecordsEachStatementItSigns_FR_LOG_01(t *testing.T) {
 	if len(blocks) != 10 || e.Target != caseA || e.UserID != courttest.LM.ID || e.Role != "lab_manager" || e.No != 0 ||
 		e.Result != want || e.IP == "" || !e.Time.Equal(s.Clock.Now().UTC().Truncate(time.Second)) {
 		t.Errorf("entry %+v, want the case, %q, the time and who asked", e, want)
+	}
+}
+
+// A hold that is placed while the statement is made is not left out of it: there is then no statement.
+func TestExport_AHoldPlacedWhileTheStatementIsMadeIsNotLeftOut_FR_ALR_05(t *testing.T) {
+	t.Parallel()
+	s := courttest.New(t)
+	armed, held := false, false
+	// The clock of this Auditor is read when the statement is put together: the hold is placed then.
+	clock := func() time.Time {
+		if armed && !held {
+			held = true
+			s.Hold(t, caseA)
+		}
+		return s.Clock.Now()
+	}
+	a := auditor.New(s.AuditorDB, s.AuditorKey, clock, s.PKI.Pool)
+	r := httptest.NewRequest(http.MethodPost, "/cases/"+url.PathEscape(caseA)+"/export", strings.NewReader(`{"blocks":[]}`))
+	r.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{{}}}
+	w := httptest.NewRecorder()
+	armed = true
+	a.Handler().ServeHTTP(w, r)
+	if !held {
+		t.Fatal("the hold was not placed")
+	}
+	if w.Code != http.StatusLocked {
+		t.Errorf("status %d, want 423 (held):\n%s", w.Code, w.Body)
 	}
 }

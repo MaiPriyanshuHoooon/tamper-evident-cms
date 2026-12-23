@@ -142,9 +142,15 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	if err != nil {
 		return fail(err)
 	}
+	// The holds are read again, after the time of the statement: one placed while the answer was made is in it,
+	// or there is no statement.
+	stated := a.now().UTC()
+	if incidents, err = a.incidentsOf(ctx, caseRef); err != nil {
+		return fail(err)
+	}
 	last := blocks[len(blocks)-1].Code
 	statement := ledger.CaseStatement{Alg: ledger.Alg, Case: caseRef, Code: hex.EncodeToString(last[:]),
-		Count: int64(len(blocks)), Root: hex.EncodeToString(caseRoot[:]), Time: a.now().UTC().Format(time.RFC3339), Incidents: incidents,
+		Count: int64(len(blocks)), Root: hex.EncodeToString(caseRoot[:]), Time: stated.Format(time.RFC3339), Incidents: incidents,
 		Users: courtpkg.Numbers(signers)}
 	if out.Statement, err = statement.Bytes(); err != nil {
 		return fail(err)
