@@ -152,7 +152,9 @@ func TestAlerts_OnlyTheLabManager_FR_AUTH_03_FR_ADM_02(t *testing.T) {
 		w.wantError(w.release(who, alert, content), http.StatusForbidden, "not_allowed", "release by "+who)
 	}
 	for _, rec := range []*httptest.ResponseRecorder{
-		w.call("", "GET", "/api/alerts", nil), w.release("", alert, content),
+		w.call("", "GET", "/api/alerts", nil),
+		w.call("", "POST", "/api/incidents/"+strconv.FormatInt(alert, 10)+"/release",
+			map[string]any{"content": content, "chain": w.chain(uLM), "signature": w.signature(uLM, content)}),
 	} {
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("without a session: %d, want 401", rec.Code)
