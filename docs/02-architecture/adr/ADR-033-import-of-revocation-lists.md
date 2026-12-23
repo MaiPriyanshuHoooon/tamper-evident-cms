@@ -18,5 +18,5 @@
 - A site needs both officers present, and both must be good by the lists held. If the held list of **their own** authority has run out and the new list is of another authority, only the folder can help.
 - The list must be carried to the Auditor server separately. A recorded step on the Auditor server is left open.
 - A list put into the folder leaves no record in the ledger. The server log names the file.
-- Delta lists are not told apart from full lists, here or in the folder.
+- A delta list (only the changes since a full list) is refused by the import, by the folder and by `cms-verify`. Taken as the newest list, it would make cancelled certificates good again.
 - The warning groups lists by the name of the authority.

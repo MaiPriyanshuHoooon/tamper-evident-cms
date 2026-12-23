@@ -110,7 +110,7 @@ func (r *RevocationLists) Store(ctx context.Context, der []byte) ([32]byte, erro
 func storeList(ctx context.Context, db interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, der []byte) ([32]byte, error) {
-	crl, err := x509.ParseRevocationList(der)
+	crl, err := ParseList(der)
 	if err != nil {
 		return [32]byte{}, fmt.Errorf("auth: parse revocation list: %w", err)
 	}

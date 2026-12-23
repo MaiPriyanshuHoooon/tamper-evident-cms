@@ -8,9 +8,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"database/sql"
+	"encoding/asn1"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +35,22 @@ var (
 	ErrListDates      = errors.New("auth: the dates of the list are not right")
 )
 
+// deltaIndicator marks a list that names only what changed since a full list (RFC 5280, section 5.2.4).
+var deltaIndicator = asn1.ObjectIdentifier{2, 5, 29, 27}
+
+// ParseList reads a full revocation list, DER. A delta list is refused: taken as the newest list, it would make
+// every certificate that the full list withdraws good again.
+func ParseList(der []byte) (*x509.RevocationList, error) {
+	crl, err := x509.ParseRevocationList(der)
+	if err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(crl.Extensions, func(e pkix.Extension) bool { return e.Id.Equal(deltaIndicator) }) {
+		return nil, errors.New("only the changes since another list (a delta list); a full list is needed")
+	}
+	return crl, nil
+}
+
 // JudgeList accepts a DER list for import: signed by the authority of issuer, which leads to one of roots;
 // issued by now with its next update still to come; and newer, in number and in time of issue, than the newest
 // one held of that authority. issuer is that authority's certificate, DER, with any intermediate ones after it.
@@ -39,7 +58,7 @@ func JudgeList(ctx context.Context, lists *RevocationLists, list, issuer []byte,
 	if len(list) > MaxList {
 		return nil, fmt.Errorf("%w: too large", ErrListUnreadable)
 	}
-	crl, err := x509.ParseRevocationList(list)
+	crl, err := ParseList(list)
 	if err != nil || crl.Number == nil {
 		return nil, fmt.Errorf("%w: %v", ErrListUnreadable, err)
 	}

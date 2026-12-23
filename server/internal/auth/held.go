@@ -12,7 +12,7 @@ import (
 func ListsFrom(ders ...[]byte) (*RevocationLists, error) {
 	h := &heldLists{byHash: map[[32]byte]*x509.RevocationList{}}
 	for _, der := range ders {
-		crl, err := x509.ParseRevocationList(der)
+		crl, err := ParseList(der)
 		if err != nil {
 			return nil, fmt.Errorf("auth: parse revocation list: %w", err)
 		}

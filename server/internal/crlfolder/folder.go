@@ -55,7 +55,7 @@ func (l *Folder) read() (good []listFile, err error) {
 		der, err := readList(filepath.Join(l.Dir, name))
 		var crl *x509.RevocationList
 		if err == nil {
-			crl, err = x509.ParseRevocationList(der)
+			crl, err = auth.ParseList(der)
 		}
 		if err != nil {
 			bad = append(bad, fmt.Errorf("%s is not a revocation list in DER form: %w", name, err))

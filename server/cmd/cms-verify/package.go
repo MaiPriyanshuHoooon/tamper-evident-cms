@@ -6,7 +6,6 @@ package main
 import (
 	"archive/zip"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/courtpkg"
 )
 
@@ -200,8 +200,8 @@ func readList(path string) ([]byte, error) {
 	if block, _ := pem.Decode(raw); block != nil {
 		raw = block.Bytes
 	}
-	if _, err := x509.ParseRevocationList(raw); err != nil {
-		return nil, errors.New("not a list of cancelled certificates")
+	if _, err := auth.ParseList(raw); err != nil {
+		return nil, fmt.Errorf("not a usable list of cancelled certificates: %w", err)
 	}
 	return raw, nil
 }

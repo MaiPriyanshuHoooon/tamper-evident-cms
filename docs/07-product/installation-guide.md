@@ -436,6 +436,7 @@ openssl pkey -in backup.key -pubout -out backup.pub
 **Root certificates and lists of cancelled DSCs (on Server 1)**
 - `root_certs` is one PEM file with the root certificate of the Controller of Certifying Authorities (CCA). Bring it on removable media. It holds certificates and nothing else. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
 - `crl_dir` is a folder with the lists of cancelled DSCs: files ending `.crl`, in DER form. It must hold the current list of each authority that issued an officer's DSC. Other files are not read.
+  - Only a full list is taken. A delta list, which holds only the changes since another list, is refused and named in the server log.
   - A list in PEM form is changed with `openssl crl -in list.pem -outform DER -out list.crl`.
 - **The folder is for installation, and for the case that nobody can sign in.** A list put into the folder is **not recorded in the ledger**: no block says who brought it or when. Note it in the site's paper record.
 - **In daily work a new list is brought in on the pages**, by the Super Admin and a Lab Manager (user guide, section 1a). That is recorded as one block with both signatures.
