@@ -3,11 +3,9 @@
 // officer reads, picks files, types the PIN and clicks in the program's own
 // window, a page that the program serves itself and the CMS page cannot read.
 //
-// At step 10 it also gets the released report and checks it with the Auditor
-// server, which it asks itself (report.go).
-//
-// limit: the list of what was signed and the check of the Auditor's receipts of
-// those blocks (SDS 11) are not built yet.
+// It asks the Auditor server itself for the receipt of everything it signed
+// (receipts.go) and, at step 10, for what was released, and checks the report
+// received against it (report.go).
 package signer
 
 import (
@@ -49,7 +47,8 @@ type Config struct {
 	Addr          string // the loopback address the program listens on, with its port
 	Now           func() time.Time
 	Open          func(url string) error // shows the program's window
-	// Auditor is the Auditor server that reports are checked with (step 10). Without it no report is taken.
+	// Auditor is the Auditor server that receipts and reports are checked with. Without it no receipt is checked
+	// and no report is taken.
 	Auditor *AuditorLink
 }
 
@@ -62,6 +61,8 @@ type Program struct {
 	// signed twice. It is taken before mu, and mu is not held while a file is
 	// read, so that the idle lock and sign-out keep working.
 	click sync.Mutex
+	// asking lets one CheckReceipts run at a time.
+	asking sync.Mutex
 
 	mu       sync.Mutex
 	sitting  *sitting // nil when nobody is signed in
@@ -71,6 +72,10 @@ type Program struct {
 	requests []*request // oldest first
 	signed   *request   // the last signature, shown in the window
 	report   *request   // the last report asked for, shown in the window
+
+	awaiting []*awaited       // signed records without a receipt, oldest first
+	received map[string]int64 // one-time ID to the block number of the receipt seen
+	unsaved  bool             // the list could not be written to the folder
 }
 
 // sitting is one sign-in (FR-SIG-05).
@@ -104,12 +109,16 @@ func New(cfg Config) (*Program, error) {
 	if n, e := strconv.Atoi(port); err != nil || e != nil || n < 1 || n > 65535 || host != "127.0.0.1" {
 		return nil, fmt.Errorf("signer: the address %q must be 127.0.0.1 with a port", cfg.Addr)
 	}
+	p := &Program{cfg: cfg, secret: rand.Text(), received: map[string]int64{}}
 	if cfg.Auditor != nil {
 		if err := cfg.Auditor.check(); err != nil {
 			return nil, err
 		}
+		if err := p.loadList(); err != nil {
+			return nil, err
+		}
 	}
-	return &Program{cfg: cfg, secret: rand.Text()}, nil
+	return p, nil
 }
 
 // Handler serves the page API under /v1/ and the program's own window at /.

@@ -391,7 +391,9 @@ func (p *Program) RemoveLeftovers() error {
 		return nil
 	}
 	left, err := filepath.Glob(filepath.Join(p.cfg.Auditor.Folder, partPattern))
-	for _, path := range left {
+	half, e := filepath.Glob(filepath.Join(p.cfg.Auditor.Folder, listPattern)) // a list not fully written
+	err = errors.Join(err, e)
+	for _, path := range append(left, half...) {
 		err = errors.Join(err, os.Remove(path))
 	}
 	return err

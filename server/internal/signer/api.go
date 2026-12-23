@@ -135,9 +135,12 @@ func (p *Program) pending(k kind) *request {
 	return nil
 }
 
+// windowAddress is the address of the program's window, with its secret.
+func (p *Program) windowAddress() string { return "http://" + p.cfg.Addr + "/?key=" + p.secret }
+
 // show opens the window for a new request and tells the page its ID.
 func (p *Program) show(w http.ResponseWriter, q *request) {
-	if err := p.cfg.Open("http://" + p.cfg.Addr + "/?key=" + p.secret); err != nil {
+	if err := p.cfg.Open(p.windowAddress()); err != nil {
 		// Not logged with err: it could name the address with the secret.
 		slog.Error("signer: the window could not be opened")
 		p.mu.Lock()

@@ -224,21 +224,12 @@ func checkRelease(body []byte, key *ecdsa.PublicKey, caseRef, nonce string) (out
 	}
 	check := func(b sentBlock, action string) (ledger.Envelope, []byte, error) {
 		none := ledger.Envelope{}
-		if err := b.Receipt.Verify(key); err != nil {
-			return none, nil, err
-		}
-		e, err := ledger.ParseEnvelope(b.Envelope)
+		e, block, err := receipted(b, key)
 		if err != nil {
 			return none, nil, err
 		}
-		block, err := ledger.NewBlock(e)
-		if err != nil {
-			return none, nil, err
-		}
-		r := b.Receipt
-		if block.Code != r.Code || !bytes.Equal(block.Envelope, b.Envelope) || r.N != e.N || r.CaseSeq != e.CaseSeq ||
-			r.CaseRef != caseRef || block.CaseRef != caseRef || e.CaseSeq > count.Count {
-			return none, nil, fmt.Errorf("block %d is not the block of its receipt, in this case", e.N)
+		if b.Receipt.CaseRef != caseRef || block.CaseRef != caseRef || e.CaseSeq > count.Count {
+			return none, nil, fmt.Errorf("block %d is not of this case", e.N)
 		}
 		said, _, data, err := ledger.Said(e.Content)
 		if err != nil {

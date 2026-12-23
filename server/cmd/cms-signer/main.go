@@ -66,7 +66,7 @@ func run(ctx context.Context, driver, origin, auditorOrigin string, port int, au
 		return fmt.Errorf("reports folder: %w", err)
 	}
 	if link == nil {
-		slog.Warn("cms-signer: no Auditor server is set, so reports cannot be collected")
+		slog.Warn("cms-signer: no Auditor server is set, so receipts are not checked and reports cannot be collected")
 	}
 	// limit: no WriteTimeout, because reading and sending a large evidence file
 	// takes as long as it takes. Only programs on this computer can connect.
@@ -80,6 +80,20 @@ func run(ctx context.Context, driver, origin, auditorOrigin string, port int, au
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(l) }()
 	slog.Info("cms-signer is running", "address", addr, "origin", origin)
+
+	// Apart from the tick below: asking the Auditor can take a while, and the idle lock must not wait for it.
+	go func() {
+		every := time.NewTicker(time.Second)
+		defer every.Stop()
+		for {
+			select {
+			case <-every.C:
+				p.CheckReceipts()
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()

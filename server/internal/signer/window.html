@@ -17,6 +17,12 @@
 <header><strong>CMS Signing Program</strong> <span>· on this computer</span></header>
 <div class="body">
 {{if .Problem}}<p class="problem" role="alert">{{template "text" .Problem}}</p>{{end}}
+{{range .Warnings}}<form method="post" action="{{$.Action}}" class="problem" role="alert">
+<p>{{template "text" .Words}}</p>
+<input type="hidden" name="request" value="{{.ID}}">
+<button name="do" value="dismiss">I have read this</button>
+</form>{{end}}
+{{if .Unsaved}}<p class="problem" role="alert">The list of what you signed could not be saved on this computer. Keep this program open until each receipt has arrived.</p>{{end}}
 {{if eq .Kind "pair"}}
 <h1>Unlock your DSC token</h1>
 <p class="muted">Asked when you sign in or set up your account, and again after the token has locked.</p>
@@ -94,9 +100,10 @@
 {{end}}
 {{else if eq .Kind "signed"}}
 <h1>Signed</h1>
-{{range .Signed}}<div class="line"><div class="mark" aria-hidden="true">OK</div><div><p>{{template "text" .}}</p><p class="muted">Signed with your DSC at {{$.At}}</p></div></div>{{end}}
+{{range .Signed}}<div class="line"><div class="mark" aria-hidden="true">OK</div><div><p>{{template "text" .What}}</p><p class="muted">Signed with your DSC at {{$.At}}</p>
+{{if .Block}}<p>Auditor's receipt received · ledger block #{{.Block}} · checked by this program</p>{{else if .Waits}}<p>Waiting for the Auditor's receipt.</p>{{end}}</div></div>{{end}}
 <p>The signature has gone back to the web page, which saves the record and sends it to the Auditor server.</p>
-<p class="note">This program does not yet check the Auditor's receipt. Check the state of the record in the Case Management System. You can close this window.</p>
+{{if .Checks}}<p class="note">If a receipt does not arrive within 5 minutes, this program warns you. You can close this window.</p>{{else}}<p class="note">This program cannot check the Auditor's receipt: no Auditor server is set on this computer. Check the state of the record in the Case Management System. You can close this window.</p>{{end}}
 {{else}}
 <h1>Nothing is waiting</h1>
 <p class="muted">You can close this window. The program opens a new one when it needs you.</p>

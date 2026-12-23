@@ -114,6 +114,14 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 	p.enter()
 	defer p.mu.Unlock()
 
+	if form.Get("do") == "dismiss" && slices.ContainsFunc(p.awaiting, func(a *awaited) bool {
+		return a.ID == form.Get("request") && a.warns(p.cfg.Now())
+	}) {
+		p.lastUse = p.cfg.Now()
+		p.drop(form.Get("request"))
+		p.saveList()
+	}
+
 	// A click acts only on the request it was shown with, and only once.
 	i := slices.IndexFunc(p.requests, func(q *request) bool { return q.id == form.Get("request") && q.state == waiting })
 	if i >= 0 {
@@ -264,6 +272,7 @@ func (p *Program) confirmSign(q *request, pin []byte) error {
 		p.sitting.actor = q.contents[0].actor
 	}
 	p.lastUse = p.cfg.Now()
+	p.remember(q.contents, chain[0])
 	q.state, q.at, p.signed = done, p.lastUse, q
 	q.result = answer{Signatures: sigs, Chain: der(chain)}
 	return nil

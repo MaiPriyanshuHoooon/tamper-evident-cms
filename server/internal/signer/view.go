@@ -214,8 +214,12 @@ type view struct {
 	Folders []link
 	Entries []link
 
-	Signed [][]part
+	Signed []signedView
 	At     string
+
+	Warnings []warning
+	Unsaved  bool // the list of signed records is only in memory
+	Checks   bool // an Auditor server is set, so receipts are checked
 
 	Report  *reportView
 	Refresh bool // the page is read again every two seconds
@@ -245,12 +249,60 @@ func (p *Program) showWindow(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// signedView is one record of the last signature, with what is known of its receipt.
+type signedView struct {
+	What  []part
+	Block int64 // of the receipt seen; 0 until then
+	Waits bool  // no receipt yet
+}
+
+// warning is about one record without a good receipt.
+type warning struct {
+	ID    string
+	Words []part
+}
+
+// what names a content in a few words.
+func (c signed) what() string {
+	if c.caseRef == "" {
+		return actionName(c.action)
+	}
+	return actionName(c.action) + " · Case " + c.caseRef
+}
+
+// warnings are the records to warn about, oldest first. p.mu is held.
+func (p *Program) warnings() (out []warning) {
+	now := p.cfg.Now()
+	for _, a := range p.awaiting {
+		if !a.warns(now) {
+			continue
+		}
+		words := "No receipt from the Auditor after 5 minutes: " + a.What + ", signed " + showTime(a.Signed) + ". "
+		if a.wrong {
+			words = "Check the Auditor's receipt of " + a.What + ", signed " + showTime(a.Signed) + ". "
+		}
+		problem := a.problem
+		if !a.wrong && !p.canAsk(a) {
+			problem = receiptNotAsked
+		}
+		if problem != "" {
+			words += problem + " "
+		}
+		if a.Several {
+			words += "This record is signed by more than one officer: it is saved, and gets a receipt, only when all have signed. "
+		}
+		words += "If the page said that it was saved, tell the Auditor."
+		out = append(out, warning{a.ID, visible(words)})
+	}
+	return out
+}
+
 // look describes the newest waiting request. It reports whether a file is to be
 // picked: only then may a folder be listed.
 func (p *Program) look() (v view, pickFrom bool) {
 	p.enter()
 	defer p.mu.Unlock()
-	v = view{Kind: "idle", Key: p.secret, Action: "/?key=" + p.secret}
+	v = view{Kind: "idle", Key: p.secret, Action: "/?key=" + p.secret, Warnings: p.warnings(), Unsaved: p.unsaved}
 
 	var q *request
 	for _, o := range slices.Backward(p.requests) {
@@ -268,12 +320,14 @@ func (p *Program) look() (v view, pickFrom bool) {
 		if p.signed != nil {
 			v.Kind, v.At = "signed", showTime(p.signed.at)
 			for _, c := range p.signed.contents {
-				what := actionName(c.action)
-				if c.caseRef != "" {
-					what += " · Case " + c.caseRef
-				}
-				v.Signed = append(v.Signed, visible(what))
+				s := signedView{What: visible(c.what()), Block: p.received[c.id]}
+				i := slices.IndexFunc(p.awaiting, func(a *awaited) bool { return a.ID == c.id })
+				s.Waits = i >= 0
+				v.Signed = append(v.Signed, s)
+				// Read again while a receipt is on its way.
+				v.Refresh = v.Refresh || s.Waits && !p.awaiting[i].warns(p.cfg.Now())
 			}
+			v.Checks = p.cfg.Auditor != nil
 		}
 		return v, false
 	}
