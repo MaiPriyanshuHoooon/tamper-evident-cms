@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"time"
@@ -54,6 +55,33 @@ func verifiedChain(chain []*x509.Certificate, roots *x509.CertPool, registered [
 		return nil, errNotRegistered
 	}
 	return paths[0], nil
+}
+
+// NoIssuerWords tells an officer what the token lacks when NoPathToRoot is true.
+const NoIssuerWords = "The token must also hold the certificate of the authority that issued it."
+
+// NoPathToRoot tells whether err says that no path leads from the certificate to an installed root.
+func NoPathToRoot(err error) bool {
+	var unknown x509.UnknownAuthorityError
+	return errors.As(err, &unknown)
+}
+
+// SignatureCerts is what a block stores of the certificates of a signature (SDS §3): the path that verifies at
+// time at from the signer, chain[0], up to a root, as base64. chain[1:] are the intermediates the token holds; it
+// need not hold the root. So a block can be checked later with the root alone. issuer is the certificate that
+// signed chain[0]. Who may use the certificate is checked when the block is saved.
+func SignatureCerts(chain []*x509.Certificate, roots *x509.CertPool, at time.Time) (certs []string, issuer *x509.Certificate, err error) {
+	if len(chain) == 0 {
+		return nil, nil, errNoChain
+	}
+	path, err := signerPath(chain, roots, sha256.Sum256(chain[0].Raw), at)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range path {
+		certs = append(certs, base64.StdEncoding.EncodeToString(c.Raw))
+	}
+	return certs, path[1], nil
 }
 
 // VerifySignature checks that sig is the officer's SHA-256 signature over msg,

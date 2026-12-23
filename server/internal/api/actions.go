@@ -7,7 +7,6 @@ package api
 import (
 	"bytes"
 	"context"
-	"crypto/x509"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -410,29 +409,25 @@ func (a *actions) signed(ctx context.Context, sess *auth.Session, p pendingActio
 	return ledger.Signed{Content: p.content, Signatures: []ledger.Signature{s}}, err
 }
 
-// dsc is the signature as a block holds it: the certificate chain, the fingerprint of the newest stored
-// revocation list of the signer's issuer, and the signature. It is checked when the block is saved.
+// dsc is the signature as a block holds it: the certificates from the signer up to the root, the fingerprint of
+// the newest stored revocation list of the signer's issuer, and the signature. It is checked when the block is
+// saved.
 func (a *actions) dsc(ctx context.Context, userID string, sig signature) (ledger.Signature, error) {
 	s := ledger.Signature{By: userID, Certs: []string{}, CRLs: []string{}, Sig: base64.StdEncoding.EncodeToString(sig.Signature)}
-	for _, der := range sig.Chain {
-		s.Certs = append(s.Certs, base64.StdEncoding.EncodeToString(der))
-	}
-	// A token may hold the officer's certificate alone, so its issuer is found the way the check of the
-	// signature finds it: by verifying the certificate up to a root.
 	chain := parseChain(sig.Chain)
 	if len(chain) == 0 || len(sig.Signature) == 0 {
 		return s, badSignature
 	}
-	between := x509.NewCertPool()
-	for _, c := range chain[1:] {
-		between.AddCert(c)
-	}
-	paths, err := chain[0].Verify(x509.VerifyOptions{Roots: a.cfg.Roots, Intermediates: between, CurrentTime: a.now(),
-		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}})
-	if err != nil || len(paths[0]) < 2 {
+	// A token may hold the officer's certificate alone, so its path is found by verifying it up to a root.
+	certs, issuer, err := auth.SignatureCerts(chain, a.cfg.Roots, a.now())
+	switch {
+	case auth.NoPathToRoot(err):
+		return s, noIssuer
+	case err != nil:
 		return s, badSignature
 	}
-	hash, _, err := a.lists.NewestAt(ctx, paths[0][1], a.now())
+	s.Certs = certs
+	hash, _, err := a.lists.NewestAt(ctx, issuer, a.now())
 	switch {
 	case errors.Is(err, auth.ErrNoRevocationList): // the check of the signature says so
 	case err != nil:

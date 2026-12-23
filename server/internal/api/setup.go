@@ -190,7 +190,7 @@ func (s *setup) inForce(ctx context.Context, der [][]byte) (chain []*x509.Certif
 	return chain, fingerprint, list, err
 }
 
-const badCertificate = "the certificate is not accepted: it must be an officer's signing certificate of an installed root, within its dates and not cancelled"
+const badCertificate = "the certificate is not accepted: it must be an officer's signing certificate of an installed root, within its dates and not cancelled. If an authority under the root issued it, the token must also hold the certificate of the authority that issued it"
 
 // prepare makes the content one officer signs. The rules for users are applied when the signature arrives.
 func (s *setup) prepare(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
@@ -301,11 +301,13 @@ func (s *setup) commit(w http.ResponseWriter, r *http.Request, _ *auth.Session) 
 			return
 		}
 	}
-	signature := ledger.Signature{By: step.actor, CRLs: []string{hex.EncodeToString(list[:])},
-		Sig: base64.StdEncoding.EncodeToString(f.Signature)}
-	for _, c := range chain {
-		signature.Certs = append(signature.Certs, base64.StdEncoding.EncodeToString(c.Raw))
+	certs, _, err := auth.SignatureCerts(chain, s.cfg.Roots, now)
+	if err != nil {
+		fail(w, "find the path of an installation signature", err) // inForce has just verified it
+		return
 	}
+	signature := ledger.Signature{By: step.actor, Certs: certs, CRLs: []string{hex.EncodeToString(list[:])},
+		Sig: base64.StdEncoding.EncodeToString(f.Signature)}
 	block, err := users.SaveFirst(ctx, s.cfg.DB,
 		ledger.Signed{Content: step.content, Signatures: []ledger.Signature{signature}}, now, s.cfg.Roots, s.lists)
 	switch {

@@ -94,6 +94,8 @@ var (
 	noSuchPage   = pageError{http.StatusNotFound, "not_found", "There is no such record."}
 	badQuery     = pageError{http.StatusBadRequest, "bad_request", "The server could not read the request."}
 	badSignature = pageError{http.StatusUnprocessableEntity, "signature", "The signature was not accepted."}
+	noIssuer     = pageError{http.StatusUnprocessableEntity, "signature",
+		"The signature was not accepted: your certificate does not lead to an installed root. " + auth.NoIssuerWords}
 )
 
 // answerError sends what err stands for. A refusal of something asked about a hold says why; a fault goes to the
@@ -618,9 +620,17 @@ func (a *Auditor) signatureOf(ctx context.Context, userID string, der [][]byte, 
 			return out, badSignature
 		}
 		chain = append(chain, c)
-		out.Certs = append(out.Certs, base64.StdEncoding.EncodeToString(d))
 	}
-	list, err := auth.CurrentList(ctx, a.conn, chain, a.roots, u.CertSHA256, a.now().UTC())
-	out.CRLs = []string{hex.EncodeToString(list[:])}
-	return out, err
+	now := a.now().UTC()
+	certs, _, pathErr := auth.SignatureCerts(chain, a.roots, now)
+	if auth.NoPathToRoot(pathErr) {
+		return out, noIssuer
+	}
+	list, err := auth.CurrentList(ctx, a.conn, chain, a.roots, u.CertSHA256, now)
+	if err != nil {
+		return out, err
+	}
+	// CurrentList has verified the same path.
+	out.Certs, out.CRLs = certs, []string{hex.EncodeToString(list[:])}
+	return out, pathErr
 }
