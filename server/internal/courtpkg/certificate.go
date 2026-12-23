@@ -189,6 +189,18 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 			for mark, signer := range signers {
 				byMark[mark].analyst = signer
 			}
+		case "item.not_examined":
+			// Whoever signed a report of the item before is not the expert of an item that was not examined.
+			var d struct{ Items []string }
+			if err := json.Unmarshal(b.Content.Data, &d); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			for _, mark := range d.Items {
+				delete(signers, mark)
+				if it := byMark[mark]; it != nil {
+					it.analyst = ""
+				}
+			}
 		case "case.reopened":
 			c.amended = true
 		}
