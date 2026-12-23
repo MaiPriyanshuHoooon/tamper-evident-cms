@@ -155,16 +155,53 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 // given only after every other check has passed.
 func CheckReceived(ctx context.Context, next ledger.Block, earlier []ledger.Block, h users.History,
 	roots *x509.CertPool, lists *auth.RevocationLists) error {
+	c, err := ReadCaseSoFar(earlier)
+	if err != nil {
+		return err
+	}
+	return c.Check(ctx, next, h, roots, lists)
+}
+
+// CaseSoFar is the earlier blocks of one case, read once, so that the blocks that follow can be judged without
+// reading them again. It is for one goroutine at a time.
+type CaseSoFar struct {
+	state State
+	log   *cases.Log
+}
+
+// ReadCaseSoFar reads the stored blocks of one case, in order.
+func ReadCaseSoFar(earlier []ledger.Block) (*CaseSoFar, error) {
+	state, log, err := readCase(earlier)
+	if err != nil {
+		return nil, err
+	}
+	return &CaseSoFar{state, log}, nil
+}
+
+// Check is CheckReceived for the block that follows what c holds. It adds nothing.
+func (c *CaseSoFar) Check(ctx context.Context, next ledger.Block, h users.History, roots *x509.CertPool,
+	lists *auth.RevocationLists) error {
 	b, err := cases.ReadBlock(next)
 	if err != nil {
 		return fmt.Errorf("workflow: %w", err)
 	}
-	cur, prior, err := readCase(earlier)
-	if err != nil {
-		return err
-	}
-	_, err = checkStored(ctx, dataRules(fileStore{}), b, cur, prior, h, roots, lists)
+	_, err = checkStored(ctx, dataRules(fileStore{}), b, c.state, c.log, h, roots, lists)
 	return err
+}
+
+// Add takes the block that follows into c, after it was judged and stored.
+func (c *CaseSoFar) Add(next ledger.Block) error {
+	b, err := cases.ReadBlock(next)
+	if err != nil {
+		return fmt.Errorf("workflow: %w", err)
+	}
+	state, _, err := advance(c.state, b)
+	if err != nil {
+		return fmt.Errorf("workflow: block %d: %w", next.N, err)
+	}
+	c.state = state
+	c.log.Add(b)
+	return nil
 }
 
 // checkStored is CheckReceived for a block and a case that are already read. It returns the state after the block.

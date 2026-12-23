@@ -673,6 +673,10 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 	if err != nil {
 		return nil, nil, err
 	}
+	h, err := users.HistoryOf(noCase)
+	if err != nil {
+		return nil, nil, fmt.Errorf("stored user blocks: %w", err)
+	}
 	prior := map[string][]ledger.Block{}
 	used := map[string]bool{} // one-time IDs of the waiting blocks
 	refused := false
@@ -700,7 +704,8 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 			ok = b.CaseSeq == int64(len(prior[b.CaseRef]))+1
 		}
 		if ok {
-			_, err := a.judge(ctx, noCase, prior[b.CaseRef], b, e, lists)
+			_, err := a.judge(ctx, noCase, h, func() (*workflow.CaseSoFar, error) { return caseSoFar(prior[b.CaseRef]) },
+				b, e, lists)
 			if err != nil && !errors.Is(err, ErrRefused) {
 				return nil, nil, err
 			}
@@ -718,6 +723,9 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 		n, last, used[b.ActionID] = b.N, b.Code, true
 		if b.CaseRef == "" {
 			noCase = append(noCase, b)
+			if h, err = users.HistoryOf(noCase); err != nil {
+				return nil, nil, fmt.Errorf("stored user blocks: %w", err)
+			}
 		} else {
 			prior[b.CaseRef] = append(prior[b.CaseRef], b)
 		}

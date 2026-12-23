@@ -19,31 +19,25 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
-// judge runs checks 4 and 5 on the block b: noCase are the blocks of no case before it, prior the blocks of its
-// case before it, and lists the Auditor's revocation lists. It returns a *Refusal when one fails.
+// judge runs checks 4 and 5 on the block b: noCase are the blocks of no case before it and h the users they give,
+// prior gives its case as it was before it (only asked for a block of a case), and lists the Auditor's revocation lists. It returns a *Refusal when one fails.
 // late is true when they pass but the block must be marked late: no revocation
 // list was current when it was saved, or a certificate ended or was withdrawn
 // between then and now, or the signed time is too far from saved_at.
-func (a *Auditor) judge(ctx context.Context, noCase, prior []ledger.Block, b ledger.Block, e ledger.Envelope,
+func (a *Auditor) judge(ctx context.Context, noCase []ledger.Block, h users.History,
+	prior func() (*workflow.CaseSoFar, error), b ledger.Block, e ledger.Envelope,
 	lists *auth.RevocationLists) (late bool, err error) {
 	// A hold block is judged by whether it was made here; the rules of the officers' actions are not its rules.
 	if isHoldAction(actionName(e.Content)) {
 		return false, a.holdBlock(ctx, noCase, b, e, lists)
 	}
-	// The hold of a case is this server's own record (check 7), not the state the blocks of the case give: a
-	// comment saved on a held case is kept without a receipt, not refused.
-	prior = slices.DeleteFunc(slices.Clone(prior), func(p ledger.Block) bool {
-		x, err := ledger.ParseEnvelope(p.Envelope)
-		return err == nil && isHoldAction(actionName(x.Content))
-	})
 	if b.CaseRef == "" {
 		err = users.CheckNext(ctx, noCase, b, a.roots, lists)
 	} else {
-		var h users.History
-		if h, err = users.HistoryOf(noCase); err != nil {
-			return false, fmt.Errorf("stored user blocks: %w", err)
+		var so *workflow.CaseSoFar
+		if so, err = prior(); err == nil {
+			err = so.Check(ctx, b, h, a.roots, lists)
 		}
-		err = workflow.CheckReceived(ctx, b, prior, h, a.roots, lists)
 	}
 	switch {
 	case err == nil:
@@ -113,12 +107,26 @@ func (a *Auditor) untimely(ctx context.Context, tx *sql.Tx, e ledger.Envelope, l
 	return before.Sub(e.SavedAt) > clockLimit, nil
 }
 
+// caseSoFar is the case whose earlier blocks are prior. The hold of a case is this server's own record (check 7),
+// not the state the blocks of the case give: a comment saved on a held case is kept without a receipt, not refused.
+func caseSoFar(prior []ledger.Block) (*workflow.CaseSoFar, error) {
+	return workflow.ReadCaseSoFar(slices.DeleteFunc(slices.Clone(prior), func(p ledger.Block) bool {
+		x, err := ledger.ParseEnvelope(p.Envelope)
+		return err == nil && isHoldAction(actionName(x.Content))
+	}))
+}
+
 // storedBlocks reads blocks the Auditor holds. query selects their envelopes.
 func storedBlocks(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]ledger.Block, error) {
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read stored blocks: %w", err)
 	}
+	return scanBlocks(rows)
+}
+
+// scanBlocks reads the envelopes of rows as blocks, and closes rows.
+func scanBlocks(rows *sql.Rows) ([]ledger.Block, error) {
 	defer rows.Close()
 	var blocks []ledger.Block
 	for rows.Next() {

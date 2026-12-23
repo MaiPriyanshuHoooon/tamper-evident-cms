@@ -18,6 +18,8 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // MaxBlockBytes is the largest envelope taken. A block's content may be 1 MiB,
@@ -60,6 +62,7 @@ type Auditor struct {
 	// FilesDir.
 	SecondDir string
 
+	memory      memory     // what is kept between records (kept.go)
 	mu          sync.Mutex // guards the probes
 	probes      map[string]time.Time
 	probeMissed bool
@@ -231,24 +234,40 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		return a.keepReceipt(ctx, tx, b, *old)
 	}
 
-	// Checks 4 and 5: signers, permission and state. The users are read again, under the lock, for every
-	// block: nothing is kept between blocks, so a second process decides from what is stored now.
+	// Checks 4 and 5: signers, permission and state, from what is stored now: what is kept from earlier records is
+	// used only when it follows directly (kept.go).
 	//
-	// limit: one block costs a read and a replay of every block of no case (user changes) and of every block
-	// of its own case. It does not grow with the rest of the ledger. If the user blocks become many, keep the
-	// history between blocks, filled after commit and compared under the lock.
+	// limit: a record of another case than the one before reads its case again; a record of a user change reads and
+	// replays every block of no case.
 	noCase, err := storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref IS NULL ORDER BY n`)
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}
-	var prior []ledger.Block
-	if b.CaseRef != "" {
-		prior, err = storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref = $1 ORDER BY case_seq`, b.CaseRef)
-		if err != nil {
-			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
-		}
+	history, err := users.HistoryOf(noCase)
+	if err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: stored user blocks: %w", b.N, err)
 	}
-	late, err := a.judge(ctx, noCase, prior, b, e, a.lists)
+	var so *workflow.CaseSoFar
+	earlier := func() (*workflow.CaseSoFar, error) {
+		var code []byte
+		err := tx.QueryRowContext(ctx, `SELECT code FROM blocks WHERE case_ref = $1 AND case_seq = $2`, b.CaseRef, b.CaseSeq-1).
+			Scan(&code)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if len(code) == 32 {
+			if so = a.takeCase(b.CaseRef, b.CaseSeq-1, [32]byte(code)); so != nil {
+				return so, nil
+			}
+		}
+		prior, err := storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref = $1 ORDER BY case_seq`, b.CaseRef)
+		if err != nil {
+			return nil, err
+		}
+		so, err = caseSoFar(prior)
+		return so, err
+	}
+	late, err := a.judge(ctx, noCase, history, earlier, b, e, a.lists)
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}
@@ -268,7 +287,11 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		return none, err
 	}
 	if !held {
-		return a.giveReceipt(ctx, tx, b, late)
+		r, err := a.giveReceipt(ctx, tx, b, late)
+		if err == nil {
+			a.keepCase(so, b)
+		}
+		return r, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO held_blocks (n, late) VALUES ($1, $2)`, b.N, late); err != nil {
 		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
@@ -280,6 +303,7 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 	if err := tx.Commit(); err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: commit: %w", b.N, err)
 	}
+	a.keepCase(so, b)
 	return none, ErrHeld
 }
 
