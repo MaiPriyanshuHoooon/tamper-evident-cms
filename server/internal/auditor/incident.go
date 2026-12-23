@@ -252,8 +252,12 @@ func (a *Auditor) signedDifferences(ctx context.Context, h Hold) (list []any, mo
 			case len(list) == maxSignedDifferences:
 				more++
 			default:
-				list = append(list, map[string]any{"table": d.Table, "case": d.Case, "key": cut(d.Key), "field": d.Field,
-					"what": d.What, "right": cut(d.Right), "found": cut(d.Found), "block": d.Block})
+				one := map[string]any{"table": d.Table, "case": d.Case, "key": cut(d.Key), "field": d.Field,
+					"what": d.What, "right": cut(d.Right), "found": cut(d.Found)}
+				if d.Block != 0 { // only a difference of the ledger copy itself names a block
+					one["ledger_block"] = d.Block
+				}
+				list = append(list, one)
 			}
 		}
 		return nil

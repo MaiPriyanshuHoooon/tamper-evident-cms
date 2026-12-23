@@ -278,7 +278,7 @@ export function AlertView({ alert, incident = true }: { alert: Alert; incident?:
       </PageHead>
       <Banner icon="warning" title={`Alert ${alert.no} of ${formatDateTime(alert.time)}`}>
         {alert.case_ref ? `Case ${alert.case_ref}. ` : ""}
-        {alert.reason || "The Auditor server raised this alert."}
+        {alert.reason ? alert.reason[0]!.toUpperCase() + alert.reason.slice(1) : "The Auditor server raised this alert."}
       </Banner>
       <div className="stack">
         <Card title="Record that differs" note="The Auditor's copy against the main server">
@@ -474,7 +474,7 @@ export function AuditLogView({ entries, filters = NO_FILTERS, onFilter, onOlder 
   const [chosen, setChosen] = useState<number>();
   const shown = entries.find((e) => e.no === chosen) ?? entries[0];
   const set = (name: keyof Filters, value: string) => onFilter?.({ ...filters, [name]: value });
-  const user = (e: Entry) => e.user_id || (e.source === "auditor" ? "Auditor server" : "Not signed in");
+  const user = (e: Entry) => e.user_id || "Not signed in";
   return (
     <>
       <PageHead trail="Oversight › Audit log" title="Audit log">

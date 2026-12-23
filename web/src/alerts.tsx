@@ -10,6 +10,8 @@ export interface Difference {
   right: string;
   found: string;
   block?: number;
+  /** The same in the differences of an incident, as they are signed. */
+  ledger_block?: number;
 }
 
 /** Each kind of alert in words of its own (server/internal/auditor). */
@@ -37,7 +39,10 @@ const TABLES: Record<string, string> = {
   items: "Item", cases: "Case", files: "Evidence file", second_files: "Second copy of a file",
   ledger_blocks: "Ledger block", auditor_copy: "Auditor's copy", audit_log: "Audit log", receipts: "Receipt",
 };
-const plainWords = (s: string) => s.replaceAll("_", " ");
+const FIELDS: Record<string, string> = { seal_no: "seal number", new_seal_no: "new seal number", serial_no: "serial number" };
+const plainWords = (s: string) => FIELDS[s] ?? s.replaceAll("_", " ");
+/** A stored file is one thing with no fields: what differs is its contents. */
+const fieldName = (d: Difference) => d.field || (d.table === "files" || d.table === "second_files" ? "contents" : "record");
 
 export function DifferenceTable({ differences }: { differences: Difference[] }) {
   if (differences.length === 0) return <p className="empty">No record that differs is named.</p>;
@@ -59,10 +64,10 @@ export function DifferenceTable({ differences }: { differences: Difference[] }) 
                 {TABLES[d.table] ?? plainWords(d.table)}
                 {d.key && <span className="sub mono">{d.key}</span>}
                 <span className="sub">
-                  {[d.case && `Case ${d.case}`, d.block ? `Block ${d.block}` : ""].filter(Boolean).join(" · ")}
+                  {[d.case && `Case ${d.case}`, (d.block || d.ledger_block) ? `Block ${d.block || d.ledger_block}` : ""].filter(Boolean).join(" · ")}
                 </span>
               </td>
-              <td>{plainWords(d.field || "record")}<span className="sub">{plainWords(d.what)}</span></td>
+              <td>{plainWords(fieldName(d))}<span className="sub">{plainWords(d.what)}</span></td>
               <td className="mono">{d.right || "–"}</td>
               <td className="mono"><strong>{d.found || "–"}</strong></td>
             </tr>
