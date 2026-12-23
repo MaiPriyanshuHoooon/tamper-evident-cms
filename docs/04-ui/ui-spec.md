@@ -117,6 +117,19 @@ No mockup. Built from the cards, fields and buttons of the approved screens. To 
 | The same page, Lab Manager | "Confirm a new list", one card for each waiting import: who brought it, authority, number, dates, fingerprint, the end time, "Sign" |
 | Top of every page of the Super Admin, Lab Manager and Auditor | When the newest list of an authority is more than 7 days old: "The list of cancelled certificates is old", with the authority's name |
 
+### 4.6 Screens without a sign-in (F5.6)
+No mockup. Built from the sign-in card, the step list and the table of the approved screens. To be approved by the user.
+
+| Screen | Reached from | Shows |
+|---|---|---|
+| Sign-in page, additions | — | Link "First sign-in? Set your password and authenticator". On a system with no users, a link to installation (never on the Auditor server's pages) |
+| Installation | Sign-in page | The six steps, the present one marked; beside them the form of that step (user ID and name, or a confirmation; at step 3 first "Read the Auditor's certificate"); below, every record with its whole fingerprint and the one-time ID of its proposal. A refusal in words above the form. After the end: that it is finished and the way to the first password; later only that it has ended |
+| Set your password | Sign-in page; end of installation | User ID, new password twice, the rules and that it cannot be replaced, before anything is sent. "Waiting for your DSC…" with "Cancel and start again" |
+| Add your authenticator device | Set your password | The key in groups of four, the `otpauth` link, "shown only once", 10 minutes, five wrong codes, the code field, "Confirm", "Start again". No QR code |
+| Set-up is finished | Add your authenticator device | Wait for the next code; "Go to sign-in" |
+
+- The signing program's PIN window says "Requested by: sign-in or set-up on the Case Management System".
+
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.
 - Say what happened and what to do next.

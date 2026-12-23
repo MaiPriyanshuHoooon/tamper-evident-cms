@@ -11,8 +11,10 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - `cms-auditor`, which receives the blocks, checks the main database against its own copy and watches the database log.
 - `cms-server dblog` as a service, which sends the database log to the Auditor server.
 
+- The first users, and each officer's first password and authenticator device, on both servers (section 11).
+
 **What is still missing**
-- The screens for the first users and for passwords and authenticator devices are not built (section 11, module M5). The server does this work, but nobody can carry it out yet. So nobody can sign in on a newly installed system.
+- Each missing step is marked where it belongs.
 
 **Rules**
 - Steps that need software which is not built are marked **"Not available yet"**, with the feature number from the plan.
@@ -22,13 +24,14 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - The database commands in sections 5 to 7, and the database checks in section 14, were tried on PostgreSQL 16 on Linux, on one machine.
 - `cms-server bootstrap`, `migrate`, `check` and `serve` were tried on one Linux machine, with test certificates and a software token. One test officer was added by hand with a test program.
 - `cms-server dblog`, `cms-auditor serve`, the log folder of section 5.2 and the backup command of section 13 were tried on one Linux machine, with PostgreSQL 16. The service accounts were stood in for by account numbers. The service file of section 10.4 has **not** been tried.
+- Sections 5, 6, 8, 9 (server keys and certificates), 10.2 to 10.4 and 11 were followed on 2026-12-23 on an empty system, with the programs started by hand, up to the first sign-in of each of the first three users and of one more officer added by two people. One Linux machine stood in for both servers and the officers' computer. Software tokens stood in for DSC tokens, account numbers for the service accounts, and test folders for the paths named here. The signing program was started again for each token, because the software token is not seen when it is put in while the program runs. The browser was given the permission of section 12 directly, not by group policy.
 - The Auditor's pages and the release of a hold (section 10.2) were tried with the built programs, software tokens and test certificates on one machine. Not tried: a real token, two machines.
 - The certificate commands for the web and Auditor server certificates, and the key commands, were tried.
 - The backups of both servers, the restore drill and a restore of the Auditor server (section 13) were tried with the built programs on three PostgreSQL 16 test servers on one machine.
 - The backup and copy units in `systemd/` were checked with `systemd-analyze verify`. They have **not** been run by systemd.
 - The service file of section 10.3 has **not** been tried.
 - **Not tried:** two real machines, encrypted disks, the write-once storage, firewalls, the time service and the officers' computers.
-- This guide has not yet been followed from start to end on a clean machine.
+- This guide has not yet been followed from start to end on clean machines. Sections 2, 3, 7 (by two people), 10.1, 10.5, 13, 14 and the service files were not part of the run above.
 
 ### 0.3 What you need
 | Item | Purpose |
@@ -191,6 +194,7 @@ Expected from the last command: `OK` for each of the four files.
 | `main.crt`, `main.key` | Server 1, for `cms-server`: the web pages and the connection to the Auditor server | Key: the account that runs `cms-server`, mode 0600 |
 | `auditor-server.crt`, `auditor-server.key` | Auditor server, for `cms-auditor` | Key: the account that runs `cms-auditor`, mode 0600 |
 
+- `umask 077` makes every file readable by its owner only, the certificates too. A certificate is not secret. On each server give the certificates (`.crt`) mode 0644, so that the program that needs one can read it: `chmod 644 *.crt`.
 - The name in `auditor.crt` must be exactly `cms_auditor_ro`.
 - The two servers know each other by these certificates (ADR-019):
   - `auditor_fingerprint` in the configuration of `cms-server` is the fingerprint of **`auditor-server.crt`**, not of `auditor.crt`: `openssl x509 -in auditor-server.crt -outform DER | sha256sum`.
@@ -395,7 +399,7 @@ On Server 1:
 (umask 077; head -c 32 /dev/urandom > lockpin.key; head -c 32 /dev/urandom > totp.key)
 stat -c '%a %s %U %n' lockpin.key totp.key
 ```
-Expected: `600 32`, the owner's account name and the file name, for each. Then give both files to the account that runs `cms-server`.
+Expected: `600 32`, the owner's account name and the file name, for each. Then give both files to the account that runs `cms-server` (made in section 10.3, step 1).
 
 On the Auditor server:
 ```
@@ -441,7 +445,8 @@ openssl pkey -in backup.key -pubout -out backup.pub
 - **The folder is for installation, and for the case that nobody can sign in.** A list put into the folder is **not recorded in the ledger**: no block says who brought it or when. Note it in the site's paper record.
 - **In daily work a new list is brought in on the pages**, by the Super Admin and a Lab Manager (user guide, section 1a). That is recorded as one block with both signatures.
 - **A new list in the folder:** copy it into the folder under a name that does not end in `.crl`, then rename it. The server takes it in within a few seconds, without a restart. A broken or older file never replaces a good list; the log names it.
-- A list that cannot be read stops the server at its next start. Remove it.
+- The account that runs `cms-server` must be able to read the folder, the lists and `roots.pem`. A copy made by an administrator with `umask 077` cannot be read: `chmod 644` each list and `roots.pem`.
+- A list that cannot be read stops the server at its next start. Make it readable, or remove it.
 - **Nobody can sign in or sign with a DSC when the newest list of its authority is past its next update.** The log then says "past its next update".
 - Who brings the new lists, and how often, is **not decided** (question Q9). Decide this before installation: ______________________
 - Loading later **root certificates** as a two-person step: **Not available.** A new root is put into `root_certs` by the server person, and the servers are started again.
@@ -481,6 +486,8 @@ Checks, using a test file that may stay on the storage until its retention perio
 Done by the person for the Auditor server.
 - Encrypted disk (section 2.1) and encrypted backups.
 - Install PostgreSQL from the operating system's packages.
+- Make an operating system account for the program, for example `cms-auditor`, with no login.
+- Copy `cms-auditor` of the release to `/opt/cms/`.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
 - Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`, `second_storage` and `officers_listen`. The Auditor's pages need four more (below).
@@ -491,6 +498,7 @@ Done by the person for the Auditor server.
   - Write characters such as `@ : / ? # %` in the password in percent form (for example `%40` for `@`).
   - `database` is the Auditor's own database, signed in as `cms_auditor`. It is not the main database.
   - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1): `openssl x509 -in main.crt -outform DER | sha256sum`.
+  - The account `cms-auditor` must be able to read every file that this configuration names, and the lists in `crl_dir`. Give it the key files and the configuration file (mode 0600).
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
   - `storage` is the folder where the evidence storage is mounted on the Auditor server. Mount it read only. The account that runs `cms-auditor` must be able to list the folder and read the files in it: the files are written by `cms-server`, so give that account the matching group on the storage. A folder or file that cannot be read raises an alert.
   - `second_storage` is the folder where the **second** store is mounted on the Auditor server, also read only, with the same rights to read. Without it the Auditor does not watch the copy, and its log warns of this at start.
@@ -535,10 +543,14 @@ Done by the person for the Auditor server.
 5. Start `cms-auditor serve` again. The pages ask for no client certificate. They answer no request of Server 1, and the port of `listen` answers no request of a browser.
 6. On the Auditor's computer, start the signing program with both addresses (section 12).
 
-**The first set-up of the Auditor's account.** The account on this server is separate from the account on Server 1: another password and another secret on the authenticator device. Only a user whose record in the ledger says `auditor`, and is open, can set one up.
-- **There is no screen for this step yet.** The server takes it at the addresses `/api/setup/challenge`, `/api/setup/account` and `/api/setup/account/confirm` (design document, section 11). It was tried only with a test script. Until a screen is built, the Auditor cannot do this step alone.
+**The first set-up of the Auditor's account.** The account on this server is separate from the account on Server 1: another password and another secret on the authenticator device. Only a user whose record in the ledger says `auditor`, and is open, can set one up. So do it after installation (section 11).
+1. On the Auditor's computer, start the signing program with both addresses (section 12).
+2. Open the `screens_origin` address. Select **First sign-in? Set your password and authenticator**.
+3. Follow section 11.3. Choose a password that is **not** the one of Server 1.
+4. The authenticator device now has two entries with the same name, `CMS:<user ID>`. Rename the new one, for example to "CMS Auditor server".
+
+- These pages have no installation.
 - A password that is set cannot be replaced.
-- The same is true for the first passwords on Server 1 (section 11.3).
 
 **The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
 1. Set its password with `\password cms_auditor_backup` in `psql`.
@@ -564,7 +576,7 @@ Do this after section 8.
 
 1. Make an operating system account for the program, for example `cms`, with no login.
 2. Copy `cms-server` and the folder `web` to `/opt/cms/`. The account `cms` must be able to read them, not change them.
-3. Put the keys, certificates and `roots.pem` in `/etc/cms/`, and make the folder `/etc/cms/crl` for the lists. Give the key files to `cms`.
+3. Put the keys, certificates and `roots.pem` in `/etc/cms/`, and make the folder `/etc/cms/crl` for the lists. Give the key files to `cms`. The account `cms` must be able to read the certificates, `roots.pem`, `auditor-signing.pub` and the lists (mode 0644), and to write the folder of `storage`.
 4. Write `/etc/cms/cms-server.json`, owner `cms`, mode 0600. It holds the database password.
 
 ```
@@ -721,56 +733,63 @@ sudo -u cms /opt/cms/cms-server filerestore -config /etc/cms/filerestore.json -s
 
 The first accounts are made together, in one sitting. They are the first blocks of the ledger. Then each person sets a password and an authenticator device.
 
-**State**
-- `cms-server` does all the steps below.
-- The screens that carry them out: **Not available yet (screens of module M5).**
-
 **Before you start**
 - The first Super Admin, Lab Manager and Auditor are present, each with their own DSC token and PIN.
 - Each has an authenticator device (a phone or device that shows one-time codes).
-- One computer with a browser, the signing program and the token driver (section 12). The people use it in turn, each with their own token.
+- One computer with a browser, the signing program and the token driver. Set it up first (section 12). The people use it in turn, each with their own token.
 - Only these people and the installers can reach the server. Keep it so until section 11.3 is finished. These pages need no sign-in.
 - The server holds the current list of cancelled DSCs of each authority (section 9).
 - Each person notes the SHA-256 fingerprint of their own certificate from their own certificate file:
 ```
 openssl x509 -inform der -in <certificate file> -noout -fingerprint -sha256
 ```
-This command shows capital letters with colons. The system shows small letters without colons.
+This command shows capital letters with colons. The system shows small letters without colons. Leave out `-inform der` for a file in text form (it begins with `-----BEGIN CERTIFICATE-----`).
 
 ### 11.1 Order of steps
-Each step is signed with the DSC of the person who acts.
-1. The Super Admin proposes their own record.
-2. The Lab Manager proposes their own record.
-3. The Super Admin proposes the Auditor. The Auditor's token is needed first, to read the Auditor's certificate. Then the Super Admin's token signs.
-4. The Lab Manager confirms the Auditor.
-5. The Auditor confirms the Super Admin.
-6. The Auditor confirms the Lab Manager. Installation ends here.
+1. Open the address of the system (the `origin` of section 10.3). The sign-in page shows **The system has no users yet: start the installation**. Select it.
+2. The page shows six steps, the step to do now, and the records made so far. Each step is signed with the DSC of the person who acts.
+
+| Step | Who acts | What to do on the page |
+|---|---|---|
+| 1 | Super Admin | Token in. Type your own user ID and name. **Sign** |
+| 2 | Lab Manager | Token in. Type your own user ID and name. **Sign** |
+| 3 | Auditor, then Super Admin | Type the Auditor's user ID and name. Auditor's token in: **Read the Auditor's certificate**. Then the Super Admin's token in: **Sign** |
+| 4 | Lab Manager confirms the Auditor | Token in. **Sign** |
+| 5 | Auditor confirms the Super Admin | Token in. **Sign** |
+| 6 | Auditor confirms the Lab Manager | Token in. **Sign**. Installation ends here |
+
+**At each step**
+- Put the token of the person who acts in the computer **before** you select the button. Take it out after the step.
+- The signing program opens its window for the PIN, then a second window that shows what is signed. Select **Sign** there, or **Cancel**.
+- The page locks the token after each step. The next step asks for a PIN again.
 
 **Before each signature**
-- For a proposal, the signing program shows the user ID, name, role and certificate fingerprint. The person who signs compares the fingerprint with the note of its owner. Nobody types it.
-- For a confirmation, the signing program shows the number of the proposal, the user ID, name, role, certificate fingerprint and whether the account is open. Compare the number with the "One-time ID" that the proposer's window showed. Write that ID down at each proposal. Compare the fingerprint with the note of its owner.
+- For a proposal, the signing program shows the user ID, name, role and certificate fingerprint (`cert_sha256`). The person who signs compares the fingerprint with the note of its owner. Nobody types it.
+- For a confirmation, the signing program shows the number of the proposal in the field `proposal`, then the user ID, name, role, certificate fingerprint and whether the account is open. Compare the number with the column **One-time ID of the proposal** on the page. It is not the line "One-time ID" of the same window, which numbers the confirmation itself. Compare the fingerprint with the note of its owner.
 
 ### 11.2 Rules
-- Use one user ID and one certificate for each person.
+- Use one user ID and one certificate for each person. A step with a certificate that another user holds is refused.
 - Make only these three kinds of record during installation.
-- A step must be signed within 10 minutes after it is prepared. After that, or after a refusal, prepare it again.
-- An installation that was interrupted goes on where it stopped. Finished steps stay.
-- When installation has ended, these steps can never be opened again.
-- The Auditor checks the first blocks before the system is used.
+- A step must be signed within 10 minutes after it is prepared. After that, or after a refusal, select the button again.
+- An installation that was interrupted, or a page that was loaded again, goes on where it stopped. Finished steps stay. At step 3 the Auditor's certificate is read again.
+- When installation has ended, these steps can never be opened again. The sign-in page no longer offers them.
+- The Auditor checks the first blocks before the system is used (**Hash-chained ledger** on the Auditor server's pages, after sections 10.2 and 11.3).
 - If a mistake is made and installation cannot end, throw away the database and start again. Do this only before go-live.
-- Every later user is proposed and confirmed by two people. The screens to propose and to confirm are built (see the user guide).
+- Every later user is proposed and confirmed by two people (see the user guide).
 
 ### 11.3 Password and authenticator device
-Each person does this alone. Nobody else looks at the screen.
-1. Prove who you are with your DSC token and PIN.
-2. Type a user ID and a new password of at least 12 characters.
-3. Add the secret shown to your authenticator device. It is shown only once.
-4. Type the code that the device shows. Only now are the password and the device saved.
+Each person does this alone. Nobody else looks at the screen. It is the same for every officer added later.
+1. Put your DSC token in the computer. Open the address of the system and select **First sign-in? Set your password and authenticator**.
+2. Type your user ID, and a new password of at least 12 characters twice.
+3. Select **Continue with your DSC**. Type your PIN in the signing program's window.
+4. The page shows a key in groups of four characters. Add an account on your authenticator device and type the key by hand: time-based code (TOTP), 6 digits, 30 seconds. The page shows the key only once. There is no picture code to scan. If the authenticator is a program on the same computer, the link on the page may open it.
+5. Type the code that the device shows and select **Confirm**. Only now are the password and the device saved.
+6. Select **Go to sign-in**. Wait for the next code: the code you typed cannot be used again.
 
-- The secret must be typed or saved within 10 minutes. Five wrong codes end the attempt. Then start again.
+- The code must be confirmed within 10 minutes. Five wrong codes end the attempt. Then select **Start again**: a new key is shown; remove the old entry from the device.
+- If the page is loaded again or left, the key is gone. Start again.
+- A refused set-up does not say why. Check the user ID, the token, and that no password was set before. After 5 tries in 15 minutes there is a wait.
 - A password that is set cannot be replaced. A forgotten password or a lost device has no remedy yet (open question for the owner).
-
-
 
 ## 12. Officers' computers
 

@@ -640,7 +640,6 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - **After `restored`:** hold blocks that the Auditor lost with the restore are accepted again when their signatures are valid. A lost case hold is placed again.
 
 ### 7.5 Not built
-- A screen for the first set-up of a password and authenticator, on either server.
 - Maintenance windows.
 - The comparison of the block count with the checkpoint on removable media after a restore of the Auditor. It is done by hand before the two signatures.
 - **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
@@ -867,12 +866,19 @@ Each action makes exactly one block. One signature covers everything on the scre
 ### 11.1 The Auditor's pages and the Lab Manager's alerts (F6.14, ADR-026)
 - **Listener:** `screens_listen`, TLS 1.3 with the Auditor server's certificate, no client certificate. It shares no address with the link of the main server, in either direction. Settings `screens_listen`, `screens_origin`, `totp_key`, `web`: all or none.
 - **Sign-in:** the code of the main server's sign-in, over its own store. Users come from the Auditor's own blocks; only an open account of role `auditor` exists there. Tables `credentials` and `page_sessions`; sessions follow the Auditor's clock; the cookie is `cms_auditor_session`. Nothing is shared with the main server.
-- **Account set-up:** `POST /api/setup/challenge`, `/api/setup/account`, `/api/setup/account/confirm`, as on the main server. No screen.
+- **Account set-up:** `POST /api/setup/challenge`, `/api/setup/account`, `/api/setup/account/confirm`, as on the main server, with the same screen (§11.1.1). This server has no installation: its build does not show that screen or ask whether it is open.
 - **Addresses:** `GET /api/me`, `/api/state`, `/api/checks`, `POST /api/checks/run`, `GET /api/ledger`, `/api/alerts`, `/api/alerts/{no}`, `/api/incidents`, `/api/incidents/{alert}`, `PUT /api/incidents/{alert}/record`, `POST …/prepare`, `POST …/sign`, `GET /api/audit`. All need the role `auditor`. Opening one alert or incident, and every write, is in the audit log; the lists are not.
 - **limit:** the lists of checks and alerts hold the newest 200.
 - **Signing program:** `-auditor-origin` adds one more address it answers.
 - **Main server:** `GET /api/alerts` (Lab Manager) asks the Auditor for the alerts and the holds that wait; nothing is stored on the main server. `POST /api/incidents/{alert}/release` checks the signature and passes it on. The Auditor server gives at most 100 alerts with 20 differences each, and never the lines of the command log. `GET /api/me` gives the Lab Manager the number of open incidents. When the Auditor cannot be asked, the answer is 409 `no_auditor`, never an empty list.
 - **Backup:** `page_sessions` has row security, so the backup account reads none of its rows. The table's definition is in the backup, its rows are not (§2.9).
+
+#### 11.1.1 The screens without a sign-in (F5.6)
+- **Addresses in the browser:** `#/first-password` on both servers, `#/installation` on the main server only. Both are linked from the sign-in page; installation only while `GET /api/setup/installation` answers that it is open.
+- **Installation:** the page keeps no state of its own. The next step is worked out from the records that the server returns, so a reload goes on where it stopped. Step 3 reads the new officer's certificate by having that token sign a set-up challenge; only the certificate is used.
+- **Signing:** each step is challenge, pair, `prepare`, sign, `commit`. The page ends the signing sitting after each step and after account set-up, on success, refusal, cancel, and when the page is closed or loaded again.
+- **Secrets:** the password is in the form and the one request only. The authenticator key is in memory while it is shown. Neither is put in storage, a cookie or an address of the server.
+- A 401 from `/api/setup/` is a refused set-up, not an ended sign-in.
 
 ## 12. Security design
 - **Passwords:** Argon2id. At most 4 password checks run at once, so they use at most 256 MiB.

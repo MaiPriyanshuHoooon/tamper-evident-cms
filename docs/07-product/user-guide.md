@@ -3,19 +3,21 @@
 <!-- Maintainers: describe only what is shipped. A section stays "Planned" until its feature is built and approved; then replace the note with the real steps in the same commit. Items marked P2 or P3 are in later phases (see ../05-delivery/build-phases.md). -->
 
 ## 1.0 Your first password and authenticator device
-*The server does this (F5.6). The screen is not built yet, so it cannot be done yet.*
-
 You can do this once your user record has been proposed and confirmed by two people.
 1. Do it alone. Nobody else should see the screen.
-2. Insert your DSC token and start the CMS Signing Program. Type your PIN in its window.
-3. Type your user ID and a new password of at least 12 characters. A sentence that you can remember is a good password.
-4. The page shows a secret once. Add it to your authenticator device.
-5. Type the code that the device shows. Your password and device are saved only now.
+2. Put your DSC token in the computer and start the CMS Signing Program.
+3. Open the system. On the sign-in page, select **First sign-in? Set your password and authenticator**.
+4. Type your user ID, and a new password of at least 12 characters. Type the password again. A sentence that you can remember is a good password.
+5. Select **Continue with your DSC**. Type your PIN in the signing program's window. The web page never asks for it.
+6. The page shows a key once, in groups of four characters. Add a new account on your authenticator device and type the key by hand (time-based code, 6 digits, 30 seconds).
+7. Type the code that the device shows and select **Confirm**. Your password and device are saved only now.
+8. Wait for the next code, then sign in. The code you typed here cannot be used again.
 
-- You have 10 minutes. After five wrong codes, start again. A new start shows a new secret; remove the old entry from your device.
-- The code you typed here cannot be used to sign in. Wait for the next code.
+- You have 10 minutes. After five wrong codes, select **Start again**. A new start shows a new key; remove the old entry from your device.
+- If you load the page again or leave it, the key is gone. Start again.
 - If set-up is refused, the message does not say why. Check your user ID, your token, and that you have not set a password before. After 5 tries in 15 minutes you are asked to wait.
 - You cannot change a password that is set. There is no way yet to replace a forgotten password or a lost device.
+- The Auditor does this once more on the Auditor server's own pages, with another password. That makes a second entry on the device.
 
 ## 1. Signing in
 *Sign-in works on an installed server (F5.5). Set your password and authenticator device once, before your first sign-in (section 1.0).*
@@ -234,7 +236,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - If the Auditor server cannot be reached, the page and the dashboard say so. They do not show "no alerts".
 - **After a change was found:** you and the Auditor open the emergency account and put the right values back from the Auditor's copy (installation guide, section 13).
 - **Hold release:** the Auditor writes the incident record and signs first. Until then the page says it is waiting. Then tick that you agree and select **Sign with DSC and release the hold**. The signing program shows the record before it signs. The case stays on hold until you have signed.
-- **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard shows "User changes to confirm". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same.
+- **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard lists it under "Waiting for your signature" as "User change". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same.
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report** (P2): reopen a released case. The old report stays.
 
