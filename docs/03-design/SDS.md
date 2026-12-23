@@ -181,7 +181,7 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 - **Numbers:** the database gives each entry the next number from the one row of `audit_numbering`, in the transaction that queues it. So numbers have no gaps, and entries are committed in the order of their numbers. That row is locked until the transaction ends: entries are written one at a time.
 - **Sending:** `cms-server` sends the queue in order, at most 200 entries at a time (`POST /events`). It removes them only on 204. A row that is not an entry is sent as `audit.unreadable`, so it does not hold back the others. When the oldest entry has waited 5 minutes, one entry `audit.overdue`, result `alert`, joins the queue.
 - **On the Auditor:** `audit_log` is add-only and chained: each row's code is SHA-256 of the code before and the row's values. `audit_heads` stores the newest code at each batch. The hourly check verifies the chain against the heads. An entry received twice with the same content is stored once. An alert of kind `audit_log` is raised for a missing number, a number used twice with other content, an unreadable row and a chain that does not hold.
-- **Who reads it:** nobody on the main server, in any role. So an administrator cannot open their own activity log (FR-ADM-02). Screens on the Auditor are not built yet (F6.14).
+- **Who reads it:** nobody on the main server, in any role. So an administrator cannot open their own activity log (FR-ADM-02). The Auditor reads it on the Auditor server's pages (§11). Entries of those pages are written there directly, with no number of the main server.
 - **Super Admin and case records:** every case address refuses the Super Admin, and the refusal is logged.
 
 `limit:` a main server in wrong hands can leave out an entry before it gets a number, or send false entries. The command log (§6) and the ledger are the other controls.
@@ -402,7 +402,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 - **Sending again.** The feed sends each block without a row in `receipts`. Because the Auditor takes blocks only in order, a row that is not its receipt is found when it refuses a later block, or when it is on the newest block: the feed then goes down to the newest genuine receipt and sends the blocks above it.
 - **The 5 minutes.** While it runs, `cms-server` looks every 15 seconds for blocks saved more than 5 minutes ago with no genuine receipt. Each gets one audit event, `receipt.overdue`, with result `alert`, and a line in the server's log. The row in `receipt_alerts` stops a second one.
 
-`limit:` the alert for a waiting block is shown on no screen yet (F6.14), and it reaches the Auditor server only when the audit log is sent there.
+`limit:` the alert for a waiting block reaches the Auditor server, and so its pages, only when the audit log is sent there.
 
 `limit:` receipts already checked are not checked again by this watch until the server restarts; opening the case checks them each time.
 
@@ -504,7 +504,7 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 - `POST /checks/full` asks for one. It answers 202 before the check runs.
 - While a check runs, any number of further alerts and requests give one more check after it, because the running one may have read before the change.
 
-`limit:` not yet built: the hold (F6.11), a button to ask for a check, screens that show alerts (F6.14) and the maintenance window that pauses the comparison (F6.12). An alert is stored on the Auditor server and written to the program's log.
+`limit:` not yet built: the maintenance window that pauses the comparison (F6.12). An alert is stored on the Auditor server, written to the program's log, and shown on the pages of §11.
 
 `limit:` a row changed and changed back between two comparisons is not seen. The command log (§6, F6.6) is the control for that. The same applies to a setting that shows the application, but not the Auditor, another table (for example a search path set for `cms_app`).
 
@@ -522,12 +522,13 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 The Auditor reads the evidence storage, mounted read-only (`storage` in its configuration). The list of files comes from **its own** blocks: every file that a block names, except device images. Any other file in the folder named by a fingerprint is read too.
 - **Each night** (from midnight IST) it reads the files never read, then those not read for 28 days, then those read longest ago until 1 in 28 of all files is reached. So each file is read at least once in 30 days. After a day and a half without a run, one starts at once.
 - **Results** are `ok`, `changed`, `missing` or `unreadable`, stored in `file_checks`. A result that is not `ok` and differs from the one before raises one alert of kind `file`, naming each case. A folder that cannot be read raises one alert. A file with a fault is read again every night, so that a file put back is confirmed the next night and a second loss raises a new alert.
+- **Held cases:** every file of a case on hold is read on every run, so that a repaired file is found good the next night and the hold can be released (§7.4). A run is once a night; there is no button for it.
 - **Care for daily work:** files are read in pieces of 1 MiB at no more than 50 MiB a second, with no lock or transaction held.
 - **Device images** that stay on the laboratory's own storage are not in this check; they are checked when used (step 6 and before a release).
 
 `limit:` 50 MiB a second reads about 1 TiB in six hours. A larger store needs a higher rate in the program.
 
-`limit:` an alert of kind `file` places no hold on the case yet (§7.1), and a file named as not restorable is not skipped. A hold needs a way to read the restored file again before a release.
+An alert of kind `file` for the first store holds every case that names the file (§7.1). `limit:` a file named as not restorable is not skipped, so its case cannot be released. `limit:` a repaired file waits for the next night's run before the release can be signed.
 
 **The second store (NFR-AVL-02).** When `second_storage` is set, the Auditor reads that folder too, mounted read-only, in the same run. The list of files is again from its own blocks.
 - **Missing:** looked for every night. A file is expected there once 36 hours have passed since the Auditor received the block that first names it.
@@ -611,7 +612,9 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - `cms-auditor restored -config <file>` holds the whole ledger after the Auditor's database was restored from a backup. It is run before `serve`. The alert is of kind `restored`.
 - A block that checks 1 to 5 refuse raises an alert of kind `refused` at once, one for one block. It places no hold (D-54).
 - The command log (§6) places no hold. Its alerts start a full check, and the check places one if data differs.
-- Alerts of kind `file` (§5.4), `audit_log` and `clock` place no hold. `limit:` for a changed or missing evidence file this is a gap against FR-ALR-01.
+- A changed, missing or unreadable evidence file (§5.4) holds every case that names it, under the number of its alert. A fault of the second store places no hold, since the evidence itself is whole.
+- Alerts of kind `audit_log` and `clock` place no hold.
+- The signed release content carries the differences of the incident: at most 100, each value cut at 200 characters, with the number left out.
 
 ### 7.2 What a hold refuses
 - **On the Auditor** (check 7, §3.6): a block of a held case is stored, with an alert of kind `held_block`, and gets no receipt until the release. The exceptions are the three hold actions and a new certificate for the Lab Manager or the Auditor. The feed goes on with the blocks after it.
@@ -626,7 +629,7 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 ### 7.4 Incident record and release
 - The record holds the alert number, case, time the hold began, the differences (block, record, field, original value, changed value), the database account, session, cause and how it was restored. The Auditor writes the last four. It is add-only; a later version replaces an earlier one.
 - **Release** needs all of these:
-  1. A full check that ran after the hold and found no difference for it.
+  1. A full check that ran after the hold and found no difference for it. For a file hold, each file of the hold has been read again since and found good.
   2. The incident record, with cause and restoration.
   3. The DSC signatures of **both** the Auditor and the Lab Manager, over the same bytes, in that order.
 - The release content does not expire after 10 minutes. It waits on the Auditor server for the second signature. If the record changes or the difference returns, it is made again.
@@ -636,7 +639,7 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - **After `restored`:** hold blocks that the Auditor lost with the restore are accepted again when their signatures are valid. A lost case hold is placed again.
 
 ### 7.5 Not built
-- The Auditor's screens for the record and the signature, and the Lab Manager's screen (F6.14). Until then no officer can release a hold through the pages.
+- A screen for the first set-up of a password and authenticator, on either server.
 - Maintenance windows.
 - The comparison of the block count with the checkpoint on removable media after a restore of the Auditor. It is done by hand before the two signatures.
 - **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
@@ -822,7 +825,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `POST /events` | `{"events":[{"no": n, "event": {…}}]}`, audit entries in order (§2.8); 204 once they are stored |
 | Main → Auditor | `GET /clock`, `POST /clock` | The Auditor's time; `{"difference_ms": n}`, how far the main server's clock is off; 204 once stored |
 | Main → Auditor | `POST /dblog` | Database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
-| Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
+| Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked when a page needs them |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release; 204, or 409 |
 | Signing program → Auditor | `GET /receipts/{action_id}` | Receipts for blocks this officer signed; nothing else |
 | Signing program → Auditor | `GET /releases/{case_ref}?nonce=` | The signed count, the release block and the item report blocks it names, each with its receipt; only for a case whose IO is this officer. 403 certificate, 404 not your case, 409 not released, 423 held |
@@ -834,7 +837,17 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Certificates:** TLS 1.3 only. `cms-server` uses one certificate for the web pages and for its side of the feed. Each server holds the SHA-256 of the other's certificate and accepts no other, and none outside its validity dates (ADR-019).
 - **Size:** `POST /blocks` takes at most 2 MiB: a content of up to 1 MiB with its certificates and signatures. The main server does not save a larger block.
 - **Receipt signature:** ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `case_seq`, `code`, `late`, `n`, `time` (`case` and `case_seq` left out for a block of no case).
-- **Auditor's own screens:** served by `cms-auditor`. The Auditor signs in there with a password and code kept only on that server, and the DSC. They work when the main server is down (FR-AUD-09).
+- **Auditor's own screens:** served by `cms-auditor`. The Auditor signs in there with a password and code kept only on that server, and the DSC. They work when the main server is down (FR-AUD-09). See §11.1.
+
+### 11.1 The Auditor's pages and the Lab Manager's alerts (F6.14, ADR-026)
+- **Listener:** `screens_listen`, TLS 1.3 with the Auditor server's certificate, no client certificate. It shares no address with the link of the main server, in either direction. Settings `screens_listen`, `screens_origin`, `totp_key`, `web`: all or none.
+- **Sign-in:** the code of the main server's sign-in, over its own store. Users come from the Auditor's own blocks; only an open account of role `auditor` exists there. Tables `credentials` and `page_sessions`; sessions follow the Auditor's clock; the cookie is `cms_auditor_session`. Nothing is shared with the main server.
+- **Account set-up:** `POST /api/setup/challenge`, `/api/setup/account`, `/api/setup/account/confirm`, as on the main server. No screen.
+- **Addresses:** `GET /api/me`, `/api/state`, `/api/checks`, `POST /api/checks/run`, `GET /api/ledger`, `/api/alerts`, `/api/alerts/{no}`, `/api/incidents`, `/api/incidents/{alert}`, `PUT /api/incidents/{alert}/record`, `POST …/prepare`, `POST …/sign`, `GET /api/audit`. All need the role `auditor`. Opening one alert or incident, and every write, is in the audit log; the lists are not.
+- **limit:** the lists of checks and alerts hold the newest 200.
+- **Signing program:** `-auditor-origin` adds one more address it answers.
+- **Main server:** `GET /api/alerts` (Lab Manager) asks the Auditor for the alerts and the holds that wait; nothing is stored on the main server. `POST /api/incidents/{alert}/release` checks the signature and passes it on. The Auditor server gives at most 100 alerts with 20 differences each, and never the lines of the command log. `GET /api/me` gives the Lab Manager the number of open incidents. When the Auditor cannot be asked, the answer is 409 `no_auditor`, never an empty list.
+- **Backup:** `page_sessions` has row security, so the backup account reads none of its rows. The table's definition is in the backup, its rows are not (§2.9).
 
 ## 12. Security design
 - **Passwords:** Argon2id. At most 4 password checks run at once, so they use at most 256 MiB.

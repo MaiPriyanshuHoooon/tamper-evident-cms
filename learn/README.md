@@ -41,6 +41,8 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 35 | [Numbering without gaps](35-numbering-without-gaps.md) | FR-LOG-01 |
 | 37 | [Keeping a "no" when the judge cannot be reached](37-saying-no-when-the-judge-is-away.md) | FR-ALR-03 |
 | 38 | [Locking a backup with one key, opening it with another](38-locking-with-one-key-opening-with-another.md) | FR-ADM-03 |
+| 40 | [One sign-in program, two sets of accounts](40-one-sign-in-two-sets-of-keys.md) | FR-AUD-09 |
+| 41 | [Hiding rows from an account that may read the table](41-hiding-rows-from-an-account.md) | FR-ADM-05 |
 | 43 | [Proving one case without showing the ledger](43-proving-one-part-without-the-whole.md) | FR-MRK-03, FR-CRT-05 |
 | 44 | [Checking a file from someone you need not trust](44-checking-without-trusting-the-sender.md) | FR-VER-01 |
 | 46 | [Asking the keeper, not the carrier](46-asking-the-keeper-not-the-carrier.md) | FR-AUD-12 |

@@ -111,6 +111,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **View Transition** [L 26]: the browser's own cross-fade from the old page to the new one.
 - **Whole-ledger hold** [L 37]: a hold on every case and on user changes. A change in a user record, in the newest block or in the Auditor's own copy causes it.
 - **Write-once storage (WORM)** [L 06, L 23]: storage that refuses any change or replacement once a file is saved. Files are named by their fingerprint.
+- **Auditor's pages**: the screens served by the Auditor server itself, at its own address, with its own password and authenticator. They work when the main server is down.
 - **Audit log**: the list of every action and every refused attempt, with user, role, computer, time and result. It is kept on the Auditor server and only added to.
 - **Entry number**: each audit entry has the next number. A missing number shows that an entry was removed.
 - **Nightly file check**: the Auditor server reads some stored files every night and compares their fingerprints, so that each file is read at least once in 30 days.

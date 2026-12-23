@@ -22,6 +22,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - The database commands in sections 5 to 7, and the database checks in section 14, were tried on PostgreSQL 16 on Linux, on one machine.
 - `cms-server bootstrap`, `migrate`, `check` and `serve` were tried on one Linux machine, with test certificates and a software token. One test officer was added by hand with a test program.
 - `cms-server dblog`, `cms-auditor serve`, the log folder of section 5.2 and the backup command of section 13 were tried on one Linux machine, with PostgreSQL 16. The service accounts were stood in for by account numbers. The service file of section 10.4 has **not** been tried.
+- The Auditor's pages and the release of a hold (section 10.2) were tried with the built programs, software tokens and test certificates on one machine. Not tried: a real token, two machines.
 - The certificate commands for the web and Auditor server certificates, and the key commands, were tried.
 - The backups of both servers, the restore drill and a restore of the Auditor server (section 13) were tried with the built programs on three PostgreSQL 16 test servers on one machine.
 - The backup and copy units in `systemd/` were checked with `systemd-analyze verify`. They have **not** been run by systemd.
@@ -105,6 +106,7 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 | From | To | What for |
 |---|---|---|
 | Officers' computers (browser) | Server 1 | The web application, over HTTPS |
+| The Auditor's computer (browser) | Auditor server, the port of `screens_listen` | The Auditor's own pages, over HTTPS |
 | Officers' computers (signing program) | Auditor server, port of `officers_listen` | Release blocks and mismatch alerts, using the officer's DSC certificate. Receipts: not built yet |
 | Server 1 | Auditor server | Blocks, receipts, holds, events, the database log, alerts. Both sides prove who they are with certificates |
 | Auditor server | Server 1 | Adding system blocks (HTTPS) |
@@ -115,7 +117,7 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 | Server 1 and storage | Auditor server | Time |
 
 - PostgreSQL uses port 5432 unless you change it. The ports of the two programs are set in their configuration files (`listen`).
-- The documents do not say from which computer the Auditor opens the Auditor server's screens. Decide this before writing the firewall rules.
+- The Auditor opens the Auditor server's pages from a computer on the internal network. The documents do not say which one. Decide this, and allow only that computer to reach the port of the pages.
 - The documents do not say which machine copies files to the second store, or writes the backups. Add those rules when it is decided.
 
 Check: from each machine, try a connection that is not in the table. Expected: refused.
@@ -128,7 +130,7 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 | In `dist/` | Goes to |
 |---|---|
 | `cms-server`, `web/` | Server 1 |
-| `cms-auditor` | Auditor server |
+| `cms-auditor`, `web-auditor/` (the Auditor's pages) | Auditor server |
 | `cms-signer` (for the build computer's system) | Officers' computers |
 | `systemd/` | The units of the nightly jobs, on both servers (section 13) |
 | `cms-verify`, `cms-verify.exe` | Courts and defence experts, with a court package |
@@ -384,6 +386,7 @@ Keys are files on disk. They are never put in the database, in a backup of the d
 |---|---|---|---|
 | Lock PIN key | Server 1 | The account that runs `cms-server` only; mode 0400 or 0600 | Exactly 32 random bytes; see below |
 | One-time code (TOTP) key | Server 1 | Same | Exactly 32 random bytes, a **different** key; see below |
+| One-time code (TOTP) key of the Auditor | Auditor server only; the entry `totp_key` | The account that runs `cms-auditor` only; mode 0400 or 0600 | Exactly 32 random bytes, **not** the key of Server 1; see below |
 | Auditor signing key | Auditor server only | The account that runs `cms-auditor` only; mode 0600 | See below; its public half goes to Server 1 and the officers' computers |
 | TLS keys | Section 5.1 | Mode 0600 | Section 5.1 |
 
@@ -401,10 +404,16 @@ openssl pkey -in auditor-signing.key -pubout -out auditor-signing.pub
 ```
 Carry only `auditor-signing.pub` to Server 1.
 
+Also on the Auditor server, if the Auditor's pages are used (section 10.2):
+```
+(umask 077; head -c 32 /dev/urandom > auditor-totp.key)
+```
+
 - Each key file must be a real file, not a link.
 - Keep a sealed copy of the lock PIN key with the emergency account. If it is lost, the stored lock PINs cannot be read.
 - If the one-time code key is lost, no officer can sign in until each authenticator is set up again.
-- The documents do not say how to back up the one-time code key, or how to change any key.
+- Keep a sealed copy of the Auditor's one-time code key. It is **not** in the Auditor's backup. Without it the Auditor cannot sign in after a restore, and nothing can yet set the account up again.
+- The documents do not say how to back up the one-time code key of Server 1, or how to change any key.
 
 **Keys of the database backups**
 The server holds only the key that locks a backup. The key that opens it is kept off the server.
@@ -470,7 +479,7 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`, `second_storage` and `officers_listen`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`, `second_storage` and `officers_listen`. The Auditor's pages need four more (below).
   - `officers_listen` is the address and port for the officers' signing programs, for example `"<Auditor server address>:8446"`. Use a port of its own, not the port of `listen`. Without it IOs cannot collect reports, and the log warns of this at start. Open this port to the officers' computers only.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
@@ -497,14 +506,35 @@ Done by the person for the Auditor server.
   - if no log record arrives for one minute, or the Auditor's own test statement does not come back through the log, it raises an alert;
   - a Super Admin's sign-in and health queries from the named computer are kept as notices, not alerts.
 - The Auditor's database keeps one row for every database command, with all values removed. Watch its disk space.
-- An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. No screen shows it yet (feature F6.14).
+- An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. The Auditor sees it on the Auditor server's pages, and the Lab Manager on Server 1.
 - After a software update, run `cms-auditor install -db <URL>` again before `serve`. It adds the new tables.
 - A new certificate on either server must be entered on the other one before it is used (ADR-019).
 - After its database was restored from a backup, run `cms-auditor restored -config <file>` before `serve` (section 13).
 - A case or the whole ledger is put on hold when a check finds a difference. The log names the alert number.
-- The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
-- The audit log is kept in the table `audit_log` of the Auditor's database. No screen shows it yet (feature F6.14).
+- The audit log is read on the Auditor's pages.
 - The Auditor server's database is backed up every night, encrypted (below).
+
+**The Auditor's pages.** The Auditor signs in on this server itself, so the pages work when Server 1 is down.
+1. Copy the folder `web-auditor` of the release to `/opt/cms/`. The account that runs `cms-auditor` must be able to read it, not change it.
+2. Make `auditor-totp.key` (section 9).
+3. Add four entries to the configuration file. Give all four, or none.
+```
+  "screens_listen": "<Auditor server address>:<port for the pages>",
+  "screens_origin": "https://<Auditor server address>:<port for the pages>",
+  "totp_key": "/etc/cms-auditor/auditor-totp.key",
+  "web": "/opt/cms/web-auditor"
+```
+  - `screens_listen` is a port of its own, not the one of `listen` or of `officers_listen`.
+  - `screens_origin` is the address the Auditor types in the browser, in small letters, with no `/` at the end and without `:443`.
+  - No key file, the configuration file or the storage may be inside the `web` folder.
+4. The pages use the certificate of `tls_cert` and `tls_key` (`auditor-server.crt`). It already names the address of the server (section 5.1). The Auditor's computer must trust `ca.crt`.
+5. Start `cms-auditor serve` again. The pages ask for no client certificate. They answer no request of Server 1, and the port of `listen` answers no request of a browser.
+6. On the Auditor's computer, start the signing program with both addresses (section 12).
+
+**The first set-up of the Auditor's account.** The account on this server is separate from the account on Server 1: another password and another secret on the authenticator device. Only a user whose record in the ledger says `auditor`, and is open, can set one up.
+- **There is no screen for this step yet.** The server takes it at the addresses `/api/setup/challenge`, `/api/setup/account` and `/api/setup/account/confirm` (design document, section 11). It was tried only with a test script. Until a screen is built, the Auditor cannot do this step alone.
+- A password that is set cannot be replaced.
+- The same is true for the first passwords on Server 1 (section 11.3).
 
 **The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
 1. Set its password with `\password cms_auditor_backup` in `psql`.
@@ -523,7 +553,7 @@ local     <Auditor database>   cms_auditor_backup                 scram-sha-256
 ```
 5. Install the units `cms-auditor-backup.service` and `.timer` as in section 13.
 
-- The signing key, the TLS key and the configuration files are **not** in the backup. Keep sealed copies of them (section 9).
+- The signing key, the TLS key, the key of the authenticator secrets (`totp_key`) and the configuration files are **not** in the backup. Keep sealed copies of them (section 9).
 
 ### 10.3 `cms-server` on Server 1
 Do this after section 8.
@@ -753,10 +783,11 @@ Each person does this alone. Nobody else looks at the screen.
 - Carry the fingerprint and the key on removable media. The program trusts the Auditor server by these two only, so protect them from change.
 - Without the four settings the program says that reports cannot be collected. Everything else works.
 - A token with an RSA key must offer RSA-PSS or raw RSA signing. Try each token model: a token that offers neither cannot connect to the Auditor server, and the program says so.
+- On the Auditor's computer add `-auditor-origin https://<Auditor server address>:<port for the pages>`, the `screens_origin` of section 10.2. The program then answers both addresses and no other.
 - Starting it by itself when the officer signs in to Windows: not decided yet.
 - Checking the Auditor's receipts in the signing program: **Not available yet (feature F2.5, second part, with M6).**
 - **Browser policy.** Chrome and Edge block the call from the web page to the signing program unless it is allowed. Without it the sign-in page says that the signing program does not answer. Allow it for the CMS address only, by group policy:
-  - Policy `LoopbackNetworkAllowedForUrls`, value: the `origin` of section 10.3, for example `["https://<Server 1 address>:8443"]`.
+  - Policy `LoopbackNetworkAllowedForUrls`, value: the `origin` of section 10.3, for example `["https://<Server 1 address>:8443"]`. On the Auditor's computer add the `screens_origin` of section 10.2 to the list.
   - Older browser versions know only the wider `LocalNetworkAccessAllowedForUrls`. **To check** against the policy list of the version you install.
 - Tried: Chromium 159 on Linux blocked the call without the policy and signed in with it, with a software token. Not tried: a real token, Windows, Edge.
 - Try each token model before the pilot.
@@ -946,7 +977,7 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 3. Put back each row. The case tables can be updated directly.
 4. A ledger block is add-only. Take its bytes and code from the Auditor's table `blocks`. In one transaction: `ALTER TABLE ledger_blocks DISABLE TRIGGER ledger_blocks_add_only;`, `UPDATE` the columns `envelope` and `code` of that block, then `ALTER TABLE ledger_blocks ENABLE TRIGGER ledger_blocks_add_only;`.
 5. Wait for a full check to match. It runs every hour, and at once after the alerts that the restore raises.
-6. Release the hold: the incident record and both signatures. **No screen for this yet (feature F6.14).**
+6. Release the hold. The Auditor opens the alert on the Auditor server's pages, writes the incident record and signs. Then the Lab Manager signs on Server 1, under **Alerts** (user guide, sections 3 and 6).
 
 - There is no command that restores by itself.
 
@@ -971,7 +1002,7 @@ The last command gives the database its access rules again.
 4. Before `serve`, run `cms-auditor restored -config <file>`. It holds the whole ledger.
 5. Start `cms-auditor serve -config <file>`.
 6. The Lab Manager and the Auditor compare the number of blocks and the root with the last checkpoint on the removable media.
-7. Both sign the release. **No screen for this yet (feature F6.14).**
+7. Both sign the release: the Auditor on the Auditor server's pages, then the Lab Manager on Server 1. The Auditor's password and authenticator come back with the database; the key file `totp_key` must be put back from its sealed copy.
 
 ## 14. Checks after installation
 
@@ -1091,7 +1122,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 5 | PostgreSQL settings and sign-in rules checked | [ ] | |
 | 6 | Emergency account sealed in two halves | [ ] | |
 | 7 | Master password of the main server sealed in two halves | [ ] | |
-| 8 | Keys in place with the right file rights; sealed copy of the lock PIN key | [ ] | |
+| 8 | Keys in place with the right file rights; sealed copies of the lock PIN key and of the keys of section 10.2, with the Auditor's `totp_key` | [ ] | |
 | 9 | Write-once storage refuses deletion; retention period recorded | [ ] | |
 | 10 | First users registered, their passwords and authenticator devices set, and first blocks checked by the Auditor | [ ] | |
 | 11 | Checks of section 14 passed | [ ] | |

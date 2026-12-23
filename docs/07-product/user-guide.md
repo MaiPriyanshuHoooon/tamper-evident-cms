@@ -203,9 +203,11 @@ You can correct a mistake from the acceptance of the case until its release. The
   - **Keep an item:** offered after release. Give the reason and sign. This applies to uploaded files and to items marked "Not examined" too. An uploaded file is not re-sealed, so it must be kept before any item of the case can be returned.
 - **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5), on the **Items** page. When an IO corrects what identifies a device, a Lab Manager signs after the IO.
 - **Change of IO:** on the **Items** page, choose the new officer and give the reason. You sign first, then the new officer. From then on only the new officer can sign for the case. It is not allowed on a closed case.
-- **Integrity alert** *(no screen yet)*: the dashboard will show it. The case is on hold already, without any step by you. It is released only when the Auditor and you have both signed.
+- **Integrity alert:** the dashboard shows it at the top, and **Alerts** in the menu carries the number of open incidents. The case is on hold already, without any step by you. It is released only when the Auditor and you have both signed.
+  - **Alerts** shows each hold with the record that differs, the value in the Auditor's copy and the value on the main server, and below them the newest alerts.
+  - If the Auditor server cannot be reached, the page and the dashboard say so. They do not show "no alerts".
 - **After a change was found:** you and the Auditor open the emergency account and put the right values back from the Auditor's copy (installation guide, section 13).
-- **Hold release** *(no screen yet)*: the Auditor writes the incident record and signs first. Read the record, then sign. The case stays on hold until you have signed.
+- **Hold release:** the Auditor writes the incident record and signs first. Until then the page says it is waiting. Then tick that you agree and select **Sign with DSC and release the hold**. The signing program shows the record before it signs. The case stays on hold until you have signed.
 - **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard shows "User changes to confirm". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same.
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report** (P2): reopen a released case. The old report stays.
@@ -237,19 +239,30 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Time of signing:** send a signed step at once. The system refuses one signed more than 11 minutes before it is saved, more than 60 seconds ahead of the server's clock, or before the latest record of the case. Sign it again. If it is refused again, ask your administrator to check the clock of your computer.
 
 ## 6. Auditor
-*Planned (M6, M7).* You sign in on the Auditor server, which works even if the main server is down.
+You sign in on the Auditor server, at its own address, with your user ID, a password and authenticator code kept only there, and your DSC. It works even if the main server is down. There is no screen yet for setting the password up the first time (installation guide, section 10.2).
 
-**Built now:** to confirm a change to the Lab Manager's account or a Super Admin's record, sign in to the main system and open **Integrity checks**. It lists the user changes that wait for you.
+- **Integrity checks:** the checks with their results, the last check and the next full check. **Run check now** asks for a full check at once. The evidence files are read once a night, not by this button.
+- **Hash-chained ledger:** the blocks of the Auditor's copy, the newest first, with who signed each. Nothing can be changed here.
+- **Alerts:** every alert. Open one to see each record that differs: the value in the Auditor's copy and the value found. A database command alert shows the account, the computer and the command without its values.
+- **Release a hold:**
+  1. Put the original back first (with the Lab Manager, installation guide, section 13). For an evidence file, the good file is put back in the storage.
+  2. Open the alert and select **Open incident record**. Write the account used, the session, the cause and how the original was put back. Select **Save the record**.
+  3. Tick that you have read the record and select **Sign with DSC and release the hold**. The server refuses while the difference is still there: a full check must have run after the hold, and a changed file must have been read again and found good.
+  4. The Lab Manager then signs on the main server. The hold ends only then.
+- **Audit log:** every action and refused attempt, with filters for date, role and result. Select a time to see the details of the entry. Nothing can be edited.
+- **Verify a case** and **Audit reports:** *not built yet.* Printing and export of signed reports are not built.
 
-**Setting up the Auditor server** (its administrator, once). Built: the program receives blocks, checks the signer, the action, the state and the time of each, and answers with a receipt. It refuses a block that fails, and marks a receipt "late" when only the time or the revocation list is at fault. Each late block is also stored as an alert that names it. No screen shows this yet. The main server does not send them yet.
+**On the main system:** to confirm a change to the Lab Manager's account or a Super Admin's record, sign in to the main system and open **Integrity checks**. It lists the user changes that wait for you.
 
-Also built: every 30 seconds the program compares the main database with the Auditor's copy, and every hour it checks everything and signs a checkpoint. A difference, or no finished comparison for 60 seconds, is stored as an alert on the Auditor server. The alert names the block, or the record and field, with the right value and the value found. When a new list of cancelled DSCs is loaded, the next hourly check looks at every stored signature again. A certificate that was cancelled before a record was saved is named, even if the list came later. No screen shows alerts yet.
+**Setting up the Auditor server** (its administrator, once). Built: the program receives blocks, checks the signer, the action, the state and the time of each, and answers with a receipt. It refuses a block that fails, and marks a receipt "late" when only the time or the revocation list is at fault. Each late block is also stored as an alert that names it.
 
-**Holds.** When a check finds a difference, the program puts the case on hold at once. A difference that belongs to no single case puts the whole ledger on hold. The main server then refuses every step. The hold ends only when the records are right again, an incident record is written, and the Auditor and then the Lab Manager have signed the release. *There is no screen yet for the record or the signatures.* When an alert about the database log, or about a case that failed its check, is stored, the full check starts at once, without waiting for the hour.
+Also built: every 30 seconds the program compares the main database with the Auditor's copy, and every hour it checks everything and signs a checkpoint. A difference, or no finished comparison for 60 seconds, is stored as an alert on the Auditor server. The alert names the block, or the record and field, with the right value and the value found. When a new list of cancelled DSCs is loaded, the next hourly check looks at every stored signature again. A certificate that was cancelled before a record was saved is named, even if the list came later.
+
+**Holds.** When a check finds a difference, the program puts the case on hold at once. A difference that belongs to no single case puts the whole ledger on hold. The main server then refuses every step. The hold ends only when the records are right again, an incident record is written, and the Auditor and then the Lab Manager have signed the release. An evidence file that is changed, missing or cannot be read also puts on hold every case that names it. When an alert about the database log, or about a case that failed its check, is stored, the full check starts at once, without waiting for the hour.
 
 Also built:
-- **Audit log.** Every action and every refused attempt is recorded with the user, role, computer, time and result, and kept on the Auditor server. No screen shows it yet. An entry that is missing, or that has waited more than 5 minutes, is an alert.
-- **Stored files.** Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. A changed, missing or unreadable file is an alert.
+- **Audit log.** Every action and every refused attempt is recorded with the user, role, computer, time and result, and kept on the Auditor server. An entry that is missing, or that has waited more than 5 minutes, is an alert.
+- **Stored files.** Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. A changed, missing or unreadable file is an alert and a hold. The files of a case on hold are read every night.
 - **Second copy of the files.** Server 1 copies new files every night to a second store. The Auditor server reads that store too. A copy that is missing after 36 hours, changed or unreadable is an alert.
 - **Clocks.** A difference of more than 60 seconds between the two servers is an alert.
 
