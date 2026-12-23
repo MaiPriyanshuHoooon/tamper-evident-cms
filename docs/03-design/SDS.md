@@ -168,6 +168,7 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 
 - **Super Admin's database account:** membership of `cms_health` only. It connects to the database `postgres` and reads `SELECT * FROM public.cms_health()`: the size of the system's database, the client sessions, their limit and the running time. Nothing else is given (FR-ADM-03, ADR-024).
   - The function runs with the rights of its owner, the superuser. Its `search_path` is fixed with `pg_temp` last. `bootstrap` makes it in the database `postgres` and puts the name of the system's database into it.
+  - `bootstrap` stops when a `cms_admin_` account has a role attribute (superuser, create role or database, replication, bypass of row security), a right of its own in any database, or an object of its own in the system's database.
   - **Not `pg_monitor`:** it shows the statements that other sessions are running, which can hold case data. `bootstrap` takes it away from every `cms_admin_` account of an earlier installation.
 - There is no separate Database Admin role (ADR-014 #10); upgrades and restores are done on the server by the named server person in a maintenance window (FR-ADM-06). Not `pg_maintain`: it allows `LOCK TABLE`, which would stall the checks. Advisory-lock functions are revoked from PUBLIC and granted to `cms_app` alone. `SELECT` and `UPDATE` are refused (FR-ADM-03).
 - **Add-only, twice:** nobody is granted `UPDATE`, `DELETE` or `TRUNCATE` on add-only tables, and a trigger raises an error on them (FR-LED-03).

@@ -320,6 +320,7 @@ sudo -u postgres psql -d cms -c "CREATE ROLE cms_admin_<name> LOGIN CONNECTION L
 ```
 - Run `bootstrap` first. It makes the role `cms_health` and the function `cms_health()`.
 - The account may hold 5 connections at a time (section 5.2). `bootstrap` sets this limit again on every run.
+- Give it nothing else: no role attribute and no right of its own. `bootstrap` stops if it finds one.
 - This account sees health figures only. It cannot connect to the database `cms` at all. It connects to the database `postgres` and runs:
 ```
 SELECT * FROM public.cms_health();

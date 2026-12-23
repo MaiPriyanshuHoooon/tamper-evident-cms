@@ -116,7 +116,10 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 			return fmt.Errorf("bootstrap: %w\n%s", err, s)
 		}
 	}
-	return checkMemberships(ctx, c)
+	if err := checkMemberships(ctx, c); err != nil {
+		return err
+	}
+	return checkAdmins(ctx, c)
 }
 
 // checkMemberships refuses an installation where a system account holds a
@@ -149,6 +152,29 @@ func checkMemberships(ctx context.Context, c *sql.Conn) error {
 	}
 	if len(bad) > 0 {
 		return fmt.Errorf("bootstrap: unexpected account memberships %v: revoke them, then run again", bad)
+	}
+	return nil
+}
+
+// checkAdmins refuses a Super Admin's account (cms_admin_*) that was given more than its memberships: a role
+// attribute, a right of its own in any database, or an object of its own in this one (FR-ADM-02, FR-ADM-03).
+//
+// limit: ownership in another database is not looked at. A temporary table of a Super Admin's open session in
+// "postgres" is an object of its own for as long as the session lasts, and PostgreSQL's shared list does not tell
+// it from a lasting one.
+func checkAdmins(ctx context.Context, c *sql.Conn) error {
+	var bad string
+	err := c.QueryRowContext(ctx, `SELECT coalesce(string_agg(r.rolname, ', ' ORDER BY r.rolname), '') FROM pg_roles r
+		WHERE r.rolname LIKE 'cms\_admin\_%' AND (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication
+			OR r.rolbypassrls OR EXISTS (SELECT 1 FROM pg_shdepend d WHERE d.refclassid = 'pg_authid'::regclass
+				AND d.refobjid = r.oid AND (d.deptype IN ('a', 'r') OR d.deptype = 'o'
+					AND d.dbid IN (0, (SELECT oid FROM pg_database WHERE datname = current_database())))))`).Scan(&bad)
+	if err != nil {
+		return fmt.Errorf("bootstrap: check admin accounts: %w", err)
+	}
+	if bad != "" {
+		return fmt.Errorf("bootstrap: admin accounts with rights of their own [%s]: an account for health figures has "+
+			"none; remove the role attributes and the grants, then run again", bad)
 	}
 	return nil
 }
