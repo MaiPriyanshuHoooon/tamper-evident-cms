@@ -1,7 +1,8 @@
 package main
 
 // Reading a package, which may be made to harm the reader: nothing is written, no link is followed, no name may
-// leave the package, and no part that is read into memory is larger than courtpkg.MaxPart.
+// leave the package, no part that is read into memory is larger than its kind can be (partLimit), and the parts
+// together are bounded.
 
 import (
 	"archive/zip"
@@ -19,10 +20,38 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/courtpkg"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // maxReport bounds a released report: the largest file the system takes (20 GiB). A report is streamed.
+//
+// limit: nothing bounds the reports together, so a small ZIP file with reports of zeros can keep the program busy
+// for long, though it never passes and uses little memory.
 const maxReport = 20 << 30
+
+// maxSmall bounds the parts that are a few hundred bytes: receipts, signatures, certificates and the like.
+const maxSmall = 64 << 10
+
+// maxParts bounds all the parts that are not reports together, as a small ZIP file can unpack to very much.
+//
+// limit: 1 GiB. A case of some thousand blocks is a few tens of MiB. A larger package would be refused here
+// although the export wrote it; the upgrade path is to raise this and read the blocks one at a time.
+const maxParts = 1 << 30
+
+// partLimit is the largest a part with this name can be.
+func partLimit(name string) uint64 {
+	folder, _, _ := strings.Cut(name, "/")
+	switch {
+	case folder == "files" && name != folder:
+		return maxReport
+	case folder == "blocks" || folder == "users":
+		return ledger.MaxEnvelopeBytes
+	case folder == "receipts" || folder == "certificates" || strings.HasSuffix(name, ".sig") ||
+		name == courtpkg.CheckpointFile || name == courtpkg.KeyFile:
+		return maxSmall
+	}
+	return courtpkg.MaxPart
+}
 
 // maxEntries bounds the number of files of a package.
 const maxEntries = 200_000
@@ -34,6 +63,7 @@ type packageFiles struct {
 	refused map[string]bool
 	// seen holds every name in lower case: on some computers two names that differ only in case are one file.
 	seen  map[string]string
+	total uint64 // the listed sizes of the parts taken that are not reports
 	close func() error
 }
 
@@ -46,10 +76,7 @@ func (p *packageFiles) refuse(name, what string) {
 
 // add takes one entry of the package.
 func (p *packageFiles) add(name string, mode fs.FileMode, size uint64, open func() (io.ReadCloser, error)) {
-	limit := uint64(courtpkg.MaxPart)
-	if strings.HasPrefix(name, "files/") {
-		limit = maxReport
-	}
+	report := strings.HasPrefix(name, "files/")
 	switch {
 	case !filepath.IsLocal(name) || path.Clean(name) != name || strings.ContainsAny(name, `\:`) ||
 		strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r > '~' }):
@@ -60,12 +87,21 @@ func (p *packageFiles) add(name string, mode fs.FileMode, size uint64, open func
 		p.refuse(name, "not an ordinary file")
 	case p.files[name] != nil || p.refused[name]:
 		p.refuse(name, "the same name twice")
-	case size > limit:
+	case size > partLimit(name):
 		p.refuse(name, "too large for a part of a package")
 	case p.seen[strings.ToLower(name)] != "":
 		p.refuse(name, "a name that differs only in case from "+p.seen[strings.ToLower(name)])
+	case !report && p.total+size > maxParts:
+		if p.total <= maxParts { // said once
+			p.refuse(name, "too much for a court package, with the parts before it")
+			p.total = maxParts + 1
+		}
+		p.refused[name] = true
 	default:
 		p.files[name], p.seen[strings.ToLower(name)] = open, name
+		if !report {
+			p.total += size
+		}
 	}
 }
 
@@ -100,6 +136,10 @@ func open(file string) (*packageFiles, error) {
 		if !strings.HasSuffix(f.Name, "/") {
 			p.add(f.Name, f.Mode(), f.UncompressedSize64, f.Open)
 		}
+	}
+	// The check of the layout unpacks every part, so it is left out for a file that is refused already.
+	if len(p.faults) > 0 {
+		return p, nil
 	}
 	raw, err := os.Open(file)
 	if err != nil {
@@ -170,11 +210,12 @@ func (p *packageFiles) read(name string) ([]byte, error) {
 		return nil, fmt.Errorf("it cannot be read: %w", err)
 	}
 	defer r.Close()
-	body, err := io.ReadAll(io.LimitReader(r, courtpkg.MaxPart+1))
+	limit := int64(partLimit(name))
+	body, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
 		return nil, fmt.Errorf("it cannot be read: %w", err)
 	}
-	if len(body) > courtpkg.MaxPart {
+	if int64(len(body)) > limit {
 		return nil, errors.New("too large for a part of a package")
 	}
 	return body, nil
