@@ -5,18 +5,25 @@ package api_test
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
@@ -151,5 +158,72 @@ func TestRevocationImport_ASecondSignatureOfTheSuperAdminIsToldWhoMustConfirm_FR
 	w.wantError(w.signList(uSA, p), http.StatusConflict, "needs_lab_manager", "the Super Admin twice")
 	if body := w.signList(uSA, p).Body.String(); !strings.Contains(body, "A Lab Manager must confirm") {
 		t.Errorf("the words: %q", body)
+	}
+}
+
+// The whole way (B1 of the M8 review): the report is released by an officer whose token holds no root, or holds
+// an issuing authority and no root; the Auditor checks the block, and the built cms-verify passes the exported
+// package. The other blocks of this world carry the root too, so the tests above are the ones that show the path.
+func TestCourtPackage_OfATokenWithoutTheRootPassesTheVerifier_FR_VER_01(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "cms-verify")
+	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/cms-verify").CombinedOutput(); err != nil {
+		t.Fatalf("build cms-verify: %v\n%s", err, out)
+	}
+	for _, name := range []string{"under the root", "under an issuing authority"} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.toFinalReview(caseD, uIO)
+			releaser, held := uLM, w.chain(uLM)[:1]
+			var issuingList []byte
+			if name == "under an issuing authority" {
+				inter := (&setupCA{cert: w.ca, key: w.caKey}).issuing(t, "Test Issuing Authority")
+				issuingList = inter.list(t, 1, w.now.Add(-1))
+				if _, err := w.lists.Store(w.ctx, issuingList); err != nil {
+					t.Fatal(err)
+				}
+				releaser = "u-lm2"
+				o := inter.officer(t, releaser, "Manager Nisha", auth.LabManager)
+				w.officers[releaser] = &officerID{id: releaser, name: o.name, role: o.role, key: o.key, der: o.der}
+				proposal := w.userBlock("user.proposed", uSA, w.userRecord(releaser))
+				w.userBlock("user.confirmed", uAU, map[string]any{"proposal": proposal})
+				held = [][]byte{o.der, inter.cert.Raw}
+			}
+			c := withAuditor(w) // a report is released only while the Auditor can be reached
+			if issuingList != nil {
+				audittest.StoreList(t, c.admin, issuingList)
+			}
+			judge := func() {
+				t.Helper()
+				c.deliver()
+				// The Auditor judges every signature; no difference is allowed.
+				res, err := c.aud.Check(w.ctx, dbtest.As(t, w.url, "cms_auditor_ro"))
+				if err != nil || len(res.Differences) != 0 {
+					t.Fatalf("full check: %+v, %v", res.Differences, err)
+				}
+			}
+			judge()
+			p := w.prepare(releaser, "report.released", caseD, releaseList())
+			w.saved(w.commit(releaser, map[string]any{"id": p.ID, "chain": held,
+				"signature": w.signature(releaser, p.Content)}), 1, name)
+			judge()
+			rec := w.call(releaser, "GET", courtPath+q(caseD), nil)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("export: %d %q", rec.Code, rec.Body)
+			}
+			zip := filepath.Join(t.TempDir(), "package.zip")
+			if err := os.WriteFile(zip, rec.Body.Bytes(), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			key, err := x509.MarshalPKIXPublicKey(&w.auditor.PublicKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			auditorFP, rootFP := sha256.Sum256(key), sha256.Sum256(w.ca.Raw)
+			out, err := exec.Command(bin, "-auditor", hex.EncodeToString(auditorFP[:]),
+				"-root", hex.EncodeToString(rootFP[:]), zip).CombinedOutput()
+			if err != nil {
+				t.Errorf("cms-verify: %v\n%s", err, out)
+			}
+		})
 	}
 }
