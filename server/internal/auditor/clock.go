@@ -50,7 +50,7 @@ func (a *Auditor) recordClock(ctx context.Context, difference time.Duration) err
 		}
 		reason = fmt.Sprintf("the clock of the main server is %s %s the clock of the Auditor server (more than %s)",
 			difference.Abs().Round(time.Second), way, clockLimit)
-		if err := a.raise(ctx, tx, AlertClock, nil, reason); err != nil {
+		if _, err := a.raise(ctx, tx, AlertClock, nil, reason); err != nil {
 			return err
 		}
 	}

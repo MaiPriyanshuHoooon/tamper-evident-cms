@@ -21,6 +21,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // serverName and serverRole are who hold.placed names: the Auditor server itself, not an officer.
@@ -175,8 +176,8 @@ func (a *Auditor) RecordIncident(ctx context.Context, alert int64, by string, r 
 
 // restored tells why the hold h may not be ended yet, or nil: a full check made since the hold must have
 // finished, and neither it nor any check after it may still find the difference. A hold of the whole ledger
-// wants them clean; a hold of a case wants nothing left of that case. A fault of the Auditor's own copy stops
-// every release (FR-AUD-13).
+// wants them clean; a hold of a case wants nothing left of that case, and each of its evidence files good when it
+// was read last. A fault of the Auditor's own copy stops every release (FR-AUD-13).
 func (a *Auditor) restored(ctx context.Context, h Hold) error {
 	var full int64
 	err := a.conn.QueryRowContext(ctx, `SELECT c.id FROM public.checks c JOIN public.holds h ON h.alert_no = $1 AND h.case_ref = $2
@@ -187,7 +188,7 @@ func (a *Auditor) restored(ctx context.Context, h Hold) error {
 	if err != nil {
 		return fmt.Errorf("auditor: read the checks: %w", err)
 	}
-	return each(ctx, a.conn, func(rows *sql.Rows) error {
+	err = each(ctx, a.conn, func(rows *sql.Rows) error {
 		var detail string
 		if err := rows.Scan(&detail); err != nil {
 			return err
@@ -203,6 +204,80 @@ func (a *Auditor) restored(ctx context.Context, h Hold) error {
 		}
 		return nil
 	}, `SELECT al.detail FROM public.checks c JOIN public.alerts al ON al.alert_no = c.alert_no WHERE c.id >= $1`, full)
+	if err != nil || h.CaseRef == wholeLedger {
+		return err
+	}
+	return a.filesGood(ctx, h.CaseRef)
+}
+
+// filesGood refuses while a file that the case names was not good when it was read last.
+func (a *Auditor) filesGood(ctx context.Context, caseRef string) error {
+	blocks, err := a.blocksOf(ctx, `case_ref = $1 ORDER BY case_seq`, caseRef)
+	if err != nil {
+		return err
+	}
+	shas, err := workflow.NamedFiles(blocks)
+	if err != nil {
+		return fmt.Errorf("auditor: the files of case %q: %w", caseRef, err)
+	}
+	last, err := a.lastChecks(ctx, false)
+	if err != nil {
+		return err
+	}
+	for _, sha := range shas {
+		if l, read := last[hex.EncodeToString(sha[:])]; read && l.result != resultOK {
+			return refusedf("an evidence file of the case is still %s", l.result)
+		}
+	}
+	return nil
+}
+
+const (
+	// limit: a signed record holds at most this many differences, each value cut to this many characters. The
+	// alert itself holds all of them.
+	maxSignedDifferences = 100
+	maxSignedValue       = 200
+)
+
+// signedDifferences lists, for the content that the officers sign (FR-ALR-04), what the alert of the hold found of its
+// case, and the files of the case that were found bad after it.
+func (a *Auditor) signedDifferences(ctx context.Context, h Hold) (list []any, more int64, err error) {
+	err = each(ctx, a.conn, func(rows *sql.Rows) error {
+		var detail string
+		if err := rows.Scan(&detail); err != nil {
+			return err
+		}
+		var diffs []Difference
+		if err := json.Unmarshal([]byte(detail), &diffs); err != nil {
+			return err
+		}
+		for _, d := range diffs {
+			switch {
+			case h.CaseRef != wholeLedger && d.Case != h.CaseRef:
+			case len(list) == maxSignedDifferences:
+				more++
+			default:
+				list = append(list, map[string]any{"table": d.Table, "case": d.Case, "key": cut(d.Key), "field": d.Field,
+					"what": d.What, "right": cut(d.Right), "found": cut(d.Found), "block": d.Block})
+			}
+		}
+		return nil
+	}, `SELECT detail FROM public.alerts WHERE alert_no = $1 OR kind = $2 AND alert_no > $1 ORDER BY alert_no`,
+		h.Alert, AlertFile)
+	if err != nil {
+		return nil, 0, fmt.Errorf("auditor: read the alert: %w", err)
+	}
+	if list == nil {
+		list = []any{}
+	}
+	return list, more, nil
+}
+
+func cut(s string) string {
+	if r := []rune(s); len(r) > maxSignedValue {
+		return string(r[:maxSignedValue]) + "..."
+	}
+	return s
 }
 
 // Prepare makes the content of incident.restored or hold.released for the incident, to be signed. by is the
@@ -233,6 +308,14 @@ func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) (
 	data := map[string]any{
 		"alert_no": alert, "since": h.Since.Format(time.RFC3339), "account": r.Account, "session": r.Session,
 		"cause": r.Cause, "restoration": r.Restoration,
+	}
+	diffs, more, err := a.signedDifferences(ctx, h)
+	if err != nil {
+		return nil, err
+	}
+	data["differences"] = diffs
+	if more > 0 {
+		data["more_differences"] = more
 	}
 	// Both officers sign the number of blocks and the root of a checkpoint, to compare them with the copy of
 	// that checkpoint on removable media (ADR-013 #16).

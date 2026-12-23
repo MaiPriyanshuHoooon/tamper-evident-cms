@@ -25,14 +25,14 @@ import (
 
 // Difference is one thing that is not as the Auditor's blocks say (FR-AUD-03).
 type Difference struct {
-	Table string // ledger_blocks, cases, case_files, items, users or auditor_copy
-	Case  string // the case it belongs to; empty for a user row or a block of no case
-	Key   string // items: the mark; case_files: the fingerprint; users: the user ID
-	Field string // the column; "envelope" for the stored bytes of a block
-	What  string // changed, missing or added
-	Right string // the value the Auditor's blocks give
-	Found string // the value found
-	Block int64  // 0 for a working row
+	Table string `json:"table"` // ledger_blocks, cases, case_files, items, users, files or auditor_copy
+	Case  string `json:"case"`  // the case it belongs to; empty for a user row or a block of no case
+	Key   string `json:"key"`   // items: the mark; case_files and files: the fingerprint; users: the user ID
+	Field string `json:"field"` // the column; "envelope" for the stored bytes of a block
+	What  string `json:"what"`  // changed, missing or added; files: changed, missing or unreadable
+	Right string `json:"right"` // the value the Auditor's blocks give
+	Found string `json:"found"` // the value found
+	Block int64  `json:"block"` // 0 for a working row
 }
 
 // Result is what a finished check found.

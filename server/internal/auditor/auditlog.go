@@ -147,7 +147,7 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 		}
 	}
 	for _, reason := range alerts {
-		if err := a.raise(ctx, tx, AlertAuditLog, nil, reason); err != nil {
+		if _, err := a.raise(ctx, tx, AlertAuditLog, nil, reason); err != nil {
 			return err
 		}
 	}
@@ -201,20 +201,21 @@ func (a *Auditor) logOwn(ctx context.Context, tx *sql.Tx, e auditlog.Event) erro
 }
 
 // raise stores one alert.
-func (a *Auditor) raise(ctx context.Context, x auditlog.Execer, kind string, diffs []Difference, reason string) error {
+func (a *Auditor) raise(ctx context.Context, q execer, kind string, diffs []Difference, reason string) (no int64, err error) {
 	if diffs == nil {
 		diffs = []Difference{}
 	}
 	detail, err := json.Marshal(diffs)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	_, err = x.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check, reason)
-		VALUES ($1, $2, $3, (SELECT coalesce(max(id), 0) FROM public.checks), $4)`, a.now().UTC(), kind, string(detail), reason)
+	err = q.QueryRowContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check, reason)
+		VALUES ($1, $2, $3, (SELECT coalesce(max(id), 0) FROM public.checks), $4) RETURNING alert_no`,
+		a.now().UTC(), kind, string(detail), reason).Scan(&no)
 	if err != nil {
-		return fmt.Errorf("store the alert: %w", err)
+		return 0, fmt.Errorf("store the alert: %w", err)
 	}
-	return nil
+	return no, nil
 }
 
 // checkAuditLog works out the chain of the stored audit log again and compares it with the stored codes and

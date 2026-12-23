@@ -407,7 +407,7 @@ func (a *Auditor) raiseMismatch(ctx context.Context, e auditlog.Event, d Differe
 	if recent >= mismatchLimit {
 		return false, nil
 	}
-	if err := a.raise(ctx, tx, AlertReportMismatch, []Difference{d}, reason); err != nil {
+	if _, err := a.raise(ctx, tx, AlertReportMismatch, []Difference{d}, reason); err != nil {
 		return false, err
 	}
 	e.Result = "ok"

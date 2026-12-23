@@ -146,6 +146,20 @@ func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string
 			due = append(due, sha)
 		}
 	}
+	if !second {
+		// The files of a held case are read on every run, whatever their last result: a release needs each file
+		// of the hold to have been read again and found good.
+		held, err := heldScopes(ctx, a.conn)
+		if err != nil {
+			return nil, err
+		}
+		for _, sha := range all {
+			isHeld := slices.ContainsFunc(named[sha].cases, func(ref string) bool { return slices.Contains(held, ref) })
+			if isHeld && !slices.Contains(due, sha) {
+				due = append(due, sha)
+			}
+		}
+	}
 	slices.Sort(absent) // only the second store has absent files
 	due = append(absent, due...)
 	var out []FileResult
@@ -327,14 +341,21 @@ func (a *Auditor) storeFile(ctx context.Context, second bool, f FileResult) erro
 
 // keepFileResult adds one result of one store (sha nil: of its folder as a whole) and raises the alert for a fault that the
 // result before did not have. A result "ok" of the folder is kept only after a fault.
+//
+// Such a fault of a file in the storage also holds each case that names it, under the number of the alert
+// (FR-ALR-01). A fault in the second store holds nothing: the evidence itself is whole. Nor does a folder that
+// cannot be read, which says nothing about any one case.
 func (a *Auditor) keepFileResult(ctx context.Context, second bool, sha []byte, result string, diffs []Difference, reason string) error {
 	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() // no effect after Commit
-	if err := lock(ctx, tx, lockFiles); err != nil {
-		return err
+	// lockRows is what the holds are placed under; its other holders never ask for lockFiles.
+	for _, l := range []int{lockFiles, lockRows} {
+		if err := lock(ctx, tx, l); err != nil {
+			return err
+		}
 	}
 	before := resultOK
 	// "=" and "IS NULL", not IS NOT DISTINCT FROM, which the index on the fingerprint does not serve.
@@ -356,8 +377,15 @@ func (a *Auditor) keepFileResult(ctx context.Context, second bool, sha []byte, r
 	}
 	alert := result != resultOK && result != before
 	if alert {
-		if err := a.raise(ctx, tx, AlertFile, diffs, reason); err != nil {
+		no, err := a.raise(ctx, tx, AlertFile, diffs, reason)
+		if err != nil {
 			return err
+		}
+		if !second {
+			inCase := slices.DeleteFunc(slices.Clone(diffs), func(d Difference) bool { return d.Case == "" })
+			if err := a.place(ctx, tx, inCase, no, 0); err != nil {
+				return err
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
