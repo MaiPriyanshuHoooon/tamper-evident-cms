@@ -6,6 +6,8 @@ package auditor_test
 import (
 	"context"
 	"database/sql"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -78,13 +80,16 @@ func TestCheck_EntriesThatArriveWhileItRunsMakeNoDifference_FR_LOG_01(t *testing
 	waitFor(t, s.admin, done, `SELECT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid = l.database
 		WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.objid = 4242 AND NOT l.granted)`)
 	l.stored(t, wire(3, "u-3", "ok"))
+	s.ownEntry(t) // the Auditor writes entries of its own too, and counts on from the newest head
 	release()
 	<-done
 	if err != nil || len(res.Differences) != 0 {
 		t.Fatalf("the check that ran meanwhile: %v %+v", err, res.Differences)
 	}
 
+	s.ownEntry(t)
 	l.stored(t, wire(4, "u-4", "ok"))
+	s.ownEntry(t)
 	if res := s.check(t); len(res.Differences) != 0 {
 		t.Fatalf("a quiet check of an honest log: %+v", res.Differences)
 	}
@@ -92,6 +97,19 @@ func TestCheck_EntriesThatArriveWhileItRunsMakeNoDifference_FR_LOG_01(t *testing
 		t.Fatalf("alerts for an honest log: %+v", got)
 	}
 	s.wantHeld(t)
+	if got := auditLog(t, s.aud); len(got) != 7 {
+		t.Fatalf("%d entries, want 4 of the main server and 3 of the Auditor's own: %+v", len(got), got)
+	}
+}
+
+// ownEntry makes the Auditor write an entry of its own: a call without a certificate on the officers' address.
+func (s *site) ownEntry(t *testing.T) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	s.aud.Officers().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/releases/1%2F2026", nil))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("a call without a certificate: %d, want 403", rec.Code)
+	}
 }
 
 func TestCheck_ALogChangedBetweenTwoBatchesIsFound_FR_LOG_01(t *testing.T) {
