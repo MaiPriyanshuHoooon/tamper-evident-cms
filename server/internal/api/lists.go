@@ -342,7 +342,7 @@ func (l *lists) dashboard(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 			}
 			return out, err
 		case auth.TeamLead:
-			return leadDashboard(ctx, tx)
+			return leadDashboard(ctx, tx, sess.UserID)
 		case auth.Analyst:
 			return analystDashboard(ctx, tx, sess.UserID)
 		}
@@ -494,7 +494,8 @@ func managerDashboard(ctx context.Context, tx *sql.Tx) (m, error) {
 		"analysts": analystRows(list, all, active)}, nil
 }
 
-func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
+// userID is who asks. An Analyst who acts as Team Lead is not offered as an analyst: he or she does the review.
+func leadDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
 	list, err := readCases(ctx, tx, `true`)
 	if err != nil {
 		return nil, err
@@ -503,6 +504,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	delete(active, userID)
 	returned, err := returnedForRework(ctx, tx, list)
 	if err != nil {
 		return nil, err

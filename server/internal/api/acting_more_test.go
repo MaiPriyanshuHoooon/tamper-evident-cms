@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -247,5 +248,28 @@ func TestActing_AWaitingEarlyEndSaysThatItIsOne_FR_AUTH_06(t *testing.T) {
 	w.get(uLM, "/api/waiting", "waiting", &waiting)
 	if len(waiting.UserChanges) != 1 || waiting.UserChanges[0].Acting == nil || !waiting.UserChanges[0].Acting.Ends {
 		t.Errorf("waiting: %+v", waiting)
+	}
+}
+
+func TestActing_TheActingTeamLeadIsNotOfferedAsAnalyst_FR_AUTH_06_FR_WF_03(t *testing.T) {
+	w := newWorld(t)
+	w.appoint(uAN2, uTL)
+	offered := func(who, query string) (ids []string) {
+		var d struct {
+			Analysts []struct {
+				UserID string `json:"user_id"`
+			}
+		}
+		w.get(who, "/api/dashboard"+query, "dashboard", &d)
+		for _, a := range d.Analysts {
+			ids = append(ids, a.UserID)
+		}
+		return ids
+	}
+	all := offered(uTL, "")
+	_, until := w.actingTimes(w.now)
+	w.at(until.Add(-time.Hour))
+	if got := offered(uAN2, "?as=team_lead"); slices.Contains(got, uAN2) || len(got) != len(all)-1 {
+		t.Errorf("offered to the acting Team Lead: %v, to the Team Lead: %v", got, all)
 	}
 }
