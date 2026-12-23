@@ -495,6 +495,7 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 - The signature check of a stored block does not look again at the revocation lists the block itself names; see §8.
 - A full check that matches stores, in `signature_checks`, the number of blocks and the number of revocation lists stored when it began. The lists are add-only, so another number means a new list. A list that is loaded again is not new. The first check after an upgrade checks every signature.
 - `limit:` while a signature does not hold, no check matches, so every signature is checked again every hour.
+- **An overtaken full check does not count.** It reads the main server first and is written to `checks` at its end. If a comparison has meanwhile found a difference that the full check did not, the full check raises its own alerts and holds but writes no row, and another is asked for. So it cannot count as a check made since a restore (§7), and it ends no alert.
 - A block is named by its number and case, with the two codes, never the envelope. A row is named by table, case and key (item mark, file fingerprint or user ID), with the column, the right value and the value found.
 - Measured with 100,000 test blocks on a shared 4-core machine: the full check took 1 minute 14 seconds (NFR-PERF-02: under 5 minutes).
 
@@ -520,7 +521,7 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 ### 5.4 Stored files, every night (`cms-auditor`)
 The Auditor reads the evidence storage, mounted read-only (`storage` in its configuration). The list of files comes from **its own** blocks: every file that a block names, except device images. Any other file in the folder named by a fingerprint is read too.
 - **Each night** (from midnight IST) it reads the files never read, then those not read for 28 days, then those read longest ago until 1 in 28 of all files is reached. So each file is read at least once in 30 days. After a day and a half without a run, one starts at once.
-- **Results** are `ok`, `changed`, `missing` or `unreadable`, stored in `file_checks`. A result that is not `ok` and differs from the one before raises one alert of kind `file`, naming each case. A folder that cannot be read raises one alert.
+- **Results** are `ok`, `changed`, `missing` or `unreadable`, stored in `file_checks`. A result that is not `ok` and differs from the one before raises one alert of kind `file`, naming each case. A folder that cannot be read raises one alert. A file with a fault is read again every night, so that a file put back is confirmed the next night and a second loss raises a new alert.
 - **Care for daily work:** files are read in pieces of 1 MiB at no more than 50 MiB a second, with no lock or transaction held.
 - **Device images** that stay on the laboratory's own storage are not in this check; they are checked when used (step 6 and before a release).
 
