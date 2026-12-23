@@ -11,9 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/courtpkg"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
@@ -204,12 +206,19 @@ func (a *Auditor) postExport(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Blocks []int64 `json:"blocks"`
+		By     string  `json:"by"` // the officer who asks, as the main server says
+		Role   string  `json:"role"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxCourtRequest)).Decode(&body); err != nil {
 		http.Error(w, "the request could not be read", http.StatusBadRequest)
 		return
 	}
 	answer, err := a.courtAnswer(r.Context(), r.PathValue("ref"), body.Blocks)
+	if err == nil {
+		// Recorded before it is given out: no statement leaves this server without an entry.
+		ip, _, _ := net.SplitHostPort(r.RemoteAddr) // "" when there is no port
+		err = a.logStatement(r.Context(), auditlog.Event{UserID: body.By, Role: body.Role, IP: ip}, answer.Statement)
+	}
 	switch {
 	case errors.Is(err, ErrHeld):
 		http.Error(w, err.Error(), http.StatusLocked)
@@ -221,4 +230,23 @@ func (a *Auditor) postExport(w http.ResponseWriter, r *http.Request) {
 	default:
 		answerJSON(w, "the statement of a case", answer)
 	}
+}
+
+// logStatement writes this server's own entry of a statement it has signed: the case, the number of blocks, the
+// newest code (its first half), the time and who asked.
+func (a *Auditor) logStatement(ctx context.Context, e auditlog.Event, statement []byte) error {
+	var s ledger.CaseStatement
+	if err := json.Unmarshal(statement, &s); err != nil {
+		return fmt.Errorf("auditor: record the statement: %w", err)
+	}
+	e.Action, e.Target, e.Result = "case.statement", s.Case, fmt.Sprintf("ok: %d blocks, newest code %.32s", s.Count, s.Code)
+	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return fmt.Errorf("auditor: record the statement: %w", err)
+	}
+	defer tx.Rollback() // no effect after Commit
+	if err := a.recordOwn(ctx, tx, e); err != nil {
+		return fmt.Errorf("auditor: record the statement: %w", err)
+	}
+	return tx.Commit()
 }

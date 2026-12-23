@@ -414,7 +414,7 @@ cms-verify -auditor <Auditor's key> -root <root certificate> package.zip
 - That a certificate was not cancelled later from a date before the signature, unless you give that list with `-crl`.
 - The checks of the content of each step, such as whether a named officer held a role, were made by the Auditor when it received the step. The program does not repeat them.
 
-**Making a package (laboratory).** The package is made for a released case, for the Lab Manager or the case's Investigating Officer. It is refused while the case is on hold, while a check of the case fails, or until the Auditor has checked every block of it (its next full check; a try that is too early asks for one).
+**Making a package (laboratory).** The Auditor server records each package and printed certificate in its own audit log, with the number of blocks and the newest code of the case that was given out. The package is made for a released case, for the Lab Manager or the case's Investigating Officer. It is refused while the case is on hold, while a check of the case fails, or until the Auditor has checked every block of it (its next full check; a try that is too early asks for one).
 
 ## 9. Status words
 | Shown | Means |

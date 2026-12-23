@@ -10,6 +10,7 @@
 ## Decision
 - The package is a ZIP file of plain files: the blocks, receipts and proofs as JSON, certificates and lists as DER, and the texts. The released reports are under `files/`, named by SHA-256.
 - The **Auditor** signs a statement of the case at each export: count, newest code, case root, time and incidents. It gives its newest checkpoint with it. It never signs a new, unchecked checkpoint for an export.
+- For each statement it signs, the Auditor writes an entry of its own audit log: the case, the number of blocks and the newest code, the time, and the officer who asked as the main server names him or her.
 - Only the user blocks of the officers who signed are included. Each is tied to the checkpoint by its own inclusion proof.
 - The texts are written from the signed records. The verifier writes them again and compares.
 - The verifier trusts two things only, both given on the command line from paper: the fingerprint of the Auditor's key and of the root certificate. It never uses the clock of the computer.

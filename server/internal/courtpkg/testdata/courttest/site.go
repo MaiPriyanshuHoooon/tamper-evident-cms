@@ -60,12 +60,15 @@ type Site struct {
 	App     *sql.DB
 	RO      *sql.DB // the main database as cms_auditor_ro
 	Auditor *auditor.Auditor
-	Key     *ecdsa.PrivateKey // the Auditor's
-	Clock   *audittest.Clock
-	Dir     string // the evidence store
-	Sender  *feed.Sender
-	Guard   workflow.Guard
-	Down    *atomic.Bool // the line to the Auditor is cut
+	// AuditorDB and AuditorKey are what Auditor was made with, for a second one on the same database.
+	AuditorDB  *sql.DB
+	AuditorKey *auditor.Key
+	Key        *ecdsa.PrivateKey // the Auditor's
+	Clock      *audittest.Clock
+	Dir        string // the evidence store
+	Sender     *feed.Sender
+	Guard      workflow.Guard
+	Down       *atomic.Bool // the line to the Auditor is cut
 }
 
 // New has cases A and B released, every block receipted and a checkpoint signed. The Lab Manager's certificate
@@ -124,7 +127,8 @@ func New(t testing.TB, more ...func(*audittest.Chain)) *Site {
 		t.Fatal(err)
 	}
 	s.Key = private
-	s.Auditor = auditor.New(dbtest.As(t, aurl, "cms_auditor"), key, s.Clock.Now, s.PKI.Pool)
+	s.AuditorDB, s.AuditorKey = dbtest.As(t, aurl, "cms_auditor"), key
+	s.Auditor = auditor.New(s.AuditorDB, key, s.Clock.Now, s.PKI.Pool)
 	handler := s.Auditor.Handler()
 	server, main := audittest.NewCert(t, "auditor"), audittest.NewCert(t, "main")
 	ts := audittest.ServeTLS(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

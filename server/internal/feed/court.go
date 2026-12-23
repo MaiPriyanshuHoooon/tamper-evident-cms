@@ -22,10 +22,11 @@ var ErrNoCheckpoint = errors.New("feed: the Auditor has not yet checked every bl
 // maxCourtAnswer bounds the answer: one audit path is under 3 KiB.
 const maxCourtAnswer = 64 << 20
 
-// Court asks the Auditor for what a court package of the case needs, for the ledger blocks numbered ns. It
+// Court asks the Auditor for what a court package of the case needs, for the ledger blocks numbered ns. by and role
+// are the officer who asks, for the Auditor's audit log. It
 // returns an answer only when the Auditor's key signed the statement and the checkpoint. ErrHeld and
 // ErrNoCheckpoint say why there is none; ErrNoAnswer tells that none came.
-func (s *Sender) Court(ctx context.Context, caseRef string, ns []int64) (ledger.CourtAnswer, error) {
+func (s *Sender) Court(ctx context.Context, caseRef, by, role string, ns []int64) (ledger.CourtAnswer, error) {
 	var a ledger.CourtAnswer
 	fail := func(err error) (ledger.CourtAnswer, error) {
 		return ledger.CourtAnswer{}, fmt.Errorf("feed: statement of case %q: %w", caseRef, err)
@@ -33,7 +34,7 @@ func (s *Sender) Court(ctx context.Context, caseRef string, ns []int64) (ledger.
 	if s.base == nil {
 		return fail(fmt.Errorf("%w: no address is configured", ErrNoAnswer))
 	}
-	body, err := json.Marshal(map[string][]int64{"blocks": ns})
+	body, err := json.Marshal(map[string]any{"blocks": ns, "by": by, "role": role})
 	if err != nil {
 		return fail(err)
 	}

@@ -92,7 +92,7 @@ func prepare(ctx context.Context, g workflow.Guard, by Officer, caseRef, action 
 	if err != nil {
 		return none, err
 	}
-	p, err := build(ctx, g, caseRef, blocks)
+	p, err := build(ctx, g, by, caseRef, blocks)
 	if err != nil {
 		return none, err
 	}
@@ -106,7 +106,7 @@ func prepare(ctx context.Context, g workflow.Guard, by Officer, caseRef, action 
 
 // build gathers every part of the package but the reports' bytes, and checks the Auditor's answer against the
 // main server's blocks.
-func build(ctx context.Context, g workflow.Guard, caseRef string, blocks []ledger.Block) (pack, error) {
+func build(ctx context.Context, g workflow.Guard, by Officer, caseRef string, blocks []ledger.Block) (pack, error) {
 	p := pack{files: map[string][]byte{}}
 	var none pack
 	userBlocks, history, err := signerBlocks(ctx, g.DB, blocks)
@@ -122,7 +122,7 @@ func build(ctx context.Context, g workflow.Guard, caseRef string, blocks []ledge
 	for i, b := range all {
 		ns[i] = b.N
 	}
-	answer, err := g.Auditor.Court(ctx, caseRef, ns)
+	answer, err := g.Auditor.Court(ctx, caseRef, by.ID, string(by.Role), ns)
 	switch {
 	case errors.Is(err, feed.ErrNoAnswer):
 		return none, fmt.Errorf("%w: %w", workflow.ErrNoAuditor, err)
