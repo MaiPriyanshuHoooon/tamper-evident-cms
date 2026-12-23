@@ -70,6 +70,7 @@ func beginRebuild(ctx context.Context, tx *sql.Tx) ([]ledger.Block, error) {
 // certificate registered for its actor as of that block. workflow.Rebuild calls it inside the transaction of
 // BeginRebuild, and then writes each later version of a case at its own block.
 func RebuildRegistrations(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	lists = lists.In(tx)
 	t, regs, err := project(blocks, false)
 	if err != nil {
 		return err

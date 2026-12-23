@@ -773,7 +773,7 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 			ok = b.CaseSeq == int64(len(prior[b.CaseRef]))+1
 		}
 		if ok {
-			_, err := a.judge(ctx, noCase, h, func() (*workflow.CaseSoFar, error) { return caseSoFar(prior[b.CaseRef]) },
+			_, err := a.judge(ctx, a.conn, noCase, h, func() (*workflow.CaseSoFar, error) { return caseSoFar(prior[b.CaseRef]) },
 				b, e, lists)
 			if err != nil && !errors.Is(err, ErrRefused) {
 				return nil, nil, err
@@ -802,8 +802,13 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 
 // blocksOf reads the Auditor's blocks that match where, with their number, case and envelope.
 func (a *Auditor) blocksOf(ctx context.Context, where string, args ...any) ([]ledger.Block, error) {
+	return blocksIn(ctx, a.conn, where, args...)
+}
+
+// blocksIn is blocksOf read with q, for a caller that holds a transaction.
+func blocksIn(ctx context.Context, q querier, where string, args ...any) ([]ledger.Block, error) {
 	var out []ledger.Block
-	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+	err := each(ctx, q, func(rows *sql.Rows) error {
 		var b ledger.Block
 		if err := rows.Scan(&b.N, &b.CaseRef, &b.Envelope); err != nil {
 			return err

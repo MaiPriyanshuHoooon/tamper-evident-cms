@@ -82,7 +82,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 			return err
 		}
 		who, relied := recordingUsers(liveUsers(tx))
-		after, err := checkBlock(ctx, dataRules(fileStore{tx: tx}), c, e, cur, prior, who, liveActing(tx, roots, lists), roots, lists)
+		after, err := checkBlock(ctx, dataRules(fileStore{tx: tx}), c, e, cur, prior, who, liveActing(tx, roots, lists.In(tx)), roots, lists.In(tx))
 		if err != nil {
 			return err
 		}

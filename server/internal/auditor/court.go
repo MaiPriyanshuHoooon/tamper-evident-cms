@@ -176,7 +176,7 @@ func (a *Auditor) incidentsOf(ctx context.Context, caseRef string) ([]ledger.Inc
 		if h.Released.IsZero() {
 			return nil, ErrHeld
 		}
-		record, _, err := a.newestRecord(ctx, h.Alert)
+		record, _, err := a.newestRecord(ctx, a.conn, h.Alert)
 		if err != nil {
 			return nil, err
 		}

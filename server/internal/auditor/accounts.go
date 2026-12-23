@@ -38,8 +38,8 @@ func (p pageAccounts) Alerts(ctx context.Context, _ auth.Role) (int, bool) {
 func (p pageAccounts) Lists() *sql.DB { return p.a.conn }
 
 // userNow returns the record of the user as the Auditor's own blocks give it now.
-func (a *Auditor) userNow(ctx context.Context, id string) (users.User, bool, error) {
-	_, h, err := a.userRecords(ctx, a.conn)
+func (a *Auditor) userNow(ctx context.Context, q querier, id string) (users.User, bool, error) {
+	_, h, err := a.userRecords(ctx, q)
 	if err != nil {
 		return users.User{}, false, fmt.Errorf("auditor: %w", err)
 	}
@@ -49,7 +49,7 @@ func (a *Auditor) userNow(ctx context.Context, id string) (users.User, bool, err
 
 // Registered returns the user only if he or she is an Auditor: to these pages nobody else exists.
 func (p pageAccounts) Registered(ctx context.Context, userID string) (users.User, bool, error) {
-	u, known, err := p.a.userNow(ctx, userID)
+	u, known, err := p.a.userNow(ctx, p.a.conn, userID)
 	if err != nil || !known || u.Role != auth.Auditor {
 		return users.User{}, false, err
 	}

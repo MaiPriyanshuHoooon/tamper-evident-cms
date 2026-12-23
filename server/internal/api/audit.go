@@ -61,9 +61,10 @@ func (a *audited) WriteHeader(status int) {
 		return
 	}
 	a.started = true
-	// What cannot be recorded is not shown. An action that was taken is answered as it is: the answer must not
-	// say that nothing happened.
-	if !a.record(status) && (a.r.Method == http.MethodGet || a.r.Method == http.MethodHead) {
+	// What cannot be recorded is not shown, and a refusal that cannot be recorded is answered as a fault. An
+	// action that was taken is answered as it is: the answer must not say that nothing happened.
+	read := a.r.Method == http.MethodGet || a.r.Method == http.MethodHead
+	if !a.record(status) && (read || status >= http.StatusBadRequest) {
 		a.withheld = true
 		a.Header().Del("Cms-Error")
 		http.Error(a.ResponseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)

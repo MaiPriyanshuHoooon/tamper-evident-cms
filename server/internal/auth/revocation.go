@@ -44,6 +44,8 @@ type RevocationLists struct {
 	extra *x509.RevocationList
 	// saved is set by ForSavedBlocks.
 	saved bool
+	// tx, when set by In, is where the look-ups read.
+	tx *sql.Tx
 }
 
 // ForSavedBlocks returns the store for judging blocks that are already saved, on the main server: an officer's
@@ -55,6 +57,26 @@ func (r *RevocationLists) ForSavedBlocks() *RevocationLists {
 	c := *r
 	c.saved = true
 	return &c
+}
+
+// In returns the store that reads in tx. A check made inside a transaction uses it: a second connection, taken
+// while the first is held, can wait for ever when the pool is full.
+func (r *RevocationLists) In(tx *sql.Tx) *RevocationLists {
+	if r == nil || r.held != nil {
+		return r
+	}
+	return &RevocationLists{DB: r.DB, tx: tx, extra: r.extra, saved: r.saved}
+}
+
+// reader is where a look-up reads.
+func (r *RevocationLists) reader() interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+} {
+	if r.tx != nil {
+		return r.tx
+	}
+	return r.DB
 }
 
 type heldLists struct {
@@ -78,7 +100,7 @@ type checkedKey struct {
 // Loaded reads every stored list once and returns a store that answers from that copy, for one check of many
 // signatures. It is safe for use by several goroutines. A list stored later is not seen.
 func (r *RevocationLists) Loaded(ctx context.Context) (*RevocationLists, error) {
-	rows, err := r.DB.QueryContext(ctx, `SELECT sha256, issuer, issued_on, body FROM revocation_lists ORDER BY issued_on DESC`)
+	rows, err := r.reader().QueryContext(ctx, `SELECT sha256, issuer, issued_on, body FROM revocation_lists ORDER BY issued_on DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("%w: query: %w", ErrListStore, err)
 	}
@@ -226,7 +248,7 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 		}
 		return newest()
 	}
-	rows, err := r.DB.QueryContext(ctx,
+	rows, err := r.reader().QueryContext(ctx,
 		`SELECT sha256, body FROM revocation_lists WHERE issuer = $1 AND issued_on <= $2 ORDER BY issued_on DESC`,
 		issuer.Subject.String(), at.UTC())
 	if err != nil {
@@ -266,7 +288,7 @@ func (r *RevocationLists) Get(ctx context.Context, hash [32]byte) (*x509.Revocat
 		return nil, fmt.Errorf("auth: get revocation list: %w", sql.ErrNoRows)
 	}
 	var body []byte
-	if err := r.DB.QueryRowContext(ctx, `SELECT body FROM revocation_lists WHERE sha256 = $1`, hash[:]).Scan(&body); err != nil {
+	if err := r.reader().QueryRowContext(ctx, `SELECT body FROM revocation_lists WHERE sha256 = $1`, hash[:]).Scan(&body); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("auth: get revocation list: %w", err)
 		}

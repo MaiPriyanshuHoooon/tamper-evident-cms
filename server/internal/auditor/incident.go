@@ -91,8 +91,8 @@ func holdOf(ctx context.Context, q querier, alert int64, caseRef string) (Hold, 
 }
 
 // newestRecord returns the record of the alert that counts, and its number; 0 when none is written.
-func (a *Auditor) newestRecord(ctx context.Context, alert int64) (r Record, id int64, err error) {
-	err = a.conn.QueryRowContext(ctx, `SELECT id, account, session, cause, restoration FROM public.incident_records
+func (a *Auditor) newestRecord(ctx context.Context, q execer, alert int64) (r Record, id int64, err error) {
+	err = q.QueryRowContext(ctx, `SELECT id, account, session, cause, restoration FROM public.incident_records
 		WHERE alert_no = $1 ORDER BY id DESC LIMIT 1`, alert).Scan(&id, &r.Account, &r.Session, &r.Cause, &r.Restoration)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Record{}, 0, nil
@@ -130,7 +130,7 @@ func (a *Auditor) Incident(ctx context.Context, alert int64) (Incident, error) {
 			return !slices.ContainsFunc(holds, func(h Hold) bool { return h.CaseRef == d.Case })
 		})
 	}
-	r, _, err := a.newestRecord(ctx, alert)
+	r, _, err := a.newestRecord(ctx, a.conn, alert)
 	if err != nil {
 		return Incident{}, err
 	}
@@ -139,8 +139,8 @@ func (a *Auditor) Incident(ctx context.Context, alert int64) (Incident, error) {
 }
 
 // officer returns the record of an active user with the role, from the Auditor's own blocks.
-func (a *Auditor) officer(ctx context.Context, id string, role auth.Role) (users.User, error) {
-	u, known, err := a.userNow(ctx, id)
+func (a *Auditor) officer(ctx context.Context, q querier, id string, role auth.Role) (users.User, error) {
+	u, known, err := a.userNow(ctx, q, id)
 	if err != nil {
 		return users.User{}, err
 	}
@@ -156,7 +156,7 @@ func (a *Auditor) RecordIncident(ctx context.Context, alert int64, by string, r 
 	if _, err := lasting(ctx, a.conn, alert); err != nil {
 		return err
 	}
-	if _, err := a.officer(ctx, by, auth.Auditor); err != nil {
+	if _, err := a.officer(ctx, a.conn, by, auth.Auditor); err != nil {
 		return err
 	}
 	if strings.TrimSpace(r.Cause) == "" || strings.TrimSpace(r.Restoration) == "" {
@@ -174,9 +174,9 @@ func (a *Auditor) RecordIncident(ctx context.Context, alert int64, by string, r 
 // finished, and neither it nor any check after it may still find the difference. A hold of the whole ledger
 // wants them clean; a hold of a case wants nothing left of that case, and each of its evidence files good when it
 // was read last. A fault of the Auditor's own copy stops every release (FR-AUD-13).
-func (a *Auditor) restored(ctx context.Context, h Hold) error {
+func (a *Auditor) restored(ctx context.Context, q reader, h Hold) error {
 	var full int64
-	err := a.conn.QueryRowContext(ctx, `SELECT c.id FROM public.checks c JOIN public.holds h ON h.alert_no = $1 AND h.case_ref = $2
+	err := q.QueryRowContext(ctx, `SELECT c.id FROM public.checks c JOIN public.holds h ON h.alert_no = $1 AND h.case_ref = $2
 		WHERE c.kind = $3 AND c.id > h.after_check ORDER BY c.id DESC LIMIT 1`, h.Alert, h.CaseRef, kindFull).Scan(&full)
 	if errors.Is(err, sql.ErrNoRows) {
 		return refusedf("no full check has finished since the hold")
@@ -184,7 +184,7 @@ func (a *Auditor) restored(ctx context.Context, h Hold) error {
 	if err != nil {
 		return fmt.Errorf("auditor: read the checks: %w", err)
 	}
-	err = each(ctx, a.conn, func(rows *sql.Rows) error {
+	err = each(ctx, q, func(rows *sql.Rows) error {
 		var detail string
 		if err := rows.Scan(&detail); err != nil {
 			return err
@@ -206,12 +206,12 @@ func (a *Auditor) restored(ctx context.Context, h Hold) error {
 	if err != nil || h.CaseRef == wholeLedger {
 		return err
 	}
-	return a.filesGood(ctx, h.CaseRef)
+	return a.filesGood(ctx, q, h.CaseRef)
 }
 
 // filesGood refuses while a file that the case names was not good when it was read last.
-func (a *Auditor) filesGood(ctx context.Context, caseRef string) error {
-	blocks, err := a.blocksOf(ctx, `case_ref = $1 ORDER BY case_seq`, caseRef)
+func (a *Auditor) filesGood(ctx context.Context, q querier, caseRef string) error {
+	blocks, err := blocksIn(ctx, q, `case_ref = $1 ORDER BY case_seq`, caseRef)
 	if err != nil {
 		return err
 	}
@@ -219,7 +219,7 @@ func (a *Auditor) filesGood(ctx context.Context, caseRef string) error {
 	if err != nil {
 		return fmt.Errorf("auditor: the files of case %q: %w", caseRef, err)
 	}
-	last, err := a.lastChecks(ctx, false)
+	last, err := lastChecks(ctx, q, false)
 	if err != nil {
 		return err
 	}
@@ -293,11 +293,11 @@ func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) (
 	if err != nil {
 		return nil, err
 	}
-	u, err := a.officer(ctx, by, auth.Auditor)
+	u, err := a.officer(ctx, a.conn, by, auth.Auditor)
 	if err != nil {
 		return nil, err
 	}
-	r, record, err := a.newestRecord(ctx, alert)
+	r, record, err := a.newestRecord(ctx, a.conn, alert)
 	if err != nil {
 		return nil, err
 	}
@@ -356,12 +356,12 @@ func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) (
 func (a *Auditor) nextHold(ctx context.Context, holds []Hold, action string) (Hold, error) {
 	var refused error
 	for _, h := range holds {
-		err := a.restored(ctx, h)
+		err := a.restored(ctx, a.conn, h)
 		if err == nil {
 			var p prepared
 			var known, current bool
 			if p, known, err = a.newestPrepared(ctx, h, action); err == nil && known && p.complete() {
-				if current, err = a.current(ctx, p); err == nil && current && len(holds) > 1 {
+				if current, err = a.current(ctx, a.conn, p); err == nil && current && len(holds) > 1 {
 					err = refusedf("the block for %s waits to be saved", scopeName(h.CaseRef))
 				}
 			}
@@ -379,6 +379,13 @@ func (a *Auditor) nextHold(ctx context.Context, holds []Hold, action string) (Ho
 
 type execer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// reader is what reads stored rows: the pool, or the transaction the caller holds. A caller that holds one reads
+// in it, so that it does not wait for a second connection while it keeps one.
+type reader interface {
+	querier
+	execer
 }
 
 // prepare builds the content of a hold block and stores it.
@@ -423,10 +430,10 @@ func (p prepared) complete() bool {
 }
 
 // readPrepared returns the newest stored content that matches where, or false.
-func (a *Auditor) readPrepared(ctx context.Context, where string, args ...any) (prepared, bool, error) {
+func (a *Auditor) readPrepared(ctx context.Context, q reader, where string, args ...any) (prepared, bool, error) {
 	var p prepared
 	var record sql.NullInt64
-	err := a.conn.QueryRowContext(ctx, `SELECT id, alert_no, case_ref, action, action_id, content, record FROM public.prepared
+	err := q.QueryRowContext(ctx, `SELECT id, alert_no, case_ref, action, action_id, content, record FROM public.prepared
 		WHERE `+where+` ORDER BY id DESC LIMIT 1`, args...).Scan(&p.id, &p.alert, &p.caseRef, &p.action, &p.actionID, &p.content, &record)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, false, nil
@@ -435,7 +442,7 @@ func (a *Auditor) readPrepared(ctx context.Context, where string, args ...any) (
 		return p, false, fmt.Errorf("auditor: read a prepared block: %w", err)
 	}
 	p.record = record.Int64
-	err = each(ctx, a.conn, func(rows *sql.Rows) error {
+	err = each(ctx, q, func(rows *sql.Rows) error {
 		var raw string
 		var s ledger.Signature
 		if err := rows.Scan(&raw); err != nil {
@@ -455,17 +462,17 @@ func (a *Auditor) readPrepared(ctx context.Context, where string, args ...any) (
 
 // newestPrepared returns the newest content of the action for the hold, or false.
 func (a *Auditor) newestPrepared(ctx context.Context, h Hold, action string) (prepared, bool, error) {
-	return a.readPrepared(ctx, `alert_no = $1 AND case_ref = $2 AND action = $3`, h.Alert, h.CaseRef, action)
+	return a.readPrepared(ctx, a.conn, `alert_no = $1 AND case_ref = $2 AND action = $3`, h.Alert, h.CaseRef, action)
 }
 
 // current tells whether p still counts: it was made from the incident record that now counts, and whoever signed
 // it is still an active officer of the role. The main server saves no block of one who was switched off.
-func (a *Auditor) current(ctx context.Context, p prepared) (bool, error) {
-	_, record, err := a.newestRecord(ctx, p.alert)
+func (a *Auditor) current(ctx context.Context, q reader, p prepared) (bool, error) {
+	_, record, err := a.newestRecord(ctx, q, p.alert)
 	if err != nil || p.record != record {
 		return false, err
 	}
-	err = a.signersStand(ctx, p)
+	err = a.signersStand(ctx, q, p)
 	if errors.Is(err, ErrRefused) {
 		return false, nil
 	}
@@ -474,13 +481,13 @@ func (a *Auditor) current(ctx context.Context, p prepared) (bool, error) {
 
 // signersStand refuses p when one who signed it is no longer an active officer of the role: an Auditor first,
 // then the Lab Manager.
-func (a *Auditor) signersStand(ctx context.Context, p prepared) error {
+func (a *Auditor) signersStand(ctx context.Context, q reader, p prepared) error {
 	for i, s := range p.signatures {
 		role := auth.Auditor
 		if i == 1 {
 			role = auth.LabManager
 		}
-		if _, err := a.officer(ctx, s.By, role); err != nil {
+		if _, err := a.officer(ctx, q, s.By, role); err != nil {
 			return err
 		}
 	}
@@ -508,7 +515,7 @@ func sameSignature(a, b ledger.Signature) bool {
 // Manager; incident.restored by the Auditor alone. The second signature may come days later. A signature that
 // is already stored is taken as done. A refusal wraps ErrRefused.
 func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) error {
-	p, known, err := a.readPrepared(ctx, `content = $1 AND action <> 'hold.placed'`, content)
+	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action <> 'hold.placed'`, content)
 	if err != nil {
 		return err
 	}
@@ -529,12 +536,12 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	if err != nil {
 		return err
 	}
-	if err := a.signersStand(ctx, p); errors.Is(err, ErrRefused) {
+	if err := a.signersStand(ctx, a.conn, p); errors.Is(err, ErrRefused) {
 		return refusedf("an officer who signed this content is no longer active (%v); prepare it again", err)
 	} else if err != nil {
 		return err
 	}
-	current, err := a.current(ctx, p)
+	current, err := a.current(ctx, a.conn, p)
 	if err != nil {
 		return err
 	}
@@ -548,11 +555,11 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	if len(p.signatures) == 1 {
 		role = auth.LabManager
 	}
-	u, err := a.officer(ctx, s.By, role)
+	u, err := a.officer(ctx, a.conn, s.By, role)
 	if err != nil {
 		return err
 	}
-	if err := a.restored(ctx, h); err != nil {
+	if err := a.restored(ctx, a.conn, h); err != nil {
 		return err
 	}
 	if err := auth.CheckSignature(ctx, a.lists, s, content, a.roots, u.CertSHA256, a.now().UTC()); err != nil {
@@ -617,7 +624,7 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 		if !h.Released.IsZero() {
 			continue
 		}
-		if err := a.restored(ctx, h); errors.Is(err, ErrRefused) {
+		if err := a.restored(ctx, a.conn, h); errors.Is(err, ErrRefused) {
 			continue // nothing is added before the records are put right
 		} else if err != nil {
 			return nil, err
@@ -635,7 +642,7 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 			if !known || !p.complete() {
 				continue
 			}
-			current, err := a.current(ctx, p)
+			current, err := a.current(ctx, a.conn, p)
 			if err != nil {
 				return nil, err
 			}
@@ -659,8 +666,8 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 
 // madeHere checks check 4 of a hold block: its content and signatures are those this server made and took. It
 // returns a *Refusal otherwise. The time rule of signed actions does not apply to it (SDS §3.6).
-func (a *Auditor) madeHere(ctx context.Context, e ledger.Envelope) (prepared, error) {
-	p, known, err := a.readPrepared(ctx, `content = $1`, []byte(e.Content))
+func (a *Auditor) madeHere(ctx context.Context, q reader, e ledger.Envelope) (prepared, error) {
+	p, known, err := a.readPrepared(ctx, q, `content = $1`, []byte(e.Content))
 	if err != nil {
 		return p, err
 	}
@@ -680,7 +687,7 @@ func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block
 	if !isHoldAction(action) {
 		return nil
 	}
-	p, err := a.madeHere(ctx, e)
+	p, err := a.madeHere(ctx, tx, e)
 	var lost *Refusal
 	switch {
 	case errors.As(err, &lost):
@@ -695,15 +702,15 @@ func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block
 	if err := lock(ctx, tx, lockRows); err != nil {
 		return err
 	}
-	h, err := holdOf(ctx, a.conn, p.alert, p.caseRef)
+	h, err := holdOf(ctx, tx, p.alert, p.caseRef)
 	if err != nil {
 		return err
 	}
-	current, err := a.current(ctx, p)
+	current, err := a.current(ctx, tx, p)
 	if err != nil {
 		return err
 	}
-	err = a.restored(ctx, h)
+	err = a.restored(ctx, tx, h)
 	if err != nil && !errors.Is(err, ErrRefused) {
 		return err
 	}
@@ -722,14 +729,14 @@ func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block
 // sends them again. While the whole ledger is held for the restore they are taken when their signatures show
 // where they come from; refused, they would stop the chain for good. They lift nothing. holdBlock is check 4 of
 // every hold block.
-func (a *Auditor) holdBlock(ctx context.Context, noCase []ledger.Block, b ledger.Block, e ledger.Envelope,
+func (a *Auditor) holdBlock(ctx context.Context, q reader, noCase []ledger.Block, b ledger.Block, e ledger.Envelope,
 	lists *auth.RevocationLists) error {
-	_, err := a.madeHere(ctx, e)
+	_, err := a.madeHere(ctx, q, e)
 	var unknown *Refusal
 	if !errors.As(err, &unknown) {
 		return err
 	}
-	restoredHold, qerr := a.heldForRestore(ctx)
+	restoredHold, qerr := a.heldForRestore(ctx, q)
 	if qerr != nil {
 		return qerr
 	}
@@ -786,8 +793,8 @@ func (a *Auditor) takeLostHold(ctx context.Context, tx *sql.Tx, b ledger.Block, 
 }
 
 // heldForRestore tells whether a hold placed by Restored lasts.
-func (a *Auditor) heldForRestore(ctx context.Context) (held bool, err error) {
-	err = a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.holds h JOIN public.alerts al ON al.alert_no = h.alert_no
+func (a *Auditor) heldForRestore(ctx context.Context, q execer) (held bool, err error) {
+	err = q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.holds h JOIN public.alerts al ON al.alert_no = h.alert_no
 		LEFT JOIN public.releases r ON r.alert_no = h.alert_no AND r.case_ref = h.case_ref
 		WHERE al.kind = $1 AND h.case_ref = '' AND r.alert_no IS NULL)`, alertRestored).Scan(&held)
 	if err != nil {
@@ -833,14 +840,14 @@ func (a *Auditor) Restored(ctx context.Context) error {
 // receipt for a block that it does not have, so nobody need have run `cms-auditor restored`. While a hold for a
 // restore lasts it adds nothing. It commits nothing; tx is the caller's.
 func (a *Auditor) wentBack(ctx context.Context, tx *sql.Tx, n int64) error {
-	if held, err := a.heldForRestore(ctx); err != nil || held {
+	if held, err := a.heldForRestore(ctx, tx); err != nil || held {
 		return err
 	}
 	// Looked at again under the lock, so that the comparison and a block that arrives place one hold.
 	if err := lock(ctx, tx, lockRows); err != nil {
 		return err
 	}
-	if held, err := a.heldForRestore(ctx); err != nil || held {
+	if held, err := a.heldForRestore(ctx, tx); err != nil || held {
 		return err
 	}
 	no, err := a.insertAlert(ctx, tx, alertRestored, []Difference{{Table: tableBlocks, Block: n, What: whatMissing}})

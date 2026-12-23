@@ -96,7 +96,7 @@ func (a *Auditor) waitingIncidents(ctx context.Context) ([]waitingIncident, erro
 			return nil, err
 		}
 		if known && len(p.signatures) > 0 {
-			current, err := a.current(ctx, p)
+			current, err := a.current(ctx, a.conn, p)
 			if err != nil {
 				return nil, err
 			}
@@ -151,7 +151,7 @@ func (a *Auditor) postSign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The address names the incident, so the content must be of it.
-	p, known, err := a.readPrepared(r.Context(), `content = $1`, body.Content)
+	p, known, err := a.readPrepared(r.Context(), a.conn, `content = $1`, body.Content)
 	if err == nil && (!known || p.alert != alert || p.action != actionReleased) {
 		err = refusedf("this content is not the release of incident %d", alert)
 	}

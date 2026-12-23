@@ -113,6 +113,7 @@ func allBlocks(ctx context.Context, conn *sql.DB) ([]ledger.Block, error) {
 func SaveImport(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, list, issuer []byte, also ...ledger.CheckFunc) (ledger.Block, error) {
 	return ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(
 		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+			lists := lists.In(tx)
 			crl, err := auth.JudgeList(ctx, lists, list, issuer, roots, savedAt)
 			if err != nil {
 				return err
@@ -183,7 +184,7 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 			if err := checkChain(blocks); err != nil {
 				return err
 			}
-			p, err := judgeLast(ctx, blocks, roots, lists)
+			p, err := judgeLast(ctx, blocks, roots, lists.In(tx))
 			if err != nil {
 				return err
 			}
@@ -228,7 +229,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	if err != nil {
 		return err
 	}
-	p, err := verified(ctx, blocks, roots, lists)
+	p, err := verified(ctx, blocks, roots, lists.In(tx))
 	if err != nil {
 		return err
 	}

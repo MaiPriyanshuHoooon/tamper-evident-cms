@@ -182,7 +182,7 @@ func (a *Auditor) dueInStore(ctx context.Context, dir string, second bool, named
 	if err != nil {
 		return nil, nil, err
 	}
-	last, err := a.lastChecks(ctx, second)
+	last, err := lastChecks(ctx, a.conn, second)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -458,9 +458,9 @@ type lastCheck struct {
 	result string
 }
 
-func (a *Auditor) lastChecks(ctx context.Context, second bool) (map[string]lastCheck, error) {
+func lastChecks(ctx context.Context, q querier, second bool) (map[string]lastCheck, error) {
 	last := map[string]lastCheck{}
-	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+	err := each(ctx, q, func(rows *sql.Rows) error {
 		var sha []byte
 		var l lastCheck
 		if err := rows.Scan(&sha, &l.at, &l.result); err != nil {

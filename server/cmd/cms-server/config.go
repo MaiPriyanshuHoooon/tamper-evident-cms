@@ -42,6 +42,10 @@ type config struct {
 	SecondStorage      string `json:"second_storage"`      // optional: the second store, which only erase uses
 }
 
+// dbConns is the most connections this server holds open to its database. PostgreSQL takes 100 as installed, and
+// the other accounts need room too (installation guide). Further work waits for a free one.
+const dbConns = 40
+
 // server is a checked installation, ready to serve.
 type server struct {
 	config
@@ -163,6 +167,7 @@ func load(ctx context.Context, path string) (_ *server, err error) {
 	if s.db, hide, err = openDatabase(c.Database); err != nil {
 		return nil, wrong("database", err)
 	}
+	s.db.SetMaxOpenConns(dbConns)
 	if err := checkDatabase(ctx, s.db); err != nil {
 		return nil, errors.Join(hide(err), s.db.Close())
 	}

@@ -250,6 +250,19 @@ sudo install -d -o postgres -g cms-dblog -m 2750 /var/log/cms-postgresql
 - The log grows with use. Watch the free disk space. A file may be removed when a newer file exists and `cms-server dblog` has been running since; a file it had not finished is reported as an alert.
 - The log is sent to the Auditor by the service of section 10.4.
 
+**Connections.** PostgreSQL takes a fixed number of connections at a time (`max_connections`, 100 as installed, 3 of them kept for the superuser). Do not set it below 100. The system limits its own share:
+
+| Who | Most connections |
+|---|---|
+| `cms-server`, as `cms_app` | 40 |
+| The Auditor server, as `cms_auditor_ro` | 10 |
+| Each Super Admin's account | 5 |
+
+- The rest is left for the backup job, the copy to the second store and the emergency account.
+- With more than five Super Admins, raise `max_connections` by 5 for each further one.
+- The Auditor server holds at most 40 connections to its own database. Leave its `max_connections` at 100 or more.
+- When all of its connections are busy, a server makes the next request wait.
+
 ### 5.3 Create the database
 At this point the operating system account `postgres` can still sign in on Server 1. Section 8 closes this. Keep other users off the server until then.
 
@@ -302,10 +315,11 @@ unset PGPASSWORD
 ### 6.2 The Super Admin's database account
 Make one account for each Super Admin. Use a lower-case name in place of `<name>`.
 ```
-sudo -u postgres psql -d cms -c "CREATE ROLE cms_admin_<name> LOGIN" \
+sudo -u postgres psql -d cms -c "CREATE ROLE cms_admin_<name> LOGIN CONNECTION LIMIT 5" \
   -c "GRANT cms_health TO cms_admin_<name>"
 ```
 - Run `bootstrap` first. It makes the role `cms_health` and the function `cms_health()`.
+- The account may hold 5 connections at a time (section 5.2). `bootstrap` sets this limit again on every run.
 - This account sees health figures only. It cannot connect to the database `cms` at all. It connects to the database `postgres` and runs:
 ```
 SELECT * FROM public.cms_health();
@@ -1093,10 +1107,10 @@ Expected: the values of section 5.2.
 
 **Accounts**
 ```
-SELECT rolname, rolcanlogin, rolsuper, rolcreaterole FROM pg_roles
+SELECT rolname, rolcanlogin, rolsuper, rolcreaterole, rolconnlimit FROM pg_roles
 WHERE rolname LIKE 'cms\_%' ORDER BY rolname;
 ```
-Expected: `cms_owner` and `cms_health` cannot log in. All other `cms_` accounts can. None is a superuser or may create roles.
+Expected: `cms_owner` and `cms_health` cannot log in. All other `cms_` accounts can. None is a superuser or may create roles. Each `cms_admin_` account has a connection limit of 5 or less.
 
 **Memberships**
 ```

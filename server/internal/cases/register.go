@@ -122,7 +122,7 @@ func Register(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.T
 			if err != nil {
 				return fmt.Errorf("cases: read actor: %w", err)
 			}
-			if err := auth.CheckSignature(ctx, lists, r.signature, r.env.Content, roots, cert, savedAt); err != nil {
+			if err := auth.CheckSignature(ctx, lists.In(tx), r.signature, r.env.Content, roots, cert, savedAt); err != nil {
 				return fmt.Errorf("%w: block %d: signature: %w", ErrRefused, next.N, err)
 			}
 			if err := r.checkTime(); err != nil {

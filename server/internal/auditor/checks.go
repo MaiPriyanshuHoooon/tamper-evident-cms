@@ -24,12 +24,13 @@ import (
 // late is true when they pass but the block must be marked late: no revocation
 // list was current when it was saved, or a certificate ended or was withdrawn
 // between then and now, or the signed time is too far from saved_at.
-func (a *Auditor) judge(ctx context.Context, noCase []ledger.Block, h users.History,
+// q is what the hold records are read with.
+func (a *Auditor) judge(ctx context.Context, q reader, noCase []ledger.Block, h users.History,
 	prior func() (*workflow.CaseSoFar, error), b ledger.Block, e ledger.Envelope,
 	lists *auth.RevocationLists) (late bool, err error) {
 	// A hold block is judged by whether it was made here; the rules of the officers' actions are not its rules.
 	if isHoldAction(actionName(e.Content)) {
-		return false, a.holdBlock(ctx, noCase, b, e, lists)
+		return false, a.holdBlock(ctx, q, noCase, b, e, lists)
 	}
 	if b.CaseRef == "" {
 		err = users.CheckNext(ctx, noCase, b, a.roots, lists)

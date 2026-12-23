@@ -593,7 +593,7 @@ func (a *Auditor) pageIncident(r *http.Request) (any, error) {
 	if out.Differences == nil {
 		out.Differences = []Difference{}
 	}
-	record, id, err := a.newestRecord(ctx, alert)
+	record, id, err := a.newestRecord(ctx, a.conn, alert)
 	if err != nil {
 		return nil, err
 	}
@@ -692,7 +692,7 @@ func (a *Auditor) signPage(w http.ResponseWriter, r *http.Request, sess *auth.Se
 	if !readBody(w, r, &f) {
 		return
 	}
-	p, known, err := a.readPrepared(ctx, `content = $1 AND action <> 'hold.placed'`, f.Content)
+	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action <> 'hold.placed'`, f.Content)
 	if err == nil && (!known || p.alert != holds[0].Alert) {
 		err = refusedf("this content was not prepared for this incident")
 	}
@@ -715,7 +715,7 @@ func (a *Auditor) signPage(w http.ResponseWriter, r *http.Request, sess *auth.Se
 // certificates in force. The signer is always the signed-in officer, never one that the request names.
 func (a *Auditor) signatureOf(ctx context.Context, userID string, der [][]byte, sig []byte) (ledger.Signature, error) {
 	out := ledger.Signature{By: userID, Sig: base64.StdEncoding.EncodeToString(sig)}
-	u, _, err := a.userNow(ctx, userID)
+	u, _, err := a.userNow(ctx, a.conn, userID)
 	if err != nil {
 		return out, err
 	}

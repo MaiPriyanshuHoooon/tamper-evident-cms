@@ -280,6 +280,25 @@ func pages(c config, aud *auditor.Auditor, cert tls.Certificate) (*http.Server, 
 	}, web.Close, nil
 }
 
+// The most connections this server holds open: to its own database, and to the main one as cms_auditor_ro. Each
+// PostgreSQL takes 100 as installed, and other accounts need room too (installation guide).
+//
+// limit: a comparison or a full check reads outside the transaction that holds its lock, so it needs a second
+// or third connection. Few run at a time, far fewer than auditorConns. Upgrade path: read in that transaction.
+const (
+	auditorConns = 40
+	mainConns    = 10
+)
+
+// openPool is sql.Open with a limit of open connections. Further work waits for a free one.
+func openPool(url string, most int) (*sql.DB, error) {
+	conn, err := sql.Open("pgx", url)
+	if err == nil {
+		conn.SetMaxOpenConns(most)
+	}
+	return conn, err
+}
+
 // newAuditor is the Auditor with what the configuration tells it to watch.
 func newAuditor(c config, conn *sql.DB, key *auditor.Key, roots *x509.CertPool) *auditor.Auditor {
 	aud := auditor.New(conn, key, time.Now, roots)
@@ -326,7 +345,7 @@ func serve(ctx context.Context, path string) error {
 	if err := lists.Check(time.Now()); err != nil {
 		return fmt.Errorf("configuration: crl_dir: %w", err)
 	}
-	conn, err := sql.Open("pgx", c.Database)
+	conn, err := openPool(c.Database, auditorConns)
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
@@ -335,7 +354,7 @@ func serve(ctx context.Context, path string) error {
 		return fmt.Errorf("database: %w", err)
 	}
 	// Not reached for here: the Auditor starts and receives while the main server is down (FR-AUD-09).
-	mainDB, err := sql.Open("pgx", c.MainDatabase)
+	mainDB, err := openPool(c.MainDatabase, mainConns)
 	if err != nil {
 		return errors.New("configuration: main_database is not a usable database URL")
 	}

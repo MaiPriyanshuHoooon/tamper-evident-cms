@@ -263,7 +263,7 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		so, err = caseSoFar(prior)
 		return so, err
 	}
-	late, err := a.judge(ctx, noCase, history, earlier, b, e, a.lists)
+	late, err := a.judge(ctx, tx, noCase, history, earlier, b, e, a.lists.In(tx))
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}

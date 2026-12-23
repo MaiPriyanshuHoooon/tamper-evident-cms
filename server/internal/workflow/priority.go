@@ -96,7 +96,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 		return err
 	}
 	defer tx.Rollback() // no-op after Commit
-	lists = lists.ForSavedBlocks()
+	lists = lists.In(tx).ForSavedBlocks()
 	if err := cases.RebuildRegistrations(ctx, tx, blocks, roots, lists); err != nil {
 		return err
 	}

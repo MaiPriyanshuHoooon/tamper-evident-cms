@@ -100,6 +100,16 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 				END IF;
 			END LOOP;
 		END $$`,
+		// A Super Admin's account holds few connections, so that it cannot use up those the system needs. A
+		// lower limit set by hand stays.
+		`DO $$
+		DECLARE account text;
+		BEGIN
+			FOR account IN SELECT rolname FROM pg_roles
+				WHERE rolname LIKE 'cms\_admin\_%' AND (rolconnlimit < 0 OR rolconnlimit > 5) LOOP
+				EXECUTE format('ALTER ROLE %I CONNECTION LIMIT 5', account);
+			END LOOP;
+		END $$`,
 	}
 	for _, s := range steps {
 		if _, err := c.ExecContext(ctx, s); err != nil {
