@@ -66,6 +66,7 @@ type Program struct {
 	mu       sync.Mutex
 	sitting  *sitting // nil when nobody is signed in
 	unlocked bool     // the token was unlocked by us and not locked since
+	removed  bool     // the last sitting ended because its token was taken out
 	lastUse  time.Time
 	requests []*request // oldest first
 	signed   *request   // the last signature, shown in the window
@@ -125,6 +126,8 @@ func (p *Program) Handler() http.Handler {
 	api.HandleFunc("GET /v1/reports/{id}", p.pollReport)
 	api.HandleFunc("POST /v1/reports/{id}/file", p.receiveReport)
 	api.HandleFunc("POST /v1/end", p.endSitting)
+	api.HandleFunc("POST /v1/cancel/{id}", p.cancelRequest)
+	api.HandleFunc("GET /v1/token", p.askToken)
 
 	window := http.NewServeMux()
 	window.HandleFunc("GET /{$}", p.showWindow)
@@ -188,7 +191,13 @@ func (p *Program) Tick(time.Time) error {
 		return err
 	}
 	// A token that cannot be read ends the sitting too.
-	return errors.Join(err, perr, p.end())
+	return errors.Join(err, perr, p.tokenGone())
+}
+
+// tokenGone ends the sitting because its token is not there any more. p.mu is held.
+func (p *Program) tokenGone() error {
+	p.removed = true
+	return p.end()
 }
 
 // expire locks an idle token and forgets old requests. Every entry point runs

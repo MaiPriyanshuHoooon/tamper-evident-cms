@@ -28,7 +28,7 @@
 <div class="buttons"><button class="primary" name="do" value="confirm">Unlock</button><button name="do" value="cancel">Cancel</button></div>
 </form>
 <p class="note">The PIN goes only to the token. It is never sent to the server or typed into the web page.</p>
-<p class="note">The token stays unlocked for this sitting. After 30 minutes idle it locks and you stay signed in; your next signature asks for the PIN. Signing out or removing the token ends the sitting.</p>
+<p class="note">The token stays unlocked for this sitting. Once you are signed in: after 30 minutes idle it locks and you stay signed in, and your next signature asks for the PIN. Signing out or removing the token ends the sitting.</p>
 {{else if eq .Kind "sign"}}
 <h1>You are about to sign</h1>
 {{template "holder" .}}

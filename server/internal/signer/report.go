@@ -117,7 +117,7 @@ func (p *Program) confirmReport(q *request, pin []byte) error {
 		return nil
 	}
 	if present, err := p.cfg.Token.Present(); err != nil || !present {
-		return errors.Join(err, p.end())
+		return errors.Join(err, p.tokenGone())
 	}
 	if !p.unlocked {
 		if err := p.unlock(pin); err != nil {
@@ -129,7 +129,7 @@ func (p *Program) confirmReport(q *request, pin []byte) error {
 		return err
 	}
 	if len(chain) == 0 || !chain[0].Equal(p.sitting.cert) {
-		return errors.Join(errors.New("this is not the token of this sign-in: sign in again"), p.end())
+		return errors.Join(errors.New("this is not the token of this sign-in: sign in again"), p.tokenGone())
 	}
 	p.lastUse = p.cfg.Now()
 	d := q.report

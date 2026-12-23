@@ -58,6 +58,8 @@ type answer struct {
 	Reason      string       `json:"reason,omitempty"`
 	Files       []reportFile `json:"files,omitempty"`
 	NotExamined []string     `json:"not_examined,omitempty"`
+	// Of the question about the token.
+	Removed *bool `json:"removed,omitempty"`
 }
 
 // The exact form of a sign-in challenge. It can never be read as ledger content,
@@ -272,4 +274,50 @@ func (p *Program) endSitting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// cancelRequest: the page no longer waits for a request, so nothing may be left that would unlock the token for
+// nobody (FR-SIG-05). It needs no bearer: a sign-in has none yet, a browser's beacon carries none, and the random
+// ID is known to the asker only.
+func (p *Program) cancelRequest(w http.ResponseWriter, r *http.Request) {
+	p.enter()
+	defer p.mu.Unlock()
+	var err error
+	for _, q := range p.requests {
+		if q.id != r.PathValue("id") {
+			continue
+		}
+		switch {
+		case q.report != nil && (q.state == waiting || q.state == ready):
+			p.discard(q.report)
+			q.state = cancelled
+		case q.state == waiting:
+			q.state = cancelled
+		case q.kind == kindPair && q.state == done:
+			err = p.end() // the page never collected this sitting
+		}
+		break
+	}
+	if err != nil {
+		slog.Error("signer: lock for a page that left", "err", err)
+		http.Error(w, "the token could not be locked: remove it", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// askToken tells a signed-in page whether the token of its sign-in was taken out, which ends the sign-in
+// (FR-AUTH-05). It needs no bearer, which a page loses when it is loaded again. Asking is not use of the program.
+func (p *Program) askToken(w http.ResponseWriter, _ *http.Request) {
+	p.enter()
+	defer p.mu.Unlock()
+	present, err := p.cfg.Token.Present()
+	gone := err != nil || !present // as for the sitting: a token that cannot be read is gone
+	if gone && p.sitting != nil {
+		err = errors.Join(err, p.tokenGone())
+	}
+	if err != nil {
+		slog.Warn("signer: check the token", "err", err)
+	}
+	reply(w, answer{Removed: new(gone || p.removed)})
 }

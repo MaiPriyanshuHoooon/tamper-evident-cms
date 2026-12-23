@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { ApiError, asApiError, commitActions, getChallenge, prepareAction, reportBytes, request, signIn, type Signer } from "./api";
 import { formatDateTime } from "./format";
 import { ActionButton, type Outcome } from "./motion";
-import { askReport, endSitting, hasSitting, pair, reportState, sendReport, sign, SignerError, type ReportState } from "./signer";
+import { abandon, askReport, endSitting, hasSitting, pair, reportState, sendReport, sign, SignerError, type ReportState } from "./signer";
 
 export interface Signable {
   action: string;
@@ -81,9 +81,11 @@ export async function downloadReport(caseRef: string, signal: AbortSignal): Prom
   let sentAll = false;
   let saved = false;
   let committed = false;
+  let asked = "";
   try {
     await ensureSitting(signal);
     const { path, answer } = await askReport(caseRef, signal);
+    asked = path;
     if (answer.state !== "ready" && answer.state !== "done") return refusal(answer);
     const files = answer.files ?? [];
     try {
@@ -110,6 +112,8 @@ export async function downloadReport(caseRef: string, signal: AbortSignal): Prom
     await request("POST", "/api/actions/commit", { actions: [{ id }] });
     return { ok: true, message: "The report was checked with the Auditor server and saved on this computer. The download is recorded." };
   } catch (e) {
+    // Nothing more will be sent, so the program's window must not go on waiting for files.
+    if (asked) abandon(asked);
     const known = saved
       ? outcomeUnknown(e, committed)
         ? "The report is saved on this computer, but it is not known whether the download was recorded. Check the custody history."

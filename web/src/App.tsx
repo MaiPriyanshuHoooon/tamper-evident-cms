@@ -10,6 +10,7 @@ import { FirstPasswordPage } from "./firstPassword";
 import { InstallationPage } from "./installation";
 import { lockToken } from "./sign";
 import { SignIn } from "./signin";
+import { SignerError, tokenRemoved } from "./signer";
 import { Banner, Layout, Note, TopBar } from "./ui";
 
 /** Returns a warning if the token may still be unlocked. The server session is ended in every case. */
@@ -28,6 +29,27 @@ export async function signOutEverywhere(): Promise<string> {
 export async function endedSession(typed: boolean): Promise<string> {
   const lost = typed ? "What you typed in New case is lost." : "";
   return ["Your sign-in has ended. Sign in again.", lost, await lockToken()].filter(Boolean).join(" ");
+}
+
+/**
+ * While somebody is signed in: asks the signing program every few seconds whether the token was taken out, which
+ * ends the sign-in (FR-AUTH-05). Returns what stops the asking.
+ */
+export function watchToken(removed: () => void | Promise<void>): () => void {
+  let busy = false;
+  const timer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      if (await tokenRemoved()) await removed();
+    } catch (e) {
+      // A program that does not answer cannot tell; the sign-in then ends by the server's own limits.
+      if (!(e instanceof SignerError && e.kind === "unreachable")) console.warn("the token could not be checked", e);
+    } finally {
+      busy = false;
+    }
+  }, 5000);
+  return () => clearInterval(timer);
 }
 
 export type Session = { state: "loading" } | { state: "signed_out"; notice?: string } | { state: "error"; error: ApiError } | { state: "ok"; me: Me };
@@ -133,6 +155,21 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
       window.removeEventListener(ME_CHANGED, load);
     };
   }, [load]);
+
+  const signedInNow = session.state === "ok";
+  useEffect(() => {
+    if (!signedInNow) return;
+    return watchToken(async () => {
+      // Read now, while the screen that holds the typed text is still open.
+      const lost = newCaseTyped() ? "What you typed in New case is lost." : "";
+      try {
+        const warning = await signOutEverywhere();
+        signedOut(["Your DSC token was removed, so you are signed out. Sign in again.", lost, warning].filter(Boolean).join(" "));
+      } catch (e) {
+        setSignOutError(asApiError(e).message); // tried again in a few seconds
+      }
+    });
+  }, [signedInNow, signedOut]);
 
   const leave = () => {
     signOutEverywhere().then(signedOut, (e) => setSignOutError(asApiError(e).message));

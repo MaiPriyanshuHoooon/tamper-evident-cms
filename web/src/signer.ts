@@ -25,6 +25,21 @@ export class SignerError extends Error {
 let bearer = "";
 export const hasSitting = () => bearer !== "";
 
+// The IDs of the requests this page still waits for. When it stops waiting, the program is told, so that no window
+// stays behind that would unlock the token for nobody. A beacon still arrives while the page is being closed.
+const open = new Set<string>();
+
+function stop(id: string) {
+  if (open.delete(id)) navigator.sendBeacon?.(`${BASE}/v1/cancel/${id}`);
+}
+
+/** Stops waiting for everything: the page is being closed or loaded again. */
+export const stopWaiting = () => [...open].forEach(stop);
+if (typeof window !== "undefined") window.addEventListener("pagehide", stopWaiting);
+
+/** Stops waiting for the request at `path`. */
+export const abandon = (path: string) => stop(path.slice(path.lastIndexOf("/") + 1));
+
 async function call(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal, keepalive?: boolean): Promise<Response> {
   const headers: Record<string, string> = {};
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
@@ -76,20 +91,38 @@ interface Answer {
 }
 
 /** Asks about once a second until the officer has answered in the program's window. */
-async function answerTo<T extends Answer>(path: string, signal: AbortSignal): Promise<T> {
-  const until = Date.now() + GIVE_UP_MS;
-  while (Date.now() < until) {
-    await pause(POLL_MS, signal);
-    const answer = (await (await call("GET", path, undefined, signal)).json()) as T;
-    if (answer.state === "done") return answer;
-    if (answer.state === "cancelled") throw new SignerError("cancelled", "You cancelled in the signing program. Nothing was done.");
+async function until<T extends { state: string }>(path: string, signal: AbortSignal): Promise<T> {
+  const end = Date.now() + GIVE_UP_MS;
+  try {
+    while (Date.now() < end) {
+      await pause(POLL_MS, signal);
+      const answer = (await (await call("GET", path, undefined, signal)).json()) as T;
+      if (answer.state !== "waiting") return answer;
+    }
+    throw new SignerError("timeout", "The signing program was not answered in time. Nothing was done. Try again.");
+  } catch (e) {
+    abandon(path);
+    throw e;
   }
-  throw new SignerError("timeout", "The signing program was not answered in time. Nothing was done. Try again.");
+}
+
+async function answerTo<T extends Answer>(path: string, signal: AbortSignal): Promise<T> {
+  const answer = await until<T>(path, signal);
+  open.delete(path.slice(path.lastIndexOf("/") + 1));
+  if (answer.state === "cancelled") throw new SignerError("cancelled", "You cancelled in the signing program. Nothing was done.");
+  return answer;
 }
 
 async function ask(path: string, body: unknown, signal: AbortSignal): Promise<string> {
-  const { id } = (await (await call("POST", path, body, signal)).json()) as { id: string };
-  return `${path}/${encodeURIComponent(id)}`;
+  // Not stopped by the signal: the ID is needed to tell the program that the page stopped waiting.
+  const { id } = (await (await call("POST", path, body)).json()) as { id: string };
+  const name = encodeURIComponent(id);
+  open.add(name);
+  if (signal.aborted) {
+    stop(name);
+    throw new SignerError("stopped", "Stopped.");
+  }
+  return `${path}/${name}`;
 }
 
 export interface Signed {
@@ -149,24 +182,28 @@ export interface ReportState {
   not_examined?: string[];
 }
 
-export const reportState = async (path: string, signal: AbortSignal) => (await (await call("GET", path, undefined, signal)).json()) as ReportState;
+export async function reportState(path: string, signal: AbortSignal): Promise<ReportState> {
+  const answer = (await (await call("GET", path, undefined, signal)).json()) as ReportState;
+  // Waiting, and ready for the files, are the states in which the program still waits for this page.
+  if (answer.state !== "waiting" && answer.state !== "ready") open.delete(path.slice(path.lastIndexOf("/") + 1));
+  return answer;
+}
 
 /** The officer confirms in the program, which then asks the Auditor. Ends when the program has its answer. */
 export async function askReport(caseRef: string, signal: AbortSignal): Promise<{ path: string; answer: ReportState }> {
   const path = await ask("/v1/reports", { case: caseRef }, signal);
-  const until = Date.now() + GIVE_UP_MS;
-  while (Date.now() < until) {
-    await pause(POLL_MS, signal);
-    const answer = await reportState(path, signal);
-    if (answer.state !== "waiting") return { path, answer };
-  }
-  throw new SignerError("timeout", "The signing program was not answered in time. Try again.");
+  const answer = await until<ReportState>(path, signal);
+  if (answer.state !== "ready") open.delete(path.slice(path.lastIndexOf("/") + 1));
+  return { path, answer };
 }
 
 /** Gives the program the bytes of one report. It refuses (422) bytes that are not the released report. */
 export async function sendReport(path: string, mark: string, bytes: Blob, signal: AbortSignal): Promise<void> {
   await call("POST", `${path}/file?mark=${encodeURIComponent(mark)}`, bytes, signal);
 }
+
+/** True when the token of the sign-in was taken out (FR-AUTH-05). */
+export const tokenRemoved = async () => ((await (await call("GET", "/v1/token")).json()) as { removed: boolean }).removed;
 
 /** Ends the sitting and locks the token. Without a sitting there is nothing to end. */
 export async function endSitting(): Promise<void> {

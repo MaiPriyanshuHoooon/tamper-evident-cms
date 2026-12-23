@@ -188,7 +188,7 @@ func (p *Program) signWith(want *x509.Certificate, msgs ...[]byte) (chain []*x50
 		return nil, nil, errors.New("there is no signing certificate on the token")
 	}
 	if want != nil && !chain[0].Equal(want) {
-		return nil, nil, errors.Join(errors.New("this is not the token of this sign-in: sign in again"), p.end())
+		return nil, nil, errors.Join(errors.New("this is not the token of this sign-in: sign in again"), p.tokenGone())
 	}
 	for _, m := range msgs {
 		sig, err := p.cfg.Token.Sign(m)
@@ -222,7 +222,7 @@ func (p *Program) confirmPair(q *request, pin []byte) error {
 	// The new sitting keeps nothing of the one before it.
 	p.dropReports()
 	p.sitting = &sitting{bearer: rand.Text(), cert: chain[0]}
-	p.requests, p.signed = []*request{q}, nil
+	p.requests, p.signed, p.removed = []*request{q}, nil, false
 	q.state, q.at = done, p.cfg.Now()
 	q.result = answer{Session: p.sitting.bearer, Chain: der(chain), Signature: sigs[0]}
 	return nil
@@ -234,7 +234,7 @@ func (p *Program) confirmSign(q *request, pin []byte) error {
 		return nil
 	}
 	if present, err := p.cfg.Token.Present(); err != nil || !present {
-		return errors.Join(err, p.end())
+		return errors.Join(err, p.tokenGone())
 	}
 	p.lastUse = p.cfg.Now()
 	files, err := p.picksFor(q.contents)
