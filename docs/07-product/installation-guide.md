@@ -288,9 +288,21 @@ unset PGPASSWORD
 Make one account for each Super Admin. Use a lower-case name in place of `<name>`.
 ```
 sudo -u postgres psql -d cms -c "CREATE ROLE cms_admin_<name> LOGIN" \
-  -c "GRANT pg_monitor TO cms_admin_<name>"
+  -c "GRANT cms_health TO cms_admin_<name>"
 ```
-- This account sees health figures only. It cannot connect to the database `cms` at all. It connects to the database `postgres`.
+- Run `bootstrap` first. It makes the role `cms_health` and the function `cms_health()`.
+- This account sees health figures only. It cannot connect to the database `cms` at all. It connects to the database `postgres` and runs:
+```
+SELECT * FROM public.cms_health();
+```
+| Figure | Meaning |
+|---|---|
+| `database_bytes` | Size of the system's database |
+| `connections` | Client sessions on the server now |
+| `connections_limit` | The most sessions allowed |
+| `uptime_seconds` | Time since PostgreSQL started |
+
+- **An installation made before this release:** `bootstrap` takes `pg_monitor` away from the accounts. Give each one `cms_health` with the `GRANT` line above.
 - Make these accounts before section 8. The documents do not say how to add one later.
 
 ### 6.3 Passwords
@@ -391,6 +403,24 @@ Carry only `auditor-signing.pub` to Server 1.
 - If the one-time code key is lost, no officer can sign in until each authenticator is set up again.
 - The documents do not say how to back up the one-time code key, or how to change any key.
 
+**Keys of the database backups**
+The server holds only the key that locks a backup. The key that opens it is kept off the server.
+
+Make both on a computer that is **not** Server 1:
+```
+(umask 077; openssl genpkey -algorithm X25519 -out backup.key)
+openssl pkey -in backup.key -pubout -out backup.pub
+```
+- Carry only `backup.pub` to Server 1, to `/etc/cms-backup/backup.pub`.
+- Keep `backup.key` on encrypted removable media, held by the Lab Manager and the Auditor. Keep a second copy in another place.
+- **If `backup.key` is lost, no backup can be opened.** There is no other way in.
+- The documents do not yet fix the places and the holders (question Q16). Write them here:
+
+| Copy | Held by | Place | Date |
+|---|---|---|---|
+| First | | | |
+| Second | | | |
+
 **Root certificates and lists of cancelled DSCs (on Server 1)**
 - `root_certs` is one PEM file with the root certificate of the Controller of Certifying Authorities (CCA). Bring it on removable media. It holds certificates and nothing else. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
 - `crl_dir` is a folder with the lists of cancelled DSCs: files ending `.crl`, in DER form. It must hold the current list of each authority that issued an officer's DSC. Other files are not read.
@@ -412,7 +442,7 @@ Carry only `auditor-signing.pub` to Server 1.
 - The program makes the file read-only and then gives it its final name with a second (hard) link. Ask the supplier whether the storage allows this in its write-once mode. Some storage locks a file as soon as it is made read-only.
 - Device images stay on the laboratory's own storage. Only their fingerprint is in the ledger.
 - The entry `storage` of `cms-server` names the folder. The program stores here the files that officers upload.
-- Nightly copy to the second write-once store: **Not available yet (feature F7.7).**
+- A second write-once store gets a copy of the files every night (section 10.5). It must be another device than the first.
 - Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. Mount the folder of `storage` on the Auditor server **read only** (section 10.2).
 
 Checks, using a test file that may stay on the storage until its retention period ends:
@@ -426,7 +456,7 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins` and `storage`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage` and `second_storage`.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
     `postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=<path>/ca.crt&sslcert=<path>/auditor.crt&sslkey=<path>/auditor.key`
@@ -435,6 +465,7 @@ Done by the person for the Auditor server.
   - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1): `openssl x509 -in main.crt -outform DER | sha256sum`.
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
   - `storage` is the folder where the evidence storage is mounted on the Auditor server. Mount it read only. The account that runs `cms-auditor` must be able to list the folder and read the files in it: the files are written by `cms-server`, so give that account the matching group on the storage. A folder or file that cannot be read raises an alert.
+  - `second_storage` is the folder where the **second** store is mounted on the Auditor server, also read only, with the same rights to read. Without it the Auditor does not watch the copy, and its log warns of this at start.
   - `auditor_address` is the IP address of the Auditor server as Server 1 sees it: the address in the `cms_auditor_ro` line of section 8.1.
   - `admins` names each Super Admin's database account and the IP address of that person's computer, as in section 8.1. For example: `"admins": {"cms_admin_asha": "<Super Admin computer>"}`. Write `{}` if there is none.
 - The Auditor keeps its own copy of the lists of cancelled DSCs. `crl_dir` is a folder on the Auditor server with the lists: files ending `.crl`, in DER form, as on Server 1 (section 9). Bring each new list on removable media to **both** servers.
@@ -445,6 +476,7 @@ Done by the person for the Auditor server.
 - While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint.
 - It keeps the audit log that Server 1 sends: every action and every refused attempt.
 - Every night it reads stored files again. A changed, missing or unreadable file raises an alert.
+- It reads the second store too. A file that is not there 36 hours after its record arrived raises an alert, and so does a changed or unreadable copy.
 - It also watches the database log that Server 1 sends (section 10.4):
   - a sign-in or command that is not the ordinary work of a service account raises an alert within seconds;
   - if no log record arrives for one minute, or the Auditor's own test statement does not come back through the log, it raises an alert;
@@ -578,6 +610,65 @@ Then `sudo systemctl enable --now cms-dblog` and `journalctl -u cms-dblog`.
 - If it stops, the Auditor raises an alert after about one minute. When it starts again it goes on where it stopped; nothing is lost while the log files are still there.
 - When `main.crt` is renewed, renew the copy here too.
 
+### 10.5 Nightly copy to the second store (`cms-server filecopy`)
+Do this on Server 1.
+
+1. Make an operating system account `cms-backup`, with no login. It must be able to **read** the folder of `storage` and to **write** the second store. It must not be able to change the files of `storage`.
+2. Make `/etc/cms-backup/`. Write `/etc/cms-backup/filecopy.json`, owner `cms-backup`, mode 0600:
+```
+{
+  "database": "postgres://cms_backup:<password>@/cms?host=/var/run/postgresql",
+  "storage": "<folder on the write-once storage>",
+  "second_storage": "<folder on the second write-once store>"
+}
+```
+- Write characters such as `@ : / ? # %` in the password in percent form.
+- `second_storage` must be another folder, not inside `storage` and not around it.
+- The folder must exist. The program does not make it, because an absent folder can be a store that is not mounted.
+
+3. Put this in `/etc/systemd/system/cms-filecopy.service` (not tried):
+```
+[Unit]
+Description=Copy of the evidence files to the second store
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=cms-backup
+ExecStart=/opt/cms/cms-server filecopy -config /etc/cms-backup/filecopy.json
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=<folder on the second write-once store>
+InaccessiblePaths=/var/log/cms-postgresql
+```
+and this in `/etc/systemd/system/cms-filecopy.timer`:
+```
+[Unit]
+Description=Nightly copy of the evidence files
+
+[Timer]
+OnCalendar=*-*-* 22:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+Then `sudo systemctl enable --now cms-filecopy.timer`. Run it once by hand: `sudo systemctl start cms-filecopy`, then `journalctl -u cms-filecopy`.
+
+- Expected: `N files recorded, N copied now`. A failed run names each file at fault by its fingerprint. Tell the Lab Manager and the Auditor.
+- The first run copies every file and can take long. The program reads at no more than 50 MiB a second and each new file twice, so about 1 TiB takes 12 hours.
+- Nothing is replaced or removed. A file in the second store that does not fit its record stays, and is named every night until a person has looked.
+- The write-once mode of the second store needs the same test as the first (section 10.1). The program gives a copy its name with a hard link.
+- A file whose name begins with `.copy-` is left by a run that was stopped. It is not used.
+
+**Putting a lost file back.** Only by hand, after the loss is noted as an incident. `filerestore` must be able to write `storage`, so run it as `cms`, with its own copy of the configuration (owner `cms`, mode 0600):
+```
+sudo -u cms /opt/cms/cms-server filerestore -config /etc/cms/filerestore.json -sha256 <fingerprint>
+```
+- It puts the file back only when it is missing, and only when the copy has that fingerprint. It never replaces a file.
+- It writes no ledger record. Note it in the incident record.
+
 ## 11. First users
 
 The first accounts are made together, in one sitting. They are the first blocks of the ledger. Then each person sets a password and an authenticator device.
@@ -652,25 +743,64 @@ Each person does this alone. Nobody else looks at the screen.
 
 | What | How often | Where | State |
 |---|---|---|---|
-| Database, encrypted with a public key as it is made | Nightly | Backup store | **Not available yet (feature F9.2)** |
+| Database, encrypted with a public key as it is made | Nightly | Backup store | The command is built (below). **The nightly timer is not (feature F9.2)** |
 | Off-site copy of the backup | Weekly | A place away from the site | **Not available yet (feature F9.2)** |
-| Evidence files | Nightly | Second write-once store | **Not available yet (feature F7.7)** |
+| Evidence files | Nightly | Second write-once store | Built: section 10.5 |
 | Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. Copying it to the media: **not available yet** |
 
-- The private key that opens the backups is kept off the server, by the Lab Manager and the Auditor.
-**The backup command** (scheduling and encryption: **Not available yet, feature F9.2**):
+- The private key that opens the backups is kept off the server, by the Lab Manager and the Auditor (section 9).
+
+**Making a backup**
+1. Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
 ```
-pg_dump "host=/var/run/postgresql dbname=cms user=cms_backup" -Fc --exclude-table=public.sessions -f <file>
+{
+  "database": "postgres://cms_backup:<password>@/cms?host=/var/run/postgresql",
+  "public_key": "/etc/cms-backup/backup.pub",
+  "dir": "<folder of the backup store>"
+}
 ```
+2. Run it:
+```
+sudo -u cms-backup /opt/cms/cms-server backup -config /etc/cms-backup/backup.json
+```
+Expected: `backup made:` and the name of the new file, `cms-<UTC time>.dump.enc`.
+
+- `pg_dump` of the same PostgreSQL version as the server must be on the computer.
+- The plain dump never reaches the disk. A backup that fails leaves no file and ends with exit code 1.
+- The folder must exist. A file is never replaced. Keep the file name: a renamed backup is refused.
+- A file whose name begins with `.backup-` is left by a run that was stopped. It cannot be opened. Remove it.
+- On a test machine, a database of 320 MiB with data that does not compress took 27 seconds; `pg_dump` alone took 26.
 - The table `sessions` holds who is signed in now. No account but `cms_app` may read it, so the backup leaves it out. After a restore, every officer signs in again.
-- A backup taken in this way raises no alert. A command that is refused, or the use of `psql` with this account, raises one.
-- Tried on PostgreSQL 16: the backup, and `pg_restore` into an empty database followed by `sessions.sql` (section 6.1). Not tried: a full restore of a working server.
+- A backup made in this way raises no alert. A command that is refused, or the use of `psql` with this account, raises one.
 
 **Restoring the main server**
 1. Done by the person for the main server.
 2. The emergency account is opened by the Lab Manager and the Auditor together.
-3. Restore the backup, then run `sessions.sql` (section 6.1), then restore the key files.
-4. A full check must match the Auditor's copy before work starts again.
+3. Open the backup on a computer with `cms-server` and the private key. Do this on an encrypted disk: the opened dump holds case data.
+```
+cms-server backup-open -key backup.key -in cms-<UTC time>.dump.enc -out cms.dump
+```
+It writes `cms.dump` only when the whole backup was accepted. A refusal means the file was changed or cut, was renamed, or the key is another one.
+
+4. Restore into an empty database. **On a new server,** the accounts must exist first: make them with `bootstrap` on a spare database, then remove it.
+```
+sudo -u postgres psql -c "CREATE DATABASE cms_setup"
+sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms_setup"
+sudo -u postgres psql -c "DROP DATABASE cms_setup"
+
+sudo -u postgres psql -c "CREATE DATABASE cms"
+sudo -u postgres pg_restore --exit-on-error -d "host=/var/run/postgresql dbname=cms" cms.dump
+sudo -u postgres psql -d cms -v ON_ERROR_STOP=1 -f sessions.sql
+sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms"
+```
+- Put `cms.dump` and `sessions.sql` where the account `postgres` can read them (`sudo chown postgres cms.dump`).
+- The last command gives the database its access rules and its health figures again. `sessions.sql` is the file of section 6.1.
+- Then set the passwords (section 6.3), make the Super Admin accounts (section 6.2) and apply section 8.
+- Tried on PostgreSQL 16 as the superuser, on a new test server. **Not tried:** with the emergency account on a server that is already closed, and a restore of a working server.
+- Delete `cms.dump` after the restore.
+
+5. Restore the key files, and the evidence files if they are lost (section 10.5).
+6. A full check must match the Auditor's copy before work starts again.
 
 - Maintenance windows: **Not available yet.**
 - The restore drill: **Not available yet (feature F9.2).**
@@ -711,7 +841,7 @@ Expected: the values of section 5.2.
 SELECT rolname, rolcanlogin, rolsuper, rolcreaterole FROM pg_roles
 WHERE rolname LIKE 'cms\_%' ORDER BY rolname;
 ```
-Expected: `cms_owner` cannot log in. All other `cms_` accounts can. None is a superuser or may create roles.
+Expected: `cms_owner` and `cms_health` cannot log in. All other `cms_` accounts can. None is a superuser or may create roles.
 
 **Memberships**
 ```
@@ -720,7 +850,7 @@ FROM pg_auth_members a
 JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
 WHERE m.rolname LIKE 'cms\_%' ORDER BY 1, 2;
 ```
-Expected: `cms_owner` given to `cms_emergency` with inherit `f`, set `t`, admin `f`. `pg_monitor` given to each `cms_admin_` account with admin `f`. No other row.
+Expected: `cms_owner` given to `cms_emergency` with inherit `f`, set `t`, admin `f`. `cms_health` given to each `cms_admin_` account with admin `f`. No other row.
 
 **Tables and protection**
 ```
@@ -765,7 +895,7 @@ Each command asks for a password where one is needed.
 | 7 | Auditor server | Command A without `sslcert` and `sslkey` | Refused: `requires a valid client certificate` |
 | 8 | Auditor server | Command A with `sslmode=disable` | Refused: `no pg_hba.conf entry` |
 | 9 | Super Admin's computer | Command B below | Refused: `no pg_hba.conf entry` |
-| 10 | Super Admin's computer | Command B with `dbname=postgres` | One row for `cms` with its size |
+| 10 | Super Admin's computer | Command B with `dbname=postgres` | Four health figures |
 
 Command A:
 ```
@@ -775,7 +905,7 @@ psql "host=<Server 1 address> dbname=cms user=cms_auditor_ro sslmode=verify-full
 Command B:
 ```
 psql "host=<Server 1 address> dbname=cms user=cms_admin_<name> sslmode=verify-full
-  sslrootcert=ca.crt" -c "SELECT datname, pg_database_size(datname) FROM pg_stat_database WHERE datname = 'cms'"
+  sslrootcert=ca.crt" -c "SELECT * FROM public.cms_health()"
 ```
 - Checks 1 to 9 each raise an alert. Check 10 is kept as a notice.
 - Do not test with the emergency account. Each use needs two people and raises an alert.

@@ -212,6 +212,7 @@ Also built: every 30 seconds the program compares the main database with the Aud
 Also built:
 - **Audit log.** Every action and every refused attempt is recorded with the user, role, computer, time and result, and kept on the Auditor server. No screen shows it yet. An entry that is missing, or that has waited more than 5 minutes, is an alert.
 - **Stored files.** Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. A changed, missing or unreadable file is an alert.
+- **Second copy of the files.** Server 1 copies new files every night to a second store. The Auditor server reads that store too. A copy that is missing after 36 hours, changed or unreadable is an alert.
 - **Clocks.** A difference of more than 60 seconds between the two servers is an alert.
 
 Also built: the program watches the command log of the main database. An alert is stored for a sign-in or command that is not the ordinary work of the system's own programs, and when the log stops or loses records. It names the account, the computer and the command, with all values removed. An alert is also stored when case or user data is changed without a ledger record, even by a program that uses the system's own account and name. Reading rows in that way is not seen, so keep that password safe. A Super Admin's sign-in and health queries are kept as notices.
@@ -228,8 +229,15 @@ Also built: the program watches the command log of the main database. An alert i
 
 ## 7. Administrators
 *Planned (M2, M7; gateway in P2).*
-- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To change a user, role or certificate, **propose** the change; the Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.
+- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To see the figures, connect to the database `postgres` from your named computer and run `SELECT * FROM public.cms_health();`. You see the size of the database, the sessions now, the most sessions allowed and the running time. To change a user, role or certificate, **propose** the change; the Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.
 - Both need a DSC token.
+
+### Opening a backup (Lab Manager and Auditor)
+The key that opens the backups is with you. Without it no backup can be opened.
+1. Take a computer with `cms-server` and an encrypted disk.
+2. Run `cms-server backup-open -key backup.key -in <the backup file> -out cms.dump`.
+3. A message "the backup was not opened" means the file was changed, cut or renamed, or the key is wrong. No dump is written.
+4. The restore is done by the named server person (installation guide, section 13). Delete `cms.dump` afterwards.
 
 ## 8. Status words
 | Shown | Means |

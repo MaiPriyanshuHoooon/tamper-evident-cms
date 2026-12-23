@@ -27,5 +27,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [021](ADR-021-signatures-collected-before-the-block.md) | Signatures are collected in an add-only table before the block is made | Proposed 2026-12-22 |
 | [022](ADR-022-audit-entries-numbered-by-one-row.md) | Audit entries are numbered from one counter row | Proposed 2026-12-23 |
 | [023](ADR-023-holds-are-kept-and-told-by-the-auditor.md) | A hold is kept on the Auditor and reaches the main server in its signed answers | Proposed 2026-12-23 |
+| [024](ADR-024-encrypted-backup-and-health-role.md) | Backups are locked with HPKE; health figures come from one function | Proposed 2026-12-23 |
 
 Template: copy any ADR and keep the four headings.

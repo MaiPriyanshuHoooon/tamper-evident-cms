@@ -133,6 +133,9 @@ type config struct {
 	Admins         map[string]string `json:"admins"`
 	// The folder of the evidence files, mounted read-only, for the nightly check (FR-AUD-07).
 	Storage string `json:"storage"`
+	// The folder of the second write-once store, mounted read-only (NFR-AVL-02). Empty: no copy is watched, and
+	// the log warns of it.
+	SecondStorage string `json:"second_storage"`
 }
 
 func readConfig(path string) (config, error) {
@@ -142,6 +145,9 @@ func readConfig(path string) (config, error) {
 	}
 	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" || c.MainDatabase == "" || c.CRLDir == "" || c.Storage == "" {
 		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint, roots, main_database, crl_dir and storage are all required", path)
+	}
+	if c.SecondStorage == c.Storage {
+		return c, fmt.Errorf("configuration %s: second_storage must be another folder than storage", path)
 	}
 	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
 	// a password, so it is never repeated in a message.
@@ -168,6 +174,7 @@ func newAuditor(c config, conn *sql.DB, key *auditor.Key, roots *x509.CertPool) 
 	aud := auditor.New(conn, key, time.Now, roots)
 	aud.LogRules = auditor.LogRules{AuditorAddress: c.AuditorAddress, Admins: c.Admins}
 	aud.FilesDir = c.Storage
+	aud.SecondDir = c.SecondStorage
 	return aud
 }
 
@@ -219,6 +226,9 @@ func serve(ctx context.Context, path string) error {
 	}
 	defer mainDB.Close()
 	aud := newAuditor(c, conn, key, roots)
+	if c.SecondStorage == "" {
+		log.Print("cms-auditor: warning: second_storage is not set: nothing watches the nightly copy of the evidence files")
+	}
 	store := &auth.RevocationLists{DB: conn}
 	lists.Load(ctx, store, time.Now()) // before the first block can arrive
 	watchCtx, stop := context.WithCancel(ctx)

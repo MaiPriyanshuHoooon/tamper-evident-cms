@@ -7,7 +7,7 @@ Three programs, built from one Go module:
 
 | Program | Runs on | Purpose |
 |---|---|---|
-| `cms-server` | Server 1 | API, web UI, workflow, ledger writer. `cms-server dblog` runs as a second service: the log forwarder (§6) |
+| `cms-server` | Server 1 | API, web UI, workflow, ledger writer. `cms-server dblog` runs as a second service: the log forwarder (§6). `backup` and `filecopy` are jobs of their own (§2.9, §5.5) |
 | `cms-auditor` | Auditor server | Keeps every whole block, gives receipts, runs the checks, holds, incidents, audit log, its own screens |
 | `cms-verify` (P2) | Any PC, offline | Verifies a court package |
 
@@ -123,7 +123,7 @@ audit_heads(id, time, entries, alg, code)                            -- the newe
 db_log(received_at, time, account, address, session, line, program, result, command, notice)  -- §6
 signature_checks(id, blocks, lists)                                  -- how far signatures are checked, §5.3
 open_writes(session, state, write_time)                              -- §6; may be rewritten
-file_checks(id, time, sha256, alg, result)      clock_checks(id, time, server, difference_ms)
+file_checks(id, time, sha256, alg, result, second) clock_checks(id, time, server, difference_ms)
 secrets(case_ref, mark, ciphertext)                                   -- encrypted lock PIN, no key
 audit_head(time, code, sent_to_main)                                 -- planned: the head sent to the main server hourly
 gateway_sessions(…)                                                  -- P2
@@ -150,13 +150,17 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 | `cms_app` | `cms-server` | Server 1 | read, insert, update | read, insert | read, insert, update |
 | `cms_auditor_ro` | `cms-auditor` | Auditor server, with its own TLS certificate | read | read | `item_secrets`: the encrypted value only (no key exists in the database) |
 | `cms_auditor` | `cms-auditor`, on **its own database** on the Auditor server, not the main database | Auditor server | — (that database has only `blocks` and `receipts`: read, insert) | — | — |
-| `cms_backup` | Backup job | Server 1 | read | read | read (already encrypted). No right on `sessions`; the backup leaves it out |
+| `cms_backup` | Backup job and nightly file copy (§5.5) | Server 1 | read | read | read (already encrypted). No right on `sessions`; the backup leaves it out |
 | `cms_admin_<name>` | Super Admin, one database account each, for health figures | Gateway (P2); a named PC in P1 | **none** | **none** | **none** |
+| `cms_health` | Nobody: `NOLOGIN`. The Super Admin accounts are its members | — | **none** | **none** | **none** |
 | `cms_owner` | Nobody: `NOLOGIN` | — | owns all tables | owns | owns |
 | `cms_emergency` | Lab Manager and Auditor together | Server 1 | may act as `cms_owner` | may act as `cms_owner` | may act as `cms_owner` |
 | `postgres` | Nobody: no line in `pg_hba.conf` lets it sign in | — | — | — | — |
 
-- **Super Admin's database account:** membership of PostgreSQL's built-in `pg_monitor` only, to view health figures. There is no separate Database Admin role (ADR-014 #10); upgrades and restores are done on the server by the named server person in a maintenance window (FR-ADM-06). Not `pg_maintain`: it allows `LOCK TABLE`, which would stall the checks. Advisory-lock functions are revoked from PUBLIC and granted to `cms_app` alone. `SELECT` and `UPDATE` are refused (FR-ADM-03).
+- **Super Admin's database account:** membership of `cms_health` only. It connects to the database `postgres` and reads `SELECT * FROM public.cms_health()`: the size of the system's database, the client sessions, their limit and the running time. Nothing else is given (FR-ADM-03, ADR-024).
+  - The function runs with the rights of its owner, the superuser. Its `search_path` is fixed with `pg_temp` last. `bootstrap` makes it in the database `postgres` and puts the name of the system's database into it.
+  - **Not `pg_monitor`:** it shows the statements that other sessions are running, which can hold case data. `bootstrap` takes it away from every `cms_admin_` account of an earlier installation.
+- There is no separate Database Admin role (ADR-014 #10); upgrades and restores are done on the server by the named server person in a maintenance window (FR-ADM-06). Not `pg_maintain`: it allows `LOCK TABLE`, which would stall the checks. Advisory-lock functions are revoked from PUBLIC and granted to `cms_app` alone. `SELECT` and `UPDATE` are refused (FR-ADM-03).
 - **Add-only, twice:** nobody is granted `UPDATE`, `DELETE` or `TRUNCATE` on add-only tables, and a trigger raises an error on them (FR-LED-03).
 - **Emergency account:** its password is in two sealed halves, one with the Lab Manager and one with the Auditor. It is changed and sealed again after each use, with psql's `\password`, so that the new one does not appear in the command log. Using it raises a live alert (§6), which is expected and is noted in the incident.
 - **Sign-in records:** `cms_app` may give only the user, time and address of a new `sign_ins` row. It cannot choose the number, which a session block carries.
@@ -164,7 +168,7 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 - **`cms_app` may make temporary tables.** The check on opening a case writes the rows that the blocks give into temporary tables of the same form and compares them (§5.1). They end with the transaction. `bootstrap` grants the right; on an installation made before it, run `bootstrap` again.
 - **`cms_backup` reads the numbering** of the identity columns too, which `pg_dump` needs. A refused command of this account is a live alert.
 - **Database changes in a software update** need the table owner, so they also use the emergency account.
-- **Backups** are encrypted with a public key as they are made. The private key is kept off the server by the same two people.
+- **Backups** are encrypted with a public key as they are made (§2.9). The private key is kept off the server by the same two people.
 
 ### 2.8 Audit log (FR-LOG-01, FR-ADM-01, FR-ADM-02)
 **One entry for each request** to `cms-server` under `/api/`, also for an unknown address and for a request refused before it reaches its page. Sign-in and account set-up write their own entry, which counts as that one.
@@ -180,6 +184,28 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 `limit:` a main server in wrong hands can leave out an entry before it gets a number, or send false entries. The command log (§6) and the ledger are the other controls.
 
 `limit:` the chain heads are stored on the Auditor only. Someone who can switch off the Auditor database's triggers can remove the newest entries and heads together. Sending the head to the main server is not built.
+
+### 2.9 Encrypted backup of the main database (FR-ADM-03, ADR-024)
+`cms-server backup -config <file>` makes one backup. `cms-server backup-open -key <private key> -in <backup> -out <dump>` opens it for `pg_restore`.
+- **Account:** signs in as `cms_backup` and as no other. The configuration holds `database` (a `postgres://` address), `public_key` and `dir`, and only its owner can use it.
+- **Dump:** `pg_dump`, custom format, without the table `sessions`. The password goes to `pg_dump` in its environment, not on its command line.
+- **Streamed:** the dump goes from `pg_dump` into the encryption. The plain dump never reaches a disk, and memory does not grow with the database.
+- **File:** `cms-<UTC time>.dump.enc`, mode 0600. It is written under a temporary name and gets this name only after `pg_dump` ended well and the file is on disk. No file is replaced. A folder that is not there is not made.
+- **Form:** HPKE (RFC 9180), base mode, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM, one context for the whole file. Numbers are big endian.
+
+| Part | Size |
+|---|---|
+| `CMSBACKUP1` and a line feed | 11 bytes |
+| Length of the name | 2 bytes |
+| Name of the file itself | as said |
+| HPKE encapsulated key | 32 bytes |
+| Records, each: length of the ciphertext, then the ciphertext | 4 bytes and the ciphertext |
+
+  - The HPKE `info` is the first three parts. The additional data of a record is one byte: `0x01` for the last record, else `0x00`.
+  - Every record but the last holds 65536 bytes of the dump. The last holds 0 to 65536.
+- So a changed, cut, added, moved or renamed backup is refused. `backup-open` writes the dump only when the whole file was accepted.
+- **Limit:** anyone who has the public key can make a backup. So after a restore the database must match the Auditor's copy (§5.3).
+- **Not built (F9.2):** the nightly timer, the off-site copy, the Auditor server's own backup and the restore drill.
 
 ## 3. Ledger
 
@@ -485,6 +511,27 @@ The Auditor reads the evidence storage, mounted read-only (`storage` in its conf
 `limit:` 50 MiB a second reads about 1 TiB in six hours. A larger store needs a higher rate in the program.
 
 `limit:` an alert of kind `file` places no hold on the case yet (§7.1), and a file named as not restorable is not skipped. A hold needs a way to read the restored file again before a release.
+
+**The second store (NFR-AVL-02).** When `second_storage` is set, the Auditor reads that folder too, mounted read-only, in the same run. The list of files is again from its own blocks.
+- **Missing:** looked for every night. A file is expected there once 36 hours have passed since the Auditor received the block that first names it.
+- **Changed or unreadable:** every copy is read at least once in 30 days. A copy with a fault is read again every night.
+- Results of the two stores are kept apart (`file_checks.second`), so a fault in one does not silence the same fault in the other. An alert names the table `second_files`.
+- A second store that cannot be listed is one alert. The first store is still read.
+- Both stores share one reading pace.
+- If `second_storage` is empty, the log warns at start.
+
+### 5.5 Nightly copy to the second store (`cms-server filecopy`)
+A systemd timer on Server 1 runs it. It signs in as `cms_backup` and only reads the database.
+- For each file in the table `files`: if the second store has a file of that name and size, it is left alone. Otherwise it is copied under a temporary name, written to disk, read back from the second store and compared, and then given its name. The source is compared with its fingerprint while it is copied.
+- **Nothing is replaced or removed,** in either store. A folder that is not there is not made. The second store may not be the storage, inside it or around it.
+- One bad file does not stop the others. Each file at fault is named by its full fingerprint, and the exit code is 1.
+- No transaction is open while a file is copied. Reading is at no more than 50 MiB a second.
+- **A lost file is put back by hand:** `cms-server filerestore -config <file> -sha256 <fingerprint>`. It checks the copy against the fingerprint and never replaces a file. The nightly copy repairs nothing by itself, so that a loss is noticed.
+
+`limit:` each new file is read twice, so the copy takes in about 25 MiB a second.
+`limit:` the read-back may be answered from the memory of Server 1. The Auditor's reading of the second store is the later check.
+`limit:` a copy of the right name and size is not read again by this job.
+`limit:` a killed run leaves a file whose name begins with `.copy-` in the second store.
 
 ## 6. Live alert (PostgreSQL's built-in logging)
 ```

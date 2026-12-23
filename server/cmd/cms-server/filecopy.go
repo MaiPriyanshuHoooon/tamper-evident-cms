@@ -1,0 +1,76 @@
+package main
+
+// The nightly copy of the evidence files to the second write-once store, and putting a lost file back
+// (NFR-AVL-02).
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
+)
+
+// copyConfig is the configuration file of the copy. Every entry is required.
+type copyConfig struct {
+	Database      string `json:"database"`       // signs in as cms_backup
+	Storage       string `json:"storage"`        // folder of the evidence files
+	SecondStorage string `json:"second_storage"` // folder of the second write-once store
+}
+
+func readCopyConfig(path string) (c copyConfig, err error) {
+	if err := settings.Read(path, &c); err != nil {
+		return c, err
+	}
+	if c.Database == "" || c.Storage == "" || c.SecondStorage == "" {
+		return c, fmt.Errorf("configuration %s: database, storage and second_storage are all required", path)
+	}
+	return c, nil
+}
+
+// copyFiles is one night's copy. It ends with an error unless every recorded file is in both stores.
+func copyFiles(ctx context.Context, configPath string) (err error) {
+	c, err := readCopyConfig(configPath)
+	if err != nil {
+		return err
+	}
+	conn, hide, err := openBackupAccount(ctx, c.Database)
+	if err != nil {
+		return err
+	}
+	defer func() { err = hide(errors.Join(err, conn.Close())) }()
+	store := &storage.Store{Dir: c.Storage, DB: conn}
+	done, err := store.CopyTo(ctx, c.SecondStorage, func(sha string, err error) {
+		fmt.Fprintf(os.Stderr, "cms-server: filecopy: file %s: %v\n", sha, err)
+	})
+	if err != nil {
+		return fmt.Errorf("filecopy did not finish: %w", err)
+	}
+	fmt.Printf("cms-server: filecopy: %d files recorded, %d copied now\n", done.Files, done.New)
+	if done.Faults > 0 {
+		return fmt.Errorf("filecopy: %d files are not in both stores as recorded; they are named above", done.Faults)
+	}
+	return nil
+}
+
+// restoreFile puts one missing file back from the second store. It needs no database.
+func restoreFile(ctx context.Context, configPath, fingerprint string) error {
+	c, err := readCopyConfig(configPath)
+	if err != nil {
+		return err
+	}
+	raw, err := hex.DecodeString(fingerprint)
+	if err != nil || len(raw) != sha256.Size || fingerprint != strings.ToLower(fingerprint) {
+		return errors.New("filerestore: -sha256 must be 64 hexadecimal characters in small letters")
+	}
+	if err := storage.Restore(ctx, c.SecondStorage, c.Storage, [sha256.Size]byte(raw)); err != nil {
+		return fmt.Errorf("filerestore: file %s was not restored: %w", fingerprint, err)
+	}
+	fmt.Println("cms-server: filerestore: the file is back in the storage:", fingerprint)
+	return nil
+}

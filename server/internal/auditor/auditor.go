@@ -52,6 +52,9 @@ type Auditor struct {
 	// FilesDir is the evidence storage, mounted read-only. Set it before Watch, which then checks the stored files
 	// every night.
 	FilesDir string
+	// SecondDir is the second write-once store, mounted read-only (NFR-AVL-02). When set, it is checked with
+	// FilesDir.
+	SecondDir string
 
 	mu          sync.Mutex // guards the probes
 	probes      map[string]time.Time

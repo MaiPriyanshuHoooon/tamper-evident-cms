@@ -3,6 +3,9 @@ package auditor
 // The nightly check of the stored files (FR-AUD-07, SDS §5.4). The Auditor reads the evidence storage itself, with
 // read-only access, and takes the list of files from its own blocks, never from the main server. Each night it
 // reads the files that were read longest ago, so that each is read at least once in 30 days.
+//
+// The second write-once store (NFR-AVL-02), which the main server fills every night, is read in the same run. A
+// file that the blocks name must be there one night after the Auditor received the block that first names it.
 
 import (
 	"context"
@@ -21,6 +24,7 @@ import (
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
@@ -28,16 +32,17 @@ const (
 	// AlertFile is a stored file that is changed, missing or unreadable, or a store that cannot be read.
 	AlertFile = "file"
 
-	tableFiles     = "files"
-	whatUnreadable = "unreadable"
-	resultOK       = "ok"
+	tableFiles       = "files"
+	tableSecondFiles = "second_files"
+	whatUnreadable   = "unreadable"
+	resultOK         = "ok"
 
 	// fileCycle is how many days the reading of all files is spread over. A file not read for that long is read
 	// whatever the night's share is. It leaves two days of the 30 for a night that is missed.
 	fileCycle = 28
-	// readRate is the most bytes read in a second, so that the officers' work on the storage is not hindered.
-	// limit: 50 MiB a second reads about 1 TiB in six hours. A larger store needs a higher rate here.
-	readRate  = 50 << 20
+	// copyWait is how long after its block a file may be absent from the second store: one night's copy, and a
+	// late start.
+	copyWait  = 36 * time.Hour
 	readChunk = 1 << 20
 	// The night starts at midnight IST. A run is started in its first hours; after a day and a half without one,
 	// at any hour.
@@ -54,52 +59,107 @@ type FileResult struct {
 	Cases  []string // the cases that name the file; none for one that no block names
 }
 
-// FileCheck is the files read by one run.
+// FileCheck is the files read by one run, of the storage and of the second store.
 type FileCheck struct {
-	Files []FileResult
+	Files, Second []FileResult
 }
 
-// CheckFiles is one night's run over the folder dir. It holds no lock and no transaction while it reads. It ends
-// with an error when ctx ends; a file that was not read to its end is not counted.
+// namedFile is a stored file that the Auditor's blocks name.
+type namedFile struct {
+	cases []string
+	since time.Time // when the Auditor received the first block that names it
+}
+
+// CheckFiles is one night's run over the folder dir, and over SecondDir when it is set. It holds no lock and no
+// transaction while it reads. It ends with an error when ctx ends; a file that was not read to its end is not
+// counted. A store that cannot be listed does not stop the reading of the other.
 func (a *Auditor) CheckFiles(ctx context.Context, dir string) (FileCheck, error) {
 	var out FileCheck
 	fail := func(err error) (FileCheck, error) { return out, fmt.Errorf("auditor: check the stored files: %w", err) }
-	stored, err := os.ReadDir(dir)
-	if serr := a.storeSeen(ctx, err); serr != nil {
-		return fail(errors.Join(err, serr))
-	}
-	if err != nil {
-		return fail(err)
-	}
-	// A block that cannot be read stops the files of its case only; its error is returned with the run.
+	// A block that cannot be read stops the files that it names only; its error is returned with the run.
 	named, unread := a.namedFiles(ctx)
 	if named == nil {
 		return fail(unread)
 	}
-	for _, e := range stored {
-		// Stored files are named by their fingerprint; anything else is a file being taken in.
-		if _, ok := named[e.Name()]; !ok && isFingerprint(e.Name()) {
-			named[e.Name()] = nil
-		}
-	}
-	due, err := a.dueFiles(ctx, named)
-	if err != nil {
+	pace := storage.NewPace(ctx)
+	first, err := a.checkStore(ctx, pace, dir, false, named)
+	out.Files = first
+	if ctx.Err() != nil {
 		return fail(err)
 	}
-	pace := &pace{ctx: ctx, started: time.Now()}
-	for _, sha := range due {
-		result, err := pace.read(filepath.Join(dir, sha), sha)
-		if err != nil {
-			return fail(errors.Join(err, unread))
+	if a.SecondDir != "" {
+		second, serr := a.checkStore(ctx, pace, a.SecondDir, true, named)
+		out.Second = second
+		if serr != nil {
+			err = errors.Join(err, fmt.Errorf("the second store: %w", serr))
 		}
-		f := FileResult{SHA256: sha, Result: result, Cases: named[sha]}
-		if err := a.storeFile(ctx, f); err != nil {
-			return fail(err)
-		}
-		out.Files = append(out.Files, f)
 	}
-	if unread != nil {
-		return fail(unread)
+	if err := errors.Join(err, unread); err != nil {
+		return fail(err)
+	}
+	return out, nil
+}
+
+// checkStore reads tonight's files of one of the two stores and keeps their results.
+func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string, second bool, named map[string]namedFile) ([]FileResult, error) {
+	listed, err := os.ReadDir(dir)
+	if serr := a.storeSeen(ctx, second, err); serr != nil {
+		return nil, errors.Join(err, serr)
+	}
+	if err != nil {
+		return nil, err
+	}
+	last, err := a.lastChecks(ctx, second)
+	if err != nil {
+		return nil, err
+	}
+	there := map[string]bool{}
+	for _, e := range listed {
+		// Stored files are named by their fingerprint; anything else is a file being taken in.
+		if isFingerprint(e.Name()) {
+			there[e.Name()] = true
+		}
+	}
+	// Of the storage, every named file is looked at, and any other file in it. Of the second store, the named
+	// files that are in it; a missing one is reported below.
+	var all, absent []string
+	for sha, f := range named {
+		switch {
+		case !second || there[sha]:
+			all = append(all, sha)
+		case a.now().Sub(f.since) > copyWait && last[sha].result != whatMissing:
+			absent = append(absent, sha)
+		}
+	}
+	if !second {
+		for sha := range there {
+			if _, ok := named[sha]; !ok {
+				all = append(all, sha)
+			}
+		}
+	}
+	due := a.dueFiles(all, last)
+	if second {
+		// A copy with a fault is read again every night, so that a later fault is seen as a new one.
+		for _, sha := range all {
+			if l, ok := last[sha]; ok && l.result != resultOK && !slices.Contains(due, sha) {
+				due = append(due, sha)
+			}
+		}
+		slices.Sort(absent)
+		due = append(absent, due...)
+	}
+	var out []FileResult
+	for _, sha := range due {
+		result, err := readStored(ctx, pace, filepath.Join(dir, sha), sha)
+		if err != nil {
+			return out, err
+		}
+		f := FileResult{SHA256: sha, Result: result, Cases: named[sha].cases}
+		if err := a.storeFile(ctx, second, f); err != nil {
+			return out, err
+		}
+		out = append(out, f)
 	}
 	return out, nil
 }
@@ -109,102 +169,93 @@ func isFingerprint(name string) bool {
 	return err == nil && len(raw) == sha256.Size && name == strings.ToLower(name)
 }
 
-// namedFiles gives each file that the Auditor's blocks name, with the cases that name it. The map is nil when the
-// blocks could not be read at all.
-func (a *Auditor) namedFiles(ctx context.Context) (map[string][]string, error) {
-	byCase := map[string][]ledger.Block{}
+// namedFiles gives each file that the Auditor's blocks name, with the cases that name it and the time of the first
+// such block. The map is nil when the blocks could not be read at all.
+func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) {
+	named := map[string]namedFile{}
+	var unread []error
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		var envelope []byte
-		if err := rows.Scan(&envelope); err != nil {
+		var at time.Time
+		if err := rows.Scan(&envelope, &at); err != nil {
 			return err
 		}
 		b, err := ledger.FromEnvelope(envelope)
-		byCase[b.CaseRef] = append(byCase[b.CaseRef], b)
-		return err
-	}, `SELECT envelope FROM public.blocks WHERE case_ref IS NOT NULL ORDER BY case_ref, case_seq`)
-	if err != nil {
-		return nil, fmt.Errorf("read the stored blocks: %w", err)
-	}
-	named := map[string][]string{}
-	var unread []error
-	for ref, blocks := range byCase {
-		shas, err := workflow.NamedFiles(blocks)
 		if err != nil {
-			unread = append(unread, fmt.Errorf("case %s: %w", ref, err))
-			continue
+			return err
+		}
+		shas, err := workflow.NamedFiles([]ledger.Block{b})
+		if err != nil {
+			unread = append(unread, fmt.Errorf("case %s: %w", b.CaseRef, err))
+			return nil
 		}
 		for _, sha := range shas {
 			name := hex.EncodeToString(sha[:])
-			named[name] = append(named[name], ref)
+			f, ok := named[name]
+			if !ok || at.Before(f.since) {
+				f.since = at
+			}
+			if !slices.Contains(f.cases, b.CaseRef) {
+				f.cases = append(f.cases, b.CaseRef)
+				slices.Sort(f.cases)
+			}
+			named[name] = f
 		}
-	}
-	for _, refs := range named {
-		slices.Sort(refs)
+		return nil
+	}, `SELECT envelope, received_at FROM public.blocks WHERE case_ref IS NOT NULL ORDER BY case_ref, case_seq`)
+	if err != nil {
+		return nil, fmt.Errorf("read the stored blocks: %w", err)
 	}
 	return named, errors.Join(unread...)
 }
 
-// dueFiles picks tonight's files: those never read, those not read for fileCycle days, and then those read
-// longest ago until a share of 1 in fileCycle of all files is reached.
-func (a *Auditor) dueFiles(ctx context.Context, named map[string][]string) ([]string, error) {
-	last := map[string]time.Time{}
+// lastCheck is the newest result of one file in one store.
+type lastCheck struct {
+	at     time.Time
+	result string
+}
+
+func (a *Auditor) lastChecks(ctx context.Context, second bool) (map[string]lastCheck, error) {
+	last := map[string]lastCheck{}
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		var sha []byte
-		var at time.Time
-		if err := rows.Scan(&sha, &at); err != nil {
+		var l lastCheck
+		if err := rows.Scan(&sha, &l.at, &l.result); err != nil {
 			return err
 		}
-		last[hex.EncodeToString(sha)] = at
+		last[hex.EncodeToString(sha)] = l
 		return nil
-	}, `SELECT sha256, max(time) FROM public.file_checks WHERE sha256 IS NOT NULL GROUP BY sha256`)
+	}, `SELECT DISTINCT ON (sha256) sha256, time, result FROM public.file_checks
+		WHERE sha256 IS NOT NULL AND second = $1 ORDER BY sha256, id DESC`, second)
 	if err != nil {
 		return nil, fmt.Errorf("read the earlier checks: %w", err)
 	}
-	all := make([]string, 0, len(named))
-	for sha := range named {
-		all = append(all, sha)
-	}
+	return last, nil
+}
+
+// dueFiles picks tonight's files of all: those never read, those not read for fileCycle days, and then those read
+// longest ago until a share of 1 in fileCycle of all files is reached.
+func (a *Auditor) dueFiles(all []string, last map[string]lastCheck) []string {
+	all = slices.Clone(all)
 	// A file never read has the zero time and comes first.
 	slices.SortFunc(all, func(x, y string) int {
-		if c := last[x].Compare(last[y]); c != 0 {
+		if c := last[x].at.Compare(last[y].at); c != 0 {
 			return c
 		}
 		return strings.Compare(x, y)
 	})
 	share, old := (len(all)+fileCycle-1)/fileCycle, a.now().Add(-fileCycle*24*time.Hour)
 	n := 0
-	for n < len(all) && (n < share || last[all[n]].IsZero() || last[all[n]].Before(old)) {
+	for n < len(all) && (n < share || last[all[n]].at.IsZero() || last[all[n]].at.Before(old)) {
 		n++
 	}
-	return all[:n], nil
+	return all[:n]
 }
 
-// pace reads files at no more than readRate and stops when ctx ends.
-type pace struct {
-	ctx     context.Context
-	started time.Time
-	bytes   int64
-	file    io.Reader
-}
-
-func (p *pace) Read(b []byte) (int, error) {
-	if len(b) > readChunk {
-		b = b[:readChunk]
-	}
-	early := time.Duration(float64(p.bytes)/readRate*float64(time.Second)) - time.Since(p.started)
-	select {
-	case <-p.ctx.Done():
-		return 0, p.ctx.Err()
-	case <-time.After(max(early, 0)):
-	}
-	n, err := p.file.Read(b)
-	p.bytes += int64(n)
-	return n, err
-}
-
-// read gives the result for the file at path. Its error means that the run was stopped, not that the file is bad.
-func (p *pace) read(path, sha string) (string, error) {
-	if err := p.ctx.Err(); err != nil {
+// readStored gives the result for the file at path. Its error means that the run was stopped, not that the file is
+// bad.
+func readStored(ctx context.Context, pace *storage.Pace, path, sha string) (string, error) {
+	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	bad := func(err error) (string, error) {
@@ -226,10 +277,9 @@ func (p *pace) read(path, sha string) (string, error) {
 	}
 	defer f.Close()
 	h := sha256.New()
-	p.file = f
-	if _, err := io.CopyBuffer(h, p, make([]byte, readChunk)); err != nil {
-		if p.ctx.Err() != nil {
-			return "", p.ctx.Err()
+	if _, err := io.CopyBuffer(h, pace.Reader(f), make([]byte, readChunk)); err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
 		}
 		return bad(err)
 	}
@@ -239,17 +289,20 @@ func (p *pace) read(path, sha string) (string, error) {
 	return resultOK, nil
 }
 
-// storeSeen records whether the folder could be listed. One alert is raised for as long as it cannot.
-func (a *Auditor) storeSeen(ctx context.Context, listing error) error {
+// storeSeen records whether a store could be listed. One alert is raised for as long as it cannot.
+func (a *Auditor) storeSeen(ctx context.Context, second bool, listing error) error {
 	result := resultOK
 	if listing != nil {
 		result = whatUnreadable
 	}
-	return a.keepFileResult(ctx, nil, result, nil,
-		"the evidence storage cannot be read by the Auditor server, so no stored file is checked")
+	reason := "the evidence storage cannot be read by the Auditor server, so no stored file is checked"
+	if second {
+		reason = "the second store of the evidence files cannot be read by the Auditor server, so no copy is checked"
+	}
+	return a.keepFileResult(ctx, second, nil, result, nil, reason)
 }
 
-func (a *Auditor) storeFile(ctx context.Context, f FileResult) error {
+func (a *Auditor) storeFile(ctx context.Context, second bool, f FileResult) error {
 	sha, err := hex.DecodeString(f.SHA256)
 	if err != nil {
 		return err
@@ -258,20 +311,24 @@ func (a *Auditor) storeFile(ctx context.Context, f FileResult) error {
 	if len(refs) == 0 {
 		refs = []string{""}
 	}
+	table, what := tableFiles, "the stored file"
+	if second {
+		table, what = tableSecondFiles, "in the second store, the copy of file"
+	}
 	diffs := make([]Difference, len(refs))
 	for i, ref := range refs {
-		diffs[i] = Difference{Table: tableFiles, Key: f.SHA256, Case: ref, What: f.Result}
+		diffs[i] = Difference{Table: table, Key: f.SHA256, Case: ref, What: f.Result}
 	}
 	of := "no record names it"
 	if len(f.Cases) > 0 {
 		of = "case " + strings.Join(f.Cases, ", ")
 	}
-	return a.keepFileResult(ctx, sha, f.Result, diffs, fmt.Sprintf("the stored file %s is %s (%s)", f.SHA256, f.Result, of))
+	return a.keepFileResult(ctx, second, sha, f.Result, diffs, fmt.Sprintf("%s %s is %s (%s)", what, f.SHA256, f.Result, of))
 }
 
-// keepFileResult adds one result (sha nil: of the folder as a whole) and raises the alert for a fault that the
+// keepFileResult adds one result of one store (sha nil: of its folder as a whole) and raises the alert for a fault that the
 // result before did not have. A result "ok" of the folder is kept only after a fault.
-func (a *Auditor) keepFileResult(ctx context.Context, sha []byte, result string, diffs []Difference, reason string) error {
+func (a *Auditor) keepFileResult(ctx context.Context, second bool, sha []byte, result string, diffs []Difference, reason string) error {
 	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return err
@@ -281,16 +338,16 @@ func (a *Auditor) keepFileResult(ctx context.Context, sha []byte, result string,
 		return err
 	}
 	before := resultOK
-	err = tx.QueryRowContext(ctx, `SELECT result FROM public.file_checks WHERE sha256 IS NOT DISTINCT FROM $1
-		ORDER BY id DESC LIMIT 1`, sha).Scan(&before)
+	err = tx.QueryRowContext(ctx, `SELECT result FROM public.file_checks WHERE sha256 IS NOT DISTINCT FROM $1 AND second = $2
+		ORDER BY id DESC LIMIT 1`, sha, second).Scan(&before)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	if sha == nil && result == before {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO public.file_checks (time, sha256, alg, result) VALUES ($1, $2, 'SHA-256', $3)`,
-		a.now().UTC(), sha, result); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO public.file_checks (time, sha256, alg, result, second)
+		VALUES ($1, $2, 'SHA-256', $3, $4)`, a.now().UTC(), sha, result, second); err != nil {
 		return err
 	}
 	alert := result != resultOK && result != before

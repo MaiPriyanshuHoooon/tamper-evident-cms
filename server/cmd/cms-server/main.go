@@ -8,6 +8,8 @@
 //	cms-server dblog -config <file>
 //	cms-server backup -config <file>
 //	cms-server backup-open -key <private key> -in <backup> -out <dump>
+//	cms-server filecopy -config <file>
+//	cms-server filerestore -config <file> -sha256 <fingerprint>
 package main
 
 import (
@@ -34,7 +36,11 @@ const usage = `usage:
   cms-server dblog -config <file>   send the database's command log to the Auditor, as its own service
   cms-server backup -config <file>  make one encrypted backup of the database
   cms-server backup-open -key <file> -in <backup> -out <dump>
-                                    open a backup with the private key, for pg_restore`
+                                    open a backup with the private key, for pg_restore
+  cms-server filecopy -config <file>
+                                    copy the evidence files to the second store
+  cms-server filerestore -config <file> -sha256 <fingerprint>
+                                    put one missing file back from the second store`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -51,6 +57,7 @@ var flagsOf = map[string][]string{
 	"bootstrap": {"db"}, "migrate": {"db"},
 	"check": {"config"}, "serve": {"config"}, "dblog": {"config"},
 	"backup": {"config"}, "backup-open": {"key", "in", "out"},
+	"filecopy": {"config"}, "filerestore": {"config", "sha256"},
 }
 
 var flagHelp = map[string]string{
@@ -59,6 +66,7 @@ var flagHelp = map[string]string{
 	"key":    "private key of the backups (PEM)",
 	"in":     "the backup file",
 	"out":    "the dump to write; it must not exist",
+	"sha256": "fingerprint of the file, 64 hexadecimal characters",
 }
 
 func run(ctx context.Context, args []string) error {
@@ -95,6 +103,10 @@ func run(ctx context.Context, args []string) error {
 		return makeBackup(ctx, *values["config"])
 	case "backup-open":
 		return openBackup(*values["key"], *values["in"], *values["out"])
+	case "filecopy":
+		return copyFiles(ctx, *values["config"])
+	case "filerestore":
+		return restoreFile(ctx, *values["config"], *values["sha256"])
 	}
 	s, err := load(ctx, *values["config"])
 	if err != nil {

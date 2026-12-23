@@ -40,3 +40,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 34 | [Asking with a number used once](34-asking-with-a-number-used-once.md) | FR-AUD-05 |
 | 35 | [Numbering without gaps](35-numbering-without-gaps.md) | FR-LOG-01 |
 | 37 | [Keeping a "no" when the judge cannot be reached](37-saying-no-when-the-judge-is-away.md) | FR-ALR-03 |
+| 38 | [Locking a backup with one key, opening it with another](38-locking-with-one-key-opening-with-another.md) | FR-ADM-03 |

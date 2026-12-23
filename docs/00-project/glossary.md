@@ -114,3 +114,6 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Entry number**: each audit entry has the next number. A missing number shows that an entry was removed.
 - **Nightly file check**: the Auditor server reads some stored files every night and compares their fingerprints, so that each file is read at least once in 30 days.
 - **Clock difference**: how far a server's clock is from the Auditor's clock. More than 60 seconds is an alert.
+- **Encrypted backup** [L 38]: a copy of the database that is locked as it is made. The server holds only the key that locks; the key that opens is kept off the server.
+- **Second store** [L 23]: another write-once storage that gets a copy of each evidence file every night.
+- **Health figures**: the four numbers that a Super Admin's database account may see: size of the database, sessions, their limit and running time.
