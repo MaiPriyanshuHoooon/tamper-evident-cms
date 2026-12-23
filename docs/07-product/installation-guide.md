@@ -24,6 +24,8 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - `cms-server bootstrap`, `migrate`, `check` and `serve` were tried on one Linux machine, with test certificates and a software token. One test officer was added by hand with a test program.
 - `cms-server dblog`, `cms-auditor serve`, the log folder of section 5.2 and the backup command of section 13 were tried on one Linux machine, with PostgreSQL 16. The service accounts were stood in for by account numbers. The service file of section 10.4 has **not** been tried.
 - The certificate commands for the web and Auditor server certificates, and the key commands, were tried.
+- The backups of both servers, the restore drill and a restore of the Auditor server (section 13) were tried with the built programs on three PostgreSQL 16 test servers on one machine.
+- The backup and copy units in `systemd/` were checked with `systemd-analyze verify`. They have **not** been run by systemd.
 - The service file of section 10.3 has **not** been tried.
 - **Not tried:** two real machines, encrypted disks, the write-once storage, firewalls, the time service and the officers' computers.
 - This guide has not yet been followed from start to end on a clean machine.
@@ -129,6 +131,7 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 | `cms-server`, `web/` | Server 1 |
 | `cms-auditor` | Auditor server |
 | `cms-signer` (for the build computer's system) | Officers' computers |
+| `systemd/` | The units of the nightly jobs, on both servers (section 13) |
 | `VERSION`, `SHA256SUMS` | With the files |
 
 - `VERSION` must not end in `-dirty`. That means the copy had changes that are not in the release.
@@ -411,7 +414,7 @@ Make both on a computer that is **not** Server 1:
 (umask 077; openssl genpkey -algorithm X25519 -out backup.key)
 openssl pkey -in backup.key -pubout -out backup.pub
 ```
-- Carry only `backup.pub` to Server 1, to `/etc/cms-backup/backup.pub`.
+- Carry only `backup.pub` to the servers: on Server 1 to `/etc/cms-backup/backup.pub`, on the Auditor server to `/etc/cms-auditor-backup/backup.pub`.
 - Keep `backup.key` on encrypted removable media, held by the Lab Manager and the Auditor. Keep a second copy in another place.
 - **If `backup.key` is lost, no backup can be opened.** There is no other way in.
 - The documents do not yet fix the places and the holders (question Q16). Write them here:
@@ -489,7 +492,26 @@ Done by the person for the Auditor server.
 - A case or the whole ledger is put on hold when a check finds a difference. The log names the alert number.
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
 - The audit log: **Not available yet (feature F7.1).**
-- Encrypted backup of the Auditor server: **Not available yet (feature F9.2).**
+- The Auditor server's database is backed up every night, encrypted (below).
+
+**The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
+1. Set its password with `\password cms_auditor_backup` in `psql`.
+2. Add its line to the sign-in rules file of the Auditor server (find it with `SHOW hba_file;`), above any line that would match it first. Then reload PostgreSQL.
+```
+local     <Auditor database>   cms_auditor_backup                 scram-sha-256
+```
+3. Make an operating system account `cms-auditor-backup`, with no login. It must be able to **write** the backup store and nothing else. It must not read the keys or the configuration of `cms-auditor`.
+4. Copy `backup.pub` (section 9) to `/etc/cms-auditor-backup/`. Write `/etc/cms-auditor-backup/backup.json`, owner `cms-auditor-backup`, mode 0600:
+```
+{
+  "database": "postgres://cms_auditor_backup:<password>@/<Auditor database>?host=/var/run/postgresql",
+  "public_key": "/etc/cms-auditor-backup/backup.pub",
+  "dir": "<folder of the backup store>"
+}
+```
+5. Install the units `cms-auditor-backup.service` and `.timer` as in section 13.
+
+- The signing key, the TLS key and the configuration files are **not** in the backup. Keep sealed copies of them (section 9).
 
 ### 10.3 `cms-server` on Server 1
 Do this after section 8.
@@ -626,35 +648,15 @@ Do this on Server 1.
 - `second_storage` must be another folder, not inside `storage` and not around it.
 - The folder must exist. The program does not make it, because an absent folder can be a store that is not mounted.
 
-3. Put this in `/etc/systemd/system/cms-filecopy.service` (not tried):
+3. Install the units `cms-filecopy.service` and `.timer` as in section 13. The drop-in names the folder of the second store:
 ```
 [Unit]
-Description=Copy of the evidence files to the second store
-After=postgresql.service
+RequiresMountsFor=<folder on the second write-once store>
 
 [Service]
-Type=oneshot
-User=cms-backup
-ExecStart=/opt/cms/cms-server filecopy -config /etc/cms-backup/filecopy.json
-NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=yes
 ReadWritePaths=<folder on the second write-once store>
-InaccessiblePaths=/var/log/cms-postgresql
 ```
-and this in `/etc/systemd/system/cms-filecopy.timer`:
-```
-[Unit]
-Description=Nightly copy of the evidence files
-
-[Timer]
-OnCalendar=*-*-* 22:00:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-```
-Then `sudo systemctl enable --now cms-filecopy.timer`. Run it once by hand: `sudo systemctl start cms-filecopy`, then `journalctl -u cms-filecopy`.
+Run it once by hand: `sudo systemctl start cms-filecopy`, then `journalctl -u cms-filecopy`. It runs every night at 22:00.
 
 - Expected: `N files recorded, N copied now`. A failed run names each file at fault by its fingerprint. Tell the Lab Manager and the Auditor.
 - The first run copies every file and can take long. The program reads at no more than 50 MiB a second and each new file twice, so about 1 TiB takes 12 hours.
@@ -739,19 +741,23 @@ Each person does this alone. Nobody else looks at the screen.
 - Tried: Chromium 159 on Linux blocked the call without the policy and signed in with it, with a software token. Not tried: a real token, Windows, Edge.
 - Try each token model before the pilot.
 
-## 13. Backups and restore (outline)
+## 13. Backups and restore
 
 | What | How often | Where | State |
 |---|---|---|---|
-| Database, encrypted with a public key as it is made | Nightly | Backup store | The command is built (below). **The nightly timer is not (feature F9.2)** |
-| Off-site copy of the backup | Weekly | A place away from the site | **Not available yet (feature F9.2)** |
-| Evidence files | Nightly | Second write-once store | Built: section 10.5 |
+| Database of Server 1, encrypted with a public key as it is made | Nightly, 23:00 | Backup store | Built |
+| Database of the Auditor server, encrypted the same way | Nightly, 23:00 | Backup store | Built (section 10.2) |
+| Off-site copy of the backup | Weekly | A place away from the site | **Not available yet** |
+| Evidence files | Nightly, 22:00 | Second write-once store | Built: section 10.5 |
 | Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. Copying it to the media: **not available yet** |
+| Restore drill | ______________________ (the organisation decides) | A spare computer | Built (below) |
 
-- The private key that opens the backups is kept off the server, by the Lab Manager and the Auditor (section 9).
+- The private key that opens the backups is kept off both servers, by the Lab Manager and the Auditor (section 9).
+- Times are those of the server's clock. A run missed while the server was off is made at the next start.
+- **Nothing removes old backups.** Watch the free space of the backup store.
 
-**Making a backup**
-1. Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
+**The backup of Server 1**
+Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
 ```
 {
   "database": "postgres://cms_backup:<password>@/cms?host=/var/run/postgresql",
@@ -759,19 +765,126 @@ Each person does this alone. Nobody else looks at the screen.
   "dir": "<folder of the backup store>"
 }
 ```
-2. Run it:
-```
-sudo -u cms-backup /opt/cms/cms-server backup -config /etc/cms-backup/backup.json
-```
-Expected: `backup made:` and the name of the new file, `cms-<UTC time>.dump.enc`.
 
+**The units.** The release holds them in the folder `systemd/`. They need no change. The folder that a job writes to is the site's own, so it is added in a drop-in.
+
+| Server | Units | Time | Drop-in names |
+|---|---|---|---|
+| Server 1 | `cms-filecopy.service`, `.timer` | 22:00 | the second store (section 10.5) |
+| Server 1 | `cms-backup.service`, `.timer` | 23:00 | the backup store |
+| Auditor server | `cms-auditor-backup.service`, `.timer` | 23:00 | the backup store |
+
+On Server 1, for the backup:
+```
+sudo cp systemd/cms-backup.service systemd/cms-backup.timer /etc/systemd/system/
+sudo systemctl edit cms-backup.service
+```
+In the editor, write the drop-in (it is saved as `cms-backup.service.d/override.conf`):
+```
+[Unit]
+RequiresMountsFor=<folder of the backup store>
+
+[Service]
+ReadWritePaths=<folder of the backup store>
+```
+Then:
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now cms-backup.timer
+sudo systemctl start cms-backup
+journalctl -u cms-backup
+```
+Expected: `backup made:` and the name of the new file, `cms-<UTC time>.dump.enc`. On the Auditor server do the same with `cms-auditor-backup`; the file is `cms-auditor-<UTC time>.dump.enc`.
+
+- Without the drop-in the job cannot write, and the unit fails.
 - `pg_dump` of the same PostgreSQL version as the server must be on the computer.
-- The plain dump never reaches the disk. A backup that fails leaves no file and ends with exit code 1.
+- The plain dump never reaches a disk. A backup that fails leaves no file.
 - The folder must exist. A file is never replaced. Keep the file name: a renamed backup is refused.
 - A file whose name begins with `.backup-` is left by a run that was stopped. It cannot be opened. Remove it.
-- On a test machine, a database of 320 MiB with data that does not compress took 27 seconds; `pg_dump` alone took 26.
-- The table `sessions` holds who is signed in now. No account but `cms_app` may read it, so the backup leaves it out. After a restore, every officer signs in again.
+- The table of open sign-ins is left out. After a restore, every officer signs in again.
 - A backup made in this way raises no alert. A command that is refused, or the use of `psql` with this account, raises one.
+
+**Nobody is told in the application when a nightly run fails.** The unit is marked as failed, and that is all. No screen and no alert shows it. So the named person of each server looks every working day:
+```
+systemctl --failed
+ls -l <folder of the backup store>
+```
+Expected: no failed unit, and a backup file of last night.
+
+### 13.1 The restore drill
+The drill shows that a backup can be restored and that the copy is right. It restores into an **empty** database on a spare computer. It does not touch a running database and it puts nothing on hold.
+
+**Who takes part**
+- The named person of the server whose backup is tested runs the drill: for Server 1 the person for the main server, for the Auditor server the person for the Auditor server.
+- The Lab Manager and the Auditor bring the private key, and take it away again.
+
+**Once: prepare the spare computer**
+1. Its disk is encrypted (section 2.1). The restored copy holds case data.
+2. Install PostgreSQL, the same major version as the servers, and copy `cms-server` and `cms-auditor` to `/opt/cms/`.
+3. Make the account of the drill. It needs no right except to own the empty database:
+```
+sudo -u postgres psql -c "CREATE ROLE cms_drill LOGIN" -c "\password cms_drill"
+```
+Allow it to sign in: `local all cms_drill scram-sha-256` in `pg_hba.conf`.
+
+**Each drill**
+1. Make the empty database:
+```
+sudo -u postgres psql -c "CREATE DATABASE drill OWNER cms_drill"
+```
+2. Bring the newest backup file on removable media, the private key, and the Auditor's public signing key `auditor-signing.pub`.
+3. Write `drill.json`, mode 0600:
+```
+{
+  "database": "postgres://cms_drill:<password>@/drill?host=/var/run/postgresql",
+  "auditor_key": "<path>/auditor-signing.pub"
+}
+```
+4. Run it. Use a new report name each time; a report is never replaced.
+```
+/opt/cms/cms-server  restore-drill -config drill.json -key backup.key -in cms-<UTC time>.dump.enc -report drill-<date>.txt
+/opt/cms/cms-auditor restore-drill -config drill.json -key backup.key -in cms-auditor-<UTC time>.dump.enc -report drill-auditor-<date>.txt
+```
+The first line is for a backup of Server 1, the second for one of the Auditor server. Each needs its own empty database.
+
+5. Read the report. It begins with `Result: PASSED` or `Result: FAILED`. A failed drill names the reason. Tell the Lab Manager and the Auditor, and keep the backup file.
+6. Remove the copy, and take the private key away:
+```
+sudo -u postgres psql -c "DROP DATABASE drill"
+```
+7. Fill in the form below and keep it with the report.
+
+**What the drill checks**
+- The whole backup is accepted before anything is restored: not changed, not cut, not renamed, and this key.
+- Every block against its code and the chain.
+- Every receipt against its block and the Auditor's key.
+- For Server 1, if `drill.json` names the running Auditor: for each case, the Auditor's signed count.
+
+**Comparing with the running Auditor (Server 1 only).** Add to `drill.json` the four entries `auditor_url`, `auditor_fingerprint`, `tls_cert` and `tls_key`, as in `cms-server.json` (section 10.3).
+- The Auditor answers only the main server's certificate. So the spare computer then needs `main.crt` and `main.key`, and a firewall rule to the Auditor's port. With that key it can act as Server 1 towards the Auditor. Decide this with the Auditor, and remove the key and the rule after the drill.
+- Without these entries, or when the Auditor does not answer, the drill goes on and the report says `Auditor: not compared`.
+- An answer that the Auditor did not sign fails the drill.
+- The blocks that belong to no case (user changes) are not compared with the Auditor.
+
+**Form: result of a restore drill**
+
+| Item | Entry |
+|---|---|
+| Date of the drill | |
+| Server (main or Auditor) | |
+| Backup file | |
+| SHA-256 of the backup (from the report) | |
+| Result (PASSED or FAILED) | |
+| Last record (from the report) | |
+| Auditor compared (main server only) | |
+| Time taken | |
+| Spare database removed and private key taken away | |
+| Remarks, and the reason if failed | |
+| Name and signature of the person who ran it | |
+| Name and signature of the Lab Manager | |
+| Name and signature of the Auditor | |
+
+- Tried on test data of 232 MB (Server 1) and 334 MB (Auditor): the backups took 3 and 7 seconds, each drill under 5 seconds. Real data will differ. **Not tried:** two real machines.
 
 **Restoring the main server**
 1. Done by the person for the main server.
@@ -803,7 +916,7 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 6. A full check must match the Auditor's copy before work starts again.
 
 - Maintenance windows: **Not available yet.**
-- The restore drill: **Not available yet (feature F9.2).**
+- Before a restore is needed, the drill of section 13.1 shows that the backup is good.
 
 **Restoring records after a hold**
 1. Read the alert on the Auditor server: `SELECT alert_no, detail FROM alerts WHERE kind = 'mismatch';`. It names each record and field, the right value and the value found.
@@ -816,11 +929,27 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 - There is no command that restores by itself.
 
 **Restoring the Auditor server**
-1. Restore the Auditor's database from its backup. **Backup of the Auditor server: not available yet (feature F9.2).**
-2. Before `serve`, run `cms-auditor restored -config <file>`. It holds the whole ledger.
-3. Start `cms-auditor serve -config <file>`.
-4. The Lab Manager and the Auditor compare the number of blocks and the root with the last checkpoint on the removable media.
-5. Both sign the release. **No screen for this yet (feature F6.14).**
+1. Done by the person for the Auditor server. Open the backup with the private key, on an encrypted disk:
+```
+cms-server backup-open -key backup.key -in cms-auditor-<UTC time>.dump.enc -out auditor.dump
+```
+2. Restore into an empty database. **On a new server,** the accounts must exist first:
+```
+sudo -u postgres psql -c "CREATE DATABASE cms_setup"
+sudo -u postgres /opt/cms/cms-auditor install -db "host=/var/run/postgresql dbname=cms_setup"
+sudo -u postgres psql -c "DROP DATABASE cms_setup"
+
+sudo -u postgres psql -c "CREATE DATABASE <Auditor database>"
+sudo -u postgres pg_restore --exit-on-error -d "host=/var/run/postgresql dbname=<Auditor database>" auditor.dump
+sudo -u postgres /opt/cms/cms-auditor install -db "host=/var/run/postgresql dbname=<Auditor database>"
+```
+The last command gives the database its access rules again.
+
+3. Delete `auditor.dump`. Set the passwords of `cms_auditor` and `cms_auditor_backup`, add the sign-in rules (section 10.2), and put back the keys and the configuration file.
+4. Before `serve`, run `cms-auditor restored -config <file>`. It holds the whole ledger.
+5. Start `cms-auditor serve -config <file>`.
+6. The Lab Manager and the Auditor compare the number of blocks and the root with the last checkpoint on the removable media.
+7. Both sign the release. **No screen for this yet (feature F6.14).**
 
 ## 14. Checks after installation
 
@@ -923,7 +1052,7 @@ Expected: `.csv` log files, owner `postgres`, group `cms-dblog`, rights `-rw-r--
 | Change a test row: an alert within 60 seconds | The comparison is built: on a test system, change one row as `cms_app`, wait 60 seconds, then on the Auditor server run `SELECT alert_no, time, kind, detail FROM alerts;` in its database. The alert from the command log comes within seconds. On the Auditor server, `SELECT alert_no, time, kind, reason FROM alerts;` shows it; the command is in the table `db_log` |
 | The Super Admin is refused case records and their own activity log | **Not available yet (features F7.2 and F7.3)** |
 | Release is refused when the Auditor cannot be reached | **Not available yet (feature F6.9)** |
-| Restore drill | **Not available yet (feature F9.2)** |
+| Restore drill | Built: section 13.1. A nightly run that fails is seen only with `systemctl --failed` |
 | Pages respond in time under load | **Not available yet (feature F9.3)** |
 | Administrator sessions are recorded | **Not available yet (feature F9.1)** |
 
@@ -945,6 +1074,9 @@ Software version (commit): ______________________  Date of installation: _______
 | 10 | First users registered, their passwords and authenticator devices set, and first blocks checked by the Auditor | [ ] | |
 | 11 | Checks of section 14 passed | [ ] | |
 | 12 | Items still "Not available yet" listed and accepted | [ ] | |
+| 13 | Nightly timers of both servers running, and first backups made | [ ] | |
+| 14 | First restore drill of both backups passed (section 13.1) | [ ] | |
+| 15 | Person and day named for the daily look for failed runs (section 13) | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|

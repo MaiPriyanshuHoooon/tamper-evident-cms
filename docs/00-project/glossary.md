@@ -116,4 +116,6 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Clock difference**: how far a server's clock is from the Auditor's clock. More than 60 seconds is an alert.
 - **Encrypted backup** [L 38]: a copy of the database that is locked as it is made. The server holds only the key that locks; the key that opens is kept off the server.
 - **Second store** [L 23]: another write-once storage that gets a copy of each evidence file every night.
+- **Restore drill** [L 49]: a backup is restored into an empty database on a spare computer, the copy is checked and the result is written in a report.
+- **Timer (systemd)** [L 49]: the part of Linux that starts a job at a set time. A job that fails is marked as a failed unit.
 - **Health figures**: the four numbers that a Super Admin's database account may see: size of the database, sessions, their limit and running time.

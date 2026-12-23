@@ -7,4 +7,4 @@
 - A large file is locked in **pieces**, so it never has to fit in memory. Each piece has a number built in, so pieces cannot be moved. The last piece is marked, so a cut file is noticed.
 - The price: **lose the private key and every backup is lost**.
 - What it does not prove: who made the file. Anyone with the public key can make one. So a restored database is compared with the Auditor's copy.
-- Where: `server/internal/backup/backup.go`, `server/cmd/cms-server/backup.go`.
+- Where: `server/internal/backup/backup.go`, `server/internal/backup/job.go`.

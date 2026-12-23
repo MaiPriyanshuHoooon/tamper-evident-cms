@@ -98,8 +98,8 @@ How to maintain this file:
 3. Administrators cannot open their own activity log: no one can read the log on the main server. <!-- FR-ADM-02 | shipped -->
 4. The Super Admin's database account may view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | shipped -->
 5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | planned -->
-6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. <!-- FR-ADM-05 | planned -->
-7. One named person for the main server, who also carries out database upgrades and restores in a maintenance window and runs the restore drill, and one for the evidence storage; the master password sealed in two halves. <!-- FR-ADM-06 | planned -->
+6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. Built: the encrypted nightly backup of the Auditor server. The named person and the disk encryption are steps of the installation guide. <!-- FR-ADM-05 | shipped -->
+7. One named person for the main server, who also carries out database upgrades and restores in a maintenance window and runs the restore drill, and one for the evidence storage; the master password sealed in two halves. Built: the restore drill that this person runs. <!-- FR-ADM-06 | planned -->
 8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->
 
 ## 7. Presentation, Reporting and Court Package
@@ -127,7 +127,7 @@ How to maintain this file:
 ## 11. Deployment and Administration
 1. Runs on two servers at minimum (application server and separate Auditor server) with write-once storage and backup; a live standby server and a backup site can be added without software change. <!-- reference: hardware PDF | planned -->
 2. No graphics processor required. <!-- hardware PDF | planned -->
-3. Nightly encrypted backup and a tested restore procedure. <!-- NFR-AVL-01 | planned P2 -->
+3. Nightly encrypted backup and a tested restore procedure. Built: nightly timers for the database of both servers, and a restore drill that writes a report. A nightly run that fails is marked as a failed unit on the server; nobody is told of it in the application. The weekly off-site copy is not built. <!-- NFR-AVL-01 | shipped -->
 4. Evidence files copied every night to a second write-once store. <!-- NFR-AVL-02 | shipped -->
 5. Pages respond in under 2 seconds for 50 simultaneous users on the Option 1 hardware, including the check made when a case is opened. <!-- NFR-PERF-01 | planned P2 -->
 

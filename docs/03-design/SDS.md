@@ -130,6 +130,8 @@ gateway_sessions(…)                                                  -- P2
 ```
 A case is **on hold** when `holds` has a row without a row in `releases`.
 
+**Accounts of this database:** `cms_owner` owns the tables and cannot sign in; `cms_auditor` is the service account; `cms_auditor_backup` only reads, for the backup (§2.9).
+
 **Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` (§5.4), `held_block`, `refused` or `restored` (§7). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Open transactions (may be rewritten).** `open_writes` holds, for each database session with a transaction that is still open, what the command log has shown of it (§6). It proves nothing; the records are in `db_log`. It is kept so that a restart of the Auditor forgets nothing.
@@ -185,12 +187,12 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 
 `limit:` the chain heads are stored on the Auditor only. Someone who can switch off the Auditor database's triggers can remove the newest entries and heads together. Sending the head to the main server is not built.
 
-### 2.9 Encrypted backup of the main database (FR-ADM-03, ADR-024)
-`cms-server backup -config <file>` makes one backup. `cms-server backup-open -key <private key> -in <backup> -out <dump>` opens it for `pg_restore`.
-- **Account:** signs in as `cms_backup` and as no other. The configuration holds `database` (a `postgres://` address), `public_key` and `dir`, and only its owner can use it.
-- **Dump:** `pg_dump`, custom format, without the table `sessions`. The password goes to `pg_dump` in its environment, not on its command line.
+### 2.9 Encrypted backups and the restore drill (FR-ADM-03, FR-ADM-05, NFR-AVL-01, ADR-024, ADR-032)
+Both servers use package `backup`. `cms-server backup -config <file>` and `cms-auditor backup -config <file>` each make one backup. `cms-server backup-open -key <private key> -in <backup> -out <dump>` opens it for `pg_restore`.
+- **Account:** `cms-server` signs in as `cms_backup` and `cms-auditor` as `cms_auditor_backup`, each as no other. The configuration holds `database` (a `postgres://` address), `public_key` and `dir`, and only its owner can use it.
+- **Dump:** `pg_dump`, custom format. Server 1 leaves out the table `sessions`. The Auditor keeps the table of its own pages' sessions, `page_sessions`, and leaves out its rows. The password goes to `pg_dump` in its environment, not on its command line.
 - **Streamed:** the dump goes from `pg_dump` into the encryption. The plain dump never reaches a disk, and memory does not grow with the database.
-- **File:** `cms-<UTC time>.dump.enc`, mode 0600. It is written under a temporary name and gets this name only after `pg_dump` ended well and the file is on disk. No file is replaced. A folder that is not there is not made.
+- **File:** `cms-<UTC time>.dump.enc`, on the Auditor server `cms-auditor-<UTC time>.dump.enc`, mode 0600. It is written under a temporary name and gets this name only after `pg_dump` ended well and the file is on disk. No file is replaced. A folder that is not there is not made.
 - **Form:** HPKE (RFC 9180), base mode, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM, one context for the whole file. Numbers are big endian.
 
 | Part | Size |
@@ -205,7 +207,20 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
   - Every record but the last holds 65536 bytes of the dump. The last holds 0 to 65536.
 - So a changed, cut, added, moved or renamed backup is refused. `backup-open` writes the dump only when the whole file was accepted.
 - **Limit:** anyone who has the public key can make a backup. So after a restore the database must match the Auditor's copy (§5.3).
-- **Not built (F9.2):** the nightly timer, the off-site copy, the Auditor server's own backup and the restore drill.
+- **Account `cms_auditor_backup`:** made by `cms-auditor install`. `CONNECT` on the Auditor's database, `USAGE` on the schemas `public`, `expected` and `rebuilt`, `SELECT` on their tables and numberings, also on those of later migrations (migration 0070 sets default rights). It is a member of no account.
+- **Nightly runs:** systemd timers in `deploy/systemd/`, carried in the release. A failed run is a failed unit. **Limit:** nothing tells a user of the application.
+
+**Restore drill:** `restore-drill -config <file> -key <private key> -in <backup> -report <new file>`, in both programs.
+1. Refuse a report name that exists. Work out the SHA-256 of the backup.
+2. Refuse a database that holds any table, view or numbering. Nothing is written to it.
+3. Open the whole backup and throw the result away. Only an accepted backup is restored.
+4. Open it again into `pg_restore` (one transaction, `--no-owner --no-privileges`). The plain dump never reaches a disk.
+5. Check the copy: every block against its code and the chain (§3), every receipt against its block and the Auditor's key (§3.6). A block without a receipt is no fault.
+6. Server 1 only, when the configuration names the Auditor: the signed count of each case (§3.6). The copy may hold fewer blocks than the Auditor, never more; with the same number the newest must be the same. No answer: the report says "not compared". A wrong answer fails the drill.
+7. Write the report (`PASSED` or `FAILED`, file, fingerprint, start in IST, time taken, last record, reason). The exit code is 0 only when passed.
+
+- The drill places no hold and leaves the restored database for a person to remove.
+- **Not built:** the off-site copy, and the removal of old backups.
 
 ## 3. Ledger
 

@@ -266,6 +266,15 @@ The key that opens the backups is with you. Without it no backup can be opened.
 3. A message "the backup was not opened" means the file was changed, cut or renamed, or the key is wrong. No dump is written.
 4. The restore is done by the named server person (installation guide, section 13). Delete `cms.dump` afterwards.
 
+### Restore drill (Lab Manager and Auditor)
+A drill shows that a backup can be restored. It uses a spare computer and changes nothing on the servers.
+1. Bring the private key to the named server person, who runs the drill (installation guide, section 13.1).
+2. Read the report together. It begins with `Result: PASSED` or `Result: FAILED`.
+3. Sign the form of section 13.1. Take the private key away again.
+4. A failed drill: keep the backup file and record the reason as an incident.
+
+The system does not tell you when a nightly backup fails. The named server person looks for this every working day.
+
 ## 8. Status words
 | Shown | Means |
 |---|---|

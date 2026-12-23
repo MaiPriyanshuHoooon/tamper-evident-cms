@@ -41,3 +41,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 35 | [Numbering without gaps](35-numbering-without-gaps.md) | FR-LOG-01 |
 | 37 | [Keeping a "no" when the judge cannot be reached](37-saying-no-when-the-judge-is-away.md) | FR-ALR-03 |
 | 38 | [Locking a backup with one key, opening it with another](38-locking-with-one-key-opening-with-another.md) | FR-ADM-03 |
+| 49 | [Testing a backup by restoring it](49-testing-a-backup-by-restoring-it.md) | NFR-AVL-01 |
