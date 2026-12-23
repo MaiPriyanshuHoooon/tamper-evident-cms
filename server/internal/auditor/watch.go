@@ -133,10 +133,11 @@ func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
 	if now.Sub(since) <= overdueAfter {
 		return false, nil
 	}
-	// One alert for one silence: none yet since the last comparison.
+	// One alert for one silence: none yet since the last comparison. The alert names that comparison, not the
+	// newest check now stored: one that has finished since it was read would hide the next silence.
 	res, err := a.conn.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
-		SELECT $1::timestamptz, $2::text, '[]', (SELECT coalesce(max(id), 0) FROM public.checks)
-		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3)`,
+		SELECT $1::timestamptz, $2::text, '[]', $3::bigint
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3::bigint)`,
 		now.UTC(), AlertNoComparison, id)
 	if err != nil {
 		return false, fmt.Errorf("auditor: store the alert: %w", err)
