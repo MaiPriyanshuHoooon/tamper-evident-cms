@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M7 F7.4 and F7.7; most of M5 F5.3; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.14 with the open parts of F6.11 and F6.12 (tests written, D-56); F6.15 with the rest of F5.3.
+- **Last feature done:** M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; most of M5 F5.3; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); M6 F6.15 with the rest of F5.3; M8 F8.1, F8.2, F8.3, F8.7. All features of M7 are built: its code review, then its security audit, come next.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -33,7 +33,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q13 · Time for the second officer (F5.9).** When two or three officers must sign one action, is 10 minutes enough for the next officer to sign at another computer? *Going on with:* 10 minutes; after that the officers start again.
 - [ ] **Q14 · Audit log, storage and time (D-53).** (a) How long must the audit log be kept? (b) How will the Auditor server get read-only access to the evidence storage, and at what hours may it read? (c) Who compares the clock with Indian Standard Time each month, against what source, and where is it written down? *Going on with:* nothing is deleted; files are read at night; the monthly comparison is not built.
 - [ ] **Q15 · Holds (D-54).** (a) If the Auditor refuses a record of the main server, must the whole system stop, as the SDS says, or is an alert enough? A fault in the program could then stop all work. (b) Who acts when the only Auditor or Lab Manager is away? (c) How is a hold closed when nothing had to be restored, for example after a mistake of the program? *Going on with:* (a) an alert; (b) nobody else; (c) with the same two signatures and a written cause. (d) If a changed record **cannot** be restored, may the case still be released with both signatures? The SRS seems to allow it (FR-ALR-04). Now such a case stays on hold.
-- [ ] **Q16 · Backup and second store (D-55).** (a) Who keeps the key that opens the backups, and where is its second copy? (b) On which machine is the second evidence store, and does it allow a file to be written once only? (c) How long are backups kept? (d) Are four health figures enough for the Super Admin? *Going on with:* the installation guide leaves the names open; nothing is deleted; four figures. (e) Must putting a lost evidence file back from the second store be a signed record in the ledger? Now it is only written in the incident record.
+- [ ] **Q16 · Backup and second store (D-55).** (a) Who keeps the key that opens the backups, and where is its second copy? (b) On which machine is the second evidence store, and does it allow a file to be written once only? (c) How long are backups kept? (d) Are four health figures enough for the Super Admin? *Going on with:* the installation guide leaves the names open; nothing is deleted; four figures. (e) Must putting a lost evidence file back from the second store be a signed record in the ledger? Now it is only written in the incident record. (f) Who must hear of a failed or missed backup, and how soon? Now it is only seen on the server itself. (g) On which computer is the restore drill done, how often, and who brings the key? (h) Where do the backups of the Auditor server go, and who keeps their key?
 - [ ] **Q17 · Broken seal at receipt (F5.3).** The seal number is right but the seal is broken. The server can record this, the present screen refuses it and sends the Analyst to the Lab Manager. Should the Analyst be able to record it and go on?
 - [ ] **Q18 · The Auditor's own server (D-56).** (a) Who sets up the Auditor's account there, and in whose presence? (b) Who keeps its key for the sign-in codes, and where is the copy? (c) From which computers may its pages be opened? (d) Must the Lab Manager also be able to sign in there when the main server is down?
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
@@ -56,6 +56,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M9 and M7 · F9.2, F7.5 — `feat(auditor): encrypted backup of the Auditor server by an account that only reads, and its restore drill`, `feat(backup): restore drill of the main server's backup, compared with the running Auditor`, `feat(ops): nightly backup and file copy as systemd timers carried in the release`
+- **Built:** both servers make an encrypted backup every night. One command tries a backup on a spare, empty database: it opens and restores it, checks every record and receipt, compares the cases with the Auditor and writes a short report. SRS: NFR-AVL-01, FR-ADM-05.
+- **Tried by hand:** backups of 232 and 334 MB in 4 and 7 seconds; both drills passed in 5 seconds or less; a changed file, a cut file, a wrong key and a database that is not empty were refused; the Auditor restored for real and everything on hold after it.
+- **Read first:** installation guide 13.1 (the drill with its form), `server/internal/backup/drill.go`, ADR-032
+- **Tests:** all Go packages passed.
+- **Check this:** D-58, Q16.
+- **Not done / uncertain:** nobody is told in the application when a nightly run fails. The timers were not yet run by a real system.
 
 ### [ ] M5 · F5.3, the screens of the other steps — `feat(web): the Lab Manager accepts or rejects a case from its row, and the server gives each officer the checked record of a case` and the ten commits after it
 - **Built:** a page for every step that had none: accept or reject, imaging, fingerprint mismatch, uploaded files, report, both reviews, "Not examined", re-sealing, keeping, sending again, corrections, change of analyst and of IO, user changes. Field names in plain words, also in the signing program.
@@ -536,6 +544,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ### [ ] D-1 · New dependencies: PostgreSQL driver and web toolchain — 2026-12-15
 - **Question:** Go has no PostgreSQL driver in its standard library; the web app needs a test runner. Which dependencies?  **Chosen:** `pgx/v5` (through `database/sql` only), Vite + React plugin + TypeScript + type packages, `vitest`; all pinned exactly ([ADR-015](docs/02-architecture/adr/ADR-015-build-and-test-dependencies.md), status Proposed).  **Why:** writing the wire protocol and SCRAM ourselves is security code we must not write; Vitest reuses Vite's build.  **Undo cost:** low (driver hidden behind `database/sql`).
+
+### [ ] D-58 · Backups and drill (F9.2, F7.5) — 2026-12-23
+- **Taken:** each server has its own backup account and its own key. The drill needs only one account with an empty database on a spare computer; it does not test accounts and rights. When the Auditor cannot be asked, the drill can still pass and its report says "not compared".
+- Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
+- The system deletes no old backup. The weekly copy off site is carried by hand.
 
 ### [ ] D-56 · The Auditor's screens (F6.14 with F6.11, F6.12) — 2026-12-23
 - **Taken:** only the Auditor signs in on the Auditor server. The screens have their own address; their settings are optional, so that an installation without them still starts. The accounts there are set up apart from the main server.
