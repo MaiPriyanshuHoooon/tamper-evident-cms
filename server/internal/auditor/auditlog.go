@@ -31,7 +31,7 @@ const (
 
 // AuditEntry is one stored event of the audit log.
 type AuditEntry struct {
-	No       int64     // the number the main server gave it
+	No       int64     // the number the main server gave it; 0 for an event of the Auditor's own
 	Received time.Time // by the Auditor's clock
 	auditlog.Event
 }
@@ -46,7 +46,10 @@ func link(prev [32]byte, v AuditEntry, again bool) ([32]byte, error) {
 	return sha256.Sum256(append(prev[:], raw...)), nil
 }
 
-const auditColumns = `main_no, received, again, time, user_id, role, ip, action, target, result, code`
+const (
+	auditColumns = `main_no, received, again, time, user_id, role, ip, action, target, result, code`
+	entryColumns = `coalesce(main_no, 0), received, again, time, user_id, role, ip, action, target, result, code`
+)
 
 func scanEntry(rows interface{ Scan(...any) error }, before ...any) (v AuditEntry, again bool, code []byte, err error) {
 	err = rows.Scan(append(before, &v.No, &v.Received, &again, &v.Time, &v.UserID, &v.Role, &v.IP, &v.Action, &v.Target,
@@ -64,7 +67,7 @@ func (a *Auditor) AuditLog(ctx context.Context) ([]AuditEntry, error) {
 		v, _, _, err := scanEntry(rows)
 		out = append(out, v)
 		return err
-	}, `SELECT `+auditColumns+` FROM public.audit_log ORDER BY event_no`)
+	}, `SELECT `+entryColumns+` FROM public.audit_log ORDER BY event_no`)
 	if err != nil {
 		return nil, fmt.Errorf("auditor: read the audit log: %w", err)
 	}
@@ -84,7 +87,12 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 	var highest, entries int64
 	var code []byte
 	var lastAgain bool
-	err = tx.QueryRowContext(ctx, `SELECT code, again FROM public.audit_log ORDER BY event_no DESC LIMIT 1`).Scan(&code, &lastAgain)
+	err = tx.QueryRowContext(ctx, `SELECT code FROM public.audit_log ORDER BY event_no DESC LIMIT 1`).Scan(&code)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	// The run of numbers used again is that of the main server's own entries.
+	err = tx.QueryRowContext(ctx, `SELECT again FROM public.audit_log WHERE main_no IS NOT NULL ORDER BY event_no DESC LIMIT 1`).Scan(&lastAgain)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -158,6 +166,40 @@ func (a *Auditor) keepHead(ctx context.Context, x auditlog.Execer, entries int64
 	return err
 }
 
+// logOwn adds an event of the Auditor's own to the audit log, in tx, which holds lockEvents.
+func (a *Auditor) logOwn(ctx context.Context, tx *sql.Tx, e auditlog.Event) error {
+	// The stored form of every event: the same limits on what a field holds.
+	raw, err := auditlog.Encode(e)
+	if err != nil {
+		return err
+	}
+	v := AuditEntry{Received: a.now().UTC().Truncate(time.Second)}
+	if v.Event, err = auditlog.Parse(raw); err != nil {
+		return err
+	}
+	var code []byte
+	var entries int64
+	err = tx.QueryRowContext(ctx, `SELECT code FROM public.audit_log ORDER BY event_no DESC LIMIT 1`).Scan(&code)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	err = tx.QueryRowContext(ctx, `SELECT entries FROM public.audit_heads ORDER BY id DESC LIMIT 1`).Scan(&entries)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	var prev [32]byte
+	copy(prev[:], code)
+	if prev, err = link(prev, v, false); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO public.audit_log (`+auditColumns+`, alg)
+			VALUES (NULL, $1, false, $2, $3, $4, $5, $6, $7, $8, $9, 'SHA-256')`,
+		v.Received, v.Time, v.UserID, v.Role, v.IP, v.Action, v.Target, v.Result, prev[:]); err != nil {
+		return err
+	}
+	return a.keepHead(ctx, tx, entries+1, prev)
+}
+
 // raise stores one alert.
 func (a *Auditor) raise(ctx context.Context, x auditlog.Execer, kind string, diffs []Difference, reason string) error {
 	if diffs == nil {
@@ -226,7 +268,7 @@ func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
 		}
 		copy(prev[:], code)
 		return nil
-	}, `SELECT event_no, `+auditColumns+` FROM public.audit_log ORDER BY event_no`); err != nil {
+	}, `SELECT event_no, `+entryColumns+` FROM public.audit_log ORDER BY event_no`); err != nil {
 		return nil, err
 	}
 	if count < most {

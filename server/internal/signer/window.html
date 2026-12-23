@@ -8,6 +8,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .Refresh}}<meta http-equiv="refresh" content="2">{{end}}
 <title>CMS Signing Program</title>
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -68,6 +69,29 @@
 <input type="hidden" name="request" value="{{.Request}}">
 <div class="buttons"><button name="do" value="cancel">Cancel</button></div>
 </form>
+{{else if eq .Kind "report"}}
+<h1>Report download</h1>
+<p>Case {{template "text" .Report.Case}}</p>
+{{template "holder" .}}
+<p class="muted">This program asks the Auditor server itself what was released for this case. Your DSC token identifies you to that server. Nothing is signed into the record.</p>
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="request" value="{{.Request}}">
+{{if .NeedPIN}}<p class="status">The token is locked. Type the PIN to go on.</p>
+{{template "pin"}}{{else}}<p class="status">Token unlocked for this sitting. No PIN needed.</p>{{end}}
+<div class="buttons"><button class="primary" name="do" value="confirm">Check with the Auditor</button><button name="do" value="cancel">Cancel</button></div>
+</form>
+<p class="note">Shown by the program on your computer, not by the web page.</p>
+{{else if eq .Kind "download"}}
+<h1>Report download</h1>
+<p>Case {{template "text" .Report.Case}}</p>
+{{if eq .Report.State "refused"}}<p class="problem" role="alert">{{template "text" .Report.Refusal}}</p>{{else}}
+<p>Release block #{{.Report.Release}}, asked directly from the Auditor server. Auditor's receipts and officers' signature valid.</p>
+{{range .Report.Files}}<section><dl><dt>Item</dt><dd>{{template "text" .Mark}}</dd><dt>Report signed by</dt><dd>{{template "text" .By}}</dd><dt>SHA-256</dt><dd class="code">{{.SHA256}}</dd></dl></section>{{end}}
+{{range .Report.NotExamined}}<p>Item {{template "text" .}}: released as not examined.</p>{{end}}
+{{if eq .Report.State "ready"}}<p class="status">Waiting for the report files from the web page. Nothing is saved until every one of them matches.</p>{{end}}
+{{if .Report.Saved}}<section><h2>Saved, each matching the released report</h2>{{range .Report.Saved}}<p class="code">{{template "text" .}}</p>{{end}}</section>{{end}}
+<p class="note">The download is recorded as an action of your sign-in, without a DSC signature.</p>
+{{end}}
 {{else if eq .Kind "signed"}}
 <h1>Signed</h1>
 {{range .Signed}}<div class="line"><div class="mark" aria-hidden="true">OK</div><div><p>{{template "text" .}}</p><p class="muted">Signed with your DSC at {{$.At}}</p></div></div>{{end}}

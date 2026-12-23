@@ -106,7 +106,7 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 | From | To | What for |
 |---|---|---|
 | Officers' computers (browser) | Server 1 | The web application, over HTTPS |
-| Officers' computers (signing program) | Auditor server | Receipts, release blocks and mismatch alerts, using the officer's DSC certificate |
+| Officers' computers (signing program) | Auditor server, port of `officers_listen` | Release blocks and mismatch alerts, using the officer's DSC certificate. Receipts: not built yet |
 | Server 1 | Auditor server | Blocks, receipts, holds, events, the database log, alerts. Both sides prove who they are with certificates |
 | Auditor server | Server 1 | Adding system blocks (HTTPS) |
 | Auditor server | Server 1, PostgreSQL | Checks, as `cms_auditor_ro`, read only |
@@ -471,7 +471,8 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage` and `second_storage`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`, `second_storage` and `officers_listen`.
+  - `officers_listen` is the address and port for the officers' signing programs, for example `"<Auditor server address>:8446"`. Use a port of its own, not the port of `listen`. Without it IOs cannot collect reports, and the log warns of this at start. Open this port to the officers' computers only.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
     `postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=<path>/ca.crt&sslcert=<path>/auditor.crt&sslkey=<path>/auditor.key`
@@ -745,6 +746,14 @@ Each person does this alone. Nobody else looks at the screen.
 - Install `ca.crt` so that the browser and the signing program trust the servers.
 - Lock the screen when away. Officers take their token with them.
 - The signing program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
+- To collect released reports, the IO's computer needs four more settings. Give all four or none.
+  - `-auditor https://<Auditor server address>:<port of officers_listen>`
+  - `-auditor-fingerprint <64 characters>`: run `openssl x509 -in auditor-server.crt -outform DER | sha256sum` on the Auditor server.
+  - `-auditor-key <file>`: the public half of the Auditor's signing key, a PEM file. On the Auditor server: `openssl pkey -in <signing_key file> -pubout -out auditor-signing.pub`.
+  - `-reports <full path of a folder>`: where checked reports are saved. It must exist, on a disk that supports hard links (NTFS, ext4). Only the officer should be able to open it.
+- Carry the fingerprint and the key on removable media. The program trusts the Auditor server by these two only, so protect them from change.
+- Without the four settings the program says that reports cannot be collected. Everything else works.
+- A token with an RSA key must offer RSA-PSS or raw RSA signing. Try each token model: a token that offers neither cannot connect to the Auditor server, and the program says so.
 - Starting it by itself when the officer signs in to Windows: not decided yet.
 - Checking the Auditor's receipts in the signing program: **Not available yet (feature F2.5, second part, with M6).**
 - **Browser policy.** Chrome and Edge block the call from the web page to the signing program unless it is allowed. Without it the sign-in page says that the signing program does not answer. Allow it for the CMS address only, by group policy:

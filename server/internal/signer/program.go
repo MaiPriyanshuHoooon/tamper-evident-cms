@@ -3,8 +3,11 @@
 // officer reads, picks files, types the PIN and clicks in the program's own
 // window, a page that the program serves itself and the CMS page cannot read.
 //
-// limit: the list of what was signed, the Auditor's receipts and the report
-// check of step 10 (SDS 11) are not built yet.
+// At step 10 it also gets the released report and checks it with the Auditor
+// server, which it asks itself (report.go).
+//
+// limit: the list of what was signed and the check of the Auditor's receipts of
+// those blocks (SDS 11) are not built yet.
 package signer
 
 import (
@@ -36,13 +39,15 @@ type Token interface {
 	Sign(msg []byte) ([]byte, error)
 }
 
-// Config is what the program needs. All of it is required.
+// Config is what the program needs. All of it is required but Auditor.
 type Config struct {
 	Token  Token
 	Origin string // the CMS web page, for example https://cms.lab.example
 	Addr   string // the loopback address the program listens on, with its port
 	Now    func() time.Time
 	Open   func(url string) error // shows the program's window
+	// Auditor is the Auditor server that reports are checked with (step 10). Without it no report is taken.
+	Auditor *AuditorLink
 }
 
 // Program is one running signing program. It is safe for concurrent use.
@@ -61,6 +66,7 @@ type Program struct {
 	lastUse  time.Time
 	requests []*request // oldest first
 	signed   *request   // the last signature, shown in the window
+	report   *request   // the last report asked for, shown in the window
 }
 
 // sitting is one sign-in (FR-SIG-05).
@@ -87,6 +93,11 @@ func New(cfg Config) (*Program, error) {
 	if n, e := strconv.Atoi(port); err != nil || e != nil || n < 1 || n > 65535 || host != "127.0.0.1" {
 		return nil, fmt.Errorf("signer: the address %q must be 127.0.0.1 with a port", cfg.Addr)
 	}
+	if cfg.Auditor != nil {
+		if err := cfg.Auditor.check(); err != nil {
+			return nil, err
+		}
+	}
 	return &Program{cfg: cfg, secret: rand.Text()}, nil
 }
 
@@ -100,6 +111,9 @@ func (p *Program) Handler() http.Handler {
 	api.HandleFunc("POST /v1/files", p.askFile)
 	api.HandleFunc("GET /v1/files/{id}", p.pollFile)
 	api.HandleFunc("GET /v1/files/{id}/content", p.fileContent)
+	api.HandleFunc("POST /v1/reports", p.askReport)
+	api.HandleFunc("GET /v1/reports/{id}", p.pollReport)
+	api.HandleFunc("POST /v1/reports/{id}/file", p.receiveReport)
 	api.HandleFunc("POST /v1/end", p.endSitting)
 
 	window := http.NewServeMux()
@@ -172,7 +186,14 @@ func (p *Program) expire() error {
 	now := p.cfg.Now()
 	p.requests = slices.DeleteFunc(p.requests, func(r *request) bool {
 		// A picked file is kept for the sitting.
-		return now.Sub(r.at) > requestExpiry && !(r.kind == kindFile && r.state == done)
+		old := now.Sub(r.at) > requestExpiry && !(r.kind == kindFile && r.state == done)
+		if old && r.kind == kindReport {
+			p.discard(r.report) // nothing unchecked stays on the disk
+			if p.report == r && r.state == ready {
+				p.report = nil
+			}
+		}
+		return old
 	})
 	// limit: idle counts only what this program sees (sign and file requests,
 	// clicks in its window), not work in the CMS page, so it can lock a little
@@ -191,6 +212,7 @@ func (p *Program) lock() error {
 
 // end ends the sitting: sign-out or token removal (FR-AUTH-05). p.mu is held.
 func (p *Program) end() error {
+	p.dropReports()
 	p.sitting, p.requests, p.signed = nil, nil, nil
 	return p.lock()
 }

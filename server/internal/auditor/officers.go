@@ -1,0 +1,400 @@
+package auditor
+
+// The address for the officers' signing programs (F6.15, FR-AUD-12, FR-SIG-04; SDS 5.2 step 4). It is not the
+// main server's: the main server is not trusted, and at step 10 the IO's program asks the Auditor directly. A
+// program shows the officer's DSC certificate in the TLS handshake. It can read the release of the officer's own
+// case and report a report that differs; it can give the Auditor no block and change nothing. Every call is in
+// the audit log, with the officer as user.
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
+)
+
+// AlertReportMismatch is a report that reached an IO and is not the one that was released.
+const AlertReportMismatch = "report_mismatch"
+
+const (
+	// mismatchLimit is how many such alerts one officer raises in an hour.
+	mismatchLimit    = 5
+	maxMismatchBody  = 4 << 10
+	actionRelease    = "report.released"
+	actionSignReport = "report.signed"
+	routeReleases    = "GET /releases"
+	routeMismatch    = "POST /alerts/report-mismatch"
+)
+
+// OfficerTLS is the TLS setting of the officers' address: TLS 1.3, and a client certificate is required. No
+// authority is consulted in the handshake, which only proves that the caller holds the certificate's key: each
+// call then judges the certificate against the Auditor's own user records and revocation lists.
+func OfficerTLS(cert tls.Certificate) *tls.Config {
+	return &tls.Config{
+		MinVersion:             tls.VersionTLS13,
+		Certificates:           []tls.Certificate{cert},
+		ClientAuth:             tls.RequireAnyClientCert,
+		SessionTicketsDisabled: true,
+	}
+}
+
+// Officers serves the signing programs. Nothing of Handler is on it.
+func (a *Auditor) Officers() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /releases/{case}", a.getRelease)
+	mux.HandleFunc("POST /alerts/report-mismatch", a.postMismatch)
+	return mux
+}
+
+// officeCall is one call of an officer's program, as the audit log will have it.
+type officeCall struct {
+	a     *Auditor
+	w     http.ResponseWriter
+	r     *http.Request
+	event auditlog.Event
+}
+
+// answerError stores the entry of a call that is not answered with what it asked for, and answers.
+func (c *officeCall) answerError(status int, result, words string) {
+	c.event.Result = "refused:" + result
+	if err := c.a.logCall(context.WithoutCancel(c.r.Context()), c.event); err != nil {
+		log.Printf("auditor: an officer's call was not recorded in the audit log: %v", err)
+		status, words = http.StatusInternalServerError, "the call could not be recorded"
+	}
+	http.Error(c.w, words, status)
+}
+
+func (c *officeCall) fault(err error) {
+	log.Printf("auditor: %s: %v", c.event.Action, err)
+	c.answerError(http.StatusInternalServerError, "fault", "the Auditor could not answer")
+}
+
+// logCall adds one event of the Auditor's own to the audit log.
+func (a *Auditor) logCall(ctx context.Context, e auditlog.Event) error {
+	tx, err := a.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // no effect after Commit
+	if err := lock(ctx, tx, lockEvents); err != nil {
+		return err
+	}
+	if err := a.logOwn(ctx, tx, e); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// caller takes the call only from an active IO whose DSC certificate is good now. ok is false when the call has
+// been answered.
+func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) (c *officeCall, ok bool) {
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		ip = r.RemoteAddr
+	}
+	c = &officeCall{a: a, w: w, r: r, event: auditlog.Event{Time: a.now(), IP: ip, Action: action, UserID: "unknown"}}
+	refused := func() (*officeCall, bool) {
+		c.answerError(http.StatusForbidden, "certificate", "this certificate may not ask")
+		return c, false
+	}
+	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
+		return refused()
+	}
+	registered := sha256.Sum256(r.TLS.PeerCertificates[0].Raw)
+	blocks, err := a.blocksOf(r.Context(), `case_ref IS NULL ORDER BY n`)
+	var list []users.User
+	if err == nil {
+		list, err = users.Project(blocks)
+	}
+	if err != nil {
+		c.fault(fmt.Errorf("stored user blocks: %w", err))
+		return c, false
+	}
+	i := slices.IndexFunc(list, func(u users.User) bool { return u.CertSHA256 == registered })
+	if i < 0 {
+		return refused()
+	}
+	c.event.UserID, c.event.Role = list[i].UserID, string(list[i].Role)
+	if !list[i].Active || list[i].Role != auth.IO {
+		return refused()
+	}
+	_, err = auth.CurrentList(r.Context(), a.conn, r.TLS.PeerCertificates, a.roots, registered, a.now())
+	if errors.Is(err, auth.ErrSignInRefused) {
+		return refused()
+	}
+	if err != nil {
+		c.fault(err)
+		return c, false
+	}
+	return c, true
+}
+
+// ownCaseBlocks returns the blocks of the case when the officer of the call is its IO now. No case and another
+// officer's case get the same answer.
+func (a *Auditor) ownCaseBlocks(c *officeCall, ref string) ([]ledger.Block, bool) {
+	var blocks []ledger.Block
+	var io string
+	var err error
+	if cases.ValidRef(ref) {
+		c.event.Target = ref
+		blocks, err = a.blocksOf(c.r.Context(), `case_ref = $1 ORDER BY case_seq`, ref)
+		if err == nil && len(blocks) > 0 {
+			io, _, err = workflow.Officers(blocks)
+		}
+	}
+	switch {
+	case err != nil:
+		c.fault(err)
+	case io == "" || io != c.event.UserID:
+		c.answerError(http.StatusNotFound, "not_found", "there is no such case of yours")
+	default:
+		return blocks, true
+	}
+	return nil, false
+}
+
+// shownBlock is a block of the case with its receipt, and the name of who signed it (for the screen only).
+type shownBlock struct {
+	Envelope []byte         `json:"envelope"`
+	Receipt  ledger.Receipt `json:"receipt"`
+	By       string         `json:"by"`
+}
+
+type releaseAnswer struct {
+	Count   ledger.CaseCount `json:"count"`
+	Release shownBlock       `json:"release"`
+	Reports []shownBlock     `json:"reports"`
+}
+
+var errNotReleased = errors.New("the case is not released")
+
+func (a *Auditor) getRelease(w http.ResponseWriter, r *http.Request) {
+	c, ok := a.caller(w, r, routeReleases)
+	if !ok {
+		return
+	}
+	nonce := r.URL.Query().Get("nonce")
+	if nonce == "" || len(nonce) > maxNonce {
+		c.answerError(http.StatusBadRequest, "bad_request", "a number used once is required")
+		return
+	}
+	ref := r.PathValue("case")
+	blocks, ok := a.ownCaseBlocks(c, ref)
+	if !ok {
+		return
+	}
+	// The count is taken after the blocks, so it is never behind the release that is sent with it.
+	count, err := a.caseCount(r.Context(), ref, nonce)
+	if err != nil {
+		c.fault(err)
+		return
+	}
+	if count.Held {
+		c.answerError(http.StatusLocked, "held", "the case is on hold")
+		return
+	}
+	out, err := a.release(r.Context(), blocks)
+	if errors.Is(err, errNotReleased) {
+		c.answerError(http.StatusConflict, "out_of_order", "the case is not released")
+		return
+	}
+	if err != nil {
+		c.fault(err)
+		return
+	}
+	out.Count = count
+	body, err := json.Marshal(out)
+	if err != nil {
+		c.fault(err)
+		return
+	}
+	// What cannot be recorded is not shown.
+	c.event.Result = "ok"
+	if err := a.logCall(r.Context(), c.event); err != nil {
+		log.Printf("auditor: an officer's call was not recorded in the audit log: %v", err)
+		http.Error(w, "the call could not be recorded", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if _, err := w.Write(body); err != nil {
+		log.Printf("auditor: send a release: %v", err)
+	}
+}
+
+// release picks the last report.released block of the case and the report.signed blocks that hold the reports it
+// names, in ledger order.
+func (a *Auditor) release(ctx context.Context, blocks []ledger.Block) (releaseAnswer, error) {
+	out := releaseAnswer{Reports: []shownBlock{}}
+	var released ledger.Block
+	wanted := map[string]*[32]byte{}
+	var named []ledger.Block
+	// Backwards, so that the release comes first and each report is taken from its latest block.
+	for _, b := range slices.Backward(blocks) {
+		e, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			return out, fmt.Errorf("stored block %d: %w", b.N, err)
+		}
+		action, _, data, err := ledger.Said(e.Content)
+		if err != nil {
+			return out, fmt.Errorf("stored block %d: %w", b.N, err)
+		}
+		switch {
+		case released.N == 0 && action == actionRelease:
+			released = b
+			if wanted, err = ledger.ReleasedReports(data); err != nil {
+				return out, fmt.Errorf("stored block %d: %w", b.N, err)
+			}
+		case released.N != 0 && action == actionSignReport:
+			signed, err := ledger.SignedReports(data)
+			if err != nil {
+				return out, fmt.Errorf("stored block %d: %w", b.N, err)
+			}
+			used := false
+			for mark, sha := range signed {
+				if want := wanted[mark]; want != nil && *want == sha {
+					delete(wanted, mark)
+					used = true
+				}
+			}
+			if used {
+				named = append(named, b)
+			}
+		}
+	}
+	if released.N == 0 {
+		return out, errNotReleased
+	}
+	for mark, sha := range wanted {
+		if sha != nil {
+			return out, fmt.Errorf("block %d releases report %s of item %q, which no stored block signs", released.N, hex.EncodeToString(sha[:]), mark)
+		}
+	}
+	slices.Reverse(named)
+	noCase, err := a.blocksOf(ctx, `case_ref IS NULL ORDER BY n`)
+	if err != nil {
+		return out, err
+	}
+	people, err := users.Project(noCase)
+	if err != nil {
+		return out, fmt.Errorf("stored user blocks: %w", err)
+	}
+	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return out, err
+	}
+	defer tx.Rollback() // nothing is written
+	for i, b := range append([]ledger.Block{released}, named...) {
+		e, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			return out, err
+		}
+		if len(e.Signatures) == 0 {
+			return out, fmt.Errorf("stored block %d has no signature", b.N)
+		}
+		v := shownBlock{Envelope: b.Envelope, By: e.Signatures[0].By}
+		if j := slices.IndexFunc(people, func(u users.User) bool { return u.UserID == v.By }); j >= 0 {
+			v.By = people[j].Name
+		}
+		// A block without a receipt was stored during a hold, so the release is not yet complete.
+		v.Receipt, err = storedReceipt(ctx, tx, b.N)
+		if errors.Is(err, sql.ErrNoRows) {
+			return out, errNotReleased
+		}
+		if err != nil {
+			return out, fmt.Errorf("receipt of block %d: %w", b.N, err)
+		}
+		if i == 0 {
+			out.Release = v
+		} else {
+			out.Reports = append(out.Reports, v)
+		}
+	}
+	return out, nil
+}
+
+func (a *Auditor) postMismatch(w http.ResponseWriter, r *http.Request) {
+	c, ok := a.caller(w, r, routeMismatch)
+	if !ok {
+		return
+	}
+	var in struct {
+		Case     string `json:"case"`
+		Mark     string `json:"mark"`
+		Expected string `json:"expected"`
+		Computed string `json:"computed"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMismatchBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil || in.Mark == "" || len(in.Mark) > 64 || !isSHA256(in.Expected) || !isSHA256(in.Computed) {
+		c.answerError(http.StatusBadRequest, "bad_request", "the alert could not be read")
+		return
+	}
+	if _, ok := a.ownCaseBlocks(c, in.Case); !ok {
+		return
+	}
+	reason := fmt.Sprintf("the report of item %q of case %s that reached officer %s is not the one released",
+		in.Mark, in.Case, c.event.UserID)
+	stored, err := a.raiseMismatch(context.WithoutCancel(r.Context()), c.event,
+		Difference{Table: tableBlocks, Case: in.Case, Key: in.Mark, Field: "report", What: whatChanged, Right: in.Expected, Found: in.Computed}, reason)
+	switch {
+	case err != nil:
+		c.fault(err)
+	case !stored:
+		c.answerError(http.StatusTooManyRequests, "limit", "too many alerts from this officer in the last hour")
+	default:
+		log.Printf("cms-auditor: alert: %s", reason)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func isSHA256(s string) bool {
+	b, err := hex.DecodeString(s)
+	return err == nil && len(b) == sha256.Size
+}
+
+// raiseMismatch stores the alert and the entry of the call together, unless the officer has raised as many in the
+// last hour as one may. It raises no hold: a hold rests only on what the Auditor found itself (SDS 7.1).
+func (a *Auditor) raiseMismatch(ctx context.Context, e auditlog.Event, d Difference, reason string) (bool, error) {
+	tx, err := a.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() // no effect after Commit
+	if err := lock(ctx, tx, lockEvents); err != nil {
+		return false, err
+	}
+	var recent int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM public.audit_log
+			WHERE main_no IS NULL AND user_id = $1 AND action = $2 AND result = 'ok' AND received > $3`,
+		e.UserID, routeMismatch, a.now().UTC().Add(-time.Hour)).Scan(&recent); err != nil {
+		return false, err
+	}
+	if recent >= mismatchLimit {
+		return false, nil
+	}
+	if err := a.raise(ctx, tx, AlertReportMismatch, []Difference{d}, reason); err != nil {
+		return false, err
+	}
+	e.Result = "ok"
+	if err := a.logOwn(ctx, tx, e); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}

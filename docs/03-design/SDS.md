@@ -823,10 +823,12 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release; 204, or 409 |
 | Signing program → Auditor | `GET /receipts/{action_id}` | Receipts for blocks this officer signed; nothing else |
-| Signing program → Auditor | `GET /releases/{case_ref}` | The release block and the item report blocks it names, only for a case whose IO is this officer |
-| Signing program → Auditor | `POST /alerts/report-mismatch` | A step-10 mismatch, with the fingerprints; limited to a few per officer per hour |
+| Signing program → Auditor | `GET /releases/{case_ref}?nonce=` | The signed count, the release block and the item report blocks it names, each with its receipt; only for a case whose IO is this officer. 403 certificate, 404 not your case, 409 not released, 423 held |
+| Signing program → Auditor | `POST /alerts/report-mismatch` | A step-10 mismatch: case, item and both fingerprints; 204, at most 5 per officer per hour (429 after). Raises an alert, no hold |
 | Auditor → main | PostgreSQL as `cms_auditor_ro`; storage, read only | Checks |
 
+- **Officers' address** (ADR-030): `officers_listen` of `cms-auditor`, a port of its own. TLS 1.3; the program shows the officer's DSC certificate, and each call checks it against the Auditor's own user records and lists of cancelled DSCs. Each call is an entry of the audit log that the Auditor itself writes (`main_no` is empty). `GET /receipts/{action_id}` is not built yet.
+- **Report download:** the main server gives the IO the bytes (`GET /api/cases/report?case=&mark=`). The page hands them to the signing program (`POST /v1/reports`, `POST /v1/reports/{id}/file?mark=`), which saves them only when every report matches the fingerprint of the release.
 - **Certificates:** TLS 1.3 only. `cms-server` uses one certificate for the web pages and for its side of the feed. Each server holds the SHA-256 of the other's certificate and accepts no other, and none outside its validity dates (ADR-019).
 - **Size:** `POST /blocks` takes at most 2 MiB: a content of up to 1 MiB with its certificates and signatures. The main server does not save a larger block.
 - **Receipt signature:** ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `case_seq`, `code`, `late`, `n`, `time` (`case` and `case_seq` left out for a block of no case).

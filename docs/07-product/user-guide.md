@@ -83,7 +83,7 @@ The screens show the records of the system. No list is split into pages by the s
 - A case returned to you is shown as "Returned to the unit". It is always listed, also in a long table.
 - Select a case number to open its custody history.
 - A dash (—) means nothing is recorded.
-- Reports cannot be downloaded from the screen yet.
+- A released report is collected under **Reports ready**, through the signing program (2.4).
 
 **Custody history.** Enter the case reference and select **Open**.
 - **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
@@ -141,15 +141,25 @@ The pages then appear at once, without animation.
 3. For each item with a device lock, type the PIN, password or pattern again. The earlier one is never shown.
 4. **Next: review and sign** → **Sign**. The case goes back to the Lab Manager. The earlier versions stay in the record.
 
-Only the officer who holds the case can send it again. An item you leave out is shown as "removed". Do not give an item a mark that differs from an earlier mark only in capital letters.
+Only the officer who holds the case can send it again. An item you leave out is shown as "removed".
+- To take an item out, select **Remove** in its row and confirm. The files attached to it and its lock PIN go with it. A new item may get the same mark: it starts empty, so type its PIN again if it has one. The same **Remove** is there while you register a new case. Do not give an item a mark that differs from an earlier mark only in capital letters.
 
 ### 2.4 Receive the report and the items
-*Partly built. Downloading reports and court packages: not available yet. Signing for returned items is built.*
-1. **My cases** or **Reports ready** → download the report. The download goes only through your signing program. It checks each report against the fingerprint named in the release record, and shows you any difference.
-2. **Court packages** → download the package for the released case. The system checks the case and its files first, and refuses if they do not match.
-3. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who holds the case can sign: the one who registered it, or the new IO after a change of IO. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
+*Built: the report download and signing for returned items. Court packages: not available yet.*
+1. Open the **Dashboard**. Under **Reports ready**, select **Download** on the released case.
+   - The signing program's window asks you to check with the Auditor. Select **Check with the Auditor**.
+   - The program asks the Auditor server what was released. It does not believe the web page or the main server about this.
+   - The reports are saved in the reports folder of your computer only when every one matches the released one. The name of each file holds the case, the item and the start of its fingerprint. An earlier file is never written over.
+   - The download is recorded as a session action with the fingerprints. You sign nothing.
+   - An item released as "Not examined" has no report file.
+2. Nothing is saved when the case is on hold, the Auditor server cannot be reached, its answer cannot be trusted, or a report differs from the released one. The screen says which.
+   - If a report differs, the signing program tells the Auditor. Do not use the report. Tell the Auditor yourself too.
+   - If the window says the Auditor was **not** told, tell the Auditor yourself.
+3. If the screen says the report is saved but not recorded, select **Download** again.
+4. **Court packages** → download the package for the released case. The system checks the case and its files first, and refuses if they do not match.
+5. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who holds the case can sign: the one who registered it, or the new IO after a change of IO. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
 - You can sign for returned items only when every item of the case is re-sealed or kept. Until then the server refuses with "The case is not in a state for this action."
-4. The case closes when every item is returned, or kept by the laboratory with a signed reason. An item marked "Not examined" is also returned or kept.
+6. The case closes when every item is returned, or kept by the laboratory with a signed reason. An item marked "Not examined" is also returned or kept.
 
 ### 2.5 Correct a mistake after acceptance
 **My cases** → **Correct a record**. Choose what to correct, read the old value, type the new value and the reason, and sign.
@@ -187,7 +197,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - **Release the report:** select **Sign**. The server releases only when the Auditor server can be reached and has every record of the case. Otherwise it says why, and nothing is saved.
   - **Return for changes:** tick the items, give a reason for each, and sign.
   - You cannot do the final review if you did the technical review.
-  - The report files cannot be opened from this page yet.
+  - Under **Files**, select **Report** or **Log** to get a copy of the file of an item. The system checks it against its fingerprint before it gives it to you. The files cannot be opened while the case is on hold.
 - **Items of a case:** **Dashboard** → **Items**.
   - **Not examined:** offered for an item with a recorded mismatch. Give the reason and sign.
   - **Keep an item:** offered after release. Give the reason and sign. This applies to uploaded files and to items marked "Not examined" too. An uploaded file is not re-sealed, so it must be kept before any item of the case can be returned.
@@ -201,15 +211,16 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Amended report** (P2): reopen a released case. The old report stays.
 
 ## 4. Team Lead
-*Assigning analysts, change of analyst and the technical review are built. Naming an analyst for re-sealing has no screen yet.*
+*Assigning analysts, change of analyst, naming an analyst for re-sealing and the technical review are built.*
 - **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
 - **Change of analyst:** **Team** → **Change analyst**. Choose the new analyst for the item and sign. Each item is changed on its own. It is offered until the report of the item is signed.
   - If nobody has received the item yet, you sign alone.
   - If it has been received, you, the present analyst and the new analyst sign the same record. If the present analyst cannot sign, tick **The present analyst cannot sign** and write the reason; you and the new analyst sign.
   - This stays so for every later change of that item.
   - The new analyst checks the seal (or the fingerprint of an uploaded file) again before going on.
-- **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, another active analyst is named for the item, with a reason per item. Only the named analyst can then re-seal it. *No screen yet.*
-- **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. You cannot review a report you wrote, or a case that you registered or held as IO.
+- **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, another active analyst is named for the item, with a reason per item. Only the named analyst can then re-seal it.
+  - **Team** → **Released cases to be re-sealed** → **Name an analyst for re-sealing**. Tick the items, give each reason, choose the analyst, and sign.
+- **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. Under **Files** you can get a copy of each report and tool log. You cannot review a report you wrote, or a case that you registered or held as IO.
 
 ## 5. Analyst
 *Your queue, receipt, imaging, the report, re-sealing and revealing a lock PIN are built.*

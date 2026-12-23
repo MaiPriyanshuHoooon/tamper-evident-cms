@@ -3,9 +3,10 @@ import { useState, type ReactNode } from "react";
 import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Priority, TeamLeadDashboard } from "./api";
 import { formatDate, formatDateTime, formatToday, initials } from "./format";
 import { Icon } from "./icons";
+import { ActionButton } from "./motion";
 import { href, type PageId } from "./nav";
 import { RevealPin } from "./reveal";
-import { SignButton, type Signable } from "./sign";
+import { downloadReport, SignButton, useLeaveSignal, type Signable } from "./sign";
 import { caseStatus, isProblem, itemStatus, Status } from "./status";
 import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 import { WaitingPanel } from "./waiting";
@@ -21,6 +22,16 @@ function OpenBar({ value, max }: { value: number; max: number }) {
   return <span className="bar" aria-hidden="true"><span style={{ width: `${(value / max) * 100}%` }} /></span>;
 }
 const barMax = (analysts: Analyst[]) => Math.max(8, ...analysts.map((a) => a.open_items));
+
+/** The report is collected only through the signing program, never by a link of the browser (FR-AUD-12). */
+function ReportDownload({ caseRef }: { caseRef: string }) {
+  const leave = useLeaveSignal();
+  return (
+    <ActionButton icon="usb" resetKey={caseRef} act={() => downloadReport(caseRef, leave())}>
+      Download<span className="sr-only"> report of case {caseRef}</span>
+    </ActionButton>
+  );
+}
 
 export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?: ReactNode }) {
   return (
@@ -73,17 +84,17 @@ export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?
             {data.reports.length === 0 && <p className="empty">No reports are ready.</p>}
             <ul>
               {data.reports.map((r) => (
-                <li className="row" key={`${r.case_ref} ${r.kind}`}>
+                <li className="row report-row" key={`${r.case_ref} ${r.kind}`}>
                   <span className="tile-icon"><Icon name="certificate" /></span>
                   <span className="grow">
                     {r.case_ref} · {r.kind === "report" ? "Report" : "Court package"}
                     <span className="sub">Released {formatDateTime(r.released_at)}</span>
                   </span>
+                  {r.kind === "report" && !data.cases.some((c) => c.case_ref === r.case_ref && c.on_hold) && <ReportDownload caseRef={r.case_ref} />}
                 </li>
               ))}
             </ul>
-            {/* No download control until file fingerprints are recalculated before release (F6.8, audit S12). */}
-            {data.reports.length > 0 && <Note>Downloading is not available yet.</Note>}
+            {data.reports.length > 0 && <Note>The signing program checks each report with the Auditor server before it saves it.</Note>}
           </Card>
         </div>
       </div>

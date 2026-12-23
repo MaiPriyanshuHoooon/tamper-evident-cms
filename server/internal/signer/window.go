@@ -130,6 +130,8 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 			err = p.confirmPair(q, pin)
 		case do == "confirm" && q.kind == kindSign:
 			err = p.confirmSign(q, pin)
+		case do == "confirm" && q.kind == kindReport:
+			err = p.confirmReport(q, pin)
 		}
 		if err != nil {
 			q.problem = err.Error()
@@ -218,6 +220,7 @@ func (p *Program) confirmPair(q *request, pin []byte) error {
 		return err
 	}
 	// The new sitting keeps nothing of the one before it.
+	p.dropReports()
 	p.sitting = &sitting{bearer: rand.Text(), cert: chain[0]}
 	p.requests, p.signed = []*request{q}, nil
 	q.state, q.at = done, p.cfg.Now()

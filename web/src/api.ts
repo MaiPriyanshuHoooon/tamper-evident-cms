@@ -125,6 +125,23 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   return (await res.json()) as T;
 }
 
+/**
+ * The bytes of one released report, for the signing program to check and save (FR-AUD-12). The page never saves
+ * them itself. limit: a report is held in the browser's memory on its way.
+ */
+export async function reportBytes(caseRef: string, mark: string, signal: AbortSignal): Promise<Blob> {
+  const path = `/api/cases/report?case=${encodeURIComponent(caseRef)}&mark=${encodeURIComponent(mark)}`;
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: "same-origin", cache: "no-store", signal });
+    if (res.ok) return await res.blob();
+  } catch {
+    throw new ApiError("unreachable", messages.unreachable);
+  }
+  if (res.status === 401) sessionEnded();
+  throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"), res.headers.get("Cms-Error") ?? "");
+}
+
 // ---- Sign-in and sign-out. []byte values are standard base64.
 
 export const getMe = () => request<Me>("GET", "/api/me");

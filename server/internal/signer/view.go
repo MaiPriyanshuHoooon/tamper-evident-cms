@@ -178,6 +178,9 @@ type view struct {
 
 	Signed [][]part
 	At     string
+
+	Report  *reportView
+	Refresh bool // the page is read again every two seconds
 }
 
 func (p *Program) showWindow(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +222,11 @@ func (p *Program) look() (v view, pickFrom bool) {
 		}
 	}
 	if q == nil {
+		if r := p.report; r != nil && r.state != cancelled && (p.signed == nil || !p.signed.at.After(r.at)) {
+			v.Kind, v.Report = "download", showReport(r)
+			v.Refresh = r.state == ready || r.report.alert == alertSending
+			return v, false
+		}
 		if p.signed != nil {
 			v.Kind, v.At = "signed", showTime(p.signed.at)
 			for _, c := range p.signed.contents {
@@ -252,8 +260,64 @@ func (p *Program) look() (v view, pickFrom bool) {
 	case kindFile:
 		v.Kind = "file"
 		return v, true
+	case kindReport:
+		v.Kind, v.NeedPIN, v.Report = "report", !p.unlocked, showReport(q)
+		p.holder(&v)
 	}
 	return v, false
+}
+
+// reportView is a report request as the window shows it.
+type reportView struct {
+	Case        []part
+	State       string
+	Refusal     []part
+	Release     int64
+	Files       []reportRow
+	NotExamined [][]part
+	Saved       [][]part
+}
+
+type reportRow struct {
+	Mark, By []part
+	SHA256   string
+}
+
+// refusals are the words for why nothing was saved.
+var refusals = map[string]string{
+	reasonNoAuditor:   "The Auditor server cannot be reached. Nothing was saved. Try again later.",
+	reasonBadAnswer:   "The answer of the Auditor server cannot be trusted. Nothing was saved. Tell the Auditor.",
+	reasonHeld:        "The case is on hold. Nothing was saved.",
+	reasonNotYours:    "The Auditor does not give this case to your certificate: it is not a case of yours, or your certificate is not accepted. Nothing was saved.",
+	reasonNotReleased: "The report of this case is not released. Nothing was saved.",
+}
+
+func showReport(q *request) *reportView {
+	d := q.report
+	v := &reportView{Case: visible(d.caseRef), State: q.state, Release: d.release}
+	if d.reason == reasonMismatch {
+		told := "The Auditor is being told."
+		switch d.alert {
+		case alertTold:
+			told = "The Auditor has been alerted."
+		case alertUntold:
+			told = "The Auditor could not be told: tell the Auditor yourself."
+		}
+		v.Refusal = visible("The report of item " + d.wrong + " that reached this computer differs from the released one. " +
+			"It is not saved, and nothing of this download is kept. " + told)
+	} else {
+		v.Refusal = visible(refusals[d.reason])
+	}
+	for _, f := range d.files {
+		v.Files = append(v.Files, reportRow{visible(f.Mark), visible(f.By), f.SHA256})
+	}
+	for _, mark := range d.notExamined {
+		v.NotExamined = append(v.NotExamined, visible(mark))
+	}
+	for _, path := range d.saved {
+		v.Saved = append(v.Saved, visible(path))
+	}
+	return v
 }
 
 // holder names whose token is inserted. p.mu is held.

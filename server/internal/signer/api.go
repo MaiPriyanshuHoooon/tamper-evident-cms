@@ -19,6 +19,7 @@ const (
 	kindPair kind = iota
 	kindSign
 	kindFile
+	kindReport
 )
 
 const (
@@ -39,6 +40,7 @@ type request struct {
 	contents  []signed // sign
 	result    answer
 	file      pickedFile // file
+	report    *download  // report
 }
 
 // answer is what the page reads back.
@@ -52,6 +54,10 @@ type answer struct {
 	Name       string   `json:"name,omitempty"`
 	Size       int64    `json:"size,omitempty"`
 	SHA256     string   `json:"sha256,omitempty"`
+	// Of a report request: why it was refused, what was released, and what was released as not examined.
+	Reason      string       `json:"reason,omitempty"`
+	Files       []reportFile `json:"files,omitempty"`
+	NotExamined []string     `json:"not_examined,omitempty"`
 }
 
 // The exact form of a sign-in challenge. It can never be read as ledger content,
@@ -188,6 +194,9 @@ func (p *Program) poll(w http.ResponseWriter, r *http.Request, k kind) {
 	}
 	a := q.result
 	a.State = q.state
+	if q.report != nil {
+		reportAnswer(&a, q.report)
+	}
 	reply(w, a)
 }
 

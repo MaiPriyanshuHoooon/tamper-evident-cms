@@ -2,10 +2,10 @@
 // and signs it, the page sends the signature back (commit). The PIN is typed
 // only in the program.
 import { useEffect, useRef } from "react";
-import { ApiError, asApiError, commitActions, getChallenge, prepareAction, signIn, type Signer } from "./api";
+import { ApiError, asApiError, commitActions, getChallenge, prepareAction, reportBytes, request, signIn, type Signer } from "./api";
 import { formatDateTime } from "./format";
 import { ActionButton, type Outcome } from "./motion";
-import { endSitting, hasSitting, pair, sign, SignerError } from "./signer";
+import { askReport, endSitting, hasSitting, pair, reportState, sendReport, sign, SignerError, type ReportState } from "./signer";
 
 export interface Signable {
   action: string;
@@ -29,6 +29,71 @@ export const outcomeUnknown = (e: unknown, sent: boolean) =>
 export function waitingWords(w: { expires_at: string; signers: Signer[] }) {
   const next = w.signers.find((s) => !s.signed)?.name ?? "the next officer";
   return `Signed. Waiting for ${next}. Nothing is saved until then. Tell ${next}: the signature is needed before ${formatDateTime(w.expires_at)} IST.`;
+}
+
+/** Why the signing program took no report. None of these leaves a file behind. */
+const REFUSED: Record<string, string> = {
+  no_auditor: "The Auditor server cannot be reached. Nothing was saved. Try again later.",
+  bad_answer: "The answer of the Auditor server could not be trusted. Nothing was saved. Tell the Auditor.",
+  held: "The case is on hold. Nothing was saved.",
+  not_yours: "This is not your case on the Auditor server, or your certificate is not accepted there. Nothing was saved.",
+  not_released: "The report of this case is not released. Nothing was saved.",
+  mismatch: "A report that reached this computer differs from the released one. It was not saved. The signing program's window says whether the Auditor was told.",
+};
+
+function refusal(answer: ReportState): Outcome {
+  if (answer.state === "cancelled") return { ok: false, message: "You cancelled in the signing program. Nothing was saved." };
+  return { ok: false, message: (answer.reason && REFUSED[answer.reason]) || "The signing program refused. Nothing was saved." };
+}
+
+/**
+ * Step 10 (FR-AUD-12): the signing program asks the Auditor server what was released, this page carries each
+ * report from the server to the program, and the program saves them only when every one matches. Then the
+ * download is recorded as a session action with the program's fingerprints, without a signature.
+ */
+export async function downloadReport(caseRef: string, signal: AbortSignal): Promise<Outcome> {
+  // What is known about the disk when something fails.
+  let sentAll = false;
+  let saved = false;
+  let committed = false;
+  try {
+    await ensureSitting(signal);
+    const { path, answer } = await askReport(caseRef, signal);
+    if (answer.state !== "ready" && answer.state !== "done") return refusal(answer);
+    const files = answer.files ?? [];
+    try {
+      for (const [i, f] of files.entries()) {
+        const bytes = await reportBytes(caseRef, f.mark, signal);
+        sentAll = i === files.length - 1;
+        await sendReport(path, f.mark, bytes, signal);
+      }
+    } catch (e) {
+      // The program says why it refused the bytes.
+      if (!(e instanceof SignerError && e.kind === "refused")) throw e;
+      return refusal(await reportState(path, signal));
+    }
+    const end = await reportState(path, signal);
+    if (end.state !== "done") return refusal(end);
+    saved = true;
+    const items = [
+      ...(end.files ?? []).map((f) => ({ mark: f.mark, report: { alg: "SHA-256", sha256: f.sha256 } })),
+      ...(end.not_examined ?? []).map((mark) => ({ mark, not_examined: true })),
+    ];
+    const { id } = await prepareAction("report.downloaded", caseRef, { items });
+    committed = true;
+    // A session action: the sign-in stands for the officer, so nothing is signed.
+    await request("POST", "/api/actions/commit", { actions: [{ id }] });
+    return { ok: true, message: "The report was checked with the Auditor server and saved on this computer. The download is recorded." };
+  } catch (e) {
+    const known = saved
+      ? outcomeUnknown(e, committed)
+        ? "The report is saved on this computer, but it is not known whether the download was recorded. Check the custody history."
+        : "The report is saved on this computer, but the download was not recorded. Try the download again."
+      : sentAll
+        ? "The download did not finish. The signing program's window says whether the report was saved."
+        : "Nothing was saved.";
+    return { ok: false, message: `${known} ${failureText(e)}` };
+  }
 }
 
 /** `ok` only when the server has saved every block, or has kept a signature that is not the last one. One request, so all are saved or none (D-19). */

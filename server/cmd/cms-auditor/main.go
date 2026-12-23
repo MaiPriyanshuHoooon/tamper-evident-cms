@@ -126,7 +126,10 @@ func restored(ctx context.Context, path string) (err error) {
 }
 
 type config struct {
-	Listen          string `json:"listen"`
+	Listen string `json:"listen"`
+	// The address for the officers' signing programs (F6.15), on a port of its own. Empty: reports cannot be
+	// collected, and the log warns of it.
+	OfficersListen  string `json:"officers_listen"`
 	Database        string `json:"database"`         // signs in as cms_auditor
 	SigningKey      string `json:"signing_key"`      // PKCS#8 PEM, ECDSA P-256
 	TLSCert         string `json:"tls_cert"`         // PEM
@@ -156,6 +159,9 @@ func readConfig(path string) (config, error) {
 	}
 	if c.SecondStorage == c.Storage {
 		return c, fmt.Errorf("configuration %s: second_storage must be another folder than storage", path)
+	}
+	if err := checkOfficersListen(c.OfficersListen, c.Listen); err != nil {
+		return c, fmt.Errorf("configuration %s: %w", path, err)
 	}
 	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
 	// a password, so it is never repeated in a message.
@@ -267,6 +273,16 @@ func serve(ctx context.Context, path string) error {
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    16 << 10,
 	}
+	failed := make(chan error, 2)
+	officers, err := serveOfficers(c.OfficersListen, aud, cert, failed)
+	if err != nil {
+		return err
+	}
+	if officers != nil {
+		defer officers.Close()
+	}
 	log.Printf("cms-auditor: listening on %s", c.Listen)
-	return server.ListenAndServeTLS("", "")
+	go func() { failed <- server.ListenAndServeTLS("", "") }()
+	defer server.Close()
+	return <-failed
 }

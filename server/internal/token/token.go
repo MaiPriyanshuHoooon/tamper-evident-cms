@@ -171,24 +171,9 @@ func (t *Token) Chain() ([]*x509.Certificate, error) {
 func (t *Token) Sign(msg []byte) ([]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if err := t.check(); err != nil {
-		return nil, err
-	}
-	if !t.unlocked {
-		return nil, ErrLocked
-	}
-	chain, id, err := t.chain()
+	cert, key, err := t.signingKey()
 	if err != nil {
 		return nil, err
-	}
-	cert := chain[0]
-	keys, err := t.find(pkcs11.NewAttribute(pkcs11.CKA_CLASS, pkcs11.CKO_PRIVATE_KEY),
-		pkcs11.NewAttribute(pkcs11.CKA_ID, id))
-	if err != nil {
-		return nil, t.failed("find the private key", err)
-	}
-	if len(keys) != 1 {
-		return nil, fmt.Errorf("token: %d private keys for the signing certificate, want 1", len(keys))
 	}
 
 	digest := sha256.Sum256(msg)
@@ -196,12 +181,9 @@ func (t *Token) Sign(msg []byte) ([]byte, error) {
 	if cert.PublicKeyAlgorithm == x509.RSA {
 		alg, mech, data = x509.SHA256WithRSA, pkcs11.CKM_RSA_PKCS, slices.Concat(sha256Prefix, digest[:])
 	}
-	if err := t.ctx.SignInit(t.sess, []*pkcs11.Mechanism{pkcs11.NewMechanism(mech, nil)}, keys[0]); err != nil {
-		return nil, t.failed("start signing", err)
-	}
-	sig, err := t.ctx.Sign(t.sess, data)
+	sig, err := t.sign(pkcs11.NewMechanism(mech, nil), key, data)
 	if err != nil {
-		return nil, t.failed("sign", err)
+		return nil, err
 	}
 	if alg == x509.ECDSAWithSHA256 {
 		if sig, err = ecdsaDER(sig); err != nil {
@@ -210,6 +192,41 @@ func (t *Token) Sign(msg []byte) ([]byte, error) {
 	}
 	if err := cert.CheckSignature(alg, msg, sig); err != nil {
 		return nil, fmt.Errorf("token: the signature does not match the certificate: %w", err)
+	}
+	return sig, nil
+}
+
+// signingKey returns the signing certificate and the private key of it on the unlocked token. t.mu is held.
+func (t *Token) signingKey() (*x509.Certificate, pkcs11.ObjectHandle, error) {
+	if err := t.check(); err != nil {
+		return nil, 0, err
+	}
+	if !t.unlocked {
+		return nil, 0, ErrLocked
+	}
+	chain, id, err := t.chain()
+	if err != nil {
+		return nil, 0, err
+	}
+	keys, err := t.find(pkcs11.NewAttribute(pkcs11.CKA_CLASS, pkcs11.CKO_PRIVATE_KEY),
+		pkcs11.NewAttribute(pkcs11.CKA_ID, id))
+	if err != nil {
+		return nil, 0, t.failed("find the private key", err)
+	}
+	if len(keys) != 1 {
+		return nil, 0, fmt.Errorf("token: %d private keys for the signing certificate, want 1", len(keys))
+	}
+	return chain[0], keys[0], nil
+}
+
+// sign gives data to the token with one mechanism. t.mu is held.
+func (t *Token) sign(mech *pkcs11.Mechanism, key pkcs11.ObjectHandle, data []byte) ([]byte, error) {
+	if err := t.ctx.SignInit(t.sess, []*pkcs11.Mechanism{mech}, key); err != nil {
+		return nil, t.failed("start signing", err)
+	}
+	sig, err := t.ctx.Sign(t.sess, data)
+	if err != nil {
+		return nil, t.failed("sign", err)
 	}
 	return sig, nil
 }

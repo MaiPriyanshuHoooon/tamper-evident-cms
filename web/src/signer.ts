@@ -28,7 +28,8 @@ export const hasSitting = () => bearer !== "";
 async function call(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const headers: Record<string, string> = {};
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const bytes = body instanceof Blob;
+  if (body !== undefined) headers["Content-Type"] = bytes ? "application/octet-stream" : "application/json";
   let res: Response;
   try {
     res = await fetch(BASE + path, {
@@ -37,7 +38,7 @@ async function call(method: "GET" | "POST", path: string, body?: unknown, signal
       signal,
       credentials: "omit",
       cache: "no-store",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : bytes ? body : JSON.stringify(body),
     });
   } catch {
     if (signal?.aborted) throw new SignerError("stopped", "Stopped.");
@@ -134,6 +135,36 @@ export async function fileBytes(file: PickedFile, signal: AbortSignal): Promise<
   } catch {
     throw new SignerError("failed", "The file could not be read in full. It may have changed. Pick it again.");
   }
+}
+
+// ---- The released report (step 10, FR-AUD-12): the program asks the Auditor server, this page carries the files.
+
+export interface ReportState {
+  state: "waiting" | "cancelled" | "ready" | "done" | "refused";
+  /** Why it was refused. */
+  reason?: string;
+  files?: { mark: string; sha256: string }[];
+  /** The items released as not examined, which have no report. */
+  not_examined?: string[];
+}
+
+export const reportState = async (path: string, signal: AbortSignal) => (await (await call("GET", path, undefined, signal)).json()) as ReportState;
+
+/** The officer confirms in the program, which then asks the Auditor. Ends when the program has its answer. */
+export async function askReport(caseRef: string, signal: AbortSignal): Promise<{ path: string; answer: ReportState }> {
+  const path = await ask("/v1/reports", { case: caseRef }, signal);
+  const until = Date.now() + GIVE_UP_MS;
+  while (Date.now() < until) {
+    await pause(POLL_MS, signal);
+    const answer = await reportState(path, signal);
+    if (answer.state !== "waiting") return { path, answer };
+  }
+  throw new SignerError("timeout", "The signing program was not answered in time. Try again.");
+}
+
+/** Gives the program the bytes of one report. It refuses (422) bytes that are not the released report. */
+export async function sendReport(path: string, mark: string, bytes: Blob, signal: AbortSignal): Promise<void> {
+  await call("POST", `${path}/file?mark=${encodeURIComponent(mark)}`, bytes, signal);
 }
 
 /** Ends the sitting and locks the token. Without a sitting there is nothing to end. */

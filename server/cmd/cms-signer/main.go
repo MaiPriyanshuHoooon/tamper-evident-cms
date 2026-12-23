@@ -27,17 +27,23 @@ func main() {
 	driver := flag.String("driver", "", "path of the PKCS#11 driver of the DSC token")
 	origin := flag.String("origin", "", "address of the Case Management System, for example https://cms.lab.example")
 	port := flag.Int("port", 47615, "port on 127.0.0.1")
+	var auditor auditorFlags
+	auditor.register(flag.CommandLine)
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *driver, *origin, *port); err != nil {
+	if err := run(ctx, *driver, *origin, *port, auditor); err != nil {
 		fmt.Fprintln(os.Stderr, "cms-signer:", err)
 		os.Exit(1)
 	}
 }
 
 // run serves until ctx ends. Closing the token locks it.
-func run(ctx context.Context, driver, origin string, port int) (err error) {
+func run(ctx context.Context, driver, origin string, port int, auditor auditorFlags) (err error) {
+	link, err := auditor.link()
+	if err != nil {
+		return err
+	}
 	tk, err := token.Open(driver)
 	if err != nil {
 		return err
@@ -45,13 +51,21 @@ func run(ctx context.Context, driver, origin string, port int) (err error) {
 	defer func() { err = errors.Join(err, tk.Close()) }()
 
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
-	p, err := signer.New(signer.Config{Token: tk, Origin: origin, Addr: addr, Now: time.Now, Open: openBrowser})
+	p, err := signer.New(signer.Config{Token: tk, Origin: origin, Addr: addr, Now: time.Now, Open: openBrowser, Auditor: link})
 	if err != nil {
 		return err
 	}
+	defer p.Close() // an unfinished download leaves nothing behind
 	l, err := net.Listen("tcp4", addr)
 	if err != nil {
 		return err
+	}
+	// Only now: a second copy of the program cannot take the port, so it removes nothing of the first one.
+	if err := p.RemoveLeftovers(); err != nil {
+		return fmt.Errorf("reports folder: %w", err)
+	}
+	if link == nil {
+		slog.Warn("cms-signer: no Auditor server is set, so reports cannot be collected")
 	}
 	// limit: no WriteTimeout, because reading and sending a large evidence file
 	// takes as long as it takes. Only programs on this computer can connect.

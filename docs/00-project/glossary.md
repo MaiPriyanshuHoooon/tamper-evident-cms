@@ -121,3 +121,6 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Timer (systemd)** [L 49]: the part of Linux that starts a job at a set time. A job that fails is marked as a failed unit.
 - **Health figures**: the four numbers that a Super Admin's database account may see: size of the database, sessions, their limit and running time.
 - **Verifier (`cms-verify`)**: the program that checks a court package on any computer, without the system and without a network.
+- **Officers' address** [L 46]: the address of the Auditor server that only officers' signing programs use. It gives an IO the release of his or her own case and takes a report mismatch. Nothing can be changed there.
+- **Reports folder**: the folder on the IO's computer where the signing program saves a report after it has matched.
+- **Report mismatch** (alert) [L 46]: a report that reached an IO and is not the one that was released. The signing program tells the Auditor.
