@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
@@ -97,7 +98,7 @@ func routeTable() []routeRow {
 		}
 		return w.newDraft(owner, draftOf(w, "77/2026"))
 	}
-	return append([]routeRow{
+	rows := append([]routeRow{
 		{route: "POST /api/sign-in/challenge"}, // public
 		{route: "POST /api/sign-in"},           // public
 		{route: "POST /api/sign-out", roles: auth.Roles(), own: func(*world, string) shot { return shot{method: "POST", path: "/api/sign-out"} }},
@@ -165,6 +166,33 @@ func routeTable() []routeRow {
 		{route: "PUT /api/drafts/{id}/items/{mark}/lock", roles: []auth.Role{auth.IO},
 			own: draftPut(self, made, true), other: draftPut(io2, made, true)},
 	}, cosignRouteRows()...)
+	// Last: the release row puts case A on hold.
+	return append(rows, holdRouteRows()...)
+}
+
+// holdRouteRows are the addresses that ask the Auditor server (F6.14). The row of an allowed role is served with a
+// real Auditor, for that subtest only; every other row and role keeps the world without one.
+func holdRouteRows() []routeRow {
+	audited := func(w *world) auditedWorld {
+		h := w.h
+		w.t.Cleanup(func() { w.h = h })
+		return withAuditor(w)
+	}
+	manager := []auth.Role{auth.LabManager}
+	return []routeRow{
+		{route: "GET /api/alerts", roles: manager, own: func(w *world, _ string) shot {
+			audited(w)
+			return get("/api/alerts")
+		}},
+		{route: "POST /api/incidents/{alert}/release", roles: manager, own: func(w *world, who string) shot {
+			a := audited(w)
+			a.deliver()
+			a.holdCase(caseA)
+			alert, content := a.auditorSigns()
+			return sendJSON(w.t, "POST", "/api/incidents/"+strconv.FormatInt(alert, 10)+"/release",
+				map[string]any{"content": content, "chain": w.chain(who), "signature": w.signature(who, content)})
+		}},
+	}
 }
 
 func TestRoutes_TheTableHasEveryRouteAndNoOther_FR_AUTH_03(t *testing.T) {
