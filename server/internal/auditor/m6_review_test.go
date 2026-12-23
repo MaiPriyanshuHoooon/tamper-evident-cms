@@ -450,3 +450,50 @@ func TestM6S3_ARecordThatWaitedForItsReceiptRaisesOneAlertForTheOutage_FR_AUD_06
 		t.Fatalf("alerts %+v, want a second one for the new outage", got)
 	}
 }
+
+// M2: a release that arrives while a comparison is finishing waits for it, and does not lift a hold whose
+// difference that comparison found again.
+func TestM6M2_AReleaseWaitsForAComparisonThatIsFinishing_FR_ALR_04(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, alert := ready(t)
+	s.signed(t, s.prepare(t, alert, "hold.released"), audittest.AU, audittest.LM)
+	release := *s.find(t, "hold.released")
+	s.c.At = s.clk.Now()
+	b := s.c.Push(release)
+	insertMainBlock(t, s.main, b)
+
+	// The comparison: it holds the lock of the rows while it writes what it found.
+	tx, err := s.admin.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(2)`); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.aud.Receive(ctx, b.Envelope, s.clk.Now())
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("the release was taken while the comparison was finishing: %v", err)
+	case <-time.After(2 * time.Second):
+	}
+	if _, err := tx.Exec(`WITH a AS (INSERT INTO alerts (time, kind, detail, after_check)
+			VALUES (now(), 'mismatch', $1, (SELECT max(id) FROM checks)) RETURNING alert_no)
+		INSERT INTO checks (time, kind, blocks, alg, root_main, root_auditor, result, alert_no)
+		SELECT now(), 'quick', 1, 'SHA-256', sha256(''), sha256(''), 'mismatch', alert_no FROM a`,
+		`[{"table":"items","case":"318/2026","key":"M-1","field":"seal_no","what":"changed"}]`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil && !errors.Is(err, auditor.ErrHeld) {
+		t.Fatal(err)
+	}
+	s.wantHeld(t, caseA)
+}

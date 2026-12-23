@@ -686,6 +686,11 @@ func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block
 	case action != actionReleased:
 		return nil
 	}
+	// A comparison that is finishing writes what it found under this lock: what it found is read after it, and the
+	// release is stored before the next one writes.
+	if err := lock(ctx, tx, lockRows); err != nil {
+		return err
+	}
 	h, err := holdOf(ctx, a.conn, p.alert, p.caseRef)
 	if err != nil {
 		return err
