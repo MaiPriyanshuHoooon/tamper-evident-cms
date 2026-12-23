@@ -7,7 +7,7 @@
 - A second way of working out the rows could disagree with it.
 
 ## Decision
-- `cms-server` uses the same function. It writes into temporary tables with the form of `cases`, `case_files` and `items`, and compares both ways. The transaction is rolled back.
+- `cms-server` uses the same function. It writes into temporary tables with the form of `cases`, `case_files` and `items`, and compares both ways. The transaction is rolled back. Before the tables are made, the transaction puts `pg_temp` first in its search path with one fixed statement, which the Auditor looks for in the command log (SDS §5.1, §6).
 - The same comparison is made before an action is saved, under the ledger lock, inside a savepoint that is rolled back (SDS §3.3). The action's own transaction is committed afterwards, so the temporary tables must be undone first: a prepared statement would otherwise keep writing to `public` behind a temporary table of the same name.
 - `bootstrap` grants `cms_app` the right to make temporary tables in the database.
 

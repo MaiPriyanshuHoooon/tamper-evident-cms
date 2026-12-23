@@ -6,9 +6,9 @@ package auditor
 // rolled back, or the change went into the private tables of the check on opening a case. Where the log does
 // not say for certain, it is alerted.
 //
-// limit: a search_path given as an option of the sign-in is not in the log. With it, a person who has the
-// password of cms_app can make the three private tables, change the real ones under the same plain names,
-// and is not seen by this rule. A lasting change is still found by the comparison.
+// A search_path given as an option of the sign-in is not in the log. So the private tables cover a change only
+// after the server's own statement (workflow.PrivatePathSQL) ran in the same transaction, before they were
+// made, and while nothing has changed the path since.
 //
 // limit: reading by hand is not a change; nor is a change of the tables that the server writes without a
 // ledger record, user_secrets among them.
@@ -26,6 +26,7 @@ import (
 	"unicode"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // writeDue is how long a transaction may stay open after a change without a ledger record before it is
@@ -40,6 +41,11 @@ var (
 
 	transactionWords = []string{"begin", "start", "commit", "end", "rollback", "abort", "savepoint", "release"}
 
+	// pathWords name what can change a setting other than SET and RESET: set_config, an UPDATE of pg_settings,
+	// and the functions that run a text as SQL, in which set_config cannot be seen.
+	pathWords = []string{"set_config", "pg_settings", "query_to_xml", "query_to_xmlschema", "query_to_xml_and_xmlschema",
+		"ts_stat", "ts_rewrite"}
+
 	words = regexp.MustCompile(`[\p{L}\p{N}_$?]+|[^\s]`)
 )
 
@@ -52,7 +58,7 @@ type openTx struct {
 	Private uint8     // the privateTables that have a temporary table, one bit each
 	Write   int64     // line of the first change that needs a block; 0 none
 	At      time.Time // the Auditor's clock at that change
-	Moved   bool      // search_path was changed in this session: a plain name may be the real table
+	Path    bool      // the server's own statement has put pg_temp first, and nothing has changed the path since
 }
 
 // end closes the transaction as committed. It returns the line to alert, or 0.
@@ -64,8 +70,8 @@ func (t *openTx) end() (line int64) {
 	return line
 }
 
-// discard forgets the transaction, not what holds for the session.
-func (t *openTx) discard() { *t = openTx{Moved: t.Moved} }
+// discard forgets the transaction.
+func (t *openTx) discard() { *t = openTx{} }
 
 // waiting is the time of a change that will be alerted if nothing more arrives.
 func (t *openTx) waiting() sql.NullTime {
@@ -163,6 +169,10 @@ func (o *openWrites) statement(s *openSession, l logged) {
 		s.Covered = true
 		return
 	}
+	if l.statement == workflow.PrivatePathSQL {
+		s.Path = true
+		return
+	}
 	o.text(s, l, l.statement, true)
 	// The name of a prepared statement stands before the text and may itself hold ": ". Each later colon
 	// of such a record is read as a possible start of the text.
@@ -174,7 +184,7 @@ func (o *openWrites) statement(s *openSession, l logged) {
 }
 
 // text applies a statement text to the session. all is false for a text that is only possibly the one run:
-// then only a change is looked for.
+// then only a change is looked for, and what takes cover away.
 func (o *openWrites) text(s *openSession, l logged, raw string, all bool) {
 	text, certain := scan(raw, true)
 	if !certain && all {
@@ -190,6 +200,7 @@ func (o *openWrites) text(s *openSession, l logged, raw string, all bool) {
 	control := slices.ContainsFunc(statements, func(w []string) bool { return slices.Contains(transactionWords, w[0]) })
 	changed := false
 	for _, w := range statements {
+		s.weaken(w)
 		if all {
 			o.effect(s, l.session, w)
 		}
@@ -207,16 +218,38 @@ func (o *openWrites) text(s *openSession, l logged, raw string, all bool) {
 	}
 }
 
-// effect applies what one statement does to the transaction and the session.
+// weaken takes away the cover that a statement, run or only possibly run, can undo.
+func (t *openTx) weaken(w []string) {
+	rest := w[1:]
+	switch w[0] {
+	case "rollback", "abort":
+		if slices.Contains(rest, "to") { // to a savepoint: what came after it is gone
+			t.Covered, t.Aborted, t.Private, t.Path = false, false, 0, false
+		}
+	case "set":
+		for len(rest) > 0 && (rest[0] == "session" || rest[0] == "local") {
+			rest = rest[1:]
+		}
+		if len(rest) > 0 && slices.Contains([]string{"search_path", "schema", "?"}, rest[0]) {
+			t.Path = false
+		}
+	case "reset":
+		t.Path = false
+	}
+	if slices.ContainsFunc(w, func(word string) bool { return slices.Contains(pathWords, word) }) {
+		t.Path = false
+	}
+}
+
+// effect applies what one statement does to the transaction.
 func (o *openWrites) effect(s *openSession, session string, w []string) {
 	rest := w[1:]
 	switch w[0] {
 	case "begin", "start":
 		s.Block = true
 	case "commit", "end", "rollback", "abort":
-		if slices.Contains(rest, "to") { // to a savepoint: what came after it is gone
-			s.Covered, s.Aborted, s.Private = false, false, 0
-			return
+		if slices.Contains(rest, "to") {
+			return // weaken has done it
 		}
 		if w[0] == "commit" || w[0] == "end" {
 			o.alert(session, s.end())
@@ -224,21 +257,11 @@ func (o *openWrites) effect(s *openSession, session string, w []string) {
 			s.discard()
 		}
 		s.Block = slices.Contains(rest, "chain") && !slices.Contains(rest, "no")
-	case "set":
-		for len(rest) > 0 && (rest[0] == "session" || rest[0] == "local") {
-			rest = rest[1:]
-		}
-		if len(rest) > 0 && slices.Contains([]string{"search_path", "schema", "?"}, rest[0]) {
-			s.Moved = true
-		}
 	case "create":
-		if i := slices.IndexFunc(appTables, func(t string) bool { return slices.Equal(w, words.FindAllString(t, -1)) }); i >= 0 {
+		i := slices.IndexFunc(appTables, func(t string) bool { return slices.Equal(w, words.FindAllString(t, -1)) })
+		if i >= 0 && s.Path {
 			s.Private |= 1 << i
 		}
-	}
-	// The other ways to change a setting.
-	if slices.Contains(w, "set_config") || slices.Contains(w, "pg_settings") {
-		s.Moved = true
 	}
 }
 
@@ -285,8 +308,8 @@ func (t *openTx) changes(w []string) bool {
 			continue
 		}
 		private := slices.Index(privateTables, name)
-		isPrivate := private >= 0 && t.Private&(1<<private) != 0 && !t.Moved &&
-			(schema == "" || strings.HasPrefix(schema, "pg_temp") && !strings.ContainsFunc(schema[len("pg_temp"):], unicode.IsLetter))
+		isPrivate := private >= 0 && t.Private&(1<<private) != 0 &&
+			(schema == "" && t.Path || strings.HasPrefix(schema, "pg_temp") && !strings.ContainsFunc(schema[len("pg_temp"):], unicode.IsLetter))
 		if !isPrivate {
 			return true
 		}
@@ -301,7 +324,7 @@ func (o *openWrites) finish(ctx context.Context) error {
 		if !s.Block && s.Write != 0 {
 			o.alert(id, s.end())
 		}
-		if !s.Block && !s.Moved { // nothing that a later record could not do without
+		if !s.Block { // nothing that a later record could not do without
 			if !s.stored {
 				continue
 			}

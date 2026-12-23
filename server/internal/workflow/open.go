@@ -246,12 +246,21 @@ func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x
 	return s, prior, nil
 }
 
+// PrivatePathSQL puts the temporary tables of checkRows first for the rest of the transaction, whatever
+// search_path the sign-in asked for. The Auditor knows this text: in the main database's command log, the
+// temporary tables cover a change only after this exact statement (FR-ALR-02, SDS §6). Another text, or making
+// the tables without it, would raise alerts.
+const PrivatePathSQL = `SET LOCAL search_path TO pg_temp, public`
+
 // checkRows builds the rows that the blocks give (WriteRows) in temporary tables and compares the working rows of
 // the case with them, field by field.
 //
 // limit: three temporary tables are made for each opening. If that shows in the database's catalog, keep them for
 // a connection and empty them.
 func checkRows(ctx context.Context, tx *sql.Tx, caseRef string, blocks []ledger.Block) error {
+	if _, err := tx.ExecContext(ctx, PrivatePathSQL); err != nil {
+		return err
+	}
 	tables := []string{"cases", "case_files", "items"}
 	for _, t := range tables {
 		// A temporary table is found before the one of the same name in public.

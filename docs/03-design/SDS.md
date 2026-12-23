@@ -373,6 +373,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 - Steps 1 to 4 in this order, then on failure: the Auditor is told (`POST /checks`), the refusal is recorded (audit action `case.check`) and the answer is 409 `check_failed`. No row is repaired.
 - The Auditor's count may not be above k, and the code of its newest block must be the code of that block here.
 - The rows are compared by writing what the blocks give into temporary tables with the function that the Auditor uses, and comparing the case's rows of `cases`, `case_files` and `items` both ways. The transaction is rolled back.
+- Before the tables are made, the server runs `SET LOCAL search_path TO pg_temp, public` (`workflow.PrivatePathSQL`), so that a plain name means the temporary table whatever path the sign-in asked for. It holds for that transaction only, or until the savepoint is rolled back. The statements after it find the same tables and functions as before; statements that the connection had prepared are resolved again.
 - Each block is judged by the rules of the action as at its receipt, signatures included; the signature of a hold block and the blocks of users are taken as judged when they were saved.
 - If the Auditor gives no answer, the other checks are still made, the page says the Auditor's copy was not compared, and a block removed from the end of the case is not seen.
 - The report starts the full check of step 5 when it stores a new alert (F6.7).
@@ -491,7 +492,8 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
   - The Auditor follows each session's transactions by the virtual transaction number of the records. A single statement is committed when it has run.
   - No alert for a change that was not committed: `ROLLBACK`, a failed command, or a session that ended with the transaction open.
   - A transaction with such a change and no block, still open after 50 seconds, is alerted by the Auditor's clock. So a held transaction or a stopped sender hides nothing.
-  - The three temporary tables of §5.1 cover writes under their own names, in their own transaction, as long as `search_path` was not changed in the session.
+  - The three temporary tables of §5.1 cover writes under their own names, in their own transaction, only after the exact statement of §5.1 that puts `pg_temp` first ran in that transaction, before they were made. A search path given at sign-in is not in the log, so nothing else counts.
+  - The cover ends when anything may have changed the path: `SET search_path` or `SET SCHEMA`, `RESET`, `set_config`, an update of `pg_settings`, a function that runs a text as SQL (`query_to_xml`, `ts_stat`, `ts_rewrite`), or a rollback to a savepoint.
   - Where the text is not certain, it is alerted: several statements in one record that both change data and begin or end a transaction, a name written with codes, or a text that could be read in two ways.
 - **One alert per database session** (kind `command`). Later lines of the session belong to it.
 - **The log stops** (kind `log`): no record has arrived for one minute; or the probe did not come back. **Probe:** with each 30-second comparison the Auditor runs one statement with a new random value on the main database. If the value has not come back through the log after 45 seconds, it alerts. One silence and one run of missing probes have one alert each.
@@ -500,7 +502,6 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 `limit:` a person with full control of Server 1 can forward a false log; §5.3 does not depend on it. One who also answers the Auditor's queries falsely hides a change for longer, but cannot change the Auditor's copy or forge a receipt (ADR-011).
 `limit:` the program name comes from the client, which can change it. A person on Server 1 who has the password of `cms_app` and names the program differently can **read** rows by hand without an alert. A change of case or user data is alerted by the rule above.
 `limit:` the rule covers only the five tables named. `user_secrets` (passwords and codes of accounts) is written by sign-in and account set-up without a ledger record, and so are sessions, drafts, waiting actions, uploaded files, receipts and lists of cancelled DSCs. A change of these by hand raises no alert from this rule.
-`limit:` `search_path` can also be given as an option of the sign-in, which the log does not hold. A person who has the password of `cms_app`, sets `public` before the temporary tables in this way and makes the three temporary tables first is not seen by the rule. The comparison (§5.3) still finds a change that stays.
 `limit:` a person who has the password of `cms_app` can also insert a false block in the same transaction as a change. The rule is then quiet; the Auditor refuses that block when it is sent to it.
 `limit:` a command is judged by its first words. What a function does inside a `SELECT` is not seen here; the database rights refuse it, or the comparison finds the change.
 `limit:` a log file removed or emptied before the forwarder has seen it at all leaves no report. The probe and the comparison remain.
