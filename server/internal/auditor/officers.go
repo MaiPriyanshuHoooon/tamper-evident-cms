@@ -85,11 +85,20 @@ func (c *officeCall) answerError(status int, result, words string) {
 	http.Error(c.w, words, status)
 }
 
+// admit tells whether a call that gets nothing has its entry. A registered certificate is counted by user, so
+// that strangers who fill the limit do not hide the use of an officer's withdrawn DSC.
+func (c *officeCall) admit() bool {
+	if c.event.UserID != "unknown" {
+		return c.a.limit.AdmitUser(c.event.UserID)
+	}
+	return c.a.limit.Admit(c.event.IP)
+}
+
 // refuseCertificate answers a call without a good certificate. Anyone can make such calls, so their entries are
 // limited (auditlog.Limit).
 func (c *officeCall) refuseCertificate() {
 	const status, words = http.StatusForbidden, "this certificate may not ask"
-	if !c.a.limit.Admit(c.event.IP) {
+	if !c.admit() {
 		http.Error(c.w, words, status)
 		return
 	}
