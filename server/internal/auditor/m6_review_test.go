@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
@@ -146,4 +147,64 @@ func TestM6B2_AnUnmountedSecondStoreIsOneAlert_NFR_AVL_02(t *testing.T) {
 	s.run(t)
 	s.wantSecond(t, audittest.PhotoABC+" "+caseA+" missing", audittest.PhotoABCDBC+" "+caseA+" missing",
 		audittest.FileSHA+" "+caseA+" missing")
+}
+
+// B3 (REVIEW.md D-62, Q23): a certificate withdrawn with an earlier date by a list that came after the records
+// were received. Nothing can be restored, so nothing is held: an alert names the records, once.
+func TestM6B3_ALaterListGivesOneAlertAndNoHold_FR_SIG_02(t *testing.T) {
+	t.Parallel()
+	s := checkedSite(t)
+	// LM signed blocks of case A and user blocks, which belong to no case.
+	s.withdraw(t, audittest.LM, 30*time.Minute, -40*time.Minute)
+	s.wantNamed(t, audittest.LM)
+	s.wantHeld(t)
+	for range 2 {
+		s.clk.advance(time.Hour)
+		s.wantNamed(t, audittest.LM)
+	}
+	s.wantHeld(t)
+	alerts := ofKind(s.alerts(t), auditor.AlertMismatch)
+	if len(alerts) != 1 || len(alerts[0].Differences) != len(signedBy(t, s.c, audittest.LM)) {
+		t.Fatalf("alerts %+v, want one that names each block", alerts)
+	}
+	for _, d := range alerts[0].Differences {
+		if d.What != "withdrawn_later" || d.Field != "signature" {
+			t.Errorf("difference %+v: want it to say that the signature was withdrawn later", d)
+		}
+	}
+	if err := s.send(t, s.comment(caseA, "work goes on")); err != nil {
+		t.Fatalf("a block of case A = %v", err)
+	}
+}
+
+// B3: the alert that cannot be closed does not stand in the way of the release of another incident of the same
+// case.
+func TestM6B3_ALaterListDoesNotStopTheReleaseOfAnotherHold_FR_ALR_04(t *testing.T) {
+	t.Parallel()
+	s := checkedSite(t)
+	restore := s.backup(t)
+	s.withdraw(t, audittest.AN2, 30*time.Minute, -40*time.Minute) // AN2 signed blocks of case A
+	s.check(t)
+	s.wantHeld(t)
+	s.tamper(t, `UPDATE items SET seal_no = 'S-9999' WHERE case_ref = $1 AND mark = 'M-1'`, caseA)
+	s.compare(t)
+	s.wantHeld(t, caseA)
+	alert := s.holds(t)[0].Alert
+	restore()
+	s.clean(t)
+	s.check(t)
+	s.writeRecord(t, alert)
+	s.release(t, alert)
+	s.wantHeld(t)
+}
+
+// B3: a signature that was bad when its record was saved still holds.
+func TestM6B3_ASignatureBadAtTheTimeStillHolds_FR_ALR_01(t *testing.T) {
+	t.Parallel()
+	s := checkedSite(t)
+	s.withdraw(t, audittest.AN2, -30*time.Minute, -40*time.Minute)
+	s.check(t)
+	if len(s.held(t)) == 0 {
+		t.Fatal("nothing is held for a signature that was bad when it was made")
+	}
 }

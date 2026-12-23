@@ -24,7 +24,13 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
-const fieldSignature = "signature"
+const (
+	fieldSignature = "signature"
+	// whatWithdrawn is a signature that was good when its block was saved and is doubtful only because a list of
+	// cancelled DSCs that came later withdraws the certificate from before (D-62, Q23). Nothing can be restored, so
+	// it is alerted and holds nothing.
+	whatWithdrawn = "withdrawn_later"
+)
 
 // Checkpoint is the Auditor's signed statement of its own copy at one moment.
 type Checkpoint struct {
@@ -261,14 +267,12 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 	for range runtime.NumCPU() {
 		workers.Go(func() {
 			for j := range jobs {
+				what := ""
 				for _, s := range j.envelope.Signatures {
 					// hold.placed is signed with this server's key, not by an officer.
 					if actionName(j.envelope.Content) == actionHoldPlaced {
 						if !a.signedByServer(j.envelope) {
-							mu.Lock()
-							signatures = append(signatures, Difference{Table: tableBlocks, Block: j.n, Case: j.caseRef,
-								What: whatChanged, Field: fieldSignature})
-							mu.Unlock()
+							what = whatChanged
 						}
 						break
 					}
@@ -277,13 +281,20 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 						u, _ := history.At(j.n, s.By) // no such user: no certificate matches
 						cert = u.CertSHA256
 					}
-					if err := a.signatureHolds(ctx, lists, s, j.envelope, cert); err != nil {
-						mu.Lock()
-						signatures = append(signatures, Difference{Table: tableBlocks, Block: j.n, Case: j.caseRef,
-							What: whatChanged, Field: fieldSignature})
-						mu.Unlock()
+					later, err := a.signatureHolds(ctx, lists, s, j.envelope, cert)
+					if err != nil {
+						what = whatChanged // worse than a later withdrawal of another signer
 						break
 					}
+					if later {
+						what = whatWithdrawn
+					}
+				}
+				if what != "" {
+					mu.Lock()
+					signatures = append(signatures, Difference{Table: tableBlocks, Block: j.n, Case: j.caseRef,
+						What: what, Field: fieldSignature})
+					mu.Unlock()
 				}
 			}
 		})
@@ -379,17 +390,22 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 	return copyDiffs, signatures, nil
 }
 
-// signatureHolds is the check of one stored signature: as it stood when its block was saved, and against the
-// newest list now held, which may withdraw the certificate from before the saving although it was issued after it
+// signatureHolds is the check of one stored signature. err says that it did not hold when its block was saved.
+// later says that it did, and that a list issued after the saving now withdraws the certificate from before it
 // (SDS §3.6). A block stored without a current list passes the first part.
-func (a *Auditor) signatureHolds(ctx context.Context, lists *auth.RevocationLists, s ledger.Signature, e ledger.Envelope, cert [32]byte) error {
-	err := auth.CheckStoredSignature(ctx, lists, s, e.Content, a.roots, cert, e.SavedAt)
+func (a *Auditor) signatureHolds(ctx context.Context, lists *auth.RevocationLists, s ledger.Signature, e ledger.Envelope,
+	cert [32]byte) (later bool, err error) {
+	err = auth.CheckStoredSignature(ctx, lists, s, e.Content, a.roots, cert, e.SavedAt)
 	if err != nil && !errors.Is(err, auth.ErrNoCurrentList) {
-		return err
+		return false, err
 	}
-	// At the time of saving, so that only a withdrawal from then or before is an error.
+	// At the time of saving, so that only a withdrawal from then or before is found. The first part has looked at
+	// every list issued by then, so this one is later.
 	_, err = auth.CheckEnded(ctx, lists, s, a.roots, e.SavedAt, e.SavedAt)
-	return err
+	if errors.Is(err, auth.ErrRevoked) {
+		return true, nil
+	}
+	return false, err
 }
 
 // checkLastCheckpoint holds the copy to the last signed checkpoint: its first size codes must still give the

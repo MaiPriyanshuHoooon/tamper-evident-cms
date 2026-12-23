@@ -194,6 +194,9 @@ func (a *Auditor) restored(ctx context.Context, h Hold) error {
 			return err
 		}
 		if slices.ContainsFunc(diffs, func(d Difference) bool {
+			if d.What == whatWithdrawn {
+				return false // it can never be put right, so it stops no release (D-62)
+			}
 			return h.CaseRef == wholeLedger || d.Case == h.CaseRef || d.Table == tableCopy
 		}) {
 			return refusedf("a check since the restore still finds a difference")
@@ -706,7 +709,11 @@ func (a *Auditor) holdBlock(ctx context.Context, noCase []ledger.Block, b ledger
 	}
 	for i, s := range e.Signatures {
 		u, known := h.At(b.N, s.By)
-		if !known || !u.Active || u.Role != roles[i] || a.signatureHolds(ctx, lists, s, e, u.CertSHA256) != nil {
+		if !known || !u.Active || u.Role != roles[i] {
+			return err
+		}
+		// A withdrawal by a later list refuses nothing here either (D-62).
+		if _, serr := a.signatureHolds(ctx, lists, s, e, u.CertSHA256); serr != nil {
 			return err
 		}
 	}
