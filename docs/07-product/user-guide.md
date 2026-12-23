@@ -206,6 +206,11 @@ You can correct a mistake from the acceptance of the case until its release. The
 
 Also built: every 30 seconds the program compares the main database with the Auditor's copy, and every hour it checks everything and signs a checkpoint. A difference, or no finished comparison for 60 seconds, is stored as an alert on the Auditor server. The alert names the block, or the record and field, with the right value and the value found. When a new list of cancelled DSCs is loaded, the next hourly check looks at every stored signature again. A certificate that was cancelled before a record was saved is named, even if the list came later. No screen shows alerts yet, and no case is put on hold yet. When an alert about the database log, or about a case that failed its check, is stored, the full check starts at once, without waiting for the hour.
 
+Also built:
+- **Audit log.** Every action and every refused attempt is recorded with the user, role, computer, time and result, and kept on the Auditor server. No screen shows it yet. An entry that is missing, or that has waited more than 5 minutes, is an alert.
+- **Stored files.** Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. A changed, missing or unreadable file is an alert.
+- **Clocks.** A difference of more than 60 seconds between the two servers is an alert.
+
 Also built: the program watches the command log of the main database. An alert is stored for a sign-in or command that is not the ordinary work of the system's own programs, and when the log stops or loses records. It names the account, the computer and the command, with all values removed. An alert is also stored when case or user data is changed without a ledger record, even by a program that uses the system's own account and name. Reading rows in that way is not seen, so keep that password safe. A Super Admin's sign-in and health queries are kept as notices.
 1. Create an empty PostgreSQL database and run `cms-auditor install -db <superuser address of that database>`. Set the service password with psql's `\password cms_auditor`.
 2. Make the signing key (ECDSA P-256, PKCS#8) and the server certificate. Keep both keys readable by their owner only.
@@ -220,7 +225,7 @@ Also built: the program watches the command log of the main database. An alert i
 
 ## 7. Administrators
 *Planned (M2, M7; gateway in P2).*
-- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To change a user, role or certificate, **propose** the change; the Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case, and you cannot open your own activity log. Both are refused and recorded.
+- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To change a user, role or certificate, **propose** the change; the Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.
 - Both need a DSC token.
 
 ## 8. Status words

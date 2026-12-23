@@ -92,7 +92,8 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 - The Auditor server gives the time to all other servers, through the operating system's time service.
 - Set the Auditor server as the only time source of Server 1 and the storage.
 - Every month, compare the Auditor server's clock with Indian Standard Time. Record the result.
-- Alerts for a clock difference: **Not available yet (feature F6.13).**
+- The system also compares the two clocks every minute. A difference of more than 60 seconds is stored as an alert on the Auditor server.
+- The clock of the storage is not measured by the system.
 
 ## 3. Network rules
 
@@ -412,7 +413,7 @@ Carry only `auditor-signing.pub` to Server 1.
 - Device images stay on the laboratory's own storage. Only their fingerprint is in the ledger.
 - The entry `storage` of `cms-server` names the folder. The program stores here the files that officers upload.
 - Nightly copy to the second write-once store: **Not available yet (feature F7.7).**
-- Nightly check of stored files: **Not available yet (feature F6.10).**
+- Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. Mount the folder of `storage` on the Auditor server **read only** (section 10.2).
 
 Checks, using a test file that may stay on the storage until its retention period ends:
 1. Try to delete it as the storage administrator. Expected: refused.
@@ -425,7 +426,7 @@ Done by the person for the Auditor server.
 - Install PostgreSQL from the operating system's packages.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address` and `admins`.
+- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins` and `storage`.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
     `postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=<path>/ca.crt&sslcert=<path>/auditor.crt&sslkey=<path>/auditor.key`
@@ -433,6 +434,7 @@ Done by the person for the Auditor server.
   - `database` is the Auditor's own database, signed in as `cms_auditor`. It is not the main database.
   - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1): `openssl x509 -in main.crt -outform DER | sha256sum`.
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
+  - `storage` is the folder where the evidence storage is mounted on the Auditor server. Mount it read only. The account that runs `cms-auditor` must be able to list the folder and read the files in it: the files are written by `cms-server`, so give that account the matching group on the storage. A folder or file that cannot be read raises an alert.
   - `auditor_address` is the IP address of the Auditor server as Server 1 sees it: the address in the `cms_auditor_ro` line of section 8.1.
   - `admins` names each Super Admin's database account and the IP address of that person's computer, as in section 8.1. For example: `"admins": {"cms_admin_asha": "<Super Admin computer>"}`. Write `{}` if there is none.
 - The Auditor keeps its own copy of the lists of cancelled DSCs. `crl_dir` is a folder on the Auditor server with the lists: files ending `.crl`, in DER form, as on Server 1 (section 9). Bring each new list on removable media to **both** servers.
@@ -441,6 +443,8 @@ Done by the person for the Auditor server.
   - While the newest list of an authority is past its next update, the Auditor marks every block signed with a DSC of that authority "late".
 - Start it with `cms-auditor serve -config <file>`.
 - While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint.
+- It keeps the audit log that Server 1 sends: every action and every refused attempt.
+- Every night it reads stored files again. A changed, missing or unreadable file raises an alert.
 - It also watches the database log that Server 1 sends (section 10.4):
   - a sign-in or command that is not the ordinary work of a service account raises an alert within seconds;
   - if no log record arrives for one minute, or the Auditor's own test statement does not come back through the log, it raises an alert;

@@ -25,5 +25,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [019](ADR-019-pinned-certificates.md) | The main server and the Auditor pin each other's certificate | Accepted 2026-12-22 |
 | [020](ADR-020-case-check-by-temporary-tables.md) | A case is checked by writing its rows again into temporary tables | Proposed 2026-12-22 |
 | [021](ADR-021-signatures-collected-before-the-block.md) | Signatures are collected in an add-only table before the block is made | Proposed 2026-12-22 |
+| [022](ADR-022-audit-entries-numbered-by-one-row.md) | Audit entries are numbered from one counter row | Proposed 2026-12-23 |
 
 Template: copy any ADR and keep the four headings.

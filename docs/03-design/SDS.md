@@ -94,7 +94,8 @@ item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- loc
 user_secrets(user_id, password_hash, totp_enc)
 sign_ins(no, user_id, at, ip)                               -- one row for each sign-in; add-only
 sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
-audit_queue(id, event)                                      -- waiting to be sent to the Auditor
+audit_queue(id, event, no)                                  -- waiting to be sent to the Auditor; no is the entry's number
+audit_numbering(one, last)                                  -- the last number given; one row
 receipt_alerts(n, alerted_at)                               -- blocks alerted as waiting too long; add-only
 ```
 - A file may be named in an action or a draft only by the officer who uploaded it, or in a case whose blocks already name it.
@@ -112,18 +113,19 @@ case_counts(case_ref, count, last_code, time, sig)                   -- signed c
 holds(id, case_ref NULL, alert_no, event, time)                      -- placed | released; no case = whole ledger
 incidents(alert_no, version, …)                                      -- §7
 alerts(alert_no, time, kind, detail, after_check, reason, session, from_line)   alert_notes(alert_no, time, by, note)
-audit_log(event_no, time, user_id, role, ip, action, target, result)
+audit_log(event_no, received, main_no, again, time, user_id, role, ip, action, target, result, alg, code)
+audit_heads(id, time, entries, alg, code)                            -- the newest code of audit_log, at each batch
 db_log(received_at, time, account, address, session, line, program, result, command, notice)  -- §6
 signature_checks(id, blocks, lists)                                  -- how far signatures are checked, §5.3
 open_writes(session, state, write_time)                              -- §6; may be rewritten
-file_checks(sha256, time, result)      clock_checks(time, server, difference)
+file_checks(id, time, sha256, alg, result)      clock_checks(id, time, server, difference_ms)
 secrets(case_ref, mark, ciphertext)                                   -- encrypted lock PIN, no key
-audit_head(time, code, sent_to_main)                                 -- audit_log and alerts are chained; head sent hourly
+audit_head(time, code, sent_to_main)                                 -- planned: the head sent to the main server hourly
 gateway_sessions(…)                                                  -- P2
 ```
 A case is **on hold** when `holds` has a `placed` row without a later `released` row.
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts` and `db_log`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1) or `late` (a block stored as late, §3.6). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks` and `file_checks`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12) or `file` (§5.4). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Open transactions (may be rewritten).** `open_writes` holds, for each database session with a transaction that is still open, what the command log has shown of it (§6). It proves nothing; the records are in `db_log`. It is kept so that a restart of the Auditor forgets nothing.
 
@@ -153,11 +155,26 @@ A case is **on hold** when `holds` has a `placed` row without a later `released`
 - **Add-only, twice:** nobody is granted `UPDATE`, `DELETE` or `TRUNCATE` on add-only tables, and a trigger raises an error on them (FR-LED-03).
 - **Emergency account:** its password is in two sealed halves, one with the Lab Manager and one with the Auditor. It is changed and sealed again after each use, with psql's `\password`, so that the new one does not appear in the command log. Using it raises a live alert (§6), which is expected and is noted in the incident.
 - **Sign-in records:** `cms_app` may give only the user, time and address of a new `sign_ins` row. It cannot choose the number, which a session block carries.
-- **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`.
+- **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`. It has no `UPDATE` on `audit_queue`.
 - **`cms_app` may make temporary tables.** The check on opening a case writes the rows that the blocks give into temporary tables of the same form and compares them (§5.1). They end with the transaction. `bootstrap` grants the right; on an installation made before it, run `bootstrap` again.
 - **`cms_backup` reads the numbering** of the identity columns too, which `pg_dump` needs. A refused command of this account is a live alert.
 - **Database changes in a software update** need the table owner, so they also use the emergency account.
 - **Backups** are encrypted with a public key as they are made. The private key is kept off the server by the same two people.
+
+### 2.8 Audit log (FR-LOG-01, FR-ADM-01, FR-ADM-02)
+**One entry for each request** to `cms-server` under `/api/`, also for an unknown address and for a request refused before it reaches its page. Sign-in and account set-up write their own entry, which counts as that one.
+- **An entry holds:** time (UTC), user ID, role, IP address, action, target and result. The result is `ok` or `refused:<reason>`. The action is the method and address, or the workflow action. The target is the case. No query text and no request body is kept. An entry is at most 4 KiB.
+- **Not logged when successful:** the sign-in challenge, "who am I", the waiting list, the dashboard, the user list, the installation check and the set-up challenge. The pages ask these on their own. A refusal of any of them is logged.
+- **Written before the answer.** If the entry of a read cannot be written, the answer is not given (500). A change that is already saved keeps its answer, and the failure is written to the server's log.
+- **Numbers:** the database gives each entry the next number from the one row of `audit_numbering`, in the transaction that queues it. So numbers have no gaps, and entries are committed in the order of their numbers. That row is locked until the transaction ends: entries are written one at a time.
+- **Sending:** `cms-server` sends the queue in order, at most 200 entries at a time (`POST /events`). It removes them only on 204. A row that is not an entry is sent as `audit.unreadable`, so it does not hold back the others. When the oldest entry has waited 5 minutes, one entry `audit.overdue`, result `alert`, joins the queue.
+- **On the Auditor:** `audit_log` is add-only and chained: each row's code is SHA-256 of the code before and the row's values. `audit_heads` stores the newest code at each batch. The hourly check verifies the chain against the heads. An entry received twice with the same content is stored once. An alert of kind `audit_log` is raised for a missing number, a number used twice with other content, an unreadable row and a chain that does not hold.
+- **Who reads it:** nobody on the main server, in any role. So an administrator cannot open their own activity log (FR-ADM-02). Screens on the Auditor are not built yet (F6.14).
+- **Super Admin and case records:** every case address refuses the Super Admin, and the refusal is logged.
+
+`limit:` a main server in wrong hands can leave out an entry before it gets a number, or send false entries. The command log (§6) and the ledger are the other controls.
+
+`limit:` the chain heads are stored on the Auditor only. Someone who can switch off the Auditor database's triggers can remove the newest entries and heads together. Sending the head to the main server is not built.
 
 ## 3. Ledger
 
@@ -453,7 +470,15 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 `limit:` every case row is read each time. Measured on a laptop with 100,000 test blocks and 30,000 item rows: recalculating every block code took 0.3 s and one digest per case 0.05 s, about 1–2% of one core every 30 seconds. Upgrade path, inside `cms-auditor` only: each round reads only rows whose PostgreSQL row version (`xmin`) changed since the last round (any SQL change gives a new `xmin`; freezing keeps it), and the full read moves to the hourly check, which still finds a change made by editing the database files directly.
 
 ### 5.4 Stored files, every night (`cms-auditor`)
-The Auditor reads the evidence storage with its own read-only account. It recalculates fingerprints, files checked longest ago first, so that each file is covered at least once in 30 days. A difference places the hold on the file's case. A file named as not restorable in a signed release is skipped. Device images that stay on the laboratory's own storage are not in this check; they are checked when used (step 6 and before a release).
+The Auditor reads the evidence storage, mounted read-only (`storage` in its configuration). The list of files comes from **its own** blocks: every file that a block names, except device images. Any other file in the folder named by a fingerprint is read too.
+- **Each night** (from midnight IST) it reads the files never read, then those not read for 28 days, then those read longest ago until 1 in 28 of all files is reached. So each file is read at least once in 30 days. After a day and a half without a run, one starts at once.
+- **Results** are `ok`, `changed`, `missing` or `unreadable`, stored in `file_checks`. A result that is not `ok` and differs from the one before raises one alert of kind `file`, naming each case. A folder that cannot be read raises one alert.
+- **Care for daily work:** files are read in pieces of 1 MiB at no more than 50 MiB a second, with no lock or transaction held.
+- **Device images** that stay on the laboratory's own storage are not in this check; they are checked when used (step 6 and before a release).
+
+`limit:` 50 MiB a second reads about 1 TiB in six hours. A larger store needs a higher rate in the program.
+
+`limit:` the hold on the case (§7) is not placed yet (F6.11), and a file named as not restorable is not skipped.
 
 ## 6. Live alert (PostgreSQL's built-in logging)
 ```
@@ -638,7 +663,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Commands of `cms-server`:** `bootstrap -db`, `migrate -db`, `check -config`, `serve -config`, `dblog -config` (§6). Exit code 0 is done, 1 is refused. `check` does everything `serve` checks, and neither listens nor writes.
 - **Configuration:** one JSON file that only its owner can use: `listen`, `origin`, `database`, `tls_cert`, `tls_key`, `root_certs`, `crl_dir`, `totp_key`, `lock_key`, `storage`, `web`, `auditor_url`, `auditor_fingerprint`, `auditor_key`. All are required, others are refused, and no message shows a value of the database password or a key. `cms-auditor` reads its files by the same rules.
 - **Configuration of `dblog`:** `log_dir`, `place`, `auditor_url`, `auditor_fingerprint`, `tls_cert`, `tls_key`. All are required.
-- **Configuration of `cms-auditor`:** `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`. All are required, so that the log is never left unwatched.
+- **Configuration of `cms-auditor`:** `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`. All are required, so that the log is never left unwatched.
 - **Start:** `serve` refuses a database account other than `cms_app`, a database whose migrations are not exactly those of the release, and a stored ledger that fails the chain check.
 - **Web pages:** `cms-server` serves the built pages from the `web` folder. No path or link leaves that folder. Files under `assets/` are cached for a year, everything else is asked again. An address without a file ending gets `index.html`; a missing file gets 404.
 - **Web API:** JSON over HTTPS under `/api/`. Session cookies (HttpOnly, Secure, SameSite=Strict) and a CSRF token on writes. Each endpoint lists the roles allowed; anything not listed is refused (FR-AUTH-03).
@@ -695,7 +720,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `GET /cases/{ref}?nonce=` | Hold and signed count (§3.6) |
 | Main → Auditor | `POST /checks` | `{"case": ref}`: a case failed its check. The Auditor stores an alert, starts a full check and answers 204 |
 | Main → Auditor | `POST /checks/full` | Ask for a full check at once; 202, the check runs afterwards |
-| Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
+| Main → Auditor | `POST /events` | `{"events":[{"no": n, "event": {…}}]}`, audit entries in order (§2.8); 204 once they are stored |
+| Main → Auditor | `GET /clock`, `POST /clock` | The Auditor's time; `{"difference_ms": n}`, how far the main server's clock is off; 204 once stored |
+| Main → Auditor | `POST /dblog` | Database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |
 | Signing program → Auditor | `GET /receipts/{action_id}` | Receipts for blocks this officer signed; nothing else |
@@ -747,8 +774,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Uploads:** size and type limits; stored under the fingerprint only, with no user-supplied path.
 - **Secrets on disk:** files with 0600 permissions, never in git. The Auditor's signing key exists only on the Auditor server. The servers share no credentials.
 - **Signing programs and the Auditor:** a signing program reaches the Auditor only through the three calls in §11, over TLS with the officer's DSC certificate as its client certificate (the token is unlocked for the sitting). The Auditor checks the certificate against its own user blocks and applies the same rule as FR-AUTH-03: an officer gets receipts only for blocks they signed, and release blocks only for their own cases. Every call is in the Auditor's audit log. Mismatch alerts are limited per officer, and each names the officer who sent it.
-- **Clock:** the Auditor server gives the time to all servers through the operating system's time service (FR-AUD-08).
-- **Audit:** every request with a security effect writes an audit event to the Auditor (FR-LOG-01). If the Auditor is away, events wait in `audit_queue`.
+- **Clock:** the Auditor server gives the time to all servers through the operating system's time service (FR-AUD-08). `cms-server` compares its clock with the Auditor's at start and every minute, with the delay of the line taken out, and reports the difference. The Auditor stores it in `clock_checks`. A difference of more than 60 seconds raises one alert of kind `clock`, and a new one after the clock has been right again. `limit:` the figure is what the main server reports. The monthly comparison with Indian Standard Time is not built. The storage's clock is not measured.
+- **Audit:** every request writes one audit entry, kept on the Auditor (§2.8, FR-LOG-01). If the Auditor is away, entries wait in `audit_queue`.
 
 ## 13. Decided later
 Holes found later are closed by [ADR-011](../02-architecture/adr/ADR-011-holes-found-in-design.md) [ADR-012](../02-architecture/adr/ADR-012-holes-found-by-attack.md) and [ADR-013](../02-architecture/adr/ADR-013-second-attack-and-check.md). Signing and the phases were changed by [ADR-014](../02-architecture/adr/ADR-014-verdicts-and-lighter-signing.md). Three choices need an ADR and the user's approval in B1: the signing helper, the Argon2id library and the PostgreSQL driver.

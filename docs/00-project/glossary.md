@@ -107,3 +107,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Two-person rule** [L 13]: a change to a user, role or certificate needs two signed steps by two people. Releasing a hold and erasing files do too.
 - **View Transition** [L 26]: the browser's own cross-fade from the old page to the new one.
 - **Write-once storage (WORM)** [L 06, L 23]: storage that refuses any change or replacement once a file is saved. Files are named by their fingerprint.
+- **Audit log**: the list of every action and every refused attempt, with user, role, computer, time and result. It is kept on the Auditor server and only added to.
+- **Entry number**: each audit entry has the next number. A missing number shows that an entry was removed.
+- **Nightly file check**: the Auditor server reads some stored files every night and compares their fingerprints, so that each file is read at least once in 30 days.
+- **Clock difference**: how far a server's clock is from the Auditor's clock. More than 60 seconds is an alert.

@@ -38,3 +38,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 32 | [Watching a log that must not go silent](32-watching-a-log.md) | FR-ALR-02 |
 | 33 | [Several officers sign one record](33-several-officers-sign-one-record.md) | FR-WF-09, FR-WF-18 |
 | 34 | [Asking with a number used once](34-asking-with-a-number-used-once.md) | FR-AUD-05 |
+| 35 | [Numbering without gaps](35-numbering-without-gaps.md) | FR-LOG-01 |
