@@ -32,7 +32,9 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 // events (FR-LOG-01); GET and POST /clock, the time and how far the main server is off (FR-AUD-08); and POST
 // /blocks, one envelope in, its receipt out. The
 // header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
-// status 409 with {"check": n, "error": text}.
+// status 409 with {"check": n, "error": text}. A block of a held case is stored and answered with 423.
+// GET /holds gives the signed list of holds, GET /system-blocks the hold blocks to add to the ledger,
+// GET /incidents the holds that last, and POST /incidents/{alert}/sign takes the Lab Manager's signature.
 // It must be served with ServerTLS; a request without a client certificate is refused.
 func (a *Auditor) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -44,6 +46,10 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("GET /cases/{ref}", a.getCase)
 	mux.HandleFunc("POST /checks", a.postCheck)
 	mux.HandleFunc("POST /checks/full", a.postFullCheck)
+	mux.HandleFunc("GET /holds", a.getHolds)
+	mux.HandleFunc("GET /system-blocks", a.getSystemBlocks)
+	mux.HandleFunc("GET /incidents", a.getIncidents)
+	mux.HandleFunc("POST /incidents/{alert}/sign", a.postSign)
 	return mux
 }
 
@@ -80,8 +86,18 @@ func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
 	receipt, err := a.Receive(r.Context(), envelope, mainClock)
 	var refused *Refusal
 	switch {
+	case errors.Is(err, ErrHeld):
+		http.Error(w, err.Error(), http.StatusLocked)
+		return
 	case errors.As(err, &refused):
 		log.Print(err)
+		// The main server sent a block that is not accepted: an alert at once (D-54). If it cannot be stored, the
+		// answer is not a refusal, so the block is sent again and the alert with it.
+		if aerr := a.refusedAlert(r.Context(), envelope, refused.Check); aerr != nil {
+			log.Print(aerr)
+			http.Error(w, "the block could not be stored", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
 		answer := struct {

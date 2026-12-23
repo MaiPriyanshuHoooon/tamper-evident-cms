@@ -40,6 +40,10 @@ var ErrNoAnswer = errors.New("feed: the Auditor did not answer")
 // block (409). That is not a fault of the line: it needs a person.
 var ErrRefused = errors.New("feed: the Auditor refuses the block")
 
+// ErrHeld is in the error when the Auditor keeps a block without a receipt because
+// its case, or the whole ledger, is on hold (423). The blocks behind it are sent.
+var ErrHeld = errors.New("feed: the Auditor gives no receipt during the hold")
+
 // ClientTLS is the main server's TLS set-up towards the Auditor: TLS 1.3, its
 // own certificate, and no server but the Auditor's certificate, named by its SHA-256.
 func ClientTLS(cert tls.Certificate, auditorFingerprint [32]byte) *tls.Config {
@@ -112,6 +116,9 @@ func New(conn *sql.DB, address string, tlsCfg *tls.Config, auditorKey *ecdsa.Pub
 // If that becomes slow, start from a stored mark.
 func (s *Sender) Send(ctx context.Context) (int, error) {
 	stored := 0
+	var held []int64 // blocks left without a receipt because of a hold
+	var heldErr error
+	after := 0 // receipts stored after the first of them: one may be the release
 	for last := int64(0); ; {
 		var n int64
 		err := s.conn.QueryRowContext(ctx,
@@ -125,6 +132,10 @@ func (s *Sender) Send(ctx context.Context) (int, error) {
 			return stored, fmt.Errorf("feed: read the next block: %w", err)
 		}
 		new, err := s.deliver(ctx, n)
+		if errors.Is(err, ErrHeld) {
+			held, heldErr, last = append(held, n), err, n
+			continue
+		}
 		if errors.Is(err, ErrRefused) {
 			// The Auditor may lack an earlier block whose row in receipts is not its receipt.
 			sent, again, resendErr := s.resend(ctx, n-1)
@@ -140,14 +151,32 @@ func (s *Sender) Send(ctx context.Context) (int, error) {
 			return stored, err
 		}
 		stored += new
+		if heldErr != nil {
+			after += new
+		}
 		last = n
+	}
+	// A release that was sent just now frees the blocks before it.
+	if after > 0 {
+		heldErr = nil
+		for _, n := range held {
+			new, err := s.deliver(ctx, n)
+			if errors.Is(err, ErrHeld) {
+				heldErr = err
+				continue
+			}
+			if err != nil {
+				return stored, err
+			}
+			stored += new
+		}
 	}
 	var newest int64
 	if err := s.conn.QueryRowContext(ctx, `SELECT coalesce(max(n), 0) FROM ledger_blocks`).Scan(&newest); err != nil {
 		return stored, fmt.Errorf("feed: read the newest block: %w", err)
 	}
 	_, new, err := s.resend(ctx, newest)
-	return stored + new, err
+	return stored + new, errors.Join(heldErr, err)
 }
 
 // deliver sends block n and keeps its receipt. It returns 1 when the receipt was stored now.
@@ -220,6 +249,9 @@ func (s *Sender) resend(ctx context.Context, top int64) (sent, stored int, err e
 	}
 	for i := len(gap) - 1; i >= 0; i-- {
 		new, err := s.deliver(ctx, gap[i])
+		if errors.Is(err, ErrHeld) { // the Auditor has it; Send reports the hold
+			continue
+		}
 		if err != nil {
 			return sent, stored, err
 		}
@@ -246,6 +278,9 @@ func (s *Sender) post(ctx context.Context, b ledger.Block) (ledger.Receipt, erro
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
 	if err != nil {
 		return r, fmt.Errorf("read the answer: %w", err)
+	}
+	if res.StatusCode == http.StatusLocked {
+		return r, ErrHeld
 	}
 	if res.StatusCode == http.StatusConflict {
 		return r, fmt.Errorf("%w: %.300q", ErrRefused, body)

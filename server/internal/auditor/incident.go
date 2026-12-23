@@ -1,0 +1,691 @@
+package auditor
+
+// The incident of a hold, and the blocks that record it and end it (FR-ALR-04, FR-AUD-13, SDS §7, ADR-013).
+// Their content is made here. A hold block is received only when it is one that was made and signed here, so
+// that the main server can neither place nor lift a hold.
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+)
+
+// serverName and serverRole are who hold.placed names: the Auditor server itself, not an officer.
+const (
+	serverName = "auditor-server"
+	serverRole = "auditor_server"
+)
+
+// Incident is what was found for one hold, and what the Auditor wrote about it. The texts are empty until then.
+type Incident struct {
+	Alert       int64
+	CaseRef     string // "" is the whole ledger
+	Began       time.Time
+	Differences []Difference
+	Account     string // the database account that made the change
+	Session     string
+	Cause       string
+	Restoration string
+}
+
+// Record is what the Auditor writes about an incident. Cause and Restoration are required.
+type Record struct{ Account, Session, Cause, Restoration string }
+
+// refusedf is a refusal of something asked about a hold.
+func refusedf(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrRefused, fmt.Sprintf(format, args...))
+}
+
+// holdsOf returns the holds of one incident, by case number; at least one.
+func holdsOf(ctx context.Context, q querier, alert int64) ([]Hold, error) {
+	holds, err := readHolds(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	holds = slices.DeleteFunc(holds, func(h Hold) bool { return h.Alert != alert })
+	if len(holds) == 0 {
+		return nil, refusedf("alert %d has no hold", alert)
+	}
+	return holds, nil
+}
+
+// lasting returns the holds of one incident that still last; at least one.
+func lasting(ctx context.Context, q querier, alert int64) ([]Hold, error) {
+	holds, err := holdsOf(ctx, q, alert)
+	if err != nil {
+		return nil, err
+	}
+	holds = slices.DeleteFunc(holds, func(h Hold) bool { return !h.Released.IsZero() })
+	if len(holds) == 0 {
+		return nil, refusedf("the hold of alert %d has ended", alert)
+	}
+	return holds, nil
+}
+
+func holdOf(ctx context.Context, q querier, alert int64, caseRef string) (Hold, error) {
+	holds, err := holdsOf(ctx, q, alert)
+	if err != nil {
+		return Hold{}, err
+	}
+	for _, h := range holds {
+		if h.CaseRef == caseRef {
+			return h, nil
+		}
+	}
+	return Hold{}, refusedf("alert %d has no hold on %s", alert, scopeName(caseRef))
+}
+
+// newestRecord returns the record of the alert that counts, and its number; 0 when none is written.
+func (a *Auditor) newestRecord(ctx context.Context, alert int64) (r Record, id int64, err error) {
+	err = a.conn.QueryRowContext(ctx, `SELECT id, account, session, cause, restoration FROM public.incident_records
+		WHERE alert_no = $1 ORDER BY id DESC LIMIT 1`, alert).Scan(&id, &r.Account, &r.Session, &r.Cause, &r.Restoration)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Record{}, 0, nil
+	}
+	if err != nil {
+		return Record{}, 0, fmt.Errorf("auditor: read the incident record: %w", err)
+	}
+	return r, id, nil
+}
+
+// Incident returns the incident of the alert. When it holds several cases, CaseRef is the first that is still
+// held and Differences are those of all of them.
+func (a *Auditor) Incident(ctx context.Context, alert int64) (Incident, error) {
+	holds, err := holdsOf(ctx, a.conn, alert)
+	if err != nil {
+		return Incident{}, err
+	}
+	h := holds[0]
+	for _, x := range holds {
+		if x.Released.IsZero() {
+			h = x
+			break
+		}
+	}
+	var detail string
+	if err := a.conn.QueryRowContext(ctx, `SELECT detail FROM public.alerts WHERE alert_no = $1`, alert).Scan(&detail); err != nil {
+		return Incident{}, fmt.Errorf("auditor: read the alert: %w", err)
+	}
+	var diffs []Difference
+	if err := json.Unmarshal([]byte(detail), &diffs); err != nil {
+		return Incident{}, fmt.Errorf("auditor: read the alert: %w", err)
+	}
+	if !slices.ContainsFunc(holds, func(h Hold) bool { return h.CaseRef == wholeLedger }) {
+		diffs = slices.DeleteFunc(diffs, func(d Difference) bool {
+			return !slices.ContainsFunc(holds, func(h Hold) bool { return h.CaseRef == d.Case })
+		})
+	}
+	r, _, err := a.newestRecord(ctx, alert)
+	if err != nil {
+		return Incident{}, err
+	}
+	return Incident{Alert: alert, CaseRef: h.CaseRef, Began: h.Since, Differences: diffs,
+		Account: r.Account, Session: r.Session, Cause: r.Cause, Restoration: r.Restoration}, nil
+}
+
+// officer returns the record of an active user with the role, from the Auditor's own blocks.
+func (a *Auditor) officer(ctx context.Context, id string, role auth.Role) (users.User, error) {
+	blocks, err := a.blocksOf(ctx, `case_ref IS NULL ORDER BY n`)
+	if err != nil {
+		return users.User{}, err
+	}
+	h, err := users.HistoryOf(blocks)
+	if err != nil {
+		return users.User{}, fmt.Errorf("auditor: stored user blocks: %w", err)
+	}
+	u, known := h.At(int64(1)<<62, id) // as of now
+	if !known || !u.Active || u.Role != role {
+		return users.User{}, refusedf("%q is not an active %s", id, role)
+	}
+	return u, nil
+}
+
+// RecordIncident stores what the Auditor by writes about the incident. A later record takes the place of an
+// earlier one; what was signed over the earlier one no longer counts.
+func (a *Auditor) RecordIncident(ctx context.Context, alert int64, by string, r Record) error {
+	if _, err := lasting(ctx, a.conn, alert); err != nil {
+		return err
+	}
+	if _, err := a.officer(ctx, by, auth.Auditor); err != nil {
+		return err
+	}
+	if strings.TrimSpace(r.Cause) == "" || strings.TrimSpace(r.Restoration) == "" {
+		return refusedf("the cause and the restoration must be written")
+	}
+	if _, err := a.conn.ExecContext(ctx, `INSERT INTO public.incident_records
+		(alert_no, written_by, account, session, cause, restoration, time) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		alert, by, r.Account, r.Session, r.Cause, r.Restoration, a.now().UTC()); err != nil {
+		return fmt.Errorf("auditor: store the incident record: %w", err)
+	}
+	return nil
+}
+
+// restored tells why the hold h may not be ended yet, or nil: a full check made since the hold must have
+// finished, and neither it nor any check after it may still find the difference. A hold of the whole ledger
+// wants them clean; a hold of a case wants nothing left of that case. A fault of the Auditor's own copy stops
+// every release (FR-AUD-13).
+func (a *Auditor) restored(ctx context.Context, h Hold) error {
+	var full int64
+	err := a.conn.QueryRowContext(ctx, `SELECT c.id FROM public.checks c JOIN public.holds h ON h.alert_no = $1 AND h.case_ref = $2
+		WHERE c.kind = $3 AND c.id > h.after_check ORDER BY c.id DESC LIMIT 1`, h.Alert, h.CaseRef, kindFull).Scan(&full)
+	if errors.Is(err, sql.ErrNoRows) {
+		return refusedf("no full check has finished since the hold")
+	}
+	if err != nil {
+		return fmt.Errorf("auditor: read the checks: %w", err)
+	}
+	return each(ctx, a.conn, func(rows *sql.Rows) error {
+		var detail string
+		if err := rows.Scan(&detail); err != nil {
+			return err
+		}
+		var diffs []Difference
+		if err := json.Unmarshal([]byte(detail), &diffs); err != nil {
+			return err
+		}
+		if slices.ContainsFunc(diffs, func(d Difference) bool {
+			return h.CaseRef == wholeLedger || d.Case == h.CaseRef || d.Table == tableCopy
+		}) {
+			return refusedf("a check since the restore still finds a difference")
+		}
+		return nil
+	}, `SELECT al.detail FROM public.checks c JOIN public.alerts al ON al.alert_no = c.alert_no WHERE c.id >= $1`, full)
+}
+
+// Prepare makes the content of incident.restored or hold.released for the incident, to be signed. by is the
+// Auditor who signs first. It is refused until the record is written and the difference is gone.
+func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) ([]byte, error) {
+	if action != actionRestored && action != actionReleased {
+		return nil, refusedf("%q is not prepared here", action)
+	}
+	holds, err := lasting(ctx, a.conn, alert)
+	if err != nil {
+		return nil, err
+	}
+	u, err := a.officer(ctx, by, auth.Auditor)
+	if err != nil {
+		return nil, err
+	}
+	r, record, err := a.newestRecord(ctx, alert)
+	if err != nil {
+		return nil, err
+	}
+	if record == 0 {
+		return nil, refusedf("the incident record is not written")
+	}
+	h, err := a.nextHold(ctx, holds, action)
+	if err != nil {
+		return nil, err
+	}
+	data := map[string]any{
+		"alert_no": alert, "since": h.Since.Format(time.RFC3339), "account": r.Account, "session": r.Session,
+		"cause": r.Cause, "restoration": r.Restoration,
+	}
+	// Both officers sign the number of blocks and the root of a checkpoint, to compare them with the copy of
+	// that checkpoint on removable media (ADR-013 #16).
+	if h.CaseRef == wholeLedger {
+		var size int64
+		var root []byte
+		if err := a.conn.QueryRowContext(ctx, `SELECT size, root FROM public.checkpoints ORDER BY id DESC LIMIT 1`).
+			Scan(&size, &root); err != nil {
+			return nil, fmt.Errorf("auditor: read the last checkpoint: %w", err)
+		}
+		data["blocks"], data["root"] = size, hex.EncodeToString(root)
+	}
+	_, content, err := a.prepare(ctx, a.conn, h, action, string(u.UserID), string(u.Role), data, record)
+	return content, err
+}
+
+// nextHold picks, of the holds of one incident, the first whose difference is gone and which does not already
+// wait with a signed block of the action.
+//
+// limit: an incident that holds several cases releases them one after the other, each with its own two
+// signatures.
+func (a *Auditor) nextHold(ctx context.Context, holds []Hold, action string) (Hold, error) {
+	var refused error
+	for _, h := range holds {
+		err := a.restored(ctx, h)
+		if err == nil {
+			var p prepared
+			var known, current bool
+			if p, known, err = a.newestPrepared(ctx, h, action); err == nil && known && p.complete() {
+				if current, err = a.current(ctx, p); err == nil && current && len(holds) > 1 {
+					err = refusedf("the block for %s waits to be saved", scopeName(h.CaseRef))
+				}
+			}
+		}
+		if err == nil {
+			return h, nil
+		}
+		if !errors.Is(err, ErrRefused) {
+			return Hold{}, err
+		}
+		refused = err
+	}
+	return Hold{}, refused
+}
+
+type execer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// prepare builds the content of a hold block and stores it.
+func (a *Auditor) prepare(ctx context.Context, q execer, h Hold, action, actor, role string, data map[string]any,
+	record int64) (id int64, content []byte, err error) {
+	actionID, err := ledger.NewID()
+	if err != nil {
+		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
+	}
+	content, err = ledger.Content{Action: action, Actor: actor, Case: h.CaseRef, Data: data, ID: actionID, Role: role,
+		Time: a.now().UTC().Truncate(time.Second)}.Bytes()
+	if err != nil {
+		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
+	}
+	err = q.QueryRowContext(ctx, `INSERT INTO public.prepared (alert_no, case_ref, action, action_id, content, record, time)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		h.Alert, h.CaseRef, action, actionID, content, sql.NullInt64{Int64: record, Valid: record != 0}, a.now().UTC()).Scan(&id)
+	if err != nil {
+		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
+	}
+	return id, content, nil
+}
+
+// prepared is one stored content of a hold block, with its signatures in order.
+type prepared struct {
+	id         int64
+	alert      int64
+	caseRef    string
+	action     string
+	actionID   string
+	content    []byte
+	record     int64
+	signatures []ledger.Signature
+}
+
+// complete tells whether the block has every signature it needs.
+func (p prepared) complete() bool {
+	if p.action == actionReleased {
+		return len(p.signatures) == 2
+	}
+	return len(p.signatures) == 1
+}
+
+// readPrepared returns the newest stored content that matches where, or false.
+func (a *Auditor) readPrepared(ctx context.Context, where string, args ...any) (prepared, bool, error) {
+	var p prepared
+	var record sql.NullInt64
+	err := a.conn.QueryRowContext(ctx, `SELECT id, alert_no, case_ref, action, action_id, content, record FROM public.prepared
+		WHERE `+where+` ORDER BY id DESC LIMIT 1`, args...).Scan(&p.id, &p.alert, &p.caseRef, &p.action, &p.actionID, &p.content, &record)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, false, nil
+	}
+	if err != nil {
+		return p, false, fmt.Errorf("auditor: read a prepared block: %w", err)
+	}
+	p.record = record.Int64
+	err = each(ctx, a.conn, func(rows *sql.Rows) error {
+		var raw string
+		var s ledger.Signature
+		if err := rows.Scan(&raw); err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(raw), &s); err != nil {
+			return err
+		}
+		p.signatures = append(p.signatures, s)
+		return nil
+	}, `SELECT signature FROM public.prepared_signatures WHERE prepared = $1 ORDER BY position`, p.id)
+	if err != nil {
+		return p, false, fmt.Errorf("auditor: read the signatures: %w", err)
+	}
+	return p, true, nil
+}
+
+// newestPrepared returns the newest content of the action for the hold, or false.
+func (a *Auditor) newestPrepared(ctx context.Context, h Hold, action string) (prepared, bool, error) {
+	return a.readPrepared(ctx, `alert_no = $1 AND case_ref = $2 AND action = $3`, h.Alert, h.CaseRef, action)
+}
+
+// current tells whether p was made from the incident record that now counts.
+func (a *Auditor) current(ctx context.Context, p prepared) (bool, error) {
+	_, record, err := a.newestRecord(ctx, p.alert)
+	return err == nil && p.record == record, err
+}
+
+func (a *Auditor) storeSignature(ctx context.Context, p int64, position int, s ledger.Signature) error {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return fmt.Errorf("auditor: signature: %w", err)
+	}
+	// The key (prepared, position) lets one of two signatures that arrive together in.
+	if _, err := a.conn.ExecContext(ctx, `INSERT INTO public.prepared_signatures (prepared, position, signature, time)
+		VALUES ($1, $2, $3, $4)`, p, position, string(raw), a.now().UTC()); err != nil {
+		return fmt.Errorf("auditor: store the signature: %w", err)
+	}
+	return nil
+}
+
+func sameSignature(a, b ledger.Signature) bool {
+	return a.By == b.By && a.Sig == b.Sig && slices.Equal(a.Certs, b.Certs) && slices.Equal(a.CRLs, b.CRLs)
+}
+
+// Sign takes one signature over prepared content. A release is signed by an Auditor first and then by the Lab
+// Manager; incident.restored by the Auditor alone. The second signature may come days later. A signature that
+// is already stored is taken as done. A refusal wraps ErrRefused.
+func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) error {
+	p, known, err := a.readPrepared(ctx, `content = $1 AND action <> 'hold.placed'`, content)
+	if err != nil {
+		return err
+	}
+	if !known {
+		return refusedf("this content was not prepared here")
+	}
+	h, err := holdOf(ctx, a.conn, p.alert, p.caseRef)
+	if err != nil {
+		return err
+	}
+	if !h.Released.IsZero() {
+		return refusedf("the hold of alert %d has ended", p.alert)
+	}
+	if slices.ContainsFunc(p.signatures, func(x ledger.Signature) bool { return sameSignature(x, s) }) {
+		return nil
+	}
+	newest, _, err := a.newestPrepared(ctx, h, p.action)
+	if err != nil {
+		return err
+	}
+	current, err := a.current(ctx, p)
+	if err != nil {
+		return err
+	}
+	if newest.id != p.id || !current {
+		return refusedf("the content was prepared before the newest record; prepare it again")
+	}
+	if p.complete() {
+		return refusedf("the content has all its signatures")
+	}
+	role := auth.Auditor
+	if len(p.signatures) == 1 {
+		role = auth.LabManager
+	}
+	u, err := a.officer(ctx, s.By, role)
+	if err != nil {
+		return err
+	}
+	if err := a.restored(ctx, h); err != nil {
+		return err
+	}
+	if err := auth.CheckSignature(ctx, a.lists, s, content, a.roots, u.CertSHA256, a.now().UTC()); err != nil {
+		if errors.Is(err, auth.ErrListStore) {
+			return err
+		}
+		return fmt.Errorf("%w: %w", ErrRefused, err)
+	}
+	return a.storeSignature(ctx, p.id, len(p.signatures)+1, s)
+}
+
+// placed returns the hold.placed block of h, making and signing it once: its one-time ID stays the same however
+// often it is offered.
+func (a *Auditor) placed(ctx context.Context, h Hold) (prepared, error) {
+	p, known, err := a.newestPrepared(ctx, h, actionHoldPlaced)
+	if err != nil || known && p.complete() {
+		return p, err
+	}
+	if !known {
+		p.alert, p.caseRef, p.action = h.Alert, h.CaseRef, actionHoldPlaced
+		p.id, p.content, err = a.prepare(ctx, a.conn, h, actionHoldPlaced, serverName, serverRole,
+			map[string]any{"alert_no": h.Alert, "since": h.Since.Format(time.RFC3339)}, 0)
+		if err != nil {
+			return p, err
+		}
+		if _, p.actionID, err = ledger.ReadContent(p.content); err != nil {
+			return p, fmt.Errorf("auditor: hold.placed: %w", err)
+		}
+	}
+	sig, err := a.key.sign(p.content)
+	if err != nil {
+		return p, fmt.Errorf("auditor: sign hold.placed: %w", err)
+	}
+	s := ledger.Signature{By: serverName, Certs: []string{}, CRLs: []string{}, Sig: base64.StdEncoding.EncodeToString(sig)}
+	if err := a.storeSignature(ctx, p.id, 1, s); err != nil {
+		return p, err
+	}
+	p.signatures = []ledger.Signature{s}
+	return p, nil
+}
+
+// signedByServer tells whether the one signature of a hold.placed block is this server's.
+func (a *Auditor) signedByServer(e ledger.Envelope) bool {
+	if len(e.Signatures) != 1 {
+		return false
+	}
+	sig, err := base64.StdEncoding.DecodeString(e.Signatures[0].Sig)
+	sum := sha256.Sum256(e.Content)
+	return err == nil && ecdsa.VerifyASN1(a.key.Public(), sum[:], sig)
+}
+
+// SystemBlocks returns the blocks that the main server must add to the ledger and that this server does not yet
+// hold, for each hold that lasts and whose difference is gone: hold.placed, then incident.restored and
+// hold.released once signed.
+func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
+	holds, err := a.Holds(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []ledger.Signed{}
+	for _, h := range holds {
+		if !h.Released.IsZero() {
+			continue
+		}
+		if err := a.restored(ctx, h); errors.Is(err, ErrRefused) {
+			continue // nothing is added before the records are put right
+		} else if err != nil {
+			return nil, err
+		}
+		placed, err := a.placed(ctx, h)
+		if err != nil {
+			return nil, err
+		}
+		blocks := []prepared{placed}
+		for _, action := range []string{actionRestored, actionReleased} {
+			p, known, err := a.newestPrepared(ctx, h, action)
+			if err != nil {
+				return nil, err
+			}
+			if !known || !p.complete() {
+				continue
+			}
+			current, err := a.current(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			if current {
+				blocks = append(blocks, p)
+			}
+		}
+		for _, p := range blocks {
+			var received bool
+			if err := a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.blocks WHERE action_id = $1)`, p.actionID).
+				Scan(&received); err != nil {
+				return nil, fmt.Errorf("auditor: system blocks: %w", err)
+			}
+			if !received {
+				out = append(out, ledger.Signed{Content: p.content, Signatures: p.signatures})
+			}
+		}
+	}
+	return out, nil
+}
+
+// madeHere checks check 4 of a hold block: its content and signatures are those this server made and took. It
+// returns a *Refusal otherwise. The time rule of signed actions does not apply to it (SDS §3.6).
+func (a *Auditor) madeHere(ctx context.Context, e ledger.Envelope) (prepared, error) {
+	p, known, err := a.readPrepared(ctx, `content = $1`, []byte(e.Content))
+	if err != nil {
+		return p, err
+	}
+	if !known || !p.complete() || !slices.EqualFunc(p.signatures, e.Signatures, sameSignature) {
+		return p, &Refusal{Check: 4, Err: errors.New("the hold block was not made and signed here")}
+	}
+	return p, nil
+}
+
+// applyHoldBlock does what a received hold block brings about, in the transaction that stores it as block b.
+//
+// hold.released ends the hold only if it was signed here, the difference has not come back and the record it was
+// signed over still counts. The block is authentic, so it is kept either way: refusing it would stop the chain
+// for good.
+func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Envelope) error {
+	action := actionName(e.Content)
+	if !isHoldAction(action) {
+		return nil
+	}
+	p, err := a.madeHere(ctx, e)
+	var lost *Refusal
+	switch {
+	case errors.As(err, &lost):
+		return a.takeLostHold(ctx, tx, b, action)
+	case err != nil:
+		return err
+	case action != actionReleased:
+		return nil
+	}
+	h, err := holdOf(ctx, a.conn, p.alert, p.caseRef)
+	if err != nil {
+		return err
+	}
+	current, err := a.current(ctx, p)
+	if err != nil {
+		return err
+	}
+	err = a.restored(ctx, h)
+	if err != nil && !errors.Is(err, ErrRefused) {
+		return err
+	}
+	if !h.Released.IsZero() || !current || err != nil {
+		return a.alertOnce(ctx, tx, alertRefused, Difference{Table: tableBlocks, Block: b.N, Case: h.CaseRef,
+			What: whatAdded, Field: "hold.released did not lift the hold"})
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO public.releases (alert_no, case_ref, block, time) VALUES ($1, $2, $3, $4)`,
+		p.alert, p.caseRef, b.N, a.now().UTC()); err != nil {
+		return fmt.Errorf("auditor: release the hold: %w", err)
+	}
+	return nil
+}
+
+// A server restored from a backup no longer knows the hold blocks it made after the backup, and the main server
+// sends them again. While the whole ledger is held for the restore they are taken when their signatures show
+// where they come from; refused, they would stop the chain for good. They lift nothing. holdBlock is check 4 of
+// every hold block.
+func (a *Auditor) holdBlock(ctx context.Context, noCase []ledger.Block, b ledger.Block, e ledger.Envelope,
+	lists *auth.RevocationLists) error {
+	_, err := a.madeHere(ctx, e)
+	var unknown *Refusal
+	if !errors.As(err, &unknown) {
+		return err
+	}
+	restoredHold, qerr := a.heldForRestore(ctx)
+	if qerr != nil {
+		return qerr
+	}
+	if !restoredHold {
+		return err
+	}
+	if actionName(e.Content) == actionHoldPlaced {
+		if a.signedByServer(e) {
+			return nil
+		}
+		return err
+	}
+	roles := []auth.Role{auth.Auditor}
+	if actionName(e.Content) == actionReleased {
+		roles = append(roles, auth.LabManager)
+	}
+	if len(e.Signatures) != len(roles) {
+		return err
+	}
+	h, herr := users.HistoryOf(noCase)
+	if herr != nil {
+		return fmt.Errorf("stored user blocks: %w", herr)
+	}
+	for i, s := range e.Signatures {
+		u, known := h.At(b.N, s.By)
+		if !known || !u.Active || u.Role != roles[i] || a.signatureHolds(ctx, lists, s, e, u.CertSHA256) != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// takeLostHold places the hold of a case again when its hold.placed block comes back to a restored server, so
+// that it can be released as any other.
+func (a *Auditor) takeLostHold(ctx context.Context, tx *sql.Tx, b ledger.Block, action string) error {
+	if action != actionHoldPlaced || b.CaseRef == "" {
+		return nil
+	}
+	held, err := heldScopes(ctx, tx)
+	if err != nil || slices.Contains(held, b.CaseRef) {
+		return err
+	}
+	no, err := a.insertAlert(ctx, tx, alertRestored, []Difference{})
+	if err != nil {
+		return err
+	}
+	return a.insertHold(ctx, tx, no, b.CaseRef)
+}
+
+// heldForRestore tells whether a hold placed by Restored lasts.
+func (a *Auditor) heldForRestore(ctx context.Context) (held bool, err error) {
+	err = a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.holds h JOIN public.alerts al ON al.alert_no = h.alert_no
+		LEFT JOIN public.releases r ON r.alert_no = h.alert_no AND r.case_ref = h.case_ref
+		WHERE al.kind = $1 AND h.case_ref = '' AND r.alert_no IS NULL)`, alertRestored).Scan(&held)
+	if err != nil {
+		return false, fmt.Errorf("auditor: read holds: %w", err)
+	}
+	return held, nil
+}
+
+// Restored is called after this server's database was restored from a backup: the backup may lack blocks, holds
+// and releases, so the whole ledger is held until both officers sign (FR-AUD-13). Calling it again before the
+// next check adds nothing.
+func (a *Auditor) Restored(ctx context.Context) error {
+	tx, err := a.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("auditor: restored: %w", err)
+	}
+	defer tx.Rollback() // no effect after Commit
+	if err := lock(ctx, tx, lockRows); err != nil {
+		return err
+	}
+	var held bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.holds h JOIN public.alerts al ON al.alert_no = h.alert_no
+		LEFT JOIN public.releases r ON r.alert_no = h.alert_no AND r.case_ref = h.case_ref
+		WHERE al.kind = $1 AND r.alert_no IS NULL AND h.after_check = (SELECT coalesce(max(id), 0) FROM public.checks))`,
+		alertRestored).Scan(&held); err != nil {
+		return fmt.Errorf("auditor: restored: %w", err)
+	}
+	if held {
+		return nil
+	}
+	no, err := a.insertAlert(ctx, tx, alertRestored, []Difference{})
+	if err != nil {
+		return err
+	}
+	if err := a.insertHold(ctx, tx, no, wholeLedger); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

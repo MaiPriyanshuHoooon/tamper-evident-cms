@@ -77,7 +77,7 @@ func quickSees(diffs []Difference) bool {
 //
 // One incident has one alert: the same differences raise no second one until a check that could have seen them
 // has matched. A changed list of differences is a new one.
-func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks int64, rootMain, rootAuditor []byte,
+func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, newest int64, rootMain, rootAuditor []byte,
 	diffs []Difference) (fresh bool, err error) {
 	result := "match"
 	var alert sql.NullInt64
@@ -98,6 +98,10 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks in
 		}
 		if err != nil {
 			return false, fmt.Errorf("store the alert: %w", err)
+		}
+		// The hold is part of the finding: it stands when the check returns (FR-ALR-01).
+		if err := a.place(ctx, tx, diffs, alert.Int64, newest); err != nil {
+			return false, err
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO public.checks (time, kind, blocks, alg, root_main, root_auditor, result, alert_no)

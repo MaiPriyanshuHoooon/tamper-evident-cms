@@ -26,7 +26,7 @@ var (
 	ErrCaseChanged = errors.New("workflow: the case changed while it was being checked; try again")
 )
 
-// Apply saves one action as Apply does, after the checks the action needs: a release and a download need a case
+// Apply saves one action as Apply does, after the checks the action needs: none on a held case; a release and a download need a case
 // that passes every check, with every record at the Auditor and every file unchanged; the receipt of an uploaded
 // file needs the stored file unchanged, and no Auditor. The checks stop when ctx ends; a release that has passed
 // them is saved even then, for the officer has signed.
@@ -37,6 +37,12 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 	c, err := cases.ReadContent(s.Content)
 	if err != nil {
 		return ledger.Block{}, err
+	}
+	// Every action asks the Auditor what is on hold. A release and a download ask with the case itself (ready).
+	if c.Action != actionReleased && c.Action != actionDownloaded {
+		if err := g.NotHeld(ctx, c.Case); err != nil {
+			return ledger.Block{}, g.refused(ctx, c.Case, err)
+		}
 	}
 	switch c.Action {
 	case actionReleased:

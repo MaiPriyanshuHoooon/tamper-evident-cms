@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -36,6 +37,11 @@ func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.
 		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)
 	}
 	copy(c.LastCode[:], code)
+	held, err := heldScopes(ctx, a.conn)
+	if err != nil {
+		return c, err
+	}
+	c.Held = slices.Contains(held, caseRef) || slices.Contains(held, wholeLedger)
 	signed, err := c.Bytes()
 	if err != nil {
 		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)

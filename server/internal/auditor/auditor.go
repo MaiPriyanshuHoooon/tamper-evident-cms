@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/x509"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -78,7 +79,8 @@ func New(conn *sql.DB, key *Key, now func() time.Time, roots *x509.CertPool) *Au
 
 // Receive checks one block, stores it with its receipt and returns the receipt.
 // A block that is already stored gets the same receipt again. A block that fails
-// check 1 to 5 of SDS §3.6 gives a *Refusal and is not stored. A block that fails
+// check 1 to 5 of SDS §3.6 gives a *Refusal and is not stored.
+// A block that fails only check 7 is stored without a receipt and gives ErrHeld. A block that fails
 // only the time check is stored, and its receipt says late. mainClock is the main
 // server's clock as sent with the block; zero means that none was sent.
 //
@@ -119,6 +121,32 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 		return stored, nil
 	case !errors.Is(err, sql.ErrNoRows):
 		return none, fmt.Errorf("auditor: receive block %d: read receipt: %w", b.N, err)
+	}
+
+	// A block kept without a receipt during a hold gets it once the hold has ended.
+	var keptCode []byte
+	var keptLate bool
+	err = tx.QueryRowContext(ctx, `SELECT b.code, h.late FROM blocks b JOIN held_blocks h ON h.n = b.n WHERE b.n = $1`, b.N).
+		Scan(&keptCode, &keptLate)
+	switch {
+	case err == nil:
+		if [32]byte(keptCode) != b.Code {
+			return none, refuse(1, "another block is already stored as number %d", b.N)
+		}
+		noCase, err := storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref IS NULL AND n < $1 ORDER BY n`, b.N)
+		if err != nil {
+			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+		}
+		held, err := onHold(ctx, tx, noCase, b, e)
+		if err != nil {
+			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+		}
+		if held {
+			return none, ErrHeld
+		}
+		return a.giveReceipt(ctx, tx, b, keptLate)
+	case !errors.Is(err, sql.ErrNoRows):
+		return none, fmt.Errorf("auditor: receive block %d: read the stored block: %w", b.N, err)
 	}
 
 	// Check 1: the next number, chained to this server's own last code.
@@ -182,27 +210,55 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}
-	r := ledger.Receipt{
-		N: b.N, Code: b.Code, Alg: b.Alg, CaseRef: b.CaseRef, CaseSeq: b.CaseSeq,
-		Time: a.now().UTC().Truncate(time.Second),
-	}
-	// Check 6: time. Check 7, holds, comes with F6.11.
-	untimely, err := a.untimely(ctx, tx, e, last, r.Time, mainClock)
+	received := a.now().UTC().Truncate(time.Second)
+	// Check 6: time.
+	untimely, err := a.untimely(ctx, tx, e, last, received, mainClock)
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}
-	r.Late = late || untimely
+	late = late || untimely
+	// Check 7: holds. The block is kept in either case.
+	held, err := onHold(ctx, tx, noCase, b, e)
+	if err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO blocks (n, case_ref, case_seq, alg, code, envelope, received_at, action_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		b.N, caseRef, caseSeq, b.Alg, b.Code[:], b.Envelope, received, b.ActionID); err != nil {
+		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
+	}
+	if err := a.applyHoldBlock(ctx, tx, b, e); err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	if !held {
+		return a.giveReceipt(ctx, tx, b, late)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO held_blocks (n, late) VALUES ($1, $2)`, b.N, late); err != nil {
+		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
+	}
+	if err := a.alertOnce(ctx, tx, alertHeldBlock, Difference{Table: tableBlocks, Block: b.N, Case: b.CaseRef,
+		What: whatAdded, Field: "hold", Found: hex.EncodeToString(b.Code[:])}); err != nil {
+		return none, err
+	}
+	if err := tx.Commit(); err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: commit: %w", b.N, err)
+	}
+	return none, ErrHeld
+}
+
+// giveReceipt signs and stores the receipt of the stored block b, and commits tx.
+func (a *Auditor) giveReceipt(ctx context.Context, tx *sql.Tx, b ledger.Block, late bool) (ledger.Receipt, error) {
+	var none ledger.Receipt
+	r := ledger.Receipt{
+		N: b.N, Code: b.Code, Alg: b.Alg, CaseRef: b.CaseRef, CaseSeq: b.CaseSeq,
+		Time: a.now().UTC().Truncate(time.Second), Late: late,
+	}
 	signed, err := r.Bytes()
 	if err != nil {
 		return none, fmt.Errorf("auditor: receipt for block %d: %w", b.N, err)
 	}
 	if r.Sig, err = a.key.sign(signed); err != nil {
 		return none, fmt.Errorf("auditor: sign receipt for block %d: %w", b.N, err)
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO blocks (n, case_ref, case_seq, alg, code, envelope, received_at, action_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		b.N, caseRef, caseSeq, b.Alg, b.Code[:], b.Envelope, r.Time, b.ActionID); err != nil {
-		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
 	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO receipts (n, alg, code, received_at, late, sig) VALUES ($1, $2, $3, $4, $5, $6)`,

@@ -127,6 +127,13 @@ func (g Guard) check(ctx context.Context, caseRef string, rows bool) (checked, e
 	case !errors.Is(err, feed.ErrNoAnswer):
 		return fail(failedCheck{what: "the Auditor's answer", cause: err})
 	}
+	// A hold is stored as soon as it is heard of, so that it stays when the Auditor cannot be reached.
+	var holds HoldSet
+	if !c.AuditorReached || c.count.Held {
+		if holds, err = g.Holds(ctx); err != nil {
+			return fail(err)
+		}
+	}
 	// The lists are read before the transaction: after this, no judgment of a signature needs the database.
 	lists, err := g.Lists.Loaded(ctx)
 	if err != nil {
@@ -161,7 +168,7 @@ func (g Guard) check(ctx context.Context, caseRef string, rows bool) (checked, e
 	if c.state, c.log, err = checkRules(ctx, tx, c.Blocks, g.Roots, lists); err != nil {
 		return fail(err)
 	}
-	c.Held = c.state.Held || c.count.Held
+	c.Held = c.state.Held || c.count.Held || holds.Has(caseRef)
 	if rows {
 		if err := checkRows(ctx, tx, caseRef, c.Blocks); err != nil {
 			return fail(err)

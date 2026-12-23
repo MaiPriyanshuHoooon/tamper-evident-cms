@@ -18,7 +18,7 @@ type CaseCount struct {
 	Alg      string
 	Time     time.Time
 	Nonce    string // the one the request sent, so that an old answer cannot be given again
-	Held     bool   // the hold of FR-ALR-01; false until F6.11
+	Held     bool   // the case, or the whole ledger, is on hold (FR-ALR-01)
 	Sig      []byte // ECDSA P-256 over SHA-256 of Bytes, ASN.1
 }
 

@@ -77,6 +77,14 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 	id, content, err := a.content(sess, f)
 	var signers []heldSigner // only of an action with several
 	var shown []namedSigner
+	// A hold of the whole ledger refuses everyone; a hold of the case is told only to an officer of it.
+	var holds workflow.HoldSet
+	if err == nil {
+		holds, err = guardFor(a.cfg, a.lists, sess, address(r)).Holds(r.Context())
+	}
+	if err == nil {
+		err = holds.Refuse()
+	}
 	if err == nil {
 		err = readTx(r.Context(), a.cfg.DB, func(tx *sql.Tx) error {
 			ids, err := a.mayPrepare(r.Context(), tx, sess, f, content)
@@ -97,6 +105,9 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 			shown = named(signers, 0, names)
 			return nil
 		})
+	}
+	if err == nil {
+		err = holds.Refuse(f.CaseRef)
 	}
 	if err == nil {
 		err = a.keep(r.Context(), sess.UserID, id, content, signers)
@@ -435,6 +446,20 @@ func (a *actions) dsc(ctx context.Context, userID string, sig signature) (ledger
 // save writes the block or blocks with the package that holds the rules of the action.
 func (a *actions) save(ctx context.Context, sess *auth.Session, ip string, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
 	now, userID, guard := a.now(), sess.UserID, guardFor(a.cfg, a.lists, sess, ip)
+	// The other actions are asked about by the guard that saves them.
+	if first.Action == actionAssigned || first.Action == actionRegistered || first.Action == actionResubmitted {
+		refs := make([]string, len(list))
+		for i, s := range list {
+			c, err := cases.ReadContent(s.Content)
+			if err != nil {
+				return nil, err
+			}
+			refs[i] = c.Case
+		}
+		if err := guard.NotHeld(ctx, refs...); err != nil {
+			return nil, err
+		}
+	}
 	switch first.Action {
 	case actionAssigned:
 		return guard.ApplyAll(ctx, list, now, used)
@@ -468,6 +493,9 @@ func (a *actions) reveal(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 	}
 	if err == nil && a.cfg.LockKey.ID == "" {
 		err = errors.New("no key for lock secrets is configured")
+	}
+	if err == nil {
+		err = guardFor(a.cfg, a.lists, sess, address(r)).NotHeld(ctx, p.signedContent.Case)
 	}
 	if err != nil {
 		refuse(w, err)

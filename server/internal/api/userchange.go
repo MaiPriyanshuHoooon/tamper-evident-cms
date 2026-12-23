@@ -163,6 +163,9 @@ func (a *actions) prepareUserChange(w http.ResponseWriter, r *http.Request, sess
 		})
 	}
 	if err == nil {
+		err = a.userChangeAllowed(ctx, sess, address(r), content)
+	}
+	if err == nil {
 		err = a.keep(ctx, sess.UserID, id, content, nil)
 	}
 	if err != nil {
@@ -204,6 +207,30 @@ func (a *actions) commitUserChange(w http.ResponseWriter, r *http.Request, sess 
 	writeJSON(w, saved(block))
 }
 
+// userChangeAllowed refuses a change of users while the whole ledger is held, except a new certificate of the
+// Lab Manager or the Auditor (SDS §3.6 check 7).
+func (a *actions) userChangeAllowed(ctx context.Context, sess *auth.Session, ip string, content []byte) error {
+	holds, err := guardFor(a.cfg, a.lists, sess, ip).Holds(ctx)
+	if err != nil || !holds.Whole() {
+		return err
+	}
+	var replaces bool
+	if err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
+		blocks, err := noCaseBlocks(ctx, tx)
+		if err != nil {
+			return err
+		}
+		replaces, err = users.ReplacesOversightCert(blocks, content)
+		return err
+	}); err != nil {
+		return err
+	}
+	if replaces {
+		return nil
+	}
+	return holds.Refuse()
+}
+
 // saveUserChange judges the signature first and then the rules, so that each refusal names its own cause.
 func (a *actions) saveUserChange(ctx context.Context, sess *auth.Session, id string, sig signature) (ledger.Block, error) {
 	var none ledger.Block
@@ -223,6 +250,9 @@ func (a *actions) saveUserChange(ctx context.Context, sess *auth.Session, id str
 		return none, err
 	}
 	if err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error { return users.Check(ctx, tx, p.content) }); err != nil {
+		return none, err
+	}
+	if err := a.userChangeAllowed(ctx, sess, "", p.content); err != nil {
 		return none, err
 	}
 	return users.Save(ctx, a.cfg.DB, ledger.Signed{Content: p.content, Signatures: []ledger.Signature{s}},

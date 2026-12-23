@@ -148,7 +148,7 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	}
 	res = Result{Blocks: n, Waiting: int64(len(view.waiting)), Differences: diffs}
 	rootMain, rootAuditor := view.roots(own)
-	if fresh, err = a.record(ctx, tx, kindQuick, n, rootMain, rootAuditor, diffs); err != nil {
+	if fresh, err = a.record(ctx, tx, kindQuick, n, view.newest(n), rootMain, rootAuditor, diffs); err != nil {
 		return fail(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -222,12 +222,21 @@ type mainBlock struct {
 
 // mainView is the main database as it was at one moment.
 type mainView struct {
-	blocks  []*mainBlock // place i-1 for block i up to the Auditor's last; nil when missing
-	extra   []*mainBlock // a number below 1, or a number used twice
-	waiting []*mainBlock // above the Auditor's last block, in number order
-	rows    map[string]*rowSet
-	shape   []Difference // what is wrong with the tables themselves
-	read    bool         // ledger_blocks could be read
+	blocks   []*mainBlock // place i-1 for block i up to the Auditor's last; nil when missing
+	extra    []*mainBlock // a number below 1, or a number used twice
+	waiting  []*mainBlock // above the Auditor's last block, in number order
+	rows     map[string]*rowSet
+	shape    []Difference // what is wrong with the tables themselves
+	read     bool         // ledger_blocks could be read
+	receipts []ledger.Receipt
+}
+
+// newest is the number of the newest block of the ledger in either copy; n is the Auditor's last.
+func (v *mainView) newest(n int64) int64 {
+	for _, b := range v.waiting {
+		n = max(n, b.n)
+	}
+	return n
 }
 
 // roots are the Merkle roots of both copies at the size of the Auditor's (SDS §5.3 step 3).
@@ -306,6 +315,16 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 		}, `SELECT coalesce(n, 0), `+sum+`, code, case_ref, case_seq, action_id, alg, `+envelope+` FROM public.ledger_blocks ORDER BY n`)
 		if err != nil {
 			return nil, fmt.Errorf("main database: read blocks: %w", err)
+		}
+	}
+
+	ok, err = v.table(ctx, tx, tableReceipts)
+	if err != nil {
+		return nil, fmt.Errorf("main database: %w", err)
+	}
+	if ok {
+		if v.receipts, err = readReceipts(ctx, tx); err != nil {
+			return nil, err
 		}
 	}
 
@@ -506,6 +525,11 @@ func (a *Auditor) against(ctx context.Context, tx *sql.Tx, schema string, own []
 			return nil, err
 		}
 		diffs = append(diffs, more...)
+		receipts, err := a.receiptDiffs(ctx, own, v)
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, receipts...)
 	}
 
 	if _, err := tx.ExecContext(ctx, `SAVEPOINT waiting`); err != nil {

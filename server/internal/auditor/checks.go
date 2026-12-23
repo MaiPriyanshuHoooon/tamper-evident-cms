@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -25,6 +26,16 @@ import (
 // between then and now, or the signed time is too far from saved_at.
 func (a *Auditor) judge(ctx context.Context, noCase, prior []ledger.Block, b ledger.Block, e ledger.Envelope,
 	lists *auth.RevocationLists) (late bool, err error) {
+	// A hold block is judged by whether it was made here; the rules of the officers' actions are not its rules.
+	if isHoldAction(actionName(e.Content)) {
+		return false, a.holdBlock(ctx, noCase, b, e, lists)
+	}
+	// The hold of a case is this server's own record (check 7), not the state the blocks of the case give: a
+	// comment saved on a held case is kept without a receipt, not refused.
+	prior = slices.DeleteFunc(slices.Clone(prior), func(p ledger.Block) bool {
+		x, err := ledger.ParseEnvelope(p.Envelope)
+		return err == nil && isHoldAction(actionName(x.Content))
+	})
 	if b.CaseRef == "" {
 		err = users.CheckNext(ctx, noCase, b, a.roots, lists)
 	} else {
@@ -94,9 +105,10 @@ func (a *Auditor) untimely(ctx context.Context, tx *sql.Tx, e ledger.Envelope, l
 		return true, nil
 	}
 	var before time.Time
-	err := tx.QueryRowContext(ctx, `SELECT received_at FROM receipts WHERE n = $1`, last).Scan(&before)
+	// The block itself keeps the time: a block held without a receipt has one too.
+	err := tx.QueryRowContext(ctx, `SELECT received_at FROM blocks WHERE n = $1`, last).Scan(&before)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return false, fmt.Errorf("read the receipt of block %d: %w", last, err)
+		return false, fmt.Errorf("read the time of block %d: %w", last, err)
 	}
 	return before.Sub(e.SavedAt) > clockLimit, nil
 }

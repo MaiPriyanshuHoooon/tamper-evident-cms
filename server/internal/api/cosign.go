@@ -150,6 +150,9 @@ func (a *actions) verify(ctx context.Context, userID string, content []byte, s l
 // action and need none.
 func (a *actions) cosigned(ctx context.Context, sess *auth.Session, p pendingAction, sig signature) (ledger.Signed, error) {
 	var out ledger.Signed
+	if err := guardFor(a.cfg, a.lists, sess, "").NotHeld(ctx, p.Case); err != nil {
+		return out, err
+	}
 	err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
 		var blocks []ledger.Block
 		var err error

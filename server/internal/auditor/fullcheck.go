@@ -153,7 +153,7 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		}
 	}
 	rootMain, rootAuditor := view.roots(own)
-	if _, err := a.record(ctx, tx, kindFull, n, rootMain, rootAuditor, res.Differences); err != nil {
+	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences); err != nil {
 		return fail(err)
 	}
 	if len(res.Differences) == 0 {
@@ -227,6 +227,16 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 		workers.Go(func() {
 			for j := range jobs {
 				for _, s := range j.envelope.Signatures {
+					// hold.placed is signed with this server's key, not by an officer.
+					if actionName(j.envelope.Content) == actionHoldPlaced {
+						if !a.signedByServer(j.envelope) {
+							mu.Lock()
+							signatures = append(signatures, Difference{Table: tableBlocks, Block: j.n, Case: j.caseRef,
+								What: whatChanged, Field: fieldSignature})
+							mu.Unlock()
+						}
+						break
+					}
 					cert := j.user
 					if !j.isUserBlock {
 						u, _ := history.At(j.n, s.By) // no such user: no certificate matches
@@ -259,11 +269,13 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 			var i int64
 			var h head
 			var envelope, receipted []byte
-			if err := rows.Scan(&i, &h.caseRef, &h.caseSeq, &h.actionID, &h.alg, &h.code, &envelope, &receipted); err != nil {
+			var held bool
+			if err := rows.Scan(&i, &h.caseRef, &h.caseSeq, &h.actionID, &h.alg, &h.code, &envelope, &receipted, &held); err != nil {
 				return err
 			}
 			codes[i-1] = h.code
-			if !bytes.Equal(receipted, h.code) {
+			// A block kept without a receipt during a hold has none to compare.
+			if !bytes.Equal(receipted, h.code) && !(receipted == nil && held) {
 				fault(i, h.caseRef.String, whatChanged, "receipt", hex.EncodeToString(h.code), hex.EncodeToString(receipted))
 			}
 			sum := sha256.Sum256(envelope)
@@ -289,8 +301,8 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 				jobs <- signed{n: i, caseRef: b.CaseRef, envelope: e}
 			}
 			return nil
-		}, `SELECT b.n, b.case_ref, b.case_seq, b.action_id, b.alg, b.code, b.envelope, r.code
-			FROM public.blocks b LEFT JOIN public.receipts r ON r.n = b.n WHERE b.n BETWEEN 1 AND $1 AND `+where, n)
+		}, `SELECT b.n, b.case_ref, b.case_seq, b.action_id, b.alg, b.code, b.envelope, r.code, h.n IS NOT NULL
+			FROM public.blocks b LEFT JOIN public.receipts r ON r.n = b.n LEFT JOIN public.held_blocks h ON h.n = b.n WHERE b.n BETWEEN 1 AND $1 AND `+where, n)
 	}
 	// The blocks of no case first: they say who held which certificate.
 	if err := read(`b.case_ref IS NULL ORDER BY b.n`); err != nil {
