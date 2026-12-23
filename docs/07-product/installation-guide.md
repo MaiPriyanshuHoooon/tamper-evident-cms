@@ -475,6 +475,7 @@ Print these at installation and have them signed. A court needs them, and must n
 - The program makes the file read-only and then gives it its final name with a second (hard) link. Ask the supplier whether the storage allows this in its write-once mode. Some storage locks a file as soon as it is made read-only.
 - Device images stay on the laboratory's own storage. Only their fingerprint is in the ledger.
 - The entry `storage` of `cms-server` names the folder. The program stores here the files that officers upload.
+- At its first start, before any file is stored, `cms-server` writes the file `.cms-evidence-store` into this folder. Do not remove it. The Auditor server uses it to tell the store from the empty folder of a disk that is not mounted. The nightly copy puts it in the second store.
 - A second write-once store gets a copy of the files every night (section 10.5). It must be another device than the first.
 - Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. Mount the folder of `storage` on the Auditor server **read only** (section 10.2).
 
@@ -511,6 +512,7 @@ Done by the person for the Auditor server.
   - While the newest list of an authority is past its next update, the Auditor marks every block signed with a DSC of that authority "late".
 - Start it with `cms-auditor serve -config <file>`.
 - While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint.
+- Watch the free disk space of its database. Records are only added. The table `checks` grows by about 2,900 rows a day, `db_log` with every command of the main database, and `file_checks` and `clock_checks` with every night's file check and every report of the clock.
 - It keeps the audit log that Server 1 sends: every action and every refused attempt.
 - Every night it reads stored files again. A changed, missing or unreadable file raises an alert.
 - It reads the second store too. A file that is not there 36 hours after its record arrived raises an alert, and so does a changed or unreadable copy.

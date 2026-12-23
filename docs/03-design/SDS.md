@@ -11,31 +11,37 @@ Three programs, built from one Go module:
 | `cms-auditor` | Auditor server | Keeps every whole block, gives receipts, runs the checks, holds, incidents, audit log, its own screens |
 | `cms-verify` | Any PC, offline | Verifies a court package |
 
-Planned code layout (created in phase B0):
+Code layout:
 ```
 server/
-  cmd/cms-server/  cmd/cms-auditor/  cmd/cms-verify/
+  cmd/cms-server/  cmd/cms-auditor/  cmd/cms-signer/  cmd/cms-verify/
   internal/
-    auth/       sign-in, one-time codes, sessions, role checks,
-                two-person user changes                        (FR-AUTH, FR-ADM)
-    dsc/        check DSC signatures, certificate chain,
-                revocation lists                               (FR-SIG)
-    cases/      cases, items, documents, drafts                (FR-CASE, FR-ITEM)
-    workflow/   12-step state machine                          (FR-WF)
-    storage/    streamed hashing, write-once file store        (FR-ITEM-03)
-    secrets/    lock PIN encryption and reveal                 (FR-ITEM-05)
-    ledger/     canonical JSON, blocks, append, project()      (FR-LED)
-    merkle/     RFC 6962 tree, inclusion + consistency proofs  (FR-MRK)
-    check/      the checks: blocks, receipts, rows             (FR-AUD-02, 03, 05)
-    auditor/    receipts, hourly check, checkpoints, holds     (FR-AUD, FR-ALR)
-    dblog/      log forwarder and live alert rules             (FR-ALR-02)
-    incident/   incident record and hold release               (FR-ALR-04)
-    auditlog/   add-only event log                             (FR-LOG)
-    courtpkg/   export package (P2)                            (FR-CRT)
+    api/        the addresses of the main server             (SDS 11)
+    auditlog/   add-only event log and its queue             (FR-LOG)
+    auditor/    receipts, checks, checkpoints, file check,
+                holds, incident records, its pages           (FR-AUD, FR-ALR)
+    auth/       sign-in, one-time codes, sessions, roles,
+                signatures and revocation lists              (FR-AUTH, FR-SIG)
+    backup/     encrypted database backups and the drill     (FR-ADM-03)
+    cases/      cases, items, documents                      (FR-CASE, FR-ITEM)
+    config/     configuration files of the server programs
+    courtpkg/   the court package                            (FR-CRT)
+    crlfolder/  takes revocation lists from a folder         (FR-SIG-03)
     db/         migrations, connection, database accounts
+    dblog/      forwards the database's command log          (FR-ALR-02)
+    feed/       main server's side of the Auditor link       (FR-AUD-01)
+    ledger/     canonical JSON, blocks, receipts             (FR-LED)
+    merkle/     RFC 6962 tree and proofs                     (FR-MRK)
+    netcheck/   test helper: no outside connection           (NFR-OPS-01)
+    pin/        one accepted TLS certificate for each link
+    secrets/    lock PIN encryption and reveal               (FR-ITEM-05)
+    signer/     the signing program; token/ its PKCS#11 part (ADR-017)
+    storage/    streamed hashing, write-once file store      (FR-ITEM-03)
+    users/      users as the ledger gives them               (FR-ADM-04)
+    workflow/   12-step state machine                        (FR-WF)
 web/            React + TypeScript (Vite); screens in ../04-ui/ui-spec.md
 ```
-`ledger` (except append), `merkle`, `dsc` and `check` have no database access and are shared by all three programs. That is why the server, the Auditor and the verifier reach the same result.
+The three server programs and the verifier use the same `ledger`, `merkle`, `cases` and `workflow` code, so that they reach the same result.
 
 ## 2. Data design (PostgreSQL)
 
@@ -133,7 +139,7 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 
 **Accounts of this database:** `cms_owner` owns the tables and cannot sign in; `cms_auditor` is the service account; `cms_auditor_backup` only reads, for the backup (§2.9).
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` (§5.4), `held_block`, `refused` or `restored` (§7). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` (§5.4), `held_block`, `refused` or `restored` (§7), or `receipt_overdue` (§3.6). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Open transactions (may be rewritten).** `open_writes` holds, for each database session with a transaction that is still open, what the command log has shown of it (§6). It proves nothing; the records are in `db_log`. It is kept so that a restart of the Auditor forgets nothing.
 
@@ -389,9 +395,10 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 - A block that fails check 6 has passed checks 1 to 5. A time failure never skips the signature check.
 - Built so far: checks 1 to 7 and the answers. A block stored as late stores one alert of kind `late` in the same transaction; it names the block and its case. A block sent again raises none. The next comparison also finds a refused block on the main server.
 - A block that is ahead of the Auditor's copy fails check 1, and the 409 answer also holds `next`, the number the Auditor waits for. The header `Cms-Receipt` of `POST /blocks` holds the receipt the main server already has for the block (§7.4).
-- `limit:` for each block the Auditor reads and replays the user blocks and the blocks of that case. The cost grows with these, not with the whole ledger.
+- **What is kept between blocks.** The Auditor keeps in memory the blocks of no case with the users they give, and the case of the block last stored. Each use first finds the block that this ends at still stored with the same code. A code covers the one before it, so this also holds after a restore of the database. The case is taken out for use and put back only after the next block is stored: a refusal or a transaction that did not commit leaves nothing.
+- `limit:` a block of another case than the one before reads its case again, so cases worked on in turn are each read again. A user change reads and replays all blocks of no case. Measured on a shared 4-core machine, 900 comments on one case one after the other took 3.8 s (before: 3 minutes 7 s).
 
-The **signed count** is the Auditor's signature over the case, its number of blocks, the last code, the time, the incidents and the user records in force for the signatures (`users`). It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
+The **signed count** is the Auditor's signature over the case, its number of blocks, the last code, the time, the incidents and the user records in force for the signatures (`users`). It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06). The main server logs it and queues an audit entry; when the entry arrives, the Auditor stores an alert of kind `receipt_overdue`, one for one outage. A block kept during a hold has its own alert and gets none of this kind.
 
 **As built (F6.8, F6.9).**
 - `GET /cases/{ref}?nonce=…` on the Auditor, with the main server's certificate. The case number is escaped in the path. The nonce is 1 to 64 characters; the main server sends a new random one each time.
@@ -484,7 +491,7 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 1. Note the Auditor's own last block number, N. *Then* open one `REPEATABLE READ, READ ONLY` transaction on the main database, so that everything is read as at one moment. It must hold at least N blocks; any above N are **waiting**.
 2. **Chain:** for each block in order, the code is SHA-256 of the envelope, `prev` is the code before, and the search columns equal the envelope.
 3. **Copy:** every code equals the Auditor's own; both Merkle roots are equal; the first `size` codes still give the root of the last signed checkpoint. Both trees are taken at size N.
-4. **Signatures:** check every signature added since the last check that matched. When a list of cancelled DSCs has been stored since that check, by any way, check **every** signature again. Each signature is judged as at its saving, and a certificate that the newest list withdraws at or before the saving is named, even if that list was issued later (§3.6).
+4. **Signatures:** check every signature added since the last check that matched. When a list of cancelled DSCs has been stored since that check, by any way, check **every** signature again. Each signature is judged as at its saving, and a certificate that the newest list withdraws at or before the saving is named, even if that list was issued later (§3.6). A signature that fails **only** because of a list that reached the Auditor after the block was received is named in an alert as *withdrawn by a later list*, each block once, and places no hold: nothing was changed, and no release could put it right. A signature that was bad when the block was received still holds. The arrival of the list counts, not the date on it, because a block that a list already there makes bad is not receipted as good.
 5. **Tables:** for every case, and for the users, the rows equal `project` of **the Auditor's own blocks**, followed by any waiting blocks, once these pass §3.6 checks 1–5. The expected rows are frozen at N, so a block that arrives meanwhile is not a false alarm.
 6. **If anything differs:** pinpoint the block (§4) and the record and field, place the hold (§7), alert.
 7. **Every hour,** sign and store a checkpoint (size, root, time) over the Auditor's **own** copy, whether or not the main server matches. The result of the comparison is stored separately in `checks`.
@@ -531,7 +538,8 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 ### 5.4 Stored files, every night (`cms-auditor`)
 The Auditor reads the evidence storage, mounted read-only (`storage` in its configuration). The list of files comes from **its own** blocks: every file that a block names, except device images. Any other file in the folder named by a fingerprint is read too.
 - **Each night** (from midnight IST) it reads the files never read, then those not read for 28 days, then those read longest ago until 1 in 28 of all files is reached. So each file is read at least once in 30 days. After a day and a half without a run, one starts at once.
-- **Results** are `ok`, `changed`, `missing` or `unreadable`, stored in `file_checks`. A result that is not `ok` and differs from the one before raises one alert of kind `file`, naming each case. A folder that cannot be read raises one alert. A file with a fault is read again every night, so that a file put back is confirmed the next night and a second loss raises a new alert.
+- **Results** are `ok`, `changed`, `missing` or `unreadable`, stored in `file_checks`. A result that is not `ok` and differs from the one before raises one alert of kind `file`, naming each case. A folder that cannot be read raises one alert.
+- **The store itself.** A disk that is not mounted leaves an empty folder. So a folder that holds **none** of the files that the records name is taken as the store only when it holds the mark of the store, the file `.cms-evidence-store`. Without the mark the store counts as not readable: one alert, no file results, no hold. `cms-server` writes the mark when it starts while no file was ever stored; the nightly copy puts it in the second store. With one named file present, each missing file is its own fault. `limit:` a store made before the mark existed gets none; if all its files are lost, or its only file, the alert names the store and no case is held. A file with a fault is read again every night, so that a file put back is confirmed the next night and a second loss raises a new alert.
 - **Held cases:** every file of a case on hold is read on every run, so that a repaired file is found good the next night and the hold can be released (§7.4). A run is once a night; there is no button for it.
 - **Care for daily work:** files are read in pieces of 1 MiB at no more than 50 MiB a second, with no lock or transaction held.
 - **Device images** that stay on the laboratory's own storage are not in this check; they are checked when used (step 6 and before a release).
@@ -618,6 +626,7 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 ### 7.1 When a hold is placed
 - A comparison or check of the Auditor finds a difference. In the same run the Auditor writes the hold and its alert to its own database. **That entry is the hold.** Only the Auditor's own findings place one. A report from the main server (§5.1) starts a check; it places no hold by itself.
 - One finding has one alert number, and that number is the incident number. A finding in two cases places two holds under it.
+- A signature that only a later list of cancelled DSCs makes doubtful places no hold (§5.2).
 - A difference in one case holds that case. A difference in a user record, in the newest block, or in the Auditor's own copy, signatures or checkpoint holds the **whole ledger** (`case_ref` empty).
 - `cms-auditor restored -config <file>` holds the whole ledger after the Auditor's database was restored from a backup. It is run before `serve`. The alert is of kind `restored`.
 - The same hold is placed when the command was forgotten. A receipt with the Auditor's own signature for a block that the Auditor does not have proves that its database went back. The quick comparison places the hold when this is still so at the next comparison, so that a block that is just arriving holds nothing. A lost block that comes again with its receipt (§7.4) places it at once, so that the catch-up cannot hide the restore. No second hold is added while one for a restore lasts. `limit:` when the main server holds no receipt for any lost block, nothing shows the loss here; the command and the checkpoint on removable media remain.
@@ -643,8 +652,9 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
   1. A full check that ran after the hold and found no difference for it. For a file hold, each file of the hold has been read again since and found good.
   2. The incident record, with cause and restoration.
   3. The DSC signatures of **both** the Auditor and the Lab Manager, over the same bytes, in that order.
-- The release content does not expire after 10 minutes. It waits on the Auditor server for the second signature. If the record changes or the difference returns, it is made again.
-- **Blocks.** After the difference is gone, the Auditor offers its blocks to the main server: `hold.placed` (actor `auditor-server`, signed with the Auditor server's key), `incident.restored` (the Auditor) and `hold.released` (both). The main server fetches them every 5 seconds and saves them (`SyncHolds`). The release needs no `incident.restored` block.
+- The release content does not expire after 10 minutes. It waits on the Auditor server for the second signature. If the record changes or the difference returns, it is made again. It is also made again when an officer who signed it is no longer active in that role.
+- A release of the whole ledger is not prepared while the main server is known to hold blocks that the Auditor lacks (§7.4, blocks lost with a restore), so that the number of blocks signed is not too small.
+- **Blocks.** After the difference is gone, the Auditor offers its blocks to the main server: `hold.placed` (actor `auditor-server`, signed with the Auditor server's key), `incident.restored` (the Auditor) and `hold.released` (both). The main server fetches them every 5 seconds and saves them (`SyncHolds`). One block that cannot be saved does not stop the others; only a later block of the same hold waits. The release needs no `incident.restored` block.
 - The hold ends when the Auditor receives the `hold.released` block and its own checks of it pass. A release block that it did not make, or whose difference has returned, is refused or does not lift the hold.
 - One incident with several cases is released one case at a time.
 - **After `restored`:** hold blocks that the Auditor lost with the restore are accepted again when their signatures are valid. A lost case hold is placed again.
@@ -896,7 +906,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Sign-in:** the code of the main server's sign-in, over its own store. Users come from the Auditor's own blocks; only an open account of role `auditor` exists there. Tables `credentials` and `page_sessions`; sessions follow the Auditor's clock; the cookie is `cms_auditor_session`. Nothing is shared with the main server.
 - **Account set-up:** `POST /api/setup/challenge`, `/api/setup/account`, `/api/setup/account/confirm`, as on the main server, with the same screen (§11.1.1). This server has no installation: its build does not show that screen or ask whether it is open.
 - **Addresses:** `GET /api/me`, `/api/state`, `/api/checks`, `POST /api/checks/run`, `GET /api/ledger`, `/api/alerts`, `/api/alerts/{no}`, `/api/incidents`, `/api/incidents/{alert}`, `PUT /api/incidents/{alert}/record`, `POST …/prepare`, `POST …/sign`, `GET /api/audit`. All need the role `auditor`. Opening one alert or incident, and every write, is in the audit log; the lists are not.
-- **limit:** the lists of checks and alerts hold the newest 200.
+- **limit:** the list of checks holds the newest 200. Alerts and notices are read a page at a time (below).
 - **Signing program:** `-auditor-origin` adds one more address it answers.
 - **Main server:** `GET /api/alerts` (Lab Manager) asks the Auditor for the alerts and the holds that wait; nothing is stored on the main server. `POST /api/incidents/{alert}/release` checks the signature and passes it on. The Auditor server gives at most 100 alerts with 20 differences each, and never the lines of the command log. `GET /api/me` gives the Lab Manager the number of open incidents. When the Auditor cannot be asked, the answer is 409 `no_auditor`, never an empty list.
 - **Backup:** `page_sessions` has row security, so the backup account reads none of its rows. The table's definition is in the backup, its rows are not (§2.9).
@@ -907,6 +917,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Signing:** each step is challenge, pair, `prepare`, sign, `commit`. The page ends the signing sitting after each step and after account set-up, on success, refusal, cancel, and when the page is closed or loaded again.
 - **Secrets:** the password is in the form and the one request only. The authenticator key is in memory while it is shown. Neither is put in storage, a cookie or an address of the server.
 - A 401 from `/api/setup/` is a refused set-up, not an ended sign-in.
+- **Reading the pages again.** Checks, ledger, alerts and notices are read again every 30 seconds, only while the page is in view and was used in the last 5 minutes, so that an unattended sign-in still ends. `GET /api/state` gives `last_full` and `last_quick` apart, and the clock difference last reported.
+- **Older entries.** `GET /api/alerts?before=<number>` gives 200 alerts before that one, `GET /api/notices?before=<id>` 50 notices of the command log; both answer `older`. Every alert can be opened by its number.
 
 ## 12. Security design
 - **Passwords:** Argon2id. At most 4 password checks run at once, so they use at most 256 MiB.

@@ -133,3 +133,5 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Report mismatch** (alert) [L 46]: a report that reached an IO and is not the one that was released. The signing program tells the Auditor.
 - **Turnaround** [L 51]: the time from the submission of a case that was accepted to the first release of its report.
 - **Time at a step** [L 51]: one stay of a case in a state, from the record that moved it in to the record that moved it out.
+- **Mark of the store**: the file `.cms-evidence-store` in a folder of evidence files. It shows that an empty folder is the store and not a disk that is not mounted.
+- **Withdrawn by a later list**: a signature that was good when the Auditor received the record, and that a list of cancelled DSCs arriving afterwards makes doubtful. It is alerted and holds nothing.
