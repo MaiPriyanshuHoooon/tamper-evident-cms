@@ -36,7 +36,9 @@ import (
 
 const usage = `usage:
   cms-auditor install -db <URL>    prepare the Auditor's database (as the PostgreSQL superuser)
-  cms-auditor serve -config <file> receive blocks and run the checks`
+  cms-auditor serve -config <file> receive blocks and run the checks
+  cms-auditor restored -config <file>
+                                   after the Auditor's database was restored from a backup: hold the whole ledger`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -63,6 +65,12 @@ func run(args []string) error {
 			return err
 		}
 		return serve(context.Background(), *path)
+	case "restored":
+		path := flags.String("config", "", "configuration file (JSON)")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		return restored(context.Background(), *path)
 	}
 	return errors.New(usage)
 }
@@ -83,6 +91,29 @@ func install(ctx context.Context, url string) (err error) {
 		return err
 	}
 	fmt.Println(`the Auditor's database is ready; set the service account's password with psql: \password cms_auditor`)
+	return nil
+}
+
+// restored places the hold of FR-AUD-13 on the whole ledger. It is run by the operator, after a restore of the
+// Auditor's database and before serve is started again.
+func restored(ctx context.Context, path string) (err error) {
+	if path == "" {
+		return errors.New("restored: -config is required")
+	}
+	c, err := readConfig(path)
+	if err != nil {
+		return err
+	}
+	conn, err := sql.Open("pgx", c.Database)
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	// Placing a hold signs nothing and checks no signature: no key and no roots are needed.
+	if err := auditor.New(conn, nil, time.Now, nil).Restored(ctx); err != nil {
+		return err
+	}
+	fmt.Println("the whole ledger is on hold until the Auditor and the Lab Manager release it")
 	return nil
 }
 
