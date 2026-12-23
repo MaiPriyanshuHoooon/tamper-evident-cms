@@ -18,7 +18,6 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
@@ -239,13 +238,9 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 	//
 	// limit: a record of another case than the one before reads its case again; a record of a user change reads and
 	// replays every block of no case.
-	noCase, err := storedBlocks(ctx, tx, `SELECT envelope FROM blocks WHERE case_ref IS NULL ORDER BY n`)
+	noCase, history, err := a.userRecords(ctx, tx)
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
-	}
-	history, err := users.HistoryOf(noCase)
-	if err != nil {
-		return none, fmt.Errorf("auditor: receive block %d: stored user blocks: %w", b.N, err)
 	}
 	var so *workflow.CaseSoFar
 	earlier := func() (*workflow.CaseSoFar, error) {

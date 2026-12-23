@@ -130,7 +130,7 @@ func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) 
 		return refused()
 	}
 	registered := sha256.Sum256(r.TLS.PeerCertificates[0].Raw)
-	blocks, err := a.blocksOf(r.Context(), `case_ref IS NULL ORDER BY n`)
+	blocks, _, err := a.userRecords(r.Context(), a.conn)
 	var list []users.User
 	if err == nil {
 		list, err = users.Project(blocks)
@@ -305,7 +305,7 @@ func (a *Auditor) release(ctx context.Context, blocks []ledger.Block) (releaseAn
 		}
 	}
 	slices.Reverse(named)
-	noCase, err := a.blocksOf(ctx, `case_ref IS NULL ORDER BY n`)
+	noCase, _, err := a.userRecords(ctx, a.conn)
 	if err != nil {
 		return out, err
 	}

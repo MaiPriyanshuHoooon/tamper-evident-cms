@@ -39,13 +39,9 @@ func (p pageAccounts) Lists() *sql.DB { return p.a.conn }
 
 // userNow returns the record of the user as the Auditor's own blocks give it now.
 func (a *Auditor) userNow(ctx context.Context, id string) (users.User, bool, error) {
-	blocks, err := a.blocksOf(ctx, `case_ref IS NULL ORDER BY n`)
+	_, h, err := a.userRecords(ctx, a.conn)
 	if err != nil {
-		return users.User{}, false, err
-	}
-	h, err := users.HistoryOf(blocks)
-	if err != nil {
-		return users.User{}, false, fmt.Errorf("auditor: stored user blocks: %w", err)
+		return users.User{}, false, fmt.Errorf("auditor: %w", err)
 	}
 	u, known := h.At(int64(1)<<62, id)
 	return u, known, nil
