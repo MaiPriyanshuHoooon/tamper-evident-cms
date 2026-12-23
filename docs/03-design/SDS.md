@@ -264,7 +264,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 4. **Re-check under the lock:** the one-time ID is not used; the user is active, with this role and this certificate; the case's rows equal `project` of its blocks; the action is allowed from the present state. If the rows differ, roll back and go to §5.1 step 5: **the application never repairs a row**, because that would hide a change.
 5. Set `n` = head + 1 and `case_seq` = the case's last + 1. Build the envelope and its code.
 6. Insert the block, write the rows that `project` now gives, delete the pending action, `COMMIT`. Any failure undoes all of it (FR-WF-09).
-7. After commit, send the envelope to the Auditor and store the receipt. A block without a receipt is sent again, in order of `n`, until it has one.
+7. After commit, send the envelope to the Auditor and store the receipt. A block without a receipt is sent again, in order of `n`, until it has one. An Auditor that was restored from a backup is also sent the blocks it lost, although they have receipts (§7.4, ADR-034).
 
 - **Replay protection:** the one-time ID is unique in `ledger_blocks`, and the content names the user, case and action. A signature cannot be used twice or for anything else.
 **Several officers sign one action** (F5.9; which actions, and in which order: §10.3).
@@ -388,6 +388,7 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 - A certificate that the newest list shows as withdrawn at or before `saved_at` is refused, even if that list was issued later.
 - A block that fails check 6 has passed checks 1 to 5. A time failure never skips the signature check.
 - Built so far: checks 1 to 7 and the answers. A block stored as late stores one alert of kind `late` in the same transaction; it names the block and its case. A block sent again raises none. The next comparison also finds a refused block on the main server.
+- A block that is ahead of the Auditor's copy fails check 1, and the 409 answer also holds `next`, the number the Auditor waits for. The header `Cms-Receipt` of `POST /blocks` holds the receipt the main server already has for the block (§7.4).
 - `limit:` for each block the Auditor reads and replays the user blocks and the blocks of that case. The cost grows with these, not with the whole ledger.
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
@@ -638,6 +639,16 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - The hold ends when the Auditor receives the `hold.released` block and its own checks of it pass. A release block that it did not make, or whose difference has returned, is refused or does not lift the hold.
 - One incident with several cases is released one case at a time.
 - **After `restored`:** hold blocks that the Auditor lost with the restore are accepted again when their signatures are valid. A lost case hold is placed again.
+
+**Blocks lost with a restore of the Auditor (ADR-034).**
+- *How the main server learns it.* The Auditor refuses a block that is ahead of its copy and names the number it waits for (`next`). The main server sends everything from that number again, in order. Once a minute it also sends its newest receipted block, so that this happens when no new block waits (`CatchUp`). The number only makes blocks be sent again. The Auditor never replaces or removes anything, and takes a block number once.
+- *Proof of the lost blocks.* Each block goes with its receipt. When the Auditor's own key signed that receipt for this number:
+  - a block with another code is refused (check 1) with an alert, and the number stays free;
+  - the same block, following the Auditor's copy, is stored with **that** receipt: the same time and the same late mark. Checks 4 to 7 are not made again, because they were made when the receipt was given. This is so during a hold too: no new statement is signed. Both servers, the court package and `cms-verify` see one receipt for one block.
+- *Blocks without a receipt* (saved while the Auditor was away, or held) are received as any new block. During the whole-ledger hold they are stored without a receipt and get it after the release.
+- *The release* is unchanged. It names the number of blocks of the last checkpoint, so a full check is run after the blocks are back and before the release is prepared.
+- `limit:` without the receipt (a person with full control of Server 1 removed it) a block is judged as a new one. The comparison of receipts (§5.3) and the checkpoint on removable media are then what shows a change.
+- `limit:` the audit log entries sent after the backup cannot be sent again: the main server removes them from its queue once the Auditor has stored them. The Auditor raises an `audit_log` alert for the missing numbers.
 
 ### 7.5 Not built
 - Maintenance windows.

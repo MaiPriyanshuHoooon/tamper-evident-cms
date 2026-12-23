@@ -1023,9 +1023,18 @@ The last command gives the database its access rules again.
 
 3. Delete `auditor.dump`. Set the passwords of `cms_auditor` and `cms_auditor_backup`, add the sign-in rules (section 10.2), and put back the keys and the configuration file.
 4. Before `serve`, run `cms-auditor restored -config <file>`. It holds the whole ledger.
-5. Start `cms-auditor serve -config <file>`.
-6. The Lab Manager and the Auditor compare the number of blocks and the root with the last checkpoint on the removable media.
-7. Both sign the release: the Auditor on the Auditor server's pages, then the Lab Manager on Server 1. The Auditor's password and authenticator come back with the database; the key file `totp_key` must be put back from its sealed copy.
+5. Start `cms-auditor serve -config <file>`. Leave `cms-server` running on Server 1. Put back the **same** Auditor signing key: with another key the old receipts prove nothing.
+6. Server 1 now sends the blocks that the backup lacks, by itself, usually within a minute. Each lost block comes back with the receipt it had. Blocks made meanwhile are stored without a receipt until the release.
+7. On the Auditor's pages, wait until the newest block number under **Ledger** has stopped rising for two minutes, and check that the log of `cms-server` has no new message about a refused block. Then run a check under **Integrity checks** and wait for it to match.
+8. The Lab Manager and the Auditor compare the number of blocks and the root with the last checkpoint on the removable media. The number must not be smaller than the one on the media.
+9. Both sign the release: the Auditor on the Auditor server's pages, then the Lab Manager on Server 1. Prepare it only after step 7, because it names the number of blocks of the last check. The Auditor's password and authenticator come back with the database; the key file `totp_key` must be put back from its sealed copy.
+
+**Alerts that a restore raises.** Write them in the incident record.
+- `restored`: the hold itself.
+- `refused (check 1)`, "block ... does not follow block ...": the first block that was ahead of the restored copy. After it the lost blocks are sent.
+- `no comparison`: the time the Auditor was off.
+- `audit_log`, "entries ... are missing": the audit log entries that Server 1 had sent after the backup. **They cannot be got back.** Server 1 removes an entry once the Auditor has stored it. The text of the alert says they were removed on Server 1 before they were sent; after a restore that is not the reason.
+- An alert `refused` for a block that "is not the block that this server gave a receipt for" means the ledger on Server 1 was changed. Do not release the hold; treat it as an incident of Server 1.
 
 ## 14. Checks after installation
 
