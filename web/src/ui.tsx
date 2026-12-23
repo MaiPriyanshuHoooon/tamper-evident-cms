@@ -10,6 +10,9 @@ export const SYSTEM_NAME = "Tamper-Evident Case Management System";
 
 export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
   const name = me?.name ?? me?.user_id ?? "";
+  // The number is given to these two only. Without it they are told so: no number would read as none.
+  const unknown = me?.alerts === undefined && (me?.role === "lab_manager" || me?.role === "auditor");
+  const alerts = me?.alerts !== undefined ? `Alerts: ${me.alerts}` : unknown ? "Alerts: number not known" : "Alerts";
   return (
     <header className="top">
       <span className="emblem"><Icon name="shield" size={18} /></span>
@@ -19,9 +22,9 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
       </span>
       {me && (
         <div className="top-right">
-          <span className="bell" role="img" aria-label={`Alerts: ${me.alerts ?? 0}`}>
+          <span className="bell" role="img" aria-label={alerts}>
             <Icon name="bell" />
-            {me.alerts ? <b>{me.alerts}</b> : null}
+            {me.alerts ? <b>{me.alerts}</b> : unknown ? <b>?</b> : null}
           </span>
           <a href={href("help")} aria-label="Help"><Icon name="help" /></a>
           <span className="who">
