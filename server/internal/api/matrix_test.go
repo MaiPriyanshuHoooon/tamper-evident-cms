@@ -129,6 +129,7 @@ func routeTable() []routeRow {
 			}},
 		{route: "GET /api/dashboard", roles: officers, own: at("/api/dashboard")},
 		{route: "GET /api/users", roles: []auth.Role{auth.SuperAdmin}, own: at("/api/users")},
+		{route: "GET /api/figures", roles: []auth.Role{auth.LabManager}, own: at("/api/figures?month=2026-12")},
 		{route: "GET /api/cases/timeline", roles: officers, own: at("/api/cases/timeline" + q(caseA)),
 			other: at("/api/cases/timeline" + q(caseB)), everyCase: managers},
 		{route: "GET /api/cases/receive", roles: []auth.Role{auth.Analyst}, own: at("/api/cases/receive" + q(caseC)),

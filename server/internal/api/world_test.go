@@ -136,13 +136,19 @@ func lockKeyFile(t *testing.T) secrets.Key {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	return newWorldAt(t, time.Now().UTC().Truncate(time.Second))
+}
+
+// newWorldAt is newWorld with the clock of the server, and so the certificates and the list, starting at start.
+func newWorldAt(t *testing.T, start time.Time) *world {
+	t.Helper()
 	u, super := dbtest.New(t)
 	if err := db.Migrate(context.Background(), super, db.Migrations); err != nil {
 		t.Fatal(err)
 	}
 	app := dbtest.As(t, u, "cms_app")
 	w := &world{t: t, whole: t, ctx: context.Background(), url: u, super: super, app: app,
-		now: time.Now().UTC().Truncate(time.Second), dir: t.TempDir(), lockKey: lockKeyFile(t),
+		now: start, dir: t.TempDir(), lockKey: lockKeyFile(t),
 		auditor: newKeyPair(t), lists: &auth.RevocationLists{DB: app}, caKey: newKeyPair(t),
 		officers: map[string]*officerID{}, logins: map[string]*login{}}
 	w.store = &storage.Store{Dir: w.dir, DB: app}
