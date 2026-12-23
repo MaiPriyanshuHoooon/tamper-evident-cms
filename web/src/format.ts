@@ -17,6 +17,9 @@ export function formatDateTime(iso: string): string {
   return `${two(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`;
 }
 
+/** The last day, in IST, of a period that ends just before `until`: `08 Jan 2027`. */
+export const lastDay = (until: string) => formatDateTime(new Date(Date.parse(until) - 1000).toISOString()).slice(0, 11);
+
 /** A calendar date `2027-02-05` as `05 Feb 2027`. It has no time zone, so it is not shifted. */
 export function formatDate(date: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);

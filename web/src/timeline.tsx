@@ -79,6 +79,7 @@ export function TimelineView({ data }: { data: Timeline }) {
                     <span className="sub">
                       {s.officer}
                       {s.signature === "session" ? " (session)" : ""} · {ROLE_NAMES[s.role] ?? s.role}
+                      {s.acting_for ? ` · acting for ${s.acting_for}` : ""}
                       {s.signature === "dsc" ? " · DSC signed" : ""}
                     </span>
                   </>

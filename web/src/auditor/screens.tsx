@@ -627,7 +627,18 @@ const AuditLogPage: Screen = () => {
   );
 };
 
+// Acting officers are appointments of the main system's officers (FR-AUTH-06); this server has no list of them.
+const ActingPage: Screen = () => (
+  <>
+    <PageHead trail="Home" title="Acting officers" />
+    <Card title="Acting officers">
+      <Note>Appointments of acting officers are listed and confirmed on the main system.</Note>
+    </Card>
+  </>
+);
+
 export const AUDITOR_SCREENS = {
+  acting: ActingPage,
   checks: ChecksPage,
   ledger: LedgerPage,
   alerts: AlertsPage,

@@ -202,8 +202,8 @@ function One({ caseRef, officer }: { caseRef: string; officer: string }) {
   return <Loaded load={load} retry={retry}>{(d) => <Accept data={d} officer={officer} />}</Loaded>;
 }
 
-function Waiting() {
-  const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
+function Waiting({ path }: { path: string }) {
+  const [load, retry] = useLoad<LabManagerDashboard>(path);
   return (
     <Loaded load={load} retry={retry}>
       {(d) => (
@@ -215,5 +215,5 @@ function Waiting() {
   );
 }
 
-export const IncomingScreen = ({ caseRef, officer }: { caseRef: string; officer: string }) =>
-  caseRef ? <One key={caseRef} caseRef={caseRef} officer={officer} /> : <Waiting />;
+export const IncomingScreen = ({ caseRef, officer, path }: { caseRef: string; officer: string; path: string }) =>
+  caseRef ? <One key={caseRef} caseRef={caseRef} officer={officer} /> : <Waiting path={path} />;

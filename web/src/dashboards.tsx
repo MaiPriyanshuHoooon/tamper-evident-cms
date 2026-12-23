@@ -329,8 +329,8 @@ export function LabManagerDashboardScreen() {
   const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
   return <Loaded load={load} retry={retry}>{(d) => <LabManagerDashboardView data={d} now={new Date()} waiting={<WaitingPanel />} />}</Loaded>;
 }
-export function TeamLeadDashboardScreen() {
-  const [load, retry] = useLoad<TeamLeadDashboard>("/api/dashboard");
+export function TeamLeadDashboardScreen({ path = "/api/dashboard" }: { path?: string }) {
+  const [load, retry] = useLoad<TeamLeadDashboard>(path);
   const [picks, setPicks] = useState<Picks>({});
   return (
     <Loaded load={load} retry={retry}>

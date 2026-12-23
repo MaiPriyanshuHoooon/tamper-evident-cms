@@ -3,9 +3,33 @@
 
 export type Role = "io" | "lab_manager" | "team_lead" | "analyst" | "auditor" | "super_admin";
 
+/** While an appointment of the officer is in force (FR-AUTH-06): whom he or she acts for, in which role. */
+export interface Acting {
+  for: string;
+  name: string;
+  role: Role;
+  until: string;
+}
+
+/** One appointment of an acting officer. `until` is the first moment it no longer holds. */
+export interface Appointment {
+  proposal: string;
+  user_id: string;
+  name: string;
+  for: string;
+  for_name: string;
+  role: Role;
+  from: string;
+  until: string;
+}
+
+/** The dashboard of a role: one's own, or that of the role acted in. */
+export const dashboardPath = (me: Me, role: Role) => (me.role === role ? "/api/dashboard" : `/api/dashboard?as=${role}`);
+
 export interface Me {
   user_id: string;
   role: Role;
+  acting?: Acting;
   name?: string;
   csrf_token?: string;
   alerts?: number;
@@ -206,6 +230,8 @@ export interface WaitingAction {
   signers: Signer[];
 }
 export interface UserChange {
+  /** Set for an appointment of an acting officer: the other fields are then those of the acting officer. */
+  acting?: Pick<Appointment, "for" | "for_name" | "role" | "from" | "until"> & { ends?: boolean };
   proposal: string;
   user_id: string;
   name: string;
@@ -226,6 +252,11 @@ export const prepareConfirmation = (proposal: string) =>
 /** The Super Admin's proposal of a user record. `chain` (base64 DER) is left out when the certificate stays. */
 export const prepareProposal = (record: { user_id: string; name: string; role: Role; active: boolean; chain?: string[] }) =>
   request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.proposed", record });
+/** The Super Admin's proposal of an acting officer, on days in IST, `to` being the last; or of an early end. */
+export const prepareActing = (acting: { user_id: string; for: string; from: string; to: string }) =>
+  request<Prepared>("POST", "/api/users/changes/prepare", { action: "acting.proposed", acting });
+export const prepareActingEnd = (ends: string) =>
+  request<Prepared>("POST", "/api/users/changes/prepare", { action: "acting.proposed", ends });
 export const commitUserChange = (signed: SignedAction) => request<Saved>("POST", "/api/users/changes/commit", signed);
 
 /** The signed reveal of a lock secret. `secret` (base64) is absent if the block was saved but the value could not be read. */
@@ -332,6 +363,8 @@ export interface Timeline {
     action: string;
     officer: string;
     role: Role;
+    /** The name of the person acted for, on a step taken by an acting officer. */
+    acting_for?: string;
     signature: "dsc" | "session";
     ledger_block: number;
     receipt: boolean;

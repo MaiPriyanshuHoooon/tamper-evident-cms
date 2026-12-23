@@ -166,8 +166,8 @@ function Review({ caseRef, stage }: { caseRef: string; stage: Stage }) {
   );
 }
 
-function TechnicalList() {
-  const [load, retry] = useLoad<TeamLeadDashboard>("/api/dashboard");
+function TechnicalList({ path }: { path: string }) {
+  const [load, retry] = useLoad<TeamLeadDashboard>(path);
   return (
     <Loaded load={load} retry={retry}>
       {(d) => (
@@ -178,8 +178,8 @@ function TechnicalList() {
   );
 }
 
-function FinalList() {
-  const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
+function FinalList({ path }: { path: string }) {
+  const [load, retry] = useLoad<LabManagerDashboard>(path);
   return (
     <Loaded load={load} retry={retry}>
       {(d) => (
@@ -190,5 +190,5 @@ function FinalList() {
   );
 }
 
-export const ReviewScreen = ({ caseRef, stage }: { caseRef: string; stage: Stage }) =>
-  caseRef ? <Review key={`${stage} ${caseRef}`} caseRef={caseRef} stage={stage} /> : stage === "technical" ? <TechnicalList /> : <FinalList />;
+export const ReviewScreen = ({ caseRef, stage, path }: { caseRef: string; stage: Stage; path: string }) =>
+  caseRef ? <Review key={`${stage} ${caseRef}`} caseRef={caseRef} stage={stage} /> : stage === "technical" ? <TechnicalList path={path} /> : <FinalList path={path} />;

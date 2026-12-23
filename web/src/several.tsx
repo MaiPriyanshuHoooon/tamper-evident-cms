@@ -176,9 +176,9 @@ export function ResealNamingView({ data, analysts, form, set }: {
   );
 }
 
-function Change({ caseRef }: { caseRef: string }) {
+function Change({ caseRef, path }: { caseRef: string; path: string }) {
   const [record, retryRecord] = useRecord(caseRef);
-  const [dashboard, retryDashboard] = useLoad<TeamLeadDashboard>("/api/dashboard");
+  const [dashboard, retryDashboard] = useLoad<TeamLeadDashboard>(path);
   const [forms, setForms] = useState<Record<string, AnalystChange>>({});
   const [naming, setNaming] = useState(emptyNaming);
   return (
@@ -219,9 +219,10 @@ export function TeamView({ data }: { data: TeamLeadDashboard }) {
   );
 }
 
-function Team() {
-  const [load, retry] = useLoad<TeamLeadDashboard>("/api/dashboard");
+function Team({ path }: { path: string }) {
+  const [load, retry] = useLoad<TeamLeadDashboard>(path);
   return <Loaded load={load} retry={retry}>{(d) => <TeamView data={d} />}</Loaded>;
 }
 
-export const TeamScreen = ({ caseRef }: { caseRef: string }) => (caseRef ? <Change key={caseRef} caseRef={caseRef} /> : <Team />);
+export const TeamScreen = ({ caseRef, path }: { caseRef: string; path: string }) =>
+  caseRef ? <Change key={caseRef} caseRef={caseRef} path={path} /> : <Team path={path} />;

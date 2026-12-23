@@ -1,4 +1,6 @@
 // The built screens, by page id.
+import { ActingScreen } from "./acting";
+import { dashboardPath } from "./api";
 import { LabAlertsPage } from "./labAlerts";
 import { IncomingScreen } from "./accept";
 import { ActivityScreen, UsersScreen } from "./admin";
@@ -30,18 +32,19 @@ const Dashboard: Screen = ({ me }) => {
 export const SCREENS: Partial<Record<PageId, Screen>> = {
   dashboard: Dashboard,
   alerts: LabAlertsPage,
-  assign: TeamLeadDashboardScreen,
   figures: FiguresScreen,
-  incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} />,
+  assign: ({ me }) => <TeamLeadDashboardScreen path={dashboardPath(me, "team_lead")} />,
+  incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} path={dashboardPath(me, "lab_manager")} />,
+  acting: ({ me }) => <ActingScreen role={me.role} />,
   users: () => <><UsersScreen /><ProposeUser /></>,
-  team: ({ loc }) => <TeamScreen caseRef={loc.ref} />,
+  team: ({ me, loc }) => <TeamScreen caseRef={loc.ref} path={dashboardPath(me, "team_lead")} />,
   activity: ActivityScreen,
   "revocation-lists": ({ me }) => <RevocationListsScreen role={me.role} />,
   "new-case": ({ me, loc }) => (loc.ref ? <DraftScreen key={loc.ref} me={me} id={loc.ref} /> : <NewCaseScreen key="new" me={me} />),
   "my-cases": ({ me, loc }) => <MyCasesScreen me={me} caseRef={loc.ref} />,
-  "technical-review": ({ loc }) => <ReviewScreen caseRef={loc.ref} stage="technical" />,
-  "final-review": ({ loc }) => <ReviewScreen caseRef={loc.ref} stage="final" />,
-  "case-items": ({ loc }) => <CaseItemsScreen caseRef={loc.ref} />,
+  "technical-review": ({ me, loc }) => <ReviewScreen caseRef={loc.ref} stage="technical" path={dashboardPath(me, "team_lead")} />,
+  "final-review": ({ me, loc }) => <ReviewScreen caseRef={loc.ref} stage="final" path={dashboardPath(me, "lab_manager")} />,
+  "case-items": ({ me, loc }) => <CaseItemsScreen caseRef={loc.ref} path={dashboardPath(me, "lab_manager")} />,
   examinations: ({ loc }) => <ExaminationsScreen caseRef={loc.ref} />,
   reports: ({ loc }) => <ExaminationsScreen caseRef={loc.ref} reports />,
   receive: ({ loc }) => <ReceiveScreen caseRef={loc.ref} />,

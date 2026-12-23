@@ -144,8 +144,8 @@ function Items({ caseRef }: { caseRef: string }) {
   return <Loaded load={load} retry={retry}>{(d) => <CaseItemsView data={d} form={form} set={set} />}</Loaded>;
 }
 
-function All() {
-  const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
+function All({ path }: { path: string }) {
+  const [load, retry] = useLoad<LabManagerDashboard>(path);
   return (
     <Loaded load={load} retry={retry}>
       {(d) => (
@@ -156,4 +156,5 @@ function All() {
   );
 }
 
-export const CaseItemsScreen = ({ caseRef }: { caseRef: string }) => (caseRef ? <Items key={caseRef} caseRef={caseRef} /> : <All />);
+export const CaseItemsScreen = ({ caseRef, path }: { caseRef: string; path: string }) =>
+  caseRef ? <Items key={caseRef} caseRef={caseRef} /> : <All path={path} />;

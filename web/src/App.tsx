@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asApiError, getMe, ME_CHANGED, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { lastDay } from "./format";
 import { newCaseTyped } from "./intake";
 import { withTransition } from "./motion";
-import type { PageId } from "./nav";
+import { ROLE_NAMES, type PageId } from "./nav";
 import { resolve, type Screen } from "./pages";
 import { SCREENS } from "./screens";
 import { FirstPasswordPage } from "./firstPassword";
 import { InstallationPage } from "./installation";
 import { lockToken } from "./sign";
 import { SignIn } from "./signin";
-import { Banner, Layout, TopBar } from "./ui";
+import { Banner, Layout, Note, TopBar } from "./ui";
 
 /** Returns a warning if the token may still be unlocked. The server session is ended in every case. */
 export async function signOutEverywhere(): Promise<string> {
@@ -67,6 +68,12 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
   return (
     <Layout me={session.me} active={active} onSignOut={onSignOut}>
       {signOutError && <Banner icon="warning" title="You are still signed in">{signOutError}</Banner>}
+      {session.me.acting && (
+        <Note icon="userCheck">
+          Acting for <strong>{session.me.acting.name}</strong> as {ROLE_NAMES[session.me.acting.role]}, until the end of {lastDay(session.me.acting.until)}. What
+          you do for him or her is recorded and signed with your own DSC.
+        </Note>
+      )}
       {session.me.list_warning && <Banner icon="warning" title="The list of cancelled certificates is old">{session.me.list_warning}</Banner>}
       {body}
     </Layout>

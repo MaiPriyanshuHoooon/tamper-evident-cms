@@ -34,15 +34,17 @@ export function NotBuilt({ title }: { title: string }) {
 export function resolve(me: Me, hash: string, screens: Partial<Record<PageId, Screen>>): { active: PageId | ""; body: React.ReactNode } {
   const loc = parseHash(hash);
   const page = loc.page || homePage(me.role);
-  if (!canOpen(me.role, page)) {
+  if (!canOpen(me.role, page, me.acting?.role)) {
     const body =
       me.role === "super_admin" && CASE_PAGES.has(page)
         ? <Refused title="Case records are not available to admin accounts">Your account manages users and servers. It cannot open a case.</Refused>
         : <Refused title="This page is not available to your role">Choose a page from the menu.</Refused>;
     return { active: "", body };
   }
-  const active = page === "cosign" ? homePage(me.role) : UNDER[page]?.menu ?? page;
+  const menu = entries(me.role, me.acting?.role);
+  const listed = menu.some((m) => m.page === page);
+  const active = page === "cosign" ? homePage(me.role) : listed ? page : UNDER[page]?.menu ?? page;
   const Screen = screens[page];
-  const title = entries(me.role).find((m) => m.page === active)?.label ?? "Page";
+  const title = menu.find((m) => m.page === active)?.label ?? "Page";
   return { active, body: Screen ? <Screen key={hash} me={me} loc={{ ...loc, page }} /> : <NotBuilt title={title} /> };
 }

@@ -3,7 +3,7 @@
 // page shows what is signed and no more.
 import { useEffect, useState } from "react";
 import { commitActions, commitUserChange, prepareConfirmation, refuseAction, request, type UserChange, type Waiting, type WaitingAction } from "./api";
-import { formatDateTime } from "./format";
+import { formatDateTime, lastDay } from "./format";
 import { signedRows } from "./labels";
 import { ActionButton, type Outcome } from "./motion";
 import { href, ROLE_NAMES } from "./nav";
@@ -23,6 +23,7 @@ const actionName = (action: string) => ACTIONS[action] ?? action.replaceAll(".",
 const before = (iso: string) => `Sign before ${formatDateTime(iso)} IST`;
 
 interface Content {
+  for?: string;
   actor: string;
   role: string;
   id: string;
@@ -99,7 +100,9 @@ export function WaitingView({ data, onRefresh }: { data: Waiting; onRefresh?: ()
           {data.user_changes.map((c) => (
             <li className="row" key={c.proposal}>
               <span className="grow">
-                User change · {c.name} · {ROLE_NAMES[c.role] ?? c.role}
+                {c.acting
+                  ? `${c.acting.ends ? "End of an appointment" : "Acting officer"} · ${c.name} for ${c.acting.for_name}`
+                  : `User change · ${c.name} · ${ROLE_NAMES[c.role] ?? c.role}`}
                 <span className="sub">Proposed by {c.proposed_by}{c.active ? "" : " · the account is to be closed"}</span>
               </span>
               <a className="btn primary" href={href("cosign", c.proposal)}>Open</a>
@@ -149,6 +152,9 @@ export function CosignView({ item }: { item: WaitingAction }) {
             <dt>Case</dt><dd className="mono">{item.case_ref}</dd>
             <dt>First officer</dt><dd>{names[c.actor] ? `${names[c.actor]} (${c.actor})` : c.actor}</dd>
             <dt>Role</dt><dd>{(ROLE_NAMES as Record<string, string>)[c.role] ?? c.role}</dd>
+            {c.for && (
+              <><dt>Acting for</dt><dd className="mono">{c.for}</dd></>
+            )}
             <dt>Time</dt><dd className="mono">{formatDateTime(c.time)} IST</dd>
             <dt>One-time ID</dt><dd className="mono">{c.id}</dd>
             {signedRows(c.data, names).map(([name, value]) => (
@@ -176,8 +182,34 @@ export function CosignView({ item }: { item: WaitingAction }) {
   );
 }
 
+function AppointmentView({ change, acting }: { change: UserChange; acting: NonNullable<UserChange["acting"]> }) {
+  const leave = useLeaveSignal();
+  return (
+    <>
+      <PageHead trail="Home › Waiting for your signature" title={acting.ends ? "Confirm the end of an appointment" : "Confirm an acting officer"}>
+        <span>Proposed by {change.proposed_by}</span>
+      </PageHead>
+      <Card title={acting.ends ? "The appointment that ends now" : "The appointment after your confirmation"} note="Your signing program shows the same">
+        <dl className="pairs">
+          <dt>Acting officer</dt><dd><strong>{change.name}</strong> <span className="mono">({change.user_id})</span></dd>
+          <dt>Acts for</dt><dd><strong>{acting.for_name}</strong> <span className="mono">({acting.for})</span></dd>
+          <dt>In the role</dt><dd>{ROLE_NAMES[acting.role] ?? acting.role}</dd>
+          <dt>First day</dt><dd>{formatDateTime(acting.from).slice(0, 11)}</dd>
+          <dt>Last day</dt><dd>{lastDay(acting.until)}</dd>
+          <dt>Proposed by</dt><dd>{change.proposed_by}</dd>
+        </dl>
+        <Note>Check the two officers and the days before you sign. If anything is wrong, do not sign.</Note>
+        <div className="card-foot">
+          <ActionButton className="primary" icon="usb" once act={() => signConfirmation(change.proposal, leave())}>Confirm and sign</ActionButton>
+        </div>
+      </Card>
+    </>
+  );
+}
+
 export function UserChangeView({ change }: { change: UserChange }) {
   const leave = useLeaveSignal();
+  if (change.acting) return <AppointmentView change={change} acting={change.acting} />;
   return (
     <>
       <PageHead trail="Home › Waiting for your signature" title="Confirm a user change">

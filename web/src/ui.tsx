@@ -47,7 +47,7 @@ export function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   return (
     <nav className="menu" aria-label="Main menu" ref={nav}>
       <span className="highlight" aria-hidden="true" />
-      {menuFor(me.role).map((row) =>
+      {menuFor(me.role, me.acting?.role).map((row) =>
         "section" in row ? (
           <div className="menu-section" key={row.section}>{row.section}</div>
         ) : (

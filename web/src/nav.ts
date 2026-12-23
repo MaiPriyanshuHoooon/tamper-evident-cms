@@ -10,7 +10,7 @@ export type PageId =
   | "examinations" | "reports"
   | "checks" | "ledger" | "incident" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
-  | "receive" | "return" | "cosign" | "case-items" | "revocation-lists";
+  | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting";
 
 export interface MenuEntry {
   page: PageId;
@@ -31,7 +31,8 @@ export const MENUS: Record<Role, MenuRow[]> = {
   lab_manager: [
     e("dashboard", "Dashboard", "dashboard"), e("incoming", "Incoming cases", "inbox"), e("priority", "Priority queue", "flag"),
     e("final-review", "Final review", "checklist"), e("court-packages", "Court packages", "certificate"),
-    e("analyst-items", "Analysts' open items", "users"), e("figures", "Figures", "report"), e("user-changes", "User changes", "userCheck"), e("alerts", "Alerts", "warning"),
+    e("analyst-items", "Analysts' open items", "users"), e("figures", "Figures", "report"), e("user-changes", "User changes", "userCheck"),
+    e("acting", "Acting officers", "id"), e("alerts", "Alerts", "warning"),
     e("revocation-lists", "Cancelled certificates", "ban"),
     ...custody,
   ],
@@ -45,9 +46,10 @@ export const MENUS: Record<Role, MenuRow[]> = {
   auditor: [
     e("checks", "Integrity checks", "shield"), e("ledger", "Hash-chained ledger", "link"), e("alerts", "Alerts", "warning"),
     e("audit-log", "Audit log", "checklist"), e("verify", "Verify a case", "eye"), e("audit-reports", "Audit reports", "report"),
+    e("acting", "Acting officers", "id"),
   ],
   super_admin: [
-    e("users", "Users", "users"), e("roles", "Roles", "id"), e("health", "System health", "server"), e("backups", "Backups", "database"),
+    e("users", "Users", "users"), e("acting", "Acting officers", "userCheck"), e("roles", "Roles", "id"), e("health", "System health", "server"), e("backups", "Backups", "database"),
     e("revocation-lists", "Cancelled certificates", "ban"),
     { section: "Account" }, e("activity", "My activity", "history"),
   ],
@@ -62,8 +64,25 @@ export const ROLE_NAMES: Record<Role, string> = {
   super_admin: "Super Admin",
 };
 
-export const menuFor = (role: Role): MenuRow[] => MENUS[role] ?? [];
-export const entries = (role: Role): MenuEntry[] => menuFor(role).filter((r): r is MenuEntry => "page" in r);
+/**
+ * The case pages an acting officer gets besides the own ones, by the role acted in (FR-AUTH-06). Not the oversight
+ * and administration pages of a Lab Manager. The pages of cases and items are where its other case duties are.
+ */
+const ACTING: Partial<Record<Role, MenuEntry[]>> = {
+  lab_manager: [
+    e("incoming", "Incoming cases", "inbox"), e("priority", "Priority queue", "flag"), e("final-review", "Final review", "checklist"),
+    e("case-items", "Cases and items", "folders"),
+  ],
+  team_lead: [e("assign", "Assign analyst", "userPlus"), e("technical-review", "Technical review", "checklist"), e("team", "Team", "users")],
+};
+
+/** `acted` is the role the officer acts in now, if any. */
+export function menuFor(role: Role, acted?: Role): MenuRow[] {
+  const own = MENUS[role] ?? [];
+  const more = (acted && ACTING[acted]) || [];
+  return more.length ? [...own, { section: `Acting as ${ROLE_NAMES[acted!]}` }, ...more] : own;
+}
+export const entries = (role: Role, acted?: Role): MenuEntry[] => menuFor(role, acted).filter((r): r is MenuEntry => "page" in r);
 export const homePage = (role: Role): PageId => entries(role)[0]?.page ?? "help";
 
 /** Pages reached from a screen rather than from the menu, and the menu entry they sit under. */
@@ -74,10 +93,10 @@ export const UNDER: Partial<Record<PageId, { role: Role; menu: PageId }>> = {
   incident: { role: "auditor", menu: "alerts" },
 };
 
-export function canOpen(role: Role, page: PageId): boolean {
+export function canOpen(role: Role, page: PageId, acted?: Role): boolean {
   // Every role that signs may be asked for a signature. The Super Admin confirms nothing (FR-ADM-04).
   if (page === "cosign") return role !== "super_admin";
-  return entries(role).some((m) => m.page === page) || UNDER[page]?.role === role;
+  return entries(role, acted).some((m) => m.page === page) || UNDER[page]?.role === role;
 }
 
 export interface Location {

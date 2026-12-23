@@ -1,7 +1,7 @@
 // The Super Admin proposes a change of a user (FR-ADM-04, F5.3): a new user, a
 // new role or certificate, or closing an account. A second officer confirms it.
 import { useState } from "react";
-import { commitUserChange, prepareProposal, type Role, type UsersPage } from "./api";
+import { commitUserChange, prepareProposal, type Prepared, type Role, type UsersPage } from "./api";
 import type { Errors } from "./forms";
 import { Field, FieldError } from "./intake";
 import { ActionButton, type Outcome } from "./motion";
@@ -44,11 +44,12 @@ export const userRecord = (f: UserForm) => ({
   user_id: f.user_id.trim(), name: f.name.trim(), role: f.role as Role, active: f.active, ...(f.chain.length && { chain: f.chain }),
 });
 
-async function propose(f: UserForm, signal: AbortSignal): Promise<Outcome> {
+/** Signs and saves the proposal that `prepare` asks the server for. A second officer confirms it. */
+export async function signProposal(prepare: () => Promise<Prepared>, signal: AbortSignal): Promise<Outcome> {
   let sent = false;
   try {
     await ensureSitting(signal);
-    const prepared = await prepareProposal(userRecord(f));
+    const prepared = await prepare();
     const { chain, signatures } = await sign([prepared.content], signal);
     sent = true;
     const { block } = await commitUserChange({ id: prepared.id, chain, signature: signatures[0] ?? "" });
@@ -111,7 +112,7 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
         {Object.keys(errors).length ? (
           <button type="button" className="btn primary" onClick={() => setShown(true)}>Sign</button>
         ) : (
-          <ActionButton className="primary" icon="usb" once resetKey={JSON.stringify(form)} act={() => propose(form, leave())}>Sign</ActionButton>
+          <ActionButton className="primary" icon="usb" once resetKey={JSON.stringify(form)} act={() => signProposal(() => prepareProposal(userRecord(form)), leave())}>Sign</ActionButton>
         )}
       </div>
     </Card>
