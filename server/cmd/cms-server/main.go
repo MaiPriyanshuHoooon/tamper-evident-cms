@@ -8,6 +8,7 @@
 //	cms-server dblog -config <file>
 //	cms-server backup -config <file>
 //	cms-server backup-open -key <private key> -in <backup> -out <dump>
+//	cms-server restore-drill -config <file> -key <private key> -in <backup> -report <file>
 //	cms-server filecopy -config <file>
 //	cms-server filerestore -config <file> -sha256 <fingerprint>
 package main
@@ -35,6 +36,8 @@ const usage = `usage:
   cms-server backup -config <file>  make one encrypted backup of the database
   cms-server backup-open -key <file> -in <backup> -out <dump>
                                     open a backup with the private key, for pg_restore
+  cms-server restore-drill -config <file> -key <file> -in <backup> -report <file>
+                                    restore a backup into an empty database, check it and write the report
   cms-server filecopy -config <file>
                                     copy the evidence files to the second store
   cms-server filerestore -config <file> -sha256 <fingerprint>
@@ -54,7 +57,7 @@ func main() {
 var flagsOf = map[string][]string{
 	"bootstrap": {"db"}, "migrate": {"db"},
 	"check": {"config"}, "serve": {"config"}, "dblog": {"config"},
-	"backup": {"config"}, "backup-open": {"key", "in", "out"},
+	"backup": {"config"}, "backup-open": {"key", "in", "out"}, "restore-drill": {"config", "key", "in", "report"},
 	"filecopy": {"config"}, "filerestore": {"config", "sha256"},
 }
 
@@ -64,6 +67,7 @@ var flagHelp = map[string]string{
 	"key":    "private key of the backups (PEM)",
 	"in":     "the backup file",
 	"out":    "the dump to write; it must not exist",
+	"report": "the report to write; it must not exist",
 	"sha256": "fingerprint of the file, 64 hexadecimal characters",
 }
 
@@ -101,6 +105,8 @@ func run(ctx context.Context, args []string) error {
 		return makeBackup(ctx, *values["config"])
 	case "backup-open":
 		return openBackup(*values["key"], *values["in"], *values["out"])
+	case "restore-drill":
+		return restoreDrill(ctx, *values["config"], *values["key"], *values["in"], *values["report"])
 	case "filecopy":
 		return copyFiles(ctx, *values["config"])
 	case "filerestore":
