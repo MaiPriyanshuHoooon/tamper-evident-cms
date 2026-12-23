@@ -256,6 +256,13 @@ func TestApply_EveryActionIsRefusedOnAClosedCase_FR_WF_14(t *testing.T) {
 			}
 			continue
 		}
+		// A closed case may be given a retention period (FR-RET-02; retention_test.go).
+		if name == "case.retention_set" {
+			for _, a := range []actor{io, an, tl} {
+				e.refusedRows(dsc(t, a, retG, name, data), workflow.ErrRole)
+			}
+			continue
+		}
 		k, err := workflow.KindOf(name)
 		if err != nil {
 			t.Fatal(err)

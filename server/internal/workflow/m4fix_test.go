@@ -46,6 +46,8 @@ func chainFor(action string) []string {
 	final := append(slices.Clone(reported), "review.approved")
 	released := append(slices.Clone(final), "report.released")
 	switch action {
+	case "case.retention_set":
+		return []string{"case.accepted"}
 	case "case.resubmitted":
 		return []string{"case.rejected"}
 	case "items.assigned", "record.corrected":

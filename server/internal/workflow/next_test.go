@@ -54,14 +54,14 @@ var (
 	none = workflow.CaseNone
 )
 
-// allActions is every action name of SDS 10.3 that F4.1 covers (hold, user, maintenance, revocation and erasure
-// actions belong to later features and are refused as unknown, see TestNext_UnknownAction).
+// allActions is every action name of SDS 10.3 that the rules table covers (hold, user, maintenance, revocation and
+// erasure actions are refused as unknown, see TestNext_UnknownAction).
 var allActions = []string{
 	"case.registered", "case.resubmitted", "case.rejected", "case.accepted", "items.assigned", "item.reassigned",
 	"items.received", "item.imaged", "item.mismatch", "item.not_examined", "report.signed", "review.approved",
 	"review.returned", "report.released", "final.returned", "report.downloaded", "item.reseal_assigned",
 	"items.resealed", "item.kept", "items.returned", "case.io_changed", "secret.revealed", "comment.added",
-	"record.corrected", "case.reopened",
+	"record.corrected", "case.reopened", "case.retention_set",
 }
 
 type move struct {
@@ -94,6 +94,9 @@ func fixtures() []fixture {
 	reg := both(workflow.ItemRegistered)
 	var fs []fixture
 	add := func(name string, s workflow.State, correct, ioChange bool, ms ...move) {
+		if s.Case != workflow.CaseSubmitted && s.Case != workflow.CaseRejected {
+			ms = append(ms, same(s, act("case.retention_set"))) // from acceptance on (FR-RET-02)
+		}
 		fs = append(fs, fixture{name, s, append(ms, generic(s, correct, ioChange)...)})
 	}
 
