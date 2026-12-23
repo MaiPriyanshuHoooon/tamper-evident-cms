@@ -25,7 +25,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F8.7 | `cms-verify`: offline verifier, one program file | FR-VER-01 | Verifies on a clean PC with no network | `feat(verify): offline verifier cms-verify for court packages` |
 
 ## Module review
-- Code review: not run
+- Code review: three blocking findings, being fixed (`docs/08-reviews/M8-court-package.md`)
 - Security audit: not run
 
 ## Notes

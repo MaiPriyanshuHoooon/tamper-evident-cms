@@ -961,6 +961,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
+### [ ] M8 Court package (F8.1–F8.7) — code review: three blocking findings, being fixed; security audit: not run yet (2026-12-23)
+- **Blocking:** B1, a good package failed when a token did not hold the root certificate; B2, a ZIP file with hidden content passed; B3, the hold without an end, the same as in M6.
+- **Full record:** [`docs/08-reviews/M8-court-package.md`](docs/08-reviews/M8-court-package.md)
+
 ### [ ] M6 Auditor (F6.1–F6.16) — code review: four blocking findings, being fixed; security audit: not run yet (2026-12-23)
 - **Blocking:** B1 to B4, all about holds: one that looks finished and is not, two that come without need, and one record that stops the others.
 - **Full record:** [`docs/08-reviews/M6-auditor.md`](docs/08-reviews/M6-auditor.md)
