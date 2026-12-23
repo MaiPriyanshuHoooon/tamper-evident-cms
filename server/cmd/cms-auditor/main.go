@@ -7,6 +7,7 @@
 //
 //	cms-auditor install -db <superuser database URL>
 //	cms-auditor serve -config <file>
+//	cms-auditor checkpoint -config <file> [-compare] <file>
 //	cms-auditor backup -config <file>
 //	cms-auditor restore-drill -config <file> -key <private key> -in <backup> -report <file>
 package main
@@ -43,6 +44,10 @@ const usage = `usage:
   cms-auditor serve -config <file> receive blocks and run the checks
   cms-auditor restored -config <file>
                                    after the Auditor's database was restored from a backup: hold the whole ledger
+  cms-auditor checkpoint -config <file> <new file>
+                                   write the newest checkpoint, for the removable media
+  cms-auditor checkpoint -config <file> -compare <file>
+                                   check such a file against the records here
   cms-auditor backup -config <file>
                                    make one encrypted backup of the Auditor's database
   cms-auditor restore-drill -config <file> -key <file> -in <backup> -report <file>
@@ -79,6 +84,8 @@ func run(args []string) error {
 			return err
 		}
 		return restored(context.Background(), *path)
+	case "checkpoint":
+		return checkpointCommand(context.Background(), flags, args[1:])
 	case "backup", "restore-drill":
 		return backupCommand(flags, args[1:])
 	}

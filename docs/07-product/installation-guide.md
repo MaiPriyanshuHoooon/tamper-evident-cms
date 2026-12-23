@@ -824,8 +824,14 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 | Database of the Auditor server, encrypted the same way | Nightly, 23:00 | Backup store | Built (section 10.2) |
 | Off-site copy of the backup | Weekly | A place away from the site | By hand: a named person carries the copy. No program does it |
 | Evidence files | Nightly, 22:00 | Second write-once store | Built: section 10.5 |
-| Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. Copying it to the media: **not available yet** |
+| Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. A named person copies the newest one (below) |
 | Restore drill | ______________________ (the organisation decides) | A spare computer | Built (below) |
+
+
+**Daily copy of the checkpoint**
+1. On the Auditor server: `sudo -u <account of the Auditor> /opt/cms/cms-auditor checkpoint -config <file> <new file>`. Use a new name each day, for example `checkpoint-2026-12-23.json`. The program never writes over a file.
+2. It shows the number of records, the root and the time of signing. Write these three in the register of the Lab Manager.
+3. Copy the file to the removable media and keep it with the Lab Manager.
 
 - The private key that opens the backups is kept off both servers, by the Lab Manager and the Auditor (section 9).
 - Times are those of the server's clock. A run missed while the server was off is made at the next start.
@@ -1027,8 +1033,8 @@ The last command gives the database its access rules again.
 5. Start `cms-auditor serve -config <file>`. Leave `cms-server` running on Server 1. Put back the **same** Auditor signing key: with another key the old receipts prove nothing.
 6. Server 1 now sends the blocks that the backup lacks, by itself, usually within a minute. Each lost block comes back with the receipt it had. Blocks made meanwhile are stored without a receipt until the release.
 7. On the Auditor's pages, wait until the newest block number under **Ledger** has stopped rising for two minutes, and check that the log of `cms-server` has no new message about a refused block. Then run a check under **Integrity checks** and wait for it to match.
-8. The Lab Manager and the Auditor compare the number of blocks and the root with the last checkpoint on the removable media. The number must not be smaller than the one on the media.
-9. Both sign the release: the Auditor on the Auditor server's pages, then the Lab Manager on Server 1. Prepare it only after step 7, because it names the number of blocks of the last check. The Auditor's password and authenticator come back with the database; the key file `totp_key` must be put back from its sealed copy.
+8. The Lab Manager and the Auditor bring the newest checkpoint file from the removable media to the Auditor server and run `cms-auditor checkpoint -config <file> -compare <checkpoint file>`. It must say that the records here agree with the checkpoint. It checks the Auditor's signature on the file and works out the root again from the records it has. If it reports fewer records or another root, do not sign: find the missing records first.
+9. Both sign the release: the Auditor on the Auditor server's pages, then the Lab Manager on Server 1. Prepare it only after step 7, because it names the number of blocks of the last check. The number must not be smaller than the number of records in the checkpoint file. The Auditor's password and authenticator come back with the database; the key file `totp_key` must be put back from its sealed copy.
 
 **Alerts that a restore raises.** Write them in the incident record.
 - `restored`: the hold itself. If nobody ran the command, this alert names the first block that was found missing.
