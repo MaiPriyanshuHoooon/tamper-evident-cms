@@ -48,6 +48,8 @@ func chainFor(action string) []string {
 	switch action {
 	case "case.retention_set":
 		return []string{"case.accepted"}
+	case "erasure.ordered":
+		return append(slices.Clone(released), "items.resealed", "items.returned") // closed
 	case "case.resubmitted":
 		return []string{"case.rejected"}
 	case "items.assigned", "record.corrected":

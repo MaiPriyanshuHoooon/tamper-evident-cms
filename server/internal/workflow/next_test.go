@@ -54,14 +54,14 @@ var (
 	none = workflow.CaseNone
 )
 
-// allActions is every action name of SDS 10.3 that the rules table covers (hold, user, maintenance, revocation and
-// erasure actions are refused as unknown, see TestNext_UnknownAction).
+// allActions is every action name of SDS 10.3 that the rules table covers (hold, user, maintenance and revocation
+// actions are not case actions and are refused as unknown, see TestNext_UnknownAction).
 var allActions = []string{
 	"case.registered", "case.resubmitted", "case.rejected", "case.accepted", "items.assigned", "item.reassigned",
 	"items.received", "item.imaged", "item.mismatch", "item.not_examined", "report.signed", "review.approved",
 	"review.returned", "report.released", "final.returned", "report.downloaded", "item.reseal_assigned",
 	"items.resealed", "item.kept", "items.returned", "case.io_changed", "secret.revealed", "comment.added",
-	"record.corrected", "case.reopened", "case.retention_set",
+	"record.corrected", "case.reopened", "case.retention_set", "erasure.ordered",
 }
 
 type move struct {
@@ -232,7 +232,13 @@ func fixtures() []fixture {
 	closed := st(workflow.CaseClosed, both(workflow.ItemReturned))
 	add("closed", closed, false, false,
 		same(closed, act("report.downloaded")), // the IO may still fetch the report (D-41)
-		move{act("case.reopened", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemVerified, workflow.ItemReturned))})
+		move{act("case.reopened", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemVerified, workflow.ItemReturned))},
+		// FR-RET-02: only a closed case is erased. The items keep their state.
+		move{act("erasure.ordered"), st(workflow.CaseState("erased"), both(workflow.ItemReturned))})
+
+	// After erasure nothing is left to work on; a comment may still be added.
+	erased := st(workflow.CaseState("erased"), both(workflow.ItemReturned))
+	fs = append(fs, fixture{"erased", erased, []move{same(erased, act("comment.added"))}})
 
 	return fs
 }
@@ -404,8 +410,8 @@ func TestNext_FullPathToClosed_FR_WF_01(t *testing.T) {
 
 func TestNext_UnknownAction_FR_WF_01(t *testing.T) {
 	s := st(workflow.CaseAccepted, both(workflow.ItemRegistered))
-	// Hold, user, maintenance, revocation and erasure actions are not case-step actions of F4.1.
-	for _, name := range []string{"", "bogus.action", "hold.placed", "user.proposed", "erasure.ordered"} {
+	// Hold, user, maintenance and revocation actions are not case actions.
+	for _, name := range []string{"", "bogus.action", "hold.placed", "user.proposed"} {
 		if _, err := workflow.Next(s, act(name)); !errors.Is(err, workflow.ErrUnknownAction) {
 			t.Errorf("%q: err = %v, want ErrUnknownAction", name, err)
 		}

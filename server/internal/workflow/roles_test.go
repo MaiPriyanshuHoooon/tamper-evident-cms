@@ -53,6 +53,7 @@ var roleTable = []struct {
 	{"case.io_changed", []auth.Role{auth.LabManager}, auth.IO}, // D-29: the Lab Manager signs first
 	{"secret.revealed", []auth.Role{auth.Analyst}, auth.LabManager},
 	{"case.retention_set", []auth.Role{auth.LabManager}, auth.IO},
+	{"erasure.ordered", []auth.Role{auth.LabManager}, auth.TeamLead}, // the Lab Manager signs first
 }
 
 func TestCheckRole_EachActionAllowsItsRolesAndRefusesAnother_FR_AUTH_03(t *testing.T) {

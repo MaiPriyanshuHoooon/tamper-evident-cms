@@ -20,9 +20,9 @@ const (
 	ChangedText  = "Adds the deleted messages recovered from the image."
 )
 
-func (s *Site) apply(t testing.TB, by audittest.Actor, ref, action string, data map[string]any) {
+func (s *Site) apply(t testing.TB, by audittest.Actor, ref, action string, data map[string]any, more ...audittest.Actor) {
 	t.Helper()
-	signed := s.Chain.DSC(by, ref, action, data)
+	signed := s.Chain.DSC(by, ref, action, data, more...)
 	lists := &auth.RevocationLists{DB: s.App}
 	if _, err := workflow.Apply(context.Background(), s.App, signed, audittest.Time, s.PKI.Pool, lists); err != nil {
 		t.Fatalf("%s on %s: %v", action, ref, err)
