@@ -81,6 +81,9 @@ var ist = time.FixedZone("IST", 5*60*60+30*60)
 
 func inIST(t time.Time) string { return t.In(ist).Format("2006-01-02 15:04:05") + " IST" }
 
+// WhenIST is a UTC time written as in a statement, in IST.
+func WhenIST(s string) string { return whenIST(s) }
+
 // whenIST is inIST of a UTC time written as in a statement; "" stays "".
 func whenIST(s string) string {
 	t, err := time.Parse(time.RFC3339, s)

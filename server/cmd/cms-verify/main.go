@@ -87,6 +87,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	v := &verifier{pkg: pkg, out: stdout}
 	v.check(key, roots, newer)
+	v.summary()
 	if v.failed {
 		v.line("RESULT: FAILED")
 		return exitFailed

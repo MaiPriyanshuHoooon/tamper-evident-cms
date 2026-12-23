@@ -42,6 +42,7 @@ type verifier struct {
 
 	key       *ecdsa.PublicKey      // the Auditor's; nil when auditor.pem is not the one on paper
 	statement *ledger.CaseStatement // nil when statement.json cannot be read
+	stated    bool                  // the statement is signed with the Auditor's key
 	tree      *ledger.CheckpointBody
 	treeRoot  [32]byte
 
@@ -140,6 +141,25 @@ func (v *verifier) auditorKey(want [32]byte) {
 	v.key = key
 }
 
+// summary says what was checked, from what the Auditor signed, so that a result on paper cannot be taken for one
+// of another case or an older state of it, or for more than it is.
+func (v *verifier) summary() {
+	if !v.stated {
+		return
+	}
+	v.line("CHECKED: case %s, %d blocks, as the Auditor stated at %s", v.statement.Case, v.statement.Count,
+		courtpkg.WhenIST(v.statement.Time))
+	unsigned := 0
+	for _, b := range v.blocks {
+		if e, err := ledger.ParseEnvelope(b.Envelope); err == nil && e.Session != 0 {
+			unsigned++
+		}
+	}
+	if unsigned > 0 {
+		v.line("NOTE: %d of these steps carry no signature of an officer: they are tied to no person", unsigned)
+	}
+}
+
 // signed reads a part and the Auditor's signature over it. The content is returned also when the signature does
 // not hold, so that the other checks can still say what differs.
 func (v *verifier) signed(name, sigName string) ([]byte, bool) {
@@ -164,7 +184,8 @@ func (v *verifier) statementAndCheckpoint() {
 		case s.Alg != ledger.Alg:
 			v.fail(courtpkg.StatementFile, "the algorithm is not %s", ledger.Alg)
 		default:
-			v.statement = &s
+			sig, err := v.pkg.read(courtpkg.StatementSigFile)
+			v.statement, v.stated = &s, err == nil && v.key != nil && ledger.VerifyECDSA(v.key, body, sig)
 		}
 	}
 	if body, ok := v.signed(courtpkg.CheckpointFile, courtpkg.CheckpointSigFile); ok {
