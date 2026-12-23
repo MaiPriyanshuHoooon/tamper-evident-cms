@@ -10,7 +10,7 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sign } from "../signer";
-import { AlertsView, AlertView, AuditLogView, ChecksView, IncidentView, LedgerView, signIncident } from "./screens";
+import { AlertsView, AlertView, AuditLogView, ChecksView, IncidentView, LedgerView, NoticesView, signIncident } from "./screens";
 
 vi.mock("../signer", async (actual) => ({
   ...(await actual<typeof import("../signer")>()),
@@ -105,6 +105,23 @@ describe("alerts", () => {
 
   it("has an empty state", () => {
     expect(html(<AlertsView alerts={[]} />)).toMatch(/No alerts|Nothing/);
+  });
+});
+
+describe("notices and older alerts", () => {
+  const notice = { id: 3, time: at, account: "superadmin", address: "10.0.0.9", program: "psql", command: "SELECT 1" };
+
+  it("lists the notices of the database with who ran what", () => {
+    const out = html(<NoticesView notices={[notice]} />);
+    for (const words of ["Database notices", atIST, "superadmin", "10.0.0.9", "psql", "SELECT 1"]) expect(out).toContain(words);
+    expect(out).not.toContain("Show older");
+    expect(html(<NoticesView notices={[]} />)).toContain("No notices.");
+    expect(html(<NoticesView notices={[notice]} onOlder={() => {}} />)).toContain("Show older notices");
+  });
+
+  it("offers the alerts before those shown", () => {
+    expect(html(<AlertsView alerts={[alert]} onOlder={() => {}} />)).toContain("Show older alerts");
+    expect(html(<AlertsView alerts={[alert]} />)).not.toContain("Show older alerts");
   });
 });
 

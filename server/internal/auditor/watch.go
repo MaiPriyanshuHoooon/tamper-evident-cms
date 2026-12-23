@@ -40,6 +40,11 @@ type Alert struct {
 
 // Alerts returns the alerts, the oldest first.
 func (a *Auditor) Alerts(ctx context.Context) ([]Alert, error) {
+	return a.readAlerts(ctx, `ORDER BY alert_no`)
+}
+
+// readAlerts reads the alerts that tail selects, in the order it gives.
+func (a *Auditor) readAlerts(ctx context.Context, tail string, args ...any) ([]Alert, error) {
 	var out []Alert
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		var v Alert
@@ -54,7 +59,7 @@ func (a *Auditor) Alerts(ctx context.Context) ([]Alert, error) {
 		v.Time, v.Reason = v.Time.UTC(), reason.String
 		out = append(out, v)
 		return nil
-	}, `SELECT alert_no, time, kind, detail, reason FROM public.alerts ORDER BY alert_no`)
+	}, `SELECT alert_no, time, kind, detail, reason FROM public.alerts `+tail, args...)
 	if err == nil {
 		err = a.alertLines(ctx, out)
 	}

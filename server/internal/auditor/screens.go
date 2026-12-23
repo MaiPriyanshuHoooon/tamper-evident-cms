@@ -69,6 +69,7 @@ func (a *Auditor) Screens(cfg ScreensConfig) (http.Handler, error) {
 	add("GET", "/api/ledger", true, read(a.pageLedger))
 	add("GET", "/api/alerts", true, read(a.pageAlerts))
 	add("GET", "/api/alerts/{no}", false, read(a.pageAlert))
+	add("GET", "/api/notices", true, read(a.pageNotices))
 	add("GET", "/api/incidents", true, read(a.pageIncidents))
 	add("GET", "/api/incidents/{alert}", false, read(a.pageIncident))
 	add("PUT", "/api/incidents/{alert}/record", false, a.putRecord)
@@ -291,16 +292,12 @@ type blockView struct {
 }
 
 func (a *Auditor) pageLedger(r *http.Request) (any, error) {
-	before := int64(1) << 62
-	if q := r.URL.Query().Get("before"); q != "" {
-		n, err := strconv.ParseInt(q, 10, 64)
-		if err != nil || n < 1 {
-			return nil, badQuery
-		}
-		before = n
+	before, err := beforeNumber(r)
+	if err != nil {
+		return nil, err
 	}
 	out := []blockView{}
-	err := each(r.Context(), a.conn, func(rows *sql.Rows) error {
+	err = each(r.Context(), a.conn, func(rows *sql.Rows) error {
 		var v blockView
 		var code, envelope []byte
 		if err := rows.Scan(&v.N, &v.CaseRef, &code, &envelope, &v.Received); err != nil {
@@ -355,14 +352,18 @@ func casesOf(diffs []Difference) string {
 }
 
 // alertViews returns the alerts, the newest first.
-func (a *Auditor) alertViews(ctx context.Context) ([]alertView, error) {
-	all, err := a.Alerts(ctx)
+// alertViews gives the newest alerts below the number before, at most limit, the newest first.
+func (a *Auditor) alertViews(ctx context.Context, before int64, limit int) ([]alertView, error) {
+	return a.viewAlerts(ctx, `WHERE alert_no < $1 ORDER BY alert_no DESC LIMIT $2`, before, limit)
+}
+
+func (a *Auditor) viewAlerts(ctx context.Context, tail string, args ...any) ([]alertView, error) {
+	all, err := a.readAlerts(ctx, tail, args...)
 	if err != nil {
 		return nil, err
 	}
 	out := []alertView{}
-	for i := len(all) - 1; i >= 0; i-- {
-		v := all[i]
+	for _, v := range all {
 		view := alertView{No: v.No, Time: v.Time, Kind: v.Kind, CaseRef: casesOf(v.Differences), Differences: v.Differences,
 			Lines: []lineView{}, Reason: v.Reason}
 		if view.Differences == nil {
@@ -376,12 +377,33 @@ func (a *Auditor) alertViews(ctx context.Context) ([]alertView, error) {
 	return out, nil
 }
 
+// noLimit is above every number of an alert, a notice or a block.
+const noLimit = int64(1) << 62
+
+// beforeNumber is the number in the address below which a list starts; with none, the newest.
+func beforeNumber(r *http.Request) (int64, error) {
+	q := r.URL.Query().Get("before")
+	if q == "" {
+		return noLimit, nil
+	}
+	n, err := strconv.ParseInt(q, 10, 64)
+	if err != nil || n < 1 {
+		return 0, badQuery
+	}
+	return n, nil
+}
+
 func (a *Auditor) pageAlerts(r *http.Request) (any, error) {
-	all, err := a.alertViews(r.Context())
+	before, err := beforeNumber(r)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"alerts": all[:min(len(all), listed)]}, nil
+	// One more than is shown tells whether there are older ones.
+	all, err := a.alertViews(r.Context(), before, listed+1)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"alerts": all[:min(len(all), listed)], "older": len(all) > listed}, nil
 }
 
 func (a *Auditor) pageAlert(r *http.Request) (any, error) {
@@ -389,19 +411,45 @@ func (a *Auditor) pageAlert(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	all, err := a.alertViews(r.Context())
+	all, err := a.viewAlerts(r.Context(), `WHERE alert_no = $1`, no)
 	if err != nil {
 		return nil, err
 	}
-	for _, v := range all {
-		if v.No == no {
-			if v.CaseRef != "" {
-				auditlog.About(r.Context(), "", strings.Split(v.CaseRef, ", ")...)
-			}
-			return v, nil
-		}
+	if len(all) == 0 {
+		return nil, noSuchPage
 	}
-	return nil, noSuchPage
+	v := all[0]
+	if v.CaseRef != "" {
+		auditlog.About(r.Context(), "", strings.Split(v.CaseRef, ", ")...)
+	}
+	return v, nil
+}
+
+// ---- notices
+
+type noticeView struct {
+	ID int64 `json:"id"`
+	lineView
+}
+
+// pageNotices lists the notices of the command log (FR-ALR-02), the newest first.
+func (a *Auditor) pageNotices(r *http.Request) (any, error) {
+	before, err := beforeNumber(r)
+	if err != nil {
+		return nil, err
+	}
+	out := []noticeView{}
+	err = each(r.Context(), a.conn, func(rows *sql.Rows) error {
+		var v noticeView
+		if err := rows.Scan(&v.ID, &v.Time, &v.Account, &v.Address, &v.Program, &v.Command); err != nil {
+			return err
+		}
+		v.Time = v.Time.UTC()
+		out = append(out, v)
+		return nil
+	}, `SELECT id, time, account, address, program, command FROM public.db_log WHERE notice AND id < $1
+		ORDER BY id DESC LIMIT $2`, before, ledgerPage+1)
+	return map[string]any{"notices": out[:min(len(out), ledgerPage)], "older": len(out) > ledgerPage}, err
 }
 
 // ---- incidents

@@ -31,14 +31,14 @@ func (a *Auditor) getAlerts(w http.ResponseWriter, r *http.Request) {
 	if !fromMain(w, r) {
 		return
 	}
-	all, err := a.alertViews(r.Context())
+	all, err := a.alertViews(r.Context(), noLimit, linkListed)
 	if err != nil {
 		log.Print(err)
 		http.Error(w, "the alerts could not be read", http.StatusInternalServerError)
 		return
 	}
 	out := []linkAlert{}
-	for _, v := range all[:min(len(all), linkListed)] {
+	for _, v := range all {
 		diffs := v.Differences[:min(len(v.Differences), linkDifferences)]
 		for i := range diffs {
 			diffs[i].Key, diffs[i].Right, diffs[i].Found = cut(diffs[i].Key), cut(diffs[i].Right), cut(diffs[i].Found)

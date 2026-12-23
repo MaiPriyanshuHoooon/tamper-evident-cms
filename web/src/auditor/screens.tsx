@@ -56,6 +56,15 @@ export interface Alert {
   reason?: string;
 }
 
+export interface Notice {
+  id: number;
+  time: string;
+  account: string;
+  address: string;
+  program: string;
+  command: string;
+}
+
 export interface IncidentLine {
   alert: number;
   case_ref: string;
@@ -232,7 +241,11 @@ export function LedgerView({ state, blocks, onOlder }: { state: State; blocks: B
 
 // ---- Alerts
 
-export function AlertsView({ alerts, incidents = [] }: { alerts: Alert[]; incidents?: IncidentLine[] }) {
+export function AlertsView({ alerts, incidents = [], onOlder }: {
+  alerts: Alert[];
+  incidents?: IncidentLine[];
+  onOlder?: () => void;
+}) {
   const open = incidents.filter((i) => !i.released);
   return (
     <>
@@ -264,8 +277,30 @@ export function AlertsView({ alerts, incidents = [] }: { alerts: Alert[]; incide
             { head: "Case", cell: (a) => <span className="mono">{a.case_ref || "–"}</span> },
           ]}
         />
+        {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older alerts</button></div>}
       </Card>
     </>
+  );
+}
+
+/** The notices of FR-ALR-02: the database work of an administrator that was expected, listed and not alerted. */
+export function NoticesView({ notices, onOlder }: { notices: Notice[]; onOlder?: () => void }) {
+  return (
+    <Card title="Database notices" note="Expected database work of an administrator, the newest first. No alert was raised.">
+      <Table
+        label="Database notices"
+        rows={notices}
+        rowKey={(n) => String(n.id)}
+        empty="No notices."
+        columns={[
+          { head: "Time", cell: (n) => <span className="mono">{formatDateTime(n.time)}</span> },
+          { head: "Account", cell: (n) => n.account },
+          { head: "From", cell: (n) => <>{n.address || "on the server itself"}<span className="sub">{n.program}</span></> },
+          { head: "Command", cell: (n) => <code className="command">{n.command}</code> },
+        ]}
+      />
+      {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older notices</button></div>}
+    </Card>
   );
 }
 
@@ -573,13 +608,34 @@ const LedgerPage: Screen = () => {
   );
 };
 
+const Notices = () => {
+  const [before, setBefore] = useState<number>();
+  const [notices, retry] = useLoad<{ notices: Notice[]; older: boolean }>(`/api/notices${before ? `?before=${before}` : ""}`);
+  return (
+    <Loaded load={notices} retry={retry}>
+      {(d) => <NoticesView notices={d.notices} onOlder={d.older ? () => setBefore(d.notices.at(-1)?.id) : undefined} />}
+    </Loaded>
+  );
+};
+
 const AlertList: Screen = () => {
-  const [alerts, retry] = useLoad<{ alerts: Alert[] }>("/api/alerts");
+  const [before, setBefore] = useState<number>();
+  const [alerts, retry] = useLoad<{ alerts: Alert[]; older: boolean }>(`/api/alerts${before ? `?before=${before}` : ""}`);
   const [incidents, retryIncidents] = useLoad<{ incidents: IncidentLine[] }>("/api/incidents");
   return (
-    <Loaded load={alerts} retry={retry}>
-      {(a) => <Loaded load={incidents} retry={retryIncidents}>{(i) => <AlertsView alerts={a.alerts} incidents={i.incidents} />}</Loaded>}
-    </Loaded>
+    <>
+      <Loaded load={alerts} retry={retry}>
+        {(a) => (
+          <Loaded load={incidents} retry={retryIncidents}>
+            {(i) => (
+              <AlertsView alerts={a.alerts} incidents={i.incidents}
+                onOlder={a.older ? () => setBefore(a.alerts.at(-1)?.no) : undefined} />
+            )}
+          </Loaded>
+        )}
+      </Loaded>
+      <Notices />
+    </>
   );
 };
 

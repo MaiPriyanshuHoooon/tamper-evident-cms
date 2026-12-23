@@ -5,8 +5,10 @@ package auditor_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -342,4 +344,67 @@ func TestM6S1_ARefusedRecordOnTheMainServerHoldsTheWholeLedger_FR_AUD_13(t *test
 	s.wantHeld(t)
 	s.compare(t)
 	s.wantHeld(t, "")
+}
+
+// ids reads a list answer of the pages: the number of each entry, and whether there are older ones.
+func (p *portal) ids(v *visitor, path, list, number string) (ids []int64, older bool) {
+	p.t.Helper()
+	var got map[string]any
+	p.get(v, path, &got)
+	for _, e := range got[list].([]any) {
+		ids = append(ids, int64(e.(map[string]any)[number].(float64)))
+	}
+	older, _ = got["older"].(bool)
+	return ids, older
+}
+
+// S2: the notices of FR-ALR-02 are listed on the Auditor's pages, the newest first, a page at a time.
+func TestM6S2_TheNoticesAreListedOnThePages_FR_ALR_02(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	for i := range 55 {
+		if _, err := s.admin.Exec(`INSERT INTO db_log (received_at, time, account, address, session, line, program, result, command, notice)
+			VALUES (now(), now(), 'superadmin', '10.0.0.9', 's1', $1::bigint, 'psql', '00000', 'SELECT ' || $1::bigint::text, $2)`,
+			i+1, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.admin.Exec(`INSERT INTO db_log (received_at, time, account, address, session, line, program, result, command, notice)
+		VALUES (now(), now(), 'cms_app', '', 's2', 1, 'x', '00000', 'no notice', false)`); err != nil {
+		t.Fatal(err)
+	}
+	p := newPortal(t, s)
+	v := p.signIn(audittest.AU)
+	first, older := p.ids(v, "/api/notices", "notices", "id")
+	if len(first) != 50 || !older || first[0] != 55 || first[49] != 6 {
+		t.Fatalf("first page %v (older %v), want 55 down to 6", first, older)
+	}
+	rest, older := p.ids(v, "/api/notices?before=6", "notices", "id")
+	if len(rest) != 5 || older || rest[0] != 5 {
+		t.Fatalf("second page %v (older %v), want 5 down to 1", rest, older)
+	}
+	p.want(p.request(v, "GET", "/api/notices?before=x", nil), http.StatusBadRequest, "a bad number", nil)
+	p.want(p.request(nil, "GET", "/api/notices", nil), http.StatusUnauthorized, "without a sign-in", nil)
+}
+
+// S6: every alert can be opened and listed, however old.
+func TestM6S6_AlertsOlderThanTheFirstPageCanBeOpened_FR_AUD_09(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	if _, err := s.admin.Exec(`INSERT INTO alerts (time, kind, detail, after_check)
+		SELECT now(), 'log', '[]', 0 FROM generate_series(1, 205)`); err != nil {
+		t.Fatal(err)
+	}
+	p := newPortal(t, s)
+	v := p.signIn(audittest.AU)
+	p.want(p.request(v, "GET", "/api/alerts/1", nil), http.StatusOK, "the oldest alert", nil)
+	p.want(p.request(v, "GET", "/api/alerts/206", nil), http.StatusNotFound, "no such alert", nil)
+	first, older := p.ids(v, "/api/alerts", "alerts", "no")
+	if len(first) != 200 || !older || first[0] != 205 {
+		t.Fatalf("first page: %d alerts from %d, older %v", len(first), first[0], older)
+	}
+	rest, older := p.ids(v, "/api/alerts?before="+strconv.FormatInt(first[199], 10), "alerts", "no")
+	if len(rest) != 5 || older || rest[4] != 1 {
+		t.Fatalf("second page %v (older %v)", rest, older)
+	}
 }

@@ -376,8 +376,14 @@ func (a *Auditor) Notices(ctx context.Context) ([]LogLine, error) {
 // limit: at most maxLines of one session are returned; all are in db_log.
 func (a *Auditor) alertLines(ctx context.Context, alerts []Alert) error {
 	at := map[int64]*Alert{}
+	var lowest, highest int64
 	for i := range alerts {
-		at[alerts[i].No] = &alerts[i]
+		no := alerts[i].No
+		at[no] = &alerts[i]
+		if lowest == 0 || no < lowest {
+			lowest = no
+		}
+		highest = max(highest, no)
 	}
 	return each(ctx, a.conn, func(rows *sql.Rows) error {
 		var no int64
@@ -393,5 +399,5 @@ func (a *Auditor) alertLines(ctx context.Context, alerts []Alert) error {
 	}, `SELECT a.alert_no, l.time, l.account, l.address, l.program, l.result, l.command
 		FROM public.alerts a CROSS JOIN LATERAL (SELECT * FROM public.db_log d
 			WHERE d.session = a.session AND d.line >= a.from_line ORDER BY d.line, d.id LIMIT `+strconv.Itoa(maxLines)+`) l
-		WHERE a.kind = 'command' ORDER BY a.alert_no, l.line, l.id`)
+		WHERE a.kind = 'command' AND a.alert_no BETWEEN $1 AND $2 ORDER BY a.alert_no, l.line, l.id`, lowest, highest)
 }
