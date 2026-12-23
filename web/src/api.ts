@@ -105,7 +105,8 @@ export const onSessionEnded = (listener: () => void) => {
   sessionEnded = listener;
 };
 // For these a 401 is an ordinary answer: a refused sign-in, "nobody is signed in", or already signed out.
-const MAY_BE_SIGNED_OUT = /^\/api\/(sign-in|sign-out$|me$)/;
+// Installation and account set-up are done without a sign-in: their 401 is a refused set-up.
+const MAY_BE_SIGNED_OUT = /^\/api\/(sign-in|setup\/|sign-out$|me$)/;
 
 export async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};

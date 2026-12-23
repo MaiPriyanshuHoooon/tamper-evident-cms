@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "./api";
 import { Icon } from "./icons";
+import { installationOpen as askInstallationOpen } from "./installation";
 import { failureText, signInWithToken } from "./sign";
 import { SignerError } from "./signer";
 import { TopBar } from "./ui";
@@ -13,7 +14,14 @@ export interface Credentials {
   otp: string;
 }
 
-export function SignInForm({ error, refused, userId, onSubmit }: { error: string; refused?: boolean; userId?: string; onSubmit: (c: Credentials) => void }) {
+export function SignInForm({ error, refused, userId, installationOpen, onSubmit }: {
+  error: string;
+  refused?: boolean;
+  userId?: string;
+  /** True on a system whose first users are not made yet. */
+  installationOpen?: boolean;
+  onSubmit: (c: Credentials) => void;
+}) {
   const submit = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
@@ -45,6 +53,8 @@ export function SignInForm({ error, refused, userId, onSubmit }: { error: string
         </p>
       </div>
       <button className="btn primary wide">Sign in</button>
+      <a href="#/first-password">First sign-in? Set your password and authenticator</a>
+      {installationOpen && <a href="#/installation">The system has no users yet: start the installation</a>}
     </form>
   );
 }
@@ -82,12 +92,16 @@ export function signInFailure(e: unknown): { message: string; refused: boolean }
   return { refused, message: refused ? "Sign-in was refused. Check your details and try again." : failureText(e) };
 }
 
-export function SignIn({ notice, onSignedIn }: { notice?: string; onSignedIn: () => void }) {
+export function SignIn({ notice, onSignedIn, accountsOnly }: { notice?: string; onSignedIn: () => void; accountsOnly?: boolean }) {
   const [stage, setStage] = useState<"form" | "pin" | "checking">("form");
   const [userId, setUserId] = useState("");
   const [failure, setFailure] = useState({ message: notice ?? "", refused: false });
   const attempt = useRef<AbortController>(null);
   useEffect(() => () => attempt.current?.abort(), []);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!accountsOnly) askInstallationOpen().then(setOpen);
+  }, [accountsOnly]);
 
   // The password and code live only in this call: the form that held them is
   // taken off the page at once, and nothing keeps them afterwards.
@@ -113,7 +127,7 @@ export function SignIn({ notice, onSignedIn }: { notice?: string; onSignedIn: ()
       <TopBar />
       <main className="sign-in-page">
         {stage === "form" ? (
-          <SignInForm error={failure.message} refused={failure.refused} userId={userId} onSubmit={submit} />
+          <SignInForm error={failure.message} refused={failure.refused} userId={userId} installationOpen={open} onSubmit={submit} />
         ) : (
           <SignInWaiting userId={userId} checking={stage === "checking"} onCancel={cancel} />
         )}

@@ -5,8 +5,9 @@ import { withTransition } from "./motion";
 import type { PageId } from "./nav";
 import { resolve, type Screen } from "./pages";
 import { SCREENS } from "./screens";
-import { failureText } from "./sign";
-import { endSitting } from "./signer";
+import { FirstPasswordPage } from "./firstPassword";
+import { InstallationPage } from "./installation";
+import { lockToken } from "./sign";
 import { SignIn } from "./signin";
 import { Banner, Layout, TopBar } from "./ui";
 
@@ -22,16 +23,6 @@ export async function signOutEverywhere(): Promise<string> {
   return warning;
 }
 
-/** Ends the signing sitting. Returns a warning if the token may still be unlocked. */
-async function lockToken(): Promise<string> {
-  try {
-    await endSitting();
-    return "";
-  } catch (e) {
-    return `${failureText(e)} Remove your DSC token.`;
-  }
-}
-
 /** The words for the sign-in screen when the server says that the session has ended. */
 export async function endedSession(typed: boolean): Promise<string> {
   const lost = typed ? "What you typed in New case is lost." : "";
@@ -40,15 +31,22 @@ export async function endedSession(typed: boolean): Promise<string> {
 
 export type Session = { state: "loading" } | { state: "signed_out"; notice?: string } | { state: "error"; error: ApiError } | { state: "ok"; me: Me };
 
-export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, screens = SCREENS }: {
+export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, screens = SCREENS, accountsOnly }: {
   screens?: Partial<Record<PageId, Screen>>;
+  /** The Auditor server's pages: it has accounts, but no installation (SDS §11.1). */
+  accountsOnly?: boolean;
   session: Session;
   hash: string;
   onSignedIn: () => void;
   onSignOut: () => void;
   signOutError?: string;
 }) {
-  if (session.state === "signed_out") return <SignIn notice={session.notice} onSignedIn={onSignedIn} />;
+  if (session.state === "signed_out") {
+    // The two screens of an officer who has no sign-in yet.
+    if (hash === "#/first-password") return <FirstPasswordPage />;
+    if (hash === "#/installation" && !accountsOnly) return <InstallationPage />;
+    return <SignIn notice={session.notice} onSignedIn={onSignedIn} accountsOnly={accountsOnly} />;
+  }
   if (session.state !== "ok") {
     return (
       <>
@@ -76,7 +74,7 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
 }
 
 /** `screens` are the pages of the server that serves this build: the main server's unless the Auditor's. */
-export function App({ screens }: { screens?: Partial<Record<PageId, Screen>> }) {
+export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId, Screen>>; accountsOnly?: boolean }) {
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [signOutError, setSignOutError] = useState("");
   const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
@@ -133,5 +131,5 @@ export function App({ screens }: { screens?: Partial<Record<PageId, Screen>> }) 
     signOutEverywhere().then(signedOut, (e) => setSignOutError(asApiError(e).message));
   };
 
-  return <AppView session={session} hash={hash} onSignedIn={load} onSignOut={leave} signOutError={signOutError} screens={screens} />;
+  return <AppView session={session} hash={hash} onSignedIn={load} onSignOut={leave} signOutError={signOutError} screens={screens} accountsOnly={accountsOnly} />;
 }

@@ -25,7 +25,7 @@ export class SignerError extends Error {
 let bearer = "";
 export const hasSitting = () => bearer !== "";
 
-async function call(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+async function call(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal, keepalive?: boolean): Promise<Response> {
   const headers: Record<string, string> = {};
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
   const bytes = body instanceof Blob;
@@ -36,6 +36,7 @@ async function call(method: "GET" | "POST", path: string, body?: unknown, signal
       method,
       headers,
       signal,
+      keepalive,
       credentials: "omit",
       cache: "no-store",
       body: body === undefined ? undefined : bytes ? body : JSON.stringify(body),
@@ -171,7 +172,8 @@ export async function sendReport(path: string, mark: string, bytes: Blob, signal
 export async function endSitting(): Promise<void> {
   if (!bearer) return;
   try {
-    await call("POST", "/v1/end");
+    // keepalive: the request still arrives when the page is being closed or reloaded.
+    await call("POST", "/v1/end", undefined, undefined, true);
   } catch (e) {
     if (!(e instanceof SignerError && e.kind === "no_sitting")) throw e;
   } finally {

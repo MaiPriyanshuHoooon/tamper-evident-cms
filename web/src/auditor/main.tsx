@@ -8,6 +8,6 @@ import { AUDITOR_SCREENS } from "./screens";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App screens={AUDITOR_SCREENS} />
+    <App screens={AUDITOR_SCREENS} accountsOnly />
   </StrictMode>,
 );

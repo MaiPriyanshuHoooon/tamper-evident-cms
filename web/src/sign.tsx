@@ -16,6 +16,31 @@ export interface Signable {
 /** The words to show for a failure of either the server or the signing program. */
 export const failureText = (e: unknown) => (e instanceof SignerError || e instanceof ApiError ? e.message : asApiError(e).message);
 
+/** The words for a step without a sign-in that failed. The officer may have stopped it while the program waited. */
+export const stepFailure = (e: unknown) =>
+  e instanceof SignerError && e.kind === "stopped"
+    ? "Stopped. Nothing was saved. Close the signing program's window if it is still open."
+    : failureText(e);
+
+/** Ends the signing sitting. Returns a warning if the token may still be unlocked. */
+export async function lockToken(): Promise<string> {
+  try {
+    await endSitting();
+    return "";
+  } catch (e) {
+    return `${failureText(e)} Remove your DSC token.`;
+  }
+}
+
+/**
+ * The token proves who is there during installation and account set-up, before anybody has a session. The
+ * server's challenge for this is its own, not the one of sign-in.
+ */
+export async function pairForSetup(signal: AbortSignal) {
+  const { id, challenge } = await request<{ id: string; challenge: string }>("POST", "/api/setup/challenge");
+  return { id, ...(await pair(challenge, signal)) };
+}
+
 /** After a reload the bearer is gone: pair again, with a fresh challenge. */
 export async function ensureSitting(signal: AbortSignal) {
   if (!hasSitting()) await pair((await getChallenge()).challenge, signal);

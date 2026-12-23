@@ -131,6 +131,11 @@ legend { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; padding: 0
 .steps-list small { display: block; font-size: 12px; font-weight: 400; color: var(--text-2); }
 .waiting { color: var(--text-2); cursor: default; }
 .recorded { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-2); }
+/* Installation and account set-up: no sign-in yet, so no menu. The list of records needs the width. */
+.sign-in-page.setup-page > .card, .sign-in-page.setup-page > .banner { width: min(1040px, 100%); }
+.setup-page > p.card { flex-direction: row; align-items: center; padding-block: 16px; }
+.setup-page form.card { gap: 14px; }
+.setup-page label, .setup-page form .btn.wide { width: min(420px, 100%); }
 
 @media (max-width: 1100px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
