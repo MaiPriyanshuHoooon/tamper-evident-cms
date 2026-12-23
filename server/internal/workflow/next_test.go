@@ -54,14 +54,14 @@ var (
 	none = workflow.CaseNone
 )
 
-// allActions is every action name of SDS 10.3 that F4.1 covers (hold, user, maintenance, revocation, erasure and
-// case.reopened actions belong to later features and are refused as unknown, see TestNext_UnknownAction).
+// allActions is every action name of SDS 10.3 that F4.1 covers (hold, user, maintenance, revocation and erasure
+// actions belong to later features and are refused as unknown, see TestNext_UnknownAction).
 var allActions = []string{
 	"case.registered", "case.resubmitted", "case.rejected", "case.accepted", "items.assigned", "item.reassigned",
 	"items.received", "item.imaged", "item.mismatch", "item.not_examined", "report.signed", "review.approved",
 	"review.returned", "report.released", "final.returned", "report.downloaded", "item.reseal_assigned",
 	"items.resealed", "item.kept", "items.returned", "case.io_changed", "secret.revealed", "comment.added",
-	"record.corrected",
+	"record.corrected", "case.reopened",
 }
 
 type move struct {
@@ -199,7 +199,10 @@ func fixtures() []fixture {
 		move{act("items.resealed", "M-1", "M-2"), st(workflow.CaseResealed, both(workflow.ItemResealed))},
 		move{act("item.kept", "M-1"), st(workflow.CaseReleased, two(workflow.ItemKept, workflow.ItemReported))},
 		// Changed for FR-WF-14 in F4.12: nothing is left to return, so keeping the last item closes the case (was: CaseResealed).
-		move{act("item.kept", "M-1", "M-2"), st(workflow.CaseClosed, both(workflow.ItemKept))})
+		move{act("item.kept", "M-1", "M-2"), st(workflow.CaseClosed, both(workflow.ItemKept))},
+		// FR-WF-16: the named items go back to Verified, the others keep their state (SDS 10.3).
+		move{act("case.reopened", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemVerified, workflow.ItemReported))},
+		move{act("case.reopened", "M-1", "M-2"), st(workflow.CaseInExamination, both(workflow.ItemVerified))})
 
 	releasedOne := st(workflow.CaseReleased, two(workflow.ItemResealed, workflow.ItemReported))
 	add("released_one_resealed", releasedOne, false, true,
@@ -207,7 +210,8 @@ func fixtures() []fixture {
 		same(releasedOne, act("item.reseal_assigned", "M-2")),
 		move{act("items.resealed", "M-2"), st(workflow.CaseResealed, both(workflow.ItemResealed))},
 		// Every item re-sealed or kept: the case moves to Resealed.
-		move{act("item.kept", "M-2"), st(workflow.CaseResealed, two(workflow.ItemResealed, workflow.ItemKept))})
+		move{act("item.kept", "M-2"), st(workflow.CaseResealed, two(workflow.ItemResealed, workflow.ItemKept))},
+		move{act("case.reopened", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemVerified, workflow.ItemReported))})
 
 	resealed := st(workflow.CaseResealed, both(workflow.ItemResealed))
 	add("resealed", resealed, false, true,
@@ -224,7 +228,8 @@ func fixtures() []fixture {
 
 	closed := st(workflow.CaseClosed, both(workflow.ItemReturned))
 	add("closed", closed, false, false,
-		same(closed, act("report.downloaded"))) // the IO may still fetch the report (D-41)
+		same(closed, act("report.downloaded")), // the IO may still fetch the report (D-41)
+		move{act("case.reopened", "M-1"), st(workflow.CaseInExamination, two(workflow.ItemVerified, workflow.ItemReturned))})
 
 	return fs
 }
@@ -256,6 +261,10 @@ func TestNext_EveryAllowedTransition_FR_WF_01(t *testing.T) {
 				got, err := workflow.Next(f.state, m.a)
 				if err != nil {
 					t.Fatalf("Next refused an allowed action: %v", err)
+				}
+				if m.a.Name == "case.reopened" {
+					// A reopened state also has to remember what it was; only the public case and item states are pinned.
+					got = workflow.State{Case: got.Case, Items: got.Items, Held: got.Held}
 				}
 				if !reflect.DeepEqual(got, m.next) {
 					t.Fatalf("next state = %+v, want %+v", got, m.next)
@@ -392,8 +401,8 @@ func TestNext_FullPathToClosed_FR_WF_01(t *testing.T) {
 
 func TestNext_UnknownAction_FR_WF_01(t *testing.T) {
 	s := st(workflow.CaseAccepted, both(workflow.ItemRegistered))
-	// Hold, user, maintenance, revocation, erasure and reopening actions are not case-step actions of F4.1.
-	for _, name := range []string{"", "bogus.action", "hold.placed", "user.proposed", "case.reopened", "erasure.ordered"} {
+	// Hold, user, maintenance, revocation and erasure actions are not case-step actions of F4.1.
+	for _, name := range []string{"", "bogus.action", "hold.placed", "user.proposed", "erasure.ordered"} {
 		if _, err := workflow.Next(s, act(name)); !errors.Is(err, workflow.ErrUnknownAction) {
 			t.Errorf("%q: err = %v, want ErrUnknownAction", name, err)
 		}

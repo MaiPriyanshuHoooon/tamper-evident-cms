@@ -62,7 +62,7 @@ func chainFor(action string) []string {
 		return reported
 	case "report.released", "final.returned":
 		return final
-	case "report.downloaded", "item.reseal_assigned", "items.resealed", "item.kept":
+	case "report.downloaded", "item.reseal_assigned", "items.resealed", "item.kept", "case.reopened":
 		return released
 	case "items.returned":
 		return append(slices.Clone(released), "items.resealed")
