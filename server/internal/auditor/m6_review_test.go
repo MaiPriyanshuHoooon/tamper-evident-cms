@@ -327,3 +327,19 @@ func TestM6B4_ABlockOfASwitchedOffOfficerIsNotOffered_FR_ALR_04(t *testing.T) {
 		t.Fatal("hold.placed is no longer offered")
 	}
 }
+
+// S1 (D-62, which corrects D-54): a refused record that stands in the main database holds the whole ledger as
+// soon as the comparison finds it, because the Auditor does not have it.
+func TestM6S1_ARefusedRecordOnTheMainServerHoldsTheWholeLedger_FR_AUD_13(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	b := s.c.Push(s.c.Session(audittest.SA, caseA, "comment.added", map[string]any{"text": "by one who may not"}))
+	insertMainBlock(t, s.main, b)
+	if err := s.send(t, b); !errors.Is(err, auditor.ErrRefused) {
+		t.Fatalf("Receive = %v, want a refusal", err)
+	}
+	s.wantHeld(t)
+	s.compare(t)
+	s.wantHeld(t, "")
+}
