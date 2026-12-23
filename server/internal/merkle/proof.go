@@ -1,8 +1,11 @@
 package merkle
 
 import (
+	"cmp"
 	"errors"
 	"math/bits"
+	"slices"
+	"sort"
 )
 
 // Errors returned for bad sizes, indices and proofs that do not verify.
@@ -16,8 +19,8 @@ func splitPoint(n int) int {
 	return 1 << (bits.Len(uint(n-1)) - 1)
 }
 
-// limit: proofs recompute subtree hashes from all leaves, so one proof costs
-// O(n log n) hashing. The upgrade path is to cache subtree hashes per checkpoint.
+// limit: one proof hashes the whole tree again, O(n). For several proofs of one tree use InclusionProofs. The
+// upgrade path for a very large ledger is to cache subtree hashes per checkpoint.
 //
 // InclusionProof returns the audit path for leaves[index] (RFC 6962 section
 // 2.1.1, PATH). The proof is empty for a single-leaf tree.
@@ -37,6 +40,41 @@ func path(leaves [][]byte, m int) [][32]byte {
 		return append(path(leaves[:k], m), Root(leaves[k:]))
 	}
 	return append(path(leaves[k:], m-k), Root(leaves[:k]))
+}
+
+// InclusionProofs returns Root(leaves) and, for each of the indices, the proof InclusionProof gives. Every
+// subtree is hashed once for all of them. The indices may be in any order and may repeat.
+func InclusionProofs(leaves [][]byte, indices []int) ([32]byte, [][][32]byte, error) {
+	proofs := make([][][32]byte, len(indices))
+	wanted := make([]int, len(indices)) // positions in indices, sorted by the leaf they want
+	for i, m := range indices {
+		if m < 0 || m >= len(leaves) {
+			return [32]byte{}, nil, ErrBadSize
+		}
+		wanted[i] = i
+	}
+	if len(leaves) == 0 {
+		return Root(nil), proofs, nil
+	}
+	slices.SortStableFunc(wanted, func(a, b int) int { return cmp.Compare(indices[a], indices[b]) })
+	var walk func(lo, hi int, wanted []int) [32]byte
+	walk = func(lo, hi int, wanted []int) [32]byte {
+		if hi-lo == 1 {
+			return LeafHash(leaves[lo])
+		}
+		mid := lo + splitPoint(hi-lo)
+		k := sort.Search(len(wanted), func(i int) bool { return indices[wanted[i]] >= mid })
+		left, right := walk(lo, mid, wanted[:k]), walk(mid, hi, wanted[k:])
+		// Added after the walk below, so that a path runs from the leaf upwards.
+		for _, i := range wanted[:k] {
+			proofs[i] = append(proofs[i], right)
+		}
+		for _, i := range wanted[k:] {
+			proofs[i] = append(proofs[i], left)
+		}
+		return NodeHash(left, right)
+	}
+	return walk(0, len(leaves), wanted), proofs, nil
 }
 
 // ConsistencyProof returns the proof that the tree of the first oldSize
