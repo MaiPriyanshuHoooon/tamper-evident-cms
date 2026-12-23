@@ -5,7 +5,7 @@ import type { IconName } from "./icons";
 
 export type PageId =
   | "dashboard" | "new-case" | "my-cases" | "collect" | "court-packages" | "custody" | "help"
-  | "incoming" | "priority" | "final-review" | "analyst-items" | "user-changes" | "alerts"
+  | "incoming" | "priority" | "final-review" | "analyst-items" | "user-changes" | "alerts" | "figures"
   | "assign" | "technical-review" | "team"
   | "examinations" | "reports"
   | "checks" | "ledger" | "incident" | "audit-log" | "verify" | "audit-reports"
@@ -31,7 +31,7 @@ export const MENUS: Record<Role, MenuRow[]> = {
   lab_manager: [
     e("dashboard", "Dashboard", "dashboard"), e("incoming", "Incoming cases", "inbox"), e("priority", "Priority queue", "flag"),
     e("final-review", "Final review", "checklist"), e("court-packages", "Court packages", "certificate"),
-    e("analyst-items", "Analysts' open items", "users"), e("user-changes", "User changes", "userCheck"), e("alerts", "Alerts", "warning"),
+    e("analyst-items", "Analysts' open items", "users"), e("figures", "Figures", "report"), e("user-changes", "User changes", "userCheck"), e("alerts", "Alerts", "warning"),
     e("revocation-lists", "Cancelled certificates", "ban"),
     ...custody,
   ],

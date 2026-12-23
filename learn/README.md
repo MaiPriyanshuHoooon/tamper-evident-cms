@@ -49,4 +49,5 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 47 | [A form filled from the record says only what the record says](47-a-form-filled-from-the-record.md) | FR-CRT-02 |
 | 48 | [The list that judges its own carriers](48-the-list-that-judges-its-carriers.md) | FR-SIG-03 |
 | 49 | [Testing a backup by restoring it](49-testing-a-backup-by-restoring-it.md) | NFR-AVL-01 |
+| 51 | [Figures counted from the record itself](51-figures-counted-from-the-record.md) | FR-DASH-04 |
 | 53 | [One file, two readings](53-one-file-two-readings.md) | FR-VER-01 |

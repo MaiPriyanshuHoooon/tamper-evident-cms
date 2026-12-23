@@ -242,6 +242,15 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report** (P2): reopen a released case. The old report stays.
 
+### Figures
+1. Open **Figures**. It shows the present month of India Standard Time.
+2. Choose another month to see it.
+
+- **Turnaround:** the average time from the submission that was accepted to the first release of the report. It counts in the month of that release.
+- **Time at each step:** how long cases stayed at each step. A stay counts in the month in which it ended. A step that is still going on is not counted.
+- **Cases sent back:** each rejected submission, by the unit that registered it, with the reason.
+- The figures are counted from the ledger. They name no officer.
+
 ## 4. Team Lead
 *Assigning analysts, change of analyst, naming an analyst for re-sealing and the technical review are built.*
 - **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.

@@ -801,6 +801,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `GET /api/revocation-lists` | Super Admin, Lab Manager, Auditor | The newest list of each authority, and the imports that wait for the Lab Manager |
 | `POST /api/revocation-lists/prepare` | Super Admin | `{list, issuer}` (DER, base64) gives `{id, content}` |
 | `POST /api/revocation-lists/commit` | Super Admin, then Lab Manager | `{id, chain, signature}` gives `{waiting: true}`, then `{block, code}` |
+| `GET /api/figures?month=YYYY-MM` | Lab Manager | Turnaround, time at each step and rejections by unit of one month of IST, worked out from the blocks (F10.3). One query reads every block of the cases with a block in the month, through the index `ledger_blocks_saved` |
 | `GET /api/users` | Super Admin | Accounts and the waiting change; no case content |
 | `GET /api/cases/record?case=` | IO, Lab Manager, Team Lead, Analyst (own case) | The checked record of one case: registration and acceptance as they count now, items with seal, analyst and report fingerprints, reasons of the last return, and whom an action of several signers may name |
 | `GET /api/cases/receive`, `/return` | Analyst, IO | The items of one own case at step 6 and step 12 |

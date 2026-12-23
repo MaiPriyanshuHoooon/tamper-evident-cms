@@ -9,6 +9,7 @@ import type { PageId } from "./nav";
 import { CaseItemsScreen } from "./caseItems";
 import { CourtPackageScreen } from "./courtpackage";
 import { ExaminationsScreen } from "./examine";
+import { FiguresScreen } from "./figures";
 import { ReviewScreen } from "./review";
 import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
@@ -30,6 +31,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   dashboard: Dashboard,
   alerts: LabAlertsPage,
   assign: TeamLeadDashboardScreen,
+  figures: FiguresScreen,
   incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} />,
   users: () => <><UsersScreen /><ProposeUser /></>,
   team: ({ loc }) => <TeamScreen caseRef={loc.ref} />,

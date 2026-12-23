@@ -276,6 +276,14 @@ export interface LabManagerDashboard {
   analysts: Analyst[];
 }
 
+/** GET /api/figures?month=YYYY-MM: the Lab Manager's figures of one month of IST. `month` "" asks for this one. */
+export interface Figures {
+  month: string;
+  turnaround: { cases: number; average_seconds: number };
+  steps: { state: string; count: number; average_seconds: number }[];
+  rejections: { unit: string; count: number; cases: { case_ref: string; reason: string; at: string }[] }[];
+}
+
 export interface TeamLeadDashboard {
   awaiting_assignment: number;
   in_examination: number;

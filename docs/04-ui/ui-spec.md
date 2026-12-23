@@ -130,6 +130,12 @@ No mockup. Built from the sign-in card, the step list and the table of the appro
 
 - The signing program's PIN window says "Requested by: sign-in or set-up on the Case Management System".
 
+### 4.7 Figures (F10.3)
+- **Lab Manager only**, from the menu entry **Figures**. No mockup exists: a plain page from the existing cards.
+- A month field. Empty shows the present month of IST.
+- Three cards: **Turnaround**, **Time at each step** (the eight case states), **Cases sent back** (by unit, each with case, reason and time).
+- Times are written as "2 d 3 h", "3 h 30 min" or "40 min". A month with nothing says so in words, and shows no time of nought.
+
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.
 - Say what happened and what to do next.

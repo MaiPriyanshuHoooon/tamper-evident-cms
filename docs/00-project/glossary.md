@@ -127,3 +127,5 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Officers' address** [L 46]: the address of the Auditor server that only officers' signing programs use. It gives an IO the release of his or her own case and takes a report mismatch. Nothing can be changed there.
 - **Reports folder**: the folder on the IO's computer where the signing program saves a report after it has matched.
 - **Report mismatch** (alert) [L 46]: a report that reached an IO and is not the one that was released. The signing program tells the Auditor.
+- **Turnaround** [L 51]: the time from the submission of a case that was accepted to the first release of its report.
+- **Time at a step** [L 51]: one stay of a case in a state, from the record that moved it in to the record that moved it out.
