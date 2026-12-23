@@ -166,7 +166,7 @@ func routeTable() []routeRow {
 			own: draftPut(self, made, true), other: draftPut(io2, made, true)},
 	}, append(cosignRouteRows(), append(revocationRouteRows(), courtRouteRows()...)...)...)
 	// Last: the release row puts case A on hold.
-	return append(rows, holdRouteRows()...)
+	return append(append(rows, actingRouteRows()...), holdRouteRows()...)
 }
 
 // holdRouteRows are the addresses that ask the Auditor server (F6.14). The row of an allowed role is served with the
