@@ -79,13 +79,37 @@ func (d *drafts) save(w http.ResponseWriter, r *http.Request, sess *auth.Session
 	if !ok {
 		return
 	}
-	res, err := d.cfg.DB.ExecContext(r.Context(), `UPDATE drafts SET case_ref = $3, body = $4, updated_at = $5
-		WHERE id = $1 AND io = $2`, r.PathValue("id"), sess.UserID, ref, body, d.cfg.Now())
+	// A lock secret stays only while the draft lists an item of its mark that says a lock is held. An item that was
+	// removed takes its secret with it, so a later item with the same mark never gets it (FR-ITEM-05).
+	res, err := d.cfg.DB.ExecContext(r.Context(), `UPDATE drafts SET case_ref = $3, body = $4, updated_at = $5,
+		locks = coalesce((SELECT jsonb_object_agg(key, value) FROM jsonb_each(locks) WHERE key = ANY($6::text[])), '{}')
+		WHERE id = $1 AND io = $2`, r.PathValue("id"), sess.UserID, ref, body, d.cfg.Now(), lockedMarks(body))
 	if err = changedOne(res, err, notFound); err != nil {
 		refuse(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// lockedMarks are the marks of the items of a draft body that say a lock is held. A body whose items cannot be
+// read lists none.
+func lockedMarks(body []byte) []string {
+	var form struct {
+		Items []struct {
+			Mark     string `json:"mark"`
+			LockHeld bool   `json:"lock_held"`
+		} `json:"items"`
+	}
+	marks := []string{}
+	if json.Unmarshal(body, &form) != nil {
+		return marks
+	}
+	for _, it := range form.Items {
+		if it.LockHeld && utf8NoNUL(it.Mark) {
+			marks = append(marks, it.Mark)
+		}
+	}
+	return marks
 }
 
 // list answers with the user's own drafts, the one saved last first.

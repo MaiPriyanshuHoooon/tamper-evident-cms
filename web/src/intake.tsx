@@ -11,7 +11,7 @@ import {
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
 import { ActionButton, type Outcome } from "./motion";
-import { incomplete, stillToAttach, type Again, type Start } from "./reopen";
+import { incomplete, removeItem, stillToAttach, type Again, type Start } from "./reopen";
 import { failureText, SignButton, type Signable } from "./sign";
 import { Status } from "./status";
 import { Banner, Card, Choice, Hash, Note, PageHead, Table } from "./ui";
@@ -306,7 +306,13 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
   );
 }
 
-export function ItemsTable({ items, docs, onEdit }: { items: ItemForm[]; docs: Doc[]; onEdit: (i: ItemForm) => void }) {
+export function ItemsTable({ items, docs, onEdit, onRemove }: {
+  items: ItemForm[];
+  docs: Doc[];
+  onEdit: (i: ItemForm) => void;
+  /** Only where the form is still being filled in. */
+  onRemove?: (i: ItemForm) => void;
+}) {
   return (
     <Card title="Items in this case" note={`${items.length} ${items.length === 1 ? "item" : "items"}`}>
       <Table
@@ -322,6 +328,7 @@ export function ItemsTable({ items, docs, onEdit }: { items: ItemForm[]; docs: D
           { head: "Lock", cell: (i) => (i.lock_held ? "Held, hidden" : "—") },
           { head: "Part A certificate from the source", cell: (i) => (docs.some((d) => d.kind === "source_part_a" && d.mark === i.mark) ? <Status kind="done" label="Attached" /> : "—") },
           { head: "Status", cell: () => <Status kind="waiting" label="To be deposited" /> },
+          ...(onRemove ? [{ head: "Remove", cell: (i: ItemForm) => <button type="button" className="link" aria-label={`Remove item ${i.mark}`} onClick={() => onRemove(i)}>Remove</button> }] : []),
         ]}
       />
     </Card>
@@ -420,8 +427,11 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   // Set by "Next": the messages at the fields then follow what is typed.
   const [checked, setChecked] = useState(false);
   const [draftId, setDraftId] = useState(start?.draftId ?? "");
+  // What an opened draft or a returned case still asks for. Removing an item shortens both.
+  const [stillAsked, setAsked] = useState(start?.again ?? []);
+  const [locks, setLocks] = useState(start?.locksToType ?? []);
   const [savedAt, setSavedAt] = useState("");
-  const [saveError, setSaveError] = useState("");
+  const [saveError, setSaveError] = useState<{ title: string; text: string } | null>(null);
 
   useEffect(() => {
     typed = isTyped(details, docs, items, editing);
@@ -456,12 +466,12 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     if (found.length) return;
     const item = { ...editing, lock_held: editing.lock_held || lock.value !== "" };
     const list = [...items.filter((i) => i.mark !== item.mark), item].sort((a, b) => a.mark.length - b.mark.length || a.mark.localeCompare(b.mark));
-    setSaveError("");
+    setSaveError(null);
     try {
       // The lock secret is only kept by the server, so the draft must be saved with it.
       if (lock.value) await saveLock(await store(list), item.mark, lock.kind, lock.value);
     } catch (e) {
-      setSaveError(failureText(e));
+      setSaveError({ title: "The item was not saved", text: failureText(e) });
       return;
     }
     setItems(list);
@@ -469,8 +479,29 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     setLock(NO_LOCK);
   };
 
-  const locks = start?.locksToType ?? [];
-  const files = start ? stillToAttach(start.again, docs, items, leftOut) : [];
+  const remove = async ({ mark }: ItemForm) => {
+    if (!window.confirm(`Remove item ${mark} and the files attached to it?`)) return;
+    const next = removeItem({ items, docs, again: stillAsked }, mark);
+    setSaveError(null);
+    // The server forgets the lock secret of a removed item when the draft is saved without it, and the mark can then
+    // be given to another item. So the draft is saved first.
+    try {
+      if (draftId) await saveDraft(draftId, draftBody(details, next.items, next.docs));
+    } catch (e) {
+      setSaveError({ title: `Item ${mark} was not removed`, text: failureText(e) });
+      return;
+    }
+    setItems(next.items);
+    setDocs(next.docs);
+    setAsked(next.again);
+    setLocks((all) => all.filter((m) => m !== mark));
+    if (editing?.mark === mark) {
+      setEditing(null);
+      setLock(NO_LOCK);
+    }
+  };
+
+  const files = start ? stillToAttach(stillAsked, docs, items, leftOut) : [];
   const wrong = start ? items.flatMap((i) => incomplete(i, docs, locks).map((m) => `Item ${i.mark}: ${m}`)) : [];
   const resent = start?.action === "case.resubmitted";
   const trail = resent ? "My cases" : "Home › New case";
@@ -534,8 +565,8 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
           </Card>
           {again}
           <Problems list={editing ? [] : wrong} />
-          <ItemsTable items={items} docs={docs} onEdit={edit} />
-          {saveError && <Banner icon="warning" title="The item was not saved">{saveError}</Banner>}
+          <ItemsTable items={items} docs={docs} onEdit={edit} onRemove={remove} />
+          {saveError && <Banner icon="warning" title={saveError.title}>{saveError.text}</Banner>}
           {editing && (
             <ItemEditor
               key={editing.mark}

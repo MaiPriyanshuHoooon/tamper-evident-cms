@@ -99,6 +99,7 @@ func Routes(cfg Config) []Route {
 		{Method: "GET", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.list},
 		{Method: "GET", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.read},
 	}
+	routes = append(routes, l.filesRoutes()...)
 	for i := range routes {
 		routes[i].Handle = onlyOwnPages(cfg.Origin, routes[i].Handle)
 	}

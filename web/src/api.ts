@@ -241,6 +241,8 @@ export interface TeamLeadDashboard {
   review?: { case_ref: string; title: string; priority: Priority }[];
   /** Cases before review whose items have an analyst. */
   reassign?: { case_ref: string; title: string }[];
+  /** Released cases with a device that is still to be re-sealed. */
+  reseal?: { case_ref: string; title: string }[];
   /** Analysts who may be chosen. The reviewer is never the author, so the Team Lead is not listed. */
   analysts: Analyst[];
   assign: { case_ref: string; title: string; priority: Priority; accepted_at: string; items: { mark: string; type: string; description: string }[] }[];

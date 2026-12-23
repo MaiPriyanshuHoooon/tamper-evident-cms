@@ -18,6 +18,8 @@ export interface Draft {
 
 /** A file that was part of the form before and is not yet part of it now. */
 export interface Again {
+  /** The item the file belongs to; a file of the case itself has none. */
+  mark?: string;
   what: string;
   name: string;
   sha256: string;
@@ -45,9 +47,9 @@ function filesOf(documents: Draft["documents"] = [], items: Draft["items"] = [])
   return [
     ...documents.map((d) => {
       const what = d.kind === "other" && d.mark ? "Uploaded file" : DOC_NAMES[d.kind];
-      return { what: d.mark ? `${what} of item ${d.mark}` : what, name: d.name ?? "", sha256: d.sha256 };
+      return { mark: d.mark, what: d.mark ? `${what} of item ${d.mark}` : what, name: d.name ?? "", sha256: d.sha256 };
     }),
-    ...items.flatMap((i) => (i.condition_seized?.photographs ?? []).map((p) => ({ what: `Photograph of item ${i.mark}`, name: "", sha256: p.sha256 }))),
+    ...items.flatMap((i) => (i.condition_seized?.photographs ?? []).map((p) => ({ mark: i.mark, what: `Photograph of item ${i.mark}`, name: "", sha256: p.sha256 }))),
   ];
 }
 
@@ -78,6 +80,15 @@ export function fromDraft(d: Draft): Start {
     again: filesOf(d.documents, items),
     locksToType: items.filter((i) => i.lock_held && !d.locked.includes(i.mark)).map((i) => i.mark),
     returned: [],
+  };
+}
+
+/** The form without one item: the item, the files attached to it and the files asked for only because of it. */
+export function removeItem({ items, docs, again }: { items: ItemForm[]; docs: Doc[]; again: Again[] }, mark: string) {
+  return {
+    items: items.filter((i) => i.mark !== mark),
+    docs: docs.filter((d) => d.mark !== mark),
+    again: again.filter((f) => f.mark !== mark),
   };
 }
 

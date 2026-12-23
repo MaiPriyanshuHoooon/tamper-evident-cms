@@ -339,6 +339,13 @@ func openItem(c *listedCase, i listedItem) bool {
 	return i.analyst != ""
 }
 
+// toBeResealed reports whether an item of a released case is a device that is not re-sealed yet. An uploaded file
+// has no seal.
+func toBeResealed(i listedItem) bool {
+	s := workflow.ItemState(i.status)
+	return i.kind != "digital_files" && (s == workflow.ItemReported || s == workflow.ItemNotExamined)
+}
+
 // analystRows are the active analysts with the number of items each has open.
 func analystRows(list []*listedCase, all []person, active map[string]bool) []m {
 	open := map[string]int{}
@@ -406,7 +413,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 		return nil, err
 	}
 	var accepted []string
-	review, reassign := []m{}, []m{}
+	review, reassign, reseal := []m{}, []m{}, []m{}
 	count := map[workflow.CaseState]int{}
 	back := 0
 	for _, c := range list {
@@ -421,6 +428,10 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) &&
 			slices.ContainsFunc(c.items, func(i listedItem) bool { return i.analyst != "" }) {
 			reassign = append(reassign, m{"case_ref": c.ref, "title": c.title})
+		}
+		// After release a device still in the laboratory is to be re-sealed (FR-WF-13, FR-WF-18).
+		if c.status == string(workflow.CaseReleased) && slices.ContainsFunc(c.items, toBeResealed) {
+			reseal = append(reseal, m{"case_ref": c.ref, "title": c.title})
 		}
 		if c.status == string(workflow.CaseTechReview) {
 			review = append(review, m{"case_ref": c.ref, "title": c.title, "priority": c.priority()})
@@ -446,7 +457,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 	}
 	return m{"awaiting_assignment": count[workflow.CaseAccepted], "in_examination": count[workflow.CaseInExamination],
 		"awaiting_review": count[workflow.CaseTechReview], "returned": back,
-		"analysts": analystRows(list, all, active), "assign": assign, "review": review, "reassign": reassign}, nil
+		"analysts": analystRows(list, all, active), "assign": assign, "review": review, "reassign": reassign, "reseal": reseal}, nil
 }
 
 func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {

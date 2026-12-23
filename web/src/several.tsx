@@ -5,10 +5,11 @@ import { useState } from "react";
 import type { Analyst, TeamLeadDashboard } from "./api";
 import { Area, CaseList, HeldBanner } from "./forms";
 import { FieldError } from "./intake";
-import { useRecord, type CaseRecord } from "./record";
+import { href } from "./nav";
+import { useRecord, type CaseItem, type CaseRecord } from "./record";
 import { SignButton } from "./sign";
 import { itemStatus, Status } from "./status";
-import { Card, Loaded, Note, PageHead, useLoad } from "./ui";
+import { Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 export const ioChangeData = (officer: string, reason: string) =>
   officer && reason.trim() ? { new_io: officer, reason: reason.trim() } : null;
@@ -104,28 +105,123 @@ export function AnalystChangeView({ data, analysts, forms, set }: {
   );
 }
 
+export interface ResealNaming {
+  analyst: string;
+  marks: Record<string, boolean>;
+  reasons: Record<string, string>;
+}
+export const emptyNaming = (): ResealNaming => ({ analyst: "", marks: {}, reasons: {} });
+
+export function resealAssignedData(f: ResealNaming) {
+  const items = Object.keys(f.marks).filter((m) => f.marks[m]);
+  if (!f.analyst || items.length === 0 || items.some((m) => !f.reasons[m]?.trim())) return null;
+  return { items, analyst: f.analyst, reasons: items.map((mark) => ({ mark, reason: f.reasons[mark]!.trim() })) };
+}
+
+/** After release a device is re-sealed before it goes back (FR-WF-13). An uploaded file has no seal. */
+const toBeResealed = (i: CaseItem) => i.type !== "digital_files" && (i.status === "reported" || i.status === "not_examined");
+
+export function ResealNamingView({ data, analysts, form, set }: {
+  data: CaseRecord;
+  analysts: Analyst[];
+  form: ResealNaming;
+  set: (f: ResealNaming) => void;
+}) {
+  const items = data.items.filter(toBeResealed);
+  const body = resealAssignedData(form);
+  return (
+    <>
+      <PageHead trail={`Team › ${data.case_ref}`} title={`Re-sealing · Case ${data.case_ref}`}>
+        <span>{data.title}</span>
+      </PageHead>
+      {data.on_hold && <HeldBanner />}
+      <div className="stack">
+        {data.status !== "released" || items.length === 0 ? (
+          <Note icon="info">No item of this case is waiting to be re-sealed.</Note>
+        ) : !data.on_hold && (
+          <Card title="Name an analyst for re-sealing" note="Only the analyst named here may re-seal the items">
+            <div className="form one">
+              <fieldset className="pick-field">
+                <legend>Items to be re-sealed</legend>
+                {items.map((i) => (
+                  <div className="receipt" key={i.mark}>
+                    <label className="confirm">
+                      <input type="checkbox" checked={form.marks[i.mark] === true}
+                        onChange={(ev) => set({ ...form, marks: { ...form.marks, [i.mark]: ev.target.checked } })} />
+                      Item {i.mark}, {i.description}
+                    </label>
+                    {form.marks[i.mark] && (
+                      <Area label={`Reason for item ${i.mark}`} value={form.reasons[i.mark] ?? ""}
+                        set={(reason) => set({ ...form, reasons: { ...form.reasons, [i.mark]: reason } })} />
+                    )}
+                  </div>
+                ))}
+              </fieldset>
+              <label className="field">
+                Analyst who re-seals
+                <select value={form.analyst} onChange={(ev) => set({ ...form, analyst: ev.target.value })}>
+                  <option value="">Choose the analyst</option>
+                  {analysts.map((a) => <option key={a.user_id} value={a.user_id}>{a.name} ({a.user_id})</option>)}
+                </select>
+              </label>
+              <div className="card-foot">
+                <SignButton disabled={!body} actions={body ? [{ action: "item.reseal_assigned", case_ref: data.case_ref, data: body }] : []} />
+                <span className="sub">Choose the items and the analyst, and give each reason, to sign.</span>
+              </div>
+            </div>
+          </Card>
+        )}
+      </div>
+    </>
+  );
+}
+
 function Change({ caseRef }: { caseRef: string }) {
   const [record, retryRecord] = useRecord(caseRef);
   const [dashboard, retryDashboard] = useLoad<TeamLeadDashboard>("/api/dashboard");
   const [forms, setForms] = useState<Record<string, AnalystChange>>({});
+  const [naming, setNaming] = useState(emptyNaming);
   return (
     <Loaded load={record} retry={retryRecord}>
       {(r) => (
         <Loaded load={dashboard} retry={retryDashboard}>
-          {(d) => <AnalystChangeView data={r} analysts={d.analysts} forms={forms} set={(mark, f) => setForms((all) => ({ ...all, [mark]: f }))} />}
+          {(d) =>
+            r.status === "released" ? (
+              <ResealNamingView data={r} analysts={d.analysts} form={naming} set={setNaming} />
+            ) : (
+              <AnalystChangeView data={r} analysts={d.analysts} forms={forms} set={(mark, f) => setForms((all) => ({ ...all, [mark]: f }))} />
+            )}
         </Loaded>
       )}
     </Loaded>
   );
 }
 
+export function TeamView({ data }: { data: TeamLeadDashboard }) {
+  return (
+    <CaseList title="Team" page="team" empty="No case has an item whose analyst can be changed." open={() => "Change analyst"} rows={data.reassign ?? []}>
+      {(data.reseal?.length ?? 0) > 0 && (
+        <Card title="Released cases to be re-sealed">
+          <Table
+            label="Released cases to be re-sealed"
+            empty=""
+            rows={data.reseal ?? []}
+            rowKey={(r) => r.case_ref}
+            columns={[
+              { head: "Case", cell: (r) => <span className="mono">{r.case_ref}</span> },
+              { head: "Title", cell: (r) => <strong>{r.title}</strong> },
+              { head: "Open", cell: (r) => <a href={href("team", r.case_ref)}>Name an analyst for re-sealing<span className="sr-only"> of case {r.case_ref}</span></a> },
+            ]}
+          />
+        </Card>
+      )}
+    </CaseList>
+  );
+}
+
 function Team() {
   const [load, retry] = useLoad<TeamLeadDashboard>("/api/dashboard");
-  return (
-    <Loaded load={load} retry={retry}>
-      {(d) => <CaseList title="Team" page="team" empty="No case has an item whose analyst can be changed." open={() => "Change analyst"} rows={d.reassign ?? []} />}
-    </Loaded>
-  );
+  return <Loaded load={load} retry={retry}>{(d) => <TeamView data={d} />}</Loaded>;
 }
 
 export const TeamScreen = ({ caseRef }: { caseRef: string }) => (caseRef ? <Change key={caseRef} caseRef={caseRef} /> : <Team />);

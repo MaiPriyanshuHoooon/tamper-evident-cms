@@ -67,6 +67,8 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
   const errors = returnErrors(form);
   const see: Errors = shown ? errors : {};
   const items = current(data);
+  const file = (mark: string, kind: "report" | "log") =>
+    `/api/cases/file?case=${encodeURIComponent(data.case_ref)}&mark=${encodeURIComponent(mark)}&kind=${kind}`;
   return (
     <>
       <PageHead trail={`${s.title} › ${data.case_ref}`} title={`${s.title} · Case ${data.case_ref}`}>
@@ -86,10 +88,21 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
               { head: "Analyst", cell: (i) => i.report?.by ?? (i.analyst || "—") },
               { head: "Tool", cell: (i) => (i.report ? `${i.report.tool} ${i.report.tool_version}` : "—") },
               { head: "Report fingerprint (SHA-256)", cell: (i) => (i.report ? <span className="mono full-hash">{i.report.sha256}</span> : "—") },
+              {
+                head: "Files",
+                // A new window, so that a refusal does not take the place of this page.
+                cell: (i) => (i.report && i.status === "reported" && !data.on_hold ? (
+                  <>
+                    <a href={file(i.mark, "report")} target="_blank" rel="noopener">Report<span className="sr-only"> of item {i.mark}</span></a>
+                    <br />
+                    <a href={file(i.mark, "log")} target="_blank" rel="noopener">Tool log<span className="sr-only"> of item {i.mark}</span></a>
+                  </>
+                ) : "—"),
+              },
               { head: "Status", cell: (i) => <Status {...itemStatus(i.status, data.on_hold)} /> },
             ]}
           />
-          <Note>The report files cannot be opened from this screen yet.</Note>
+          <Note>{data.on_hold ? "The report files cannot be opened while the case is on hold." : "A file is checked against its fingerprint before it is given to you."}</Note>
         </Card>
         {!data.on_hold && (
           <div className="columns">
