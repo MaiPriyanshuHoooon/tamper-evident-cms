@@ -2,6 +2,7 @@ package auditor
 
 import (
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/pin"
 )
 
@@ -32,7 +34,8 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 // events (FR-LOG-01); GET and POST /clock, the time and how far the main server is off (FR-AUD-08); and POST
 // /blocks, one envelope in, its receipt out. The
 // header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
-// status 409 with {"check": n, "error": text}. A block of a held case is stored and answered with 423.
+// status 409 with {"check": n, "error": text}, and "next": the number this server waits for, when the block is ahead
+// of its copy. The header Cms-Receipt holds the receipt that the main server already has for the block. A block of a held case is stored and answered with 423.
 // Every signed count lists what is on hold; GET /holds is the one with no case. GET /system-blocks gives the hold
 // blocks to add to the ledger, GET /incidents the holds that last, and POST /incidents/{alert}/sign takes the
 // Lab Manager's signature.
@@ -86,7 +89,7 @@ func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		mainClock = time.Time{}
 	}
-	receipt, err := a.Receive(r.Context(), envelope, mainClock)
+	receipt, err := a.receive(r.Context(), envelope, mainClock, heldReceipt(r))
 	var refused *Refusal
 	switch {
 	case errors.Is(err, ErrHeld):
@@ -106,7 +109,8 @@ func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
 		answer := struct {
 			Check int    `json:"check"`
 			Error string `json:"error"`
-		}{refused.Check, refused.Error()}
+			Next  int64  `json:"next,omitempty"`
+		}{refused.Check, refused.Error(), refused.Next}
 		if err := json.NewEncoder(w).Encode(answer); err != nil {
 			log.Printf("auditor: answer a refusal: %v", err) // the block is sent again
 		}
@@ -120,6 +124,25 @@ func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(receipt); err != nil {
 		log.Printf("auditor: answer for block %d: %v", receipt.N, err) // the block is sent again
 	}
+}
+
+// heldReceipt is the receipt that the main server says it holds for the block: the header Cms-Receipt, its JSON in
+// base64. nil when there is none that can be read; receive checks its signature.
+func heldReceipt(r *http.Request) *ledger.Receipt {
+	header := r.Header.Get("Cms-Receipt")
+	if header == "" {
+		return nil
+	}
+	raw, err := base64.StdEncoding.DecodeString(header)
+	var out ledger.Receipt
+	if err == nil {
+		err = json.Unmarshal(raw, &out)
+	}
+	if err != nil {
+		log.Printf("auditor: the header Cms-Receipt could not be read, the block is taken as a new one: %v", err)
+		return nil
+	}
+	return &out
 }
 
 func (a *Auditor) postFullCheck(w http.ResponseWriter, r *http.Request) {

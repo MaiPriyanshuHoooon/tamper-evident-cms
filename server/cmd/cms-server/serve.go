@@ -213,9 +213,11 @@ func sendEvents(ctx context.Context, sender *feed.Sender) {
 	}
 }
 
-// watchClock compares the clock with the Auditor's until ctx ends. It logs a change, not every comparison.
+// watchClock compares the clock with the Auditor's until ctx ends, and asks whether the Auditor still has the
+// newest receipted block: after its restore from a backup it is sent what it lost. It logs a change, not every
+// comparison.
 func watchClock(ctx context.Context, sender *feed.Sender) {
-	failing, wrong := false, false
+	failing, wrong, behind := false, false, ""
 	for pause := time.Duration(0); wait(ctx, pause); {
 		difference, err := sender.CheckClock(ctx)
 		if ctx.Err() != nil {
@@ -234,6 +236,14 @@ func watchClock(ctx context.Context, sender *feed.Sender) {
 			slog.Info("cms-server: the clock is compared with the Auditor's again")
 		}
 		failing = false
+		lacks := ""
+		if err := sender.CatchUp(ctx); err != nil && ctx.Err() == nil {
+			lacks = err.Error()
+			if lacks != behind {
+				slog.Error("cms-server: the Auditor could not be given the blocks it lacks; tell the Lab Manager and the Auditor", "err", err)
+			}
+		}
+		behind = lacks
 		if off := difference.Abs() > clockLimit; off != wrong {
 			wrong = off
 			if off {

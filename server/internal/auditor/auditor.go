@@ -33,6 +33,8 @@ var ErrRefused = errors.New("auditor: block refused")
 type Refusal struct {
 	Check int
 	Err   error
+	// Next is set when the block is ahead of this server's copy: the number that this server waits for.
+	Next int64
 }
 
 func (r *Refusal) Error() string   { return fmt.Sprintf("%v: check %d: %v", ErrRefused, r.Check, r.Err) }
@@ -99,6 +101,15 @@ func New(conn *sql.DB, key *Key, now func() time.Time, roots *x509.CertPool) *Au
 // limit: one advisory lock means one block is received at a time, as on the
 // main server (SDS §3.3).
 func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.Time) (ledger.Receipt, error) {
+	return a.receive(ctx, envelope, mainClock, nil)
+}
+
+// receive is Receive with the receipt that the main server holds for the block, if any. After this server was
+// restored from a backup, the blocks it lost come again with their receipts (SDS §7.1). A receipt that this
+// server's key signed proves what the block of that number was: a block that differs is refused, and the same
+// block is stored with that receipt, as it was before the loss, also during a hold. Nothing new is stated, so it
+// is not judged or marked late a second time.
+func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.Time, old *ledger.Receipt) (ledger.Receipt, error) {
 	var none ledger.Receipt
 	if len(envelope) > MaxBlockBytes {
 		return none, refuse(2, "larger than %d bytes", MaxBlockBytes)
@@ -171,12 +182,14 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 	var prev [32]byte // all zeros before block 1
 	copy(prev[:], lastCode)
 	if b.N != last+1 || e.Prev != prev {
-		return none, refuse(1, "block %d does not follow block %d", b.N, last)
+		refused := &Refusal{Check: 1, Err: fmt.Errorf("block %d does not follow block %d", b.N, last)}
+		if b.N > last+1 {
+			refused.Next = last + 1
+		}
+		return none, refused
 	}
 
 	// Check 3: this server's own count for the case.
-	var caseRef sql.NullString
-	var caseSeq sql.NullInt64
 	if b.CaseRef != "" {
 		var count int64
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM blocks WHERE case_ref = $1`, b.CaseRef).Scan(&count); err != nil {
@@ -185,8 +198,6 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 		if b.CaseSeq != count+1 {
 			return none, refuse(3, "case %q has %d blocks, block %d says it is number %d", b.CaseRef, count, b.N, b.CaseSeq)
 		}
-		caseRef = sql.NullString{String: b.CaseRef, Valid: true}
-		caseSeq = sql.NullInt64{Int64: b.CaseSeq, Valid: true}
 	}
 
 	// Check 5, the one-time ID: a signed action counts once. Without this a main
@@ -199,6 +210,17 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return none, fmt.Errorf("auditor: receive block %d: read its one-time ID: %w", b.N, err)
+	}
+
+	if old != nil && old.N == b.N && old.Verify(a.key.Public()) == nil {
+		if old.Code != b.Code {
+			return none, refuse(1, "block %d is not the block that this server gave a receipt for", b.N)
+		}
+		// The time of the first receipt, so that check 6 of a later block counts from it.
+		if err := a.storeBlock(ctx, tx, b, e, old.Time); err != nil {
+			return none, err
+		}
+		return a.keepReceipt(ctx, tx, b, *old)
 	}
 
 	// Checks 4 and 5: signers, permission and state. The users are read again, under the lock, for every
@@ -234,13 +256,8 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO blocks (n, case_ref, case_seq, alg, code, envelope, received_at, action_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		b.N, caseRef, caseSeq, b.Alg, b.Code[:], b.Envelope, received, b.ActionID); err != nil {
-		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
-	}
-	if err := a.applyHoldBlock(ctx, tx, b, e); err != nil {
-		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	if err := a.storeBlock(ctx, tx, b, e, received); err != nil {
+		return none, err
 	}
 	if !held {
 		return a.giveReceipt(ctx, tx, b, late)
@@ -258,6 +275,21 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 	return none, ErrHeld
 }
 
+// storeBlock adds block b, and does what it brings about if it is a hold block.
+func (a *Auditor) storeBlock(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Envelope, received time.Time) error {
+	ofCase := b.CaseRef != ""
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO blocks (n, case_ref, case_seq, alg, code, envelope, received_at, action_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		b.N, sql.NullString{String: b.CaseRef, Valid: ofCase}, sql.NullInt64{Int64: b.CaseSeq, Valid: ofCase},
+		b.Alg, b.Code[:], b.Envelope, received, b.ActionID); err != nil {
+		return fmt.Errorf("auditor: store block %d: %w", b.N, err)
+	}
+	if err := a.applyHoldBlock(ctx, tx, b, e); err != nil {
+		return fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	return nil
+}
+
 // giveReceipt signs and stores the receipt of the stored block b, and commits tx.
 func (a *Auditor) giveReceipt(ctx context.Context, tx *sql.Tx, b ledger.Block, late bool) (ledger.Receipt, error) {
 	var none ledger.Receipt
@@ -272,6 +304,12 @@ func (a *Auditor) giveReceipt(ctx context.Context, tx *sql.Tx, b ledger.Block, l
 	if r.Sig, err = a.key.sign(signed); err != nil {
 		return none, fmt.Errorf("auditor: sign receipt for block %d: %w", b.N, err)
 	}
+	return a.keepReceipt(ctx, tx, b, r)
+}
+
+// keepReceipt stores the signed receipt r of the stored block b, and commits tx.
+func (a *Auditor) keepReceipt(ctx context.Context, tx *sql.Tx, b ledger.Block, r ledger.Receipt) (ledger.Receipt, error) {
+	var none ledger.Receipt
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO receipts (n, alg, code, received_at, late, sig) VALUES ($1, $2, $3, $4, $5, $6)`,
 		r.N, r.Alg, r.Code[:], r.Time, r.Late, r.Sig); err != nil {
