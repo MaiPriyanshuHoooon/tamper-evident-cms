@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: M8 F8.3 (web), F8.4, F8.5 and F8.6; the fixes of the security audit of M7; the code review of M6 and the repair of the catch-up after a restore of the Auditor; M5 F5.6 (screens for the first password and the installation).
+- **Last feature done:** M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being worked on, each in its own worktree: the code review of M8, then its security audit; the fixes of the security audit of M7; the code review of M6 and the repair of the catch-up after a restore of the Auditor; M5 F5.6 (screens for the first password and the installation).
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -77,6 +77,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Read first:** ADR-030, `server/internal/signer/report.go`, `server/internal/auditor/officers.go`
 - **Check this:** D-60, Q20.
 - **Not done / uncertain:** no real DSC token and no Windows computer were used.
+
+### [ ] M8 · F8.3, F8.4, F8.5, F8.6 — `feat(api): download of the court package and the printable certificate, with the court package page`, `feat(courtpkg): certificate of the court package, filled in from the signed records and compared by cms-verify`, `feat(tools): check_gaps refuses a court text that claims more than a hash-chained, add-only ledger, run by make test`, `feat(revocation): a new list of cancelled certificates is imported by two officers, and an old list is warned of`
+- **Built:** the Lab Manager and the IO of a released case download the court package and print the certificate from a page. The certificate is filled in from the signed records, for Section 63 or Section 65B. The wording check runs with every `make test`. Two officers bring in a new list of cancelled DSCs, and a list older than 7 days is warned of. SRS: FR-CRT-01, FR-CRT-02, FR-CRT-04, FR-SIG-03.
+- **Tried by hand** with the built programs, software tokens and a browser: a fictional case from registration to release, its package checked by `cms-verify` without a network, and failed after one box of the certificate was ticked. An officer cancelled in a new list could no longer sign in.
+- **Fault found and repaired at the merge:** a partial ("delta") list would have been taken as the newest full list, and every DSC cancelled before would have been good again. It is now refused everywhere, with a test that failed before.
+- **Read first:** user guide (court package, lists of cancelled DSCs), ADR-033, `server/internal/courtpkg/certificate.go`, `server/internal/auth/import.go`
+- **Check this:** D-61, Q19, Q21, Q22.
+- **Not done / uncertain:** the legal wording of the certificate is blank. Not tried: a 65B case in the browser, printing on paper, Windows, a list past its next update.
 
 ### [ ] M8 · F8.1, F8.2, F8.7 and the server part of F8.3 — `feat(courtpkg): case Merkle tree and audit paths that reuse subtree hashes`, `feat(auditor): signed statement of a case with its checkpoint and audit paths`, `feat(courtpkg): export of the court package for a released case`, `feat(verify): offline verifier cms-verify for court packages`
 - **Built:** one ZIP file for a released case with everything a court needs to check it, and one small program that checks it without a network. SRS: FR-MRK-03, FR-CRT-01 (part), FR-CRT-05, FR-ALR-05, FR-VER-01.
@@ -578,6 +586,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Taken:** each server has its own backup account and its own key. The drill needs only one account with an empty database on a spare computer; it does not test accounts and rights. When the Auditor cannot be asked, the drill can still pass and its report says "not compared".
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
+
+### [ ] D-61 · Court package page and import of lists (F8.3 to F8.6) — 2026-12-23
+- **Taken:** the Super Admin brings a new list of cancelled DSCs and signs; a Lab Manager confirms with a signature within 10 minutes (ADR-033, Q22). Both are judged by the lists held and by the new list.
+- No import during the installation or while the whole ledger is held. The folder on the server remains for these cases; it leaves no record in the ledger.
+- When the newest record of a case is not yet in a signed check, the first press asks the Auditor for one and the officer presses again later.
+- The panel "Blockchain check" is now called "Ledger check", to keep to the approved wording.
+- "Residing/employed at" and all legal statements of the certificate stay blank.
+- **Tests changed, each a fault in the test:** the court rows share the one Auditor of the test; an officer uploads the file that the registration names; each row of the refusal test counts its own entries, because the limit of D-59 is shared by one minute.
 
 ### [ ] D-60 · The IO's report download (F6.15) — 2026-12-23
 - **Taken:** the Auditor server gets a second address for officers' signing programs only. It accepts the officer's DSC certificate, shows an IO the release of the officer's own case, and takes an alert. Nothing can be changed there. Every call is in the audit log.

@@ -136,10 +136,10 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 |---|---|---|---|
 | ✅ | F8.1 | Case Merkle tree over each case's block codes | [F8.1-case-merkle-tree.md](P2-court-and-pilot/M8-court-package/F8.1-case-merkle-tree.md) |
 | ✅ | F8.2 | Case block count signed by the Auditor, so a missing block is visible | [F8.2-signed-case-statement.md](P2-court-and-pilot/M8-court-package/F8.2-signed-case-statement.md) |
-| 🟡 | F8.3 | Court package export with every incident printed | [F8.3-court-package-export.md](P2-court-and-pilot/M8-court-package/F8.3-court-package-export.md) |
-| ⬜ | F8.4 | Certificate pre-filled: BSA s.63 Parts A and B, or s.65B for older matters | [F8.4-certificate.md](P2-court-and-pilot/M8-court-package/F8.4-certificate.md) |
-| ⬜ | F8.5 | Court wording: “hash-chained, add-only ledger with an independent auditor”, nothing more | [F8.5-court-wording.md](P2-court-and-pilot/M8-court-package/F8.5-court-wording.md) |
-| ⬜ | F8.6 | Revocation lists brought in on removable media as a two-person step | [F8.6-revocation-list-import.md](P2-court-and-pilot/M8-court-package/F8.6-revocation-list-import.md) |
+| ✅ | F8.3 | Court package export with every incident printed | [F8.3-court-package-export.md](P2-court-and-pilot/M8-court-package/F8.3-court-package-export.md) |
+| ✅ | F8.4 | Certificate pre-filled: BSA s.63 Parts A and B, or s.65B for older matters | [F8.4-certificate.md](P2-court-and-pilot/M8-court-package/F8.4-certificate.md) |
+| ✅ | F8.5 | Court wording: “hash-chained, add-only ledger with an independent auditor”, nothing more | [F8.5-court-wording.md](P2-court-and-pilot/M8-court-package/F8.5-court-wording.md) |
+| ✅ | F8.6 | Revocation lists brought in on removable media as a two-person step | [F8.6-revocation-list-import.md](P2-court-and-pilot/M8-court-package/F8.6-revocation-list-import.md) |
 | ✅ | F8.7 | `cms-verify`: offline verifier, one program file | [F8.7-offline-verifier.md](P2-court-and-pilot/M8-court-package/F8.7-offline-verifier.md) |
 
 ## P2-court-and-pilot / M9-operations
