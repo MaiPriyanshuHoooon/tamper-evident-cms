@@ -57,6 +57,22 @@ func withAuditor(w *world) auditedWorld {
 	return auditedWorld{world: w, aud: aud, sender: sender}
 }
 
+// oneAuditor connects the world, for the present test only, to the Auditor that it keeps for as long as it lives.
+// Tests that share a world must use it: a second, empty Auditor does not know the blocks that the first has receipted.
+func (w *world) oneAuditor() auditedWorld {
+	before := w.h
+	w.t.Cleanup(func() { w.h = before })
+	if w.audited == nil {
+		present := w.t
+		w.t = w.whole
+		a := withAuditor(w)
+		w.t = present
+		w.audited, w.auditedH = &a, w.h
+	}
+	w.h = w.auditedH
+	return *w.audited
+}
+
 func (w auditedWorld) deliver() {
 	w.t.Helper()
 	if _, err := w.sender.Send(w.ctx); err != nil {

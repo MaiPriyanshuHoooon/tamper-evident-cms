@@ -105,6 +105,9 @@ type world struct {
 	officers   map[string]*officerID
 	logins     map[string]*login
 	h          http.Handler
+	whole      *testing.T    // the test that made the world
+	audited    *auditedWorld // see oneAuditor
+	auditedH   http.Handler
 }
 
 func newKeyPair(t *testing.T) *ecdsa.PrivateKey {
@@ -138,7 +141,7 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	app := dbtest.As(t, u, "cms_app")
-	w := &world{t: t, ctx: context.Background(), url: u, super: super, app: app,
+	w := &world{t: t, whole: t, ctx: context.Background(), url: u, super: super, app: app,
 		now: time.Now().UTC().Truncate(time.Second), dir: t.TempDir(), lockKey: lockKeyFile(t),
 		auditor: newKeyPair(t), lists: &auth.RevocationLists{DB: app}, caKey: newKeyPair(t),
 		officers: map[string]*officerID{}, logins: map[string]*login{}}

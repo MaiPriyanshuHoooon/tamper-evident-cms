@@ -146,11 +146,9 @@ func routeTable() []routeRow {
 			w.toFinalReview(caseFR, uIO)
 			return get(filePath(caseFR, "M-1", "report"))
 		}},
-		// F6.15: the released report needs an Auditor, which this subtest alone is given.
+		// F6.15: the released report needs an Auditor, which the other rows do without.
 		{route: "GET /api/cases/report", roles: []auth.Role{auth.IO}, own: func(w *world, _ string) shot {
-			old := w.h
-			w.t.Cleanup(func() { w.h = old })
-			withAuditor(w).deliver()
+			w.oneAuditor().deliver()
 			return get(reportPath(caseD, "M-1"))
 		}, other: at(reportPath(caseB, "M-1"))},
 		{route: "GET /api/drafts", roles: []auth.Role{auth.IO}, own: at("/api/drafts")},
@@ -170,22 +168,17 @@ func routeTable() []routeRow {
 	return append(rows, holdRouteRows()...)
 }
 
-// holdRouteRows are the addresses that ask the Auditor server (F6.14). The row of an allowed role is served with a
-// real Auditor, for that subtest only; every other row and role keeps the world without one.
+// holdRouteRows are the addresses that ask the Auditor server (F6.14). The row of an allowed role is served with the
+// one real Auditor of the world, for that subtest only; every other row and role keeps the world without one.
 func holdRouteRows() []routeRow {
-	audited := func(w *world) auditedWorld {
-		h := w.h
-		w.t.Cleanup(func() { w.h = h })
-		return withAuditor(w)
-	}
 	manager := []auth.Role{auth.LabManager}
 	return []routeRow{
 		{route: "GET /api/alerts", roles: manager, own: func(w *world, _ string) shot {
-			audited(w)
+			w.oneAuditor()
 			return get("/api/alerts")
 		}},
 		{route: "POST /api/incidents/{alert}/release", roles: manager, own: func(w *world, who string) shot {
-			a := audited(w)
+			a := w.oneAuditor()
 			a.deliver()
 			a.holdCase(caseA)
 			alert, content := a.auditorSigns()
