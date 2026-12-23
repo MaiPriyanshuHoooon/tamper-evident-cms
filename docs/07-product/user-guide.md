@@ -386,7 +386,8 @@ cms-verify -auditor <Auditor's key> -root <root certificate> package.zip
 ```
    Give `-root` once for each root certificate on paper. A folder with the unpacked package also works.
    **Check the ZIP file exactly as you received it.** If it was unpacked and zipped again, or changed by any program, the check fails and says so.
-4. If you have obtained a newer list of cancelled certificates yourself, add `-crl <file>`.
+4. If you have obtained a newer list of cancelled certificates yourself, add `-crl <file>`. Give `-crl` once for each list. Every list is judged by itself.
+   - A `NOTE:` line names each list that does not take the place of the one in the package, and why: it is older, it may be only one part of a list, or it is of another authority. A cancellation that an older list or a part names still counts.
 
 **Reading the result**
 - `RESULT: PASSED`: every check passed. Each `PASS:` line says what was checked.

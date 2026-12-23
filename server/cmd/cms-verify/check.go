@@ -69,7 +69,7 @@ func (v *verifier) step(passed string, f func()) {
 	v.failed = v.failed || before
 }
 
-func (v *verifier) check(key [32]byte, roots [][32]byte, newer []byte) {
+func (v *verifier) check(key [32]byte, roots [][32]byte, given []givenList) {
 	v.step("every file of the package has an allowed name and is an ordinary file", func() {
 		for _, f := range v.pkg.faults {
 			v.fail(f.name, "%s", f.what)
@@ -81,7 +81,7 @@ func (v *verifier) check(key [32]byte, roots [][32]byte, newer []byte) {
 	v.step("every block has the Auditor's signed receipt", v.receipts)
 	v.step("every block is in the case tree and in the ledger tree of the signed checkpoint", v.proofs)
 	v.step("every signature, certificate and signer passes the rules of the system, as at the time of saving", func() {
-		v.signatures(roots, newer)
+		v.signatures(roots, given)
 	})
 	v.step("the released reports are the files that the blocks name", v.reports)
 	v.step("the timeline, certificate, incidents, fingerprints and README say what the signed records say", v.texts)
@@ -453,7 +453,7 @@ func (v *verifier) userRecords(listed map[string]bool) {
 }
 
 // signatures checks the certificates and revocation lists of the package and then every signature.
-func (v *verifier) signatures(trusted [][32]byte, newer []byte) {
+func (v *verifier) signatures(trusted [][32]byte, given []givenList) {
 	certs, lists := map[string]bool{}, map[string]bool{}
 	pool, rootFound := x509.NewCertPool(), false
 	var all []signedBlock
@@ -533,12 +533,6 @@ func (v *verifier) signatures(trusted [][32]byte, newer []byte) {
 			v.fail(name, "a list that no signature names")
 		}
 	}
-	if newer != nil {
-		ders = append(ders, newer)
-		if !fromAnIssuer(newer, all) {
-			v.line("NOTE: the list given with -crl is from no issuer of these certificates; it changes nothing")
-		}
-	}
 	held, err := auth.ListsFrom(ders...)
 	if err != nil {
 		v.fail("crls/", "%v", err)
@@ -546,6 +540,7 @@ func (v *verifier) signatures(trusted [][32]byte, newer []byte) {
 	}
 
 	ctx := context.Background()
+	v.givenLists(ctx, given, ders, all)
 	history, signers, err := users.PartialHistory(v.users)
 	if err != nil {
 		v.fail("users/", "%v", err)
@@ -593,28 +588,6 @@ type signedBlock struct {
 	name string
 	b    ledger.Block
 	e    ledger.Envelope
-}
-
-// fromAnIssuer tells whether the list carries the signature of an authority that a signature of the package names.
-func fromAnIssuer(der []byte, blocks []signedBlock) bool {
-	list, err := x509.ParseRevocationList(der)
-	if err != nil {
-		return false
-	}
-	for _, x := range blocks {
-		for _, s := range x.e.Signatures {
-			for _, c := range s.Certs {
-				raw, err := base64.StdEncoding.DecodeString(c)
-				if err != nil {
-					continue
-				}
-				if cert, err := x509.ParseCertificate(raw); err == nil && cert.IsCA && list.CheckSignatureFrom(cert) == nil {
-					return true
-				}
-			}
-		}
-	}
-	return false
 }
 
 func actionOf(e ledger.Envelope) string {

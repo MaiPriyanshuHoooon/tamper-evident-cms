@@ -27,7 +27,7 @@ const (
 	exitNoRun  = 2
 )
 
-const usage = "usage: cms-verify -auditor <sha256> -root <sha256> [-root <sha256>] [-crl <file>] <package.zip or folder>"
+const usage = "usage: cms-verify -auditor <sha256> -root <sha256> [-root <sha256>] [-crl <file>]... <package.zip or folder>"
 
 // fingerprints is the values of -root.
 type fingerprints [][32]byte
@@ -38,6 +38,16 @@ func (f *fingerprints) Set(s string) error {
 	h, err := fingerprint(s)
 	*f = append(*f, h)
 	return err
+}
+
+// files is the values of -crl.
+type files []string
+
+func (f *files) String() string { return "" }
+
+func (f *files) Set(s string) error {
+	*f = append(*f, s)
+	return nil
 }
 
 // fingerprint reads a SHA-256 as paper gives it: 64 hex characters, with colons or spaces allowed.
@@ -59,7 +69,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var roots fingerprints
 	auditor := flags.String("auditor", "", "")
 	flags.Var(&roots, "root", "")
-	list := flags.String("crl", "", "")
+	var lists files
+	flags.Var(&lists, "crl", "")
 	if err := flags.Parse(args); err != nil {
 		return refuse("%v\n%s", err, usage)
 	}
@@ -70,11 +81,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return refuse("-auditor: %v", err)
 	}
-	var newer []byte
-	if *list != "" {
-		if newer, err = readList(*list); err != nil {
-			return refuse("-crl: %v", err)
+	var given []givenList
+	for _, path := range lists {
+		g, err := readList(path)
+		if err != nil {
+			return refuse("-crl %s: %v", path, err)
 		}
+		given = append(given, g)
 	}
 	pkg, err := open(flags.Arg(0))
 	if err != nil {
@@ -86,7 +99,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	v := &verifier{pkg: pkg, out: stdout}
-	v.check(key, roots, newer)
+	v.check(key, roots, given)
 	v.summary()
 	if v.failed {
 		v.line("RESULT: FAILED")

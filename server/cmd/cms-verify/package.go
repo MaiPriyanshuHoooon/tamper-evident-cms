@@ -208,21 +208,23 @@ func (p *packageFiles) names(prefix string) []string {
 }
 
 // readList reads a revocation list given with -crl, DER or PEM.
-func readList(path string) ([]byte, error) {
+func readList(path string) (givenList, error) {
+	var none givenList
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	defer f.Close()
 	raw, err := io.ReadAll(io.LimitReader(f, courtpkg.MaxPart))
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	if block, _ := pem.Decode(raw); block != nil {
 		raw = block.Bytes
 	}
-	if _, err := auth.ParseList(raw); err != nil {
-		return nil, fmt.Errorf("not a usable list of cancelled certificates: %w", err)
+	crl, err := auth.ParseList(raw)
+	if err != nil {
+		return none, fmt.Errorf("not a usable list of cancelled certificates: %w", err)
 	}
-	return raw, nil
+	return givenList{path, raw, crl}, nil
 }

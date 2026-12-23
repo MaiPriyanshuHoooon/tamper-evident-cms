@@ -1,0 +1,133 @@
+package main
+
+// The lists given with -crl: ones that the person checking obtained. Each is judged by itself (FR-SIG-02).
+
+import (
+	"bytes"
+	"context"
+	"crypto/x509"
+	"encoding/base64"
+	"math/big"
+	"slices"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+)
+
+// suspended is the reason "certificateHold" (RFC 5280, 5.3.1): a cancellation that can be taken back.
+const suspended = 6
+
+type givenList struct {
+	path string
+	der  []byte
+	crl  *x509.RevocationList
+}
+
+// signerPath is the certificates that one signature of a block carries: the signer's first, then the authorities.
+type signerPath struct {
+	x     signedBlock
+	by    string
+	certs []*x509.Certificate
+}
+
+func signerPaths(blocks []signedBlock) []signerPath {
+	var out []signerPath
+	for _, x := range blocks {
+		for _, s := range x.e.Signatures {
+			p := signerPath{x: x, by: s.By}
+			for _, c := range s.Certs {
+				der, err := base64.StdEncoding.DecodeString(c)
+				if err != nil {
+					break // already a fault of the block
+				}
+				cert, err := x509.ParseCertificate(der)
+				if err != nil {
+					break
+				}
+				p.certs = append(p.certs, cert)
+			}
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// entryFor is the entry of the list that names the certificate, or nil.
+func entryFor(crl *x509.RevocationList, serial *big.Int) *x509.RevocationListEntry {
+	i := slices.IndexFunc(crl.RevokedCertificateEntries, func(e x509.RevocationListEntry) bool { return e.SerialNumber.Cmp(serial) == 0 })
+	if i < 0 {
+		return nil
+	}
+	return &crl.RevokedCertificateEntries[i]
+}
+
+// givenLists holds every certificate of every signature to every list given. inside are the lists of the package.
+// A list that does not take the place of the one inside, because it is older or may be a part, still counts for a
+// cancellation that it names, unless that is a suspension.
+func (v *verifier) givenLists(ctx context.Context, given []givenList, inside [][]byte, blocks []signedBlock) {
+	paths := signerPaths(blocks)
+	for _, g := range given {
+		var issuer *x509.Certificate
+		for _, p := range paths {
+			if i := slices.IndexFunc(p.certs, func(c *x509.Certificate) bool { return c.IsCA && g.crl.CheckSignatureFrom(c) == nil }); i >= 0 {
+				issuer = p.certs[i]
+				break
+			}
+		}
+		if issuer == nil {
+			v.line("NOTE: the list %s given with -crl is from no issuer of these certificates; it changes nothing", g.path)
+			continue
+		}
+		newest, err := takesThePlace(ctx, g, inside, issuer)
+		if err != nil {
+			v.fail("crls/", "%v", err)
+			continue
+		}
+		if newest != "" {
+			v.line("NOTE: the list %s given with -crl %s; only a cancellation that it names counts", g.path, newest)
+		}
+		for _, p := range paths {
+			for i := 0; i+1 < len(p.certs); i++ {
+				cert := p.certs[i]
+				if g.crl.CheckSignatureFrom(p.certs[i+1]) != nil {
+					continue
+				}
+				e := entryFor(g.crl, cert.SerialNumber)
+				switch {
+				case e != nil && !e.RevocationTime.After(p.x.e.SavedAt) && (newest == "" || e.ReasonCode != suspended):
+					who := p.by
+					if i > 0 {
+						who = "the authority " + cert.Subject.String() + " above the certificate of " + p.by
+					}
+					v.fail(p.x.name, "the certificate of %s is not accepted: %v (list %s)", who, auth.ErrRevoked, g.path)
+				}
+			}
+		}
+	}
+}
+
+// takesThePlace says why the list does not stand for its authority in place of the one in the package, or "".
+func takesThePlace(ctx context.Context, g givenList, inside [][]byte, issuer *x509.Certificate) (string, error) {
+	held, err := auth.ListsFrom(inside...)
+	if err != nil {
+		return "", err
+	}
+	_, old, err := held.Newest(ctx, issuer)
+	if err != nil {
+		return "", nil // the package has no list of this authority
+	}
+	switch {
+	case bytes.Equal(old.Raw, g.der):
+		return "", nil
+	case g.crl.ThisUpdate.Before(old.ThisUpdate):
+		return "is older than the one in the package", nil
+	}
+	both, err := auth.ListsFrom(append(slices.Clip(inside), g.der)...)
+	if err != nil {
+		return "", err
+	}
+	_, newest, err := both.Newest(ctx, issuer)
+	if err != nil || !bytes.Equal(newest.Raw, g.der) {
+		return "may be only one part of the list of its authority", nil
+	}
+	return "", nil
+}
