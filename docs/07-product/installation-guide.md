@@ -13,7 +13,6 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 
 **What is still missing**
 - The screens for the first users and for passwords and authenticator devices are not built (section 11, module M5). The server does this work, but nobody can carry it out yet. So nobody can sign in on a newly installed system.
-- The pages show no case data: the server side behind them is not built (feature F5.7).
 
 **Rules**
 - Steps that need software which is not built are marked **"Not available yet"**, with the feature number from the plan.
@@ -504,7 +503,7 @@ Done by the person for the Auditor server.
 - After its database was restored from a backup, run `cms-auditor restored -config <file>` before `serve` (section 13).
 - A case or the whole ledger is put on hold when a check finds a difference. The log names the alert number.
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
-- The audit log: **Not available yet (feature F7.1).**
+- The audit log is kept in the table `audit_log` of the Auditor's database. No screen shows it yet (feature F6.14).
 - The Auditor server's database is backed up every night, encrypted (below).
 
 **The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
@@ -725,7 +724,7 @@ Each step is signed with the DSC of the person who acts.
 - When installation has ended, these steps can never be opened again.
 - The Auditor checks the first blocks before the system is used.
 - If a mistake is made and installation cannot end, throw away the database and start again. Do this only before go-live.
-- Every later user is proposed and confirmed by two people. The screen to confirm is built (see the user guide). The screen to propose is **not available yet.**
+- Every later user is proposed and confirmed by two people. The screens to propose and to confirm are built (see the user guide).
 
 ### 11.3 Password and authenticator device
 Each person does this alone. Nobody else looks at the screen.
@@ -768,7 +767,7 @@ Each person does this alone. Nobody else looks at the screen.
 |---|---|---|---|
 | Database of Server 1, encrypted with a public key as it is made | Nightly, 23:00 | Backup store | Built |
 | Database of the Auditor server, encrypted the same way | Nightly, 23:00 | Backup store | Built (section 10.2) |
-| Off-site copy of the backup | Weekly | A place away from the site | **Not available yet** |
+| Off-site copy of the backup | Weekly | A place away from the site | By hand: a named person carries the copy. No program does it |
 | Evidence files | Nightly, 22:00 | Second write-once store | Built: section 10.5 |
 | Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. Copying it to the media: **not available yet** |
 | Restore drill | ______________________ (the organisation decides) | A spare computer | Built (below) |
@@ -1071,8 +1070,8 @@ Expected: `.csv` log files, owner `postgres`, group `cms-dblog`, rights `-rw-r--
 | Check | State |
 |---|---|
 | Change a test row: an alert within 60 seconds | The comparison is built: on a test system, change one row as `cms_app`, wait 60 seconds, then on the Auditor server run `SELECT alert_no, time, kind, detail FROM alerts;` in its database. The alert from the command log comes within seconds. On the Auditor server, `SELECT alert_no, time, kind, reason FROM alerts;` shows it; the command is in the table `db_log` |
-| The Super Admin is refused case records and their own activity log | **Not available yet (features F7.2 and F7.3)** |
-| Release is refused when the Auditor cannot be reached | **Not available yet (feature F6.9)** |
+| The Super Admin is refused case records and their own activity log | Built: on a test system, sign in as the Super Admin. In the same browser open `<origin>/api/cases/record?case=<a case number>`: the page says `Forbidden`. Open `<origin>/api/activity`: `404 page not found`, because the main server shows the log to nobody. Then on the Auditor server run `SELECT time, user_id, role, action, target, result FROM audit_log ORDER BY event_no DESC LIMIT 5;` in its database: both tries are there, with the results `refused:forbidden` and `refused:not_found` |
+| Release is refused when the Auditor cannot be reached | Built: on a test system, stop `cms-auditor`, then let the officer who releases a report sign the release. It is refused with "The Auditor server cannot be reached", and nothing is saved. Start `cms-auditor` again |
 | Restore drill | Built: section 13.1. A nightly run that fails is seen only with `systemctl --failed` |
 | Pages respond in time under load | **Not available yet (feature F9.3)** |
 | Administrator sessions are recorded | **Not available yet (feature F9.1)** |
