@@ -17,7 +17,8 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
 
-// copyConfig is the configuration file of the copy. Every entry is required.
+// copyConfig is the configuration file of the copy. Both folders are required, and the nightly copy needs the
+// database too.
 type copyConfig struct {
 	Database      string `json:"database"`       // signs in as cms_backup
 	Storage       string `json:"storage"`        // folder of the evidence files
@@ -28,8 +29,8 @@ func readCopyConfig(path string) (c copyConfig, err error) {
 	if err := settings.Read(path, &c); err != nil {
 		return c, err
 	}
-	if c.Database == "" || c.Storage == "" || c.SecondStorage == "" {
-		return c, fmt.Errorf("configuration %s: database, storage and second_storage are all required", path)
+	if c.Storage == "" || c.SecondStorage == "" {
+		return c, fmt.Errorf("configuration %s: storage and second_storage are both required", path)
 	}
 	return c, nil
 }
@@ -39,6 +40,9 @@ func copyFiles(ctx context.Context, configPath string) (err error) {
 	c, err := readCopyConfig(configPath)
 	if err != nil {
 		return err
+	}
+	if c.Database == "" {
+		return fmt.Errorf("configuration %s: database is required for the copy", configPath)
 	}
 	conn, hide, err := backup.SignIn(ctx, c.Database, backupAccount)
 	if err != nil {

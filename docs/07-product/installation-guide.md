@@ -750,7 +750,7 @@ Run it once by hand: `sudo systemctl start cms-filecopy`, then `journalctl -u cm
 - A file whose name begins with `.copy-` is left by a run that was stopped. It is not used.
 - A file that was erased (section 10.6) is not copied again and is not reported.
 
-**Putting a lost file back.** Only by hand, after the loss is noted as an incident. `filerestore` must be able to write `storage`, so run it as `cms`, with its own copy of the configuration (owner `cms`, mode 0600):
+**Putting a lost file back.** Only by hand, after the loss is noted as an incident. `filerestore` must be able to write `storage`, so run it as `cms`, with its own copy of the configuration (owner `cms`, mode 0600). That copy needs `storage` and `second_storage` only, no database password:
 ```
 sudo -u cms /opt/cms/cms-server filerestore -config /etc/cms/filerestore.json -sha256 <fingerprint>
 ```
