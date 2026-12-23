@@ -342,3 +342,6 @@ td input:not([type="radio"]) { min-width: 130px; }
 td .full-hash, .full-hash { overflow-wrap: anywhere; white-space: normal; display: inline-block; max-width: 34ch; }
 .card > p:not([class]), .card > p.sub { margin: 0; padding: 0 18px 10px; }
 .pick-field { border: 0; padding: 0; margin: 0; }
+.card > .field, .card > h3, .card > ul:not([class]) { padding-inline: 18px; }
+.card > ul:not([class]) { margin: 0; padding-bottom: 12px; list-style: none; }
+.form .card-foot { padding-inline: 0; }
