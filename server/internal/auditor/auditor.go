@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
@@ -70,6 +71,8 @@ type Auditor struct {
 	// in its own database.
 	roots *x509.CertPool
 	lists *auth.RevocationLists
+	// limit is of the entries of calls on the officers' address without a good certificate.
+	limit *auditlog.Limit
 	// started is when New ran: the 60 seconds without a comparison count from it until one has finished.
 	started time.Time
 }
@@ -77,7 +80,13 @@ type Auditor struct {
 // New returns an Auditor. conn is signed in as cms_auditor; now is its clock;
 // roots are the root certificates that officers' certificates must chain to.
 func New(conn *sql.DB, key *Key, now func() time.Time, roots *x509.CertPool) *Auditor {
-	return &Auditor{fullAsked: make(chan struct{}, 1), conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}, started: now()}
+	a := &Auditor{fullAsked: make(chan struct{}, 1), conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}, started: now()}
+	a.limit = auditlog.NewLimit(now, func(e auditlog.Event) error {
+		ctx, cancel := context.WithTimeout(context.Background(), logWait)
+		defer cancel()
+		return a.logCall(ctx, e)
+	})
+	return a
 }
 
 // Receive checks one block, stores it with its receipt and returns the receipt.

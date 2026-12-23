@@ -23,15 +23,25 @@ import (
 // auditWait is how long the writing of one event may take.
 const auditWait = 10 * time.Second
 
+// limited is the limit of the entries of requests without a session. Its own entries are of no one request, so no
+// request's context is used.
+func limited(now func() time.Time, db auditlog.Execer) *auditlog.Limit {
+	return auditlog.NewLimit(now, func(e auditlog.Event) error {
+		ctx, cancel := context.WithTimeout(context.Background(), auditWait)
+		defer cancel()
+		return auditlog.Queue(ctx, db, e)
+	})
+}
+
 // audited is the answer to one request. It queues the event of the request before the first byte is sent.
 type audited struct {
 	http.ResponseWriter
 	r        *http.Request
 	db       auditlog.Execer
 	event    *auditlog.Request
-	anon     *anonLimit
-	route    *Route        // nil for an address that the server does not have
-	sess     *auth.Session // nil when nobody is signed in, and on a public route
+	anon     *auditlog.Limit // of the entries of requests without a session
+	route    *Route          // nil for an address that the server does not have
+	sess     *auth.Session   // nil when nobody is signed in, and on a public route
 	started  bool
 	withheld bool // the answer must not be sent
 }
@@ -63,15 +73,15 @@ func (a *audited) WriteHeader(status int) {
 }
 
 // record queues the event of the request, unless the handler has stored its own, the request needs none or it is
-// one without a session over the limit (anonlimit.go). It reports false when the event could not be stored.
+// one without a session over the limit (auditlog.Limit). It reports false when the event could not be stored.
 func (a *audited) record(status int) bool {
-	a.anon.flush()
+	a.anon.Flush()
 	refused := status >= http.StatusBadRequest
 	if a.event.Done || !refused && a.route != nil && a.route.Quiet {
 		return true
 	}
 	// After a fault of the server it is not known whether there was a session.
-	if a.sess == nil && status < http.StatusInternalServerError && !a.anon.admit(address(a.r)) {
+	if a.sess == nil && status < http.StatusInternalServerError && !a.anon.Admit(address(a.r)) {
 		return true
 	}
 	result := "ok"

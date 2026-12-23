@@ -35,7 +35,7 @@ type Route struct {
 	Roles  []auth.Role
 	Handle func(http.ResponseWriter, *http.Request, *auth.Session)
 
-	now func() time.Time // the server's clock, for the limit of anonLimit; set by Routes
+	now func() time.Time // the server's clock, for the limit of the audit log; set by Routes
 }
 
 // Config is what the endpoints need. Origin is the address of the web pages,
@@ -139,10 +139,11 @@ func New(routes []Route, sessions auth.Sessions) (http.Handler, error) {
 		byKey[key] = rt
 	}
 	table := slices.Clone(routes)
-	anon := &anonLimit{now: time.Now, db: sessions.DB}
+	now := time.Now
 	if i := slices.IndexFunc(table, func(rt Route) bool { return rt.now != nil }); i >= 0 {
-		anon.now = table[i].now
+		now = table[i].now
 	}
+	anon := limited(now, sessions.DB)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, event := auditlog.ForRequest(r.Context())
 		r = r.WithContext(ctx)

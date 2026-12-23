@@ -36,6 +36,7 @@ const (
 	// mismatchLimit is how many such alerts one officer raises in an hour.
 	mismatchLimit    = 5
 	maxMismatchBody  = 4 << 10
+	logWait          = 10 * time.Second // to write an entry of no one call
 	actionRelease    = "report.released"
 	actionSignReport = "report.signed"
 	routeReleases    = "GET /releases"
@@ -80,6 +81,17 @@ func (c *officeCall) answerError(status int, result, words string) {
 	http.Error(c.w, words, status)
 }
 
+// refuseCertificate answers a call without a good certificate. Anyone can make such calls, so their entries are
+// limited (auditlog.Limit).
+func (c *officeCall) refuseCertificate() {
+	const status, words = http.StatusForbidden, "this certificate may not ask"
+	if !c.a.limit.Admit(c.event.IP) {
+		http.Error(c.w, words, status)
+		return
+	}
+	c.answerError(status, "certificate", words)
+}
+
 func (c *officeCall) fault(err error) {
 	log.Printf("auditor: %s: %v", c.event.Action, err)
 	c.answerError(http.StatusInternalServerError, "fault", "the Auditor could not answer")
@@ -109,8 +121,9 @@ func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) 
 		ip = r.RemoteAddr
 	}
 	c = &officeCall{a: a, w: w, r: r, event: auditlog.Event{Time: a.now(), IP: ip, Action: action, UserID: "unknown"}}
+	a.limit.Flush()
 	refused := func() (*officeCall, bool) {
-		c.answerError(http.StatusForbidden, "certificate", "this certificate may not ask")
+		c.refuseCertificate()
 		return c, false
 	}
 	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
@@ -131,7 +144,7 @@ func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) 
 		return refused()
 	}
 	c.event.UserID, c.event.Role = list[i].UserID, string(list[i].Role)
-	if !list[i].Active || list[i].Role != auth.IO {
+	if !list[i].Active {
 		return refused()
 	}
 	_, err = auth.CurrentList(r.Context(), a.conn, r.TLS.PeerCertificates, a.roots, registered, a.now())
@@ -140,6 +153,11 @@ func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) 
 	}
 	if err != nil {
 		c.fault(err)
+		return c, false
+	}
+	// An officer with a good certificate is known: every call is recorded, also a refused one.
+	if list[i].Role != auth.IO {
+		c.answerError(http.StatusForbidden, "certificate", "this certificate may not ask")
 		return c, false
 	}
 	return c, true
