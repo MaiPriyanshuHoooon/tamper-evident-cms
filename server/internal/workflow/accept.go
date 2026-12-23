@@ -215,6 +215,8 @@ func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt
 		return checkReopen(c, prior)
 	case actionComment:
 		return checkComment(c, prior)
+	case actionRetention:
+		return checkRetention(c, prior)
 	case actionReport:
 		return checkReport(ctx, files, c, cur, prior)
 	case actionResealed:

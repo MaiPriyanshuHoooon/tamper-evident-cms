@@ -90,6 +90,7 @@ const (
 	actionRevealed    = "secret.revealed"
 	actionCorrected   = "record.corrected"
 	actionReopened    = "case.reopened"
+	actionRetention   = "case.retention_set"
 )
 
 // rule is one row of the transition table: where an action is allowed and what it changes.
@@ -136,8 +137,10 @@ var rules = map[string]rule{
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
 	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
 	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: everyCase[7:]},
-	"case.io_changed":   {kind: DSC, several: true, roles: []auth.Role{auth.LabManager}, cases: notClosed},
-	"comment.added":     {kind: Session, roles: caseRoles, cases: everyCase},
+	// From acceptance on, also for a closed case (FR-RET-02). It changes no state.
+	actionRetention:   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: everyCase[2:]},
+	"case.io_changed": {kind: DSC, several: true, roles: []auth.Role{auth.LabManager}, cases: notClosed},
+	"comment.added":   {kind: Session, roles: caseRoles, cases: everyCase},
 	// From acceptance until release. The Lab Manager's signature is added for an identity field.
 	actionCorrected: {kind: DSC, several: true, roles: []auth.Role{auth.IO, auth.LabManager}, cases: everyCase[2:7]},
 

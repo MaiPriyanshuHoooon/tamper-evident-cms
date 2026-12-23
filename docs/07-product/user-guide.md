@@ -288,6 +288,15 @@ You can correct a mistake from the acceptance of the case until its release. The
   - The analyst signs a new report file and states **What changed in this version**. The Team Lead and you review it, and you release the case again.
   - Until then no correction, change of analyst or lock code is possible for the case. The IO keeps the last released report.
 
+- **Retention period:** the last day on which the files of a case are kept.
+  1. Open the case from **Dashboard** (**Items**, or **Reopen** for a closed case).
+  2. Under **Retention period**, choose the day, give the reason and select **Sign with DSC**.
+  - The day is the last day, in IST, on which the files are kept. It must be after today.
+  - You can make a period longer. You cannot make it shorter.
+  - There is no default period. The laboratory's own rules decide it.
+  - It can be set from acceptance on, also for a closed case. A case on hold takes no action.
+  - The day does not erase anything by itself.
+
 ### Figures
 1. Open **Figures**. It shows the present month of India Standard Time.
 2. Choose another month to see it.

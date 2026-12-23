@@ -45,6 +45,8 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c cases.Content, savedAt tim
 		return writeReseal(ctx, tx, c, n, after)
 	case actionKept:
 		return writeKept(ctx, tx, c, n, after)
+	case actionRetention: // the period is read from the ledger
+		return writeCase(ctx, tx, c.Case, n, after)
 	case actionResealAssigned: // the analyst is read from the ledger; no row changes but the case's last block
 		return writeCase(ctx, tx, c.Case, n, after)
 	case actionIOChanged:

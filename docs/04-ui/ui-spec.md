@@ -148,6 +148,14 @@ No mockup. Built from the existing cards and fields. To be approved by the user.
 | Custody history | The reason at the reopening; what changed at the new report |
 | IO dashboard | "Reopened for an amended report". The last released report stays |
 
+### 4.10 Retention period (F11.1)
+No mockup. Built from the existing cards and fields. To be approved by the user.
+
+| Where | Shows |
+|---|---|
+| Items of a case, Lab Manager | Card "Retention period": the last day the files are kept and the reason, or "No retention period is set". While the case is accepted and not on hold: the day, the reason, "Sign with DSC" |
+| Custody history | "Retention period set" with the reason |
+
 ### 4.9 Acting officers (F10.1)
 No mockup. Built from the cards, tables and fields of the approved screens. To be approved by the user.
 

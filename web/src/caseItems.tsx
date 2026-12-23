@@ -4,13 +4,52 @@ import { useState } from "react";
 import type { LabManagerDashboard } from "./api";
 import { correctable, Correction, correctionFields } from "./correct";
 import { Area, CaseList, HeldBanner } from "./forms";
-import { formatDateTime } from "./format";
+import { formatDate, formatDateTime } from "./format";
 import { href } from "./nav";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
 import { IoChange } from "./several";
 import { SignButton } from "./sign";
 import { itemStatus, Status } from "./status";
 import { Banner, Card, Loaded, Note, PageHead, useLoad } from "./ui";
+
+/** The data of case.retention_set, or null while the day or the reason is missing (FR-RET-02). */
+export function retentionData(keepUntil: string, reason: string) {
+  return keepUntil && reason.trim() ? { keep_until: keepUntil, reason: reason.trim() } : null;
+}
+
+/** States before acceptance: the case has no retention period yet. */
+const NOT_ACCEPTED = ["submitted", "rejected"];
+
+function Retention({ data }: { data: CaseRecord }) {
+  const [day, setDay] = useState("");
+  const [reason, setReason] = useState("");
+  const body = retentionData(day, reason);
+  return (
+    <Card title="Retention period">
+      {data.retention ? (
+        <p>
+          The files are kept until {formatDate(data.retention.keep_until)} (IST).
+          <span className="sub">Reason: {data.retention.reason}</span>
+        </p>
+      ) : (
+        <p>No retention period is set.</p>
+      )}
+      {!data.on_hold && !NOT_ACCEPTED.includes(data.status) && (
+        <div className="form one">
+          <label className="field">
+            {data.retention ? "Keep the files longer, until" : "Keep the files until"}
+            <input type="date" value={day} onChange={(ev) => setDay(ev.target.value)} />
+          </label>
+          <Area label="Reason for the retention period" value={reason} set={setReason} />
+          <div className="card-foot">
+            <SignButton disabled={!body} actions={body ? [{ action: "case.retention_set", case_ref: data.case_ref, data: body }] : []} />
+            <span className="sub">A period can be made longer, never shorter.</span>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export interface ItemsForm {
   /** The reason typed for each item, by mark. */
@@ -131,6 +170,7 @@ export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: Ite
           <Decision key={i.mark} data={data} item={i} form={form} set={set} />
         ))}
         {(data.status === "released" || data.status === "closed") && !data.on_hold && <Reopen data={data} form={form} set={set} />}
+        <Retention data={data} />
         {data.acceptance?.mine && correctable(data) && correctionFields(data, "acceptance").length > 0 && <Correction data={data} which="acceptance" />}
         {!data.on_hold && data.status !== "closed" && (data.officers ?? []).length > 0 && <IoChange data={data} />}
       </div>

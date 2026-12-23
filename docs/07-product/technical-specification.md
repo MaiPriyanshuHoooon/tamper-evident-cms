@@ -118,7 +118,8 @@ How to maintain this file:
 1. Validation record of this system, signed before it is used for casework: requirements, tests run and results. Built: the tool that makes the record from a real run of the tests (ADR-039). Not yet done: the record of the final version and the signatures. <!-- FR-LAB-07 | planned P2 -->
 
 ## 9. Storage over Time
-1. Retention period for each case. Files erased only after that period or on a court order, with two signatures, following NIST SP 800-88. The ledger record and fingerprints stay. <!-- FR-RET-02 | planned P3 -->
+1. Retention period for each case. The Lab Manager signs the last day, in IST, on which the files are kept, with a reason, from acceptance on. A period can be made longer and never shorter. There is no default period. <!-- FR-RET-02 | shipped P3 -->
+2. Files erased only after that period or on a court order, with two signatures, following NIST SP 800-88. The ledger record and fingerprints stay. <!-- FR-RET-02 | planned P3 -->
 
 ## 10. Security
 1. Passwords stored with a memory-hard hash; no secrets in logs, addresses or error messages. No passwords, one-time codes or DSC PINs written anywhere in clear. <!-- NFR-SEC-01 | planned -->

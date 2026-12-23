@@ -137,6 +137,7 @@ var actionNames = map[string]string{
 	"incident.restored": "Original restored", "hold.released": "Hold released",
 	"revocation.imported": "Import of a list of cancelled certificates",
 	"case.reopened":       "Reopening of a released case for an amended report",
+	"case.retention_set":  "Retention period of a case",
 	"acting.proposed":     "Proposal of an acting officer",
 }
 

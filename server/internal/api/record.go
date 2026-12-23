@@ -211,6 +211,13 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Ro
 		out["reopened"] = reopened
 	}
 	optional(out, "priority_approved", c.approved)
+	retention, err := workflow.RetentionOf(log)
+	if err != nil {
+		return nil, err
+	}
+	if retention != nil {
+		out["retention"] = retention
+	}
 	if accepted != 0 {
 		if out["acceptance"], err = current(accepted); err != nil {
 			return nil, err

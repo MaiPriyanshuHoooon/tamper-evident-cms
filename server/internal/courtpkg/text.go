@@ -108,7 +108,8 @@ var actionWords = map[string]string{
 	"item.kept": "An item was kept", "items.returned": "Items were returned",
 	"secret.revealed": "The lock code of an item was read", "hold.placed": "The case was put on hold",
 	"incident.restored": "The records were restored after an incident", "hold.released": "The hold was released",
-	"case.reopened": "The released case was reopened for an amended report",
+	"case.reopened":      "The released case was reopened for an amended report",
+	"case.retention_set": "A retention period was set for the case",
 }
 
 var roleWords = map[string]string{"io": "Investigating Officer", "lab_manager": "Lab Manager",
@@ -198,13 +199,17 @@ func items(out *bytes.Buffer, data json.RawMessage) {
 // written for other blocks, so the text of a package without a reopening is what it always was.
 func amendment(out *bytes.Buffer, action string, data json.RawMessage) {
 	var d struct {
-		Reason  string
-		Reports []struct{ Mark, Changes string }
+		Reason    string
+		Reports   []struct{ Mark, Changes string }
+		KeepUntil string `json:"keep_until"`
 	}
 	if json.Unmarshal(data, &d) != nil {
 		return
 	}
-	if action == "case.reopened" {
+	if action == "case.retention_set" {
+		fmt.Fprintf(out, "   The files are kept until: %s (IST)\n", Clean(d.KeepUntil))
+	}
+	if action == "case.reopened" || action == "case.retention_set" {
 		fmt.Fprintf(out, "   Reason: %s\n", Clean(d.Reason))
 	}
 	if action == "report.signed" {
