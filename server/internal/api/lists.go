@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -246,13 +247,39 @@ func people(ctx context.Context, tx *sql.Tx) (list []person, names map[string]st
 
 type m = map[string]any
 
+var ist = time.FixedZone("IST", 5*3600+30*60)
+
+// holdAlert is what the Lab Manager's dashboard says while a hold lasts (FR-ALR-01, FR-DASH-03). The Auditor
+// server is asked, before the database is read: it places and ends the holds.
+func (l *lists) holdAlert(ctx context.Context) m {
+	incidents, err := l.cfg.Auditor.Incidents(ctx)
+	if err != nil {
+		slog.Warn("api: the holds could not be asked", "err", err)
+		return m{"case_ref": "", "unknown": true,
+			"detail": "The Auditor server cannot be reached, so it is not known whether a case is on hold."}
+	}
+	if len(incidents) == 0 {
+		return nil
+	}
+	return m{"case_ref": incidents[0].CaseRef, "detail": fmt.Sprintf("On hold since %s IST. Incidents open: %d. See Alerts.",
+		incidents[0].Since.In(ist).Format("02 Jan 2006 15:04"), lasting(incidents))}
+}
+
 func (l *lists) dashboard(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var alert m
+	if sess.Role == auth.LabManager {
+		alert = l.holdAlert(r.Context())
+	}
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
 		switch sess.Role {
 		case auth.IO:
 			return ioDashboard(ctx, tx, sess.UserID)
 		case auth.LabManager:
-			return managerDashboard(ctx, tx)
+			out, err := managerDashboard(ctx, tx)
+			if err == nil && alert != nil {
+				out["alert"] = alert
+			}
+			return out, err
 		case auth.TeamLead:
 			return leadDashboard(ctx, tx)
 		case auth.Analyst:
@@ -365,7 +392,7 @@ func analystRows(list []*listedCase, all []person, active map[string]bool) []m {
 	return out
 }
 
-func managerDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
+func managerDashboard(ctx context.Context, tx *sql.Tx) (m, error) {
 	list, err := readCases(ctx, tx, `true`)
 	if err != nil {
 		return nil, err

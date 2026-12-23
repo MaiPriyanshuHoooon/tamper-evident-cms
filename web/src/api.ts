@@ -59,7 +59,8 @@ const codes: Record<string, string> = {
   file_type: "Only PDF, JPEG, PNG and raw image files are taken.",
   file_stored: "The server holds a different record of this file and cannot take it. Tell your administrator.",
   check_failed: "This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager.",
-  no_auditor: "The Auditor server cannot be reached, so the report cannot be released or downloaded. Try again later.",
+  no_auditor: "The Auditor server cannot be reached. Reports, alerts and releases of a hold need it. Try again later.",
+  release_refused: "The Auditor server did not take this signature. Open the page again.",
   awaiting_auditor: "A record of this case has not reached the Auditor server yet. Try again in a few minutes.",
   case_changed: "A record was added while the case was being checked. Open the page again.",
 };
@@ -245,7 +246,8 @@ export interface LabManagerDashboard {
   awaiting_final_review: number;
   on_hold: number;
   awaiting_return: number;
-  alert?: { case_ref: string; detail: string };
+  /** While a hold lasts; `unknown` when the Auditor server could not be asked. `case_ref` "" is the whole ledger. */
+  alert?: { case_ref: string; detail: string; unknown?: boolean };
   cases: { case_ref: string; title: string; requested: Priority; approved?: Priority; due_date?: string; analysts: string[]; status: string; on_hold: boolean }[];
   analysts: Analyst[];
 }

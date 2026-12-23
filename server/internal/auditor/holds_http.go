@@ -46,10 +46,12 @@ func (a *Auditor) getSystemBlocks(w http.ResponseWriter, r *http.Request) {
 // waitingIncident is one hold that lasts, as the main server is told of it. Content is the release to sign; it
 // is empty until the Auditor has signed it.
 type waitingIncident struct {
-	Alert   int64     `json:"alert"`
-	Case    string    `json:"case"`
-	Since   time.Time `json:"since"`
-	Content []byte    `json:"content"`
+	Alert       int64     `json:"alert"`
+	Case        string    `json:"case"`
+	Since       time.Time `json:"since"`
+	Differences []any     `json:"differences"`
+	More        int64     `json:"more_differences,omitempty"`
+	Content     []byte    `json:"content"`
 }
 
 func (a *Auditor) waitingIncidents(ctx context.Context) ([]waitingIncident, error) {
@@ -63,6 +65,9 @@ func (a *Auditor) waitingIncidents(ctx context.Context) ([]waitingIncident, erro
 			continue
 		}
 		w := waitingIncident{Alert: h.Alert, Case: h.CaseRef, Since: h.Since}
+		if w.Differences, w.More, err = a.signedDifferences(ctx, h); err != nil {
+			return nil, err
+		}
 		p, known, err := a.newestPrepared(ctx, h, actionReleased)
 		if err != nil {
 			return nil, err

@@ -232,5 +232,9 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 		fail(w, "read the signed-in user", err)
 		return
 	}
-	writeJSON(w, map[string]string{"user_id": sess.UserID, "role": string(sess.Role), "name": u.Name, "csrf_token": sess.CSRF})
+	me := m{"user_id": sess.UserID, "role": sess.Role, "name": u.Name, "csrf_token": sess.CSRF}
+	if n, known := s.accounts.Alerts(r.Context(), sess.Role); known {
+		me["alerts"] = n
+	}
+	writeJSON(w, me)
 }

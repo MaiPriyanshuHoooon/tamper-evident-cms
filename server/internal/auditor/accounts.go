@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
@@ -23,6 +24,17 @@ const pageCookie = "cms_auditor_session"
 type pageAccounts struct{ a *Auditor }
 
 func (p pageAccounts) Cookie() string { return pageCookie }
+
+// Alerts counts the incidents whose hold lasts.
+func (p pageAccounts) Alerts(ctx context.Context, _ auth.Role) (int, bool) {
+	var n int
+	if err := p.a.conn.QueryRowContext(ctx, `SELECT count(DISTINCT h.alert_no) FROM public.holds h WHERE NOT EXISTS
+		(SELECT 1 FROM public.releases r WHERE r.alert_no = h.alert_no AND r.case_ref = h.case_ref)`).Scan(&n); err != nil {
+		slog.Warn("cms-auditor: the number of alerts is not known", "err", err)
+		return 0, false
+	}
+	return n, true
+}
 func (p pageAccounts) Lists() *sql.DB { return p.a.conn }
 
 // userNow returns the record of the user as the Auditor's own blocks give it now.

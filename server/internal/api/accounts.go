@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
@@ -21,6 +22,9 @@ type Accounts interface {
 	// Cookie is the name of the session cookie. Cookies do not tell two ports of one host apart, so each server
 	// has its own.
 	Cookie() string
+	// Alerts is the number of incidents to show the officer. known is false where the number is not shown or
+	// cannot be had.
+	Alerts(ctx context.Context, role auth.Role) (n int, known bool)
 	// Lookup returns the live session of token by this server's clock, or auth.ErrNoSession, and counts as use.
 	Lookup(ctx context.Context, token string) (auth.Session, error)
 	// SignOut ends the session and records e, both or neither.
@@ -49,6 +53,20 @@ func (cfg Config) accounts() Accounts {
 }
 
 func (dbAccounts) Cookie() string { return CookieName }
+
+// Alerts counts the incidents whose hold lasts, for the Lab Manager (FR-ALR-01). With no answer of the Auditor
+// server no number is given: the page Alerts says that it cannot be reached.
+func (d dbAccounts) Alerts(ctx context.Context, role auth.Role) (int, bool) {
+	if role != auth.LabManager {
+		return 0, false
+	}
+	incidents, err := d.cfg.Auditor.Incidents(ctx)
+	if err != nil {
+		slog.Warn("api: the number of alerts is not known", "err", err)
+		return 0, false
+	}
+	return lasting(incidents), true
+}
 
 func (d dbAccounts) Lookup(ctx context.Context, token string) (auth.Session, error) {
 	return auth.Sessions{DB: d.cfg.DB}.Lookup(ctx, token, time.Now())

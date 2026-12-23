@@ -33,6 +33,11 @@ function ReportDownload({ caseRef }: { caseRef: string }) {
   );
 }
 
+const alertHeading = (a: { case_ref: string; unknown?: boolean }) =>
+  a.unknown ? "Integrity alerts cannot be shown"
+    : a.case_ref ? `Integrity alert · Case ${a.case_ref} is on hold`
+    : "Integrity alert · The whole ledger is on hold";
+
 export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?: ReactNode }) {
   return (
     <>
@@ -119,7 +124,11 @@ export function LabManagerDashboardView({ data, now, waiting }: { data: LabManag
       <PageHead trail="Home" title="Dashboard">
         <span>{formatToday(now)}</span>
       </PageHead>
-      {data.alert && <Banner icon="warning" title={`Integrity alert · Case ${data.alert.case_ref} is on hold`}>{data.alert.detail}</Banner>}
+      {data.alert && (
+        <Banner icon="warning" title={alertHeading(data.alert)} right={<a className="btn" href={href("alerts")}>Alerts</a>}>
+          {data.alert.detail}
+        </Banner>
+      )}
       <Kpis items={[["Awaiting acceptance", data.awaiting_acceptance], ["Awaiting final review", data.awaiting_final_review], ["On hold", data.on_hold, true], ["Awaiting return of items", data.awaiting_return]]} />
       {waiting}
       <div className="columns narrow-side">

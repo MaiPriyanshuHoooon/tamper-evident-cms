@@ -48,10 +48,12 @@ func (s *Sender) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 
 // Incident is one hold that lasts. Content is the release to sign, empty until the Auditor has signed it.
 type Incident struct {
-	Alert   int64     `json:"alert"`
-	CaseRef string    `json:"case"` // "" is the whole ledger
-	Since   time.Time `json:"since"`
-	Content []byte    `json:"content"`
+	Alert       int64     `json:"alert"`
+	CaseRef     string    `json:"case"` // "" is the whole ledger
+	Since       time.Time `json:"since"`
+	Differences []any     `json:"differences"`
+	More        int       `json:"more_differences,omitempty"`
+	Content     []byte    `json:"content"`
 }
 
 // Incidents asks for the holds that last.

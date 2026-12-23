@@ -77,6 +77,8 @@ func Routes(cfg Config) []Route {
 	up := &uploads{cfg: cfg}
 	d := &drafts{cfg: cfg}
 	l := &lists{cfg: cfg}
+	h := alerts{actions: a}
+	manager := []auth.Role{auth.LabManager}
 	routes := append(signInRoutes(cfg, auth.Roles()), []Route{
 		{Method: "POST", Path: "/api/actions/prepare", Roles: officers, Handle: a.prepare},
 		{Method: "POST", Path: "/api/actions/commit", Roles: officers, Handle: a.commit},
@@ -90,6 +92,8 @@ func Routes(cfg Config) []Route {
 		{Method: "PUT", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.save},
 		{Method: "PUT", Path: "/api/drafts/{id}/items/{mark}/lock", Roles: []auth.Role{auth.IO}, Handle: d.lock},
 		{Method: "GET", Path: "/api/dashboard", Quiet: true, Roles: officers, Handle: l.dashboard},
+		{Method: "GET", Path: "/api/alerts", Quiet: true, Roles: manager, Handle: h.list},
+		{Method: "POST", Path: "/api/incidents/{alert}/release", Roles: manager, Handle: h.release},
 		{Method: "GET", Path: "/api/users", Quiet: true, Roles: []auth.Role{auth.SuperAdmin}, Handle: l.users},
 		{Method: "GET", Path: "/api/cases/timeline", Roles: officers, Handle: l.timeline},
 		{Method: "GET", Path: "/api/cases/receive", Roles: []auth.Role{auth.Analyst}, Handle: l.receive},
@@ -199,6 +203,10 @@ func serve(a *audited, r *http.Request, table []Route, accounts Accounts) {
 	}
 	sess, status := authorise(r, rt, accounts)
 	a.sess = sess
+	if status == http.StatusForbidden && !slices.Contains(rt.Roles, sess.Role) {
+		refuse(a, notAllowed)
+		return
+	}
 	if status != 0 {
 		http.Error(a, http.StatusText(status), status)
 		return

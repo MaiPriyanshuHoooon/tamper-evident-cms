@@ -50,6 +50,7 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("POST /checks/full", a.postFullCheck)
 	mux.HandleFunc("GET /holds", a.getCase) // the same answer, with no case
 	mux.HandleFunc("GET /system-blocks", a.getSystemBlocks)
+	mux.HandleFunc("GET /alerts", a.getAlerts)
 	mux.HandleFunc("GET /incidents", a.getIncidents)
 	mux.HandleFunc("POST /incidents/{alert}/sign", a.postSign)
 	return mux
