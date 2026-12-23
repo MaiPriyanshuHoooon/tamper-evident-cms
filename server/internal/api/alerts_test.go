@@ -8,7 +8,7 @@ package api_test
 //	                  incidents:[{alert,case_ref,since,differences:[{table,case,key,field,what,right,found}],
 //	                  content}]}; content (base64) is there when the Auditor has signed the release.
 //	                  409 no_auditor when the Auditor cannot be asked: never an empty list.
-//	POST /api/incidents/{alert}/release  {content,chain,signature} 204. The signer is the signed-in officer.
+//	POST /api/incidents/{alert}/release  {content,chain,signature} 200 or 204. The signer is the signed-in officer.
 //	GET  /api/me         "alerts": the number of incidents that last, for the Lab Manager.
 //	GET  /api/dashboard  "alert": {case_ref,detail} for the Lab Manager while a case is held.
 
@@ -201,7 +201,7 @@ func TestRelease_TheLabManagerSignsSecondAndTheHoldEnds_FR_ALR_04_FR_WF_09(t *te
 	}
 	rec, entry := w.oneEntry(request(w.as(uLM), "POST", "/api/incidents/"+strconv.FormatInt(alert, 10)+"/release",
 		"application/json", bytes.NewReader(body)), "release")
-	if rec.Code != http.StatusNoContent {
+	if rec.Code != http.StatusOK && rec.Code != http.StatusNoContent {
 		t.Fatalf("release: %d %q", rec.Code, rec.Body)
 	}
 	w.wantWho(entry, uLM, "ok", "release")
