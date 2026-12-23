@@ -616,9 +616,11 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 | Account | Expected from | Commands expected |
 |---|---|---|
 | `cms_app` | Server 1 itself | Reading and writing rows, transactions, `SET`. The three temporary tables of the check on opening a case (§5.1), in exactly the form the program writes them |
-| `cms_backup` | Server 1 itself | What `pg_dump` does: reading, `LOCK`, `COPY`, `PREPARE`, cursors, `SET`, `RESET` |
+| `cms_backup` | Server 1 itself | What `pg_dump` and the file copy (§5.5) do: reading the catalogs, `LOCK`, `COPY`, `PREPARE`, cursors, `SET`, `RESET`. A statement that names a table of the system only in the forms below |
 | `cms_auditor_ro` | The Auditor server | Reading, transactions, `SET` |
 
+- **Reading by hand with the backup account.** The program's name proves nothing. So a statement of `cms_backup` that names a table of the system is expected only as `LOCK TABLE public.… IN ACCESS SHARE MODE`, `COPY public.<table> (…) TO stdout`, or the file copy's one `SELECT`. Anything else is alerted, as are the functions that read what a text names (`query_to_xml`, `table_to_xml` and the like, `ts_stat`, `ts_rewrite`). The names are those of the release's migrations.
+  - `limit:` not seen: a `COPY <table> TO stdout` typed by hand, which is what `pg_dump` sends, and `pg_dump` itself started by hand on Server 1.
 - For the three service accounts an alert is also raised for: the program `psql`; a command refused for lack of right; a refused sign-in; `SET ROLE` or `SET SESSION AUTHORIZATION`.
 - **Notice, not alert:** a Super Admin's database sign-in from the expected computer, and commands that only read, or upkeep (`VACUUM`, `ANALYZE`), and that are not refused. The accounts and computers are written in the configuration of `cms-auditor`.
 - **A change needs a ledger record (D-50).** `cases`, `case_files`, `items`, `users` and `item_secrets` are changed only by a ledger action. A write to one of them by `cms_app` is expected only in a database transaction that also inserts a block. This does not depend on the name of the program.

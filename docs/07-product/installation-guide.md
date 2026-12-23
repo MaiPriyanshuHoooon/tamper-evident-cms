@@ -932,7 +932,8 @@ Expected: `backup made:`, the name of the new file, `cms-<UTC time>.dump.enc`, a
 - A file whose name begins with `.backup-` is left by a run that was stopped. It cannot be opened. Remove it.
 - The table of open sign-ins is left out. After a restore, every officer signs in again.
 - **Keep the SHA-256 of each backup away from that server**, for example in the register of the Lab Manager, with the file name. Anybody who has the public key can make a file that opens, so the file does not show who made it. A forged file can run programs when it is restored. **Before every restore and every drill**, run `sha256sum <file>` and compare. If it differs, do not restore the file.
-- A backup made in this way raises no alert. A command that is refused, or the use of `psql` with this account, raises one.
+- A backup made in this way raises no alert. A command that is refused, the use of `psql` with this account, or reading a table with it in any other way than the backup does, raises one.
+- **Not seen:** somebody with this password who copies a table with the same command as the backup, or who runs `pg_dump` on Server 1. So keep the configuration files that hold this password closed to other users.
 
 **Nobody is told in the application when a nightly run fails.** The unit is marked as failed, and that is all. No screen and no alert shows it. So the named person of each server looks every working day:
 ```

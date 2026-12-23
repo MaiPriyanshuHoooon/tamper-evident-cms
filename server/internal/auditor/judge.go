@@ -36,10 +36,11 @@ var (
 	}
 )
 
-// judge tells what one record with an account is: an alert, a notice, or neither.
+// judge tells what one record with an account is: an alert, a notice, or neither. statement is the command as the
+// log has it, which is read and never stored; command is its shape.
 // refused is a command refused for lack of right, or a refused sign-in. cut is a
 // command too long to be read whole.
-func (r LogRules) judge(l LogLine, command string, cut bool) (alert, notice bool) {
+func (r LogRules) judge(l LogLine, statement, command string, cut bool) (alert, notice bool) {
 	host := l.Address
 	if i := strings.LastIndexByte(host, ':'); i >= 0 {
 		host = host[:i] // the port
@@ -52,7 +53,7 @@ func (r LogRules) judge(l LogLine, command string, cut bool) (alert, notice bool
 	case "cms_app":
 		return service(host == local, appWords, appTables...), false
 	case "cms_backup":
-		return service(host == local, backupWords), false
+		return service(host == local, backupWords) || readsByHand(statement), false
 	case "cms_auditor_ro":
 		return service(sameAddress(host, r.AuditorAddress), readWords), false
 	}

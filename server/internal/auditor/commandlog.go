@@ -151,7 +151,7 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		}
 		command := shape(l.statement)
 		l.Command = clean(command, maxCommand)
-		alert, notice := a.LogRules.judge(l.LogLine, command, len(f) > dblog.Columns)
+		alert, notice := a.LogRules.judge(l.LogLine, l.statement, command, len(f) > dblog.Columns)
 		var id int64
 		err = tx.QueryRowContext(ctx, `INSERT INTO public.db_log
 			(received_at, time, account, address, session, line, program, result, command, notice)
