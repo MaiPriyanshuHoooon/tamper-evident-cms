@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); the tests for the rest of M8; the fixes from the code review of M7 (one blocking: a false hold on the whole ledger). Then the security audit of M7, and M8 F8.3 (web), F8.4, F8.5, F8.6.
+- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); M8 F8.3 (web), F8.4, F8.5 and F8.6; the security audit of M7. Then the review and audit of M6.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -577,6 +577,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - A report that differs raises an alert, not a hold, because the word of one computer is no proof. One officer can raise at most 5 such alerts in an hour.
 - With elliptic keys only the P-256 kind works for this connection.
 
+### [ ] D-59 · Limit on audit entries without a sign-in (M7 review, S3) — 2026-12-23
+- **Taken:** requests by nobody signed in give at most 60 entries a minute for one address and 600 in all. After that the log says that the limit was reached and how many requests were left out. The same limit stands on the officers' address of the Auditor.
+- What a signed-in officer does is always recorded, and so is every failed sign-in. FR-LOG-01 says "every attempt": please confirm this exception.
+
 ### [ ] D-57 · Court package (F8.1 to F8.3, F8.7) — 2026-12-23
 - **Taken:** the Lab Manager and the case's present IO may export, only for a released case that is not on hold and that the Auditor has fully checked. The export is written in the audit log, not in the ledger (the SDS names no such ledger action).
 - The person who checks gives two fingerprints from paper: the Auditor's key and the root certificate. The key also lies in the package and is used only if it has that fingerprint. FR-VER-01 says "never from the package"; this is read as met.
@@ -925,6 +929,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Module reviews
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
+
+### [ ] M7 Admin limits (F7.1–F7.7, with F9.2) — code review: one blocking finding, fixed; security audit: under way (2026-12-23)
+- **Blocking:** B1, a full check could raise a false alarm and hold the whole ledger with no way to release it. Looking for the same fault elsewhere found two more, fixed too: one could have allowed a release while a difference was still there.
+- **Full record:** [`docs/08-reviews/M7-admin-limits.md`](docs/08-reviews/M7-admin-limits.md)
 
 ### [ ] M4 Workflow (F4.1–F4.16, with F1.6 and F1.7) — second code review: one blocking finding, fixed; second security audit: one blocking finding (T1), fixed; check of the fixes: PASS (2026-12-22)
 - **Main cause:** six actions were open in the state machine with nothing checking them, so wrong roles, other people's cases and forged blocks got through. F4.4 had been marked done without the change of analyst, and F4.2 without the resubmission. Both are now features of their own.

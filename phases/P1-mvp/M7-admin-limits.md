@@ -25,8 +25,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F7.7 | Evidence files copied every night to a second write-once store | NFR-AVL-02 | Copy job runs and is checked | `feat(storage): evidence files are copied every night to a second store` |
 
 ## Module review
-- Code review: not run
-- Security audit: not run
+- Code review: 2026-12-23, changes required, all fixed ([record](../../docs/08-reviews/M7-admin-limits.md))
+- Security audit: under way
 
 ## Notes
 - F7.5 is written in the installation guide, but the encrypted backup of the Auditor server is not built (F9.2). F7.6 is in the guide with a form of names.
