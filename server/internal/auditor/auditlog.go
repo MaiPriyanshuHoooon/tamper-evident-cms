@@ -218,11 +218,13 @@ func (a *Auditor) raise(ctx context.Context, x auditlog.Execer, kind string, dif
 }
 
 // checkAuditLog works out the chain of the stored audit log again and compares it with the stored codes and
-// heads. A log that is in order gets a new head.
+// heads. It writes nothing: storeEvents counts on from the newest head, and a head written here, of the log as it
+// was when the check began to read, could come after the head of a later batch.
 //
 // limit: every entry and every head is read each time.
 func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
-	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
+	// One snapshot, so that a batch that arrives meanwhile is in neither the heads nor the entries.
+	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
@@ -274,12 +276,7 @@ func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
 	if count < most {
 		bad(fmt.Sprintf("entry %d of %d", count+1, most), whatMissing)
 	}
-	if len(diffs) == 0 && count > 0 {
-		if err := a.keepHead(ctx, tx, count, prev); err != nil {
-			return nil, err
-		}
-	}
-	return diffs, tx.Commit()
+	return diffs, nil
 }
 
 func (a *Auditor) postEvents(w http.ResponseWriter, r *http.Request) {
