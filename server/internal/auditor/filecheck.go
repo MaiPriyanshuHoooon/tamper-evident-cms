@@ -31,7 +31,6 @@ const (
 	tableFiles     = "files"
 	whatUnreadable = "unreadable"
 	resultOK       = "ok"
-	lockFiles      = 6 // one result of the file check at a time
 
 	// fileCycle is how many days the reading of all files is spread over. A file not read for that long is read
 	// whatever the night's share is. It leaves two days of the 30 for a night that is missed.

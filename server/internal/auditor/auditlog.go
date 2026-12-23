@@ -26,7 +26,6 @@ const (
 	AlertAuditLog = "audit_log"
 
 	tableAuditLog = "audit_log"
-	lockEvents    = 4 // one batch of audit events at a time
 	maxEventsBody = 4 << 20
 )
 

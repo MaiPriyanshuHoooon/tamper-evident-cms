@@ -67,6 +67,9 @@ const (
 	lockRows               // the kept rows and the alerts
 	lockLog                // the lines of the command log and the open transactions
 	lockFull               // one full check at a time
+	lockEvents             // one batch of audit events at a time
+	lockClock              // one clock report at a time
+	lockFiles              // one result of the file check at a time
 )
 
 // workingTables are the tables of the main database that are built from its blocks.

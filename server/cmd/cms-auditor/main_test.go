@@ -124,6 +124,7 @@ func newInstall(t *testing.T) *install {
 		// Nothing listens here; the Auditor starts without the main server.
 		"main_database":   "postgres://cms_auditor_ro:" + dbPassword + "@127.0.0.1:1/cms?sslmode=verify-full",
 		"crl_dir":         s.crlDir,
+		"storage":         t.TempDir(),
 		"auditor_address": "10.0.0.9",
 		"admins":          map[string]any{"cms_admin_asha": "10.0.0.7"},
 	}

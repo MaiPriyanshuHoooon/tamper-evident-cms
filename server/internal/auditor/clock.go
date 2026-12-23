@@ -21,7 +21,6 @@ import (
 const (
 	// AlertClock is a server clock that is off by more than 60 seconds.
 	AlertClock = "clock"
-	lockClock  = 5 // one clock report at a time
 )
 
 // recordClock stores one measured difference. One alert is raised for as long as it stays over the limit.
