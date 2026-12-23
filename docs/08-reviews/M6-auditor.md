@@ -15,7 +15,7 @@ No cheating was found in the tests. "Run" means it was seen to happen.
 | S2 | Should fix | `auditor/commandlog.go` | The notices of FR-ALR-02 are shown nowhere. | Read | open |
 | S3 | Should fix | `feed/receipts.go` | The 5-minute alert of FR-AUD-06 is only an entry in the audit log. | Read | open |
 | S4 | Should fix | `auditor/fullcheck.go`, installation guide | The newest checkpoint cannot be copied to removable media, so a restored Auditor cannot be compared with it. | Read | open |
-| S5 | Should fix | `auditor/receiptcheck.go` | If nobody runs `cms-auditor restored` after a restore, nothing notices it. | Run | open |
+| S5 | Should fix | `auditor/receiptcheck.go` | If nobody runs `cms-auditor restored` after a restore, nothing notices it. | Run | `fix(auditor): a receipt of its own for a block it lacks holds the whole ledger…` |
 | S6 | Should fix | `auditor/watch.go`, `screens.go`, `alerts_http.go` | Alerts older than the newest 200 cannot be opened. | Run | open |
 | S7 | Should fix | `auditor/auditor.go`, `accounts.go` | Each record received reads all user records again. The time grows with their number. | Run | open |
 | S8 | Should fix | `auditor/screens.go`, `web/src/auditor/screens.tsx` | "Last check: Match" of the quick check can hide a failed full check. | Read | open |
@@ -26,7 +26,7 @@ No cheating was found in the tests. "Run" means it was seen to happen.
 | M4 | Minor | SDS, phase file | Finished parts are called not built; package names are out of date. | Read | open |
 | M5 | Minor | Installation guide | The growth of two tables of the Auditor is not named. | Read | open |
 
-Found apart from this review: after a restore of the Auditor from an older backup, the main server does not send the missing records again. Being fixed.
+Found apart from this review: after a restore of the Auditor from an older backup, the main server did not send the missing records again. Fixed in `fix(feed): a restored Auditor is sent the blocks it lost, each with the receipt it had` (ADR-034). **For the security audit:** a record that comes with its own old receipt is not judged a second time; a release prepared before the missing records have arrived names a smaller count; entries of the audit log that were sent after the backup stay lost.
 
 ### Notes judged
 - Accepted as documented limits: crafted names of prepared statements, `user_secrets` not watched, the speed of the file check, the clock difference as the main server reports it.
