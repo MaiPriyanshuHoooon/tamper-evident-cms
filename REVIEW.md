@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the code review of M8, then its security audit; the fixes of the security audit of M7; the code review of M6 and the repair of the catch-up after a restore of the Auditor; M5 F5.6 (screens for the first password and the installation).
+- **Last feature done:** M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being worked on, each in its own worktree: the fixes of the code reviews of M6 and M8, then their security audits; the fixes of the security audit of M7; the catch-up after a restore of the Auditor; M10 F10.1, F10.2 and F10.3. Then: the rest of M5 F5.5 and M2 F2.5, F2.6.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -62,6 +62,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.6 (rest) — `feat(web): screens for installation and for each officer's first password and authenticator`
+- **Built:** one page leads the first Super Admin, Lab Manager and Auditor through the six signatures of the installation. Another page sets each officer's password and authenticator, on both servers. SRS: FR-ADM-04, FR-AUTH-01, FR-AUD-09.
+- **Tried by hand** on an empty system with the built programs, software tokens and a browser. Wrong token, wrong code, an expired set-up and a page loaded again in the middle all behaved as they should. No password, PIN or key was found in the logs or in the browser's storage.
+- **The installation guide was followed step by step** (sections 5 to 11.3) and corrected where it did not work: file rights of certificates and lists, and an account that was made too late.
+- **Read first:** installation guide section 11, user guide section 1.0, `web/src/installation.tsx`, `web/src/firstPassword.tsx`
+- **Check this:** Q12 (a forgotten password has no remedy yet), Q18, Q24; the two pages have no mockup.
+- **Not done / uncertain:** a real token, Windows, two computers and the systemd units were not tried. A signing window that still waits when its page is closed stays open.
 
 ### [ ] M6 · F6.14, F6.11, F6.12 — `feat(web): the Auditor's pages as a second build of the web`, `feat(auditor): hold the cases of a bad evidence file and put what changed in the signed release`, `feat(api): the Lab Manager sees holds and alerts and signs the release`
 - **Built:** the Auditor signs in on the Auditor server itself and sees checks, ledger, alerts, incidents and the audit log, also when the main server is off. The Lab Manager sees holds and alerts on the main server and signs the release second. A changed or missing evidence file now holds its case. SRS: FR-AUD-09, FR-DASH-03, FR-ALR-01, FR-ALR-03, FR-ALR-04.
