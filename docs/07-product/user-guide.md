@@ -259,7 +259,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - If the Auditor server cannot be reached, the page and the dashboard say so. They do not show "no alerts".
 - **After a change was found:** you and the Auditor open the emergency account and put the right values back from the Auditor's copy (installation guide, section 13).
 - **Hold release:** the Auditor writes the incident record and signs first. Until then the page says it is waiting. Then tick that you agree and select **Sign with DSC and release the hold**. The signing program shows the record before it signs. The case stays on hold until you have signed.
-- **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard lists it under "Waiting for your signature" as "User change". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same.
+- **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard lists it under "Waiting for your signature" as "User change". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same. No user can have the user ID `auditor-server`, in any letters: the Auditor server signs under that name.
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report:** open the case from **Dashboard** (**Items**, or **Reopen** for a closed case).
   1. Under **Reopen for an amended report**, choose the items to examine again and give the reason.

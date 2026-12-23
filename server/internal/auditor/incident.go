@@ -27,7 +27,7 @@ import (
 
 // serverName and serverRole are who hold.placed names: the Auditor server itself, not an officer.
 const (
-	serverName = "auditor-server"
+	serverName = users.ServerName
 	serverRole = "auditor_server"
 )
 

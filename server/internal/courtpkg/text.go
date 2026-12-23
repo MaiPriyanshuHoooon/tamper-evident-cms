@@ -147,7 +147,8 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 		}
 		for _, s := range e.Signatures {
 			name := ""
-			if u, ok := h.At(e.N, s.By); ok {
+			// The Auditor server signs a hold: it is no user, whatever the history holds under its name.
+			if u, ok := h.At(e.N, s.By); ok && c.Action != HoldPlaced {
 				name = ", " + Clean(u.Name)
 			}
 			fmt.Fprintf(&out, "   Signed by: %s%s\n", Clean(s.By), name)

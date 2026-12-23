@@ -33,6 +33,9 @@ func Check(ctx context.Context, tx *sql.Tx, content []byte) error {
 	if err != nil {
 		return err
 	}
+	if err := reserved(0, content); err != nil {
+		return err
+	}
 	_, err = projectWith(blocks, content)
 	return err
 }

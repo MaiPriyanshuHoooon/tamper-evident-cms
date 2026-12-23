@@ -178,6 +178,13 @@ func judgeLast(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool,
 		return projection{}, err
 	}
 	n := blocks[len(blocks)-1].N
+	e, err := ledger.ParseEnvelope(blocks[len(blocks)-1].Envelope)
+	if err == nil {
+		err = reserved(n, e.Content)
+	}
+	if err != nil {
+		return projection{}, err
+	}
 	if len(p.checked) == 0 || p.checked[len(p.checked)-1].n != n {
 		return projection{}, refuse(n, "not a user action")
 	}
