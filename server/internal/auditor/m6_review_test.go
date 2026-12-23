@@ -451,6 +451,26 @@ func TestM6S3_ARecordThatWaitedForItsReceiptRaisesOneAlertForTheOutage_FR_AUD_06
 	}
 }
 
+// M3: a hold of one case that came with a restore does not stand for the hold of the whole ledger.
+func TestM6M3_AHoldOfOneCaseDoesNotStandInTheWayOfTheWholeLedger_FR_AUD_13(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	var alert int64
+	if err := s.admin.QueryRow(`INSERT INTO alerts (time, kind, detail, after_check)
+		VALUES (now(), 'restored', '[]', (SELECT coalesce(max(id), 0) FROM checks)) RETURNING alert_no`).Scan(&alert); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.admin.Exec(`INSERT INTO holds (alert_no, case_ref, since, after_check)
+		VALUES ($1, $2, now(), (SELECT coalesce(max(id), 0) FROM checks))`, alert, caseA); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.aud.Restored(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s.wantHeld(t, "", caseA)
+}
+
 // M2: a release that arrives while a comparison is finishing waits for it, and does not lift a hold whose
 // difference that comparison found again.
 func TestM6M2_AReleaseWaitsForAComparisonThatIsFinishing_FR_ALR_04(t *testing.T) {

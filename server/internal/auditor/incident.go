@@ -807,7 +807,8 @@ func (a *Auditor) Restored(ctx context.Context) error {
 	var held bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.holds h JOIN public.alerts al ON al.alert_no = h.alert_no
 		LEFT JOIN public.releases r ON r.alert_no = h.alert_no AND r.case_ref = h.case_ref
-		WHERE al.kind = $1 AND r.alert_no IS NULL AND h.after_check = (SELECT coalesce(max(id), 0) FROM public.checks))`,
+		WHERE al.kind = $1 AND h.case_ref = '' AND r.alert_no IS NULL
+		AND h.after_check = (SELECT coalesce(max(id), 0) FROM public.checks))`,
 		alertRestored).Scan(&held); err != nil {
 		return fmt.Errorf("auditor: restored: %w", err)
 	}
