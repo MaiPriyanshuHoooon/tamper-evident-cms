@@ -131,6 +131,9 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 			overdue = append(overdue, v.Target)
 		}
 		v.Received = received
+		if err := a.limitAlert(ctx, tx, v, false); err != nil {
+			return err
+		}
 		if prev, err = appendEntry(ctx, tx, prev, v, used); err != nil {
 			return err
 		}
@@ -211,6 +214,9 @@ func (a *Auditor) logOwn(ctx context.Context, tx *sql.Tx, e auditlog.Event) erro
 	if v.Event, err = auditlog.Parse(raw); err != nil {
 		return err
 	}
+	if err := a.limitAlert(ctx, tx, v, true); err != nil {
+		return err
+	}
 	prev, entries, err := lastLink(ctx, tx)
 	if err != nil {
 		return err
@@ -220,6 +226,34 @@ func (a *Auditor) logOwn(ctx context.Context, tx *sql.Tx, e auditlog.Event) erro
 		return fmt.Errorf("auditor: store an audit entry: %w", err)
 	}
 	return a.keepHead(ctx, tx, entries+1, code)
+}
+
+// floodQuiet is how long no limit of the audit log must have been reached before the next one raises an alert.
+const floodQuiet = time.Hour
+
+// limitAlert raises the alert of an entry that says a limit of the audit log was reached: one for a flood, not one
+// for each of its minutes. It is called before v is stored, in tx, which holds lockEvents. The floods of the main
+// server and of this server's own addresses, and of each known user, are told apart.
+func (a *Auditor) limitAlert(ctx context.Context, tx *sql.Tx, v AuditEntry, own bool) error {
+	if v.Action != auditlog.ActionLimit {
+		return nil
+	}
+	var running bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.audit_log
+		WHERE action = 'audit.limit' AND user_id = $1 AND (main_no IS NULL) = $2 AND received > $3)`,
+		v.UserID, own, v.Received.Add(-floodQuiet)).Scan(&running); err != nil {
+		return fmt.Errorf("auditor: the entries of the limit: %w", err)
+	}
+	if running {
+		return nil
+	}
+	whose := "requests that nobody has signed in for"
+	if v.UserID != "" {
+		whose = "the user " + v.UserID
+	}
+	_, err := a.raise(ctx, tx, AlertAuditLog, nil,
+		"a limit of the audit log was reached for "+whose+": further entries are only counted")
+	return err
 }
 
 // recordOwn takes lockEvents and adds the event of a request of this server's own pages, by the Auditor's clock.

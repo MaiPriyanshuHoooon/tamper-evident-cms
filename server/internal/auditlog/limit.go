@@ -22,7 +22,7 @@ const (
 	limitInAll      = 600
 	limitMinute     = time.Minute
 
-	actionLimit   = "audit.limit"    // a limit was reached
+	ActionLimit   = "audit.limit"    // a limit was reached
 	actionLeftOut = "audit.left_out" // how many more requests had no entry
 )
 
@@ -95,7 +95,7 @@ func (l *Limit) admit(from source) bool {
 			})
 		}
 		if l.left[over] == 0 {
-			notes = append(notes, limitNote{actionLimit, over, ""})
+			notes = append(notes, limitNote{ActionLimit, over, ""})
 		}
 		l.left[over]++
 	}
