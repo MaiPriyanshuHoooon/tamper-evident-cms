@@ -139,15 +139,10 @@ func (a *Auditor) Incident(ctx context.Context, alert int64) (Incident, error) {
 
 // officer returns the record of an active user with the role, from the Auditor's own blocks.
 func (a *Auditor) officer(ctx context.Context, id string, role auth.Role) (users.User, error) {
-	blocks, err := a.blocksOf(ctx, `case_ref IS NULL ORDER BY n`)
+	u, known, err := a.userNow(ctx, id)
 	if err != nil {
 		return users.User{}, err
 	}
-	h, err := users.HistoryOf(blocks)
-	if err != nil {
-		return users.User{}, fmt.Errorf("auditor: stored user blocks: %w", err)
-	}
-	u, known := h.At(int64(1)<<62, id) // as of now
 	if !known || !u.Active || u.Role != role {
 		return users.User{}, refusedf("%q is not an active %s", id, role)
 	}

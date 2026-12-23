@@ -56,6 +56,8 @@ type Config struct {
 	// Auditor is the connection to the Auditor server. Without it no case is compared with the Auditor's copy,
 	// and no report is released or downloaded.
 	Auditor *feed.Sender
+	// Accounts is whom the sign-in endpoints serve; nil means the users of DB.
+	Accounts Accounts
 }
 
 // The officers who work on case records. No admin or Auditor role is among them (CLAUDE.md §6).
@@ -71,16 +73,11 @@ func Routes(cfg Config) []Route {
 	if cfg.Auditor == nil {
 		cfg.Auditor = feed.Offline(cfg.AuditorKey)
 	}
-	s := &signIns{cfg: cfg, challenges: newChallenges(), failures: newLimiter()}
 	a := &actions{cfg: cfg, lists: &auth.RevocationLists{DB: cfg.DB}}
 	up := &uploads{cfg: cfg}
 	d := &drafts{cfg: cfg}
 	l := &lists{cfg: cfg}
-	routes := []Route{
-		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Quiet: true, Handle: s.challenge},
-		{Method: "POST", Path: "/api/sign-in", Public: true, Handle: s.signIn},
-		{Method: "POST", Path: "/api/sign-out", Roles: auth.Roles(), Handle: s.signOut},
-		{Method: "GET", Path: "/api/me", Quiet: true, Roles: auth.Roles(), Handle: s.me},
+	routes := append(signInRoutes(cfg, auth.Roles()), []Route{
 		{Method: "POST", Path: "/api/actions/prepare", Roles: officers, Handle: a.prepare},
 		{Method: "POST", Path: "/api/actions/commit", Roles: officers, Handle: a.commit},
 		{Method: "POST", Path: "/api/actions/{id}/reveal", Roles: []auth.Role{auth.Analyst}, Handle: a.reveal},
@@ -100,17 +97,38 @@ func Routes(cfg Config) []Route {
 		{Method: "GET", Path: "/api/cases/record", Roles: officers, Handle: l.record},
 		{Method: "GET", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.list},
 		{Method: "GET", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.read},
-	}
+	}...)
 	routes = append(routes, l.filesRoutes()...)
+	return ownPagesOnly(cfg, routes)
+}
+
+// signInRoutes are sign-in, sign-out and "who am I", for the roles that may use these pages.
+func signInRoutes(cfg Config, roles []auth.Role) []Route {
+	s := &signIns{cfg: cfg, accounts: cfg.accounts(), challenges: newChallenges(), failures: newLimiter()}
+	return []Route{
+		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Quiet: true, Handle: s.challenge},
+		{Method: "POST", Path: "/api/sign-in", Public: true, Handle: s.signIn},
+		{Method: "POST", Path: "/api/sign-out", Roles: roles, Handle: s.signOut},
+		{Method: "GET", Path: "/api/me", Quiet: true, Roles: roles, Handle: s.me},
+	}
+}
+
+// AccountRoutes returns sign-in and account set-up alone, for pages whose users all have the roles: the Auditor
+// server's. Like Routes, the server calls it once.
+func AccountRoutes(cfg Config, roles []auth.Role) []Route {
+	return append(ownPagesOnly(cfg, signInRoutes(cfg, roles)), accountSetupRoutes(newSetup(cfg))...)
+}
+
+func ownPagesOnly(cfg Config, routes []Route) []Route {
 	for i := range routes {
-		routes[i].Handle = onlyOwnPages(cfg.Origin, routes[i].Handle)
+		routes[i].Handle = OnlyOwnPages(cfg.Origin, routes[i].Handle)
 		routes[i].now = cfg.Now
 	}
 	return routes
 }
 
-// onlyOwnPages puts the check of ownPage before a handler, on every route.
-func onlyOwnPages(origin string, next func(http.ResponseWriter, *http.Request, *auth.Session)) func(http.ResponseWriter, *http.Request, *auth.Session) {
+// OnlyOwnPages puts the check of ownPage before a handler, on every route.
+func OnlyOwnPages(origin string, next func(http.ResponseWriter, *http.Request, *auth.Session)) func(http.ResponseWriter, *http.Request, *auth.Session) {
 	return func(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 		if ownPage(w, r, origin) {
 			next(w, r, sess)
@@ -124,6 +142,11 @@ func onlyOwnPages(origin string, next func(http.ResponseWriter, *http.Request, *
 // of sessions (audit.go). A part of a path written as {name} stands for any one
 // part, which the handler reads with r.PathValue.
 func New(routes []Route, sessions auth.Sessions) (http.Handler, error) {
+	return Serve(routes, Config{DB: sessions.DB}.accounts())
+}
+
+// Serve is New with the sessions and the audit log of accounts.
+func Serve(routes []Route, accounts Accounts) (http.Handler, error) {
 	byKey := map[string]Route{}
 	for _, rt := range routes {
 		key := rt.Method + " " + rt.Path
@@ -143,23 +166,23 @@ func New(routes []Route, sessions auth.Sessions) (http.Handler, error) {
 	if i := slices.IndexFunc(table, func(rt Route) bool { return rt.now != nil }); i >= 0 {
 		now = table[i].now
 	}
-	anon := limited(now, sessions.DB)
+	anon := limited(now, accounts)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, event := auditlog.ForRequest(r.Context())
 		r = r.WithContext(ctx)
-		a := &audited{ResponseWriter: w, r: r, db: sessions.DB, event: event, anon: anon}
+		a := &audited{ResponseWriter: w, r: r, accounts: accounts, event: event, anon: anon}
 		returned := false
 		defer func() { a.finish(returned) }()
-		serve(a, r, table, sessions)
+		serve(a, r, table, accounts)
 		returned = true
 	}), nil
 }
 
-func serve(a *audited, r *http.Request, table []Route, sessions auth.Sessions) {
+func serve(a *audited, r *http.Request, table []Route, accounts Accounts) {
 	i := slices.IndexFunc(table, func(rt Route) bool { return rt.Method == r.Method && matches(rt.Path, r) })
 	if i < 0 {
 		// Who asked for what is not there is recorded too.
-		sess, status := signedIn(r, sessions)
+		sess, status := signedIn(r, accounts)
 		if status == http.StatusInternalServerError {
 			http.Error(a, http.StatusText(status), status)
 			return
@@ -174,7 +197,7 @@ func serve(a *audited, r *http.Request, table []Route, sessions auth.Sessions) {
 		rt.Handle(a, r, nil)
 		return
 	}
-	sess, status := authorise(r, rt, sessions)
+	sess, status := authorise(r, rt, accounts)
 	a.sess = sess
 	if status != 0 {
 		http.Error(a, http.StatusText(status), status)
@@ -209,12 +232,12 @@ func matches(path string, r *http.Request) bool {
 }
 
 // signedIn returns the session of the request, or the HTTP status that says why there is none.
-func signedIn(r *http.Request, sessions auth.Sessions) (*auth.Session, int) {
-	c, err := r.Cookie(CookieName)
+func signedIn(r *http.Request, accounts Accounts) (*auth.Session, int) {
+	c, err := r.Cookie(accounts.Cookie())
 	if err != nil {
 		return nil, http.StatusUnauthorized
 	}
-	sess, err := sessions.Lookup(r.Context(), c.Value, time.Now())
+	sess, err := accounts.Lookup(r.Context(), c.Value)
 	if errors.Is(err, auth.ErrNoSession) {
 		return nil, http.StatusUnauthorized
 	}
@@ -226,8 +249,8 @@ func signedIn(r *http.Request, sessions auth.Sessions) (*auth.Session, int) {
 
 // authorise returns the session, or the HTTP status that refuses the request. With a refusal of a signed-in
 // user it returns the session too, so that the audit log names him or her.
-func authorise(r *http.Request, rt Route, sessions auth.Sessions) (*auth.Session, int) {
-	sess, status := signedIn(r, sessions)
+func authorise(r *http.Request, rt Route, accounts Accounts) (*auth.Session, int) {
+	sess, status := signedIn(r, accounts)
 	if status != 0 {
 		return nil, status
 	}

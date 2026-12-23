@@ -79,10 +79,10 @@ func (s Secrets) seal(userID string, totpSecret []byte) ([]byte, error) {
 // ErrAlreadySet means the account has a password and an authenticator.
 var ErrAlreadySet = errors.New("auth: the account is already set up")
 
-// CreateCredentials stores the first password hash and TOTP secret of e.UserID and queues e, in one
-// transaction. step is the TOTP step the officer proved the authenticator with, so that the same code cannot
-// sign in. It never replaces a stored row: it returns ErrAlreadySet.
-func (s Secrets) CreateCredentials(ctx context.Context, db *sql.DB, passwordHash string, totpSecret []byte, step int64, e auditlog.Event) error {
+// CreateCredentials stores the first password hash and TOTP secret of e.UserID and records e, both or neither.
+// step is the TOTP step the officer proved the authenticator with, so that the same code cannot sign in. It
+// never replaces a stored row: it returns ErrAlreadySet.
+func (s Secrets) CreateCredentials(ctx context.Context, store Store, passwordHash string, totpSecret []byte, step int64, e auditlog.Event) error {
 	if len(totpSecret) < minTOTPSecret {
 		return errShortTOTPSecret
 	}
@@ -90,31 +90,7 @@ func (s Secrets) CreateCredentials(ctx context.Context, db *sql.DB, passwordHash
 	if err != nil {
 		return err
 	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("auth: begin: %w", err)
-	}
-	defer tx.Rollback() // no-op after Commit
-	res, err := tx.ExecContext(ctx, `
-		INSERT INTO user_secrets (user_id, password_hash, totp_enc, totp_last_step)
-		VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING`,
-		e.UserID, passwordHash, enc, step)
-	if err != nil {
-		return fmt.Errorf("auth: store credentials: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil {
-		return fmt.Errorf("auth: store credentials: %w", err)
-	} else if n != 1 {
-		return ErrAlreadySet
-	}
-	if err := auditlog.Queue(ctx, tx, e); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("auth: commit: %w", err)
-	}
-	auditlog.Written(ctx)
-	return nil
+	return store.NewCredentials(ctx, passwordHash, enc, step, e)
 }
 
 func (s Secrets) decrypt(userID string, enc []byte) ([]byte, error) {
@@ -142,11 +118,16 @@ type Caller struct {
 // Identify reports who is trying. It checks no password or code, and records
 // nothing.
 func (s Secrets) Identify(ctx context.Context, db *sql.DB, userID string, a Attempt, expected []byte, roots *x509.CertPool, now time.Time) (Caller, error) {
-	acct, role, found, err := s.load(ctx, db, userID)
+	return s.IdentifyIn(ctx, Database(db), userID, a, expected, roots, now)
+}
+
+// IdentifyIn is Identify on the accounts of store.
+func (s Secrets) IdentifyIn(ctx context.Context, store Store, userID string, a Attempt, expected []byte, roots *x509.CertPool, now time.Time) (Caller, error) {
+	acct, role, found, err := s.load(ctx, store, userID)
 	if err != nil || !found {
 		return Caller{}, err
 	}
-	err = CheckToken(ctx, db, a, acct.CertSHA256, expected, roots, now)
+	err = CheckToken(ctx, store.Lists(), a, acct.CertSHA256, expected, roots, now)
 	if err != nil && !errors.Is(err, ErrSignInRefused) {
 		return Caller{}, err
 	}
@@ -191,11 +172,11 @@ func CurrentList(ctx context.Context, db *sql.DB, chain []*x509.Certificate, roo
 const unknownUser = "unknown"
 
 // RefuseLimited records an attempt that a limit stopped before any factor was checked.
-func (Secrets) RefuseLimited(ctx context.Context, db *sql.DB, userID string, c Caller, ip string, now time.Time) error {
+func (Secrets) RefuseLimited(ctx context.Context, store Store, userID string, c Caller, ip string, now time.Time) error {
 	if !c.Known {
 		userID = unknownUser
 	}
-	return auditlog.Queue(ctx, db, auditlog.Event{Time: now, UserID: userID, Role: c.Role, IP: ip, Action: "signin", Result: "refused:limit"})
+	return store.Record(ctx, auditlog.Event{Time: now, UserID: userID, Role: c.Role, IP: ip, Action: "signin", Result: "refused:limit"})
 }
 
 // noAccountHash stands in for the hash of a user who does not exist. Checking a
@@ -205,31 +186,43 @@ var noAccountHash = fmt.Sprintf("$argon2id$v=%d$%s$%s$%s", argon2.Version, argon
 
 // Authenticate runs SignIn for userID against the stored account, then checks
 // that the certificate is not withdrawn (CurrentList). On success
-// it records the used TOTP step, creates the session and queues a "signin ok"
-// event in one transaction, with the permanent sign-in record. On a refusal it queues only the refusal event and
+// it records the used TOTP step, creates the session and records a "signin ok"
+// event in one transaction, with the permanent sign-in record. On a refusal it records only the refusal event and
 // returns the refusal error. Other errors are returned as they are.
 func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a Attempt, expected []byte, ip string, roots *x509.CertPool, now time.Time) (string, Session, error) {
-	acct, role, found, err := s.load(ctx, db, userID)
+	return s.AuthenticateIn(ctx, Database(db), userID, a, expected, ip, roots, now)
+}
+
+// AuthenticateIn is Authenticate on the accounts of store.
+func (s Secrets) AuthenticateIn(ctx context.Context, store Store, userID string, a Attempt, expected []byte, ip string, roots *x509.CertPool, now time.Time) (string, Session, error) {
+	refused := func(userID, role string, cause error) (string, Session, error) {
+		e := auditlog.Event{Time: now, UserID: userID, Role: role, IP: ip, Action: "signin", Result: "refused:" + Reason(cause)}
+		if err := store.Record(ctx, e); err != nil {
+			return "", Session{}, err
+		}
+		return "", Session{}, cause
+	}
+	acct, role, found, err := s.load(ctx, store, userID)
 	if err != nil {
 		return "", Session{}, err
 	}
 	if !found {
 		_ = CheckPassword(noAccountHash, a.Password) // the work only; there is nothing to match
-		return "", Session{}, s.refused(ctx, db, unknownUser, "", ip, now, refuse("password"))
+		return refused(unknownUser, "", refuse("password"))
 	}
 	step, err := SignIn(acct, a, expected, roots, now)
 	if err == nil {
-		_, err = CurrentList(ctx, db, a.Chain, roots, acct.CertSHA256, now)
+		_, err = CurrentList(ctx, store.Lists(), a.Chain, roots, acct.CertSHA256, now)
 		if err != nil && !errors.Is(err, ErrSignInRefused) {
 			return "", Session{}, err
 		}
 	}
 	if err != nil {
-		return "", Session{}, s.refused(ctx, db, userID, role, ip, now, err)
+		return refused(userID, role, err)
 	}
-	token, sess, err := s.record(ctx, db, acct, step, ip, now)
-	if errors.Is(err, errReplay) {
-		return "", Session{}, s.refused(ctx, db, userID, role, ip, now, refuse("code"))
+	token, sess, err := store.StartSession(ctx, acct, step, ip, now)
+	if errors.Is(err, ErrReplay) {
+		return refused(userID, role, refuse("code"))
 	}
 	if err != nil {
 		return "", Session{}, err
@@ -237,74 +230,19 @@ func (s Secrets) Authenticate(ctx context.Context, db *sql.DB, userID string, a 
 	return token, sess, nil
 }
 
-// errReplay means another sign-in used the TOTP step first.
-var errReplay = errors.New("auth: TOTP step already used")
-
-func (s Secrets) load(ctx context.Context, db *sql.DB, userID string) (acct Account, role string, found bool, err error) {
+// load reads an account and opens its authenticator secret.
+func (s Secrets) load(ctx context.Context, store Store, userID string) (acct Account, role string, found bool, err error) {
 	// PostgreSQL text cannot hold a NUL, so no account has such an ID.
 	if strings.ContainsRune(userID, 0) {
 		return Account{}, "", false, nil
 	}
-	var fpr, enc []byte
-	err = db.QueryRowContext(ctx, `
-		SELECT u.active, u.role, u.cert_sha256, k.password_hash, k.totp_enc, k.totp_last_step
-		FROM users u JOIN user_secrets k ON k.user_id = u.user_id
-		WHERE u.user_id = $1`, userID).
-		Scan(&acct.Active, &role, &fpr, &acct.PasswordHash, &enc, &acct.LastTOTPStep)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Account{}, "", false, nil
-	}
-	if err != nil {
-		return Account{}, "", false, fmt.Errorf("auth: load account: %w", err)
-	}
-	acct.UserID = userID
-	if copy(acct.CertSHA256[:], fpr) != len(acct.CertSHA256) {
-		return Account{}, "", false, errors.New("auth: stored certificate fingerprint has the wrong length")
-	}
-	if acct.TOTPSecret, err = s.decrypt(userID, enc); err != nil {
+	stored, found, err := store.Account(ctx, userID)
+	if err != nil || !found {
 		return Account{}, "", false, err
 	}
-	return acct, role, true, nil
-}
-
-// refused queues the refusal event and returns cause, or the queue error if that fails.
-func (Secrets) refused(ctx context.Context, db *sql.DB, userID, role, ip string, now time.Time, cause error) error {
-	e := auditlog.Event{Time: now, UserID: userID, Role: role, IP: ip, Action: "signin", Result: "refused:" + Reason(cause)}
-	if err := auditlog.Queue(ctx, db, e); err != nil {
-		return err
+	acct = stored.Account
+	if acct.TOTPSecret, err = s.decrypt(userID, stored.SealedSecret); err != nil {
+		return Account{}, "", false, err
 	}
-	return cause
-}
-
-// record stores the used step, the session and the "ok" event in one transaction.
-func (Secrets) record(ctx context.Context, db *sql.DB, acct Account, step int64, ip string, now time.Time) (string, Session, error) {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return "", Session{}, fmt.Errorf("auth: begin: %w", err)
-	}
-	defer tx.Rollback() // no-op after Commit
-	res, err := tx.ExecContext(ctx,
-		`UPDATE user_secrets SET totp_last_step = $1 WHERE user_id = $2 AND totp_last_step = $3`,
-		step, acct.UserID, acct.LastTOTPStep)
-	if err != nil {
-		return "", Session{}, fmt.Errorf("auth: store TOTP step: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil {
-		return "", Session{}, fmt.Errorf("auth: store TOTP step: %w", err)
-	} else if n != 1 {
-		return "", Session{}, errReplay
-	}
-	token, sess, err := createSession(ctx, tx, acct.UserID, ip, now)
-	if err != nil {
-		return "", Session{}, err
-	}
-	e := auditlog.Event{Time: now, UserID: acct.UserID, Role: string(sess.Role), IP: ip, Action: "signin", Result: "ok"}
-	if err := auditlog.Queue(ctx, tx, e); err != nil {
-		return "", Session{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return "", Session{}, fmt.Errorf("auth: commit: %w", err)
-	}
-	auditlog.Written(ctx)
-	return token, sess, nil
+	return acct, stored.Role, true, nil
 }

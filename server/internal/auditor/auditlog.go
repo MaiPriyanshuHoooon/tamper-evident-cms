@@ -1,8 +1,9 @@
 package auditor
 
-// The audit log of the main server (FR-LOG-01, FR-ADM-02, SDS §2.5, §11). The main server is not trusted: what
-// it sends is stored once and never changed, and a number that is missing or used again is an alert. Nothing of
-// the log is given back over the link between the servers.
+// The audit log (FR-LOG-01, FR-ADM-02, SDS §2.5, §11): the events of the main server and of this server's own
+// pages, in one chain. The main server is not trusted: what it sends is stored once and never changed, and a
+// number that is missing or used again is an alert. An entry of this server's own has no number of the main
+// server and plays no part in that. Nothing of the log is given back over the link between the servers.
 
 import (
 	"context"
@@ -31,7 +32,7 @@ const (
 
 // AuditEntry is one stored event of the audit log.
 type AuditEntry struct {
-	No       int64     // the number the main server gave it; 0 for an event of the Auditor's own
+	No       int64     // the number the main server gave it; 0 for an entry of this server's own pages
 	Received time.Time // by the Auditor's clock
 	auditlog.Event
 }
@@ -52,9 +53,10 @@ const (
 )
 
 func scanEntry(rows interface{ Scan(...any) error }, before ...any) (v AuditEntry, again bool, code []byte, err error) {
-	err = rows.Scan(append(before, &v.No, &v.Received, &again, &v.Time, &v.UserID, &v.Role, &v.IP, &v.Action, &v.Target,
+	var no sql.NullInt64
+	err = rows.Scan(append(before, &no, &v.Received, &again, &v.Time, &v.UserID, &v.Role, &v.IP, &v.Action, &v.Target,
 		&v.Result, &code)...)
-	v.Received, v.Time = v.Received.UTC(), v.Time.UTC()
+	v.No, v.Received, v.Time = no.Int64, v.Received.UTC(), v.Time.UTC()
 	return v, again, code, err
 }
 
@@ -84,13 +86,12 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 	if err := lock(ctx, tx, lockEvents); err != nil {
 		return err
 	}
-	var highest, entries int64
-	var code []byte
-	var lastAgain bool
-	err = tx.QueryRowContext(ctx, `SELECT code FROM public.audit_log ORDER BY event_no DESC LIMIT 1`).Scan(&code)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	prev, entries, err := lastLink(ctx, tx)
+	if err != nil {
 		return err
 	}
+	var highest int64
+	var lastAgain bool
 	// The run of numbers used again is that of the main server's own entries.
 	err = tx.QueryRowContext(ctx, `SELECT again FROM public.audit_log WHERE main_no IS NOT NULL ORDER BY event_no DESC LIMIT 1`).Scan(&lastAgain)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -99,12 +100,6 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 	if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(main_no), 0) FROM public.audit_log`).Scan(&highest); err != nil {
 		return err
 	}
-	err = tx.QueryRowContext(ctx, `SELECT entries FROM public.audit_heads ORDER BY id DESC LIMIT 1`).Scan(&entries)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-	var prev [32]byte
-	copy(prev[:], code)
 
 	var alerts []string
 	stored := int64(0)
@@ -131,12 +126,7 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 			alerts = append(alerts, fmt.Sprintf("entry %d of the audit log could not be read on the main server: its queue was written by hand", v.No))
 		}
 		v.Received = received
-		if prev, err = link(prev, v, used); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO public.audit_log (`+auditColumns+`, alg)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'SHA-256')`,
-			v.No, v.Received, used, v.Time, v.UserID, v.Role, v.IP, v.Action, v.Target, v.Result, prev[:]); err != nil {
+		if prev, err = appendEntry(ctx, tx, prev, v, used); err != nil {
 			return err
 		}
 		highest, lastAgain, stored = max(highest, v.No), used, stored+1
@@ -160,6 +150,35 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 	return nil
 }
 
+// lastLink returns the code of the newest entry and the number of entries, from the newest head. tx holds
+// lockEvents.
+func lastLink(ctx context.Context, tx *sql.Tx) (prev [32]byte, entries int64, err error) {
+	var code []byte
+	err = tx.QueryRowContext(ctx, `SELECT code FROM public.audit_log ORDER BY event_no DESC LIMIT 1`).Scan(&code)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return prev, 0, err
+	}
+	copy(prev[:], code)
+	err = tx.QueryRowContext(ctx, `SELECT entries FROM public.audit_heads ORDER BY id DESC LIMIT 1`).Scan(&entries)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return prev, 0, err
+	}
+	return prev, entries, nil
+}
+
+// appendEntry adds v after the entry with the code prev and returns its own code.
+func appendEntry(ctx context.Context, tx *sql.Tx, prev [32]byte, v AuditEntry, again bool) ([32]byte, error) {
+	code, err := link(prev, v, again)
+	if err != nil {
+		return code, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO public.audit_log (`+auditColumns+`, alg)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'SHA-256')`,
+		sql.NullInt64{Int64: v.No, Valid: v.No != 0}, v.Received, again, v.Time, v.UserID, v.Role, v.IP, v.Action,
+		v.Target, v.Result, code[:])
+	return code, err
+}
+
 func (a *Auditor) keepHead(ctx context.Context, x auditlog.Execer, entries int64, code [32]byte) error {
 	_, err := x.ExecContext(ctx, `INSERT INTO public.audit_heads (time, entries, alg, code) VALUES ($1, $2, 'SHA-256', $3)`,
 		a.now().UTC(), entries, code[:])
@@ -177,27 +196,24 @@ func (a *Auditor) logOwn(ctx context.Context, tx *sql.Tx, e auditlog.Event) erro
 	if v.Event, err = auditlog.Parse(raw); err != nil {
 		return err
 	}
-	var code []byte
-	var entries int64
-	err = tx.QueryRowContext(ctx, `SELECT code FROM public.audit_log ORDER BY event_no DESC LIMIT 1`).Scan(&code)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	prev, entries, err := lastLink(ctx, tx)
+	if err != nil {
 		return err
 	}
-	err = tx.QueryRowContext(ctx, `SELECT entries FROM public.audit_heads ORDER BY id DESC LIMIT 1`).Scan(&entries)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	code, err := appendEntry(ctx, tx, prev, v, false)
+	if err != nil {
+		return fmt.Errorf("auditor: store an audit entry: %w", err)
+	}
+	return a.keepHead(ctx, tx, entries+1, code)
+}
+
+// recordOwn takes lockEvents and adds the event of a request of this server's own pages, by the Auditor's clock.
+func (a *Auditor) recordOwn(ctx context.Context, tx *sql.Tx, e auditlog.Event) error {
+	if err := lock(ctx, tx, lockEvents); err != nil {
 		return err
 	}
-	var prev [32]byte
-	copy(prev[:], code)
-	if prev, err = link(prev, v, false); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO public.audit_log (`+auditColumns+`, alg)
-			VALUES (NULL, $1, false, $2, $3, $4, $5, $6, $7, $8, $9, 'SHA-256')`,
-		v.Received, v.Time, v.UserID, v.Role, v.IP, v.Action, v.Target, v.Result, prev[:]); err != nil {
-		return err
-	}
-	return a.keepHead(ctx, tx, entries+1, prev)
+	e.Time = a.now()
+	return a.logOwn(ctx, tx, e)
 }
 
 // raise stores one alert.

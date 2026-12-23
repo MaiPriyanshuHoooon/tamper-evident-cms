@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
-	"database/sql"
 	"encoding/base32"
 	"encoding/base64"
 	"encoding/hex"
@@ -47,6 +46,7 @@ const unknownUser = "unknown"
 
 type setup struct {
 	cfg        Config
+	accounts   Accounts
 	lists      *auth.RevocationLists
 	prepared   *held[preparedStep] // installation steps waiting for a signature
 	challenges *challenges         // its own: a challenge of the sign-in is not one of set-up
@@ -60,14 +60,23 @@ type setup struct {
 // SetupRoutes returns the endpoints of installation and account set-up. What is waiting and the counts of
 // attempts belong to the routes of one call, so the server calls it once.
 func SetupRoutes(cfg Config) []Route {
-	s := &setup{cfg: cfg, lists: &auth.RevocationLists{DB: cfg.DB},
-		prepared:   newHeld[preparedStep](preparedLife, preparedPerAddress, preparedAtOnce),
-		challenges: newChallenges(), failures: newLimiter(),
-		pending: pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}}}
-	return []Route{
+	s := newSetup(cfg)
+	return append([]Route{
 		{Method: "GET", Path: "/api/setup/installation", Public: true, Quiet: true, Handle: s.installation},
 		{Method: "POST", Path: "/api/setup/installation/prepare", Public: true, Handle: s.prepare},
 		{Method: "POST", Path: "/api/setup/installation/commit", Public: true, Handle: s.commit},
+	}, accountSetupRoutes(s)...)
+}
+
+func newSetup(cfg Config) *setup {
+	return &setup{cfg: cfg, accounts: cfg.accounts(), lists: &auth.RevocationLists{DB: cfg.DB},
+		prepared:   newHeld[preparedStep](preparedLife, preparedPerAddress, preparedAtOnce),
+		challenges: newChallenges(), failures: newLimiter(),
+		pending: pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}}}
+}
+
+func accountSetupRoutes(s *setup) []Route {
+	return []Route{
 		{Method: "POST", Path: "/api/setup/challenge", Public: true, Quiet: true, Handle: s.challenge},
 		{Method: "POST", Path: "/api/setup/account", Public: true, Handle: s.begin},
 		{Method: "POST", Path: "/api/setup/account/confirm", Public: true, Handle: s.confirm},
@@ -373,7 +382,7 @@ func (s *setup) challenge(w http.ResponseWriter, r *http.Request, _ *auth.Sessio
 
 // note queues the audit event of a set-up attempt that was not stored. If it cannot, it answers and returns false.
 func (s *setup) note(ctx context.Context, w http.ResponseWriter, r *http.Request, userID, role, reason string) bool {
-	err := auditlog.Queue(ctx, s.cfg.DB, auditlog.Event{Time: s.cfg.Now(), UserID: userID, Role: role,
+	err := s.accounts.Record(ctx, auditlog.Event{Time: s.cfg.Now(), UserID: userID, Role: role,
 		IP: address(r), Action: actionSetup, Result: "refused:" + reason})
 	if err != nil {
 		fail(w, "record a refused set-up", err)
@@ -397,37 +406,28 @@ func (s *setup) admit(ctx context.Context, w http.ResponseWriter, r *http.Reques
 	return wait == 0
 }
 
-// registered reads the certificate of userID from the users table, the working copy. It is the cheap first
-// test: judge asks the ledger.
+// registered reads the certificate of userID from the working copy. It is the cheap first test: judge asks the
+// ledger.
 func (s *setup) registered(ctx context.Context, userID string) (role string, cert [32]byte, found bool, err error) {
 	// PostgreSQL text cannot hold a NUL, so no account has such an ID.
 	if strings.ContainsRune(userID, 0) {
 		return "", cert, false, nil
 	}
-	var fpr []byte
-	err = s.cfg.DB.QueryRowContext(ctx, `SELECT role, cert_sha256 FROM users WHERE user_id = $1`, userID).Scan(&role, &fpr)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", cert, false, nil
-	}
-	if err != nil {
-		return "", cert, false, err
-	}
-	copy(cert[:], fpr)
-	return role, cert, true, nil
+	u, found, err := s.accounts.Registered(ctx, userID)
+	return string(u.Role), u.CertSHA256, found, err
 }
 
 // judge reports why userID may not set up an account with this certificate, or "" if it may: the ledger must
 // hold the user as active with this certificate, and no password may be set.
 func (s *setup) judge(ctx context.Context, userID string, cert [32]byte) (string, error) {
-	u, found, err := users.Current(ctx, s.cfg.DB, userID, s.cfg.Roots, s.lists)
+	u, found, err := s.accounts.Current(ctx, userID)
 	if err != nil {
 		return "", err
 	}
 	if !found || !u.Active || u.CertSHA256 != cert {
 		return "ledger", nil
 	}
-	var set bool
-	err = s.cfg.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM user_secrets WHERE user_id = $1)`, userID).Scan(&set)
+	set, err := s.accounts.HasCredentials(ctx, userID)
 	if err != nil || !set {
 		return "", err
 	}
@@ -466,7 +466,7 @@ func (s *setup) begin(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	userID, reason := unknownUser, "user"
 	if known {
 		userID = f.UserID
-		err = auth.CheckToken(ctx, s.cfg.DB, attempt, cert, expected, s.cfg.Roots, now)
+		err = auth.CheckToken(ctx, s.accounts.Lists(), attempt, cert, expected, s.cfg.Roots, now)
 		if reason = auth.Reason(err); err != nil && reason == "" {
 			fail(w, "account set-up", err)
 			return
@@ -533,7 +533,7 @@ func (s *setup) confirm(w http.ResponseWriter, r *http.Request, _ *auth.Session)
 		return
 	}
 	// The user or the certificate may have changed since the secret was shown.
-	_, err = auth.CurrentList(ctx, s.cfg.DB, p.chain, s.cfg.Roots, p.cert, now)
+	_, err = auth.CurrentList(ctx, s.accounts.Lists(), p.chain, s.cfg.Roots, p.cert, now)
 	reason := auth.Reason(err)
 	if err != nil && reason == "" {
 		fail(w, "account set-up", err)
@@ -546,7 +546,7 @@ func (s *setup) confirm(w http.ResponseWriter, r *http.Request, _ *auth.Session)
 		}
 	}
 	if reason == "" {
-		err = s.cfg.Secrets.CreateCredentials(ctx, s.cfg.DB, p.passwordHash, p.secret, step, auditlog.Event{
+		err = s.cfg.Secrets.CreateCredentials(ctx, s.accounts, p.passwordHash, p.secret, step, auditlog.Event{
 			Time: now, UserID: p.userID, Role: p.role, IP: address(r), Action: actionSetup, Result: "ok"})
 		if errors.Is(err, auth.ErrAlreadySet) {
 			reason = "already-set"

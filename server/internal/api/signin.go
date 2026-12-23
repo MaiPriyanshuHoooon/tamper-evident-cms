@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/x509"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -26,6 +25,7 @@ const maxBody = 32 << 10
 // signIns serves the sign-in, sign-out and "who am I" endpoints.
 type signIns struct {
 	cfg        Config
+	accounts   Accounts
 	challenges *challenges
 	failures   *limiter
 }
@@ -170,7 +170,7 @@ func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session
 	attempt := auth.Attempt{Password: f.Password, Code: f.OTP, Chain: parseChain(f.Chain),
 		Challenge: expected, ChallengeSig: f.Signature}
 
-	caller, err := s.cfg.Secrets.Identify(ctx, s.cfg.DB, f.UserID, attempt, expected, s.cfg.Roots, now)
+	caller, err := s.cfg.Secrets.IdentifyIn(ctx, s.accounts, f.UserID, attempt, expected, s.cfg.Roots, now)
 	if err != nil {
 		fail(w, "sign-in", err)
 		return
@@ -178,7 +178,7 @@ func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session
 	// The attempt is counted before the password is checked, so that guesses
 	// sent at the same moment cannot all pass the limit.
 	if wait := s.failures.admit(now, limitsFor(caller, f.UserID, ip)...); wait > 0 {
-		if err := s.cfg.Secrets.RefuseLimited(ctx, s.cfg.DB, f.UserID, caller, ip, now); err != nil {
+		if err := s.cfg.Secrets.RefuseLimited(ctx, s.accounts, f.UserID, caller, ip, now); err != nil {
 			fail(w, "record a limited sign-in", err)
 			return
 		}
@@ -186,7 +186,7 @@ func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session
 		return
 	}
 
-	token, _, err := s.cfg.Secrets.Authenticate(ctx, s.cfg.DB, f.UserID, attempt, expected, ip, s.cfg.Roots, now)
+	token, _, err := s.cfg.Secrets.AuthenticateIn(ctx, s.accounts, f.UserID, attempt, expected, ip, s.cfg.Roots, now)
 	if errors.Is(err, auth.ErrSignInRefused) {
 		http.Error(w, auth.ErrSignInRefused.Error(), http.StatusUnauthorized)
 		return
@@ -196,33 +196,27 @@ func (s *signIns) signIn(w http.ResponseWriter, r *http.Request, _ *auth.Session
 		return
 	}
 	s.failures.clear(f.UserID)
-	http.SetCookie(w, sessionCookie(token))
+	http.SetCookie(w, sessionCookie(s.accounts.Cookie(), token))
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // sessionCookie is the cookie of a session. Sign-out clears it with the same attributes.
-func sessionCookie(token string) *http.Cookie {
-	return &http.Cookie{Name: CookieName, Value: token, Path: "/", HttpOnly: true, Secure: true,
+func sessionCookie(name, token string) *http.Cookie {
+	return &http.Cookie{Name: name, Value: token, Path: "/", HttpOnly: true, Secure: true,
 		SameSite: http.SameSiteStrictMode}
 }
 
 func (s *signIns) signOut(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
-	c, err := r.Cookie(CookieName)
+	c, err := r.Cookie(s.accounts.Cookie())
 	if err == nil {
-		ctx := context.WithoutCancel(r.Context())
-		err = auth.Sessions{DB: s.cfg.DB}.SignOut(ctx, c.Value, func(tx *sql.Tx) error {
-			return auditlog.Queue(ctx, tx, auditlog.Event{Time: s.cfg.Now(), UserID: sess.UserID,
-				Role: string(sess.Role), IP: address(r), Action: "signout", Result: "ok"})
-		})
-		if err == nil {
-			auditlog.Written(ctx)
-		}
+		err = s.accounts.SignOut(context.WithoutCancel(r.Context()), c.Value, auditlog.Event{Time: s.cfg.Now(),
+			UserID: sess.UserID, Role: string(sess.Role), IP: address(r), Action: "signout", Result: "ok"})
 	}
 	if err != nil {
 		fail(w, "sign-out", err)
 		return
 	}
-	gone := sessionCookie("")
+	gone := sessionCookie(s.accounts.Cookie(), "")
 	gone.MaxAge = -1
 	http.SetCookie(w, gone)
 	w.WriteHeader(http.StatusNoContent)
@@ -230,10 +224,13 @@ func (s *signIns) signOut(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 
 // me tells the page who is signed in, and gives it the CSRF token for its writes.
 func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
-	var name string
-	if err := s.cfg.DB.QueryRowContext(r.Context(), `SELECT name FROM users WHERE user_id = $1`, sess.UserID).Scan(&name); err != nil {
+	u, found, err := s.accounts.Registered(r.Context(), sess.UserID)
+	if err == nil && !found {
+		err = errors.New("the user of the session is not there")
+	}
+	if err != nil {
 		fail(w, "read the signed-in user", err)
 		return
 	}
-	writeJSON(w, map[string]string{"user_id": sess.UserID, "role": string(sess.Role), "name": name, "csrf_token": sess.CSRF})
+	writeJSON(w, map[string]string{"user_id": sess.UserID, "role": string(sess.Role), "name": u.Name, "csrf_token": sess.CSRF})
 }

@@ -25,11 +25,11 @@ const auditWait = 10 * time.Second
 
 // limited is the limit of the entries of requests without a session. Its own entries are of no one request, so no
 // request's context is used.
-func limited(now func() time.Time, db auditlog.Execer) *auditlog.Limit {
+func limited(now func() time.Time, accounts Accounts) *auditlog.Limit {
 	return auditlog.NewLimit(now, func(e auditlog.Event) error {
 		ctx, cancel := context.WithTimeout(context.Background(), auditWait)
 		defer cancel()
-		return auditlog.Queue(ctx, db, e)
+		return accounts.Record(ctx, e)
 	})
 }
 
@@ -37,7 +37,7 @@ func limited(now func() time.Time, db auditlog.Execer) *auditlog.Limit {
 type audited struct {
 	http.ResponseWriter
 	r        *http.Request
-	db       auditlog.Execer
+	accounts Accounts
 	event    *auditlog.Request
 	anon     *auditlog.Limit // of the entries of requests without a session
 	route    *Route          // nil for an address that the server does not have
@@ -110,7 +110,7 @@ func (a *audited) record(status int) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(a.r.Context()), auditWait)
 	defer cancel()
-	if err := auditlog.Queue(ctx, a.db, e); err != nil {
+	if err := a.accounts.Record(ctx, e); err != nil {
 		slog.Error("api: a request was not recorded in the audit log", "action", e.Action, "user", e.UserID,
 			"result", e.Result, "err", err)
 		return false

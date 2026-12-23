@@ -174,3 +174,14 @@ func (s Sessions) End(ctx context.Context, token string) error {
 	}
 	return nil
 }
+
+// NewToken returns a new secret of a session and the SHA-256 under which it is stored.
+func NewToken() (token string, hash []byte, err error) {
+	if token, err = random32(); err != nil {
+		return "", nil, err
+	}
+	return token, tokenHash(token), nil
+}
+
+// TokenHash is the SHA-256 under which the session of token is stored.
+func TokenHash(token string) []byte { return tokenHash(token) }

@@ -47,7 +47,7 @@ func (s *server) serve(ctx context.Context) error {
 	var protocols http.Protocols
 	protocols.SetHTTP1(true)
 	srv := &http.Server{
-		Handler:           handler(endpoints, s.web),
+		Handler:           api.Pages(endpoints, s.web),
 		TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{s.cert}},
 		Protocols:         &protocols,
 		ReadHeaderTimeout: 10 * time.Second,
