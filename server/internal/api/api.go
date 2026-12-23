@@ -34,6 +34,8 @@ type Route struct {
 	Quiet  bool
 	Roles  []auth.Role
 	Handle func(http.ResponseWriter, *http.Request, *auth.Session)
+
+	now func() time.Time // the server's clock, for the limit of anonLimit; set by Routes
 }
 
 // Config is what the endpoints need. Origin is the address of the web pages,
@@ -102,6 +104,7 @@ func Routes(cfg Config) []Route {
 	routes = append(routes, l.filesRoutes()...)
 	for i := range routes {
 		routes[i].Handle = onlyOwnPages(cfg.Origin, routes[i].Handle)
+		routes[i].now = cfg.Now
 	}
 	return routes
 }
@@ -136,10 +139,14 @@ func New(routes []Route, sessions auth.Sessions) (http.Handler, error) {
 		byKey[key] = rt
 	}
 	table := slices.Clone(routes)
+	anon := &anonLimit{now: time.Now, db: sessions.DB}
+	if i := slices.IndexFunc(table, func(rt Route) bool { return rt.now != nil }); i >= 0 {
+		anon.now = table[i].now
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, event := auditlog.ForRequest(r.Context())
 		r = r.WithContext(ctx)
-		a := &audited{ResponseWriter: w, r: r, db: sessions.DB, event: event}
+		a := &audited{ResponseWriter: w, r: r, db: sessions.DB, event: event, anon: anon}
 		returned := false
 		defer func() { a.finish(returned) }()
 		serve(a, r, table, sessions)

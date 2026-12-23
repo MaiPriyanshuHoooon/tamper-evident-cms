@@ -25,6 +25,7 @@ type audited struct {
 	r        *http.Request
 	db       auditlog.Execer
 	event    *auditlog.Request
+	anon     *anonLimit
 	route    *Route        // nil for an address that the server does not have
 	sess     *auth.Session // nil when nobody is signed in, and on a public route
 	started  bool
@@ -57,11 +58,16 @@ func (a *audited) WriteHeader(status int) {
 	a.ResponseWriter.WriteHeader(status)
 }
 
-// record queues the event of the request, unless the handler has stored its own or the request needs none. It
-// reports false when the event could not be stored.
+// record queues the event of the request, unless the handler has stored its own, the request needs none or it is
+// one without a session over the limit (anonlimit.go). It reports false when the event could not be stored.
 func (a *audited) record(status int) bool {
+	a.anon.flush()
 	refused := status >= http.StatusBadRequest
 	if a.event.Done || !refused && a.route != nil && a.route.Quiet {
+		return true
+	}
+	// After a fault of the server it is not known whether there was a session.
+	if a.sess == nil && status < http.StatusInternalServerError && !a.anon.admit(address(a.r)) {
 		return true
 	}
 	result := "ok"

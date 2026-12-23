@@ -93,7 +93,7 @@ How to maintain this file:
 18. Hourly check of 100,000 blocks completes in under 5 minutes. <!-- NFR-PERF-02 | planned -->
 
 ## 6. Administration and Audit Log
-1. Audit log of every action and attempt with user, role, IP address, time and result, stored on the Auditor server and add-only. Entries are numbered without gaps, so that a removed entry is found. <!-- FR-LOG-01 | shipped -->
+1. Audit log of every action and attempt with user, role, IP address, time and result, stored on the Auditor server and add-only. Entries are numbered without gaps, so that a removed entry is found. For requests without a signed-in officer, at most 60 entries a minute are recorded for one address and 600 in all; the log says when a limit was reached and how many requests were left out. Requests of signed-in officers and failed sign-ins are always recorded. <!-- FR-LOG-01 | shipped -->
 2. The Super Admin has no right to read, create, change, approve, sign or delete case records; they see users, server health and backup status only. Attempts are refused and recorded. <!-- FR-ADM-01 | shipped -->
 3. Administrators cannot open their own activity log: no one can read the log on the main server. <!-- FR-ADM-02 | shipped -->
 4. The Super Admin's database account may view health figures only, with no read or write on case tables. Backups run under a service account and are encrypted. <!-- FR-ADM-03 | shipped -->
