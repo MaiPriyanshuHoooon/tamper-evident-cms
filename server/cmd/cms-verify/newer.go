@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/courtpkg"
 )
 
 // suspended is the reason "certificateHold" (RFC 5280, 5.3.1): a cancellation that can be taken back.
@@ -85,6 +86,7 @@ func (v *verifier) givenLists(ctx context.Context, given []givenList, inside [][
 		if newest != "" {
 			v.line("NOTE: the list %s given with -crl %s; only a cancellation that it names counts", g.path, newest)
 		}
+		said := map[string]bool{}
 		for _, p := range paths {
 			for i := 0; i+1 < len(p.certs); i++ {
 				cert := p.certs[i]
@@ -99,11 +101,21 @@ func (v *verifier) givenLists(ctx context.Context, given []givenList, inside [][
 						who = "the authority " + cert.Subject.String() + " above the certificate of " + p.by
 					}
 					v.fail(p.x.name, "the certificate of %s is not accepted: %v (list %s)", who, auth.ErrRevoked, g.path)
+				case e == nil && i == 0 && !said[string(cert.Raw)] && cert.NotAfter.Before(g.crl.ThisUpdate) &&
+					!slices.ContainsFunc(given, func(o givenList) bool {
+						return !o.crl.ThisUpdate.After(cert.NotAfter) && o.crl.CheckSignatureFrom(p.certs[1]) == nil
+					}):
+					said[string(cert.Raw)] = true
+					v.line("NOTE: the certificate of %s had expired when the list %s was issued, and an authority may leave "+
+						"an expired certificate out; to know of a later cancellation, get a list from before %s",
+						p.by, g.path, courtpkg.WhenIST(cert.NotAfter.UTC().Format(timeForm)))
 				}
 			}
 		}
 	}
 }
+
+const timeForm = "2006-01-02T15:04:05Z07:00"
 
 // takesThePlace says why the list does not stand for its authority in place of the one in the package, or "".
 func takesThePlace(ctx context.Context, g givenList, inside [][]byte, issuer *x509.Certificate) (string, error) {

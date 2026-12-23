@@ -68,3 +68,25 @@ func TestVerify_EveryListGivenWithCRLIsJudged_FR_VER_01(t *testing.T) {
 	code, out = x.check(path, "-crl", listFile(t, "older.crl", x.s.PKI.List(audittest.Time.Add(-2*time.Hour), entry)))
 	passed(t, code, out, "suspended in an older list")
 }
+
+// An authority may leave an expired certificate out of its later lists, so such a list proves nothing about it.
+func TestVerify_SaysWhenAListIsFromAfterACertificateExpired_FR_SIG_02(t *testing.T) {
+	x := export(t)
+	path := x.f.Folder(t)
+	// The Lab Manager's certificate ends one hour after the signing.
+	late := listFile(t, "late.crl", x.s.PKI.List(audittest.Time.Add(2*time.Hour)))
+	code, out := x.check(path, "-crl", late)
+	passed(t, code, out, "a list from after the expiry")
+	if !note(out, "late.crl", audittest.LM.ID, "expired", "from before") {
+		t.Errorf("nothing says that the list may no longer name the certificate:\n%s", out)
+	}
+	if strings.Count(out, "had expired") != 1 {
+		t.Errorf("said more than once, or of a certificate in date:\n%s", out)
+	}
+	early := listFile(t, "early.crl", x.s.PKI.List(audittest.Time.Add(30*time.Minute)))
+	code, out = x.check(path, "-crl", late, "-crl", early)
+	passed(t, code, out, "with a list from before the expiry")
+	if strings.Contains(out, "had expired") {
+		t.Errorf("a list from before the expiry was given:\n%s", out)
+	}
+}
