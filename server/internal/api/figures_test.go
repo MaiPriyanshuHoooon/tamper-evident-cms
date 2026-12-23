@@ -100,9 +100,9 @@ func (w *world) figures(month string) (f figures, body string) {
 	return f, rec.Body.String()
 }
 
-// at moves the clock to a time of 30 November 2026 UTC. India is 5 h 30 min ahead, so its December begins at
+// clockAt moves the clock to a time of 30 November 2026 UTC. India is 5 h 30 min ahead, so its December begins at
 // 18:30 UTC on that day.
-func (w *world) at(hour, min, sec int) {
+func (w *world) clockAt(hour, min, sec int) {
 	w.now = time.Date(2026, 11, 30, hour, min, sec, 0, time.UTC)
 }
 
@@ -129,41 +129,41 @@ func twoMonths(t *testing.T) *world {
 	w.registerFor(caseB, uIO2, unitNarcotics)
 	w.registerFor(caseC, uIO, unitCyber)
 	w.registerFor(caseE, uIO, unitNarcotics)
-	w.at(11, 0, 0)
+	w.clockAt(11, 0, 0)
 	w.accept(caseA, "urgent")
 	w.reject(caseC, "Seal photograph missing")
 	w.reject(caseE, "No request letter")
-	w.at(13, 0, 0)
+	w.clockAt(13, 0, 0)
 	w.assign(caseA, uAN, uAN)
-	w.at(14, 0, 0)
+	w.clockAt(14, 0, 0)
 	w.receive(caseA, "M-1", uAN)
-	w.at(15, 0, 0)
+	w.clockAt(15, 0, 0)
 	w.apply(caseC, "case.resubmitted", w.registration(caseOpts{}), uIO)
-	w.at(16, 0, 0)
+	w.clockAt(16, 0, 0)
 	w.accept(caseB, "routine")
 	w.apply(caseA, "item.imaged", map[string]any{"items": []any{"M-1"}, "imaged": photo(shaABC), "verified": photo(shaABC)}, uAN)
 	w.apply(caseA, "report.signed", map[string]any{"items": []any{"M-1"}, "reports": []any{map[string]any{
 		"mark": "M-1", "report": photo(shaReport), "log": photo(shaABCD), "tool": "Cellebrite", "tool_version": "7.6"}}}, uAN)
 	w.examine(caseA, "M-2", uAN)
-	w.at(17, 0, 0)
+	w.clockAt(17, 0, 0)
 	w.apply(caseA, "review.approved", releaseList(), uTL)
-	w.at(18, 0, 0)
+	w.clockAt(18, 0, 0)
 	w.accept(caseC, "urgent")
 	w.assign(caseC, uAN2, uAN2)
 	w.examine(caseC, "M-1", uAN2)
 	w.examine(caseC, "M-2", uAN2)
 	w.apply(caseC, "review.approved", releaseList(), uTL)
-	w.at(18, 29, 59) // 30 November, 23:59:59 in India
+	w.clockAt(18, 29, 59) // 30 November, 23:59:59 in India
 	w.release(caseA)
-	w.at(18, 30, 0) // 1 December in India
+	w.clockAt(18, 30, 0) // 1 December in India
 	w.release(caseC)
 	w.registerFor(caseD, uIO2, unitNarcotics)
-	w.at(19, 0, 0)
+	w.clockAt(19, 0, 0)
 	w.reject(caseD, "Seizure list missing")
-	w.at(20, 0, 0)
+	w.clockAt(20, 0, 0)
 	w.reseal(caseA, "M-1", "R-3001", uAN)
 	w.reseal(caseA, "M-2", "R-3002", uAN)
-	w.at(21, 0, 0)
+	w.clockAt(21, 0, 0)
 	w.apply(caseA, "items.returned", map[string]any{"items": []any{"M-1", "M-2"},
 		"returns":        []any{map[string]any{"mark": "M-1", "seal_no": "R-3001"}, map[string]any{"mark": "M-2", "seal_no": "R-3002"}},
 		"handed_over_by": map[string]any{"name": custodian}}, uIO)
