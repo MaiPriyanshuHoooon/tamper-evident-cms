@@ -6,7 +6,7 @@
 The independent check. A separate server with its own credentials keeps every whole block, gives signed receipts, compares every 30 seconds, raises a live alert from the database's command log, holds a case on a mismatch, and releases it only with two signatures.
 
 ## Where
-- **Code:** `server/cmd/cms-auditor/`, `server/internal/auditor/`, `check/`, `dblog/`, `incident/`
+- **Code:** `server/cmd/cms-auditor/`, `server/internal/auditor/`, `server/internal/dblog/`, `server/internal/feed/`
 - **Read first:** SDS §3.6 (receipts), §5 (checks), §6 (live alert), §7 (hold and release), §2.5; ADR-003, ADR-009, ADR-013; `learn/05`, `learn/11`, `learn/17`
 - **Exit test:** MVP scenario steps 7–11.
 
@@ -34,7 +34,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | `feat(auditor): the whole ledger is held after the Auditor's own check fails or it is restored` |
 
 ## Module review
-- Code review: four blocking findings, being fixed (`docs/08-reviews/M6-auditor.md`)
+- Code review: four blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)
 - Security audit: not run
 
 ## Notes

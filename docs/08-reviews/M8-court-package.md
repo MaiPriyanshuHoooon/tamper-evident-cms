@@ -9,11 +9,11 @@ No cheating was found in the tests. "Run" means it was seen to happen.
 |---|---|---|---|---|---|
 | B1 | **Blocking** | `api/actions.go`, `api/setup.go`, `auditor/screens.go` | A good package fails when the officers' tokens do not hold the root certificate. The servers check the certificate up to the root but store only what the token sent. Records already saved cannot be repaired, so this must be right before the pilot. | Run | `fix(ledger): a block keeps the verified path from the signer to the root…` |
 | B2 | **Blocking** | `cms-verify/package.go` | A ZIP with hidden content passes: a second false file that some programs unpack, a file in front of the first one, a comment on the ZIP. | Run | `fix(verify): a ZIP file is taken only in the layout the export makes…` |
-| B3 | **Blocking** | `auditor/fullcheck.go` | An ordinary new list that withdraws a DSC with an earlier date holds the system for good. Same as B3 of M6. | Run | open (D-62, fixed with M6) |
+| B3 | **Blocking** | `auditor/fullcheck.go` | An ordinary new list that withdraws a DSC with an earlier date holds the system for good. Same as B3 of M6. | Run | `fix(auditor): a signature that only a later list of cancelled DSCs makes doubtful is alert…` (with M6) |
 | S1 | Should fix | `cms-verify/check.go`, `main.go` | "PASSED" does not name the case, the number of records or the time of the Auditor's statement. | Read | `fix(verify): the output names the case, the number of blocks…` |
 | S2 | Should fix | `users/partial.go`, `cms-verify/check.go` | A person's older name can be put in place of the newer one and still pass. A changed certificate or role is caught. | Run | `fix(verify): the Auditor's statement names the user records of a package…` |
 | S3 | Should fix | `auth/import.go` | When an authority has a new key under the same name, the warning about its old list disappears. | Run | `fix(auth): two keys of one authority name are two lists…` |
-| S4 | Should fix | `auditor/checks.go`, `workflow/priority.go` | For each new record the Auditor reads the whole case again. A case with 900 comments took 155 seconds. This is why a very large case was slow. | Run | open (fixed with M6) |
+| S4 | Should fix | `auditor/checks.go`, `workflow/priority.go` | For each new record the Auditor reads the whole case again. A case with 900 comments took 155 seconds. This is why a very large case was slow. | Run | `fix(auditor): receiving a record does not read every earlier record of its case again…` (with M6; cases worked on in turn are still read again) |
 | M1 | Minor | `cms-verify/check.go` | One cause can give several FAIL lines. | Read | left as it is |
 | M2 | Minor | ADR-028, ADR-033 | Limits not named. | Read | `docs: the limits of the court package and its check…` |
 
