@@ -101,10 +101,10 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | [F6.8-checks-before-release.md](P1-mvp/M6-auditor/F6.8-checks-before-release.md) |
 | ✅ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | [F6.9-receipts-before-release.md](P1-mvp/M6-auditor/F6.9-receipts-before-release.md) |
 | ✅ | F6.10 | Nightly file check, every file at least once in 30 days | [F6.10-nightly-file-check.md](P1-mvp/M6-auditor/F6.10-nightly-file-check.md) |
-| 🟡 | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | [F6.11-hold-on-mismatch.md](P1-mvp/M6-auditor/F6.11-hold-on-mismatch.md) |
-| 🟡 | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | [F6.12-incident-record-and-release.md](P1-mvp/M6-auditor/F6.12-incident-record-and-release.md) |
+| ✅ | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | [F6.11-hold-on-mismatch.md](P1-mvp/M6-auditor/F6.11-hold-on-mismatch.md) |
+| ✅ | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | [F6.12-incident-record-and-release.md](P1-mvp/M6-auditor/F6.12-incident-record-and-release.md) |
 | ✅ | F6.13 | Auditor is the clock for all servers; alert on more than 60 seconds' difference | [F6.13-clock.md](P1-mvp/M6-auditor/F6.13-clock.md) |
-| ⬜ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | [F6.14-auditor-screens.md](P1-mvp/M6-auditor/F6.14-auditor-screens.md) |
+| ✅ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | [F6.14-auditor-screens.md](P1-mvp/M6-auditor/F6.14-auditor-screens.md) |
 | ✅ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | [F6.15-report-through-the-signing-program.md](P1-mvp/M6-auditor/F6.15-report-through-the-signing-program.md) |
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | [F6.16-whole-ledger-hold.md](P1-mvp/M6-auditor/F6.16-whole-ledger-hold.md) |
 

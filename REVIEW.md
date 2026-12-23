@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); M8 F8.3 (web), F8.4, F8.5 and F8.6; the security audit of M7. Then the review and audit of M6.
+- **Last feature done:** M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being worked on, each in its own worktree: M8 F8.3 (web), F8.4, F8.5 and F8.6; the fixes of the security audit of M7; the code review of M6 and the repair of the catch-up after a restore of the Auditor; M5 F5.6 (screens for the first password and the installation).
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -60,6 +60,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 · F6.14, F6.11, F6.12 — `feat(web): the Auditor's pages as a second build of the web`, `feat(auditor): hold the cases of a bad evidence file and put what changed in the signed release`, `feat(api): the Lab Manager sees holds and alerts and signs the release`
+- **Built:** the Auditor signs in on the Auditor server itself and sees checks, ledger, alerts, incidents and the audit log, also when the main server is off. The Lab Manager sees holds and alerts on the main server and signs the release second. A changed or missing evidence file now holds its case. SRS: FR-AUD-09, FR-DASH-03, FR-ALR-01, FR-ALR-03, FR-ALR-04.
+- **Tried by hand** with the built programs, a browser and software tokens: MVP scenario steps 8 to 10, once with a changed row and once with a changed file.
+- **Tests:** all Go packages and 227 web tests passed. I corrected three tests that could not pass with any code: a release by "nobody" was signed by nobody; the list of checks left out the full check that a new difference starts; the rows of the role table each started an empty Auditor for one shared main server.
+- **Read first:** user guide (alerts and holds), ADR-026, `server/internal/auditor/screens.go`, `server/internal/auditor/accounts.go`
+- **Check this:** D-56, Q18.
+- **Not done / uncertain:** no screen for the first password on either server (F5.6). After a restore of the Auditor from an older backup the main server does not send the missing blocks again; being fixed. Not tried: two computers, a real token, Windows.
 
 ### [ ] M6 F6.15 and the rest of M5 F5.3 — `feat(signer): the IO's report only through the signing program, checked with the Auditor server (F6.15)`, `feat(screens): report files on the review pages, naming an analyst for re-sealing and removing an item (F5.3)`
 - **Built:** the IO gets a report only through the signing program, which asks the Auditor server itself what was released. A report that differs is not saved and the Auditor gets an alert. The Team Lead and the Lab Manager can open reports and tool logs at their own step. Naming an analyst for re-sealing, and removing an item before a case is sent again. SRS: FR-AUD-12, FR-WF-07, FR-WF-10, FR-WF-18.
