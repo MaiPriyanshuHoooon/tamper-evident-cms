@@ -71,7 +71,7 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 
 | Phase | Screens |
 |---|---|
-| P1 | Review and sign (step 3 of 3) · acceptance check and priority · receive and verify an item (one signature) · upload and sign a report · technical review · final review · re-seal an item · propose a user change · verify a case · roles, system health and backups |
+| P1 | Review and sign (step 3 of 3) · receive and verify an item (one signature) · verify a case · roles, system health and backups. The action screens built without a mockup are in 4.4 |
 | P2 | Acting officer · amended report · turnaround time, time at each step, rejections by unit · system validation record |
 | P3 | Retention and court-ordered erasure |
 
@@ -86,6 +86,26 @@ No mockup. Built from the cards, tables and buttons of the approved screens. To 
 
 - The answer says whether the action was saved, with its block number, or whom it waits for and until when.
 - An action that has ended shows that it is no longer waiting.
+
+### 4.4 Action screens with no mockup (F5.3)
+No mockup. Each is a plain page from the cards, tables, fields and buttons of the approved screens. To be approved by the user.
+
+| Screen | Role | Reached from | Shows |
+|---|---|---|---|
+| Incoming cases; Acceptance | Lab Manager | Menu; dashboard row | The registration as signed; the three checks, notes, handed over by, received by; each item's condition at seizure and on arrival with photograph; requested and approved priority; "Sign". "Reject instead" with a reason |
+| Examination | Analyst | Menu "Examinations" and "Reports"; queue | One card for each own item, by its state: imaging (two fingerprints), report (two files, tool, version), re-sealing (new seal, impression, condition) |
+| Receive, additions | Analyst | Queue | A card for each uploaded file; "record the mismatch" when a seal number or fingerprint differs |
+| Technical review | Team Lead | Menu | Every item with analyst, tool and the whole report fingerprint; "Approve"; "Return for changes" with a reason for each item |
+| Final review | Lab Manager | Menu; dashboard row | The same, with "Release the report". The server's refusal is shown under the button |
+| Items of a case | Lab Manager | Dashboard row | "Not examined" or "Keep" for an item, with a reason; correction of the acceptance; change of Investigating Officer |
+| Team; Change of analyst | Team Lead | Menu | Cases whose items have an analyst; the new analyst for each item, and a reason when the present one cannot sign |
+| My cases | IO | Menu | Saved drafts; own cases with "Correct and send again" or "Correct a record" |
+| Correct and send again; opened draft | IO | My cases | The three steps of New case, filled in, with the files to attach again |
+| Correct a record | IO, Lab Manager | My cases; Items | What to correct, old value, new value, reason; a Lab Manager for a value that identifies a device |
+| Propose a change | Super Admin | Users | User, name, role, account, certificate file |
+
+- A required field that is missing has its message at the field when "Sign" is selected.
+- A long fingerprint that is signed is shown in full.
 
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.

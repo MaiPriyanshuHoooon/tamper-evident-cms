@@ -25,7 +25,7 @@ You can do this once your user record has been proposed and confirmed by two peo
 4. The page shows "Waiting for your DSC…", then "Checking…". To stop, select **Cancel and start again**.
 5. If sign-in is refused, check your details and try again. The message is the same whichever detail was wrong. After too many tries you are asked to wait.
 
-If your sign-in ends while you are working, the sign-in screen appears and says so. What was typed in **New case** and not yet submitted is lost, even if you saved a draft, because a draft cannot yet be opened again.
+If your sign-in ends while you are working, the sign-in screen appears and says so. What was typed in **New case** and not saved is lost. A saved draft is opened again from **My cases** (2.1).
 
 Every sign-in, including a failed one, is recorded. After 30 minutes without activity in the application your token locks; any click or typing restarts the 30 minutes. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out or removing the token signs you out. Take your token when you leave your desk.
 
@@ -39,9 +39,9 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without act
 - A sign-in ends 12 hours after it began, or after 2 hours without use of the system.
 
 ## 1a. How you sign
-*The signing program is built. It is joined to the web pages in M5.*
+*The signing program is built and joined to the web pages.*
 1. The signing program opens its own window and shows you every field that is about to be signed, and each file you picked with its fingerprint.
-2. Check it, then select **Sign**. You are not asked for the PIN again.
+2. Check it, then select **Sign**. You are not asked for the PIN again. Each field has a plain name, with the name stored in the record beside it.
 3. If the token was locked, you are asked for the PIN again.
 4. To add a file, pick it in the signing program's window, not in the web page. If the file changes after you picked it, nothing is signed. Pick it again.
 5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
@@ -55,11 +55,15 @@ Only custody and decision steps are signed. Only the report download and comment
 ### Records that more than one officer signs
 These are a change of Investigating Officer, a change of analyst after receipt, and a correction of what identifies a device.
 
-*No screen starts them yet. The signing by the other officers is on screen.*
+| Record | First signer and where | Then |
+|---|---|---|
+| Change of Investigating Officer | Lab Manager: **Dashboard** → **Items** of the case → **Change the Investigating Officer** | The new Investigating Officer |
+| Change of analyst after receipt | Team Lead: **Team** → **Change analyst** | The present analyst, then the new one |
+| Correction of what identifies a device | Investigating Officer: **My cases** → **Correct a record** | The Lab Manager named on the page |
 
 1. The first officer starts the action and signs it. Nothing is saved yet. The message names the officer who signs next and the time it must be signed by.
 2. **Tell that officer at once.** All signatures must be given within 10 minutes of the start. The system sends no message.
-3. The next officer signs in on his or her own computer. The dashboard shows "Waiting for your signature". Select **Open**.
+3. The next officer signs in on his or her own computer. The dashboard shows "Waiting for your signature". The list is read again every 20 seconds while you are using the page; after 5 minutes without use it waits until you move the pointer or type. Select **Open**.
 4. Read every field. It is the same as in the signing program's window. Select **Sign**, or **Refuse**.
 5. When the last officer signs, the record is saved and the block number is shown.
 
@@ -111,12 +115,16 @@ The pages then appear at once, without animation.
 
 ## 2. Investigating Officer
 ### 2.1 Register a case
-A saved draft cannot yet be opened again. Keep the page open until you have signed.
 1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character, which nobody can see or which changes the reading order, is refused; type it again instead of pasting it.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
 4. Attach the request letter, seizure list and seal impression. You pick each file in the window of the signing program. Only PDF, JPEG, PNG and raw image files are taken.
 5. **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case.
+
+**Open a saved draft again:** **My cases** → **Saved drafts** → **Open draft**.
+- What you typed is there. A device lock that was saved shows "Held, hidden".
+- Attach every document and photograph again, or select **Leave out**. The signing program signs only files you pick in this sitting.
+- **Next: review and sign** can be signed only when nothing is missing.
 
 ### 2.2 Add evidence items
 1. Choose the item type and fill in the seal number, seizure details and device details (make, model, colour, serial number and the identifiers that apply). The mark is given by the page. A seal number may have only letters, digits and `- / . _`, with no spaces. A serial number, UIN, UID, Cloud ID or ICCID may have only plain letters, digits and signs. One case holds at most 500 items.
@@ -128,23 +136,23 @@ A saved draft cannot yet be opened again. Keep the page open until you have sign
 - If the program asks for your PIN again, the page was reloaded or your token locked. Type it in the program's window.
 
 ### 2.3 Correct a rejected case
-*Built in the server; no screen yet.*
-1. Open the rejected case and read the reason.
-2. Correct the case, the documents and the items. You send the whole registration again, not only the changes.
+1. **My cases** → **Correct and send again**. Read the reason at the top of the page.
+2. Correct the case, the documents and the items. You send the whole registration again, not only the changes. Attach each file again, or select **Leave out**.
 3. For each item with a device lock, type the PIN, password or pattern again. The earlier one is never shown.
-4. Select **Sign**. The case goes back to the Lab Manager. The earlier versions stay in the record.
+4. **Next: review and sign** → **Sign**. The case goes back to the Lab Manager. The earlier versions stay in the record.
 
 Only the officer who holds the case can send it again. An item you leave out is shown as "removed". Do not give an item a mark that differs from an earlier mark only in capital letters.
 
 ### 2.4 Receive the report and the items
-*Partly built. Downloading reports and court packages: not available yet. The screen to sign for returned items is built.*
+*Partly built. Downloading reports and court packages: not available yet. Signing for returned items is built.*
 1. **My cases** or **Reports ready** → download the report. The download goes only through your signing program. It checks each report against the fingerprint named in the release record, and shows you any difference.
 2. **Court packages** → download the package for the released case. The system checks the case and its files first, and refuses if they do not match.
 3. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who holds the case can sign: the one who registered it, or the new IO after a change of IO. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
+- You can sign for returned items only when every item of the case is re-sealed or kept. Until then the server refuses with "The case is not in a state for this action."
 4. The case closes when every item is returned, or kept by the laboratory with a signed reason. An item marked "Not examined" is also returned or kept.
 
 ### 2.5 Correct a mistake after acceptance
-*Built in the server (M1); no screen yet.*
+**My cases** → **Correct a record**. Choose what to correct, read the old value, type the new value and the reason, and sign.
 
 You can correct a mistake from the acceptance of the case until its release. The first record is never changed. A new signed record names it, gives the new value and states your reason.
 
@@ -165,37 +173,56 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **A record that cannot be read:** if a step is refused because an earlier record of the case cannot be read, the message names its number. Do not try another way; report it to the Auditor.
 
 ## 3. Lab Manager
-*The dashboard, the custody history and the confirmation of a user change are built. Accepting, rejecting and final review have no screen yet; the server takes these actions.*
-- **Incoming cases:** check seals, documents and condition, and who handed the items over → accept with a priority, or reject with a reason. Your priority is shown beside the one the IO asked for. When you accept, you record the condition of every item on arrival, with at least one photograph each. A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting. Only the Lab Manager can accept or reject.
-- **Final review:** approve and release, or return with a reason. You cannot do the final review if you did the technical review. You cannot accept, reject or release a case that you registered or held as IO.
-- **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5). When an IO corrects what identifies a device, a Lab Manager signs after the IO.
-- **Keeping an item:** after release, sign the reason for keeping it. This applies to uploaded files and to items marked "Not examined" too.
+*The dashboard, acceptance and rejection, the final review, decisions on single items, the change of Investigating Officer, the custody history and the confirmation of a user change are built.*
+
+- **Accept or reject:** **Incoming cases** → **Accept or reject**.
+  1. Read the registration as the Investigating Officer signed it.
+  2. Answer whether the seals are intact, the documents all present and the items as described. Write notes if needed, and who handed the items over.
+  3. For every item, record the condition on arrival, with at least one photograph.
+  4. Choose the priority. The one the Investigating Officer asked for is shown beside it.
+  5. Select **Sign**. To reject instead, give the reason under **Reject instead** and sign.
+  - A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting.
+  - You cannot accept, reject or release a case that you registered or held as IO.
+- **Final review:** **Final review** → **Review**. Each item is listed with the fingerprint of its report.
+  - **Release the report:** select **Sign**. The server releases only when the Auditor server can be reached and has every record of the case. Otherwise it says why, and nothing is saved.
+  - **Return for changes:** tick the items, give a reason for each, and sign.
+  - You cannot do the final review if you did the technical review.
+  - The report files cannot be opened from this page yet.
+- **Items of a case:** **Dashboard** → **Items**.
+  - **Not examined:** offered for an item with a recorded mismatch. Give the reason and sign.
+  - **Keep an item:** offered after release. Give the reason and sign. This applies to uploaded files and to items marked "Not examined" too. An uploaded file is not re-sealed, so it must be kept before any item of the case can be returned.
+- **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5), on the **Items** page. When an IO corrects what identifies a device, a Lab Manager signs after the IO.
+- **Change of IO:** on the **Items** page, choose the new officer and give the reason. You sign first, then the new officer. From then on only the new officer can sign for the case. It is not allowed on a closed case.
 - **Integrity alert** *(no screen yet)*: the dashboard will show it. The case is on hold already, without any step by you. It is released only when the Auditor and you have both signed.
 - **After a change was found:** you and the Auditor open the emergency account and put the right values back from the Auditor's copy (installation guide, section 13).
 - **Hold release** *(no screen yet)*: the Auditor writes the incident record and signs first. Read the record, then sign. The case stays on hold until you have signed.
-- **Change of IO:** when a case moves to another Investigating Officer, you and the new IO both sign one record with the reason. From then on only the new IO can sign for the case; the old IO is refused. It is not allowed on a closed case.
-- **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard shows "User changes to confirm". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Sign**. The signing program's window shows the same.
+- **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard shows "User changes to confirm". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same.
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report** (P2): reopen a released case. The old report stays.
 
 ## 4. Team Lead
-*Assigning analysts is built. Review, change of analyst after receipt and naming an analyst for re-sealing have no screen yet.*
+*Assigning analysts, change of analyst and the technical review are built. Naming an analyst for re-sealing has no screen yet.*
 - **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
-- **Change of analyst:** name another active analyst for one or more items, before release, and sign.
+- **Change of analyst:** **Team** → **Change analyst**. Choose the new analyst for the item and sign. Each item is changed on its own. It is offered until the report of the item is signed.
   - If nobody has received the item yet, you sign alone.
-  - If it has been received, you, the present analyst and the new analyst sign the same record. If the present analyst cannot sign, write the reason; you and the new analyst sign.
-  - This stays so for every later change of that item. Items in one record must need the same signers.
+  - If it has been received, you, the present analyst and the new analyst sign the same record. If the present analyst cannot sign, tick **The present analyst cannot sign** and write the reason; you and the new analyst sign.
+  - This stays so for every later change of that item.
   - The new analyst checks the seal (or the fingerprint of an uploaded file) again before going on.
-- **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, name another active analyst for the item, with a reason per item, and sign. Only the named analyst can then re-seal it.
-- **Technical review:** available when every item has a signed report. Approve, or return with a reason. The approval lists every item with the report it approves. You cannot review a report you wrote, or a case that you registered or held as IO.
+- **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, another active analyst is named for the item, with a reason per item. Only the named analyst can then re-seal it. *No screen yet.*
+- **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. You cannot review a report you wrote, or a case that you registered or held as IO.
 
 ## 5. Analyst
-*Your queue, receiving devices and revealing a lock PIN are built. Uploaded files at receipt, imaging, the report and re-sealing have no screen yet.*
+*Your queue, receipt, imaging, the report, re-sealing and revealing a lock PIN are built.*
 - **My queue:** your items, sorted by priority and then by legal due date.
-- **Receive:** confirm the seals and condition. One signature covers receipt, seal check and, for an uploaded file, the fingerprint check. For a device, a second signature records the fingerprints when imaging ends. A mismatch stops the step: nothing is saved, and you then sign a mismatch record that shows the registered and the found value. A broken seal with the right seal number is recorded, not refused. Only the analyst assigned to the item can receive it.
+- **Receive:** open the item from your queue. Type the seal number you see and say whether the seal is intact. One signature covers all devices.
+  - **Uploaded file:** each has its own card. Also read your copy of the file; its fingerprint is compared with the one registered. Each file is signed on its own.
+  - **Mismatch:** if a seal number or a fingerprint differs, the page offers to record the mismatch. You sign the registered and the found value. No further step can be taken until the Lab Manager decides.
+  - **Broken seal with the right number:** the screens cannot record this yet. Do not receive the item. Tell the Lab Manager.
+  - Only the analyst assigned to the item can receive it.
+- **Imaging:** **Examinations** → **Open**. Read the image, then read it again after verification, and sign. The signing program fingerprints both on your computer; the images are not sent to the server. If the two differ, you sign a mismatch.
 - **Lock PIN:** select **Reveal lock PIN · Sign** on your own item only, after you have received it. The reveal is a signed click and is recorded. The value is shown once. It is cleared when you select **Hide**, leave the page, or after 60 seconds. A pattern is shown as its dot numbers in the order drawn; the dots are numbered 1 to 9, row by row from the top left. If the system says the reveal was saved but the PIN could not be read, tell the administrator.
-- **Report:** upload the report for each of your items, name the tool and version, attach the tool's own log as a separate file, and sign with your DSC.
-- **Re-seal:** after release, re-seal each item and record the new seal number, condition and photograph. An item marked "Not examined" is re-sealed too. The new seal number must not be one already used in the case.
+- **Report:** on the same page, attach the report and the tool's own log as a separate file, name the tool and version, and sign. Both files must be PDF, JPEG, PNG or raw image files: a plain text log is not taken.
+- **Re-seal:** after release, on the same page, give the new seal number, attach the impression of the new seal, record the condition with a photograph, and sign. Each item is signed on its own. An item marked "Not examined" is re-sealed too. An uploaded file is not re-sealed. The new seal number must not be one already used in the case.
 - **Time of signing:** send a signed step at once. The system refuses one signed more than 11 minutes before it is saved, more than 60 seconds ahead of the server's clock, or before the latest record of the case. Sign it again. If it is refused again, ask your administrator to check the clock of your computer.
 
 ## 6. Auditor
@@ -229,7 +256,7 @@ Also built: the program watches the command log of the main database. An alert i
 
 ## 7. Administrators
 *Planned (M2, M7; gateway in P2).*
-- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To see the figures, connect to the database `postgres` from your named computer and run `SELECT * FROM public.cms_health();`. You see the size of the database, the sessions now, the most sessions allowed and the running time. To change a user, role or certificate, **propose** the change; the Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.
+- **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To see the figures, connect to the database `postgres` from your named computer and run `SELECT * FROM public.cms_health();`. You see the size of the database, the sessions now, the most sessions allowed and the running time. To change a user, role or certificate, **propose** the change on **Users** → **Propose a change**: choose the user or **New user**, fill in the name, role and account, attach the certificate file for a new user or certificate, and sign. The Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.
 - Both need a DSC token.
 
 ### Opening a backup (Lab Manager and Auditor)

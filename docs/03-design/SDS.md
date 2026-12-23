@@ -753,8 +753,10 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/actions/{id}/reveal` | the same | Saves the signed reveal and answers the secret once |
 | `POST /api/files` | IO, Lab Manager, Analyst | Form with `file` and, after it, an optional `sha256`; a file that does not match is not stored. At most 20 GiB and one hour |
 | `POST /api/drafts`, `PUT /api/drafts/{id}`, `PUT …/items/{mark}/lock` | IO | Own drafts; the lock secret is never sent back |
+| `GET /api/drafts`, `GET /api/drafts/{id}` | IO | Own drafts, to open one again; only the marks whose lock secret is held |
 | `GET /api/dashboard` | IO, Lab Manager, Team Lead, Analyst | The lists of the signed-in role |
 | `GET /api/users` | Super Admin | Accounts and the waiting change; no case content |
+| `GET /api/cases/record?case=` | IO, Lab Manager, Team Lead, Analyst (own case) | The checked record of one case: registration and acceptance as they count now, items with seal, analyst and report fingerprints, reasons of the last return, and whom an action of several signers may name |
 | `GET /api/cases/receive`, `/return` | Analyst, IO | The items of one own case at step 6 and step 12 |
 | `GET /api/cases/timeline?case=` | IO, Lab Manager, Team Lead, Analyst | The checked history of one case, with each correction's old and new value and reason |
 
