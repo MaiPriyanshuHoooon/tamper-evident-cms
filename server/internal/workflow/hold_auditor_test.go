@@ -112,7 +112,7 @@ func (w watched) hold(ref string) (alert int64) {
 }
 
 func (w watched) comment(ref, text string) error {
-	_, err := w.g.Apply(w.ctx, sess(w.t, io, ref, "comment.added", comment(text)), *w.at)
+	_, err := w.g.Apply(w.ctx, w.signedIn(sess(w.t, io, ref, "comment.added", comment(text)), *w.at), *w.at)
 	return err
 }
 
