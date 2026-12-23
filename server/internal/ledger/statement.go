@@ -20,6 +20,10 @@ type CaseStatement struct {
 	Root      string     `json:"root"`  // the root of the case tree, hex
 	Time      string     `json:"time"`  // UTC
 	Incidents []Incident `json:"incidents"`
+	// Users are the ledger numbers, rising, of the user blocks that register the officers who signed a block of
+	// the case, each as registered at that block. A package holds exactly these, so no older record of an officer
+	// can take the place of the one that was in force.
+	Users []int64 `json:"users"`
 }
 
 // Incident is one hold that touched the case: its own, or one of the whole ledger (Case "").
@@ -49,6 +53,9 @@ type IncidentDifference struct {
 func (s CaseStatement) Bytes() ([]byte, error) {
 	if s.Incidents == nil {
 		s.Incidents = []Incident{}
+	}
+	if s.Users == nil {
+		s.Users = []int64{}
 	}
 	raw, err := json.Marshal(s)
 	if err != nil {

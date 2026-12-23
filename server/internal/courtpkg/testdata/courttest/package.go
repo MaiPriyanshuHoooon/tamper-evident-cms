@@ -5,8 +5,8 @@ package courttest
 // THE PACKAGE FORMAT UNDER TEST (a ZIP file; the same files unzipped in a folder are also a package):
 //
 //	statement.json    what the Auditor states about the case at the moment of the export, canonical JSON
-//	                  (RFC 8785): {"alg","case","code","count","root","time","incidents":[...]}. code is the
-//	                  newest block's, root the case tree's. Each incident (a hold of this case or of the whole
+//	                  (RFC 8785): {"alg","case","code","count","root","time","incidents":[...],"users":[n...]}.
+//	                  code is the newest block's, root the case tree's, users the user blocks of the package. Each incident (a hold of this case or of the whole
 //	                  ledger): at least "alert_no" (number), "account", "session", "cause", "restoration".
 //	statement.sig     the Auditor's ECDSA P-256 signature (ASN.1) over SHA-256 of the bytes of statement.json
 //	checkpoint.json   a signed checkpoint of the Auditor, exactly the bytes it signed: {"alg","root","size",

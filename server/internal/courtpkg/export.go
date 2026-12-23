@@ -143,6 +143,9 @@ func build(ctx context.Context, g workflow.Guard, caseRef string, blocks []ledge
 	if statement.Case != caseRef || statement.Count != int64(len(blocks)) {
 		return none, workflow.ErrCaseChanged
 	}
+	if !slices.Equal(statement.Users, Numbers(userBlocks)) {
+		return none, fmt.Errorf("%w: the Auditor states other user records for the case", workflow.ErrCheckFailed)
+	}
 	root, casePaths, err := CaseTree(caseRef, blocks)
 	if err != nil {
 		return none, err
@@ -222,8 +225,7 @@ func build(ctx context.Context, g workflow.Guard, caseRef string, blocks []ledge
 	return p, nil
 }
 
-// signerBlocks returns the user blocks that register the officers who signed a block of the case, as each was
-// registered at that block, and the history of all users.
+// signerBlocks reads the user blocks and returns those of SignerBlocks.
 func signerBlocks(ctx context.Context, conn *sql.DB, blocks []ledger.Block) ([]ledger.Block, users.History, error) {
 	var noCase []ledger.Block
 	rows, err := conn.QueryContext(ctx, `SELECT n, envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n`)
@@ -241,6 +243,13 @@ func signerBlocks(ctx context.Context, conn *sql.DB, blocks []ledger.Block) ([]l
 	if err := rows.Err(); err != nil {
 		return nil, users.History{}, fmt.Errorf("read the user blocks: %w", err)
 	}
+	return SignerBlocks(noCase, blocks)
+}
+
+// SignerBlocks returns the user blocks, in order, that register the officers who signed a block of the case, as
+// each was registered at that block, and the history of all users. noCase are the blocks of no case, in order,
+// checked when stored; blocks are the case's. The export and the Auditor's statement both use it.
+func SignerBlocks(noCase, blocks []ledger.Block) ([]ledger.Block, users.History, error) {
 	h, err := users.HistoryOf(noCase)
 	if err != nil {
 		return nil, users.History{}, fmt.Errorf("%w: the record of users: %w", workflow.ErrCheckFailed, err)
@@ -265,6 +274,15 @@ func signerBlocks(ctx context.Context, conn *sql.DB, blocks []ledger.Block) ([]l
 	}
 	out, err := users.RecordBlocks(noCase, slices.Sorted(maps.Keys(confirmed)))
 	return out, h, err
+}
+
+// Numbers are the ledger numbers of the blocks.
+func Numbers(blocks []ledger.Block) []int64 {
+	out := []int64{}
+	for _, b := range blocks {
+		out = append(out, b.N)
+	}
+	return out
 }
 
 func envelope(b ledger.Block) (ledger.Envelope, string, error) {

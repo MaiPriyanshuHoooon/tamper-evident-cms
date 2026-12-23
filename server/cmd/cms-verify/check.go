@@ -432,6 +432,27 @@ func (v *verifier) proofs() {
 			v.fail(name, "a user block that %s does not list", courtpkg.ProofsFile)
 		}
 	}
+	v.userRecords(used)
+}
+
+// userRecords holds the user blocks of the package to those the Auditor's statement names.
+func (v *verifier) userRecords(listed map[string]bool) {
+	if v.statement == nil {
+		return // said by the check of the statement
+	}
+	stated := map[string]bool{}
+	for _, n := range v.statement.Users {
+		name := courtpkg.UserName(n)
+		stated[name] = true
+		if !listed[name] {
+			v.fail(name, "missing: the Auditor's statement names it as the record of an officer who signed")
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(listed)) {
+		if !stated[name] {
+			v.fail(name, "the Auditor's statement does not name it as the record of an officer who signed")
+		}
+	}
 }
 
 // signatures checks the certificates and revocation lists of the package and then every signature.

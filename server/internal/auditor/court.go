@@ -46,19 +46,37 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	err = each(ctx, a.conn, func(rows *sql.Rows) error {
 		b := ledger.Block{CaseRef: caseRef}
 		var code []byte
-		if err := rows.Scan(&b.N, &b.CaseSeq, &code); err != nil {
+		if err := rows.Scan(&b.N, &b.CaseSeq, &code, &b.Envelope); err != nil {
 			return err
 		}
 		copy(b.Code[:], code)
 		newest = max(newest, b.N)
 		blocks = append(blocks, b)
 		return nil
-	}, `SELECT n, case_seq, code FROM public.blocks WHERE case_ref = $1 ORDER BY case_seq`, caseRef)
+	}, `SELECT n, case_seq, code, envelope FROM public.blocks WHERE case_ref = $1 ORDER BY case_seq`, caseRef)
 	if err != nil {
 		return fail(err)
 	}
 	if len(blocks) == 0 {
 		return fail(errors.New("no block of the case is held here"))
+	}
+
+	// Which records of the officers who signed were in force, from this server's own copy.
+	var noCase []ledger.Block
+	err = each(ctx, a.conn, func(rows *sql.Rows) error {
+		var b ledger.Block
+		if err := rows.Scan(&b.N, &b.Envelope); err != nil {
+			return err
+		}
+		noCase = append(noCase, b)
+		return nil
+	}, `SELECT n, envelope FROM public.blocks WHERE case_ref IS NULL ORDER BY n`)
+	if err != nil {
+		return fail(err)
+	}
+	signers, _, err := courtpkg.SignerBlocks(noCase, blocks)
+	if err != nil {
+		return fail(err)
 	}
 
 	// The checkpoint is read after the blocks: it can only be newer.
@@ -124,7 +142,8 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	}
 	last := blocks[len(blocks)-1].Code
 	statement := ledger.CaseStatement{Alg: ledger.Alg, Case: caseRef, Code: hex.EncodeToString(last[:]),
-		Count: int64(len(blocks)), Root: hex.EncodeToString(caseRoot[:]), Time: a.now().UTC().Format(time.RFC3339), Incidents: incidents}
+		Count: int64(len(blocks)), Root: hex.EncodeToString(caseRoot[:]), Time: a.now().UTC().Format(time.RFC3339), Incidents: incidents,
+		Users: courtpkg.Numbers(signers)}
 	if out.Statement, err = statement.Bytes(); err != nil {
 		return fail(err)
 	}
