@@ -14,5 +14,5 @@
 ## Consequences
 - A restore needs no program of ours: any RFC 9180 library opens a backup. `cms-server backup-open` does it.
 - Losing the private key loses every backup.
-- The form does not show who made a backup. After a restore the database must match the Auditor's copy.
+- The form does not show who made a backup. Its SHA-256 is printed when it is made, kept away from that server and compared before a restore. After a restore the database must match the Auditor's copy.
 - A new health figure is a change to the function, and `bootstrap` run again.

@@ -107,6 +107,9 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 		return fmt.Errorf("configuration: database: %w", err)
 	}
 	defer func() { err = hide(errors.Join(err, conn.Close())) }()
+	if err := checkDrillAccount(ctx, conn); err != nil {
+		return err
+	}
 	// Before anything else: a database in use is never written to.
 	var used int
 	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -155,6 +158,27 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 		r.auditor, err = d.Compare(ctx, conn, auditorKey)
 	}
 	return err
+}
+
+// checkDrillAccount refuses an account that was given the right to run programs on the database server, or to read
+// or write its files: a backup that was tampered with can do so with these rights while it is restored.
+//
+// limit: a superuser has these rights without being given them and is not refused here. The installation guide
+// says to sign the drill in as an account of its own.
+func checkDrillAccount(ctx context.Context, conn *sql.DB) error {
+	var role string
+	err := conn.QueryRowContext(ctx, `SELECT r.rolname FROM pg_roles r, pg_roles me
+		WHERE me.rolname = session_user AND NOT me.rolsuper
+		AND r.rolname IN ('pg_execute_server_program', 'pg_read_server_files', 'pg_write_server_files')
+		AND pg_has_role(me.oid, r.oid, 'MEMBER') ORDER BY r.rolname LIMIT 1`).Scan(&role)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("the account of the drill: %w", err)
+	}
+	return fmt.Errorf("the account of the drill is a member of %s: a backup that was tampered with could use this; "+
+		"sign in as an account that only owns the empty database", role)
 }
 
 // openFrom opens the backup from the start of the file, under the file's own name.

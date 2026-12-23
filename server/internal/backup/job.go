@@ -5,8 +5,10 @@ package backup
 import (
 	"context"
 	"crypto/ecdh"
+	"crypto/sha256"
 	"crypto/x509"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -37,31 +39,35 @@ type jobConfig struct {
 
 // Make writes one new backup and returns its path. The file gets its name only when it is complete; the plain
 // dump goes from pg_dump into the encryption and never reaches a disk.
-func (j Job) Make(ctx context.Context, configPath string) (string, error) {
+//
+// sum is the SHA-256 of the file. The file does not show who made it, so the caller tells the sum, to be kept away
+// from this server and compared before a restore.
+func (j Job) Make(ctx context.Context, configPath string) (path, sum string, err error) {
 	var c jobConfig
 	if err := settings.Read(configPath, &c); err != nil {
-		return "", err
+		return "", "", err
 	}
 	public, err := readPublicKey(c.PublicKey)
 	if err != nil {
-		return "", fmt.Errorf("configuration: public_key: %w", err)
+		return "", "", fmt.Errorf("configuration: public_key: %w", err)
 	}
 	// Not made here: an absent folder can be a backup store that is not mounted.
 	if fi, err := os.Stat(c.Dir); err != nil || !fi.IsDir() {
-		return "", fmt.Errorf("configuration: dir: the backup folder %q is not there", c.Dir)
+		return "", "", fmt.Errorf("configuration: dir: the backup folder %q is not there", c.Dir)
 	}
 	conn, hide, err := SignIn(ctx, c.Database, j.Account)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := conn.Close(); err != nil {
-		return "", hide(err)
+		return "", "", hide(err)
 	}
 
 	name := j.Prefix + time.Now().UTC().Format("20060102T150405Z") + ".dump.enc"
-	path := filepath.Join(c.Dir, name)
+	path = filepath.Join(c.Dir, name)
+	hash := sha256.New()
 	err = WriteNewFile(path, ".backup-*", func(f io.Writer) error {
-		sealed, err := NewWriter(f, public, name)
+		sealed, err := NewWriter(io.MultiWriter(f, hash), public, name)
 		if err != nil {
 			return err
 		}
@@ -71,9 +77,9 @@ func (j Job) Make(ctx context.Context, configPath string) (string, error) {
 		return sealed.Close() // only now: a dump that stopped half way never becomes a backup
 	})
 	if err != nil {
-		return "", fmt.Errorf("the backup failed, no backup was made: %w", hide(err))
+		return "", "", fmt.Errorf("the backup failed, no backup was made: %w", hide(err))
 	}
-	return path, nil
+	return path, hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 // SignIn signs in and refuses every account but the one given. hide removes the password from a later error.

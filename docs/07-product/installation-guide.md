@@ -923,7 +923,7 @@ sudo systemctl enable --now cms-backup.timer
 sudo systemctl start cms-backup
 journalctl -u cms-backup
 ```
-Expected: `backup made:` and the name of the new file, `cms-<UTC time>.dump.enc`. On the Auditor server do the same with `cms-auditor-backup`; the file is `cms-auditor-<UTC time>.dump.enc`.
+Expected: `backup made:`, the name of the new file, `cms-<UTC time>.dump.enc`, and its SHA-256. On the Auditor server do the same with `cms-auditor-backup`; the file is `cms-auditor-<UTC time>.dump.enc`.
 
 - Without the drop-in the job cannot write, and the unit fails.
 - `pg_dump` of the same PostgreSQL version as the server must be on the computer.
@@ -931,6 +931,7 @@ Expected: `backup made:` and the name of the new file, `cms-<UTC time>.dump.enc`
 - The folder must exist. A file is never replaced. Keep the file name: a renamed backup is refused.
 - A file whose name begins with `.backup-` is left by a run that was stopped. It cannot be opened. Remove it.
 - The table of open sign-ins is left out. After a restore, every officer signs in again.
+- **Keep the SHA-256 of each backup away from that server**, for example in the register of the Lab Manager, with the file name. Anybody who has the public key can make a file that opens, so the file does not show who made it. A forged file can run programs when it is restored. **Before every restore and every drill**, run `sha256sum <file>` and compare. If it differs, do not restore the file.
 - A backup made in this way raises no alert. A command that is refused, or the use of `psql` with this account, raises one.
 
 **Nobody is told in the application when a nightly run fails.** The unit is marked as failed, and that is all. No screen and no alert shows it. So the named person of each server looks every working day:
@@ -950,7 +951,7 @@ The drill shows that a backup can be restored and that the copy is right. It res
 **Once: prepare the spare computer**
 1. Its disk is encrypted (section 2.1). The restored copy holds case data.
 2. Install PostgreSQL, the same major version as the servers, and copy `cms-server` and `cms-auditor` to `/opt/cms/`.
-3. Make the account of the drill. It needs no right except to own the empty database:
+3. Make the account of the drill. It needs no right except to own the empty database. Do not use a superuser, and do not make it a member of `pg_execute_server_program`, `pg_read_server_files` or `pg_write_server_files` (the drill refuses these three; it cannot refuse a superuser):
 ```
 sudo -u postgres psql -c "CREATE ROLE cms_drill LOGIN" -c "\password cms_drill"
 ```
@@ -962,7 +963,7 @@ Allow it to sign in: `local all cms_drill scram-sha-256` in `pg_hba.conf`.
 sudo -u postgres psql -c "CREATE DATABASE drill OWNER cms_drill"
 ```
 2. Bring the newest backup file on removable media, the private key, and the Auditor's public signing key `auditor-signing.pub`.
-3. Write `drill.json`, mode 0600:
+3. Compare the SHA-256 of the file with the one that was kept: `sha256sum <file>`. Write `drill.json`, mode 0600:
 ```
 {
   "database": "postgres://cms_drill:<password>@/drill?host=/var/run/postgresql",
@@ -1020,7 +1021,7 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 **Restoring the main server**
 1. Done by the person for the main server.
 2. The emergency account is opened by the Lab Manager and the Auditor together.
-3. Open the backup on a computer with `cms-server` and the private key. Do this on an encrypted disk: the opened dump holds case data.
+3. Compare the SHA-256 of the backup file with the one that was kept when it was made (above). If it differs, stop. Then open the backup on a computer with `cms-server` and the private key. Do this on an encrypted disk: the opened dump holds case data.
 ```
 cms-server backup-open -key backup.key -in cms-<UTC time>.dump.enc -out cms.dump
 ```
@@ -1060,7 +1061,7 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 - There is no command that restores by itself.
 
 **Restoring the Auditor server**
-1. Done by the person for the Auditor server. Open the backup with the private key, on an encrypted disk:
+1. Done by the person for the Auditor server. Compare the SHA-256 of the backup file with the one that was kept when it was made. If it differs, stop. Then open the backup with the private key, on an encrypted disk:
 ```
 cms-server backup-open -key backup.key -in cms-auditor-<UTC time>.dump.enc -out auditor.dump
 ```

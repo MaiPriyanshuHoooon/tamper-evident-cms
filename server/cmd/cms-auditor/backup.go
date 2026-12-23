@@ -42,11 +42,11 @@ func backupCommand(flags *flag.FlagSet, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if flags.Name() == "backup" {
-		path, err := backupJob.Make(ctx, *values["config"])
+		path, sum, err := backupJob.Make(ctx, *values["config"])
 		if err != nil {
 			return err
 		}
-		fmt.Println("cms-auditor: backup made:", path)
+		fmt.Println("cms-auditor: backup made:", path, "SHA-256", sum)
 		return nil
 	}
 	var c backup.DrillConfig
