@@ -26,12 +26,12 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | FR-AUD-05 | A changed file blocks the release | `feat(auditor): a case is checked on opening and its files before a release` |
 | ✅ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | FR-AUD-06 | MVP scenario step 11 passes | `feat(feed): no release until the Auditor has every record; an alert after 5 minutes` |
 | ✅ | F6.10 | Nightly file check, every file at least once in 30 days | FR-AUD-07 | Rotation covers every file | `feat(auditor): every evidence file is read again within 30 days` |
-| ⬜ | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | FR-ALR-01, FR-ALR-03 | MVP scenario step 8 passes | — |
-| ⬜ | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | FR-ALR-04 | MVP scenario steps 9–10 pass | — |
+| 🟡 | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | FR-ALR-01, FR-ALR-03 | MVP scenario step 8 passes | — |
+| 🟡 | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | FR-ALR-04 | MVP scenario steps 9–10 pass | — |
 | ✅ | F6.13 | Auditor is the clock for all servers; alert on more than 60 seconds' difference | FR-AUD-08 | A drifted clock raises an alert | `feat(auditor): a clock that is off by more than 60 seconds raises an alert` |
 | ⬜ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | FR-AUD-09, FR-DASH-03 | Matches `checks.png`, `ledger.png`, `alert.png`, `incident.png`, `audit-log.png` | — |
 | ⬜ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | FR-AUD-12 | A changed report is refused at download | — |
-| ⬜ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | — |
+| ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | `feat(auditor): the whole ledger is held after the Auditor's own check fails or it is restored` |
 
 ## Module review
 - Code review: not run
@@ -60,3 +60,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **F6.7 and the rule of D-50, 2026-12-23:** a change of data without a ledger record raises an alert in about 1 second, and in up to 52 seconds if the change is kept open. A stopped log raises one after 59.1 to 59.7 seconds, very close to the limit of 60. The button for a check on demand comes with F6.14.
 - **For the module review (F6.7):** a prepared statement with a crafted name may get past the check of a command's first word; `user_secrets` is not watched; a person with the application account can write a false block together with a change, which only the Auditor's refusal of that block shows. A test of `internal/dblog` failed once on a loaded machine; the cause is not known, about 15 later runs passed.
 - **F6.10 and F6.13, 2026-12-23.** For the module review: the file check reads at most 50 MiB a second, about 1 TiB in a night of six hours; the clock difference is what the main server reports; not tried with real read-only storage. The monthly comparison with Indian Standard Time is not built (Q14).
+- **F6.11, F6.12 and F6.16, 2026-12-23:** the servers' part is built. **Open for F6.11:** the alert on the screens of the Lab Manager and the Auditor (F6.14); a changed evidence file found by the nightly check (F6.10) raises an alert but places no hold (FR-ALR-01). **Open for F6.12:** the pages for the incident record and the two signatures (F6.14).
+- **For the module review (holds):** how long the question to the Auditor before every action takes; a full check that was already running when the hold began counts as the check after the restore; after a refused block the main server sends nothing more, and saving the queued blocks again is not built; hold blocks that come back after a restore of the Auditor have no test.
