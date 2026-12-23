@@ -156,7 +156,7 @@ func readCases(ctx context.Context, tx *sql.Tx, where string, args ...any) ([]*l
 		return nil, err
 	}
 	for _, c := range out {
-		c.onHold = held[c.ref]
+		c.onHold = held[c.ref] || held[""]
 	}
 	return out, nil
 }

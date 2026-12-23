@@ -80,7 +80,7 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 	// A hold of the whole ledger refuses everyone; a hold of the case is told only to an officer of it.
 	var holds workflow.HoldSet
 	if err == nil {
-		holds, err = guardFor(a.cfg, a.lists, sess, address(r)).Holds(r.Context())
+		holds, err = guardFor(a.cfg, a.lists, sess, address(r)).Holds(r.Context(), f.CaseRef)
 	}
 	if err == nil {
 		err = holds.Refuse()

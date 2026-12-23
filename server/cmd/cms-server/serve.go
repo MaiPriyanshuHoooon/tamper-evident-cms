@@ -16,6 +16,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 const (
@@ -72,6 +73,8 @@ func (s *server) serve(ctx context.Context) error {
 	running.Go(func() { watchReceipts(background, sender) })
 	running.Go(func() { sendEvents(background, sender) })
 	running.Go(func() { watchClock(background, sender) })
+	holds := workflow.Guard{DB: s.db, Auditor: sender, Roots: s.roots, Lists: store, Now: time.Now}
+	running.Go(func() { syncHolds(background, holds) })
 
 	served := make(chan error, 1)
 	go func() { served <- srv.ServeTLS(listener, "", "") }()
@@ -125,9 +128,33 @@ func watchReceipts(ctx context.Context, sender *feed.Sender) {
 	}
 }
 
+// syncHolds hears the Auditor's holds and saves its hold blocks, until ctx ends. It logs a change of the failure,
+// not every attempt; send then takes the saved blocks to the Auditor.
+func syncHolds(ctx context.Context, guard workflow.Guard) {
+	last := ""
+	for pause := time.Duration(0); wait(ctx, pause); pause = feedRetry {
+		n, err := guard.SyncHolds(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if n > 0 {
+			slog.Info("cms-server: hold blocks of the Auditor saved", "blocks", n)
+		}
+		now := ""
+		if err != nil {
+			now = err.Error()
+		}
+		// The Auditor being away is send's to report.
+		if now != last && err != nil && !errors.Is(err, feed.ErrNoAnswer) {
+			slog.Error("cms-server: the holds could not be brought up to date; tell the Lab Manager and the Auditor", "err", err)
+		}
+		last = now
+	}
+}
+
 // send feeds the Auditor until ctx ends. It logs a change, not every attempt.
 func send(ctx context.Context, sender *feed.Sender) {
-	const sending, unreachable, refused = 0, 1, 2
+	const sending, unreachable, refused, held = 0, 1, 2, 3
 	state := sending
 	for pause := time.Duration(0); wait(ctx, pause); {
 		_, err := sender.Send(ctx)
@@ -138,8 +165,11 @@ func send(ctx context.Context, sender *feed.Sender) {
 		pause = feedPause
 		if err != nil {
 			now, pause = unreachable, feedRetry
-			if errors.Is(err, feed.ErrRefused) {
+			switch {
+			case errors.Is(err, feed.ErrRefused):
 				now = refused
+			case errors.Is(err, feed.ErrHeld):
+				now = held
 			}
 		}
 		if now == state {
@@ -151,6 +181,8 @@ func send(ctx context.Context, sender *feed.Sender) {
 			slog.Info("cms-server: Auditor reached again; the waiting blocks are sent")
 		case unreachable:
 			slog.Error("cms-server: Auditor cannot be reached or its answer cannot be used; blocks wait and are sent later", "err", err)
+		case held:
+			slog.Warn("cms-server: blocks wait without a receipt because of a hold; they get it after the release")
 		case refused:
 			slog.Error("cms-server: the Auditor refuses a block; tell the Lab Manager and the Auditor", "err", err)
 		}

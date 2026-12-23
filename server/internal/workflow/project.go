@@ -63,9 +63,8 @@ const (
 // for a hold block; Case and Items are never changed. For any other block it returns false, and
 // the caller runs Next, which refuses an action on a held state with ErrHeld.
 //
-// limit: a release is checked here only by its shape: two signatures by two different signers.
-// M6, the Auditor route that writes hold.released, must check the incident record and that the
-// two signers held the Auditor and Lab Manager roles and signed validly.
+// A release is judged here only by its shape, two signatures by two different signers; who may sign them is
+// checkHold, and the incident record is the Auditor's to check.
 func holdStep(s State, c cases.Content, e ledger.Envelope) (State, bool) {
 	switch c.Action {
 	case actionHoldPlaced:

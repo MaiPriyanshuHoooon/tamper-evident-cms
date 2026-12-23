@@ -129,10 +129,13 @@ func (g Guard) check(ctx context.Context, caseRef string, rows bool) (checked, e
 	}
 	// A hold is stored as soon as it is heard of, so that it stays when the Auditor cannot be reached.
 	var holds HoldSet
-	if !c.AuditorReached || c.count.Held {
-		if holds, err = g.Holds(ctx); err != nil {
-			return fail(err)
-		}
+	if c.AuditorReached {
+		holds, err = g.heard(ctx, c.count)
+	} else {
+		holds, err = StoredHolds(ctx, g.DB, g.Auditor)
+	}
+	if err != nil {
+		return fail(err)
 	}
 	// The lists are read before the transaction: after this, no judgment of a signature needs the database.
 	lists, err := g.Lists.Loaded(ctx)
@@ -165,10 +168,16 @@ func (g Guard) check(ctx context.Context, caseRef string, rows bool) (checked, e
 		return fail(failedCheck{what: "a receipt", block: bad[0]})
 	}
 	c.Awaiting = awaiting
-	if c.state, c.log, err = checkRules(ctx, tx, c.Blocks, g.Roots, lists); err != nil {
+	// hold.placed carries the Auditor server's signature. It is checked when the Auditor answers; when it does not,
+	// the stored list of holds decides.
+	var placed *feed.Sender
+	if c.AuditorReached {
+		placed = g.Auditor
+	}
+	if c.state, c.log, err = checkRules(ctx, tx, c.Blocks, g.Roots, lists, placed); err != nil {
 		return fail(err)
 	}
-	c.Held = c.state.Held || c.count.Held || holds.Has(caseRef)
+	c.Held = c.state.Held || holds.Has(caseRef)
 	if rows {
 		if err := checkRows(ctx, tx, caseRef, c.Blocks); err != nil {
 			return fail(err)
@@ -226,9 +235,10 @@ func checkBytes(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error {
 // and returns the state of the case and its blocks as read.
 //
 // limit: every block of no case is read on each opening, and the user blocks among them are taken as checked when
-// stored (users.HistoryOf); the Auditor's full check judges them. A hold block is checked by its bytes and
-// receipt only, until the Auditor writes holds (F6.11).
-func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (State, *cases.Log, error) {
+// stored (users.HistoryOf); the Auditor's full check judges them. A hold block is judged by checkHold; auditor,
+// when not nil, also verifies the signature of hold.placed.
+func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists,
+	auditor *feed.Sender) (State, *cases.Log, error) {
 	fail := func(err error) (State, *cases.Log, error) { return State{}, nil, err }
 	h, err := userHistory(ctx, tx)
 	if err != nil {
@@ -242,7 +252,16 @@ func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x
 			return fail(failedCheck{what: "the content of a block", block: raw.N})
 		}
 		after, hold := holdStep(s, b.Content, b.Envelope)
-		if !hold {
+		if hold {
+			err := checkHold(ctx, b.Content.Action, b.Content.Actor, b.Envelope, h, b.N, roots, lists)
+			if err == nil && auditor != nil && b.Content.Action == actionHoldPlaced &&
+				(len(b.Envelope.Signatures) != 1 || !auditor.SignedByAuditor(b.Envelope.Content, b.Envelope.Signatures[0])) {
+				err = errors.New("not signed by the Auditor server")
+			}
+			if err != nil {
+				return fail(failedCheck{what: "a hold block", block: b.N, cause: err})
+			}
+		} else {
 			if after, err = checkStored(ctx, b, s, prior, h, roots, lists); err != nil {
 				return fail(failedCheck{what: "the rules and signatures of a block", block: b.N})
 			}

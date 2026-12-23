@@ -21,6 +21,7 @@ import (
 
 // CaseCount asks the Auditor for the signed count of the case. It returns an answer only when the Auditor's key
 // signed it, it is for this case and it carries the nonce of this request. ErrNoAnswer tells that none came.
+// The answer also lists what is on hold; with caseRef "" it says only that.
 func (s *Sender) CaseCount(ctx context.Context, caseRef string) (ledger.CaseCount, error) {
 	var c ledger.CaseCount
 	fail := func(err error) (ledger.CaseCount, error) {
@@ -31,7 +32,11 @@ func (s *Sender) CaseCount(ctx context.Context, caseRef string) (ledger.CaseCoun
 		return fail(err)
 	}
 	nonce := hex.EncodeToString(random[:])
-	status, body, err := s.ask(ctx, http.MethodGet, "nonce="+nonce, nil, "cases", url.PathEscape(caseRef))
+	path := []string{"holds"} // no case: only what is on hold
+	if caseRef != "" {
+		path = []string{"cases", url.PathEscape(caseRef)}
+	}
+	status, body, err := s.ask(ctx, http.MethodGet, "nonce="+nonce, nil, path...)
 	if err != nil {
 		return fail(err)
 	}
@@ -90,7 +95,7 @@ func (s *Sender) ask(ctx context.Context, method, query string, body []byte, pat
 		return 0, nil, fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	defer res.Body.Close()
-	answer, err = io.ReadAll(io.LimitReader(res.Body, maxAnswer))
+	answer, err = io.ReadAll(io.LimitReader(res.Body, maxHolds))
 	if err != nil {
 		return 0, nil, fmt.Errorf("%w: read the answer: %w", ErrNoAnswer, err)
 	}

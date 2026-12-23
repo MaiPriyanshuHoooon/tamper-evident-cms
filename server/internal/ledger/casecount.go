@@ -10,16 +10,18 @@ import (
 	"time"
 )
 
-// CaseCount is the Auditor's signed answer for one case (SDS §3.6, the signed count).
+// CaseCount is the Auditor's signed answer for one case (SDS §3.6, the signed count). With no case (CaseRef "")
+// it only says what is on hold.
 type CaseCount struct {
 	CaseRef  string
 	Count    int64    // the blocks of the case that the Auditor holds
 	LastCode [32]byte // the code of the newest of them; zeros when Count is 0
 	Alg      string
 	Time     time.Time
-	Nonce    string // the one the request sent, so that an old answer cannot be given again
-	Held     bool   // the case, or the whole ledger, is on hold (FR-ALR-01)
-	Sig      []byte // ECDSA P-256 over SHA-256 of Bytes, ASN.1
+	Nonce    string   // the one the request sent, so that an old answer cannot be given again
+	Held     bool     // the case, or the whole ledger, is on hold (FR-ALR-01)
+	Holds    []string // every case on hold now, "" for the whole ledger; signed when not empty
+	Sig      []byte   // ECDSA P-256 over SHA-256 of Bytes, ASN.1
 }
 
 // Bytes returns the canonical JSON that the Auditor signs: every field except the signature.
@@ -28,8 +30,12 @@ func (c CaseCount) Bytes() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ledger: case count time: %w", err)
 	}
-	raw, err := json.Marshal(map[string]any{"alg": c.Alg, "case": c.CaseRef, "code": hex.EncodeToString(c.LastCode[:]),
-		"count": c.Count, "held": c.Held, "nonce": c.Nonce, "time": t})
+	m := map[string]any{"alg": c.Alg, "case": c.CaseRef, "code": hex.EncodeToString(c.LastCode[:]),
+		"count": c.Count, "held": c.Held, "nonce": c.Nonce, "time": t}
+	if len(c.Holds) > 0 {
+		m["holds"] = c.Holds
+	}
+	raw, err := json.Marshal(m)
 	if err != nil {
 		return nil, fmt.Errorf("ledger: case count: %w", err)
 	}

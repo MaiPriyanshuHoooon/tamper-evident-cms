@@ -246,20 +246,3 @@ const (
 	actionRestored   = "incident.restored"
 	actionReleased   = "hold.released"
 )
-
-// holdList is the signed list for the main server.
-func (a *Auditor) holdList(ctx context.Context, nonce string) (ledger.HoldList, error) {
-	h := ledger.HoldList{Alg: ledger.Alg, Time: a.now().UTC().Truncate(time.Second), Nonce: nonce}
-	var err error
-	if h.Cases, err = heldScopes(ctx, a.conn); err != nil {
-		return h, err
-	}
-	signed, err := h.Bytes()
-	if err != nil {
-		return h, fmt.Errorf("auditor: hold list: %w", err)
-	}
-	if h.Sig, err = a.key.sign(signed); err != nil {
-		return h, fmt.Errorf("auditor: sign the hold list: %w", err)
-	}
-	return h, nil
-}

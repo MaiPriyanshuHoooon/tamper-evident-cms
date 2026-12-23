@@ -28,6 +28,7 @@ const (
 	timeout    = 30 * time.Second // one block and its receipt
 	askTimeout = 5 * time.Second  // a question about a case: an officer waits for it
 	maxAnswer  = 64 << 10         // a receipt is a few hundred bytes
+	maxHolds   = 4 << 20          // the hold blocks of every open incident
 )
 
 // ErrNoAnswer is in the error of a question that the Auditor did not answer: it

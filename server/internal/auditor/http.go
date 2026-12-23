@@ -33,7 +33,7 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 // /blocks, one envelope in, its receipt out. The
 // header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
 // status 409 with {"check": n, "error": text}. A block of a held case is stored and answered with 423.
-// GET /holds gives the signed list of holds, GET /system-blocks the hold blocks to add to the ledger,
+// Every signed count lists what is on hold; GET /holds is the one with no case. GET /system-blocks the hold blocks to add to the ledger,
 // GET /incidents the holds that last, and POST /incidents/{alert}/sign takes the Lab Manager's signature.
 // It must be served with ServerTLS; a request without a client certificate is refused.
 func (a *Auditor) Handler() http.Handler {
@@ -46,7 +46,7 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("GET /cases/{ref}", a.getCase)
 	mux.HandleFunc("POST /checks", a.postCheck)
 	mux.HandleFunc("POST /checks/full", a.postFullCheck)
-	mux.HandleFunc("GET /holds", a.getHolds)
+	mux.HandleFunc("GET /holds", a.getCase) // the same answer, with no case
 	mux.HandleFunc("GET /system-blocks", a.getSystemBlocks)
 	mux.HandleFunc("GET /incidents", a.getIncidents)
 	mux.HandleFunc("POST /incidents/{alert}/sign", a.postSign)

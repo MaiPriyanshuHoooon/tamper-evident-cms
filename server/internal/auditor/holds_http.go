@@ -21,33 +21,6 @@ func answerJSON(w http.ResponseWriter, what string, v any) {
 	}
 }
 
-func (a *Auditor) getHolds(w http.ResponseWriter, r *http.Request) {
-	if !fromMain(w, r) {
-		return
-	}
-	nonce := r.URL.Query().Get("nonce")
-	if nonce == "" || len(nonce) > maxNonce {
-		http.Error(w, "a nonce of at most 64 characters is required", http.StatusBadRequest)
-		return
-	}
-	list, err := a.holdList(r.Context(), nonce)
-	if err != nil {
-		log.Print(err)
-		http.Error(w, "the holds could not be read", http.StatusInternalServerError)
-		return
-	}
-	body, err := list.Bytes()
-	if err != nil {
-		log.Print(err)
-		http.Error(w, "the holds could not be read", http.StatusInternalServerError)
-		return
-	}
-	answerJSON(w, "the holds", struct {
-		Body []byte `json:"body"`
-		Sig  []byte `json:"sig"`
-	}{body, list.Sig})
-}
-
 func (a *Auditor) getSystemBlocks(w http.ResponseWriter, r *http.Request) {
 	if !fromMain(w, r) {
 		return

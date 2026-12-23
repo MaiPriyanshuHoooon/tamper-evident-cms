@@ -210,7 +210,7 @@ func (a *actions) commitUserChange(w http.ResponseWriter, r *http.Request, sess 
 // userChangeAllowed refuses a change of users while the whole ledger is held, except a new certificate of the
 // Lab Manager or the Auditor (SDS §3.6 check 7).
 func (a *actions) userChangeAllowed(ctx context.Context, sess *auth.Session, ip string, content []byte) error {
-	holds, err := guardFor(a.cfg, a.lists, sess, ip).Holds(ctx)
+	holds, err := guardFor(a.cfg, a.lists, sess, ip).Holds(ctx, "")
 	if err != nil || !holds.Whole() {
 		return err
 	}

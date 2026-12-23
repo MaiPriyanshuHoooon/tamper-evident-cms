@@ -1,0 +1,154 @@
+package workflow
+
+// The three hold blocks on the main server (FR-ALR-04, SDS §7). The Auditor makes them; the main server checks
+// them, saves them as its next blocks and sends them back with the others.
+
+import (
+	"context"
+	"crypto/x509"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+)
+
+// maxHoldAhead is how far the time signed on a hold block may lie after the time of saving. It has no limit the
+// other way: the second signature of a release may come days after the content was made.
+const maxHoldAhead = time.Minute
+
+// checkHold checks who signed hold block n: incident.restored an Auditor; hold.released an Auditor and then the
+// Lab Manager, each with the certificate they held then. hold.placed is signed with the Auditor server's key,
+// which is checked where that key is at hand (checkRules, SyncHolds).
+func checkHold(ctx context.Context, action, actor string, e ledger.Envelope, h users.History, n int64,
+	roots *x509.CertPool, lists *auth.RevocationLists) error {
+	var roles []auth.Role
+	switch action {
+	case actionHoldPlaced:
+		return nil
+	case actionIncidentRestore:
+		roles = []auth.Role{auth.Auditor}
+	case actionHoldReleased:
+		roles = []auth.Role{auth.Auditor, auth.LabManager}
+	default:
+		return fmt.Errorf("%w: %q is not a hold action", ErrWrongKind, action)
+	}
+	if len(e.Signatures) != len(roles) || e.Signatures[0].By != actor {
+		return fmt.Errorf("%w: %s needs %d signatures, the first by its actor", ErrWrongKind, action, len(roles))
+	}
+	var signed struct {
+		Time time.Time `json:"time"`
+	}
+	if err := json.Unmarshal(e.Content, &signed); err != nil {
+		return fmt.Errorf("workflow: %s: %w", action, err)
+	}
+	if signed.Time.Sub(e.SavedAt) > maxHoldAhead {
+		return fmt.Errorf("%w: signed %s, saved %s", ledger.ErrClockSkew, signed.Time, e.SavedAt)
+	}
+	for i, s := range e.Signatures {
+		u, known := h.At(n, s.By)
+		if !known || !u.Active || u.Role != roles[i] {
+			return fmt.Errorf("%w: %s is not an active %s", ErrRole, s.By, roles[i])
+		}
+		if err := auth.CheckSignature(ctx, lists, s, e.Content, roots, u.CertSHA256, e.SavedAt); err != nil {
+			return fmt.Errorf("workflow: %s: %w", action, err)
+		}
+	}
+	return nil
+}
+
+// blockHead is what is read of a stored content to tell a hold block.
+type blockHead struct {
+	Action string `json:"action"`
+	Actor  string `json:"actor"`
+}
+
+// checkWholeHold is checkHold for a block of no case; other blocks of no case pass.
+func checkWholeHold(ctx context.Context, b ledger.Block, h users.History, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	e, err := ledger.ParseEnvelope(b.Envelope)
+	if err != nil {
+		return err
+	}
+	var c blockHead
+	if err := json.Unmarshal(e.Content, &c); err != nil {
+		return err
+	}
+	switch c.Action {
+	case actionHoldPlaced, actionIncidentRestore, actionHoldReleased:
+		return checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
+	}
+	return nil
+}
+
+// SyncHolds brings the holds up to date: it stores the Auditor's list, then saves each hold block that the
+// Auditor offers and this ledger does not have, after the checks above. It returns the number of blocks saved.
+// cms-server calls it regularly; it sends nothing.
+func (g Guard) SyncHolds(ctx context.Context) (int, error) {
+	fail := func(saved int, err error) (int, error) { return saved, fmt.Errorf("workflow: holds: %w", err) }
+	if _, err := g.Holds(ctx, ""); err != nil {
+		return fail(0, err)
+	}
+	blocks, err := g.Auditor.SystemBlocks(ctx)
+	if err != nil {
+		return fail(0, err)
+	}
+	if len(blocks) == 0 {
+		return 0, nil
+	}
+	lists, err := g.Lists.Loaded(ctx)
+	if err != nil {
+		return fail(0, err)
+	}
+	saved := 0
+	for _, s := range blocks {
+		var c blockHead
+		if err := json.Unmarshal(s.Content, &c); err != nil {
+			return fail(saved, err)
+		}
+		_, id, err := ledger.ReadContent(s.Content)
+		if err != nil {
+			return fail(saved, err)
+		}
+		// Saved before and not yet with the Auditor.
+		var there bool
+		if err := g.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks WHERE action_id = $1)`, id).
+			Scan(&there); err != nil {
+			return fail(saved, err)
+		}
+		if there {
+			continue
+		}
+		if c.Action == actionHoldPlaced && (len(s.Signatures) != 1 || !g.Auditor.SignedByAuditor(s.Content, s.Signatures[0])) {
+			return fail(saved, fmt.Errorf("%w: hold.placed is not signed by the Auditor server", auth.ErrSigner))
+		}
+		check := func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+			if _, err := cases.ReadBlock(next); next.CaseRef != "" && err != nil {
+				return err
+			}
+			h, err := userHistory(ctx, tx)
+			if err != nil {
+				return err
+			}
+			e, err := ledger.ParseEnvelope(next.Envelope)
+			if err != nil {
+				return err
+			}
+			// Also refuses every action that is not one of the three.
+			return checkHold(ctx, c.Action, c.Actor, e, h, next.N, g.Roots, lists)
+		}
+		_, err = ledger.AppendChecked(ctx, g.DB, s, g.Now().UTC().Truncate(time.Second), check)
+		switch {
+		case errors.Is(err, ledger.ErrIDUsed): // saved by another run meanwhile
+		case err != nil:
+			return fail(saved, err)
+		default:
+			saved++
+		}
+	}
+	return saved, nil
+}

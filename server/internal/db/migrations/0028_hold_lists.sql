@@ -1,11 +1,10 @@
--- The Auditor's signed lists of holds, as the main server last received them (SDS §7). While the Auditor cannot
--- be reached the newest one that the Auditor signed decides which cases stay refused (FR-ALR-03). Add-only.
--- No defaults (SDS §2.1).
+-- The Auditor's signed answers that list what is on hold, as the main server last heard them (SDS §7). While the
+-- Auditor cannot be reached the newest one that the Auditor signed decides which cases stay refused (FR-ALR-03).
+-- Add-only. No defaults (SDS §2.1).
 CREATE TABLE hold_lists (
-    id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    time timestamptz NOT NULL,      -- the time the Auditor signed
-    body bytea       NOT NULL,      -- the signed text
-    sig  bytea       NOT NULL
+    id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    time   timestamptz NOT NULL, -- the time the Auditor signed
+    answer bytea       NOT NULL  -- the signed answer, JSON
 );
 
 REVOKE ALL ON hold_lists FROM PUBLIC;

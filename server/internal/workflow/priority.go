@@ -104,6 +104,9 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 	logs := map[string]*cases.Log{} // the blocks of each case before the block being read
 	for _, raw := range blocks {
 		if raw.CaseRef == "" {
+			if err := checkWholeHold(ctx, raw, h, roots, lists); err != nil {
+				return fmt.Errorf("workflow: block %d: %w", raw.N, err)
+			}
 			continue
 		}
 		b, err := cases.ReadBlock(raw)
@@ -119,6 +122,9 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 		after, held := holdStep(cur, c, e) // a hold block writes no row
 		switch {
 		case held:
+			if err := checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists); err != nil {
+				return fmt.Errorf("workflow: block %d: %w", b.N, err)
+			}
 		case c.Action == actionRegistered: // its rows and checks are RebuildRegistrations'
 			if after, _, err = advance(cur, b); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)

@@ -42,6 +42,7 @@ func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.
 		return c, err
 	}
 	c.Held = slices.Contains(held, caseRef) || slices.Contains(held, wholeLedger)
+	c.Holds = held
 	signed, err := c.Bytes()
 	if err != nil {
 		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)
