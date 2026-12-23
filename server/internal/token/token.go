@@ -107,7 +107,7 @@ func (t *Token) Unlock(pin []byte) error {
 		}
 		return ErrWrongPIN
 	}
-	if err := t.check(); err != nil {
+	if err := t.look(); err != nil {
 		return err
 	}
 	if t.unlocked {
@@ -155,7 +155,7 @@ func (t *Token) Lock() error {
 func (t *Token) Chain() ([]*x509.Certificate, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if err := t.check(); err != nil {
+	if err := t.look(); err != nil {
 		return nil, err
 	}
 	if err := t.session(); err != nil {
@@ -313,6 +313,24 @@ func (t *Token) check() error {
 	}
 	t.slot, t.serial = slot, serial
 	return nil
+}
+
+// look is check for an officer who is about to use a token: if none is seen, the driver is started again. Some
+// drivers, SoftHSM for one, list the tokens they found when they were started, so one put in later is not there
+// until then. Nothing is lost: there is no session without a token. Present does not do this, because it is asked
+// every second.
+func (t *Token) look() error {
+	err := t.check()
+	if !errors.Is(err, ErrNoToken) {
+		return err
+	}
+	if e := t.ctx.Finalize(); e != nil && !isCode(e, pkcs11.CKR_CRYPTOKI_NOT_INITIALIZED) {
+		return errors.Join(err, fmt.Errorf("token: stop the driver: %w", e))
+	}
+	if e := t.ctx.Initialize(); e != nil {
+		return errors.Join(err, fmt.Errorf("token: start the driver again: %w", e))
+	}
+	return t.check()
 }
 
 // session opens a session on the token found by check, if none is open.
