@@ -877,7 +877,8 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 **What the drill checks**
 - The whole backup is accepted before anything is restored: not changed, not cut, not renamed, and this key.
 - Every block against its code and the chain.
-- Every receipt against its block and the Auditor's key.
+- Every receipt against its block and the Auditor's key. The report says how many blocks have no receipt. A few of the newest may wait for one; a larger number needs a reason.
+- A backup that holds no record of the ledger fails the drill.
 - For Server 1, if `drill.json` names the running Auditor: for each case, the Auditor's signed count.
 
 **Comparing with the running Auditor (Server 1 only).** Add to `drill.json` the four entries `auditor_url`, `auditor_fingerprint`, `tls_cert` and `tls_key`, as in `cms-server.json` (section 10.3).
@@ -896,6 +897,7 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 | SHA-256 of the backup (from the report) | |
 | Result (PASSED or FAILED) | |
 | Last record (from the report) | |
+| Blocks without a receipt (from the report) | |
 | Auditor compared (main server only) | |
 | Time taken | |
 | Spare database removed and private key taken away | |

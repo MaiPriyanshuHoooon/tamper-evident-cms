@@ -41,7 +41,7 @@ type Drill struct {
 	Compare func(ctx context.Context, restored *sql.DB, auditorKey *ecdsa.PublicKey) (string, error)
 }
 
-type drillResult struct{ sum, last, auditor string }
+type drillResult struct{ sum, last, unreceipted, auditor string }
 
 var ist = time.FixedZone("IST", 5*3600+1800)
 
@@ -51,7 +51,7 @@ func (d Drill) Run(ctx context.Context) error {
 		return fmt.Errorf("restore-drill: the report %s exists already, or cannot be looked at: give a new file name", d.Report)
 	}
 	started := time.Now()
-	r := drillResult{sum: "not worked out", last: "none"}
+	r := drillResult{sum: "not worked out", last: "none", unreceipted: "not worked out"}
 	if d.Compare != nil {
 		r.auditor = "not compared"
 	}
@@ -61,8 +61,8 @@ func (d Drill) Run(ctx context.Context) error {
 	if cause != nil {
 		result = "FAILED"
 	}
-	text := fmt.Sprintf("Result: %s\nBackup: %s\nSHA-256 of the backup: %s\nStarted: %s IST\nTime taken: %d seconds\nLast record: %s\n",
-		result, filepath.Base(d.In), r.sum, started.In(ist).Format("2006-01-02 15:04:05"), int(time.Since(started).Seconds()), r.last)
+	text := fmt.Sprintf("Result: %s\nBackup: %s\nSHA-256 of the backup: %s\nStarted: %s IST\nTime taken: %d seconds\nLast record: %s\nBlocks without a receipt: %s\n",
+		result, filepath.Base(d.In), r.sum, started.In(ist).Format("2006-01-02 15:04:05"), int(time.Since(started).Seconds()), r.last, r.unreceipted)
 	if r.auditor != "" {
 		text += "Auditor: " + oneLine(r.auditor) + "\n"
 	}
@@ -135,6 +135,16 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 		return fmt.Errorf("the restored copy: %w", err)
 	}
 	r.last = strconv.FormatInt(last, 10)
+	var unreceipted int64
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM public.`+d.Blocks+` b
+		WHERE NOT EXISTS (SELECT 1 FROM public.receipts r WHERE r.n = b.n)`).Scan(&unreceipted); err != nil {
+		return fmt.Errorf("the restored copy: %w", err)
+	}
+	r.unreceipted = strconv.FormatInt(unreceipted, 10)
+	// A copy of an empty ledger passes every check below, and proves nothing about the backup.
+	if last == 0 {
+		return errors.New("the backup holds no record of the ledger")
+	}
 	if err := ledger.CheckTable(ctx, conn, "public."+d.Blocks); err != nil {
 		return err
 	}

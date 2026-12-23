@@ -216,9 +216,9 @@ Both servers use package `backup`. `cms-server backup -config <file>` and `cms-a
 2. Refuse a database that holds any table, view or numbering. Nothing is written to it.
 3. Open the whole backup and throw the result away. Only an accepted backup is restored.
 4. Open it again into `pg_restore` (one transaction, `--no-owner --no-privileges`). The plain dump never reaches a disk.
-5. Check the copy: every block against its code and the chain (§3), every receipt against its block and the Auditor's key (§3.6). A block without a receipt is no fault.
+5. Check the copy: every block against its code and the chain (§3), every receipt against its block and the Auditor's key (§3.6). A block without a receipt is no fault; the report says how many there are. A copy without any block fails the drill.
 6. Server 1 only, when the configuration names the Auditor: the signed count of each case (§3.6). The copy may hold fewer blocks than the Auditor, never more; with the same number the newest must be the same. No answer: the report says "not compared". A wrong answer fails the drill.
-7. Write the report (`PASSED` or `FAILED`, file, fingerprint, start in IST, time taken, last record, reason). The exit code is 0 only when passed.
+7. Write the report (`PASSED` or `FAILED`, file, fingerprint, start in IST, time taken, last record, blocks without a receipt, reason). The exit code is 0 only when passed.
 
 - The drill places no hold and leaves the restored database for a person to remove.
 - **Not built:** the off-site copy, and the removal of old backups.
