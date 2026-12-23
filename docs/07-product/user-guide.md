@@ -88,7 +88,7 @@ The screens show the records of the system. No list is split into pages by the s
 **Custody history.** Enter the case reference and select **Open**.
 - **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
 - A long timeline shows its first 50 steps and every step still awaiting the Auditor. The number of steps is written above it. Select **Show all** to see the whole.
-- **Blockchain check:** whether records are missing and whether each check matched. "Not checked yet" does not mean it matched.
+- **Ledger check:** whether records are missing and whether each check matched. "Not checked yet" does not mean it matched.
 - "Checked against the ledger on opening" is shown only when every check matched.
 - If the page says "This case did not pass every check", do not rely on it. Tell the Auditor.
 - "Some checks have not run yet" means that nothing differed so far. You see it when the Auditor server cannot be reached, so the case could not be compared with its copy, and while a record still waits for the Auditor.

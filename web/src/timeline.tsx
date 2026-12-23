@@ -87,7 +87,7 @@ export function TimelineView({ data }: { data: Timeline }) {
             ]}
           />
         </Card>
-        <Card title="Blockchain check">
+        <Card title="Ledger check">
           <dl className="pairs">
             <dt>Case blocks</dt>
             <dd>

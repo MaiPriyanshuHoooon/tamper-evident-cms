@@ -111,7 +111,7 @@ How to maintain this file:
 6. Certificate pre-filled under the law that applies: Section 63(4) of the Bharatiya Sakshya Adhiniyam, 2023, with Part A, Part B and every Schedule field; or Section 65B of the Indian Evidence Act, 1872, for a matter pending before 1 July 2024. A Part A for the system's own records is pre-filled for the Lab Manager to sign. <!-- FR-CRT-02 | shipped --> *The certificate is a draft: what the records do not state, including the statutory statements, is left marked for the person who signs.*
 7. Every incident of a case printed in its court package. <!-- FR-ALR-05 | shipped -->
 8. Every case's blocks numbered 1, 2, 3 and so on, with the Auditor's signed count in the court package, so that a missing block is visible. <!-- FR-CRT-05 | shipped -->
-9. The record described in court documents as a "hash-chained, add-only ledger with an independent auditor", and nothing more. <!-- FR-CRT-04 | planned P2 -->
+9. The record described in court documents as a "hash-chained, add-only ledger with an independent auditor", and nothing more. <!-- FR-CRT-04 | shipped -->
 10. Offline verifier program that checks a court package on any computer without access to the system and reports pass, or fail with the exact item. <!-- FR-VER-01 | shipped -->
 
 ## 8. System Validation

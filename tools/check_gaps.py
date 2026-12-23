@@ -83,6 +83,32 @@ for i, p in req.items():
     if bp.get(i) != mod: bad.append(f"phases/: {i} is in {mod}, but build-phases.md puts it in {bp.get(i)}")
 bad += [f"phases/: {i} is not in the SRS" for i in where if i not in req]
 
-print(f"{len(req)} requirements, {len(gaps)} gaps, {len(docs)} documents checked")
+# 7. No text that a court sees claims more than the approved description (FR-CRT-04, G-08). The package, certificate
+#    and verifier texts, the pages and the guide for courts: no wording excuses a line here. Comments are not seen.
+#    limit: a claim split by code (two strings joined with +) is not found.
+CLAIMS = re.compile(r"tamper[\s-]*proof|block[\s-]*chain|(?:cannot|can\s+not)\s+be\s+(?:changed|altered|tampered\s+with)"
+                    r"|immutable|unalterable|impossible\s+to\s+alter", re.I)
+
+
+def blanked(text, pattern):
+    """text with every match of pattern removed, the line numbers kept."""
+    return re.sub(pattern, lambda m: "\n" * m.group().count("\n"), text)
+
+
+guide = "docs/07-product/user-guide.md"
+court = {}  # path -> (first line number, text)
+for p in glob.glob("server/internal/courtpkg/*.go") + glob.glob("server/cmd/cms-verify/*.go") + \
+        glob.glob("web/src/*.ts") + glob.glob("web/src/*.tsx"):
+    if not re.search(r"_test\.go$|\.test\.tsx?$", p):
+        court[p] = (1, blanked(blanked(read(p), r"(?ms)^[ \t]*\{?/\*.*?\*/\}?"), r"(?m)^[ \t]*//.*$"))
+section = re.search(r"(?ms)^## 8\. .*?(?=^## |\Z)", read(guide))
+if section: court[guide] = (read(guide)[:section.start()].count("\n") + 1, section.group())
+else: bad.append(f"{guide}: section 8, for courts, is not there")
+for p, (first, text) in court.items():
+    for m in CLAIMS.finditer(text):
+        claim = " ".join(m.group().split())
+        bad.append(f"{p}:{first + text[:m.start()].count(chr(10))}: over-claim in a text a court sees: {claim}")
+
+print(f"{len(req)} requirements, {len(gaps)} gaps, {len(docs)} documents and {len(court)} court texts checked")
 print("\n".join(f"  FAIL {b}" for b in bad) or "  all checks pass")
 sys.exit(bool(bad))
