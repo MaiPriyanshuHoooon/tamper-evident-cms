@@ -5,6 +5,7 @@ package auditor_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -406,5 +407,46 @@ func TestM6S6_AlertsOlderThanTheFirstPageCanBeOpened_FR_AUD_09(t *testing.T) {
 	rest, older := p.ids(v, "/api/alerts?before="+strconv.FormatInt(first[199], 10), "alerts", "no")
 	if len(rest) != 5 || older || rest[4] != 1 {
 		t.Fatalf("second page %v (older %v)", rest, older)
+	}
+}
+
+// overdueEvent is the entry that the main server queues for a record that waits more than 5 minutes.
+func overdueEvent(no, block int) map[string]any {
+	return map[string]any{"no": no, "event": map[string]any{"action": "receipt.overdue", "ip": "", "result": "alert",
+		"role": "", "target": fmt.Sprintf("block %d", block), "time": "2026-12-15T09:00:00Z", "user_id": ""}}
+}
+
+// S3: the 5-minute alert of FR-AUD-06 is an alert of the Auditor when the entry arrives, one for one outage.
+func TestM6S3_ARecordThatWaitedForItsReceiptRaisesOneAlertForTheOutage_FR_AUD_06(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	l := linkTo(t, s.aud)
+	n := len(s.c.Blocks)
+	waited := func() []auditor.Alert { return ofKind(s.alerts(t), auditor.AlertReceiptOverdue) }
+	// Three records that waited through one outage.
+	l.stored(t, overdueEvent(1, n+1), overdueEvent(2, n+2))
+	l.stored(t, overdueEvent(3, n+3))
+	l.stored(t, overdueEvent(3, n+3)) // sent again
+	if got := waited(); len(got) != 1 || !strings.Contains(got[0].Reason, fmt.Sprintf("record %d ", n+1)) {
+		t.Fatalf("alerts %+v, want one for record %d", got, n+1)
+	}
+	// They arrive, long after they were saved, and then one arrives in time.
+	s.clk.advance(time.Hour)
+	s.c.At = s.clk.Now().Add(-time.Hour)
+	for range 3 {
+		if err := s.send(t, s.c.Push(s.c.Session(audittest.IO, caseA, "comment.added", map[string]any{"text": "waited"}))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.stored(t, overdueEvent(4, n+2))
+	if got := waited(); len(got) != 1 {
+		t.Fatalf("alerts %+v, want one: the same outage", got)
+	}
+	if err := s.send(t, s.comment(caseA, "in time")); err != nil {
+		t.Fatal(err)
+	}
+	l.stored(t, overdueEvent(5, n+5))
+	if got := waited(); len(got) != 2 {
+		t.Fatalf("alerts %+v, want a second one for the new outage", got)
 	}
 }

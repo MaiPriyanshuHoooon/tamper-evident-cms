@@ -102,6 +102,7 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 	}
 
 	var alerts []string
+	var overdue []string // the targets of the new entries that tell of a late receipt
 	stored := int64(0)
 	received := a.now().UTC().Truncate(time.Second)
 	for _, v := range events {
@@ -125,6 +126,9 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 		if v.Action == "audit.unreadable" {
 			alerts = append(alerts, fmt.Sprintf("entry %d of the audit log could not be read on the main server: its queue was written by hand", v.No))
 		}
+		if v.Action == "receipt.overdue" {
+			overdue = append(overdue, v.Target)
+		}
 		v.Received = received
 		if prev, err = appendEntry(ctx, tx, prev, v, used); err != nil {
 			return err
@@ -141,10 +145,20 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 			return err
 		}
 	}
+	var late []string
+	for _, target := range overdue {
+		reason, err := a.overdueAlert(ctx, tx, target)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			late = append(late, reason)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	for _, reason := range alerts {
+	for _, reason := range append(alerts, late...) {
 		log.Printf("cms-auditor: alert: %s", reason)
 	}
 	return nil
