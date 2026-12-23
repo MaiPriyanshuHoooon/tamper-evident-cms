@@ -20,6 +20,10 @@ package api_test
 //	  409 not_checked   a record is in no checkpoint of the Auditor yet. The server asks the Auditor for a full
 //	                    check (POST /checks/full) and the words say to try again shortly.
 //	Each request gives exactly one audit event: action "case.export" for a package, "refused:<code>" otherwise.
+//
+//	GET /api/cases/certificate?case=...     F8.4, the print: same roles, same checks and refusals
+//	200  text/plain; charset=utf-8, no Content-Disposition (the browser shows it, to be printed). The body is the
+//	     very certificate.txt of the package. One audit event, action "case.certificate".
 
 import (
 	"crypto/x509"
@@ -44,7 +48,10 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 )
 
-const courtPath = "/api/cases/court-package"
+const (
+	courtPath       = "/api/cases/court-package"
+	certificatePath = "/api/cases/certificate"
+)
 
 // courtWorld is a world with a real Auditor over TLS whose line can be cut and whose requests for a full check
 // are counted.
@@ -266,6 +273,30 @@ func TestCourtPackage_AChangedReportFileGivesNoPackage_FR_AUD_05(t *testing.T) {
 	w.refusedExport(uLM, caseD, http.StatusConflict, "check_failed", "did not pass its check")
 }
 
+func TestCertificatePrint_IsTheCertificateOfThePackage_FR_CRT_02(t *testing.T) {
+	t.Parallel()
+	w := releasedCourt(t)
+	pack := courttest.Unzip(t, w.call(uLM, "GET", courtPath+q(caseD), nil).Body.Bytes())
+	for _, who := range []string{uLM, uIO} {
+		before := len(w.audit())
+		rec := w.call(who, "GET", certificatePath+q(caseD), nil)
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/plain; charset=utf-8" ||
+			rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("Content-Disposition") != "" {
+			t.Fatalf("%s: %d %v %q", who, rec.Code, rec.Header(), rec.Body)
+		}
+		if rec.Body.String() == "" || rec.Body.String() != string(pack["certificate.txt"]) {
+			t.Errorf("%s: the print differs from the package:\n%s", who, rec.Body)
+		}
+		got := w.audit()[before:]
+		if len(got) != 1 || got[0]["action"] != "case.certificate" || got[0]["target"] != caseD || got[0]["result"] != "ok" {
+			t.Errorf("%s: audit events %v", who, got)
+		}
+	}
+	w.wantError(w.call(uIO2, "GET", certificatePath+q(caseD), nil), http.StatusNotFound, "not_found", "another IO")
+	w.holdCase(caseD)
+	w.wantError(w.call(uLM, "GET", certificatePath+q(caseD), nil), http.StatusConflict, "held", "a held case")
+}
+
 // breaker runs hurt just before the first byte of the body leaves the handler, and notes the write deadline.
 type breaker struct {
 	http.ResponseWriter
@@ -371,6 +402,15 @@ func courtRouteRows() []routeRow {
 					return get(courtPath + q(caseD))
 				}
 				return get(courtPath + q(caseB))
+			},
+			everyCase: []auth.Role{auth.LabManager}},
+		{route: "GET " + certificatePath, roles: []auth.Role{auth.IO, auth.LabManager},
+			own: func(w *world, _ string) shot { ready(w); return get(certificatePath + q(caseD)) },
+			other: func(w *world, who string) shot {
+				if who == uLM {
+					return get(certificatePath + q(caseD))
+				}
+				return get(certificatePath + q(caseB))
 			},
 			everyCase: []auth.Role{auth.LabManager}},
 	}
