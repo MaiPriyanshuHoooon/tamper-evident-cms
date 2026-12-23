@@ -50,6 +50,8 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without act
 
 Type your PIN only in the window with the title "CMS Signing Program". Never type it in a web page of the system.
 
+If a message says that your certificate does not lead to an installed root, your token lacks the certificate of the authority that issued your DSC. Ask the administrator or the supplier of the token to add it.
+
 When one click covers several cases, all of them are saved or none. If you cancel or the signing program refuses, nothing is saved. If the message says it is not known whether the step was saved, open the custody history before you sign again.
 
 Only custody and decision steps are signed. Only the report download and comments are recorded as session actions, marked "session"; they change no record.
@@ -82,7 +84,7 @@ The certifying authority publishes a list of the DSCs it has cancelled. The syst
 **What you need.** The list (a `.crl` file) and the certificate of the authority that signed it. If there are authorities between it and the root, one file holding all of them, the signing one first.
 
 1. **Super Admin:** open **Cancelled certificates**. Choose the two files. Select **Sign**. Read what the signing program shows and sign. Nothing is in use yet.
-2. **Tell a Lab Manager at once.** The second signature must be given within 10 minutes. The system sends no message.
+2. **Tell a Lab Manager at once.** The second signature must be given within 10 minutes. The system sends no message. Only a Lab Manager can give it.
 3. **Lab Manager:** open **Cancelled certificates**. Under "Confirm a new list", check the authority, the number and the dates. Select **Sign**.
 4. The message gives the block number. The list is in use at once. Officers it cancels can no longer sign in or sign.
 
@@ -346,10 +348,12 @@ The system does not tell you when a nightly backup fails. The named server perso
 cms-verify -auditor <Auditor's key> -root <root certificate> package.zip
 ```
    Give `-root` once for each root certificate on paper. A folder with the unpacked package also works.
+   **Check the ZIP file exactly as you received it.** If it was unpacked and zipped again, or changed by any program, the check fails and says so.
 4. If you have obtained a newer list of cancelled certificates yourself, add `-crl <file>`.
 
 **Reading the result**
 - `RESULT: PASSED`: every check passed. Each `PASS:` line says what was checked.
+- `CHECKED:` names the case, the number of blocks and the time at which the Auditor stated them. Compare them with the package you expect. Keep this line with the result.
 - `RESULT: FAILED`: each `FAIL:` line names the file and what is wrong. All faults are listed. One fault can cause others: after a missing block, later steps appear out of order.
 - `NOTE:` lines are not failures. Read them. For example, the Auditor marked a block as received late.
 - If the program says the check could not be made, nothing was checked.
@@ -363,8 +367,9 @@ cms-verify -auditor <Auditor's key> -root <root certificate> package.zip
 - That what an officer wrote or examined is correct.
 - Anything about the lines a person filled in or signed on paper. The program compares `certificate.txt` only as the system wrote it.
 - Anything about the evidence before it was first recorded.
-- Who performed a step that carries no signature (comments, downloads and the like). The timeline says which these are.
-- That no newer block was added after the date in `incidents.txt`.
+- Who performed a step that carries no signature (comments, downloads and the like). A `NOTE:` line gives their number and the timeline says which these are.
+- That no newer block was added after the time in the `CHECKED:` line.
+- That a certificate was not cancelled later from a date before the signature, unless you give that list with `-crl`.
 - The checks of the content of each step, such as whether a named officer held a role, were made by the Auditor when it received the step. The program does not repeat them.
 
 **Making a package (laboratory).** The package is made for a released case, for the Lab Manager or the case's Investigating Officer. It is refused while the case is on hold, while a check of the case fails, or until the Auditor has checked every block of it (its next full check; a try that is too early asks for one).

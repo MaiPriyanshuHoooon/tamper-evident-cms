@@ -391,7 +391,7 @@ On each block the Auditor checks the following, from its own blocks, its own roo
 - A block that is ahead of the Auditor's copy fails check 1, and the 409 answer also holds `next`, the number the Auditor waits for. The header `Cms-Receipt` of `POST /blocks` holds the receipt the main server already has for the block (§7.4).
 - `limit:` for each block the Auditor reads and replays the user blocks and the blocks of that case. The cost grows with these, not with the whole ledger.
 
-The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
+The **signed count** is the Auditor's signature over the case, its number of blocks, the last code, the time, the incidents and the user records in force for the signatures (`users`). It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
 
 **As built (F6.8, F6.9).**
 - `GET /cases/{ref}?nonce=…` on the Auditor, with the main server's certificate. The case number is escaped in the path. The nonce is 1 to 64 characters; the main server sends a new random one each time.
@@ -657,7 +657,8 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
 
 ## 8. Signatures
-- **What the web page sends** (F5.7): the certificate chain and the signature, as the signing program gives them. The chain may be the officer's certificate alone. The server finds the issuer by verifying the certificate up to a root, and adds to the block the SHA-256 of the newest stored list of that issuer.
+- **What the block keeps** (`auth.SignatureCerts`): the path that verified, signer first, up to the root, with the authorities between. Not what the token sent: a token may hold no root. The servers are given roots only, so the token must hold every authority between; else the signature is refused with words that say so. The signature itself is over the content alone and is not changed.
+- **What the web page sends** (F5.7): the certificate chain and the signature, as the signing program gives them. The chain may be the officer's certificate alone. The server finds the path by verifying the certificate up to a root, keeps that path in the block, and adds the SHA-256 of the newest stored list of that issuer.
 - **At saving:** the certificate is the one registered for this officer, is within its dates, chains to the CCA root held offline, and is not on the newest revocation list held.
 - **At every later check, from P1:** the same tests **as at the time the Auditor received the block** (FR-SIG-02), with the newest revocation list the Auditor then held. A certificate that has expired since does not fail. As built: the list used is the newest one held that was issued by the time of saving, and the lists named in the block are not looked at again. They were judged at receipt, and a block marked "late" may name a list the Auditor never held. The proof of time is the receipt, and the next signed checkpoint (FR-SIG-02).
 - The signature is a plain RSA or ECDSA signature with SHA-256, checked with Go's `crypto/x509`.
@@ -833,6 +834,8 @@ Each action makes exactly one block. One signature covers everything on the scre
   - Audit events: `case.export` and `case.certificate`, or the address with the refusal code.
   - `cms-server` asks the Auditor with `POST /cases/{ref}/export` `{"blocks": [ledger numbers]}`, under the same TLS as the block feed. The answer is the signed case statement, the newest signed checkpoint and one inclusion proof for each number. 423 means the case is on hold, 409 that no checkpoint covers every block yet.
 - **`cms-verify`:** `-auditor <sha256> -root <sha256> [-root …] [-crl file] <ZIP or folder>`. Exit code 0 passed, 1 a check failed, 2 the check could not be made.
+  - A ZIP file must be byte for byte what `zip.Writer` makes of its names and compressed contents (`cms-verify/layout.go`). Names are printable ASCII, clean, and differ in more than case.
+  - Before the result: `CHECKED: case …, N blocks, as the Auditor stated at … IST`, and a `NOTE` with the number of steps without a signature. Only when the statement is signed with the Auditor's key.
 - **Endpoints without a sign-in** (first users and account set-up; nobody has an account yet, the DSC proves the officer):
 
 | Call | Body | Answer |

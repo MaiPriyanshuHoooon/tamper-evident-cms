@@ -16,10 +16,23 @@
 - Server and verifier use the same Go code for signatures, trees, the order and roles of actions, and the texts.
 - `certificate.txt` is one of the texts (FR-CRT-02). It is written from the signed blocks only, and the verifier compares it like the others. It can also be opened on its own, for printing, after the same checks.
 - The certificate is a draft. Its wording is limited to what the documents of this repository give. Everything else is a marked blank.
+- **Each signature in a block carries the verified path** from the signer to the root, not what the token held. So the fingerprint of the root is enough to check it (SDS §8).
+- **The statement names the user records.** It lists the ledger numbers of the user blocks that were in force for the signatures, and the package must hold exactly these. An older record of an officer is also a true block of the ledger, so without this list an older name could take the place of the newer one.
+- **A ZIP file is taken only as the export writes it.** Programs that unpack a ZIP do not all read it the same way. The verifier writes the file again from its names and compressed contents and compares byte for byte. Each content must unpack to the listed size with nothing behind it. A package that was unpacked and zipped again is refused; the unpacked folder itself is taken.
+- **The output says what was checked:** the case, the number of blocks and the time of the Auditor's statement, and the number of steps without a signature.
 - **No format version is added.** No package has left the system, so there is no older package a newer verifier must still accept. The first change of wording after a package has left needs one.
 
 ## Consequences
 - The verifier does not repeat the checks of the data of each action, which need users and files that are not in the package. The Auditor made them; its receipts and checkpoint cover the blocks.
 - A session action (no DSC) is checked for order, role stated, time and the Auditor's receipt, not for who made it.
 - A change of wording in a text needs a format version, or older packages fail in newer verifiers.
+- The verifier depends on the writer of ZIP files of the Go version it is built with being the same in form as the server's. Both are built from one release.
 - The verifier shares packages with the server, so database and network code is linked into the program, though the checks do not call it.
+
+## Limits
+- A step without a signature (session action) is tied to no person.
+- The verifier does not judge the history of users as a whole. It relies on the Auditor's statement for which records were in force.
+- It takes one key of the Auditor. There is no written procedure for replacing that key, and no way to check a package across a replacement.
+- It knows of a cancelled DSC only from the lists in the package, which were current at signing, and from `-crl`. A DSC that a later list cancels from an earlier date gives an alert on the Auditor server and no hold (D-62, Q23). The package is still made and says nothing of the alert. It passes without `-crl`, and fails with that list given as `-crl`.
+- A token must hold the certificate of every authority between the officer's certificate and the root. The servers are given roots only.
+- The Windows program has not been run on a clean Windows computer.

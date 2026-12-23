@@ -19,4 +19,6 @@
 - The list must be carried to the Auditor server separately. A recorded step on the Auditor server is left open.
 - A list put into the folder leaves no record in the ledger. The server log names the file.
 - A delta list (only the changes since a full list) is refused by the import, by the folder and by `cms-verify`. Taken as the newest list, it would make cancelled certificates good again.
-- The warning groups lists by the name of the authority.
+- The warning and the page group lists by the name of the authority and its key identifier. An authority that takes a new key has two lists.
+- The list of an old key is warned about like any other, although no officer may have a certificate of it any more. The system keeps no officer's certificate to tell.
+- **Records signed with a DSC that a later list cancels from an earlier date** are genuine but doubtful. They give an alert that names them and no hold, because nothing can be restored (D-62, Q23; the Lab Manager decides with the law officer). Importing such a list does not ask about them first.
