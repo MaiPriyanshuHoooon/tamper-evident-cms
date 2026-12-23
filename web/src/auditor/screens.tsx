@@ -12,9 +12,17 @@ import type { Screen } from "../pages";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "../sign";
 import { sign } from "../signer";
 import { Banner, Card, Hash, Loaded, Note, PageHead, Table, useLoad } from "../ui";
+import { useRefreshed } from "../waiting";
 
-export interface State {
+export interface Result {
+  time: string;
+  result: "match" | "mismatch";
+}
+
+interface State {
   last_check: { time: string; type: "quick" | "full"; result: "match" | "mismatch" } | null;
+  last_full?: Result | null;
+  last_quick?: Result | null;
   next_full_check: string | null;
   connected: boolean;
   last_comparison: string | null;
@@ -112,14 +120,23 @@ const Mismatch = ({ children }: { children: React.ReactNode }) => (
 );
 const Match = () => <span className="status"><Icon name="check" size={16} />Match</span>;
 
+/** The time of one check and what it found. The full check and the comparison are shown apart: a comparison that
+ * matched says nothing about what only the full check looks at. */
+const RunOf = ({ run }: { run?: Result | null }) =>
+  !run ? <>No check yet</> : <>{when(run.time)} {run.result === "match" ? <Match /> : <Mismatch>Mismatch</Mismatch>}</>;
+
+const lastChecks = (state: State): [string, React.ReactNode][] => [
+  ["Last full check", <RunOf run={state.last_full} />],
+  ["Last comparison", <RunOf run={state.last_quick} />],
+];
+
 // ---- Integrity checks
 
 export function ChecksView({ state, checks, onRun }: { state: State; checks: Check[]; onRun?: () => Promise<Outcome> }) {
-  const last = state.last_check;
   return (
     <>
       <PageHead trail="Oversight › Integrity checks" title="Integrity checks">
-        <span>Records compared every 30 seconds · full check every hour</span>
+        <span>Records compared every 30 seconds · full check every hour · this page is read again every 30 seconds</span>
         <ActionButton icon="progress" act={onRun ?? runCheck}>Run check now</ActionButton>
       </PageHead>
       {!state.connected && (
@@ -129,9 +146,10 @@ export function ChecksView({ state, checks, onRun }: { state: State; checks: Che
         </Banner>
       )}
       <Figures items={[
-        ["Last check", when(last?.time ?? null)],
+        ...lastChecks(state),
         ["Next full check", when(state.next_full_check)],
-        ["Last result", !last ? "No check yet" : last.result === "match" ? <Match /> : <Mismatch>Mismatch</Mismatch>],
+        ["Clock of the main server", !state.clock ? "Not yet reported"
+          : `Differs by ${Math.abs(state.clock.difference_ms) / 1000} s (${when(state.clock.time)})`],
         ["Open incidents", state.open_incidents],
       ]} />
       <Card title="Checks, the newest first" note="Run on the Auditor server: chain, signatures, case tables and Merkle root">
@@ -166,7 +184,7 @@ export function ChecksView({ state, checks, onRun }: { state: State; checks: Che
 async function runCheck(): Promise<Outcome> {
   try {
     await request("POST", "/api/checks/run");
-    return { ok: true, message: "A full check has been asked for. Open this page again to see its result." };
+    return { ok: true, message: "A full check has been asked for. Its result appears here when it has finished." };
   } catch (e) {
     return { ok: false, message: asApiError(e).message };
   }
@@ -190,7 +208,6 @@ const ACTIONS: Record<string, string> = {
 const actionWords = (action: string) => ACTIONS[action] ?? action.replaceAll(".", " ").replaceAll("_", " ");
 
 export function LedgerView({ state, blocks, onOlder }: { state: State; blocks: Block[]; onOlder?: () => void }) {
-  const last = state.last_check;
   return (
     <>
       <PageHead trail="Oversight › Hash-chained ledger" title="Hash-chained ledger">
@@ -199,10 +216,7 @@ export function LedgerView({ state, blocks, onOlder }: { state: State; blocks: B
       <Figures items={[
         ["Blocks in ledger", state.blocks],
         ["Latest root", state.latest_root ? <Hash value={state.latest_root} /> : "–"],
-        [
-          last ? `Last check, ${formatDateTime(last.time)}` : "Last check",
-          !last ? "No check yet" : last.result === "match" ? <Match /> : <Mismatch>Mismatch</Mismatch>,
-        ],
+        ...lastChecks(state),
         ["Auditor receipts", state.blocks_without_receipt === 0 ? "All received"
           : <Mismatch>{state.blocks_without_receipt} without a receipt</Mismatch>],
       ]} />
@@ -342,7 +356,7 @@ export function AlertView({ alert, incident = true }: { alert: Alert; incident?:
 // ---- Incident and release (FR-ALR-04)
 
 /** The server prepares the content, the token signs it, and it goes back unchanged. */
-export async function signIncident(alert: number, action: "hold.released" | "incident.restored", signal: AbortSignal): Promise<Outcome> {
+export async function signIncident(alert: number, action: "hold.released", signal: AbortSignal): Promise<Outcome> {
   let sent = false;
   try {
     await ensureSitting(signal);
@@ -583,50 +597,69 @@ export function AuditLogView({ entries, filters = NO_FILTERS, onFilter, onOlder 
 
 // ---- The pages with their data
 
+/** The pages of the checks, the ledger and the alerts change by themselves and are read again. */
+const EVERY_MS = 30_000;
+const Old = ({ failed }: { failed: boolean }) =>
+  failed ? <p className="sub" role="status">This page could not be read again. What it shows may be out of date.</p> : null;
+
 const ChecksPage: Screen = () => {
-  const [state, retryState] = useLoad<State>("/api/state");
-  const [checks, retry] = useLoad<{ checks: Check[] }>("/api/checks");
+  const state = useRefreshed<State>("/api/state", EVERY_MS);
+  const checks = useRefreshed<{ checks: Check[] }>("/api/checks", EVERY_MS);
   return (
-    <Loaded load={state} retry={retryState}>
-      {(s) => <Loaded load={checks} retry={retry}>{(d) => <ChecksView state={s} checks={d.checks} />}</Loaded>}
-    </Loaded>
+    <>
+      <Old failed={state.failed || checks.failed} />
+      <Loaded load={state.load} retry={state.again}>
+        {(s) => (
+          <Loaded load={checks.load} retry={checks.again}>{(d) => <ChecksView state={s} checks={d.checks} />}</Loaded>
+        )}
+      </Loaded>
+    </>
   );
 };
 
 const LedgerPage: Screen = () => {
   const [before, setBefore] = useState<number>();
-  const [state, retryState] = useLoad<State>("/api/state");
-  const [blocks, retry] = useLoad<{ blocks: Block[] }>(`/api/ledger${before ? `?before=${before}` : ""}`);
+  const state = useRefreshed<State>("/api/state", EVERY_MS);
+  const blocks = useRefreshed<{ blocks: Block[] }>(`/api/ledger${before ? `?before=${before}` : ""}`, EVERY_MS);
   return (
-    <Loaded load={state} retry={retryState}>
-      {(s) => (
-        <Loaded load={blocks} retry={retry}>
-          {(d) => <LedgerView state={s} blocks={d.blocks} onOlder={() => setBefore(d.blocks[d.blocks.length - 1]?.n)} />}
-        </Loaded>
-      )}
-    </Loaded>
+    <>
+      <Old failed={state.failed || blocks.failed} />
+      <Loaded load={state.load} retry={state.again}>
+        {(s) => (
+          <Loaded load={blocks.load} retry={blocks.again}>
+            {(d) => <LedgerView state={s} blocks={d.blocks} onOlder={() => setBefore(d.blocks[d.blocks.length - 1]?.n)} />}
+          </Loaded>
+        )}
+      </Loaded>
+    </>
   );
 };
 
 const Notices = () => {
   const [before, setBefore] = useState<number>();
-  const [notices, retry] = useLoad<{ notices: Notice[]; older: boolean }>(`/api/notices${before ? `?before=${before}` : ""}`);
+  const notices = useRefreshed<{ notices: Notice[]; older: boolean }>(
+    `/api/notices${before ? `?before=${before}` : ""}`, EVERY_MS);
   return (
-    <Loaded load={notices} retry={retry}>
-      {(d) => <NoticesView notices={d.notices} onOlder={d.older ? () => setBefore(d.notices.at(-1)?.id) : undefined} />}
-    </Loaded>
+    <>
+      <Old failed={notices.failed} />
+      <Loaded load={notices.load} retry={notices.again}>
+        {(d) => <NoticesView notices={d.notices} onOlder={d.older ? () => setBefore(d.notices.at(-1)?.id) : undefined} />}
+      </Loaded>
+    </>
   );
 };
 
 const AlertList: Screen = () => {
   const [before, setBefore] = useState<number>();
-  const [alerts, retry] = useLoad<{ alerts: Alert[]; older: boolean }>(`/api/alerts${before ? `?before=${before}` : ""}`);
-  const [incidents, retryIncidents] = useLoad<{ incidents: IncidentLine[] }>("/api/incidents");
+  const alerts = useRefreshed<{ alerts: Alert[]; older: boolean }>(
+    `/api/alerts${before ? `?before=${before}` : ""}`, EVERY_MS);
+  const incidents = useRefreshed<{ incidents: IncidentLine[] }>("/api/incidents", EVERY_MS);
   return (
     <>
-      <Loaded load={alerts} retry={retry}>
+      <Old failed={alerts.failed || incidents.failed} />
+      <Loaded load={alerts.load} retry={alerts.again}>
         {(a) => (
-          <Loaded load={incidents} retry={retryIncidents}>
+          <Loaded load={incidents.load} retry={incidents.again}>
             {(i) => (
               <AlertsView alerts={a.alerts} incidents={i.incidents}
                 onOlder={a.older ? () => setBefore(a.alerts.at(-1)?.no) : undefined} />

@@ -73,6 +73,28 @@ describe("Integrity checks", () => {
   });
 });
 
+describe("results of the checks", () => {
+  const apart = {
+    ...state,
+    last_check: { time: at, type: "quick" as const, result: "match" as const },
+    last_full: { time: "2026-12-15T08:00:00Z", result: "mismatch" as const },
+    last_quick: { time: at, result: "match" as const },
+  };
+
+  it("shows the last full check apart from the last comparison", () => {
+    for (const out of [html(<ChecksView state={apart} checks={[]} />), html(<LedgerView state={apart} blocks={[block]} />)]) {
+      expect(out).toMatch(/Last full check.*?15 Dec 2026 13:30:00.*?Mismatch/);
+      expect(out).toMatch(/Last comparison.*?15 Dec 2026 14:30:00.*?Match/);
+    }
+  });
+
+  it("shows how far the clock of the main server differs", () => {
+    const out = html(<ChecksView state={{ ...state, clock: { time: at, difference_ms: -2500 } }} checks={[]} />);
+    expect(out).toMatch(/Clock of the main server.*?2\.5 s/);
+    expect(html(<ChecksView state={{ ...state, clock: null }} checks={[]} />)).toMatch(/Clock of the main server.*?Not yet reported/);
+  });
+});
+
 describe("Hash-chained ledger", () => {
   it("lists the blocks with their codes and says whether every receipt was given", () => {
     const out = html(<LedgerView state={state} blocks={[block]} />);

@@ -4,6 +4,7 @@ package auditor_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -516,4 +517,36 @@ func TestM6M2_AReleaseWaitsForAComparisonThatIsFinishing_FR_ALR_04(t *testing.T)
 		t.Fatal(err)
 	}
 	s.wantHeld(t, caseA)
+}
+
+// S8: a comparison that matched does not hide a full check that found a mismatch: the pages get both results.
+func TestM6S8_TheLastFullCheckAndTheLastComparisonAreShownApart_FR_AUD_09(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	if _, err := s.admin.Exec(`WITH a AS (INSERT INTO alerts (time, kind, detail, after_check)
+			VALUES (now(), 'mismatch', '[]', 0) RETURNING alert_no)
+		INSERT INTO checks (time, kind, blocks, alg, root_main, root_auditor, result, alert_no)
+		SELECT now() - interval '1 minute', 'full', 1, 'SHA-256', sha256(''), sha256(''), 'mismatch', alert_no FROM a`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.admin.Exec(`INSERT INTO checks (time, kind, blocks, alg, root_main, root_auditor, result)
+		VALUES (now(), 'quick', 1, 'SHA-256', sha256(''), sha256(''), 'match')`); err != nil {
+		t.Fatal(err)
+	}
+	p := newPortal(t, s)
+	var raw map[string]json.RawMessage
+	p.get(p.signIn(audittest.AU), "/api/state", &raw)
+	got := map[string]*struct{ Result string }{}
+	for _, name := range []string{"last_full", "last_quick"} {
+		var run *struct{ Result string }
+		if v, ok := raw[name]; ok {
+			if err := json.Unmarshal(v, &run); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got[name] = run
+	}
+	if f, q := got["last_full"], got["last_quick"]; f == nil || f.Result != "mismatch" || q == nil || q.Result != "match" {
+		t.Fatalf("last_full %v, last_quick %v", f, q)
+	}
 }

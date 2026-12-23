@@ -194,6 +194,8 @@ func (a *Auditor) pageState(r *http.Request) (any, error) {
 	ctx := r.Context()
 	var out struct {
 		LastCheck            *lastCheckView `json:"last_check"`
+		LastFull             *lastCheckView `json:"last_full"`
+		LastQuick            *lastCheckView `json:"last_quick"`
 		NextFullCheck        *time.Time     `json:"next_full_check"`
 		Connected            bool           `json:"connected"`
 		LastComparison       *time.Time     `json:"last_comparison"`
@@ -203,15 +205,25 @@ func (a *Auditor) pageState(r *http.Request) (any, error) {
 		OpenIncidents        int            `json:"open_incidents"`
 		Clock                *clockView     `json:"clock"`
 	}
-	var last lastCheckView
-	err := a.conn.QueryRowContext(ctx, `SELECT time, kind, result FROM public.checks ORDER BY id DESC LIMIT 1`).
-		Scan(&last.Time, &last.Type, &last.Result)
-	switch {
-	case err == nil:
+	// The newest check, and the newest of each kind: a comparison that matched must not hide a full check that did not.
+	lastOf := func(kind string) (*lastCheckView, error) {
+		var last lastCheckView
+		err := a.conn.QueryRowContext(ctx, `SELECT time, kind, result FROM public.checks WHERE $1 IN ('', kind)
+			ORDER BY id DESC LIMIT 1`, kind).Scan(&last.Time, &last.Type, &last.Result)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
 		last.Time = last.Time.UTC()
-		out.LastCheck = &last
-	case !errors.Is(err, sql.ErrNoRows):
-		return nil, err
+		return &last, err
+	}
+	var err error
+	for _, v := range []struct {
+		kind string
+		into **lastCheckView
+	}{{"", &out.LastCheck}, {kindFull, &out.LastFull}, {kindQuick, &out.LastQuick}} {
+		if *v.into, err = lastOf(v.kind); err != nil {
+			return nil, err
+		}
 	}
 	var full, quick sql.NullTime
 	var root []byte

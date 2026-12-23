@@ -10,7 +10,7 @@ import { href, ROLE_NAMES } from "./nav";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal, waitingWords } from "./sign";
 import { sign, SignerError } from "./signer";
 import { Status } from "./status";
-import { Card, Loaded, Note, PageHead, useLoad } from "./ui";
+import { Card, Loaded, Note, PageHead, useLoad, type Load } from "./ui";
 
 // The actions of several signers and the confirmation, in the words of the pages.
 const ACTIONS: Record<string, string> = {
@@ -239,14 +239,17 @@ const IN_USE_MS = 5 * 60_000;
  * unattended sign-in must still end. */
 export const shouldRefresh = (inView: boolean, unusedMs: number) => inView && unusedMs < IN_USE_MS;
 
-/** The list on a dashboard, read again quietly: the rows change in place. */
-export function WaitingPanel() {
-  const [load, retry] = useLoad<Waiting>("/api/waiting");
-  const [fresh, setFresh] = useState<Waiting>();
+/** Reads a page and then, while somebody is at it, reads it again: the parts change in place, so typed text and the
+ * focus stay. `failed` tells that the last reading did not succeed, so what is shown may be old. */
+export function useRefreshed<T>(path: string, everyMs: number) {
+  const [load, retry] = useLoad<T>(path);
+  const [fresh, setFresh] = useState<{ path: string; data: T }>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let used = Date.now();
     let open = true;
+    setFresh(undefined);
+    setFailed(false);
     const note = () => {
       used = Date.now();
     };
@@ -254,27 +257,34 @@ export function WaitingPanel() {
     events.forEach((e) => window.addEventListener(e, note, { passive: true }));
     const timer = setInterval(() => {
       if (!shouldRefresh(document.visibilityState === "visible", Date.now() - used)) return;
-      request<Waiting>("GET", "/api/waiting").then(
-        (d) => open && (setFresh(d), setFailed(false)),
+      request<T>("GET", path).then(
+        (data) => open && (setFresh({ path, data }), setFailed(false)),
         () => open && setFailed(true),
       );
-    }, EVERY_MS);
+    }, everyMs);
     return () => {
       open = false;
       clearInterval(timer);
       events.forEach((e) => window.removeEventListener(e, note));
     };
-  }, []);
+  }, [path, everyMs]);
   const again = () => {
     setFresh(undefined);
     setFailed(false);
     retry();
   };
+  const shown: Load<T> = load.state === "ok" && fresh?.path === path ? { state: "ok", data: fresh.data } : load;
+  return { load: shown, again, failed };
+}
+
+/** The list on a dashboard, read again quietly: the rows change in place. */
+export function WaitingPanel() {
+  const { load, again, failed } = useRefreshed<Waiting>("/api/waiting", EVERY_MS);
   return (
-    <Loaded load={load} retry={retry}>
+    <Loaded load={load} retry={again}>
       {(d) => (
         <>
-          <WaitingView data={fresh ?? d} onRefresh={again} />
+          <WaitingView data={d} onRefresh={again} />
           {failed && <p className="sub" role="status">The waiting list could not be read again. Use Refresh.</p>}
         </>
       )}
