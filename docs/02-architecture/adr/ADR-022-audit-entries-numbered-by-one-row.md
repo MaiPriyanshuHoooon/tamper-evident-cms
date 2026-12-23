@@ -14,3 +14,4 @@
 - Numbers have no gaps, and entries are saved in the order of their numbers.
 - Entries are written one at a time. Measured with 20 officers writing without a pause on a 4-core machine with fsync on: median 3 ms and 99th percentile 26 ms for one entry, against 1 ms and 3 ms without numbers.
 - A main server in wrong hands can still leave out an entry before it gets a number.
+- It can also queue a false entry: the account of the application (`cms_app`) writes the queue, and the database gives such an entry its number like any other. The Auditor keeps and checks what it receives. It cannot tell whether an entry is true.
