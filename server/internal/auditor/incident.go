@@ -454,10 +454,33 @@ func (a *Auditor) newestPrepared(ctx context.Context, h Hold, action string) (pr
 	return a.readPrepared(ctx, `alert_no = $1 AND case_ref = $2 AND action = $3`, h.Alert, h.CaseRef, action)
 }
 
-// current tells whether p was made from the incident record that now counts.
+// current tells whether p still counts: it was made from the incident record that now counts, and whoever signed
+// it is still an active officer of the role. The main server saves no block of one who was switched off.
 func (a *Auditor) current(ctx context.Context, p prepared) (bool, error) {
 	_, record, err := a.newestRecord(ctx, p.alert)
-	return err == nil && p.record == record, err
+	if err != nil || p.record != record {
+		return false, err
+	}
+	err = a.signersStand(ctx, p)
+	if errors.Is(err, ErrRefused) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// signersStand refuses p when one who signed it is no longer an active officer of the role: an Auditor first,
+// then the Lab Manager.
+func (a *Auditor) signersStand(ctx context.Context, p prepared) error {
+	for i, s := range p.signatures {
+		role := auth.Auditor
+		if i == 1 {
+			role = auth.LabManager
+		}
+		if _, err := a.officer(ctx, s.By, role); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *Auditor) storeSignature(ctx context.Context, p int64, position int, s ledger.Signature) error {
@@ -500,6 +523,11 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	}
 	newest, _, err := a.newestPrepared(ctx, h, p.action)
 	if err != nil {
+		return err
+	}
+	if err := a.signersStand(ctx, p); errors.Is(err, ErrRefused) {
+		return refusedf("an officer who signed this content is no longer active (%v); prepare it again", err)
+	} else if err != nil {
 		return err
 	}
 	current, err := a.current(ctx, p)

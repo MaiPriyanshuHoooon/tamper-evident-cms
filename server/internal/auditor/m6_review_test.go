@@ -4,6 +4,7 @@ package auditor_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -279,5 +280,50 @@ func TestM6B3_ASecondLaterListNamesOnlyTheNewRecords_FR_ALR_01(t *testing.T) {
 		if times != 1 {
 			t.Errorf("block %d is named %d times", n, times)
 		}
+	}
+}
+
+// switchOff adds the two user blocks that switch off the officer, and delivers them.
+func (s *site) switchOff(t *testing.T, a audittest.Actor, role string) {
+	t.Helper()
+	s.c.At = s.clk.Now()
+	before := len(s.c.Blocks)
+	s.c.Confirm(audittest.LM, s.c.Propose(audittest.SA, a, role, false))
+	for _, b := range s.c.Blocks[before:] {
+		insertMainBlock(t, s.main, b)
+		if err := s.send(t, b); err != nil {
+			t.Fatalf("block %d: %v", b.N, err)
+		}
+	}
+}
+
+// B4: the first signer is switched off before the second signs. The content is dead: the Lab Manager is told to
+// have it prepared again.
+func TestM6B4_AReleaseWhoseFirstSignerWasSwitchedOffIsPreparedAgain_FR_ALR_04(t *testing.T) {
+	t.Parallel()
+	s, alert := ready(t)
+	content := s.prepare(t, alert, "hold.released")
+	s.signed(t, content, audittest.AU)
+	s.switchOff(t, audittest.AU, "Auditor")
+	err := s.sign(content, audittest.LM)
+	if !errors.Is(err, auditor.ErrRefused) || !strings.Contains(err.Error(), "no longer active") ||
+		!strings.Contains(err.Error(), "prepare it again") {
+		t.Fatalf("the Lab Manager's signature = %v, want: the first signer is no longer active, prepare it again", err)
+	}
+	s.wantHeld(t, caseA)
+}
+
+// B4: a release with both signatures whose signer is switched off before the main server saved it is not
+// offered to the main server, which would refuse it.
+func TestM6B4_ABlockOfASwitchedOffOfficerIsNotOffered_FR_ALR_04(t *testing.T) {
+	t.Parallel()
+	s, alert := ready(t)
+	s.signed(t, s.prepare(t, alert, "hold.released"), audittest.AU, audittest.LM)
+	s.switchOff(t, audittest.AU, "Auditor")
+	if s.find(t, "hold.released") != nil {
+		t.Fatal("a release signed by a switched-off Auditor is offered")
+	}
+	if s.find(t, "hold.placed") == nil {
+		t.Fatal("hold.placed is no longer offered")
 	}
 }

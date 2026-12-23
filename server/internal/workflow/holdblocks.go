@@ -110,50 +110,91 @@ func (g Guard) SyncHolds(ctx context.Context) (int, error) {
 		return fail(0, err)
 	}
 	saved := 0
+	var failed []error
+	stopped := map[holdKey]bool{}
 	for _, s := range blocks {
-		var c blockHead
-		if err := json.Unmarshal(s.Content, &c); err != nil {
-			return fail(saved, err)
-		}
-		_, id, err := ledger.ReadContent(s.Content)
+		key, err := holdKeyOf(s.Content)
 		if err != nil {
 			return fail(saved, err)
 		}
-		// Saved before and not yet with the Auditor.
-		var there bool
-		if err := g.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks WHERE action_id = $1)`, id).
-			Scan(&there); err != nil {
-			return fail(saved, err)
-		}
-		if there {
+		// A later block of a hold stands on the earlier one; those of other holds do not.
+		if stopped[key] {
 			continue
 		}
-		if c.Action == actionHoldPlaced && (len(s.Signatures) != 1 || !g.Auditor.SignedByAuditor(s.Content, s.Signatures[0])) {
-			return fail(saved, fmt.Errorf("%w: hold.placed is not signed by the Auditor server", auth.ErrSigner))
+		added, err := g.saveHoldBlock(ctx, lists, s)
+		if err != nil {
+			stopped[key] = true
+			failed = append(failed, err)
 		}
-		check := func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
-			if _, err := cases.ReadBlock(next); next.CaseRef != "" && err != nil {
-				return err
-			}
-			h, err := userHistory(ctx, tx)
-			if err != nil {
-				return err
-			}
-			e, err := ledger.ParseEnvelope(next.Envelope)
-			if err != nil {
-				return err
-			}
-			// Also refuses every action that is not one of the three.
-			return checkHold(ctx, c.Action, c.Actor, e, h, next.N, g.Roots, lists)
-		}
-		_, err = ledger.AppendChecked(ctx, g.DB, s, g.Now().UTC().Truncate(time.Second), check)
-		switch {
-		case errors.Is(err, ledger.ErrIDUsed): // saved by another run meanwhile
-		case err != nil:
-			return fail(saved, err)
-		default:
+		if added {
 			saved++
 		}
 	}
+	if err := errors.Join(failed...); err != nil {
+		return fail(saved, err)
+	}
 	return saved, nil
+}
+
+// holdKey names one hold: the alert it came from and its case, empty for the whole ledger.
+type holdKey struct {
+	alert   int64
+	caseRef string
+}
+
+func holdKeyOf(content []byte) (holdKey, error) {
+	var c struct {
+		Case string `json:"case"`
+		Data struct {
+			Alert int64 `json:"alert_no"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(content, &c); err != nil {
+		return holdKey{}, err
+	}
+	return holdKey{c.Data.Alert, c.Case}, nil
+}
+
+// saveHoldBlock checks and saves one system block. saved is false when it was saved before.
+func (g Guard) saveHoldBlock(ctx context.Context, lists *auth.RevocationLists, s ledger.Signed) (saved bool, err error) {
+	var c blockHead
+	if err := json.Unmarshal(s.Content, &c); err != nil {
+		return false, err
+	}
+	_, id, err := ledger.ReadContent(s.Content)
+	if err != nil {
+		return false, err
+	}
+	// Saved before and not yet with the Auditor.
+	var there bool
+	if err := g.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks WHERE action_id = $1)`, id).
+		Scan(&there); err != nil {
+		return false, err
+	}
+	if there {
+		return false, nil
+	}
+	if c.Action == actionHoldPlaced && (len(s.Signatures) != 1 || !g.Auditor.SignedByAuditor(s.Content, s.Signatures[0])) {
+		return false, fmt.Errorf("%w: hold.placed is not signed by the Auditor server", auth.ErrSigner)
+	}
+	check := func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+		if _, err := cases.ReadBlock(next); next.CaseRef != "" && err != nil {
+			return err
+		}
+		h, err := userHistory(ctx, tx)
+		if err != nil {
+			return err
+		}
+		e, err := ledger.ParseEnvelope(next.Envelope)
+		if err != nil {
+			return err
+		}
+		// Also refuses every action that is not one of the three.
+		return checkHold(ctx, c.Action, c.Actor, e, h, next.N, g.Roots, lists)
+	}
+	_, err = ledger.AppendChecked(ctx, g.DB, s, g.Now().UTC().Truncate(time.Second), check)
+	if errors.Is(err, ledger.ErrIDUsed) { // saved by another run meanwhile
+		return false, nil
+	}
+	return err == nil, err
 }
