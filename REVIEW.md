@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; most of M5 F5.3; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); M6 F6.15 with the rest of F5.3; M8 F8.1, F8.2, F8.3, F8.7. All features of M7 are built: its code review, then its security audit, come next.
+- **Last feature done:** M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; most of M5 F5.3; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being built, each in its own worktree: M6 F6.14 with the open parts of F6.11 and F6.12 (D-56); M6 F6.15 with the rest of F5.3; the fixes from the code review of M7 (one blocking: a false hold on the whole ledger). Then the security audit of M7, and M8 F8.3 (web), F8.4, F8.5, F8.6.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -36,6 +36,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q16 · Backup and second store (D-55).** (a) Who keeps the key that opens the backups, and where is its second copy? (b) On which machine is the second evidence store, and does it allow a file to be written once only? (c) How long are backups kept? (d) Are four health figures enough for the Super Admin? *Going on with:* the installation guide leaves the names open; nothing is deleted; four figures. (e) Must putting a lost evidence file back from the second store be a signed record in the ledger? Now it is only written in the incident record. (f) Who must hear of a failed or missed backup, and how soon? Now it is only seen on the server itself. (g) On which computer is the restore drill done, how often, and who brings the key? (h) Where do the backups of the Auditor server go, and who keeps their key?
 - [ ] **Q17 · Broken seal at receipt (F5.3).** The seal number is right but the seal is broken. The server can record this, the present screen refuses it and sends the Analyst to the Lab Manager. Should the Analyst be able to record it and go on?
 - [ ] **Q18 · The Auditor's own server (D-56).** (a) Who sets up the Auditor's account there, and in whose presence? (b) Who keeps its key for the sign-in codes, and where is the copy? (c) From which computers may its pages be opened? (d) Must the Lab Manager also be able to sign in there when the main server is down?
+- [ ] **Q19 · Court package (D-57), also for a law officer.** (a) May the IO export it, or only the Lab Manager? (b) Must alerts that placed no hold but name the case be printed too? (c) Must tool logs, seizure documents and photographs be in it? (d) How does the court get the two fingerprints on paper and the program itself? (e) The written cause of an incident could name another case: is a rule for the writer enough?
+- [ ] **Q20 · The IO's report download (F6.15).** (a) Do the officers' DSC tokens hold RSA or ECDSA keys? (b) May the officers' computers reach the Auditor server through the firewall, and on which port? (c) In which folder are checked reports saved?
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
 - [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
 - [ ] **Q9 · Lists of cancelled DSCs (D-38).** The certifying authorities publish a new list regularly. The system has no internet, so the IT staff must bring each new list to both servers. If the newest list is out of date, nobody can sign in or sign. Who brings the lists, and how often? *Going on with:* strict, with a warning in the log. *Answer before:* installation.
@@ -56,6 +58,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M8 · F8.1, F8.2, F8.7 and the server part of F8.3 — `feat(courtpkg): case Merkle tree and audit paths that reuse subtree hashes`, `feat(auditor): signed statement of a case with its checkpoint and audit paths`, `feat(courtpkg): export of the court package for a released case`, `feat(verify): offline verifier cms-verify for court packages`
+- **Built:** one ZIP file for a released case with everything a court needs to check it, and one small program that checks it without a network. SRS: FR-MRK-03, FR-CRT-01 (part), FR-CRT-05, FR-ALR-05, FR-VER-01.
+- **Tried by hand** on fictional data in an empty folder without a network: a good package passed; one record removed, one byte of a report changed and a wrong fingerprint of the Auditor each failed with the file named. A case of 400 records: 0.3 seconds to make, 0.3 seconds to check.
+- **Read first:** user guide section 8 (for courts), ADR-028, `server/cmd/cms-verify/check.go`
+- **Tests:** all Go packages passed. One test was added after the build: a comment by an officer who signed nothing had made a good package fail.
+- **Check this:** D-57, Q19.
+- **Not done / uncertain:** no button for the export yet; certificate (F8.4), wording check (F8.5) and revocation lists on removable media (F8.6) are open. The Windows program was never run.
 
 ### [ ] M9 and M7 · F9.2, F7.5 — `feat(auditor): encrypted backup of the Auditor server by an account that only reads, and its restore drill`, `feat(backup): restore drill of the main server's backup, compared with the running Auditor`, `feat(ops): nightly backup and file copy as systemd timers carried in the release`
 - **Built:** both servers make an encrypted backup every night. One command tries a backup on a spare, empty database: it opens and restores it, checks every record and receipt, compares the cases with the Auditor and writes a short report. SRS: NFR-AVL-01, FR-ADM-05.
@@ -549,6 +559,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Taken:** each server has its own backup account and its own key. The drill needs only one account with an empty database on a spare computer; it does not test accounts and rights. When the Auditor cannot be asked, the drill can still pass and its report says "not compared".
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
+
+### [ ] D-57 · Court package (F8.1 to F8.3, F8.7) — 2026-12-23
+- **Taken:** the Lab Manager and the case's present IO may export, only for a released case that is not on hold and that the Auditor has fully checked. The export is written in the audit log, not in the ledger (the SDS names no such ledger action).
+- The person who checks gives two fingerprints from paper: the Auditor's key and the root certificate. The key also lies in the package and is used only if it has that fingerprint. FR-VER-01 says "never from the package"; this is read as met.
+- Only the released reports are in the package. Other files are listed with their fingerprints. Only holds are printed as incidents, without the differences of other cases.
+- The verifier checks signatures, order, roles, receipts, count and proofs. It does not repeat the checks of the content of each step; the Auditor made them on receipt.
 
 ### [ ] D-56 · The Auditor's screens (F6.14 with F6.11, F6.12) — 2026-12-23
 - **Taken:** only the Auditor signs in on the Auditor server. The screens have their own address; their settings are optional, so that an installation without them still starts. The accounts there are set up apart from the main server.
