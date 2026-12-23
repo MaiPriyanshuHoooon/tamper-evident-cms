@@ -6,6 +6,7 @@ package api_test
 
 import (
 	"crypto/x509"
+	"database/sql"
 	"encoding/pem"
 	"net/http"
 	"os"
@@ -24,6 +25,7 @@ type auditedWorld struct {
 	*world
 	aud    *auditor.Auditor
 	sender *feed.Sender
+	admin  *sql.DB // the Auditor's database
 }
 
 func withAuditor(w *world) auditedWorld {
@@ -54,7 +56,7 @@ func withAuditor(w *world) auditedWorld {
 	cfg := w.config()
 	cfg.Auditor = sender
 	w.serve(cfg)
-	return auditedWorld{world: w, aud: aud, sender: sender}
+	return auditedWorld{world: w, aud: aud, sender: sender, admin: admin}
 }
 
 // oneAuditor connects the world, for the present test only, to the Auditor that it keeps for as long as it lives.
@@ -70,6 +72,22 @@ func (w *world) oneAuditor() auditedWorld {
 		w.audited, w.auditedH = &a, w.h
 	}
 	w.h = w.auditedH
+	// A list that another row has imported is brought to the Auditor too, as the installation guide says.
+	rows, err := w.super.Query(`SELECT body FROM revocation_lists`)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var der []byte
+		if err := rows.Scan(&der); err != nil {
+			w.t.Fatal(err)
+		}
+		audittest.StoreList(w.t, w.audited.admin, der)
+	}
+	if err := rows.Err(); err != nil {
+		w.t.Fatal(err)
+	}
 	return *w.audited
 }
 

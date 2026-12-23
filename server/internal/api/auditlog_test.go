@@ -118,6 +118,7 @@ func TestAuditLog_EveryRefusedRequestGivesOneEntry_FR_LOG_01(t *testing.T) {
 	for _, row := range routeTable() {
 		t.Run(row.route, func(t *testing.T) {
 			w.t = t
+			w.serve(w.config()) // a new count of the entries without a session (D-59): all rows share one minute
 			method, path, _ := strings.Cut(row.route, " ")
 			s := shot{method: method, path: path}
 			if row.roles == nil {
