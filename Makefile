@@ -21,6 +21,7 @@ release: web/node_modules
 	cd server && CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-server ./cmd/cms-auditor
 	cd server && CGO_ENABLED=1 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-signer
 	cd web && npm run build && cp -r dist ../dist/web
+	cp -r deploy/systemd dist/systemd
 	git describe --tags --always --dirty > dist/VERSION
 	cd dist && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
 

@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy of the evidence files, every night
+
+[Timer]
+# The time of the server's clock. A run missed while the server was off is made at the next start.
+OnCalendar=*-*-* 22:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

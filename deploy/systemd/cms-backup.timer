@@ -1,0 +1,10 @@
+[Unit]
+Description=Encrypted backup of the database, every night
+
+[Timer]
+# The time of the server's clock. A run missed while the server was off is made at the next start.
+OnCalendar=*-*-* 23:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
