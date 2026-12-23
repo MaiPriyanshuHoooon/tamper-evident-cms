@@ -21,23 +21,17 @@ var ErrNoFile = errors.New("workflow: the case has no such file")
 // (CheckDownload). The IO is not checked here: the caller knows whose case it is.
 func (g Guard) ReleasedReport(ctx context.Context, caseRef, mark string) ([32]byte, error) {
 	var none [32]byte
-	c, err := g.ready(ctx, caseRef, rules[actionDownloaded].cases, true)
+	c, err := g.ready(ctx, caseRef, true, true)
 	if err != nil {
 		return none, g.refused(ctx, caseRef, err)
 	}
-	// The last release counts, as in checkDownload.
-	for _, b := range slices.Backward(c.log.Blocks) {
-		if b.Content.Action != actionReleased {
-			continue
-		}
-		list, err := parseReleaseList(b.Content.Data)
-		if err != nil {
-			return none, damaged(b.N, err)
-		}
-		if sha := list[mark]; sha != nil {
-			return *sha, nil
-		}
-		break
+	// The last release counts, as in checkDownload: while the case is reopened, the one before the amendment.
+	list, err := lastReleased(c.log)
+	if err != nil {
+		return none, err
+	}
+	if sha := list[mark]; sha != nil {
+		return *sha, nil
 	}
 	return none, ErrNoFile
 }

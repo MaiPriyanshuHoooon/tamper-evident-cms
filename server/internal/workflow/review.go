@@ -126,7 +126,8 @@ func parseReleaseList(data json.RawMessage) (out map[string]*[32]byte, err error
 
 // checkReleased refuses the data of review.approved and report.released unless it has one entry for every item of
 // the case: for a reported item the report file of its latest report.signed block in prior, for an item not
-// examined the marker. The order of the entries is free.
+// examined the marker. While the case is reopened, an item that was not reopened keeps the entry it was released
+// with. The order of the entries is free.
 func checkReleased(data json.RawMessage, cur State, prior *cases.Log) error {
 	list, err := parseReleaseList(data)
 	if err != nil {
@@ -139,8 +140,20 @@ func checkReleased(data json.RawMessage, cur State, prior *cases.Log) error {
 	if err != nil {
 		return err
 	}
+	var released map[string]*[32]byte
+	if len(cur.Reopened) > 0 {
+		if released, err = lastReleased(prior); err != nil {
+			return err
+		}
+	}
 	for mark, report := range list {
+		_, again := cur.Reopened[mark]
 		switch state := cur.Items[mark]; {
+		case released != nil && !again:
+			want, ok := released[mark]
+			if !ok || (report == nil) != (want == nil) || want != nil && *report != *want {
+				return fmt.Errorf("%w: item %q is not listed as it was released", ErrInvalid, mark)
+			}
 		case state == ItemReported && report != nil:
 			if want, ok := latest[mark]; !ok || *report != want {
 				return fmt.Errorf("%w: report is not the latest signed report of item %q", ErrInvalid, mark)
@@ -164,14 +177,9 @@ func checkDownload(c cases.Content, prior *cases.Log) error {
 	if err := checkIO(c.Actor, prior); err != nil {
 		return err
 	}
-	var released map[string]*[32]byte
-	for _, b := range prior.Blocks {
-		if b.Content.Action != actionReleased {
-			continue
-		}
-		if released, err = parseReleaseList(b.Content.Data); err != nil {
-			return damaged(b.N, err)
-		}
+	released, err := lastReleased(prior)
+	if err != nil {
+		return err
 	}
 	if len(got) != len(released) {
 		return fmt.Errorf("%w: items must be exactly the %d items released", ErrInvalid, len(released))
@@ -195,7 +203,7 @@ func latestReports(prior *cases.Log) (map[string][32]byte, error) {
 		if b.Content.Action != actionReport {
 			continue
 		}
-		_, _, reports, err := parseReport(b.Content.Data)
+		_, _, reports, _, err := parseReport(b.Content.Data)
 		if err != nil {
 			return nil, damaged(b.N, err)
 		}

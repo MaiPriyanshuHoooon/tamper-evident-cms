@@ -4,18 +4,73 @@ import { useState } from "react";
 import type { LabManagerDashboard } from "./api";
 import { correctable, Correction, correctionFields } from "./correct";
 import { Area, CaseList, HeldBanner } from "./forms";
+import { formatDateTime } from "./format";
 import { href } from "./nav";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
 import { IoChange } from "./several";
 import { SignButton } from "./sign";
 import { itemStatus, Status } from "./status";
-import { Card, Loaded, Note, PageHead, useLoad } from "./ui";
+import { Banner, Card, Loaded, Note, PageHead, useLoad } from "./ui";
 
 export interface ItemsForm {
   /** The reason typed for each item, by mark. */
   reasons: Record<string, string>;
+  /** Which items are chosen for an amended report, and why. */
+  reopen: Record<string, boolean>;
+  why: string;
 }
-export const emptyItems = (): ItemsForm => ({ reasons: {} });
+export const emptyItems = (): ItemsForm => ({ reasons: {}, reopen: {}, why: "" });
+
+/** The data of case.reopened, or null while an item or the reason is missing (FR-WF-16). */
+export function reopenData(marks: Record<string, boolean>, reason: string) {
+  const items = Object.keys(marks).filter((m) => marks[m]);
+  return items.length > 0 && reason.trim() ? { items, reason: reason.trim() } : null;
+}
+
+/** Items whose released report may be amended. */
+const AMENDABLE = ["reported", "resealed", "returned", "kept"];
+
+function Reopen({ data, form, set }: { data: CaseRecord; form: ItemsForm; set: (f: ItemsForm) => void }) {
+  const body = reopenData(form.reopen, form.why);
+  return (
+    <Card title="Reopen for an amended report" note="The released reports stay as they are">
+      <div className="form one">
+        <fieldset className="pick-field">
+          <legend>Items to examine again</legend>
+          {data.items.filter((i) => i.report && AMENDABLE.includes(i.status)).map((i) => (
+            <label className="confirm" key={i.mark}>
+              <input type="checkbox" checked={form.reopen[i.mark] === true}
+                onChange={(ev) => set({ ...form, reopen: { ...form.reopen, [i.mark]: ev.target.checked } })} />
+              Item {i.mark}, {i.description}
+            </label>
+          ))}
+        </fieldset>
+        <Area label="Reason for reopening the case" value={form.why} set={(why) => set({ ...form, why })} />
+        <div className="card-foot">
+          <SignButton disabled={!body} actions={body ? [{ action: "case.reopened", case_ref: data.case_ref, data: body }] : []} />
+          <span className="sub">Each chosen item is examined, reported, reviewed and released again.</span>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Versions({ item }: { item: CaseItem }) {
+  if (!item.versions) return null;
+  return (
+    <ul>
+      {item.versions.map((v) => (
+        <li className="row" key={v.version}>
+          <span className="grow">
+            Version {v.version}, released {formatDateTime(v.released_at)}
+            <span className="sub"><span className="mono full-hash">{v.sha256}</span></span>
+            {v.changes && <span className="sub">What changed: {v.changes}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const reasonData = (mark: string, reason: string) => (reason.trim() ? { items: [mark], reasons: [{ mark, reason: reason.trim() }] } : null);
 export const notExaminedData = reasonData;
@@ -33,6 +88,7 @@ function Decision({ data, item, form, set }: { data: CaseRecord; item: CaseItem;
   return (
     <Card title={`Item ${item.mark} · ${item.description}`} note={item.analyst ? `Analyst: ${item.analyst}` : "No analyst yet"}>
       <p><Status {...itemStatus(item.status, data.on_hold)} /></p>
+      <Versions item={item} />
       {notExamined && (
         <div className="form one">
           <Note icon="warning">
@@ -65,10 +121,16 @@ export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: Ite
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}
+      {data.reopened && (
+        <Banner icon="clock" title="Reopened for an amended report">
+          {`Item ${data.reopened.items.join(", ")}. Reason: ${data.reopened.reason}`}
+        </Banner>
+      )}
       <div className="stack">
         {data.items.filter((i) => i.status !== "removed").map((i) => (
           <Decision key={i.mark} data={data} item={i} form={form} set={set} />
         ))}
+        {(data.status === "released" || data.status === "closed") && !data.on_hold && <Reopen data={data} form={form} set={set} />}
         {data.acceptance?.mine && correctable(data) && correctionFields(data, "acceptance").length > 0 && <Correction data={data} which="acceptance" />}
         {!data.on_hold && data.status !== "closed" && (data.officers ?? []).length > 0 && <IoChange data={data} />}
       </div>

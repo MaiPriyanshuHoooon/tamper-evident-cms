@@ -7,9 +7,11 @@ package api
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
@@ -29,6 +31,22 @@ type signedReport struct {
 	Tool        string `json:"tool"`
 	ToolVersion string `json:"tool_version"`
 	By          string `json:"by"`
+	// Changes is what an amended report says changed (FR-WF-16).
+	Changes string `json:"changes,omitempty"`
+}
+
+// reportVersion is one released report of an item.
+type reportVersion struct {
+	Version    int    `json:"version"`
+	SHA256     string `json:"sha256"`
+	ReleasedAt string `json:"released_at"`
+	Changes    string `json:"changes,omitempty"`
+}
+
+// reopening is why a released case is being amended, and which items.
+type reopening struct {
+	Reason string   `json:"reason"`
+	Items  []string `json:"items"`
 }
 
 // returnReason is why a case or an item was sent back. Mark is empty for the rejection of a case.
@@ -63,6 +81,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 	var registered, accepted int64
 	reports := map[string]signedReport{}
 	returned := []returnReason{}
+	var reopened *reopening
 	for _, b := range opened.Blocks {
 		read, err := cases.ReadBlock(b)
 		if err != nil {
@@ -78,6 +97,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 				Log         struct{ SHA256 string } `json:"log"`
 				Tool        string                  `json:"tool"`
 				ToolVersion string                  `json:"tool_version"`
+				Changes     string                  `json:"changes"`
 			} `json:"reports"`
 		}
 		switch read.Content.Action {
@@ -86,6 +106,16 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 			continue
 		case actionAccepted:
 			accepted = b.N
+			continue
+		case actionReleased:
+			reopened = nil
+			continue
+		case actionReopened:
+			// The reasons of an earlier return are not of this round.
+			reopened, returned = &reopening{}, []returnReason{}
+			if err := json.Unmarshal(read.Content.Data, reopened); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
 			continue
 		case actionRejected, actionReviewReturned, actionFinalReturned, actionReport:
 			if err := json.Unmarshal(read.Content.Data, &d); err != nil {
@@ -99,7 +129,8 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 			returned = d.Reasons // the latest return counts
 		case actionReport:
 			for _, rep := range d.Reports {
-				reports[rep.Mark] = signedReport{rep.Report.SHA256, rep.Log.SHA256, rep.Tool, rep.ToolVersion, names[read.Content.Actor]}
+				reports[rep.Mark] = signedReport{rep.Report.SHA256, rep.Log.SHA256, rep.Tool, rep.ToolVersion,
+					names[read.Content.Actor], rep.Changes}
 			}
 		}
 	}
@@ -131,12 +162,27 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 	if err != nil {
 		return nil, err
 	}
+	released, err := workflow.Versions(opened.Blocks)
+	if err != nil {
+		return nil, err
+	}
+	versions := map[string][]reportVersion{}
+	for _, v := range released {
+		versions[v.Mark] = append(versions[v.Mark],
+			reportVersion{v.Number, hex.EncodeToString(v.SHA256[:]), v.At.UTC().Format(stamp), v.Changes})
+	}
 	items := []m{}
 	for _, i := range c.items {
 		row := m{"mark": i.mark, "type": i.kind, "description": i.description, "status": i.status,
 			"seal_no": i.sealNow(), "analyst": names[analysts[i.mark]], "mine": analysts[i.mark] == sess.UserID}
 		if rep, ok := reports[i.mark]; ok {
 			row["report"] = rep
+		}
+		if list := versions[i.mark]; list != nil {
+			row["versions"] = list
+		}
+		if reopened != nil && slices.Contains(reopened.Items, i.mark) {
+			row["reopened"] = true
 		}
 		items = append(items, row)
 	}
@@ -152,6 +198,9 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 	out := m{"officers": officers, "case_ref": c.ref, "title": c.title, "status": c.status, "on_hold": opened.Held,
 		"priority_requested": c.requested, "priority_reason": data.Case.PriorityReason,
 		"registration": reg, "items": items, "returned": returned}
+	if reopened != nil {
+		out["reopened"] = reopened
+	}
 	optional(out, "priority_approved", c.approved)
 	if accepted != 0 {
 		if out["acceptance"], err = current(accepted); err != nil {

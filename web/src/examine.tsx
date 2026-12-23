@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { AnalystDashboard } from "./api";
 import { readFingerprint } from "./files";
-import { CaseList, ConditionFields, conditionErrors, FilePick, HeldBanner, print, SignForm, type Errors } from "./forms";
+import { Area, CaseList, ConditionFields, conditionErrors, FilePick, HeldBanner, print, SignForm, type Errors } from "./forms";
 import { Field } from "./intake";
 import { conditionData, NO_CONDITION, type Attached, type ConditionForm } from "./intakeData";
 import { href } from "./nav";
@@ -22,6 +22,8 @@ export interface ReportForm {
   log?: Attached;
   tool: string;
   version: string;
+  /** What changed, for an amended report of a reopened item. */
+  changes?: string;
 }
 const NO_REPORT: ReportForm = { tool: "", version: "" };
 
@@ -67,20 +69,25 @@ export function imagingAction(caseRef: string, mark: string, images: Images): Si
     : { action: "item.mismatch", case_ref: caseRef, data: { items: [mark], mismatches: [{ mark, kind: "image", ...values }] } };
 }
 
-export function reportErrors(mark: string, f: ReportForm = NO_REPORT): Errors {
+export function reportErrors(mark: string, f: ReportForm = NO_REPORT, reopened = false): Errors {
   const errors: Errors = {};
   if (!f.report) errors[`${mark}.report`] = "Attach the report.";
   if (!f.log) errors[`${mark}.log`] = "Attach the tool's own log.";
   else if (f.log.sha256 === f.report?.sha256) errors[`${mark}.log`] = "The report and the log must be two different files.";
   if (!f.tool.trim()) errors[`${mark}.tool`] = "Enter the tool used.";
   if (!f.version.trim()) errors[`${mark}.version`] = "Enter the version of the tool.";
+  if (reopened && !f.changes?.trim()) errors[`${mark}.changes`] = "Say what changed in this version.";
   return errors;
 }
 
 export function reportData(mark: string, f: ReportForm) {
+  const changes = f.changes?.trim();
   return {
     items: [mark],
-    reports: [{ mark, report: print(f.report!.sha256), log: print(f.log!.sha256), tool: f.tool.trim(), tool_version: f.version.trim() }],
+    reports: [{
+      mark, report: print(f.report!.sha256), log: print(f.log!.sha256), tool: f.tool.trim(), tool_version: f.version.trim(),
+      ...(changes ? { changes } : {}),
+    }],
   };
 }
 
@@ -121,7 +128,7 @@ function Imaging({ data, item, form, set }: Step) {
 function Report({ data, item, form, set, shown, onShow }: Step) {
   const report = form.reports[item.mark] ?? NO_REPORT;
   const change = (patch: Partial<ReportForm>) => set({ ...form, reports: { ...form.reports, [item.mark]: { ...report, ...patch } } });
-  const errors = reportErrors(item.mark, report);
+  const errors = reportErrors(item.mark, report, item.reopened);
   const see = (key: string) => (shown ? errors[`${item.mark}.${key}`] : undefined);
   return (
     <div className="form one" data-form>
@@ -129,9 +136,12 @@ function Report({ data, item, form, set, shown, onShow }: Step) {
       <FilePick label={`Attach the tool's log for item ${item.mark}`} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} />
       <Field label="Tool used" value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
       <Field label="Version of the tool" value={report.version} set={(version) => change({ version })} error={see("version")} />
+      {item.reopened && (
+        <Area label="What changed in this version" value={report.changes ?? ""} set={(changes) => change({ changes })} error={see("changes")} />
+      )}
       <div className="card-foot">
         <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "report.signed", case_ref: data.case_ref, data: reportData(item.mark, report) }]} />
-        <span className="sub">You sign the fingerprints of both files, the tool and its version.</span>
+        <span className="sub">You sign the fingerprints of both files, the tool and its version{item.reopened ? ", and what changed" : ""}.</span>
       </div>
     </div>
   );

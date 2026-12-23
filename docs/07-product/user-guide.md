@@ -240,7 +240,14 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Hold release:** the Auditor writes the incident record and signs first. Until then the page says it is waiting. Then tick that you agree and select **Sign with DSC and release the hold**. The signing program shows the record before it signs. The case stays on hold until you have signed.
 - **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard lists it under "Waiting for your signature" as "User change". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same.
 - **Turnaround figures** and **rejections by unit** (P2).
-- **Amended report** (P2): reopen a released case. The old report stays.
+- **Amended report:** open the case from **Dashboard** (**Items**, or **Reopen** for a closed case).
+  1. Under **Reopen for an amended report**, choose the items to examine again and give the reason.
+  2. Select **Sign with DSC**.
+  - Only items that had a released report can be chosen. A case on hold, or with items partly returned, cannot be reopened.
+  - You cannot reopen a case for which you were the IO.
+  - The chosen items go back to the analyst. The other items do not change.
+  - The analyst signs a new report file and states **What changed in this version**. The Team Lead and you review it, and you release the case again.
+  - Until then no correction, change of analyst or lock code is possible for the case. The IO keeps the last released report.
 
 ### Figures
 1. Open **Figures**. It shows the present month of India Standard Time.

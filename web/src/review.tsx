@@ -102,6 +102,9 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
               { head: "Status", cell: (i) => <Status {...itemStatus(i.status, data.on_hold)} /> },
             ]}
           />
+          {items.filter((i) => i.reopened && i.report?.changes).map((i) => (
+            <p className="note" key={i.mark}><strong>What changed in item {i.mark}: </strong><span>{i.report!.changes}</span></p>
+          ))}
           <Note>{data.on_hold ? "The report files cannot be opened while the case is on hold." : "A file is checked against its fingerprint before it is given to you."}</Note>
         </Card>
         {!data.on_hold && (

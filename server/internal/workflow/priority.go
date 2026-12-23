@@ -35,10 +35,12 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c cases.Content, savedAt tim
 		return writeReassignment(ctx, tx, c, n, after)
 	case actionAssigned:
 		return writeAssignment(ctx, tx, c, n, after)
-	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport, actionReviewReturned, actionFinalReturned, actionReturned:
+	case actionReceived, actionImaged, actionMismatch, actionNotExamined, actionReport, actionReviewReturned, actionFinalReturned, actionReturned, actionReopened:
 		return writeStep(ctx, tx, c, n, after)
-	case actionReviewApproved, actionReleased:
+	case actionReviewApproved:
 		return writeCase(ctx, tx, c.Case, n, after)
+	case actionReleased:
+		return writeRelease(ctx, tx, c.Case, n, prior, after)
 	case actionResealed:
 		return writeReseal(ctx, tx, c, n, after)
 	case actionKept:

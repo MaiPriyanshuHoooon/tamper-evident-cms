@@ -64,7 +64,12 @@ export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?
                 head: "Status",
                 cell: (c) => {
                   const s = caseStatus(c.status, c.on_hold);
-                  return <Status kind={s.kind} label={c.note ? `${s.label}: ${c.note}` : s.label} />;
+                  return (
+                    <>
+                      <Status kind={s.kind} label={c.note ? `${s.label}: ${c.note}` : s.label} />
+                      {c.reopened && <span className="sub">Reopened for an amended report</span>}
+                    </>
+                  );
                 },
               },
             ]}
@@ -112,7 +117,8 @@ function ManagerStep({ case_ref, status }: { case_ref: string; status: string })
   const step: [PageId, string] | null =
     status === "submitted" ? ["incoming", "Accept or reject"]
     : status === "final_review" ? ["final-review", "Final review"]
-    : status === "closed" || status === "rejected" ? null
+    : status === "closed" ? ["case-items", "Reopen"]
+    : status === "rejected" ? null
     : ["case-items", "Items"];
   return step ? <a href={href(step[0], case_ref)}>{step[1]}<span className="sr-only"> {case_ref}</span></a> : null;
 }

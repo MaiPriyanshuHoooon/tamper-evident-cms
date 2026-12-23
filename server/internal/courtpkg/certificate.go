@@ -12,6 +12,7 @@ package courtpkg
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 // CertificateFile is the certificate's name in a package.
@@ -47,13 +49,16 @@ type certItem struct {
 }
 
 type certCase struct {
-	ref                  string
-	pendingBefore        bool
-	accepted             bool
-	items                []*certItem
-	documents            []certDocument
-	labManager           string // who released the reports
-	released             []releasedReport
+	ref           string
+	pendingBefore bool
+	accepted      bool
+	items         []*certItem
+	documents     []certDocument
+	labManager    string // who released the reports
+	released      []releasedReport
+	// versions are the reports of every release; amended says that the case was reopened (FR-WF-16).
+	versions             []workflow.Version
+	amended              bool
 	analystName, lmNames map[string]string
 }
 
@@ -127,6 +132,11 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 			}
 		}
 	}
+	if c.versions, err = workflow.Versions(blocks); err != nil {
+		return nil, err
+	}
+	// The expert of an item is the signer of the report that was released, not of a later one not yet released.
+	signers := map[string]string{}
 	for _, b := range log.Blocks {
 		var d struct {
 			Items    []json.RawMessage
@@ -165,7 +175,7 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 					it.hashFrom = fmt.Sprintf("the image of the item, block %d of the case", b.CaseSeq)
 				}
 				if b.Content.Action == "report.signed" {
-					it.analyst, c.analystName[by] = by, name
+					signers[mark], c.analystName[by] = by, name
 				}
 			}
 		case "report.released":
@@ -174,6 +184,11 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
 			c.released, c.labManager, c.lmNames[by] = list.Items, by, name
+			for mark, signer := range signers {
+				byMark[mark].analyst = signer
+			}
+		case "case.reopened":
+			c.amended = true
 		}
 	}
 	return c, nil
@@ -258,13 +273,23 @@ func hashFields(it certItem) []field {
 	return append(out, field{"Hash report", "fingerprints.txt of the court package of this case"})
 }
 
-// reportFields are the fingerprints of the released reports, which stand for this system's own records.
+// reportFields are the fingerprints of the released reports, which stand for this system's own records. Of a
+// case that was reopened every released version is listed, with its number.
 func (c *certCase) reportFields() []field {
 	var out []field
-	for _, r := range c.released {
-		if r.Report != nil {
-			out = append(out, field{"Hash value", Clean(r.Report.SHA256)},
-				field{"Hash value recorded from", "the released report of item " + Clean(r.Mark)})
+	add := func(sha, from string) {
+		out = append(out, field{"Hash value", sha}, field{"Hash value recorded from", from})
+	}
+	if c.amended {
+		for _, v := range c.versions {
+			add(hex.EncodeToString(v.SHA256[:]), fmt.Sprintf("the released report of item %s, version %d, released %s",
+				Clean(v.Mark), v.Number, inIST(v.At)))
+		}
+	} else {
+		for _, r := range c.released {
+			if r.Report != nil {
+				add(Clean(r.Report.SHA256), "the released report of item "+Clean(r.Mark))
+			}
 		}
 	}
 	return append(out, field{"Algorithm", ledger.Alg},

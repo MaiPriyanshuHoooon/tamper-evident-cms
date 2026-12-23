@@ -72,7 +72,7 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 | Phase | Screens |
 |---|---|
 | P1 | Review and sign (step 3 of 3) · receive and verify an item (one signature) · verify a case · roles, system health and backups. The action screens built without a mockup are in 4.4 |
-| P2 | Acting officer · amended report · turnaround time, time at each step, rejections by unit · system validation record |
+| P2 | Acting officer · turnaround time, time at each step, rejections by unit · system validation record |
 | P3 | Retention and court-ordered erasure |
 
 ### 4.3 Actions waiting for your signature (F5.9)
@@ -135,6 +135,18 @@ No mockup. Built from the sign-in card, the step list and the table of the appro
 - A month field. Empty shows the present month of IST.
 - Three cards: **Turnaround**, **Time at each step** (the eight case states), **Cases sent back** (by unit, each with case, reason and time).
 - Times are written as "2 d 3 h", "3 h 30 min" or "40 min". A month with nothing says so in words, and shows no time of nought.
+
+### 4.8 Amended report (F10.2)
+No mockup. Built from the existing cards and fields. To be approved by the user.
+
+| Where | Shows |
+|---|---|
+| Items of a case, Lab Manager, released or closed and not on hold | Card "Reopen for an amended report": a tick box for each item with a report, the reason, "Sign" |
+| Items of a case | A banner while reopened, with the items and the reason. Each item's released reports: version, time of release (IST), fingerprint and what changed |
+| Examination | For a reopened item one more field, "What changed in this version" |
+| Technical and final review | "What changed in item …" |
+| Custody history | The reason at the reopening; what changed at the new report |
+| IO dashboard | "Reopened for an amended report". The last released report stays |
 
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.

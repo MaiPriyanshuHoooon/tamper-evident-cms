@@ -108,6 +108,7 @@ var actionWords = map[string]string{
 	"item.kept": "An item was kept", "items.returned": "Items were returned",
 	"secret.revealed": "The lock code of an item was read", "hold.placed": "The case was put on hold",
 	"incident.restored": "The records were restored after an incident", "hold.released": "The hold was released",
+	"case.reopened": "The released case was reopened for an amended report",
 }
 
 var roleWords = map[string]string{"io": "Investigating Officer", "lab_manager": "Lab Manager",
@@ -135,6 +136,7 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 			Clean(c.Action), e.N)
 		fmt.Fprintf(&out, "   By: %s, %s\n", Clean(c.Actor), words(roleWords, c.Role))
 		items(&out, c.Data)
+		amendment(&out, c.Action, c.Data)
 		if e.Session != 0 {
 			fmt.Fprintf(&out, "   Not signed with a DSC: session action of sign-in record %d.\n", e.Session)
 			continue
@@ -184,6 +186,28 @@ func items(out *bytes.Buffer, data json.RawMessage) {
 	}
 	if d.NewIO != "" {
 		fmt.Fprintf(out, "   New Investigating Officer: %s\n", Clean(d.NewIO))
+	}
+}
+
+// amendment writes why a case was reopened, and what an amended report says changed (FR-WF-16). Nothing is
+// written for other blocks, so the text of a package without a reopening is what it always was.
+func amendment(out *bytes.Buffer, action string, data json.RawMessage) {
+	var d struct {
+		Reason  string
+		Reports []struct{ Mark, Changes string }
+	}
+	if json.Unmarshal(data, &d) != nil {
+		return
+	}
+	if action == "case.reopened" {
+		fmt.Fprintf(out, "   Reason: %s\n", Clean(d.Reason))
+	}
+	if action == "report.signed" {
+		for _, r := range d.Reports {
+			if r.Changes != "" {
+				fmt.Fprintf(out, "   What changed in the report of item %s: %s\n", Clean(r.Mark), Clean(r.Changes))
+			}
+		}
 	}
 }
 

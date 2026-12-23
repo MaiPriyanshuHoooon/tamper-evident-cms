@@ -48,7 +48,7 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 	case actionReleased:
 		return g.release(ctx, c.Case, s, savedAt, also)
 	case actionDownloaded:
-		if _, err := g.ready(ctx, c.Case, nil, false); err != nil {
+		if _, err := g.ready(ctx, c.Case, false, false); err != nil {
 			return ledger.Block{}, g.refused(ctx, c.Case, err)
 		}
 	case actionReceived:
@@ -66,7 +66,7 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 // limit: a file changed between its reading and the saving is not seen here; the officer's own comparison at
 // download (FR-AUD-12) and the nightly file check (F6.10) are the controls.
 func (g Guard) release(ctx context.Context, caseRef string, s ledger.Signed, savedAt time.Time, also []ledger.CheckFunc) (ledger.Block, error) {
-	c, err := g.ready(ctx, caseRef, nil, false)
+	c, err := g.ready(ctx, caseRef, false, false)
 	if err != nil {
 		return ledger.Block{}, g.refused(ctx, caseRef, err)
 	}
@@ -87,7 +87,7 @@ func (g Guard) release(ctx context.Context, caseRef string, s ledger.Signed, sav
 
 // CheckDownload makes the checks of a release before a released report is given out, each time.
 func (g Guard) CheckDownload(ctx context.Context, caseRef string) error {
-	_, err := g.ready(ctx, caseRef, rules[actionDownloaded].cases, true)
+	_, err := g.ready(ctx, caseRef, true, true)
 	if err != nil {
 		return g.refused(ctx, caseRef, err)
 	}
@@ -95,15 +95,15 @@ func (g Guard) CheckDownload(ctx context.Context, caseRef string) error {
 }
 
 // ready is the check of SDS §5.2: the check of an opening, then an Auditor that answers, no hold, a receipt for
-// every block, the same count on both servers and every file as recorded. states, when given, are the case states
-// that allow what is asked; rows is false when a block is saved next (Guard.check).
-func (g Guard) ready(ctx context.Context, caseRef string, states []CaseState, rows bool) (checked, error) {
+// every block, the same count on both servers and every file as recorded. released says that what is asked needs a
+// released report; rows is false when a block is saved next (Guard.check).
+func (g Guard) ready(ctx context.Context, caseRef string, released, rows bool) (checked, error) {
 	c, err := g.check(ctx, caseRef, rows)
 	if err != nil {
 		return c, err
 	}
 	switch {
-	case states != nil && !slices.Contains(states, c.state.Case):
+	case released && !c.state.hasRelease():
 		return c, fmt.Errorf("%w: the report of case %s is not released", ErrOutOfOrder, caseRef)
 	case !c.AuditorReached:
 		return c, ErrNoAuditor
@@ -179,7 +179,7 @@ func namedFiles(log *cases.Log) ([][32]byte, error) {
 			}
 		case actionReport:
 			var docs []cases.Document
-			_, docs, _, err = parseReport(data)
+			_, docs, _, _, err = parseReport(data)
 			for _, doc := range docs {
 				add(doc.SHA256)
 			}

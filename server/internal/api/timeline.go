@@ -42,6 +42,7 @@ var actionWords = map[string]struct{ step, words string }{
 	"items.returned":       {"12", "Items returned to the officer"},
 	"case.io_changed":      {"–", "Investigating Officer changed"},
 	actionRevealed:         {"–", "Lock secret shown"},
+	actionReopened:         {"–", "Case reopened for an amended report"},
 	"comment.added":        {"–", "Comment"},
 	"record.corrected":     {"–", "Record corrected"},
 	"hold.placed":          {"–", "Case put on hold"},
@@ -73,6 +74,13 @@ type stepRow struct {
 	LedgerBlock int64          `json:"ledger_block"`
 	Receipt     bool           `json:"receipt"`
 	Correction  *correctionRow `json:"correction,omitempty"`
+	Reason      string         `json:"reason,omitempty"`  // of a reopening
+	Changes     []changedRow   `json:"changes,omitempty"` // of an amended report
+}
+
+type changedRow struct {
+	Mark    string `json:"mark"`
+	Changes string `json:"changes"`
 }
 
 func (l *lists) timeline(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
@@ -175,18 +183,34 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 			if row.Correction, err = correctionOf(content, log); err != nil {
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
+		case actionReopened:
+			var d struct {
+				Reason string `json:"reason"`
+			}
+			if err := json.Unmarshal(content.Data, &d); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			row.Reason = d.Reason
+			// The report and what follows it are done again.
+			for _, s := range []string{"7", "8", "9", "10"} {
+				delete(done, s)
+			}
 		case actionReport:
 			var d struct {
 				Reports []struct {
-					Mark   string                  `json:"mark"`
-					Report struct{ SHA256 string } `json:"report"`
-					Log    struct{ SHA256 string } `json:"log"`
+					Mark    string                  `json:"mark"`
+					Report  struct{ SHA256 string } `json:"report"`
+					Log     struct{ SHA256 string } `json:"log"`
+					Changes string                  `json:"changes"`
 				} `json:"reports"`
 			}
 			if err := json.Unmarshal(content.Data, &d); err != nil {
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
 			for _, rep := range d.Reports {
+				if rep.Changes != "" {
+					row.Changes = append(row.Changes, changedRow{rep.Mark, rep.Changes})
+				}
 				addFile("Examination report, "+rep.Mark, rep.Report.SHA256)
 				addFile("Tool log, "+rep.Mark, rep.Log.SHA256)
 			}
@@ -207,10 +231,14 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 	if opened.AuditorReached {
 		auditorCopy = "match"
 	}
+	state, err := workflow.StateOf(opened.Blocks)
+	if err != nil {
+		return nil, err
+	}
 	return m{"case_ref": c.ref, "title": c.title, "on_hold": opened.Held,
 		"case_blocks": m{"count": len(opened.Blocks), "missing": 0},
 		"checks":      m{"chain": "match", "tables": "match", "auditor_copy": auditorCopy, "receipts": receipts},
-		"steps":       steps, "remaining": remaining(c, done), "files": files}, nil
+		"steps":       steps, "remaining": remaining(c, done, state), "files": files}, nil
 }
 
 // correctionOf is what a record.corrected block changed, given the blocks before it: the values before it, as the earlier
@@ -269,8 +297,9 @@ var stepsAhead = []struct {
 	{12, "Return of the items to the officer"},
 }
 
-// remaining are the steps still ahead of a case, from its state.
-func remaining(c *listedCase, done map[string]bool) []m {
+// remaining are the steps still ahead of a case, from its state. A reopened item takes back the state it had at
+// the new release, so it is not re-sealed or returned a second time.
+func remaining(c *listedCase, done map[string]bool, state workflow.State) []m {
 	next := 0
 	switch workflow.CaseState(c.status) {
 	case workflow.CaseRejected:
@@ -300,8 +329,22 @@ func remaining(c *listedCase, done map[string]bool) []m {
 	default:
 		return []m{}
 	}
+	reseal, giveBack := true, true
+	if len(state.Reopened) > 0 {
+		reseal, giveBack = false, false
+		for mark, s := range state.Items {
+			if was, ok := state.Reopened[mark]; ok {
+				s = was
+			}
+			reseal = reseal || s == workflow.ItemReported || s == workflow.ItemNotExamined
+			giveBack = giveBack || reseal || s == workflow.ItemResealed
+		}
+	}
 	out := []m{}
 	for _, s := range stepsAhead {
+		if s.step == 11 && !reseal || s.step == 12 && !giveBack {
+			continue
+		}
 		if s.step < next || (s.step == 1 && next != 1) || (s.step == 10 && done["10"]) {
 			continue
 		}

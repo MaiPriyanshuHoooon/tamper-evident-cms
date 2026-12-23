@@ -359,7 +359,7 @@ No other block can be corrected.
 | Before acceptance | Anything, by resubmitting a rejected case (`case.resubmitted`) | IO (DSC) |
 | After acceptance, until release | Free text: offence, examination asked, reasons, colour, place of seizure, damage, notes | The officer who signed the earlier block (DSC) |
 | After acceptance, until release | Identity: make, model, serial number, IMEI, UIN, UID, MAC, Cloud ID, "pending before 1 July 2024" | That officer **and** the Lab Manager (DSC) |
-| After release | Nothing. Only an amended report (P2, FR-WF-16) | — |
+| After release | Nothing. Only an amended report (FR-WF-16) | — |
 
 Never correctable: users, roles, certificates, fingerprints, seal numbers after acceptance, decisions and assignments.
 
@@ -762,7 +762,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | any | `secret.revealed` | DSC | The item's analyst | One item, received or verified. §9 |
 | any | `comment.added` | session | Any officer on the case | Free text; changes no record |
 | any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields then any active Lab Manager, named in the data | §3.5. From acceptance until release. No change of state |
-| any | `case.reopened` (P2) | DSC | Lab Manager | Amended report (FR-WF-16) |
+| any | `case.reopened` | DSC | Lab Manager | Amended report (FR-WF-16). `{items, reason}`. Released or closed, not on hold; each item had a released report and is reported, re-sealed, returned or kept. The items go to Verified, the case to In examination |
 | — | `erasure.ordered` (P3) | DSC | Per FR-RET-02 | Court-ordered erasure |
 | — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
 | — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms |
@@ -774,7 +774,11 @@ Each action makes exactly one block. One signature covers everything on the scre
 - The signed time of an action may not be earlier than the case's last block, nor more than 11 minutes before or 60 seconds after the time of saving (§3.6).
 - A case **on hold** refuses every action except the three hold actions (FR-WF-10).
 - The Auditor checks role, case, state and time for every action (FR-AUD-11). For a session action there is no signature to check; a block marked "session" for a DSC action is refused (§3.6).
-- **P2, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).
+- **Amended report (FR-WF-16, ADR-036):** `case.reopened` moves the named items back to Verified. The old report stays, and the new version says what changed.
+  - While reopened, `record.corrected`, `item.reassigned` and `secret.revealed` are refused, and so is every item action on an item that was not named. The case state is derived from the named items only.
+  - `report.signed` then carries `changes`, one text for each reopened item, and no file signed before the reopening.
+  - `report.released` lists every item: the named ones with their new report, the others as last released. It gives each item back its earlier custody state.
+  - `report.downloaded` stays allowed and takes the last release.
 
 ## 11. Interfaces
 - **Command of `cms-auditor` after its database was restored:** `restored -config <file>` (§7.1).

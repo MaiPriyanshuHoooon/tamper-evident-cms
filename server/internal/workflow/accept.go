@@ -208,10 +208,12 @@ func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt
 		return checkSelfReview(c, prior)
 	case actionDownloaded:
 		return checkDownload(c, prior)
+	case actionReopened:
+		return checkReopen(c, prior)
 	case actionComment:
 		return checkComment(c, prior)
 	case actionReport:
-		return checkReport(ctx, files, c, prior)
+		return checkReport(ctx, files, c, cur, prior)
 	case actionResealed:
 		return checkReseal(ctx, files, c, prior)
 	case actionKept:

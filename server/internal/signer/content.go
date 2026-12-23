@@ -131,6 +131,7 @@ var actionNames = map[string]string{
 	"user.proposed": "Proposal of a user change", "user.confirmed": "Confirmation of a user change",
 	"incident.restored": "Original restored", "hold.released": "Hold released",
 	"revocation.imported": "Import of a list of cancelled certificates",
+	"case.reopened":       "Reopening of a released case for an amended report",
 }
 
 func actionName(action string) string {

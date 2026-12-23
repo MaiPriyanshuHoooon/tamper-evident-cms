@@ -74,6 +74,22 @@ type listedCase struct {
 	lastBlock                                    int64
 	onHold                                       bool
 	items                                        []listedItem
+	// reopened are the marks under amendment, while a released case is reopened (FR-WF-16); nil otherwise.
+	reopened []string
+}
+
+// released reports whether the item keeps its released report while others of the case are amended.
+func (c *listedCase) released(mark string) bool {
+	return c.reopened != nil && !slices.Contains(c.reopened, mark)
+}
+
+// beforeRelease reports whether a case with this status has its report still to be released.
+func beforeRelease(status string) bool {
+	switch workflow.CaseState(status) {
+	case workflow.CaseInExamination, workflow.CaseTechReview, workflow.CaseFinalReview:
+		return true
+	}
+	return false
 }
 
 // priority is the approved one, else the one asked for.
@@ -152,6 +168,9 @@ func readCases(ctx context.Context, tx *sql.Tx, where string, args ...any) ([]*l
 	if err != nil {
 		return nil, err
 	}
+	if err := markReopened(ctx, tx, out); err != nil {
+		return nil, err
+	}
 	held, err := workflow.Held(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -160,6 +179,33 @@ func readCases(ctx context.Context, tx *sql.Tx, where string, args ...any) ([]*l
 		c.onHold = held[c.ref] || held[""]
 	}
 	return out, nil
+}
+
+// markReopened sets the reopened marks of each case that is before release and has a case.reopened block: a case
+// that far back with such a block has been released and not yet released again.
+func markReopened(ctx context.Context, tx *sql.Tx, list []*listedCase) error {
+	var refs []string
+	for _, c := range list {
+		if beforeRelease(c.status) {
+			refs = append(refs, c.ref)
+		}
+	}
+	blocks, err := lastOf(ctx, tx, refs, actionReopened)
+	if err != nil {
+		return err
+	}
+	for _, c := range list {
+		if b, ok := blocks[c.ref]; ok {
+			var d struct {
+				Items []string `json:"items"`
+			}
+			if err := json.Unmarshal(b.Data, &d); err != nil {
+				return fmt.Errorf("block %d: %w", b.n, err)
+			}
+			c.reopened = d.Items
+		}
+	}
+	return nil
 }
 
 // blockContent is what the lists read of a stored block.
@@ -303,6 +349,10 @@ func ioDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
 	}
 	var rejected, released []string
 	for _, c := range list {
+		// A reopened case keeps its released report (FR-WF-16).
+		if c.reopened != nil {
+			released = append(released, c.ref)
+		}
 		switch workflow.CaseState(c.status) {
 		case workflow.CaseRejected:
 			rejected = append(rejected, c.ref)
@@ -346,6 +396,9 @@ func ioDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
 			}
 		}
 		if b, ok := releases[c.ref]; ok {
+			if c.reopened != nil {
+				row["reopened"] = true
+			}
 			reports = append(reports, m{"case_ref": c.ref, "kind": "report", "released_at": b.savedAt.UTC().Format(stamp)})
 		}
 	}
@@ -363,7 +416,7 @@ func openItem(c *listedCase, i listedItem) bool {
 	case workflow.ItemResealed, workflow.ItemReturned, workflow.ItemKept, workflow.ItemNotExamined:
 		return false
 	}
-	return i.analyst != ""
+	return i.analyst != "" && !c.released(i.mark)
 }
 
 // toBeResealed reports whether an item of a released case is a device that is not re-sealed yet. An uploaded file
@@ -452,7 +505,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx) (any, error) {
 			back++
 		}
 		// Before review, a case whose items have an analyst may have that analyst changed (FR-WF-04).
-		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) &&
+		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) && c.reopened == nil &&
 			slices.ContainsFunc(c.items, func(i listedItem) bool { return i.analyst != "" }) {
 			reassign = append(reassign, m{"case_ref": c.ref, "title": c.title})
 		}
@@ -506,7 +559,7 @@ func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, erro
 			case workflow.ItemResealed, workflow.ItemReturned, workflow.ItemKept:
 				continue
 			}
-			if i.analyst != userID {
+			if i.analyst != userID || c.released(i.mark) {
 				continue
 			}
 			if c.priority() == "critical" {
@@ -522,7 +575,7 @@ func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, erro
 				"status": i.status, "on_hold": c.onHold}
 			optional(row, "due_date", c.due)
 			items = append(items, row)
-			work := m{"case_ref": c.ref, "mark": i.mark, "lock_held": i.lockHeld, "steps": itemSteps(c, i)}
+			work := m{"case_ref": c.ref, "mark": i.mark, "lock_held": i.lockHeld && c.reopened == nil, "steps": itemSteps(c, i)}
 			if !c.onHold && next == nil {
 				next = work
 			} else if heldNext == nil {

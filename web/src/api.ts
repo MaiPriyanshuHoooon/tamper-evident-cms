@@ -254,7 +254,7 @@ export interface IoDashboard {
   on_hold: number;
   returned_to_me: number;
   items_to_collect: number;
-  cases: { case_ref: string; title: string; priority?: Priority; due_date?: string; status: string; on_hold: boolean; note?: string }[];
+  cases: { case_ref: string; title: string; priority?: Priority; due_date?: string; status: string; on_hold: boolean; note?: string; /** A released case that is being amended. */ reopened?: boolean }[];
   collect: { case_ref: string; mark: string; description: string; note: string }[];
   reports: { case_ref: string; kind: "report" | "court_package"; released_at: string }[];
 }
@@ -338,6 +338,9 @@ export interface Timeline {
     fingerprint?: string;
     /** On a correction: the block it corrects, why, and each value before and after. */
     correction?: { corrects: number; reason: string; changes: { field: string; mark?: string; old: string; new: string }[] };
+    /** On a reopening: why. On an amended report: what changed. */
+    reason?: string;
+    changes?: { mark: string; changes: string }[];
   }[];
   remaining: { step: number; action: string; state: "awaiting" | "progress" }[];
   files: { name: string; sha256: string }[];

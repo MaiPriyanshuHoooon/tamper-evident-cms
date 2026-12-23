@@ -31,7 +31,7 @@ func (g Guard) ForCourt(ctx context.Context, caseRef, io string) ([]ledger.Block
 		}
 		tx.Rollback() // before the checks take their own connection
 	}
-	c, err := g.ready(ctx, caseRef, rules[actionDownloaded].cases, true)
+	c, err := g.ready(ctx, caseRef, true, true)
 	if err != nil {
 		return nil, g.refused(ctx, caseRef, err)
 	}
@@ -63,29 +63,25 @@ func presentIO(blocks []ledger.Block, officer string) error {
 	return nil
 }
 
-// ReleasedReports returns the fingerprint of the released report of each item, as the newest report.released
-// block of the case names them, sorted and each once.
+// ReleasedReports returns the fingerprint of every report that a release of the case gave, earlier versions
+// included (FR-WF-16), sorted and each once.
 func ReleasedReports(blocks []ledger.Block) ([][32]byte, error) {
-	for _, raw := range slices.Backward(blocks) {
-		b, err := cases.ReadBlock(raw)
-		if err != nil {
-			return nil, fmt.Errorf("workflow: block %d: %w", raw.N, err)
-		}
-		if b.Content.Action != actionReleased {
-			continue
-		}
-		list, err := parseReleaseList(b.Content.Data)
-		if err != nil {
-			return nil, damaged(b.N, err)
-		}
-		var out [][32]byte
-		for _, report := range list {
-			if report != nil {
-				out = append(out, *report)
-			}
-		}
-		slices.SortFunc(out, func(a, b [32]byte) int { return slices.Compare(a[:], b[:]) })
-		return slices.Compact(out), nil
+	versions, err := Versions(blocks)
+	if err != nil {
+		return nil, err
 	}
-	return nil, fmt.Errorf("%w: no block releases a report", ErrOutOfOrder)
+	if len(versions) == 0 && !slices.ContainsFunc(blocks, isRelease) {
+		return nil, fmt.Errorf("%w: no block releases a report", ErrOutOfOrder)
+	}
+	var out [][32]byte
+	for _, v := range versions {
+		out = append(out, v.SHA256)
+	}
+	slices.SortFunc(out, func(a, b [32]byte) int { return slices.Compare(a[:], b[:]) })
+	return slices.Compact(out), nil
+}
+
+func isRelease(raw ledger.Block) bool {
+	b, err := cases.ReadBlock(raw)
+	return err == nil && b.Content.Action == actionReleased
 }

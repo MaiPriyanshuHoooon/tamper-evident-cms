@@ -49,7 +49,11 @@ export interface CaseItem {
   seal_no: string;
   analyst: string;
   mine: boolean;
-  report?: { sha256: string; log: string; tool: string; tool_version: string; by: string };
+  report?: { sha256: string; log: string; tool: string; tool_version: string; by: string; changes?: string };
+  /** True while the item is examined again for an amended report. */
+  reopened?: boolean;
+  /** The released reports of the item, oldest first. */
+  versions?: { version: number; sha256: string; released_at: string; changes?: string }[];
 }
 
 export interface CaseRecord {
@@ -57,6 +61,8 @@ export interface CaseRecord {
   title: string;
   status: string;
   on_hold: boolean;
+  /** Why a released case is being amended, and which items. Absent otherwise. */
+  reopened?: { reason: string; items: string[] };
   priority_requested: "critical" | "urgent" | "routine";
   priority_reason: string;
   priority_approved?: "critical" | "urgent" | "routine";

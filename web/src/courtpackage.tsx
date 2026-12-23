@@ -48,7 +48,8 @@ export function CourtPackageView({ record }: { record: CaseRecord }) {
   const query = `?case=${encodeURIComponent(ref)}`;
   const old = record.registration.data.case.pending_before_2024_07_01 === true;
   const certificate = old ? "Section 65B certificate" : "Section 63 certificate, Part A and Part B";
-  const released = RELEASED.includes(record.status);
+  // A reopened case keeps its released reports until the amended ones are released.
+  const released = RELEASED.includes(record.status) || record.reopened !== undefined;
   const offered = released && !record.on_hold;
   return (
     <>

@@ -35,6 +35,7 @@ const (
 	actionResubmitted = "case.resubmitted"
 	actionAssigned    = "items.assigned"
 	actionReleased    = "report.released"
+	actionReopened    = "case.reopened"
 	actionDownloaded  = "report.downloaded"
 	actionRevealed    = "secret.revealed"
 )

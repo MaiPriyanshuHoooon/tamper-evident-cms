@@ -17,8 +17,11 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **CAPA (corrective and preventive action)** (P3): the record of non-conforming work: what happened, the cause, the fix and its closure.
 - **Case reference**: the laboratory's number for a case, such as 311/2026: up to six digits, a slash and the year (D-13).
 - **Case block number**: each case's own running number for its blocks (1, 2, 3…). The Auditor signs the count, so a missing block is visible.
+- **Amended report**: a new report of an item of a case that was released. It states what changed. The earlier report stays.
 - **Case Merkle tree / case root** [L 04] a small Merkle tree over one case's block codes; its root goes into the court package.
 - **Chain of custody**: the unbroken record of who held or handled evidence, when and why.
+- **Reopening**: the Lab Manager's signed decision to examine named items of a released case again, with the reason.
+- **Report version** [L 52]: the number of a released report of one item. The first release is version 1.
 - **Change of IO**: moving a case to another Investigating Officer. The Lab Manager and the new IO both sign one record with the reason. Only the new IO can then sign for the case.
 - **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time). It also proves the time of a signature [L 12].
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.

@@ -48,6 +48,14 @@ type State struct {
 	Items map[string]ItemState
 	// Held is set by StateOf from the hold blocks of the ledger (FR-WF-10). Next never returns it.
 	Held bool
+	// Reopened holds, while a released case is amended (FR-WF-16), the state that each reopened item had and
+	// takes back at the new release. It is nil otherwise.
+	Reopened map[string]ItemState
+}
+
+// hasRelease reports whether a report of the case is released: from release on, and while it is amended.
+func (s State) hasRelease() bool {
+	return slices.Contains(rules[actionDownloaded].cases, s.Case) || len(s.Reopened) > 0
 }
 
 // Action is one action of SDS 10.3. Items names the items it covers; Upload is true
@@ -81,6 +89,7 @@ const (
 	actionReassigned  = "item.reassigned"
 	actionRevealed    = "secret.revealed"
 	actionCorrected   = "record.corrected"
+	actionReopened    = "case.reopened"
 )
 
 // rule is one row of the transition table: where an action is allowed and what it changes.
@@ -116,10 +125,14 @@ var (
 )
 
 var rules = map[string]rule{
-	actionRegistered:    {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseNone}, toCase: CaseSubmitted},
-	actionResubmitted:   {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseRejected}, toCase: CaseSubmitted},
-	"case.rejected":     {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseRejected},
-	"case.accepted":     {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseAccepted},
+	actionRegistered:  {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseNone}, toCase: CaseSubmitted},
+	actionResubmitted: {kind: DSC, roles: []auth.Role{auth.IO}, cases: []CaseState{CaseRejected}, toCase: CaseSubmitted},
+	"case.rejected":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseRejected},
+	"case.accepted":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseSubmitted}, toCase: CaseAccepted},
+	// The named items are examined again; the other items keep their state (SDS 10.3).
+	actionReopened: {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseReleased, CaseClosed},
+		items: true, from: []ItemState{ItemReported, ItemResealed, ItemReturned, ItemKept}, to: ItemVerified,
+		toCase: CaseInExamination},
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
 	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
 	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: everyCase[7:]},
@@ -243,10 +256,17 @@ func Next(s State, a Action) (State, error) {
 	if s.Held {
 		return State{}, fmt.Errorf("%w: %s", ErrHeld, a.Name)
 	}
-	if !slices.Contains(r.cases, s.Case) {
+	// While a case is reopened only a new report is made: no record is corrected, no item is given to another
+	// analyst and no lock secret is shown. The released report can still be downloaded.
+	reopened := len(s.Reopened) > 0
+	switch {
+	case reopened && (a.Name == actionCorrected || a.Name == actionReassigned || a.Name == actionRevealed):
+		return State{}, fmt.Errorf("%w: %s on a reopened case", ErrOutOfOrder, a.Name)
+	case a.Name == actionDownloaded && reopened:
+	case !slices.Contains(r.cases, s.Case):
 		return State{}, fmt.Errorf("%w: %s in case state %q", ErrOutOfOrder, a.Name, s.Case)
 	}
-	out := State{Case: s.Case, Items: maps.Clone(s.Items)}
+	out := State{Case: s.Case, Items: maps.Clone(s.Items), Reopened: s.Reopened}
 	switch {
 	case a.Name == actionRegistered:
 		if len(a.Items) == 0 {
@@ -280,6 +300,9 @@ func Next(s State, a Action) (State, error) {
 			to = r.uploadTo
 		}
 		for _, m := range a.Items {
+			if _, again := s.Reopened[m]; reopened && !again {
+				return State{}, fmt.Errorf("%w: %s on item %q, which is not reopened", ErrOutOfOrder, a.Name, m)
+			}
 			if !slices.Contains(r.from, s.Items[m]) {
 				return State{}, fmt.Errorf("%w: %s on item %q in state %q", ErrOutOfOrder, a.Name, m, s.Items[m])
 			}
@@ -288,11 +311,30 @@ func Next(s State, a Action) (State, error) {
 			}
 		}
 		if r.derive != nil {
-			out.Case = r.derive(s.Case, out.Items)
+			// Only the reopened items are waited for.
+			examined := out.Items
+			if reopened {
+				examined = map[string]ItemState{}
+				for m := range s.Reopened {
+					examined[m] = out.Items[m]
+				}
+			}
+			out.Case = r.derive(s.Case, examined)
 		}
 	}
 	if r.toCase != "" {
 		out.Case = r.toCase
+	}
+	switch {
+	case a.Name == actionReopened:
+		out.Reopened = make(map[string]ItemState, len(a.Items))
+		for _, m := range a.Items {
+			out.Reopened[m] = s.Items[m]
+		}
+	case a.Name == actionReleased && reopened:
+		// Nothing is re-sealed or returned twice: each item goes back where it was.
+		maps.Copy(out.Items, s.Reopened)
+		out.Case, out.Reopened = deriveRelease(CaseReleased, out.Items), nil
 	}
 	return out, nil
 }

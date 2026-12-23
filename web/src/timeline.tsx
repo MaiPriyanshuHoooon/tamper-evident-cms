@@ -74,6 +74,8 @@ export function TimelineView({ data }: { data: Timeline }) {
                         ))}
                       </>
                     )}
+                    {s.reason && <span className="sub">Reason: {s.reason}</span>}
+                    {s.changes?.map((c) => <span className="sub" key={c.mark}>Changed in item {c.mark}: {c.changes}</span>)}
                     <span className="sub">
                       {s.officer}
                       {s.signature === "session" ? " (session)" : ""} · {ROLE_NAMES[s.role] ?? s.role}
