@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M6 F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.7 with the rule of D-50; F6.10 to F6.13 and F6.16; M7 F7.1 to F7.3; the missing screens of F5.3.
+- **Last feature done:** M6 F6.7, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** M6 F6.10 to F6.13 and F6.16; M7 F7.1 to F7.3; the missing screens of F5.3.
 - **In progress at the same time, each in its own git worktree:** M6 F6.7 with the rule of D-50, M5 F5.3 (the missing screens), the open audit points (D-48, D-51). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
@@ -54,6 +54,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M6 · F6.7 and the rule of D-50 — `feat(auditor): a change of data without a ledger record raises an alert`, `feat(auditor): a full check runs on demand and at once after an alert`
+- **Built:** every new alert starts a full check at once, and the main server can ask for one. A change of case or user data without a ledger record in the same step raises an alert, also when the tool has another name and the change is put back. SRS: FR-AUD-04, FR-ALR-02.
+- **Tried by hand** with both real programs, before the last merge: ordinary work gave no alert; a change that was put back gave one within 1 second; one kept open gave one after 51 seconds.
+- **Read first:** `server/internal/auditor/writes.go`, `commandlog.go`
+- **Tests:** all Go packages passed.
+- **Check this:** D-50.
+- **Not done / uncertain:** no button yet (F6.14). One way around the rule was found, by a special sign-in setting; it is being closed. The alert for a stopped log came after 59.7 seconds; the limit is 60.
 
 ### [ ] M4 and M6 · Audit findings N1, N2, N3, S13, T7 — four `fix(…)` commits, 2026-12-23
 - **N1:** when a new list of cancelled DSCs arrives, the Auditor checks every old signature again. **N2:** a late record raises an alert. **N3:** a text with an invisible character is refused.

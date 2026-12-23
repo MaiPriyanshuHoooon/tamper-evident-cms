@@ -22,7 +22,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.4 | Hourly full check: chain, root, signatures, case tables, Auditor copy; signed checkpoint | FR-AUD-02, NFR-PERF-02 | 100,000 blocks checked in under 5 minutes | `feat(auditor): an hourly full check with a signed checkpoint` |
 | ✅ | F6.5 | Pinpoint changed blocks by top-down Merkle comparison, and the changed records | FR-AUD-03 | The exact block and record are named | `feat(auditor): the changed block and record are named` |
 | ✅ | F6.6 | Live alert from the database's command log within 60 seconds | FR-ALR-02 | Any non-service command raises an alert | `feat(auditor): a command run by hand on the main database raises an alert` |
-| ⬜ | F6.7 | Check on demand, and at once after a live alert | FR-AUD-04 | Alert triggers a check | — |
+| ✅ | F6.7 | Check on demand, and at once after a live alert | FR-AUD-04 | Alert triggers a check | `feat(auditor): a full check runs on demand and at once after an alert` |
 | ✅ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | FR-AUD-05 | A changed file blocks the release | `feat(auditor): a case is checked on opening and its files before a release` |
 | ✅ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | FR-AUD-06 | MVP scenario step 11 passes | `feat(feed): no release until the Auditor has every record; an alert after 5 minutes` |
 | ⬜ | F6.10 | Nightly file check, every file at least once in 30 days | FR-AUD-07 | Rotation covers every file | — |
@@ -57,3 +57,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **To look at in the module review:** sending 300 records to the Auditor took 29 seconds, about 0.1 second each, while the main database could not be reached; the cause is not known. A false receipt that someone writes by hand cannot be replaced, so that case stays closed until the restore work (F6.12).
 - **Left for the export (F8):** the same checks before a court package.
 - **N1, N2, N3, S13 and T7 are fixed, 2026-12-23.** For the module review: a change of a user (`users.Save`) does not compare the row it replaces; names of officers may hold invisible characters.
+- **F6.7 and the rule of D-50, 2026-12-23:** a change of data without a ledger record raises an alert in about 1 second, and in up to 52 seconds if the change is kept open. A stopped log raises one after 59.1 to 59.7 seconds, very close to the limit of 60. The button for a check on demand comes with F6.14.
+- **For the module review (F6.7):** a prepared statement with a crafted name may get past the check of a command's first word; `user_secrets` is not watched; a person with the application account can write a false block together with a change, which only the Auditor's refusal of that block shows. A test of `internal/dblog` failed once on a loaded machine; the cause is not known, about 15 later runs passed.
