@@ -1,10 +1,10 @@
 package auditor
 
-// The address for the officers' signing programs (F6.15, FR-AUD-12, FR-SIG-04; SDS 5.2 step 4). It is not the
-// main server's: the main server is not trusted, and at step 10 the IO's program asks the Auditor directly. A
-// program shows the officer's DSC certificate in the TLS handshake. It can read the release of the officer's own
-// case and report a report that differs; it can give the Auditor no block and change nothing. Every call is in
-// the audit log, with the officer as user.
+// The address for the officers' signing programs (F6.15, FR-AUD-12, FR-SIG-04; SDS 5.2 step 4, 11). It is not the
+// main server's: the main server is not trusted, so the officer's program asks the Auditor directly. A program
+// shows the officer's DSC certificate in the TLS handshake. It can read the receipt of a block that officer signed
+// and, for an IO, the release of the officer's own case, and report a report that differs; it can give the Auditor
+// no block and change nothing. Every call is in the audit log, with the officer as user.
 
 import (
 	"context"
@@ -41,6 +41,7 @@ const (
 	actionSignReport = "report.signed"
 	routeReleases    = "GET /releases"
 	routeMismatch    = "POST /alerts/report-mismatch"
+	routeReceipts    = "GET /receipts"
 )
 
 // OfficerTLS is the TLS setting of the officers' address: TLS 1.3, and a client certificate is required. No
@@ -58,6 +59,7 @@ func OfficerTLS(cert tls.Certificate) *tls.Config {
 // Officers serves the signing programs. Nothing of Handler is on it.
 func (a *Auditor) Officers() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /receipts/{action}", a.getReceipt)
 	mux.HandleFunc("GET /releases/{case}", a.getRelease)
 	mux.HandleFunc("POST /alerts/report-mismatch", a.postMismatch)
 	return mux
@@ -113,8 +115,38 @@ func (a *Auditor) logCall(ctx context.Context, e auditlog.Event) error {
 	return tx.Commit()
 }
 
-// caller takes the call only from an active IO whose DSC certificate is good now. ok is false when the call has
-// been answered.
+// send records the call and answers it with v. What cannot be recorded is not shown.
+func (c *officeCall) send(v any) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		c.fault(err)
+		return
+	}
+	c.event.Result = "ok"
+	if err := c.a.logCall(c.r.Context(), c.event); err != nil {
+		log.Printf("auditor: an officer's call was not recorded in the audit log: %v", err)
+		http.Error(c.w, "the call could not be recorded", http.StatusInternalServerError)
+		return
+	}
+	c.w.Header().Set("Content-Type", "application/json")
+	c.w.Header().Set("Cache-Control", "no-store")
+	if _, err := c.w.Write(body); err != nil {
+		log.Printf("auditor: answer %s: %v", c.event.Action, err)
+	}
+}
+
+// ioCaller takes the call only from an IO, who alone collects reports.
+func (a *Auditor) ioCaller(w http.ResponseWriter, r *http.Request, action string) (*officeCall, bool) {
+	c, ok := a.caller(w, r, action)
+	if ok && c.event.Role != string(auth.IO) {
+		c.answerError(http.StatusForbidden, "certificate", "this certificate may not ask")
+		return c, false
+	}
+	return c, ok
+}
+
+// caller takes the call only from an active officer whose DSC certificate is good now. ok is false when the call
+// has been answered.
 func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) (c *officeCall, ok bool) {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -156,10 +188,6 @@ func (a *Auditor) caller(w http.ResponseWriter, r *http.Request, action string) 
 		return c, false
 	}
 	// An officer with a good certificate is known: every call is recorded, also a refused one.
-	if list[i].Role != auth.IO {
-		c.answerError(http.StatusForbidden, "certificate", "this certificate may not ask")
-		return c, false
-	}
 	return c, true
 }
 
@@ -203,7 +231,7 @@ type releaseAnswer struct {
 var errNotReleased = errors.New("the case is not released")
 
 func (a *Auditor) getRelease(w http.ResponseWriter, r *http.Request) {
-	c, ok := a.caller(w, r, routeReleases)
+	c, ok := a.ioCaller(w, r, routeReleases)
 	if !ok {
 		return
 	}
@@ -237,23 +265,59 @@ func (a *Auditor) getRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Count = count
-	body, err := json.Marshal(out)
-	if err != nil {
+	c.send(out)
+}
+
+// getReceipt answers with the block of an action that the officer of the call signed, and its receipt. No such
+// block, another officer's and one still without a receipt (stored during a hold) get the same answer.
+func (a *Auditor) getReceipt(w http.ResponseWriter, r *http.Request) {
+	c, ok := a.caller(w, r, routeReceipts)
+	if !ok {
+		return
+	}
+	c.event.Target = r.PathValue("action")
+	out, err := a.receiptOf(r.Context(), c.event.Target, c.event.UserID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		c.answerError(http.StatusNotFound, "not_found", "there is no receipt of such a block of yours")
+	case err != nil:
 		c.fault(err)
-		return
+	default:
+		c.send(out)
 	}
-	// What cannot be recorded is not shown.
-	c.event.Result = "ok"
-	if err := a.logCall(r.Context(), c.event); err != nil {
-		log.Printf("auditor: an officer's call was not recorded in the audit log: %v", err)
-		http.Error(w, "the call could not be recorded", http.StatusInternalServerError)
-		return
+}
+
+type receiptAnswer struct {
+	Envelope []byte         `json:"envelope"`
+	Receipt  ledger.Receipt `json:"receipt"`
+}
+
+// receiptOf is sql.ErrNoRows when the action is in no block that user signed, or the block has no receipt. The
+// signatures of a stored block were checked against the officers they name when it was received.
+func (a *Auditor) receiptOf(ctx context.Context, action, user string) (out receiptAnswer, err error) {
+	// Only the form of a one-time ID reaches the database.
+	if raw, err := hex.DecodeString(action); err != nil || len(raw) != 16 {
+		return out, sql.ErrNoRows
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	if _, err := w.Write(body); err != nil {
-		log.Printf("auditor: send a release: %v", err)
+	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return out, err
 	}
+	defer tx.Rollback() // nothing is written
+	var n int64
+	if err := tx.QueryRowContext(ctx, `SELECT n, envelope FROM public.blocks WHERE action_id = $1`, action).
+		Scan(&n, &out.Envelope); err != nil {
+		return out, err
+	}
+	e, err := ledger.ParseEnvelope(out.Envelope)
+	if err != nil {
+		return out, fmt.Errorf("stored block %d: %w", n, err)
+	}
+	if !slices.ContainsFunc(e.Signatures, func(s ledger.Signature) bool { return s.By == user }) {
+		return out, sql.ErrNoRows
+	}
+	out.Receipt, err = storedReceipt(ctx, tx, n)
+	return out, err
 }
 
 // release picks the last report.released block of the case and the report.signed blocks that hold the reports it
@@ -348,7 +412,7 @@ func (a *Auditor) release(ctx context.Context, blocks []ledger.Block) (releaseAn
 }
 
 func (a *Auditor) postMismatch(w http.ResponseWriter, r *http.Request) {
-	c, ok := a.caller(w, r, routeMismatch)
+	c, ok := a.ioCaller(w, r, routeMismatch)
 	if !ok {
 		return
 	}
