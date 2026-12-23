@@ -139,16 +139,15 @@ func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string
 		}
 	}
 	due := a.dueFiles(all, last)
-	if second {
-		// A copy with a fault is read again every night, so that a later fault is seen as a new one.
-		for _, sha := range all {
-			if l, ok := last[sha]; ok && l.result != resultOK && !slices.Contains(due, sha) {
-				due = append(due, sha)
-			}
+	// A file with a fault is read again every night, so that a file put back is confirmed and a later fault is
+	// seen as a new one.
+	for _, sha := range all {
+		if l, ok := last[sha]; ok && l.result != resultOK && !slices.Contains(due, sha) {
+			due = append(due, sha)
 		}
-		slices.Sort(absent)
-		due = append(absent, due...)
 	}
+	slices.Sort(absent) // only the second store has absent files
+	due = append(absent, due...)
 	var out []FileResult
 	for _, sha := range due {
 		result, err := readStored(ctx, pace, filepath.Join(dir, sha), sha)
