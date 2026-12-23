@@ -66,7 +66,7 @@ func Encode(e Event) ([]byte, error) {
 	raw, err := json.Marshal(map[string]string{
 		"time":    e.Time.UTC().Truncate(time.Second).Format(timeForm),
 		"user_id": clean(e.UserID, 64), "role": clean(e.Role, 32), "ip": clean(e.IP, 64),
-		"action": clean(e.Action, 160), "target": clean(e.Target, 100), "result": clean(e.Result, 80),
+		"action": clean(e.Action, 160), "target": shortList(e.Target, 100), "result": clean(e.Result, 80),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("auditlog: encode: %w", err)
@@ -91,6 +91,22 @@ func clean(s string, max int) string {
 		s = strings.ToValidUTF8(s[:max], "") // no half character
 	}
 	return s
+}
+
+// shortList is clean for a text of several words, such as case numbers: a text that is too long is cut between
+// two words and says how many are left out. A single word that is too long is cut as any text.
+func shortList(s string, max int) string {
+	all := clean(s, len(s)*len(string(unicode.ReplacementChar))) // no cut: a replaced byte may grow
+	if len(all) <= max {
+		return all
+	}
+	words := strings.Split(all, " ")
+	for n := len(words) - 1; n > 0; n-- {
+		if short := fmt.Sprintf("%s and %d more", strings.Join(words[:n], " "), len(words)-n); len(short) <= max {
+			return short
+		}
+	}
+	return clean(all, max)
 }
 
 // Parse reads one stored event. It takes only the seven fields, as text, with an action, a result and a time.
