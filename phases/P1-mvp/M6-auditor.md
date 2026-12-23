@@ -56,3 +56,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **F6.8 and F6.9, 2026-12-22:** close finding S12 and T9 of the M4 audit. Opening a case takes 0.1 to 0.2 seconds with 100 records and 0.2 to 0.5 with 400. A release reads every file again: about 2.7 seconds for 2 GB.
 - **To look at in the module review:** sending 300 records to the Auditor took 29 seconds, about 0.1 second each, while the main database could not be reached; the cause is not known. A false receipt that someone writes by hand cannot be replaced, so that case stays closed until the restore work (F6.12).
 - **Left for the export (F8):** the same checks before a court package.
+- **N1, N2, N3, S13 and T7 are fixed, 2026-12-23.** For the module review: a change of a user (`users.Save`) does not compare the row it replaces; names of officers may hold invisible characters.

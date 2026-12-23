@@ -137,3 +137,4 @@ T1 to T3, T5, T8 and T10 to T12 are being fixed together with R4 to R8. M4 passe
 - **N3:** invisible characters inside a text still pass, and the free fields of an item accept look-alike letters.
 - **For F6.11:** the rebuild accepts a stored hold block without looking at its time, role or signatures.
 - **Not checked:** T4, T7, T9, S12, S13, R9; the web addresses and screens.
+- **Fixed on 2026-12-23, tests passed:** N1, N2, N3, S13, T7. S12 and T9 were closed by F6.8 and F6.9. They are looked at again in the M6 review.

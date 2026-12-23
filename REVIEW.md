@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M6 F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.7; findings N1 (blocking for M6), N2, N3, S13 and T7 (D-48); the rule of D-50; the missing screens of F5.3.
+- **Next feature:** M6 F6.7 with the rule of D-50; F6.10 to F6.13 and F6.16; M7 F7.1 to F7.3; the missing screens of F5.3.
 - **In progress at the same time, each in its own git worktree:** M6 F6.7 with the rule of D-50, M5 F5.3 (the missing screens), the open audit points (D-48, D-51). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
@@ -54,6 +54,15 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M4 and M6 · Audit findings N1, N2, N3, S13, T7 — four `fix(…)` commits, 2026-12-23
+- **N1:** when a new list of cancelled DSCs arrives, the Auditor checks every old signature again. **N2:** a late record raises an alert. **N3:** a text with an invisible character is refused.
+- **S13, T7:** before each action is saved, the rows of the case and of the officers involved are compared with the ledger. If one was changed by hand, the action is refused and the Auditor is told.
+- **Time:** one action takes about 0.03 to 0.06 seconds with 100 records in the case, and up to 0.18 with 400 records and many corrections. Before: up to 0.03 and 0.07. Actions are saved one after the other, so this matters for the load test (F9.3).
+- **Read first:** `server/internal/workflow/rows.go`, `server/internal/auditor/fullcheck.go`, `late.go`
+- **Tests:** all Go packages passed.
+- **Check this:** D-48, D-51.
+- **Not done / uncertain:** a change of a user does not yet compare the row that it replaces. Names of officers are not checked for invisible characters. Both go to the M6 review.
 
 ### [ ] M6 · F6.8 and F6.9 — `feat(auditor): a case is checked on opening and its files before a release`, `feat(feed): no release until the Auditor has every record; an alert after 5 minutes`
 - **Built:** when a case is opened, the server also asks the Auditor how many records it holds, with a signed answer. So a record removed from the end is found too. A report is released or downloaded only after every file is read again and the Auditor has confirmed every record. Closes S12 and T9. SRS: FR-AUD-05, FR-AUD-06.
