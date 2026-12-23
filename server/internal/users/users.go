@@ -2,8 +2,10 @@ package users
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/x509"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -100,6 +102,48 @@ func allBlocks(ctx context.Context, conn *sql.DB) ([]ledger.Block, error) {
 	}
 	defer tx.Rollback() // nothing to commit
 	return readBlocks(ctx, tx)
+}
+
+// SaveImport adds a revocation.imported block, with its two DSC signatures, and stores the list it names in the
+// same transaction (FR-SIG-03). Under the ledger lock the list is judged again (auth.JudgeList), the block by
+// the rules of Project, and both signatures by the lists held and by the new one (auth.CheckImportSignature).
+func SaveImport(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, list, issuer []byte, also ...ledger.CheckFunc) (ledger.Block, error) {
+	return ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(
+		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+			crl, err := auth.JudgeList(ctx, lists, list, issuer, roots, savedAt)
+			if err != nil {
+				return err
+			}
+			var c struct {
+				Action string `json:"action"`
+				Data   struct {
+					SHA256 string `json:"sha256"`
+				} `json:"data"`
+			}
+			if err := json.Unmarshal(s.Content, &c); err != nil {
+				return fmt.Errorf("users: content: %w", err)
+			}
+			sum := sha256.Sum256(list)
+			if c.Action != actionImported || c.Data.SHA256 != hex.EncodeToString(sum[:]) {
+				return fmt.Errorf("%w: block %d does not name this list", ErrRefused, next.N)
+			}
+			blocks, err := readBlocks(ctx, tx)
+			if err != nil {
+				return err
+			}
+			blocks = append(blocks, next)
+			if err := checkChain(blocks); err != nil {
+				return err
+			}
+			// The lists held, which may be out of date, and then with the new one.
+			if _, err := judgeLast(ctx, blocks, roots, lists); err != nil && !errors.Is(err, auth.ErrNoCurrentList) {
+				return err
+			}
+			if _, err := judgeLast(ctx, blocks, roots, lists.With(crl)); err != nil {
+				return err
+			}
+			return auth.StoreList(ctx, tx, list)
+		}, also...))
 }
 
 func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, first bool, also ...ledger.CheckFunc) (ledger.Block, error) {

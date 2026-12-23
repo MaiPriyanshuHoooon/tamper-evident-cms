@@ -40,6 +40,8 @@ type RevocationLists struct {
 	DB *sql.DB
 	// held is the copy made by Loaded; nil means that every look-up reads the database.
 	held *heldLists
+	// extra is a list that is being imported and is not stored yet (With).
+	extra *x509.RevocationList
 }
 
 type heldLists struct {
@@ -102,12 +104,18 @@ func (h *heldLists) signedBy(l heldList, issuer *x509.Certificate) bool {
 // Store keeps a DER revocation list and returns the SHA-256 of its bytes.
 // Storing the same list again is not an error.
 func (r *RevocationLists) Store(ctx context.Context, der []byte) ([32]byte, error) {
+	return storeList(ctx, r.DB, der)
+}
+
+func storeList(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, der []byte) ([32]byte, error) {
 	crl, err := x509.ParseRevocationList(der)
 	if err != nil {
 		return [32]byte{}, fmt.Errorf("auth: parse revocation list: %w", err)
 	}
 	h := sha256.Sum256(der)
-	_, err = r.DB.ExecContext(ctx,
+	_, err = db.ExecContext(ctx,
 		`INSERT INTO revocation_lists (sha256, alg, issuer, issued_on, body)
 		 VALUES ($1, 'SHA-256', $2, $3, $4) ON CONFLICT (sha256) DO NOTHING`,
 		h[:], crl.Issuer.String(), crl.ThisUpdate.UTC(), der)
@@ -125,6 +133,9 @@ func (r *RevocationLists) Newest(ctx context.Context, issuer *x509.Certificate) 
 
 // NewestAt is Newest limited to lists issued (ThisUpdate) at or before at.
 func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate, at time.Time) ([32]byte, *x509.RevocationList, error) {
+	if x := r.extra; x != nil && !x.ThisUpdate.After(at) && x.CheckSignatureFrom(issuer) == nil {
+		return sha256.Sum256(x.Raw), x, nil
+	}
 	if h := r.held; h != nil {
 		name := issuer.Subject.String()
 		for _, l := range h.lists {

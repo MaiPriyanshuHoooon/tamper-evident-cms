@@ -52,6 +52,10 @@ var (
 	invalidData    = refusal{http.StatusUnprocessableEntity, "invalid", "Something in the record is missing or not in the expected form."}
 	mismatch       = refusal{http.StatusUnprocessableEntity, "mismatch", "The evidence does not match what was registered. Do not sign. Tell the Lab Manager."}
 	badSignature   = refusal{http.StatusUnprocessableEntity, "signature", "The signature was not accepted. Sign with your own registered DSC."}
+	listUnreadable = refusal{http.StatusUnprocessableEntity, "list_unreadable", "This file is not a list of cancelled certificates that the system can use."}
+	listIssuer     = refusal{http.StatusUnprocessableEntity, "list_issuer", "The list is not signed by the authority whose certificate was given, or the system does not trust that authority."}
+	listOld        = refusal{http.StatusUnprocessableEntity, "list_old", "The list is not newer than the one the system already has."}
+	listDates      = refusal{http.StatusUnprocessableEntity, "list_dates", "The dates of the list are not right: it is issued in the future, or its next update has passed."}
 	noList         = refusal{http.StatusUnprocessableEntity, "revocation_list", "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."}
 )
 
@@ -71,6 +75,10 @@ var refusals = []struct {
 	{ledger.ErrIDUsed, notPrepared},
 	{ledger.ErrTooLarge, tooLarge},
 	{auth.ErrNoCurrentList, noList},
+	{auth.ErrListUnreadable, listUnreadable},
+	{auth.ErrListIssuer, listIssuer},
+	{auth.ErrListOld, listOld},
+	{auth.ErrListDates, listDates},
 	{users.ErrRefused, userRules}, // before ErrSigner, which it may wrap; signatures are judged before the rules
 	{auth.ErrSigner, badSignature},
 	{workflow.ErrWrongKind, badSignature},

@@ -89,6 +89,7 @@ file_uploads(sha256, user_id)                               -- who uploaded whic
 drafts(id, io, case_ref, body, locks, updated_at)           -- a case before the IO signs it; lock secrets encrypted
 pending_actions(id, user_id, content, expires_at, signers)  -- prepared actions, not yet saved
 pending_signatures(action_id, position, signature, signed_at) -- collected before the last; add-only
+pending_lists(action_id, list, issuer)                      -- the list of an import that waits (§8.1)
 item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
                                                              -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc)
@@ -649,7 +650,17 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - **At saving:** the certificate is the one registered for this officer, is within its dates, chains to the CCA root held offline, and is not on the newest revocation list held.
 - **At every later check, from P1:** the same tests **as at the time the Auditor received the block** (FR-SIG-02), with the newest revocation list the Auditor then held. A certificate that has expired since does not fail. As built: the list used is the newest one held that was issued by the time of saving, and the lists named in the block are not looked at again. They were judged at receipt, and a block marked "late" may name a list the Auditor never held. The proof of time is the receipt, and the next signed checkpoint (FR-SIG-02).
 - The signature is a plain RSA or ECDSA signature with SHA-256, checked with Go's `crypto/x509`.
-- **Revocation lists** are loaded at installation in P1, and by the recorded two-person step in P2 (FR-SIG-03).
+- **Revocation lists** are loaded from a folder at installation, and in daily work by the recorded two-person step (FR-SIG-03, §8.1). The folder stays for the case that nobody can sign in; that way writes no block.
+
+### 8.1 Import of a list (`revocation.imported`, ADR-033)
+- **Who:** the Super Admin prepares and signs first; any active Lab Manager signs second. One block of no case. Its `data` is `{alg, sha256, issuer, number, this_update, next_update}` of the list.
+- **The list is accepted** only if it is DER, has a number, is signed by the given certificate authority which chains to a trusted root, is inside its dates, and is newer (date and number) than the list held for that authority.
+- **The signers** must be good by the lists held **and** by the new list. A list that cancels one of them refuses that signer. A held list of the new list's authority that has run out does not refuse, as the new one replaces it.
+- **Saving:** the list is judged again under the ledger lock. The block and the row in `revocation_lists` are written in one transaction.
+- **Kept until the second signature** in `pending_lists(action_id, list, issuer)`, deleted with its `pending_actions` row.
+- **Later checks:** `users.project` judges the block at every rebuild and at the Auditor. The Auditor judges its signatures by its own lists and does not take a list from the block.
+- **Refused:** during installation, and while the whole ledger is held.
+- **Warning:** `GET /api/me` gives `list_warning` to the Super Admin, Lab Manager and Auditor when the newest list of an authority is more than 7 days old. Both servers also log it.
 
 ## 9. Lock PIN, password or pattern (FR-ITEM-05)
 - **Encrypt:** AES-256-GCM with a random 12-byte nonce. The item (case and mark) and the block number of the registration are bound in as additional data, so a ciphertext cannot be moved to another item or version. This is done the moment the value reaches the server, including in a draft.
@@ -744,7 +755,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
 | — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms |
 | — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7 |
-| — | `revocation.imported` (P2) | DSC | Two people (FR-SIG-03) | §8 |
+| — | `revocation.imported` | DSC | Super Admin, then a Lab Manager | §8.1 |
 
 - An IO acts only on their own cases, and an analyst only on their own items (FR-AUTH-03).
 - Whoever registered a case, or was its IO, may not accept, reject, review or release it, even after a change of role (FR-WF-11).
@@ -775,6 +786,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/drafts`, `PUT /api/drafts/{id}`, `PUT …/items/{mark}/lock` | IO | Own drafts; the lock secret is never sent back |
 | `GET /api/drafts`, `GET /api/drafts/{id}` | IO | Own drafts, to open one again; only the marks whose lock secret is held |
 | `GET /api/dashboard` | IO, Lab Manager, Team Lead, Analyst | The lists of the signed-in role |
+| `GET /api/revocation-lists` | Super Admin, Lab Manager, Auditor | The newest list of each authority, and the imports that wait for the Lab Manager |
+| `POST /api/revocation-lists/prepare` | Super Admin | `{list, issuer}` (DER, base64) gives `{id, content}` |
+| `POST /api/revocation-lists/commit` | Super Admin, then Lab Manager | `{id, chain, signature}` gives `{waiting: true}`, then `{block, code}` |
 | `GET /api/users` | Super Admin | Accounts and the waiting change; no case content |
 | `GET /api/cases/record?case=` | IO, Lab Manager, Team Lead, Analyst (own case) | The checked record of one case: registration and acceptance as they count now, items with seal, analyst and report fingerprints, reasons of the last return, and whom an action of several signers may name |
 | `GET /api/cases/receive`, `/return` | Analyst, IO | The items of one own case at step 6 and step 12 |

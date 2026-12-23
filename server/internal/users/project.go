@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"sort"
 	"strconv"
@@ -38,6 +39,9 @@ type User struct {
 const (
 	actionProposed  = "user.proposed"
 	actionConfirmed = "user.confirmed"
+	// A new revocation list brought in by two persons (FR-SIG-03). It changes no user; it is judged here because
+	// it is a block of no case whose signers the user blocks register.
+	actionImported = "revocation.imported"
 )
 
 func refuse(n int64, format string, a ...any) error {
@@ -52,34 +56,40 @@ type proposal struct {
 	confirmed bool
 }
 
-// userBlock is one accepted user block with the certificate registered for its
-// actor: the one its signature must verify against (S2).
+// userBlock is one accepted block of no case, a user block or an import of a revocation list, with the
+// certificate registered for each of its signers: the one each signature must verify against (S2).
 type userBlock struct {
 	n          int64
 	env        ledger.Envelope
-	signed     time.Time // the signed time
-	registered [32]byte
+	signed     time.Time  // the signed time
+	registered [][32]byte // one for each signature, in order
 }
 
-// verify runs auth.CheckSignature on the block's one signature, at its saved_at, and the time rule on the signed
-// time (ledger.CheckSignedTime). Save and Rebuild both use it. An error that wraps ledger.ErrClockSkew or
-// auth.ErrNoCurrentList is given only when the signature has passed its other checks.
+// verify runs auth.CheckSignature on each signature of the block, at its saved_at, and the time rule on the
+// signed time (ledger.CheckSignedTime). Save and Rebuild both use it. An error that wraps ledger.ErrClockSkew or
+// auth.ErrNoCurrentList is given only when the signatures have passed their other checks.
 func (b userBlock) verify(ctx context.Context, lists *auth.RevocationLists, roots *x509.CertPool) error {
-	err := auth.CheckSignature(ctx, lists, b.env.Signatures[0], b.env.Content, roots, b.registered, b.env.SavedAt)
-	if err != nil {
+	var noList error
+	for i, sig := range b.env.Signatures {
+		err := auth.CheckSignature(ctx, lists, sig, b.env.Content, roots, b.registered[i], b.env.SavedAt)
+		if err == nil {
+			continue
+		}
 		err = fmt.Errorf("%w: block %d: signature: %w", ErrRefused, b.n, err)
 		if !errors.Is(err, auth.ErrNoCurrentList) {
 			return err
 		}
+		noList = err
 	}
 	if late := ledger.CheckSignedTime(b.signed, b.env.SavedAt); late != nil {
 		return fmt.Errorf("%w: block %d: %w", ErrRefused, b.n, late)
 	}
-	return err
+	return noList
 }
 
 // Project builds the users from the blocks, in order, and refuses a block that
-// breaks the rules. Blocks of other actions are ignored. It does not check
+// breaks the rules, an import of a revocation list by the wrong persons among them. Blocks of other actions are
+// ignored. It does not check
 // hash links or the signatures themselves; Save does (auth.CheckSignature).
 func Project(blocks []ledger.Block) ([]User, error) {
 	p, err := project(blocks)
@@ -142,7 +152,10 @@ func Registered(blocks []ledger.Block) (History, map[int64][32]byte, error) {
 	p, err := project(blocks)
 	certs := make(map[int64][32]byte, len(p.checked))
 	for _, b := range p.checked {
-		certs[b.n] = b.registered
+		// A block of two signers is judged signer by signer, from the history.
+		if len(b.registered) == 1 {
+			certs[b.n] = b.registered[0]
+		}
 	}
 	return History{records: p.history}, certs, err
 }
@@ -251,6 +264,28 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 		if err := json.Unmarshal(e.Content, &c); err != nil {
 			return projection{}, fmt.Errorf("users: block %d: content: %w", b.N, err)
 		}
+		if c.Action == actionImported {
+			if installing {
+				return projection{}, refuse(b.N, "a revocation list is imported only after installation")
+			}
+			if err := parseImport(b.N, c.Data); err != nil {
+				return projection{}, err
+			}
+			importer, ok := byID[c.Actor]
+			if !ok || !importer.Active || importer.Role != auth.SuperAdmin || c.Role != string(auth.SuperAdmin) {
+				return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner, refuse(b.N, "%s is not an active Super Admin", c.Actor))
+			}
+			if !unsigned {
+				certs, err := checkImportSigned(b.N, e, c.Case, importer, byID)
+				if err != nil {
+					return projection{}, err
+				}
+				checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: certs})
+			} else if c.Case != "" {
+				return projection{}, refuse(b.N, "the import of a list belongs to no case")
+			}
+			continue
+		}
 		if c.Action != actionProposed && c.Action != actionConfirmed {
 			other = true
 			continue
@@ -285,7 +320,7 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 				refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor))
 		}
 		if !unsigned {
-			checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: registered})
+			checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: [][32]byte{registered}})
 		}
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
 		if c.Action == actionProposed {
@@ -399,6 +434,63 @@ func checkSigned(n int64, e ledger.Envelope, actor, caseRef string) ([32]byte, e
 		return [32]byte{}, refuse(n, "signing certificate is not base64")
 	}
 	return sha256.Sum256(der), nil
+}
+
+// checkImportSigned holds the import of a revocation list to its form: no case, no session, and two DSC
+// signatures, the Super Admin who is the actor first, then an active Lab Manager (FR-SIG-03). It returns the
+// certificate registered for each.
+func checkImportSigned(n int64, e ledger.Envelope, caseRef string, importer User, byID map[string]User) ([][32]byte, error) {
+	wrong := func(format string, a ...any) ([][32]byte, error) {
+		return nil, fmt.Errorf("%w: %w", auth.ErrSigner, refuse(n, format, a...))
+	}
+	if len(e.Signatures) != 2 || e.Session != 0 || caseRef != "" {
+		return wrong("the import of a list carries two DSC signatures and no case")
+	}
+	if e.Signatures[0].By != importer.UserID {
+		return wrong("the first signature is not the Super Admin's")
+	}
+	manager, ok := byID[e.Signatures[1].By]
+	if !ok || !manager.Active || manager.Role != auth.LabManager {
+		return wrong("the second signature is not of an active Lab Manager")
+	}
+	out := [][32]byte{importer.CertSHA256, manager.CertSHA256}
+	for i, sig := range e.Signatures {
+		if len(sig.Certs) == 0 {
+			return wrong("a signature carries no certificate")
+		}
+		der, err := base64.StdEncoding.DecodeString(sig.Certs[0])
+		if err != nil || sha256.Sum256(der) != out[i] {
+			return wrong("signed with a certificate that is not the one registered for %s", sig.By)
+		}
+	}
+	return out, nil
+}
+
+// parseImport holds the data of an import to its form.
+func parseImport(n int64, data json.RawMessage) error {
+	m, err := dataFields(n, data, "alg", "sha256", "issuer", "number", "this_update", "next_update")
+	if err != nil {
+		return err
+	}
+	v := map[string]string{}
+	for name, raw := range m {
+		if v[name], err = text(n, raw, name); err != nil {
+			return err
+		}
+	}
+	hash, err := hex.DecodeString(v["sha256"])
+	if v["alg"] != ledger.Alg || err != nil || len(hash) != sha256.Size || hex.EncodeToString(hash) != v["sha256"] {
+		return refuse(n, "the list must be named by its SHA-256 in lowercase hex")
+	}
+	if number, ok := new(big.Int).SetString(v["number"], 10); !ok || number.String() != v["number"] || number.Sign() < 0 {
+		return refuse(n, "number must be decimal text")
+	}
+	for _, name := range []string{"this_update", "next_update"} {
+		if _, err := time.Parse(time.RFC3339, v[name]); err != nil {
+			return refuse(n, "%s must be a time", name)
+		}
+	}
+	return nil
 }
 
 // actorCert holds the actor to the rules for who may act and returns the

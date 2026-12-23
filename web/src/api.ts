@@ -11,6 +11,8 @@ export interface Me {
   alerts?: number;
   /** Menu counts, keyed by page id (see nav.ts). */
   counts?: Record<string, number>;
+  /** Told to those who see the lists of cancelled certificates when the newest one is old (FR-SIG-03). */
+  list_warning?: string;
 }
 
 export type ErrorKind = "unreachable" | "signed_out" | "refused" | "not_found" | "rejected" | "server";
@@ -65,6 +67,10 @@ const codes: Record<string, string> = {
   not_checked: "The Auditor server has not yet checked the newest record of this case. A check has been asked for. Try again in a few minutes.",
   awaiting_auditor: "A record of this case has not reached the Auditor server yet. Try again in a few minutes.",
   case_changed: "A record was added while the case was being checked. Open the page again.",
+  list_unreadable: "This file is not a list of cancelled certificates that the system can use.",
+  list_issuer: "The list is not signed by the authority whose certificate was given, or the system does not trust that authority.",
+  list_old: "The list is not newer than the one the system already has.",
+  list_dates: "The dates of the list are not right: it is issued in the future, or its next update has passed.",
 };
 
 export function errorFor(status: number, detail = "", retryAfter: string | null = null, code = ""): ApiError {
@@ -148,6 +154,8 @@ export async function reportBytes(caseRef: string, mark: string, signal: AbortSi
 // ---- Sign-in and sign-out. []byte values are standard base64.
 
 export const getMe = () => request<Me>("GET", "/api/me");
+/** The name of the window event that asks the page to read GET /api/me again. */
+export const ME_CHANGED = "cms:me-changed";
 export const getChallenge = () => request<{ id: string; challenge: string }>("POST", "/api/sign-in/challenge");
 /** 204 with the session cookie. Every refusal is 401 with the same words. */
 export const signIn = (body: { id: string; user_id: string; password: string; otp: string; chain: string[]; signature: string }) =>
@@ -222,6 +230,19 @@ export const commitUserChange = (signed: SignedAction) => request<Saved>("POST",
 /** The signed reveal of a lock secret. `secret` (base64) is absent if the block was saved but the value could not be read. */
 export const revealAction = (id: string, chain: string[], signature: string) =>
   request<{ block: number; code: string; secret?: string | null }>("POST", `/api/actions/${encodeURIComponent(id)}/reveal`, { chain, signature });
+
+// ---- Lists of cancelled certificates (FR-SIG-03): two officers bring a new one in
+
+export interface RevocationLists {
+  lists: { issuer: string; number: string; this_update: string; next_update: string; sha256: string }[];
+  /** Imports that have the first signature and wait for the Lab Manager's. */
+  waiting: { id: string; content: string; started_by: string; expires_at: string }[];
+}
+/** `list` and `issuer` are base64 DER: the list and the certificate of the authority that signed it. */
+export const prepareList = (list: string, issuer: string) => request<Prepared>("POST", "/api/revocation-lists/prepare", { list, issuer });
+/** The Super Admin's signature is kept (`waiting`); the Lab Manager's saves the block. */
+export const commitList = (signed: SignedAction) =>
+  request<{ waiting?: boolean; block?: number; code?: string }>("POST", "/api/revocation-lists/commit", signed);
 
 // ---- Dashboards: GET /api/dashboard answers for the signed-in role
 

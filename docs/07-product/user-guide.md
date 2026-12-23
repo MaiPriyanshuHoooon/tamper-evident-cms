@@ -72,6 +72,24 @@ These are a change of Investigating Officer, a change of analyst after receipt, 
 - **Out of time:** after 10 minutes the action is removed. Start it again.
 - Being asked to sign does not let you open the case.
 
+### New list of cancelled certificates (Super Admin and Lab Manager)
+The certifying authority publishes a list of the DSCs it has cancelled. The system has no outside network, so the list is brought on removable media. Two officers put it into use.
+
+**When.** If the newest list is more than 7 days old, a warning stands at the top of every page of the Super Admin, the Lab Manager and the Auditor. Bring the new list well before the date "next list due". After that date nobody can sign in or sign with a DSC of that authority.
+
+**What you need.** The list (a `.crl` file) and the certificate of the authority that signed it. If there are authorities between it and the root, one file holding all of them, the signing one first.
+
+1. **Super Admin:** open **Cancelled certificates**. Choose the two files. Select **Sign**. Read what the signing program shows and sign. Nothing is in use yet.
+2. **Tell a Lab Manager at once.** The second signature must be given within 10 minutes. The system sends no message.
+3. **Lab Manager:** open **Cancelled certificates**. Under "Confirm a new list", check the authority, the number and the dates. Select **Sign**.
+4. The message gives the block number. The list is in use at once. Officers it cancels can no longer sign in or sign.
+
+**The list is refused** if it cannot be read, if it is not signed by the authority whose certificate you gave, if the system does not trust that authority, if it is past its "next list due" date or dated in the future, or if it is not newer than the list the system has. It is also refused from an officer whose own certificate it cancels: another officer of the same role must sign.
+
+**Then, the Auditor server.** It does not take the list from this step. Ask its administrator to put the same file into the Auditor server's folder. Best before the Lab Manager signs.
+
+**If nobody can sign in** because the list has run out, the server person copies the list into the folder on the server (installation guide, section 9). This way is for installation and for this case. **It is not recorded in the ledger.** Write it in the paper record of the site.
+
 ## 1b. Reading the screens
 The screens show the records of the system. No list is split into pages by the server.
 

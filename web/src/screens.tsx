@@ -10,6 +10,7 @@ import { CaseItemsScreen } from "./caseItems";
 import { CourtPackageScreen } from "./courtpackage";
 import { ExaminationsScreen } from "./examine";
 import { ReviewScreen } from "./review";
+import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
 import { ProposeUser } from "./userChange";
 import { ReceiveScreen, ReturnScreen } from "./signing";
@@ -33,6 +34,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   users: () => <><UsersScreen /><ProposeUser /></>,
   team: ({ loc }) => <TeamScreen caseRef={loc.ref} />,
   activity: ActivityScreen,
+  "revocation-lists": ({ me }) => <RevocationListsScreen role={me.role} />,
   "new-case": ({ me, loc }) => (loc.ref ? <DraftScreen key={loc.ref} me={me} id={loc.ref} /> : <NewCaseScreen key="new" me={me} />),
   "my-cases": ({ me, loc }) => <MyCasesScreen me={me} caseRef={loc.ref} />,
   "technical-review": ({ loc }) => <ReviewScreen caseRef={loc.ref} stage="technical" />,

@@ -191,14 +191,14 @@ func (a *actions) cosigned(ctx context.Context, sess *auth.Session, p pendingAct
 	return ledger.Signed{Content: p.content, Signatures: append(slices.Clip(p.sigs), s)}, nil
 }
 
-// holdSignature keeps a signature that is not the last and answers who signs next. The block waits.
-func (a *actions) holdSignature(ctx context.Context, w http.ResponseWriter, p pendingAction, s ledger.Signature) error {
+// keepSignature stores the signature of the signer at position of a prepared action.
+func (a *actions) keepSignature(ctx context.Context, id string, position int, s ledger.Signature) error {
 	raw, err := json.Marshal(s)
 	if err != nil {
 		return err
 	}
 	res, err := a.cfg.DB.ExecContext(ctx, `INSERT INTO pending_signatures (action_id, position, signature, signed_at)
-		VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, p.id, len(p.sigs), raw, a.now())
+		VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, id, position, raw, a.now())
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23503" { // withdrawn a moment ago
 		return notPrepared
@@ -210,6 +210,14 @@ func (a *actions) holdSignature(ctx context.Context, w http.ResponseWriter, p pe
 		return err
 	} else if n == 0 {
 		return notPrepared // sent twice at once
+	}
+	return nil
+}
+
+// holdSignature keeps a signature that is not the last and answers who signs next. The block waits.
+func (a *actions) holdSignature(ctx context.Context, w http.ResponseWriter, p pendingAction, s ledger.Signature) error {
+	if err := a.keepSignature(ctx, p.id, len(p.sigs), s); err != nil {
+		return err
 	}
 	var names map[string]string
 	if err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) (err error) {

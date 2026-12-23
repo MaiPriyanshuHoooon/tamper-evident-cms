@@ -78,6 +78,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Refused block** [L 11]: a block the Auditor does not store, because its place in the chain, its signer or its action is wrong.
 - **Re-seal**: step 11, where the analyst seals the item again and records the new seal number, condition and photograph before return.
 - **Revocation list** [L 12]: the list of certificates withdrawn by their issuer. It is kept with each signature and renewed on removable media.
+- **Import of a list** [L 48]: bringing a new list of cancelled DSCs into use from removable media. The Super Admin brings it and signs; a Lab Manager signs the same record. It is one block of no case, and the list is stored with it.
 - **RFC 6962**: the Certificate Transparency standard whose Merkle tree hashing we follow (leaf prefix 0x00, node prefix 0x01).
 - **Roles**: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor, Super Admin. Each user has exactly one. The Super Admin sees no case content; its database account may only view health figures.
 - **Session action** [L 16]: a recorded action that changes no record, custody or decision: the report download at step 10, and comments. It is a ledger block with the number of the sign-in record in place of a DSC signature, marked "session". The Auditor receipts it, checks the role, case, state and time, and refuses a session block for any action that needs the DSC.

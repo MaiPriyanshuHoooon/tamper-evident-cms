@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -235,6 +236,17 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 	me := m{"user_id": sess.UserID, "role": sess.Role, "name": u.Name, "csrf_token": sess.CSRF}
 	if n, known := s.accounts.Alerts(r.Context(), sess.Role); known {
 		me["alerts"] = n
+	}
+	// Those who bring lists in, confirm them or oversee are told of an old one (FR-SIG-03).
+	if slices.Contains(listReaders, sess.Role) {
+		old, err := (&auth.RevocationLists{DB: s.cfg.DB}).OldIssuers(r.Context(), s.cfg.Now())
+		if err != nil {
+			fail(w, "read the age of the revocation lists", err)
+			return
+		}
+		if len(old) > 0 {
+			me["list_warning"] = auth.OldListWords(old)
+		}
 	}
 	writeJSON(w, me)
 }

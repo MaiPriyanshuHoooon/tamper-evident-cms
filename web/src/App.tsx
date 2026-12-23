@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { asApiError, getMe, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { asApiError, getMe, ME_CHANGED, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
 import { newCaseTyped } from "./intake";
 import { withTransition } from "./motion";
 import type { PageId } from "./nav";
@@ -69,6 +69,7 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
   return (
     <Layout me={session.me} active={active} onSignOut={onSignOut}>
       {signOutError && <Banner icon="warning" title="You are still signed in">{signOutError}</Banner>}
+      {session.me.list_warning && <Banner icon="warning" title="The list of cancelled certificates is old">{session.me.list_warning}</Banner>}
       {body}
     </Layout>
   );
@@ -120,7 +121,12 @@ export function App({ screens }: { screens?: Partial<Record<PageId, Screen>> }) 
     load();
     const changed = () => withTransition(() => setHash(window.location.hash));
     window.addEventListener("hashchange", changed);
-    return () => window.removeEventListener("hashchange", changed);
+    // A screen that changed what GET /api/me answers, the warning of an old list, asks for it again.
+    window.addEventListener(ME_CHANGED, load);
+    return () => {
+      window.removeEventListener("hashchange", changed);
+      window.removeEventListener(ME_CHANGED, load);
+    };
   }, [load]);
 
   const leave = () => {

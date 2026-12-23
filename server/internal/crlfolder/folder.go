@@ -12,16 +12,14 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 )
 
-const (
-	every   = 5 * time.Second
-	maxList = 64 << 20 // a list is held in memory while it is read
-)
+const every = 5 * time.Second
 
 // Folder takes the revocation lists of the folder into the database, at start and
 // while the server runs. The database is add-only and sign-in and signing use the
@@ -74,8 +72,8 @@ func readList(path string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	der, err := io.ReadAll(io.LimitReader(f, maxList+1))
-	if err == nil && len(der) > maxList {
+	der, err := io.ReadAll(io.LimitReader(f, auth.MaxList+1))
+	if err == nil && len(der) > auth.MaxList {
 		err = errors.New("the file is too large")
 	}
 	return der, err
@@ -130,6 +128,30 @@ func (l *Folder) Load(ctx context.Context, store *auth.RevocationLists, now time
 		slog.Info(l.Program+": revocation list stored", "file", f.name, "issuer", f.crl.Issuer.String(), "issued", f.crl.ThisUpdate.UTC())
 	}
 	l.warnOverdue(good, now)
+	l.warnOld(ctx, store, now)
+}
+
+// warnOld says which issuer's newest list, from the folder or imported, was issued long ago (FR-SIG-03). It is
+// said once, and again when it has been true anew.
+func (l *Folder) warnOld(ctx context.Context, store *auth.RevocationLists, now time.Time) {
+	issuers, err := store.OldIssuers(ctx, now)
+	if err != nil {
+		if ctx.Err() == nil {
+			l.once("old"+err.Error(), func() { slog.Error(l.Program+": the age of the revocation lists cannot be checked", "err", err) })
+		}
+		return
+	}
+	for _, issuer := range issuers {
+		l.once("old "+issuer, func() {
+			slog.Warn(l.Program+": the newest revocation list is more than 7 days old; bring the new one", "issuer", issuer)
+		})
+	}
+	// A warning is forgotten when it no longer holds.
+	for what := range l.said {
+		if issuer, ok := strings.CutPrefix(what, "old "); ok && !slices.Contains(issuers, issuer) {
+			delete(l.said, what)
+		}
+	}
 }
 
 // warnOverdue says which issuer's newest list in the folder is past its next

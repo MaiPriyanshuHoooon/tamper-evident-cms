@@ -10,7 +10,7 @@ export type PageId =
   | "examinations" | "reports"
   | "checks" | "ledger" | "incident" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
-  | "receive" | "return" | "cosign" | "case-items";
+  | "receive" | "return" | "cosign" | "case-items" | "revocation-lists";
 
 export interface MenuEntry {
   page: PageId;
@@ -32,6 +32,7 @@ export const MENUS: Record<Role, MenuRow[]> = {
     e("dashboard", "Dashboard", "dashboard"), e("incoming", "Incoming cases", "inbox"), e("priority", "Priority queue", "flag"),
     e("final-review", "Final review", "checklist"), e("court-packages", "Court packages", "certificate"),
     e("analyst-items", "Analysts' open items", "users"), e("user-changes", "User changes", "userCheck"), e("alerts", "Alerts", "warning"),
+    e("revocation-lists", "Cancelled certificates", "ban"),
     ...custody,
   ],
   team_lead: [
@@ -47,6 +48,7 @@ export const MENUS: Record<Role, MenuRow[]> = {
   ],
   super_admin: [
     e("users", "Users", "users"), e("roles", "Roles", "id"), e("health", "System health", "server"), e("backups", "Backups", "database"),
+    e("revocation-lists", "Cancelled certificates", "ban"),
     { section: "Account" }, e("activity", "My activity", "history"),
   ],
 };

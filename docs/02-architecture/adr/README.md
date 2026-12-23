@@ -32,5 +32,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [028](ADR-028-court-package.md) | The court package, the Auditor's case statement and the offline check | Proposed 2026-12-23 |
 | [030](ADR-030-report-through-the-signing-program.md) | The report is checked and saved by the signing program, which asks the Auditor itself | Proposed 2026-12-23 |
 | [032](ADR-032-nightly-runs-and-restore-drill.md) | Nightly runs are systemd timers; the restore drill checks a copy without the system's accounts | Proposed 2026-12-23 |
+| [033](ADR-033-import-of-revocation-lists.md) | A list of cancelled certificates is imported by the Super Admin and a Lab Manager | Proposed 2026-12-23 |
 
 Template: copy any ADR and keep the four headings.

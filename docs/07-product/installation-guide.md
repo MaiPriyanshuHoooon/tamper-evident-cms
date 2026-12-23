@@ -437,11 +437,14 @@ openssl pkey -in backup.key -pubout -out backup.pub
 - `root_certs` is one PEM file with the root certificate of the Controller of Certifying Authorities (CCA). Bring it on removable media. It holds certificates and nothing else. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
 - `crl_dir` is a folder with the lists of cancelled DSCs: files ending `.crl`, in DER form. It must hold the current list of each authority that issued an officer's DSC. Other files are not read.
   - A list in PEM form is changed with `openssl crl -in list.pem -outform DER -out list.crl`.
-- **A new list:** copy it into the folder under a name that does not end in `.crl`, then rename it. The server takes it in within a few seconds, without a restart. A broken or older file never replaces a good list; the log names it.
+- **The folder is for installation, and for the case that nobody can sign in.** A list put into the folder is **not recorded in the ledger**: no block says who brought it or when. Note it in the site's paper record.
+- **In daily work a new list is brought in on the pages**, by the Super Admin and a Lab Manager (user guide, section 1a). That is recorded as one block with both signatures.
+- **A new list in the folder:** copy it into the folder under a name that does not end in `.crl`, then rename it. The server takes it in within a few seconds, without a restart. A broken or older file never replaces a good list; the log names it.
 - A list that cannot be read stops the server at its next start. Remove it.
 - **Nobody can sign in or sign with a DSC when the newest list of its authority is past its next update.** The log then says "past its next update".
 - Who brings the new lists, and how often, is **not decided** (question Q9). Decide this before installation: ______________________
-- Loading later root certificates and lists as a two-person step: **Not available yet (feature F8.6).**
+- Loading later **root certificates** as a two-person step: **Not available.** A new root is put into `root_certs` by the server person, and the servers are started again.
+- Both servers warn in their log when the newest list of an authority is more than 7 days old.
 
 **Fingerprints on paper, for checking court packages**
 Print these at installation and have them signed. A court needs them, and must not take them from a court package.
@@ -492,7 +495,7 @@ Done by the person for the Auditor server.
   - `second_storage` is the folder where the **second** store is mounted on the Auditor server, also read only, with the same rights to read. Without it the Auditor does not watch the copy, and its log warns of this at start.
   - `auditor_address` is the IP address of the Auditor server as Server 1 sees it: the address in the `cms_auditor_ro` line of section 8.1.
   - `admins` names each Super Admin's database account and the IP address of that person's computer, as in section 8.1. For example: `"admins": {"cms_admin_asha": "<Super Admin computer>"}`. Write `{}` if there is none.
-- The Auditor keeps its own copy of the lists of cancelled DSCs. `crl_dir` is a folder on the Auditor server with the lists: files ending `.crl`, in DER form, as on Server 1 (section 9). Bring each new list on removable media to **both** servers.
+- The Auditor keeps its own copy of the lists of cancelled DSCs. `crl_dir` is a folder on the Auditor server with the lists: files ending `.crl`, in DER form, as on Server 1 (section 9). Bring each new list on removable media to **both** servers. The two-person step on the pages gives the list to Server 1 only: put the same file into the Auditor's folder as well, best before the Lab Manager signs. If the Auditor's list is out of date, it marks blocks "late".
   - `cms-auditor` reads the folder at start and every few seconds after. A new list is used without a restart. A broken or older file never replaces a good list; the log names it.
   - `cms-auditor serve` does not start when the folder holds no list, or a file that cannot be read.
   - While the newest list of an authority is past its next update, the Auditor marks every block signed with a DSC of that authority "late".
