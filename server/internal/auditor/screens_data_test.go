@@ -197,10 +197,14 @@ func TestChecks_HistoryWithBothRoots_FR_AUD_02_FR_AUD_09(t *testing.T) {
 		} `json:"checks"`
 	}
 	p.get(v, "/api/checks", &got)
-	if len(got.Checks) != 2 {
-		t.Fatalf("checks %+v, want two", got.Checks)
+	// A new difference starts a full check at once (F6.2), which finds it again under the same alert.
+	if len(got.Checks) != 3 {
+		t.Fatalf("checks %+v, want three", got.Checks)
 	}
-	last, first := got.Checks[0], got.Checks[1]
+	again, last, first := got.Checks[0], got.Checks[1], got.Checks[2]
+	if again.Type != "full" || again.Result != "mismatch" || again.AlertNo != last.AlertNo {
+		t.Errorf("the full check after the difference %+v, want a mismatch of alert %d", again, last.AlertNo)
+	}
 	if first.Type != "full" || first.Result != "match" || first.Calc != first.Copy || len(first.Calc) != 64 ||
 		first.Blocks != int64(count(t, s.admin, "blocks")) || first.AlertNo != 0 {
 		t.Errorf("first check %+v", first)
