@@ -34,6 +34,7 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [032](ADR-032-nightly-runs-and-restore-drill.md) | Nightly runs are systemd timers; the restore drill checks a copy without the system's accounts | Proposed 2026-12-23 |
 | [033](ADR-033-import-of-revocation-lists.md) | A list of cancelled certificates is imported by the Super Admin and a Lab Manager | Proposed 2026-12-23 |
 | [034](ADR-034-blocks-sent-again-after-a-restore-of-the-auditor.md) | After a restore of the Auditor the lost blocks are sent again with their receipts | Proposed 2026-12-23 |
+| [035](ADR-035-acting-officers.md) | An acting officer is appointed in the ledger and judged in every block | Proposed 2026-12-23 |
 | [036](ADR-036-reopening-a-released-case.md) | A released case is reopened by one signed block, and nothing earlier changes | Proposed 2026-12-23 |
 
 Template: copy any ADR and keep the four headings.

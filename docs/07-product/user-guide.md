@@ -135,6 +135,25 @@ The screens show the records of the system. No list is split into pages by the s
 
 The pages then appear at once, without animation.
 
+### Acting officers (an officer is away)
+A Team Lead can act for the Lab Manager. An Analyst can act for a Team Lead. It is for fixed days and ends by itself.
+
+**To appoint**
+1. **Super Admin:** open **Acting officers**. Choose the officer who is away, the acting officer, the first day and the last day. The first day is tomorrow or later. Select **Sign**.
+2. **Lab Manager** (when a Team Lead is away) or **Auditor** (when the Lab Manager is away): open the proposal on your first page. Check both officers and the days. Select **Confirm and sign**.
+
+**To end it early:** the Super Admin selects **End early** beside the appointment. The same second officer confirms it. It ends at that moment.
+
+**As the acting officer**
+- From the first day, a line at the top of every page says for whom you act and until when. The menu has a part **Acting as …**.
+- You do the case work of that role and sign with your own DSC. The record shows "acting for".
+- You do not change users, handle cancelled certificates, alerts or holds, or make court packages.
+- You cannot review your own report, or name yourself as analyst or second signer of work you do for another.
+- After the last day the extra pages are gone and the server refuses the actions.
+- What you signed stays in the record. If you signed a record with a mistake, correct it before the appointment ends.
+
+The officer who is away keeps all rights and can still act.
+
 ## 2. Investigating Officer
 ### 2.1 Register a case
 1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character, which nobody can see or which changes the reading order, is refused; type it again instead of pasting it.

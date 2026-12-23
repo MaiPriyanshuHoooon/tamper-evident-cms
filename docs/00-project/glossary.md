@@ -3,7 +3,8 @@
 Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same change that introduces it.
 
 - **Access gateway** [L 07]: the only route for administrators into servers and the database; records every session and command and copies them to the Auditor.
-- **Acting officer** (P2): a named person who holds a Lab Manager's or Team Lead's duties for fixed dates. Every action shows "acting for".
+- **Acting officer** [L 50]: a named person who holds a Lab Manager's or Team Lead's case duties for fixed dates. Every action taken in that way shows "acting for".
+- **Appointment** [L 50]: the signed record that makes a person an acting officer. The Super Admin proposes it and a second officer confirms it. It ends by itself.
 - **Add-only table** [L 19]: a table where rows can only be added. No account may change or delete a row, and a trigger refuses it even for the owner.
 - **ADR (architecture decision record)**: a short file recording one design decision, its context and consequences (`docs/02-architecture/adr/`).
 - **Command log** [L 32]: PostgreSQL's own record of every sign-in and command. The main server sends it to the Auditor, which raises the live alert from it.

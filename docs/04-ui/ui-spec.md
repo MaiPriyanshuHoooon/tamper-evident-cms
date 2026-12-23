@@ -72,7 +72,7 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 | Phase | Screens |
 |---|---|
 | P1 | Review and sign (step 3 of 3) · receive and verify an item (one signature) · verify a case · roles, system health and backups. The action screens built without a mockup are in 4.4 |
-| P2 | Acting officer · turnaround time, time at each step, rejections by unit · system validation record |
+| P2 | Acting officer · turnaround time, time at each step, rejections by unit (built, see 4.7, 4.8 and 4.9) · system validation record |
 | P3 | Retention and court-ordered erasure |
 
 ### 4.3 Actions waiting for your signature (F5.9)
@@ -147,6 +147,18 @@ No mockup. Built from the existing cards and fields. To be approved by the user.
 | Technical and final review | "What changed in item …" |
 | Custody history | The reason at the reopening; what changed at the new report |
 | IO dashboard | "Reopened for an amended report". The last released report stays |
+
+### 4.9 Acting officers (F10.1)
+No mockup. Built from the cards, tables and fields of the approved screens. To be approved by the user.
+
+| Where | Shows |
+|---|---|
+| Menu "Acting officers" of the Super Admin, Lab Manager and Auditor | "Appointments in force or to come": acting officer, for whom, role, days. The Super Admin also gets "End early" and the form "Appoint an acting officer" (officer who is away, acting officer, first day, last day) |
+| First page of the officer who confirms | "Acting officer · <name> for <name>" or "End of an appointment", with "Open". The page shows both officers, the role, the days and the proposer, and "Confirm and sign" |
+| Every page of the acting officer, during the dates | "Acting for <name> as <role>, until the end of <day>" |
+| Menu of the acting officer, during the dates | A part "Acting as <role>" with the case pages of that role |
+| Custody history, waiting signatures and the signing window | "acting for" with the person |
+| The Auditor server's own pages | A note that appointments are on the main system |
 
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.
