@@ -37,8 +37,8 @@ type Officer struct {
 	Role auth.Role
 }
 
-// holdPlaced is signed with the Auditor server's key, not by an officer.
-const holdPlaced = "hold.placed"
+// HoldPlaced is signed with the Auditor server's key, not by an officer.
+const HoldPlaced = "hold.placed"
 
 // pack is the package before it is written: its files in memory, and the released reports still in the store.
 type pack struct {
@@ -260,7 +260,7 @@ func SignerBlocks(noCase, blocks []ledger.Block) ([]ledger.Block, users.History,
 		if err != nil {
 			return nil, users.History{}, err
 		}
-		if action == holdPlaced {
+		if action == HoldPlaced {
 			continue
 		}
 		for _, s := range e.Signatures {
@@ -344,7 +344,7 @@ func (p pack) signatures(ctx context.Context, lists *auth.RevocationLists, block
 		if err != nil {
 			return err
 		}
-		if action == holdPlaced {
+		if action == HoldPlaced {
 			continue
 		}
 		for _, s := range e.Signatures {

@@ -142,7 +142,8 @@ func SaveImport(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time
 			if _, err := judgeLast(ctx, blocks, roots, lists.With(crl)); err != nil {
 				return err
 			}
-			return auth.StoreList(ctx, tx, list)
+			_, err = auth.StoreList(ctx, tx, list)
+			return err
 		}, also...))
 }
 

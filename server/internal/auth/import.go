@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"database/sql"
 	"encoding/asn1"
 	"errors"
 	"fmt"
@@ -111,12 +110,6 @@ func CheckImportSignature(ctx context.Context, lists *RevocationLists, crl *x509
 		return err
 	}
 	return CheckSignature(ctx, lists.With(crl), s, msg, roots, registered, at)
-}
-
-// StoreList keeps a DER revocation list within tx.
-func StoreList(ctx context.Context, tx *sql.Tx, der []byte) error {
-	_, err := storeList(ctx, tx, der)
-	return err
 }
 
 // authorityKeys remembers the key identifier of each stored list by the list's SHA-256, so that a list is read

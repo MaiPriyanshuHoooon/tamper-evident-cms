@@ -104,10 +104,11 @@ func (h *heldLists) signedBy(l heldList, issuer *x509.Certificate) bool {
 // Store keeps a DER revocation list and returns the SHA-256 of its bytes.
 // Storing the same list again is not an error.
 func (r *RevocationLists) Store(ctx context.Context, der []byte) ([32]byte, error) {
-	return storeList(ctx, r.DB, der)
+	return StoreList(ctx, r.DB, der)
 }
 
-func storeList(ctx context.Context, db interface {
+// StoreList is Store on a database or on a transaction.
+func StoreList(ctx context.Context, db interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, der []byte) ([32]byte, error) {
 	crl, err := ParseList(der)

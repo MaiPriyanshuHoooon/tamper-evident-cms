@@ -29,9 +29,6 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
-// holdPlaced is signed with the Auditor server's key, not by an officer.
-const holdPlaced = "hold.placed"
-
 // maxMissing is how many missing blocks are named one by one.
 const maxMissing = 100
 
@@ -470,7 +467,7 @@ func (v *verifier) signatures(trusted [][32]byte, newer []byte) {
 			v.fail(name, "not a ledger block: %v", err)
 			continue
 		}
-		if actionOf(e) == holdPlaced {
+		if actionOf(e) == courtpkg.HoldPlaced {
 			continue
 		}
 		all = append(all, signedBlock{name, b, e})
