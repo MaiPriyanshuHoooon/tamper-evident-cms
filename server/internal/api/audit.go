@@ -4,9 +4,10 @@ package api
 // refused attempt gives exactly one event. A handler that writes its own event (sign-in, sign-out and others)
 // gives that one. For every other request the event is written here, when the answer is about to start.
 //
-// limit: the event of a signed action is written after its block is saved, in a transaction of its own. A server
-// that stops between the two leaves the block without the event. Upgrade path: queue the event in the transaction
-// that saves the block.
+// limit: the event of a change is written after the change is saved, in a transaction of its own: a signed or
+// session action after its block, and also a saved draft, a file upload and every other save. A server that stops
+// between the two, or cannot write the event, leaves the change without it. Upgrade path: queue the event in the
+// transaction that saves the change.
 
 import (
 	"context"
