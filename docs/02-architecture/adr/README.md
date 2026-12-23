@@ -26,5 +26,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [020](ADR-020-case-check-by-temporary-tables.md) | A case is checked by writing its rows again into temporary tables | Proposed 2026-12-22 |
 | [021](ADR-021-signatures-collected-before-the-block.md) | Signatures are collected in an add-only table before the block is made | Proposed 2026-12-22 |
 | [022](ADR-022-audit-entries-numbered-by-one-row.md) | Audit entries are numbered from one counter row | Proposed 2026-12-23 |
+| [023](ADR-023-holds-are-kept-and-told-by-the-auditor.md) | A hold is kept on the Auditor and reaches the main server in its signed answers | Proposed 2026-12-23 |
 
 Template: copy any ADR and keep the four headings.

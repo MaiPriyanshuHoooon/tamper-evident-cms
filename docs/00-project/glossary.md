@@ -43,11 +43,13 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Hash chain** [L 03]: records where each holds the previous one's hash, so a change breaks every later link.
 - **Identity field**: a value that says what a case or device is, such as its serial number. Its correction needs the officer and a Lab Manager.
 - **Held, hidden**: what the system shows instead of a device's lock PIN, password or pattern. Only the analyst assigned to the item can reveal it.
+- **Held block**: a block of a case on hold. The Auditor keeps it and gives no receipt until the release.
 - **Hold** [L 05]: a state kept on the Auditor server, not in the main database. The main server asks before every step. It is released only when the Auditor and the Lab Manager both sign.
+- **Hold list** [L 37]: the Auditor's signed statement of what is on hold. The main server keeps the last one, and goes by it when the Auditor cannot be reached.
 - **Hourly check** [L 05]: the Auditor recalculates the chain, the Merkle root and every new signature, compares the case tables with the ledger, and compares all with its own copy.
 - **Quick comparison** [L 17]: every 30 seconds the Auditor compares the block codes and case tables of the main server with its own copy.
 - **Waiting block** [L 11]: a block on the main server that the Auditor has not received yet. It is judged before its rows are expected.
-- **Incident record**: what changed, when, by which account, the cause and how it was restored. Signed by the Auditor and the Lab Manager to release a hold. Printed in the court package (P2).
+- **Incident record**: what changed, when, by which account, the cause and how it was restored. The Auditor writes it. The Auditor and the Lab Manager sign to release the hold. Printed in the court package (P2).
 - **Inclusion proof** [L 04]: about log₂ n hashes proving one block is in the ledger tree.
 - **Integrity alert / on hold**: what a mismatch causes. The Lab Manager and Auditor are alerted in the application, and the Auditor holds the case. Work stops until the incident is released.
 - **Internal address** [L 20]: an address of the organisation's own network: this machine, the private IPv4 ranges or IPv6 unique local addresses. The programs may connect only to these.
@@ -106,6 +108,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.
 - **Two-person rule** [L 13]: a change to a user, role or certificate needs two signed steps by two people. Releasing a hold and erasing files do too.
 - **View Transition** [L 26]: the browser's own cross-fade from the old page to the new one.
+- **Whole-ledger hold** [L 37]: a hold on every case and on user changes. A change in a user record, in the newest block or in the Auditor's own copy causes it.
 - **Write-once storage (WORM)** [L 06, L 23]: storage that refuses any change or replacement once a file is saved. Files are named by their fingerprint.
 - **Audit log**: the list of every action and every refused attempt, with user, role, computer, time and result. It is kept on the Auditor server and only added to.
 - **Entry number**: each audit entry has the next number. A missing number shows that an entry was removed.

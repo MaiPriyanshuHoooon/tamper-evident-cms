@@ -453,6 +453,8 @@ Done by the person for the Auditor server.
 - An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. No screen shows it yet (feature F6.14).
 - After a software update, run `cms-auditor install -db <URL>` again before `serve`. It adds the new tables.
 - A new certificate on either server must be entered on the other one before it is used (ADR-019).
+- After its database was restored from a backup, run `cms-auditor restored -config <file>` before `serve` (section 13).
+- A case or the whole ledger is put on hold when a check finds a difference. The log names the alert number.
 - The Auditor's sign-in and screens: **Not available yet (feature F6.14).**
 - The audit log: **Not available yet (feature F7.1).**
 - Encrypted backup of the Auditor server: **Not available yet (feature F9.2).**
@@ -665,16 +667,30 @@ pg_dump "host=/var/run/postgresql dbname=cms user=cms_backup" -Fc --exclude-tabl
 - Tried on PostgreSQL 16: the backup, and `pg_restore` into an empty database followed by `sessions.sql` (section 6.1). Not tried: a full restore of a working server.
 
 **Restoring the main server**
-1. Done by the person for the main server, inside a maintenance window opened and closed by the Auditor and the Lab Manager.
+1. Done by the person for the main server.
 2. The emergency account is opened by the Lab Manager and the Auditor together.
 3. Restore the backup, then run `sessions.sql` (section 6.1), then restore the key files.
 4. A full check must match the Auditor's copy before work starts again.
 
-- Maintenance windows, holds and release: **Not available yet (features F6.11 and F6.12).**
+- Maintenance windows: **Not available yet.**
 - The restore drill: **Not available yet (feature F9.2).**
 
+**Restoring records after a hold**
+1. Read the alert on the Auditor server: `SELECT alert_no, detail FROM alerts WHERE kind = 'mismatch';`. It names each record and field, the right value and the value found.
+2. The Lab Manager and the Auditor open the emergency account. It runs `SET ROLE cms_owner;`.
+3. Put back each row. The case tables can be updated directly.
+4. A ledger block is add-only. Take its bytes and code from the Auditor's table `blocks`. In one transaction: `ALTER TABLE ledger_blocks DISABLE TRIGGER ledger_blocks_add_only;`, `UPDATE` the columns `envelope` and `code` of that block, then `ALTER TABLE ledger_blocks ENABLE TRIGGER ledger_blocks_add_only;`.
+5. Wait for a full check to match. It runs every hour, and at once after the alerts that the restore raises.
+6. Release the hold: the incident record and both signatures. **No screen for this yet (feature F6.14).**
+
+- There is no command that restores by itself.
+
 **Restoring the Auditor server**
-- The whole ledger is held until the Lab Manager and the Auditor sign the block count against the checkpoint on the removable media. **Not available yet (feature F6.16).**
+1. Restore the Auditor's database from its backup. **Backup of the Auditor server: not available yet (feature F9.2).**
+2. Before `serve`, run `cms-auditor restored -config <file>`. It holds the whole ledger.
+3. Start `cms-auditor serve -config <file>`.
+4. The Lab Manager and the Auditor compare the number of blocks and the root with the last checkpoint on the removable media.
+5. Both sign the release. **No screen for this yet (feature F6.14).**
 
 ## 14. Checks after installation
 

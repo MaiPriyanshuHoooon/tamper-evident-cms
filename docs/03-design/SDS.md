@@ -96,6 +96,7 @@ sign_ins(no, user_id, at, ip)                               -- one row for each 
 sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
 audit_queue(id, event, no)                                  -- waiting to be sent to the Auditor; no is the entry's number
 audit_numbering(one, last)                                  -- the last number given; one row
+hold_lists(id, time, answer)                                 -- the Auditor's signed hold lists (§7.2); add-only
 receipt_alerts(n, alerted_at)                               -- blocks alerted as waiting too long; add-only
 ```
 - A file may be named in an action or a draft only by the officer who uploaded it, or in a case whose blocks already name it.
@@ -110,8 +111,12 @@ receipts(n, alg, code, received_at, late, sig)
 checks(id, time, kind, blocks, alg, root_main, root_auditor, result, alert_no)
 checkpoints(id, size, alg, root, time, sig)
 case_counts(case_ref, count, last_code, time, sig)                   -- signed count, §3.6
-holds(id, case_ref NULL, alert_no, event, time)                      -- placed | released; no case = whole ledger
-incidents(alert_no, version, …)                                      -- §7
+holds(alert_no, case_ref, since, after_check)                        -- §7; empty case = whole ledger
+releases(alert_no, case_ref, block, time)                            -- the block that ended a hold
+held_blocks(n, late)                                                 -- stored during a hold; no receipt yet
+incident_records(id, alert_no, written_by, account, session, cause, restoration, time)
+prepared(id, alert_no, case_ref, action, action_id, content, record, time)      -- waiting for signatures
+prepared_signatures(prepared, position, signature, time)
 alerts(alert_no, time, kind, detail, after_check, reason, session, from_line)   alert_notes(alert_no, time, by, note)
 audit_log(event_no, received, main_no, again, time, user_id, role, ip, action, target, result, alg, code)
 audit_heads(id, time, entries, alg, code)                            -- the newest code of audit_log, at each batch
@@ -123,9 +128,9 @@ secrets(case_ref, mark, ciphertext)                                   -- encrypt
 audit_head(time, code, sent_to_main)                                 -- planned: the head sent to the main server hourly
 gateway_sessions(…)                                                  -- P2
 ```
-A case is **on hold** when `holds` has a `placed` row without a later `released` row.
+A case is **on hold** when `holds` has a row without a row in `releases`.
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks` and `file_checks`. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12) or `file` (§5.4). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` (§5.4), `held_block`, `refused` or `restored` (§7). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Open transactions (may be rewritten).** `open_writes` holds, for each database session with a transaction that is still open, what the command log has shown of it (§6). It proves nothing; the records are in `db_log`. It is kept so that a restart of the Auditor forgets nothing.
 
@@ -326,27 +331,28 @@ On each block the Auditor checks the following, from its own blocks, its own roo
    - The main server's clock, sent with the request (header `Cms-Server-Time`, RFC 3339), is missing or more than 60 seconds from the Auditor's.
    - A signed block was not saved within 60 seconds of the Auditor's receipt.
    - A session block was saved more than 60 seconds before the receipt of the block before it, or more than 60 seconds after its own receipt. So a block queued during an outage is accepted.
-   - The signed `time` is more than 11 minutes before `saved_at`, or more than 60 seconds after it. The main server applies the same rule to every block, user changes included. A hold release, which may wait for its second signature, is the exception (not built, F6.11).
+   - The signed `time` is more than 11 minutes before `saved_at`, or more than 60 seconds after it. The main server applies the same rule to every block, user changes included. A hold release, which may wait for its second signature, is the exception.
    - A signature names a revocation list that the Auditor does not hold, such as one newer than its own. Every other signature and check still runs.
 7. The case, and the ledger as a whole, are not on hold. The exceptions are the three hold actions, and replacing the Auditor's or the Lab Manager's certificate (`user.proposed`, `user.confirmed`).
 
 | Result | What the Auditor does |
 |---|---|
 | All pass | Stores the block and returns a receipt: its signature over `n`, code, case, `case_seq` and time |
-| 1–5 fail | Answers 409 with the number of the failed check and does not store it. Places a whole-ledger hold, alerts and runs a full check. After the incident, the honest blocks queued behind it are saved again from their signed content, with new numbers (§7). A certificate that expired or was withdrawn between `saved_at` and receipt does not fail check 4; it is treated as 6. Nor does a block fail check 4 when the Auditor holds no revocation list that was current at `saved_at`, or does not hold a list that the block names: every other part is checked, and it is treated as 6 |
+| 1–5 fail | Answers 409 with the number of the failed check and does not store it. Alerts at once; no hold (D-54). After the incident, the honest blocks queued behind it are saved again from their signed content, with new numbers (§7). A certificate that expired or was withdrawn between `saved_at` and receipt does not fail check 4; it is treated as 6. Nor does a block fail check 4 when the Auditor holds no revocation list that was current at `saved_at`, or does not hold a list that the block names: every other part is checked, and it is treated as 6 |
 | 6 fails | Stores it, gives a receipt marked "late", and alerts |
-| 7 fails | Stores it, gives no receipt until the hold is released, and alerts |
+| 7 fails | Stores it, answers 423, gives no receipt until the hold is released, and alerts |
 
 - A certificate that the newest list shows as withdrawn at or before `saved_at` is refused, even if that list was issued later.
 - A block that fails check 6 has passed checks 1 to 5. A time failure never skips the signature check.
-- Built so far: checks 1 to 6 and the two answers. A block stored as late stores one alert of kind `late` in the same transaction; it names the block and its case. A block sent again raises none. The hold, alert and full check at the moment of a refusal, and check 7, are not built (F6.11, F6.16). The next comparison finds a refused block on the main server and alerts. The Auditor refuses hold blocks until F6.11.
+- Built so far: checks 1 to 7 and the answers. A block stored as late stores one alert of kind `late` in the same transaction; it names the block and its case. A block sent again raises none. The next comparison also finds a refused block on the main server.
 - `limit:` for each block the Auditor reads and replays the user blocks and the blocks of that case. The cost grows with these, not with the whole ledger.
 
 The **signed count** is the Auditor's signature over the case, its number of blocks, the last code and the time. It is given on request, and goes into the court package (FR-CRT-05, P2). A block that waits more than 5 minutes for its receipt raises an alert (FR-AUD-06).
 
 **As built (F6.8, F6.9).**
 - `GET /cases/{ref}?nonce=…` on the Auditor, with the main server's certificate. The case number is escaped in the path. The nonce is 1 to 64 characters; the main server sends a new random one each time.
-- The answer is JSON with the case, the count, the code of the newest block, the algorithm, the Auditor's time, the nonce, `held` and the signature. The signature is ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `code`, `count`, `held`, `nonce`, `time`. A case the Auditor does not know has count 0. `held` is always false until the hold is built (F6.11).
+- The answer is JSON with the case, the count, the code of the newest block, the algorithm, the Auditor's time, the nonce, `held`, `holds` and the signature. The signature is ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `code`, `count`, `held`, `holds`, `nonce`, `time`; `holds` is left out when empty. A case the Auditor does not know has count 0. `holds` lists what is on hold and touches the case; an empty name is the whole ledger (§7.2).
+- `GET /holds?nonce=` gives the same form for no case: every hold in force.
 - The main server takes an answer only if the Auditor's key signed it for this case and this nonce, so an old answer cannot be given again.
 - **No answer** means: the connection failed, it took more than 5 seconds, or the status was 5xx, as while the Auditor starts again. Any other status, and any 200 that is not such a signed answer, fails the check.
 - `POST /checks` with `{"case": ref}` stores an alert of kind `case_check` before it answers. The same case raises no second one until a full check has matched.
@@ -478,7 +484,7 @@ The Auditor reads the evidence storage, mounted read-only (`storage` in its conf
 
 `limit:` 50 MiB a second reads about 1 TiB in six hours. A larger store needs a higher rate in the program.
 
-`limit:` the hold on the case (§7) is not placed yet (F6.11), and a file named as not restorable is not skipped.
+`limit:` an alert of kind `file` places no hold on the case yet (§7.1), and a file named as not restorable is not skipped. A hold needs a way to read the restored file again before a release.
 
 ## 6. Live alert (PostgreSQL's built-in logging)
 ```
@@ -532,23 +538,44 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 `limit:` a log file removed or emptied before the forwarder has seen it at all leaves no report. The probe and the comparison remain.
 
 ## 7. Hold, incident and release
-- **Place:** the Auditor first checks its own chain, signatures and last checkpoint, so that its own fault is not blamed on the main server. Then, in one transaction, it writes the hold, the alert and the incident. **That entry is the hold.** The block `hold.placed` is added after the restore, because a changed case cannot accept a block. It carries the alert number and the time the hold began.
-- **Own check fails:** if the Auditor's chain, signatures or checkpoint do not agree, it alerts and holds the whole ledger. Nothing is restored from its copy until it passes.
-- **After the Auditor is restored from a backup,** the whole ledger is held. It fetches the blocks above its own N and checks its own receipt signatures on them. The Lab Manager and the Auditor then compare the count and root with the signed checkpoint copied each day to removable media kept by the Lab Manager, and sign. Only then is the hold released.
-- **Blocks queued behind a refused block:** after the incident, the main server saves them again from their signed content. Their signatures still hold, because the block number is not signed (§3.1).
-- **Evidence file:** restored from the second write-once store (NFR-AVL-02). If it cannot be, the release names it and the court package shows it (P2).
-- **Maintenance window:** `maintenance.opened` and `maintenance.closed`, each signed by the Auditor and the Lab Manager. At most 4 hours; at the end it raises an alert. No officer action is saved during it. The comparison pauses, and a full check must match before it closes.
-- **Enforce:** the main server asks the Auditor at prepare and at commit. The Auditor also refuses a receipt (§3.6).
-- **Auditor unreachable:** each answer carries the Auditor's signed list of holds. The main server keeps the last one and goes on refusing those cases.
-- **Whole ledger:** if the difference is in a user record or in the newest block, it belongs to no single case. `holds.case_ref` is then empty, and `commit` is refused for everyone until release.
-- **Restore:** two people open the emergency account and put back the rows and blocks that the Auditor prints from its own copy. This is an operating procedure (ADR-009).
-- **Incident record:** alert number, case, block numbers, record, field, original value, changed value, time, database account, session, cause, how it was restored.
+**As built (F6.11, F6.12, F6.16; D-54, ADR-023).**
+
+### 7.1 When a hold is placed
+- A comparison or check of the Auditor finds a difference. In the same run the Auditor writes the hold and its alert to its own database. **That entry is the hold.** Only the Auditor's own findings place one. A report from the main server (§5.1) starts a check; it places no hold by itself.
+- One finding has one alert number, and that number is the incident number. A finding in two cases places two holds under it.
+- A difference in one case holds that case. A difference in a user record, in the newest block, or in the Auditor's own copy, signatures or checkpoint holds the **whole ledger** (`case_ref` empty).
+- `cms-auditor restored -config <file>` holds the whole ledger after the Auditor's database was restored from a backup. It is run before `serve`. The alert is of kind `restored`.
+- A block that checks 1 to 5 refuse raises an alert of kind `refused` at once, one for one block. It places no hold (D-54).
+- The command log (§6) places no hold. Its alerts start a full check, and the check places one if data differs.
+- Alerts of kind `file` (§5.4), `audit_log` and `clock` place no hold. `limit:` for a changed or missing evidence file this is a gap against FR-ALR-01.
+
+### 7.2 What a hold refuses
+- **On the Auditor** (check 7, §3.6): a block of a held case is stored, with an alert of kind `held_block`, and gets no receipt until the release. The exceptions are the three hold actions and a new certificate for the Lab Manager or the Auditor. The feed goes on with the blocks after it.
+- **On the main server:** every step asks the Auditor first, at prepare, commit, reveal, several-signer steps and user changes. The signed count of the case (§3.6) carries the holds that touch it, so this is one call. Refused steps answer 409 `held`.
+- **Stored list.** The main server keeps each changed signed answer in `hold_lists` (add-only). When the Auditor cannot be reached, the newest one that carries the Auditor's signature decides. It has no age limit: it is the last thing the Auditor said. A row without the Auditor's signature is ignored and logged. So the main server alone cannot lift a hold.
+- `limit:` while the Auditor cannot be reached, a step waits up to 5 seconds before the stored list decides. A database superuser of the main server can remove stored rows. The Auditor still refuses the receipts, and no release or download goes out without them.
+
+### 7.3 Restore
+- Two people open the emergency account and put back the rows and blocks from the Auditor's copy. This is an operating procedure (ADR-009; installation guide, section 13).
+- **Evidence file:** the second write-once store (NFR-AVL-02). Not built (F7.7).
+
+### 7.4 Incident record and release
+- The record holds the alert number, case, time the hold began, the differences (block, record, field, original value, changed value), the database account, session, cause and how it was restored. The Auditor writes the last four. It is add-only; a later version replaces an earlier one.
 - **Release** needs all of these:
-  1. A full check since the restore that matches.
-  2. The incident record is complete. (If a file cannot be restored, the record says so, and that stands in for 1 for that file.)
-  3. The DSC signatures of **both** the Auditor and the Lab Manager, over the same bytes. The Auditor signs on the Auditor server's screens, and the Lab Manager in the application.
-- The Auditor checks both signatures. Both go into one block, `hold.released`. The hold ends when the Auditor receives that block.
-- The release content does not expire after 10 minutes. It waits on the Auditor server for the second signature.
+  1. A full check that ran after the hold and found no difference for it.
+  2. The incident record, with cause and restoration.
+  3. The DSC signatures of **both** the Auditor and the Lab Manager, over the same bytes, in that order.
+- The release content does not expire after 10 minutes. It waits on the Auditor server for the second signature. If the record changes or the difference returns, it is made again.
+- **Blocks.** After the difference is gone, the Auditor offers its blocks to the main server: `hold.placed` (actor `auditor-server`, signed with the Auditor server's key), `incident.restored` (the Auditor) and `hold.released` (both). The main server fetches them every 5 seconds and saves them (`SyncHolds`). The release needs no `incident.restored` block.
+- The hold ends when the Auditor receives the `hold.released` block and its own checks of it pass. A release block that it did not make, or whose difference has returned, is refused or does not lift the hold.
+- One incident with several cases is released one case at a time.
+- **After `restored`:** hold blocks that the Auditor lost with the restore are accepted again when their signatures are valid. A lost case hold is placed again.
+
+### 7.5 Not built
+- The Auditor's screens for the record and the signature, and the Lab Manager's screen (F6.14). Until then no officer can release a hold through the pages.
+- Maintenance windows.
+- The comparison of the block count with the checkpoint on removable media after a restore of the Auditor. It is done by hand before the two signatures.
+- **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
 
 ## 8. Signatures
 - **What the web page sends** (F5.7): the certificate chain and the signature, as the signing program gives them. The chain may be the officer's certificate alone. The server finds the issuer by verifying the certificate up to a root, and adds to the block the SHA-256 of the newest stored list of that issuer.
@@ -660,6 +687,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **P2, amended report:** `case.reopened` moves named items of a released or closed case back to Verified. The old report stays, and the new version says what changed (FR-WF-16).
 
 ## 11. Interfaces
+- **Command of `cms-auditor` after its database was restored:** `restored -config <file>` (§7.1).
 - **Commands of `cms-server`:** `bootstrap -db`, `migrate -db`, `check -config`, `serve -config`, `dblog -config` (§6). Exit code 0 is done, 1 is refused. `check` does everything `serve` checks, and neither listens nor writes.
 - **Configuration:** one JSON file that only its owner can use: `listen`, `origin`, `database`, `tls_cert`, `tls_key`, `root_certs`, `crl_dir`, `totp_key`, `lock_key`, `storage`, `web`, `auditor_url`, `auditor_fingerprint`, `auditor_key`. All are required, others are refused, and no message shows a value of the database password or a key. `cms-auditor` reads its files by the same rules.
 - **Configuration of `dblog`:** `log_dir`, `place`, `auditor_url`, `auditor_fingerprint`, `tls_cert`, `tls_key`. All are required.
@@ -718,17 +746,19 @@ Each action makes exactly one block. One signature covers everything on the scre
 |---|---|---|
 | Main → Auditor | `POST /blocks` | One envelope, with the main server's clock in `Cms-Server-Time`; the answer is a receipt, or 409 with `{"check": n, "error": text}` |
 | Main → Auditor | `GET /cases/{ref}?nonce=` | Hold and signed count (§3.6) |
+| Main → Auditor | `GET /holds?nonce=` | Every hold in force, signed (§7.2) |
+| Main → Auditor | `GET /system-blocks` | The hold blocks to save (§7.4); asked every 5 seconds |
+| Main → Auditor | `GET /incidents` | Incidents that wait for the Lab Manager |
 | Main → Auditor | `POST /checks` | `{"case": ref}`: a case failed its check. The Auditor stores an alert, starts a full check and answers 204 |
 | Main → Auditor | `POST /checks/full` | Ask for a full check at once; 202, the check runs afterwards |
 | Main → Auditor | `POST /events` | `{"events":[{"no": n, "event": {…}}]}`, audit entries in order (§2.8); 204 once they are stored |
 | Main → Auditor | `GET /clock`, `POST /clock` | The Auditor's time; `{"difference_ms": n}`, how far the main server's clock is off; 204 once stored |
 | Main → Auditor | `POST /dblog` | Database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
-| Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |
+| Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release; 204, or 409 |
 | Signing program → Auditor | `GET /receipts/{action_id}` | Receipts for blocks this officer signed; nothing else |
 | Signing program → Auditor | `GET /releases/{case_ref}` | The release block and the item report blocks it names, only for a case whose IO is this officer |
 | Signing program → Auditor | `POST /alerts/report-mismatch` | A step-10 mismatch, with the fingerprints; limited to a few per officer per hour |
-| Auditor → main | `POST /system-blocks` | Add a hold, restore or release block |
 | Auditor → main | PostgreSQL as `cms_auditor_ro`; storage, read only | Checks |
 
 - **Certificates:** TLS 1.3 only. `cms-server` uses one certificate for the web pages and for its side of the feed. Each server holds the SHA-256 of the other's certificate and accepts no other, and none outside its validity dates (ADR-019).
