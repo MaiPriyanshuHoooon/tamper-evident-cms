@@ -383,13 +383,8 @@ func TestCourtPackage_ALargeDownloadHasItsOwnWriteDeadline_FR_CRT_01(t *testing.
 // courtRouteRows are the rows of the route table (matrix_test.go) for this address. It stands last, since it
 // connects an Auditor to the world.
 func courtRouteRows() []routeRow {
-	var connected = map[*world]bool{}
 	ready := func(w *world) {
-		if connected[w] {
-			return
-		}
-		connected[w] = true
-		c := withCourtAuditor(w)
+		c := courtWorld{auditedWorld: w.oneAuditor()}
 		c.deliver()
 		c.check()
 	}

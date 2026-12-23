@@ -361,6 +361,8 @@ func TestRevocationImport_WhatItWithdrawsCountsAtOnce_FR_SIG_03(t *testing.T) {
 	}
 	// A list that withdraws the Investigating Officer: once in, that DSC signs nothing.
 	w.importList(w.newer(3, x509.RevocationListEntry{SerialNumber: serial(uIO), RevocationTime: w.now.Add(-time.Minute)}))
+	// The file that the registration names (SHA-256 of "abc").
+	w.json(w.upload(uIO, "application/pdf", []byte("abc"), nil), &stored{}, "upload")
 	blocks := w.blocks()
 	p = w.prepare(uIO, "case.registered", "601/2026", w.registration(caseOpts{}))
 	w.wantError(w.commit(uIO, w.sig(uIO, p)), http.StatusUnprocessableEntity, "signature", "a withdrawn officer")
