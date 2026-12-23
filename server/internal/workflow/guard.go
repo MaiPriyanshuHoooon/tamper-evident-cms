@@ -141,6 +141,7 @@ func (g Guard) checkFile(ctx context.Context, sha [32]byte) error {
 // of a re-sealing. An uploaded evidence file is a document of its registration.
 //
 // limit: an action added later that names a stored file needs its own case here.
+// NamedFiles uses it too, so the Auditor's nightly check reads the same files.
 func namedFiles(log *cases.Log) ([][32]byte, error) {
 	var out [][32]byte
 	seen := map[[32]byte]bool{}
@@ -225,4 +226,18 @@ func (g Guard) checkUploads(ctx context.Context, c cases.Content) error {
 		}
 	}
 	return nil
+}
+
+// NamedFiles lists the fingerprints of the stored files that the blocks of one case name, each once. Device
+// images are not among them: they stay on the laboratory's own storage (SDS §5.4).
+func NamedFiles(blocks []ledger.Block) ([][32]byte, error) {
+	log := &cases.Log{}
+	for _, raw := range blocks {
+		b, err := cases.ReadBlock(raw)
+		if err != nil {
+			return nil, fmt.Errorf("workflow: block %d: %w", raw.N, err)
+		}
+		log.Add(b)
+	}
+	return namedFiles(log)
 }

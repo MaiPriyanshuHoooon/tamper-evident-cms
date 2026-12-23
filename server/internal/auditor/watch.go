@@ -163,6 +163,9 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 		lastProbe                      time.Time
 		probing                        bool
 		probed                         = make(chan struct{}, 1)
+		lastFiles                      time.Time
+		filing                         bool
+		filed                          = make(chan struct{}, 1)
 		compared                       = make(chan bool, 1) // true: a new difference
 		checked                        = make(chan struct{}, 1)
 	)
@@ -177,7 +180,18 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 		if probing {
 			<-probed
 		}
+		if filing {
+			<-filed
+		}
 	}()
+	// A restart does not start a second run of the same night.
+	if a.FilesDir != "" {
+		var last sql.NullTime
+		if err := a.conn.QueryRowContext(ctx, `SELECT max(time) FROM public.file_checks`).Scan(&last); err != nil && ctx.Err() == nil {
+			log.Printf("cms-auditor: the last check of the stored files is not known: %v", err)
+		}
+		lastFiles = last.Time
+	}
 	startFull := func(now time.Time) {
 		checking, fullAsked, lastFull = true, false, now
 		go func() {
@@ -206,6 +220,8 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 			probing = false
 		case <-a.fullAsked:
 			fullAsked = true
+		case <-filed:
+			filing = false
 		case <-tick:
 			now := a.now()
 			if !comparing && now.Sub(lastStart) >= compareEvery {
@@ -243,6 +259,15 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 				if err := a.CheckLog(ctx); err != nil && ctx.Err() == nil {
 					log.Printf("cms-auditor: %v", err)
 				}
+			}
+			if a.FilesDir != "" && !filing && fileRunDue(now, lastFiles) {
+				filing, lastFiles = true, now
+				go func() {
+					defer func() { filed <- struct{}{} }()
+					if _, err := a.CheckFiles(ctx, a.FilesDir); err != nil && ctx.Err() == nil {
+						log.Printf("cms-auditor: %v", err)
+					}
+				}()
 			}
 			if now.Sub(lastFull) >= fullEvery {
 				fullAsked = true

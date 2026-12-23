@@ -48,6 +48,9 @@ const clockLimit = 60 * time.Second
 type Auditor struct {
 	// LogRules says what is expected in the command log of the main database. Set it before use.
 	LogRules LogRules
+	// FilesDir is the evidence storage, mounted read-only. Set it before Watch, which then checks the stored files
+	// every night.
+	FilesDir string
 
 	mu          sync.Mutex // guards the probes
 	probes      map[string]time.Time

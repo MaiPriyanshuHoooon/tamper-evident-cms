@@ -1,7 +1,9 @@
 // Command cms-auditor runs on the separate Auditor server: it keeps its own copy
 // of every block, answers each with a signed receipt (FR-AUD-01) and checks the
 // main server's database against its copy (FR-AUD-02, FR-AUD-10) and watches
-// that database's command log (FR-ALR-02).
+// that database's command log (FR-ALR-02). It keeps the main server's audit log
+// (FR-LOG-01), records its clock (FR-AUD-08) and reads the evidence storage every
+// night (FR-AUD-07).
 //
 //	cms-auditor install -db <superuser database URL>
 //	cms-auditor serve -config <file>
@@ -10,6 +12,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -97,6 +100,8 @@ type config struct {
 	// each Super Admin's database account with the address of its computer.
 	AuditorAddress string            `json:"auditor_address"`
 	Admins         map[string]string `json:"admins"`
+	// The folder of the evidence files, mounted read-only, for the nightly check (FR-AUD-07).
+	Storage string `json:"storage"`
 }
 
 func readConfig(path string) (config, error) {
@@ -104,8 +109,8 @@ func readConfig(path string) (config, error) {
 	if err := settings.Read(path, &c); err != nil {
 		return c, err
 	}
-	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" || c.MainDatabase == "" || c.CRLDir == "" {
-		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint, roots, main_database and crl_dir are all required", path)
+	if c.Listen == "" || c.Database == "" || c.SigningKey == "" || c.TLSCert == "" || c.TLSKey == "" || c.Roots == "" || c.MainDatabase == "" || c.CRLDir == "" || c.Storage == "" {
+		return c, fmt.Errorf("configuration %s: listen, database, signing_key, tls_cert, tls_key, main_fingerprint, roots, main_database, crl_dir and storage are all required", path)
 	}
 	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
 	// a password, so it is never repeated in a message.
@@ -125,6 +130,14 @@ func readConfig(path string) (config, error) {
 		}
 	}
 	return c, nil
+}
+
+// newAuditor is the Auditor with what the configuration tells it to watch.
+func newAuditor(c config, conn *sql.DB, key *auditor.Key, roots *x509.CertPool) *auditor.Auditor {
+	aud := auditor.New(conn, key, time.Now, roots)
+	aud.LogRules = auditor.LogRules{AuditorAddress: c.AuditorAddress, Admins: c.Admins}
+	aud.FilesDir = c.Storage
+	return aud
 }
 
 func serve(ctx context.Context, path string) error {
@@ -174,8 +187,7 @@ func serve(ctx context.Context, path string) error {
 		return errors.New("configuration: main_database is not a usable database URL")
 	}
 	defer mainDB.Close()
-	aud := auditor.New(conn, key, time.Now, roots)
-	aud.LogRules = auditor.LogRules{AuditorAddress: c.AuditorAddress, Admins: c.Admins}
+	aud := newAuditor(c, conn, key, roots)
 	store := &auth.RevocationLists{DB: conn}
 	lists.Load(ctx, store, time.Now()) // before the first block can arrive
 	watchCtx, stop := context.WithCancel(ctx)
