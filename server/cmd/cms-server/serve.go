@@ -25,6 +25,8 @@ const (
 	feedPause, feedRetry = 2 * time.Second, 5 * time.Second
 	// How often it looks for a block that waits too long for its receipt.
 	waitingEvery = 15 * time.Second
+	// How often the clock is compared with the Auditor's, and the difference that is too large (FR-AUD-08).
+	clockEvery, clockLimit = time.Minute, time.Minute
 )
 
 // serve runs the server until ctx ends.
@@ -69,6 +71,7 @@ func (s *server) serve(ctx context.Context) error {
 	running.Go(func() { send(background, sender) })
 	running.Go(func() { watchReceipts(background, sender) })
 	running.Go(func() { sendEvents(background, sender) })
+	running.Go(func() { watchClock(background, sender) })
 
 	served := make(chan error, 1)
 	go func() { served <- srv.ServeTLS(listener, "", "") }()
@@ -174,6 +177,38 @@ func sendEvents(ctx context.Context, sender *feed.Sender) {
 			slog.Error("cms-server: the audit log cannot be sent to the Auditor; it waits and is sent later", "err", err)
 		} else {
 			slog.Info("cms-server: the audit log is sent again")
+		}
+	}
+}
+
+// watchClock compares the clock with the Auditor's until ctx ends. It logs a change, not every comparison.
+func watchClock(ctx context.Context, sender *feed.Sender) {
+	failing, wrong := false, false
+	for pause := time.Duration(0); wait(ctx, pause); {
+		difference, err := sender.CheckClock(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		pause = clockEvery
+		if err != nil {
+			pause = feedRetry
+			if !failing {
+				slog.Error("cms-server: the clock cannot be compared with the Auditor's", "err", err)
+			}
+			failing = true
+			continue
+		}
+		if failing {
+			slog.Info("cms-server: the clock is compared with the Auditor's again")
+		}
+		failing = false
+		if off := difference.Abs() > clockLimit; off != wrong {
+			wrong = off
+			if off {
+				slog.Error("cms-server: alert: the clock differs from the Auditor's by more than 60 seconds; tell the Lab Manager", "difference", difference.Round(time.Second))
+			} else {
+				slog.Info("cms-server: the clock agrees with the Auditor's again")
+			}
 		}
 	}
 }
