@@ -18,6 +18,7 @@ import (
 type signed struct {
 	raw                              []byte
 	action, actor, role, caseRef, id string
+	actingFor                        string // whom an acting officer signs for (FR-AUTH-06)
 	when                             time.Time
 	data                             map[string]any
 	// fingerprints must each match a picked file before this is signed.
@@ -76,8 +77,8 @@ func readSigned(raw []byte) (signed, error) {
 		return signed{}, err
 	}
 	var c struct {
-		Action, Actor, Role, Time string
-		Data                      map[string]any
+		Action, Actor, Role, Time, For string
+		Data                           map[string]any
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -88,7 +89,7 @@ func readSigned(raw []byte) (signed, error) {
 	if err != nil {
 		return signed{}, fmt.Errorf("read the content time: %w", err)
 	}
-	s := signed{raw: raw, action: c.Action, actor: c.Actor, role: c.Role, caseRef: caseRef, id: id, when: when, data: c.Data}
+	s := signed{raw: raw, action: c.Action, actor: c.Actor, role: c.Role, actingFor: c.For, caseRef: caseRef, id: id, when: when, data: c.Data}
 	if slices.Contains(fileActions, s.action) {
 		s.fingerprints = fingerprints(nil, c.Data)
 	}
@@ -132,6 +133,7 @@ var actionNames = map[string]string{
 	"incident.restored": "Original restored", "hold.released": "Hold released",
 	"revocation.imported": "Import of a list of cancelled certificates",
 	"case.reopened":       "Reopening of a released case for an amended report",
+	"acting.proposed":     "Proposal of an acting officer",
 }
 
 func actionName(action string) string {

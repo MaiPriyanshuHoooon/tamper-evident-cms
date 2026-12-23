@@ -69,6 +69,8 @@ var fieldLabels = map[string]string{
 	"new_io": "New Investigating Officer", "reason": "Reason", "lab_manager": "Lab Manager", "analyst": "Analyst",
 	"absent_reason": "Reason the present analyst does not sign", "items": "Items", "mark": "Item", "block": "Corrects ledger block",
 	"changes": "Changes", "field": "What is corrected", "value": "New value",
+	"user_id": "User", "for": "Acts for", "role": "Role", "from": "From", "until": "Until, not including",
+	"ends": "Appointment that ends early", "proposal": "Proposal confirmed",
 }
 
 var roleNames = map[string]string{
@@ -129,7 +131,7 @@ func rows(out []row, name []string, v any) []row {
 type shown struct{ Head, Data []row }
 
 func show(c signed) shown {
-	head := []row{plain("Action", actionName(c.action)+" ("+c.action+")")}
+	head := []row{plain("Action", title(c)+" ("+c.action+")")}
 	switch {
 	case c.caseRef != "":
 		head = append(head, plain("Case", c.caseRef))
@@ -141,10 +143,42 @@ func show(c signed) shown {
 		head = append(head, plain("Signatures", "Signed by more than one officer. The officer below signs first."))
 	}
 	head = append(head,
-		plain("Officer", c.actor), plain("Role", role(c.role)),
+		plain("Officer", c.actor), plain("Role", role(c.role)))
+	if c.actingFor != "" {
+		head = append(head, plain("Acting for", c.actingFor))
+	}
+	head = append(head, period(c.data)...)
+	head = append(head,
 		plain("Time", showTime(c.when)), plain("Time as signed (UTC)", c.when.Format(time.RFC3339)),
 		plain("One-time ID", c.id))
 	return shown{Head: head, Data: rows(nil, nil, c.data)}
+}
+
+// title is the name of the action. An appointment of an acting officer, and its early end, are confirmed by the
+// same action as a change of a user, so the data says which it is.
+func title(c signed) string {
+	_, appointment := c.data["for"]
+	_, ends := c.data["ends"]
+	switch {
+	case c.action == "acting.proposed" && ends:
+		return "Proposal to end the appointment of an acting officer early"
+	case c.action == "user.confirmed" && ends:
+		return "Confirmation of the early end of an acting officer's appointment"
+	case c.action == "user.confirmed" && appointment:
+		return "Confirmation of an acting officer"
+	}
+	return actionName(c.action)
+}
+
+// period gives the two times of an appointment in IST beside the data, which holds them in UTC.
+func period(data map[string]any) (out []row) {
+	for _, f := range []struct{ key, name string }{{"from", "Acting from (IST)"}, {"until", "Acting until, not including (IST)"}} {
+		text, _ := data[f.key].(string)
+		if t, err := time.Parse(time.RFC3339, text); err == nil {
+			out = append(out, plain(f.name, showTime(t)))
+		}
+	}
+	return out
 }
 
 // fileRow is a picked file whose fingerprint is being signed.
