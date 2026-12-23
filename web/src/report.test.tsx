@@ -51,8 +51,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const call: Call = { url, method: init.method ?? "GET", body: init.body ? await new Response(init.body).text() : undefined };
     calls.push(call);
-    let reply = routes[key(call)];
-    if (Array.isArray(reply)) reply = reply.length > 1 ? reply.shift() : reply[0];
+    const route = routes[key(call)];
+    const reply = Array.isArray(route) ? (route.length > 1 ? route.shift() : route[0]) : route;
     if (reply === undefined) throw new Error(`no route for ${key(call)}`);
     const body = reply.json !== undefined ? JSON.stringify(reply.json) : (reply.text ?? null);
     const headers = { "Content-Type": reply.json !== undefined ? "application/json" : "text/plain", ...reply.headers };
