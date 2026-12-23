@@ -24,7 +24,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - The database commands in sections 5 to 7, and the database checks in section 14, were tried on PostgreSQL 16 on Linux, on one machine.
 - `cms-server bootstrap`, `migrate`, `check` and `serve` were tried on one Linux machine, with test certificates and a software token. One test officer was added by hand with a test program.
 - `cms-server dblog`, `cms-auditor serve`, the log folder of section 5.2 and the backup command of section 13 were tried on one Linux machine, with PostgreSQL 16. The service accounts were stood in for by account numbers. The service file of section 10.4 has **not** been tried.
-- Sections 5, 6, 8, 9 (server keys and certificates), 10.2 to 10.4 and 11 were followed on 2026-12-23 on an empty system, with the programs started by hand, up to the first sign-in of each of the first three users and of one more officer added by two people. One Linux machine stood in for both servers and the officers' computer. Software tokens stood in for DSC tokens, account numbers for the service accounts, and test folders for the paths named here. The signing program was started again for each token, because the software token is not seen when it is put in while the program runs. The browser was given the permission of section 12 directly, not by group policy.
+- Sections 5, 6, 8, 9 (server keys and certificates), 10.2 to 10.4 and 11 were followed on 2026-12-23 on an empty system, with the programs started by hand, up to the first sign-in of each of the first three users and of one more officer added by two people. One Linux machine stood in for both servers and the officers' computer. Software tokens stood in for DSC tokens, account numbers for the service accounts, and test folders for the paths named here. The signing program was started again for each token, because the software token was then not seen when it was put in while the program runs. The program now looks again when it finds no token; this has not been tried with a real token. The browser was given the permission of section 12 directly, not by group policy.
 - The Auditor's pages and the release of a hold (section 10.2) were tried with the built programs, software tokens and test certificates on one machine. Not tried: a real token, two machines.
 - The certificate commands for the web and Auditor server certificates, and the key commands, were tried.
 - The backups of both servers, the restore drill and a restore of the Auditor server (section 13) were tried with the built programs on three PostgreSQL 16 test servers on one machine.
@@ -110,7 +110,7 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 |---|---|---|
 | Officers' computers (browser) | Server 1 | The web application, over HTTPS |
 | The Auditor's computer (browser) | Auditor server, the port of `screens_listen` | The Auditor's own pages, over HTTPS |
-| Officers' computers (signing program) | Auditor server, port of `officers_listen` | Release blocks and mismatch alerts, using the officer's DSC certificate. Receipts: not built yet |
+| Officers' computers (signing program) | Auditor server, port of `officers_listen` | Receipts of the records the officer signed, release blocks and mismatch alerts, using the officer's DSC certificate |
 | Server 1 | Auditor server | Blocks, receipts, holds, events, the database log, alerts. Both sides prove who they are with certificates |
 | Auditor server | Server 1 | Adding system blocks (HTTPS) |
 | Auditor server | Server 1, PostgreSQL | Checks, as `cms_auditor_ro`, read only |
@@ -495,7 +495,7 @@ Done by the person for the Auditor server.
 - Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
 - Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
 - Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`, `second_storage` and `officers_listen`. The Auditor's pages need four more (below).
-  - `officers_listen` is the address and port for the officers' signing programs, for example `"<Auditor server address>:8446"`. Use a port of its own, not the port of `listen`. Without it IOs cannot collect reports, and the log warns of this at start. Open this port to the officers' computers only.
+  - `officers_listen` is the address and port for the officers' signing programs, for example `"<Auditor server address>:8446"`. Use a port of its own, not the port of `listen`. Without it signing programs cannot check receipts and IOs cannot collect reports; the log warns of this at start. Open this port to the officers' computers only.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
     `postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=<path>/ca.crt&sslcert=<path>/auditor.crt&sslkey=<path>/auditor.key`
@@ -803,13 +803,14 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 - Install `ca.crt` so that the browser and the signing program trust the servers.
 - Lock the screen when away. Officers take their token with them.
 - The signing program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
-- To collect released reports, the IO's computer needs four more settings. Give all four or none.
+- **Every officer who signs** needs four more settings, so that the program can check the Auditor's receipts. An IO also collects released reports with them. Give all four or none.
   - `-auditor https://<Auditor server address>:<port of officers_listen>`
   - `-auditor-fingerprint <64 characters>`: run `openssl x509 -in auditor-server.crt -outform DER | sha256sum` on the Auditor server.
   - `-auditor-key <file>`: the public half of the Auditor's signing key, a PEM file. On the Auditor server: `openssl pkey -in <signing_key file> -pubout -out auditor-signing.pub`.
-  - `-reports <full path of a folder>`: where checked reports are saved. It must exist, on a disk that supports hard links (NTFS, ext4). Only the officer should be able to open it.
+  - `-reports <full path of a folder>`: where checked reports are saved, and where the program keeps its list of records that have no receipt yet. It must exist, on a disk that supports hard links (NTFS, ext4). Only the officer should be able to open it.
 - Carry the fingerprint and the key on removable media. The program trusts the Auditor server by these two only, so protect them from change.
-- Without the four settings the program says that reports cannot be collected. Everything else works.
+- Without the four settings the program signs, but says that it cannot check receipts, and reports cannot be collected.
+- The officers' computers must reach the Auditor server on the port of `officers_listen`.
 - A token with an RSA key must offer RSA-PSS or raw RSA signing. Try each token model: a token that offers neither cannot connect to the Auditor server, and the program says so.
 - On the Auditor's computer add `-auditor-origin https://<Auditor server address>:<port for the pages>`, the `screens_origin` of section 10.2. The program then answers both addresses and no other.
 - Starting it by itself when the officer signs in to Windows: not decided yet.

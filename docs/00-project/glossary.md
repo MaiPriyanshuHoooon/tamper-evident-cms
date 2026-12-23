@@ -102,6 +102,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Test-writer**: the Sonnet subagent that writes failing tests before any code.
 - **Signing program (`cms-signer`)** [L 15]: our own small program on the officer's computer. It shows what is about to be signed in its own window, reads the files the officer picks, takes the token PIN and signs with the DSC. The web page can ask it to sign but cannot click for the officer.
 - **Signing sitting** [L 16]: the period in which the DSC token stays unlocked: from typing the PIN until 30 minutes idle, sign-out or removal of the token. The PIN is typed into the signing program at sign-in, and again after an idle lock; the officer stays signed in.
+- **List of signed records** [L 56]: the list the signing program keeps, in the reports folder, of what it signed and has no Auditor's receipt for. After 5 minutes without one the program warns the officer.
 - **Prepared action**: the exact content of an action, made by the server and kept for 10 minutes until the officer's signature comes back.
 - **Waiting action** [L 33]: a prepared action that more than one officer signs, before its last signature. Nothing of it is in the ledger.
 - **Officer due** [L 33]: the officer whose turn it is to sign a waiting action.

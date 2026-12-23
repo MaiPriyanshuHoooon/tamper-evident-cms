@@ -27,3 +27,8 @@ Option A. The browser talks to `cms-signer` only on `127.0.0.1`, through a pairi
 - **Window:** a page the program serves itself on `127.0.0.1`, opened by the program with a secret in the address. No window toolkit is added. The CMS web page cannot read or click this page: it is another origin, and it does not know the secret.
 - **Browser setting:** Chrome and Edge stop a page from the internal network from calling a program on the officer's own computer, unless the browser allows it for that address. This was seen in Chromium 159. The setting is made once, by browser policy, for the CMS address only (installation guide, section 12).
 - **Tests** use SoftHSM 2 (`softhsm2` package), a software token with a real PKCS#11 driver. The drivers of the tokens the officers use must be tried on real hardware before the pilot.
+
+## Added with the receipt check (2026-12-23)
+- The list of records without a receipt is a file in the reports folder, so closing the program does not forget it. Every officer who signs therefore needs the Auditor settings of ADR-030, not only an IO, and the officer's computer must reach the Auditor's address for signing programs.
+- The question for a receipt is made without a click: the token signs the TLS handshake while it is unlocked. It signs no record.
+- When no token is seen, the program stops and starts the PKCS#11 driver to look again. This is tested with SoftHSM only; try it with each token model before the pilot.

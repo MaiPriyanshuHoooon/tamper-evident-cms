@@ -16,7 +16,7 @@ How to maintain this file:
 3. Runs entirely on the organisation's own servers with no outside network connection at run time; no cloud service, no public or third-party blockchain and no text-message service. <!-- NFR-OPS-01 | planned -->
 4. Six roles with separate rights: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor and Super Admin; each user holds exactly one role; access denied by default, with each function listing the roles allowed. <!-- FR-AUTH-02, FR-AUTH-03 | planned -->
 5. Sign-in with user ID, password, one-time code from an authenticator device and Digital Signature Certificate (DSC) check; no outside service used; every sign-in, including failed attempts, recorded. <!-- FR-AUTH-01, FR-AUTH-04 | shipped -->
-6. After 30 minutes idle the officer's DSC token is locked, but the officer stays signed in; the next signature asks for the PIN again. Sign-out or removing the token ends both the sign-in and the signing sitting. <!-- FR-AUTH-05 | planned -->
+6. After 30 minutes idle the officer's DSC token is locked, but the officer stays signed in; the next signature asks for the PIN again. Sign-out or removing the token ends both the sign-in and the signing sitting. <!-- FR-AUTH-05 | shipped -->
 7. A Lab Manager or Team Lead can hand duties to a named acting officer for fixed dates. The change is confirmed in two steps, ends by itself on the last date, and every action of the acting officer shows "acting for". The rules on self-review still apply. <!-- FR-AUTH-06 | shipped P2 -->
 
 ## 2. Case and Evidence Intake
@@ -67,8 +67,8 @@ How to maintain this file:
 9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | shipped -->
 10. Signatures checked as at the time the Auditor received them, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned -->
 11. New revocation lists accepted on removable media as a recorded two-person step; a warning when the newest is more than 7 days old. <!-- FR-SIG-03 | shipped P2 -->
-12. The signing program on the officer's computer shows what is about to be signed, opens files with its own picker and works out their fingerprint itself, refuses to sign if it differs, checks each Auditor receipt and warns when one is missing after 5 minutes, and checks the report received at step 10. It reaches the Auditor server directly, read-only, to check receipts. <!-- FR-SIG-04 | planned -->
-13. The DSC PIN asked for once per sitting, at sign-in, in the signing program only and never in the web page. After that, each DSC signature is one click on "Sign" after the content has been shown. Nothing is signed that the officer was not shown. <!-- FR-SIG-05 | planned -->
+12. The signing program on the officer's computer shows what is about to be signed, opens files with its own picker and works out their fingerprint itself, refuses to sign if it differs, checks each Auditor receipt and warns when one is missing after 5 minutes, and checks the report received at step 10. It reaches the Auditor server directly, read-only, to check receipts. <!-- FR-SIG-04 | shipped -->
+13. The DSC PIN asked for once per sitting, at sign-in, in the signing program only and never in the web page. After that, each DSC signature is one click on "Sign" after the content has been shown. Nothing is signed that the officer was not shown. <!-- FR-SIG-05 | shipped -->
 14. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
 15. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
 

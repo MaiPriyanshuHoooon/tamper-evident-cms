@@ -16,6 +16,7 @@
 
 ## Consequences
 - IOs' computers must reach the Auditor server on one port.
+  - Added 2026-12-23: the same address now also gives each officer the receipts of what that officer signed, so every signing officer's computer must reach it (ADR-017).
 - A report cannot be collected while the Auditor server is away.
 - The reports folder must be on a disk with hard links.
 - The page holds each report in the browser's memory on its way. A very large report needs much memory.

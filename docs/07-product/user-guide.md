@@ -23,13 +23,13 @@ You can do this once your user record has been proposed and confirmed by two peo
 *Sign-in works on an installed server (F5.5). Set your password and authenticator device once, before your first sign-in (section 1.0).*
 1. Insert your DSC token and start the CMS Signing Program.
 2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
-3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it.
-4. The page shows "Waiting for your DSC…", then "Checking…". To stop, select **Cancel and start again**.
+3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it. You can put the token in after the program has started.
+4. The page shows "Waiting for your DSC…", then "Checking…". To stop, select **Cancel and start again**. The program's window then asks for nothing more. The same happens when you leave the screen, close the page or load it again: a PIN typed in the old window is not used.
 5. If sign-in is refused, check your details and try again. The message is the same whichever detail was wrong. After too many tries you are asked to wait.
 
 If your sign-in ends while you are working, the sign-in screen appears and says so. What was typed in **New case** and not saved is lost. A saved draft is opened again from **My cases** (2.1).
 
-Every sign-in, including a failed one, is recorded. After 30 minutes without activity in the application your token locks; any click or typing restarts the 30 minutes. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out or removing the token signs you out. Take your token when you leave your desk.
+Every sign-in, including a failed one, is recorded. After 30 minutes without use of the signing program your token locks. Use means a click in its window, or a request to sign or to pick a file. Work in the web pages alone does not count. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out ends the sign-in. So does removing the token: within a few seconds the page says so and shows the sign-in screen. This needs the signing program to be running and the page to be open. Take your token when you leave your desk.
 
 **If sign-in is refused**
 - The message is the same whatever was wrong. Check your user ID, password, code and token, and try again.
@@ -47,6 +47,15 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without act
 3. If the token was locked, you are asked for the PIN again.
 4. To add a file, pick it in the signing program's window, not in the web page. If the file changes after you picked it, nothing is signed. Pick it again.
 5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
+6. After you sign, the program asks the Auditor server itself for its receipt of the record. The window says "Auditor's receipt received", with the ledger block number.
+
+**If the program warns you about a receipt**
+- The window opens by itself when no receipt has arrived 5 minutes after you signed. It opens at once if the Auditor holds something other than what you signed, or if its answer cannot be trusted.
+- If the page told you that nothing was saved, there is no record and no receipt. Select **I have read this**.
+- If the page said it was saved, tell the Auditor. Give the case, the action and the time shown.
+- A record that needs two officers is saved only when both have signed. The first officer is warned if the second has not signed within 5 minutes. Check that the second signature was made.
+- The program can ask only while your token is unlocked. If you signed out or closed the program first, it asks again when you sign in with the same token.
+- The program keeps the list of records without a receipt in its reports folder. Do not delete or change that file.
 
 Type your PIN only in the window with the title "CMS Signing Program". Never type it in a web page of the system.
 
