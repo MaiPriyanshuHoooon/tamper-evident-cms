@@ -38,10 +38,14 @@ func (r paced) Read(b []byte) (int, error) {
 		b = b[:readChunk]
 	}
 	early := time.Duration(float64(p.bytes)/readRate*float64(time.Second)) - time.Since(p.started)
+	if early < 0 {
+		// Behind the schedule: the start moves forward, so that the lost time is not made up by reading faster.
+		p.started, early = p.started.Add(-early), 0
+	}
 	select {
 	case <-p.ctx.Done():
 		return 0, p.ctx.Err()
-	case <-time.After(max(early, 0)):
+	case <-time.After(early):
 	}
 	n, err := r.r.Read(b)
 	p.bytes += int64(n)
