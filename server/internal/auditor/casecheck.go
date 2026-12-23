@@ -73,7 +73,7 @@ func (a *Auditor) caseFailed(ctx context.Context, caseRef string) error {
 	res, err := tx.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
 		SELECT $1::timestamptz, $2::text, $3::text, (SELECT coalesce(max(id), 0) FROM public.checks)
 		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND detail = $3::text AND after_check >=
-			(SELECT coalesce(max(id), 0) FROM public.checks WHERE result = 'match' AND kind = 'full'))`,
+			(SELECT coalesce(max(id), 0) FROM public.checks WHERE `+matched+` AND kind = 'full'))`,
 		a.now().UTC(), AlertCaseCheck, string(detail))
 	if err != nil {
 		return err

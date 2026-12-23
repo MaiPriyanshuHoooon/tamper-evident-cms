@@ -105,9 +105,6 @@ func (a *Auditor) place(ctx context.Context, tx *sql.Tx, diffs []Difference, ale
 		return err
 	}
 	for _, d := range diffs {
-		if d.What == whatWithdrawn {
-			continue // alerted only (D-62)
-		}
 		s := scope(d, newest)
 		if slices.Contains(held, s) {
 			continue

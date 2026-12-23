@@ -40,7 +40,9 @@ const TABLES: Record<string, string> = {
   items: "Item", cases: "Case", files: "Evidence file", second_files: "Second copy of a file",
   ledger_blocks: "Ledger block", auditor_copy: "Auditor's copy", audit_log: "Audit log", receipts: "Receipt",
 };
-const FIELDS: Record<string, string> = { seal_no: "seal number", new_seal_no: "new seal number", serial_no: "serial number" };
+const FIELDS: Record<string, string> = {
+  seal_no: "seal number", new_seal_no: "new seal number", serial_no: "serial number",
+  withdrawn_later: "withdrawn by a later list" };
 const plainWords = (s: string) => FIELDS[s] ?? s.replaceAll("_", " ");
 /** A stored file is one thing with no fields: what differs is its contents. */
 const fieldName = (d: Difference) => d.field || (d.table === "files" || d.table === "second_files" ? "contents" : "record");

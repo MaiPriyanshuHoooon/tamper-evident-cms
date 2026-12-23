@@ -208,3 +208,59 @@ func TestM6B3_ASignatureBadAtTheTimeStillHolds_FR_ALR_01(t *testing.T) {
 		t.Fatal("nothing is held for a signature that was bad when it was made")
 	}
 }
+
+// B3: a list that came later keeps every full check from matching. An alert still counts as closed by a full
+// check that found nothing else, so that the same fault is told again when it comes back.
+func TestM6B3_ALaterListDoesNotSilenceARepeatedFinding_FR_ALR_01(t *testing.T) {
+	t.Parallel()
+	s := checkedSite(t)
+	server, main := audittest.NewCert(t, "auditor"), audittest.NewCert(t, "main")
+	ts := audittest.ServeTLS(t, s.aud.Handler(), auditor.ServerTLS(server.TLS, main.FP))
+	c := httpEnv{server: server}.client(t, 0, main.TLS)
+	report := func() {
+		t.Helper()
+		if status, _ := do(t, c, "POST", ts.URL+"/checks", []byte(`{"case":"9/2026"}`)); status/100 != 2 {
+			t.Fatalf("POST /checks = %d", status)
+		}
+	}
+	s.withdraw(t, audittest.AN2, 30*time.Minute, -40*time.Minute)
+	s.check(t)
+	report()
+	s.clk.advance(time.Hour)
+	s.check(t) // nothing but the later list
+	report()
+	if got := ofKind(s.alerts(t), auditor.AlertCaseCheck); len(got) != 2 {
+		t.Fatalf("case check alerts = %d, want 2: the second failure was not told", len(got))
+	}
+	if got := ofKind(s.alerts(t), auditor.AlertMismatch); len(got) != 1 {
+		t.Fatalf("mismatch alerts = %d, want 1", len(got))
+	}
+}
+
+// B3: a second list that withdraws another officer adds an alert for those records only.
+func TestM6B3_ASecondLaterListNamesOnlyTheNewRecords_FR_ALR_01(t *testing.T) {
+	t.Parallel()
+	s := checkedSite(t)
+	s.withdraw(t, audittest.AN2, 30*time.Minute, -40*time.Minute)
+	s.check(t)
+	audittest.StoreList(t, s.admin, s.pki.List(audittest.Time.Add(45*time.Minute),
+		s.pki.Revoked(audittest.AN2.Cert, audittest.Time.Add(-40*time.Minute)),
+		s.pki.Revoked(audittest.LM.Cert, audittest.Time.Add(-40*time.Minute))))
+	s.clk.advance(time.Hour)
+	s.check(t)
+	alerts := ofKind(s.alerts(t), auditor.AlertMismatch)
+	if len(alerts) != 2 {
+		t.Fatalf("alerts %+v, want two", alerts)
+	}
+	named := map[int64]int{}
+	for _, a := range alerts {
+		for _, d := range a.Differences {
+			named[d.Block]++
+		}
+	}
+	for n, times := range named {
+		if times != 1 {
+			t.Errorf("block %d is named %d times", n, times)
+		}
+	}
+}

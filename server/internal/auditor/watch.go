@@ -84,12 +84,22 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, n
 	var alert sql.NullInt64
 	if len(diffs) > 0 {
 		result = "mismatch"
+	}
+	// What only a later list makes doubtful has alerts of its own, which hold nothing (D-62).
+	withdrawn := slices.DeleteFunc(slices.Clone(diffs), func(d Difference) bool { return d.What != whatWithdrawn })
+	diffs = slices.DeleteFunc(slices.Clone(diffs), func(d Difference) bool { return d.What == whatWithdrawn })
+	if len(withdrawn) > 0 {
+		if alert, fresh, err = a.recordWithdrawn(ctx, tx, withdrawn); err != nil {
+			return false, fmt.Errorf("store the alert: %w", err)
+		}
+	}
+	if len(diffs) > 0 {
 		detail, err := json.Marshal(diffs)
 		if err != nil {
 			return false, err
 		}
 		err = tx.QueryRowContext(ctx, `SELECT alert_no FROM public.alerts WHERE kind = $1 AND detail = $2 AND after_check >=
-			(SELECT coalesce(max(id), 0) FROM public.checks WHERE result = 'match' AND (kind = 'full' OR $3))
+			(SELECT coalesce(max(id), 0) FROM public.checks WHERE `+matched+` AND (kind = 'full' OR $3))
 			ORDER BY alert_no DESC LIMIT 1`, AlertMismatch, string(detail), quickSees(diffs)).Scan(&alert)
 		if errors.Is(err, sql.ErrNoRows) {
 			fresh = true
@@ -113,6 +123,47 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, n
 		return false, fmt.Errorf("store the check: %w", err)
 	}
 	return fresh, nil
+}
+
+// matched is the condition on a row of checks that found nothing to put right: a match, or a mismatch of nothing
+// but what a later list makes doubtful, which can never match again.
+const matched = `(result = 'match' OR alert_no IN (SELECT alert_no FROM public.alerts
+	WHERE kind = 'mismatch' AND detail::jsonb -> 0 ->> 'what' = '` + whatWithdrawn + `'))`
+
+// recordWithdrawn stores the alert that names the records that no earlier alert of this sort names, and gives
+// its number; when there is no such record, the number of the last alert of this sort.
+func (a *Auditor) recordWithdrawn(ctx context.Context, tx *sql.Tx, diffs []Difference) (alert sql.NullInt64, fresh bool,
+	err error) {
+	rows, err := tx.QueryContext(ctx, `SELECT alert_no, (d ->> 'block')::bigint FROM public.alerts,
+		jsonb_array_elements(detail::jsonb) d WHERE kind = $1 AND d ->> 'what' = $2 ORDER BY alert_no`,
+		AlertMismatch, whatWithdrawn)
+	if err != nil {
+		return alert, false, err
+	}
+	defer rows.Close()
+	named := map[int64]bool{}
+	for rows.Next() {
+		var block int64
+		if err := rows.Scan(&alert, &block); err != nil {
+			return alert, false, err
+		}
+		named[block] = true
+	}
+	if err := rows.Err(); err != nil {
+		return alert, false, err
+	}
+	diffs = slices.DeleteFunc(diffs, func(d Difference) bool { return named[d.Block] })
+	if len(diffs) == 0 {
+		return alert, false, nil
+	}
+	detail, err := json.Marshal(diffs)
+	if err != nil {
+		return alert, false, err
+	}
+	err = tx.QueryRowContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
+		VALUES ($1, $2, $3, (SELECT coalesce(max(id), 0) FROM public.checks)) RETURNING alert_no`,
+		a.now().UTC(), AlertMismatch, string(detail)).Scan(&alert)
+	return alert, err == nil, err
 }
 
 // CheckOverdue raises the alert when no comparison has finished for more than 60 seconds. It waits for no check.
