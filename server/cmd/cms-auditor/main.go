@@ -21,6 +21,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -33,6 +34,7 @@ import (
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/crlfolder"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver for database/sql
 )
 
@@ -147,6 +149,11 @@ type config struct {
 	// The folder of the second write-once store, mounted read-only (NFR-AVL-02). Empty: no copy is watched, and
 	// the log warns of it.
 	SecondStorage string `json:"second_storage"`
+	// The Auditor's own pages (FR-AUD-09): all four or none.
+	ScreensListen string `json:"screens_listen"` // address of the pages, not that of the main server's link
+	ScreensOrigin string `json:"screens_origin"` // their address as a browser writes it
+	TOTPKey       string `json:"totp_key"`       // 32 bytes, seals the authenticator secrets
+	Web           string `json:"web"`            // folder of the built pages
 }
 
 func readConfig(path string) (config, error) {
@@ -160,7 +167,7 @@ func readConfig(path string) (config, error) {
 	if c.SecondStorage == c.Storage {
 		return c, fmt.Errorf("configuration %s: second_storage must be another folder than storage", path)
 	}
-	if err := checkOfficersListen(c.OfficersListen, c.Listen); err != nil {
+	if err := checkOfficersListen(c.OfficersListen, c.Listen, c.ScreensListen); err != nil {
 		return c, fmt.Errorf("configuration %s: %w", path, err)
 	}
 	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
@@ -180,7 +187,74 @@ func readConfig(path string) (config, error) {
 			return c, fmt.Errorf("configuration %s: admins: %q must be an account cms_admin_<name> with one IP address", path, account)
 		}
 	}
-	return c, nil
+	return c, checkScreens(path, c)
+}
+
+// checkScreens checks the four settings of the pages, when any of them is there.
+func checkScreens(path string, c config) error {
+	entries := []struct{ name, value string }{
+		{"screens_listen", c.ScreensListen}, {"screens_origin", c.ScreensOrigin}, {"totp_key", c.TOTPKey}, {"web", c.Web},
+	}
+	set := 0
+	for _, e := range entries {
+		if e.value != "" {
+			set++
+		}
+	}
+	if set == 0 {
+		return nil
+	}
+	for _, e := range entries {
+		if e.value == "" {
+			return fmt.Errorf("configuration %s: the entry %q is missing: the four settings of the pages go together", path, e.name)
+		}
+	}
+	if c.ScreensListen == c.Listen {
+		return fmt.Errorf("configuration %s: screens_listen must be another address than listen", path)
+	}
+	if err := settings.CheckOrigin(c.ScreensOrigin); err != nil {
+		return fmt.Errorf("configuration %s: screens_origin %w", path, err)
+	}
+	if fi, err := os.Stat(c.Web); err != nil || !fi.IsDir() {
+		return fmt.Errorf("configuration %s: web: %s must be an existing folder", path, c.Web)
+	}
+	return settings.NotServed(c.Web, []settings.Entry{
+		{Name: "signing_key", Path: c.SigningKey}, {Name: "tls_key", Path: c.TLSKey}, {Name: "totp_key", Path: c.TOTPKey},
+		{Name: "storage", Path: c.Storage}, {Name: "the configuration file", Path: path},
+	})
+}
+
+// pages is the server of the Auditor's own pages: nil when they are not set up. It asks no client certificate.
+func pages(c config, aud *auditor.Auditor, cert tls.Certificate) (*http.Server, func() error, error) {
+	if c.ScreensListen == "" {
+		return nil, nil, nil
+	}
+	key, err := secrets.ReadKeyFile(c.TOTPKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("configuration: totp_key: %w", err)
+	}
+	web, err := os.OpenRoot(c.Web)
+	if err != nil {
+		return nil, nil, fmt.Errorf("configuration: web: %w", err)
+	}
+	handler, err := aud.Screens(auditor.ScreensConfig{Secrets: auth.Secrets{Key: key}, Origin: c.ScreensOrigin, Web: web})
+	if err != nil {
+		return nil, nil, errors.Join(err, web.Close())
+	}
+	// HTTP/1.1 only, so that the limits below hold for every connection.
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	return &http.Server{
+		Addr:              c.ScreensListen,
+		Handler:           handler,
+		TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}},
+		Protocols:         &protocols,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    16 << 10,
+	}, web.Close, nil
 }
 
 // newAuditor is the Auditor with what the configuration tells it to watch.
@@ -251,6 +325,12 @@ func serve(ctx context.Context, path string) error {
 		defer close(kept)
 		lists.Keep(watchCtx, store)
 	}()
+	screens, closeWeb, err := pages(c, aud, cert)
+	if err != nil {
+		stop()
+		<-kept
+		return err
+	}
 	ticker := time.NewTicker(time.Second)
 	watched := make(chan struct{})
 	go func() {
@@ -273,16 +353,35 @@ func serve(ctx context.Context, path string) error {
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    16 << 10,
 	}
-	failed := make(chan error, 2)
-	officers, err := serveOfficers(c.OfficersListen, aud, cert, failed)
+	// Every address is taken before the link is served: a server that starts has its pages.
+	link, err := net.Listen("tcp", c.Listen)
 	if err != nil {
-		return err
+		return fmt.Errorf("configuration: listen: %w", err)
+	}
+	served := make(chan error, 3)
+	officers, err := serveOfficers(c.OfficersListen, aud, cert, served)
+	if err != nil {
+		return errors.Join(err, link.Close())
 	}
 	if officers != nil {
 		defer officers.Close()
 	}
-	log.Printf("cms-auditor: listening on %s", c.Listen)
-	go func() { failed <- server.ListenAndServeTLS("", "") }()
+	if screens != nil {
+		defer func() {
+			if err := closeWeb(); err != nil {
+				log.Printf("cms-auditor: close the folder of the pages: %v", err)
+			}
+		}()
+		listener, err := net.Listen("tcp", c.ScreensListen)
+		if err != nil {
+			return errors.Join(fmt.Errorf("configuration: screens_listen: %w", err), link.Close())
+		}
+		go func() { served <- screens.ServeTLS(listener, "", "") }()
+		defer screens.Close()
+		log.Printf("cms-auditor: the Auditor's pages are on %s, %s", c.ScreensListen, c.ScreensOrigin)
+	}
+	go func() { served <- server.ServeTLS(link, "", "") }()
 	defer server.Close()
-	return <-failed
+	log.Printf("cms-auditor: listening on %s", c.Listen)
+	return <-served
 }

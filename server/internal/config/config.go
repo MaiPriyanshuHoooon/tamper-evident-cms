@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -119,4 +121,45 @@ func ReadRoots(path string) (*x509.CertPool, error) {
 		pool.AddCert(cert)
 	}
 	return pool, nil
+}
+
+// CheckOrigin wants the address of web pages in the very form a browser sends it in Origin, because the two are
+// compared as text.
+func CheckOrigin(origin string) error {
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" || origin != "https://"+u.Host ||
+		origin != strings.ToLower(origin) || u.Port() == "443" {
+		return errors.New("must be https://host or https://host:port, in small letters, with no path and without :443")
+	}
+	return nil
+}
+
+// Entry is a file or folder that a configuration names.
+type Entry struct{ Name, Path string }
+
+// NotServed checks that none of the entries lies in the folder web, which every browser can read.
+func NotServed(web string, entries []Entry) error {
+	served, err := resolve(web)
+	if err != nil {
+		return fmt.Errorf("configuration: web: %w", err)
+	}
+	for _, e := range entries {
+		p, err := resolve(e.Path)
+		if err != nil {
+			return fmt.Errorf("configuration: %s: %w", e.Name, err)
+		}
+		if rel, err := filepath.Rel(served, p); err == nil && filepath.IsLocal(rel) {
+			return fmt.Errorf("configuration: %s: %s is inside the web folder, which every browser can read", e.Name, e.Path)
+		}
+	}
+	return nil
+}
+
+// resolve is the absolute path with every link followed.
+func resolve(path string) (string, error) {
+	p, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(p)
 }

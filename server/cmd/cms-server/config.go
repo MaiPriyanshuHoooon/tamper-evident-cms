@@ -13,9 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
@@ -88,7 +86,7 @@ func load(ctx context.Context, path string) (_ *server, err error) {
 	if err := checkListen(c.Listen); err != nil {
 		return nil, wrong("listen", err)
 	}
-	if err := checkOrigin(c.Origin); err != nil {
+	if err := settings.CheckOrigin(c.Origin); err != nil {
 		return nil, wrong("origin", err)
 	}
 	certPEM, err := settings.ReadFile(c.TLSCert)
@@ -199,47 +197,14 @@ func checkListen(address string) error {
 	return nil
 }
 
-// checkOrigin wants the address in the very form a browser sends it in Origin,
-// because the two are compared as text.
-func checkOrigin(origin string) error {
-	u, err := url.Parse(origin)
-	if err != nil || u.Hostname() == "" || origin != "https://"+u.Host ||
-		origin != strings.ToLower(origin) || u.Port() == "443" {
-		return errors.New("must be https://host or https://host:port, in small letters, with no path and without :443")
-	}
-	return nil
-}
-
 // checkFolders checks the storage folder, and that nothing secret lies in the
 // folder that is served to browsers.
 func checkFolders(configPath string, c *config) error {
-	web, err := resolve(c.Web)
-	if err != nil {
-		return fmt.Errorf("configuration: web: %w", err)
-	}
 	if fi, err := os.Stat(c.Storage); err != nil || !fi.IsDir() {
 		return fmt.Errorf("configuration: storage: %s must be an existing folder", c.Storage)
 	}
-	for _, e := range []struct{ name, path string }{
-		{"storage", c.Storage}, {"tls_key", c.TLSKey}, {"totp_key", c.TOTPKey},
-		{"lock_key", c.LockKey}, {"the configuration file", configPath},
-	} {
-		p, err := resolve(e.path)
-		if err != nil {
-			return fmt.Errorf("configuration: %s: %w", e.name, err)
-		}
-		if rel, err := filepath.Rel(web, p); err == nil && filepath.IsLocal(rel) {
-			return fmt.Errorf("configuration: %s: %s is inside the web folder, which every browser can read", e.name, e.path)
-		}
-	}
-	return nil
-}
-
-// resolve is the absolute path with every link followed.
-func resolve(path string) (string, error) {
-	p, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Abs(p)
+	return settings.NotServed(c.Web, []settings.Entry{
+		{Name: "storage", Path: c.Storage}, {Name: "tls_key", Path: c.TLSKey}, {Name: "totp_key", Path: c.TOTPKey},
+		{Name: "lock_key", Path: c.LockKey}, {Name: "the configuration file", Path: configPath},
+	})
 }

@@ -130,8 +130,12 @@ type shown struct{ Head, Data []row }
 
 func show(c signed) shown {
 	head := []row{plain("Action", actionName(c.action)+" ("+c.action+")")}
-	if c.caseRef != "" {
+	switch {
+	case c.caseRef != "":
 		head = append(head, plain("Case", c.caseRef))
+	case c.action == "incident.restored" || c.action == "hold.released":
+		// The content of an incident names no case when the hold is of everything (FR-AUD-13).
+		head = append(head, plain("Covers", "The whole ledger: every case"))
 	}
 	if c.severalSigners() {
 		head = append(head, plain("Signatures", "Signed by more than one officer. The officer below signs first."))

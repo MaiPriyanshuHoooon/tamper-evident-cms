@@ -39,13 +39,16 @@ type Token interface {
 	Sign(msg []byte) ([]byte, error)
 }
 
-// Config is what the program needs. All of it is required but Auditor.
+// Config is what the program needs. All of it is required but AuditorOrigin and Auditor.
 type Config struct {
 	Token  Token
 	Origin string // the CMS web page, for example https://cms.lab.example
-	Addr   string // the loopback address the program listens on, with its port
-	Now    func() time.Time
-	Open   func(url string) error // shows the program's window
+	// AuditorOrigin is the address of the Auditor server's pages, where the Auditor signs (FR-AUD-09). Empty on a
+	// computer that does not use them.
+	AuditorOrigin string
+	Addr          string // the loopback address the program listens on, with its port
+	Now           func() time.Time
+	Open          func(url string) error // shows the program's window
 	// Auditor is the Auditor server that reports are checked with (step 10). Without it no report is taken.
 	Auditor *AuditorLink
 }
@@ -76,18 +79,25 @@ type sitting struct {
 	actor  string            // fixed by the first signature
 }
 
+// isOrigin tells whether origin is written as a browser sends it: it is compared as text, so lower case, no
+// default port and nothing after the host.
+func isOrigin(origin string) bool {
+	u, err := url.Parse(origin)
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.Port() != "443" &&
+		origin == "https://"+u.Host && origin == strings.ToLower(origin)
+}
+
 // New checks the configuration. It refuses anything that would let another
 // computer or another web page reach the program.
 func New(cfg Config) (*Program, error) {
 	if cfg.Token == nil || cfg.Now == nil || cfg.Open == nil {
 		return nil, errors.New("signer: the token, the clock and the window opener are required")
 	}
-	u, err := url.Parse(cfg.Origin)
-	// The origin is compared as text with what the browser sends: lower case,
-	// no default port, nothing after the host.
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.Port() == "443" ||
-		cfg.Origin != "https://"+u.Host || cfg.Origin != strings.ToLower(cfg.Origin) {
+	if !isOrigin(cfg.Origin) {
 		return nil, fmt.Errorf("signer: the CMS origin %q must look like https://cms.lab.example", cfg.Origin)
+	}
+	if cfg.AuditorOrigin != "" && !isOrigin(cfg.AuditorOrigin) {
+		return nil, fmt.Errorf("signer: the Auditor origin %q must look like https://auditor.lab.example", cfg.AuditorOrigin)
 	}
 	host, port, err := net.SplitHostPort(cfg.Addr)
 	if n, e := strconv.Atoi(port); err != nil || e != nil || n < 1 || n > 65535 || host != "127.0.0.1" {
@@ -142,11 +152,12 @@ func (p *Program) Handler() http.Handler {
 			return
 		}
 		h.Set("Vary", "Origin")
-		if r.Header.Get("Origin") != p.cfg.Origin {
+		origin := r.Header.Get("Origin")
+		if origin != p.cfg.Origin && (p.cfg.AuditorOrigin == "" || origin != p.cfg.AuditorOrigin) {
 			http.Error(w, "wrong origin", http.StatusForbidden)
 			return
 		}
-		h.Set("Access-Control-Allow-Origin", p.cfg.Origin)
+		h.Set("Access-Control-Allow-Origin", origin)
 		if r.Method == http.MethodOptions {
 			h.Set("Access-Control-Allow-Methods", "GET, POST")
 			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
