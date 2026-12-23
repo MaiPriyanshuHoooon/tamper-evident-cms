@@ -60,10 +60,15 @@ func (l *lists) record(w http.ResponseWriter, r *http.Request, sess *auth.Sessio
 	if !ok {
 		return
 	}
-	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) { return recordOf(ctx, tx, sess, ref, opened) })
+	acted, err := l.cfg.actedIn(r.Context(), sess)
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) { return recordOf(ctx, tx, sess, acted, ref, opened) })
 }
 
-func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, opened workflow.Opened) (any, error) {
+func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Role, ref string, opened workflow.Opened) (any, error) {
 	all, names, active, err := people(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -189,9 +194,13 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, ref string, o
 	// Whom an action of several signers may name: another IO (a change of IO), or a Lab Manager (a correction of an
 	// identity field).
 	named := map[auth.Role]auth.Role{auth.LabManager: auth.IO, auth.IO: auth.LabManager}
+	role := sess.Role
+	if acted != "" {
+		role = acted
+	}
 	officers := []m{}
 	for _, p := range all {
-		if want, ok := named[sess.Role]; ok && auth.Role(p.role) == want && active[p.id] && p.id != io {
+		if want, ok := named[role]; ok && auth.Role(p.role) == want && active[p.id] && p.id != io {
 			officers = append(officers, m{"user_id": p.id, "name": p.name})
 		}
 	}

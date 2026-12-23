@@ -132,7 +132,7 @@ func Rebuild(ctx context.Context, conn *sql.DB, roots *x509.CertPool, lists *aut
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
 		default:
-			if after, err = checkBlock(ctx, dataRules(fileStore{tx: tx}), c, e, cur, prior, historyUsers(h, b.N), roots, lists); err != nil {
+			if after, err = checkBlock(ctx, dataRules(fileStore{tx: tx}), c, e, cur, prior, historyUsers(h, b.N), historyActing(h, b.N), roots, lists); err != nil {
 				return fmt.Errorf("workflow: block %d: %w", b.N, err)
 			}
 			if err := writeDecision(ctx, tx, c, e.SavedAt, b.N, prior, after); err != nil {
@@ -172,7 +172,7 @@ func checkStored(ctx context.Context, content contentCheck, b cases.Block, cur S
 	roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
 	c, e := b.Content, b.Envelope
 	if c.Action != actionRegistered {
-		return checkBlock(ctx, content, c, e, cur, prior, historyUsers(h, b.N), roots, lists)
+		return checkBlock(ctx, content, c, e, cur, prior, historyUsers(h, b.N), historyActing(h, b.N), roots, lists)
 	}
 	// A registration has its own checks, in package cases.
 	if err := precheckKind(c.Action, ledger.Signed{Content: e.Content, Signatures: e.Signatures, Session: e.Session}); err != nil {

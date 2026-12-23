@@ -70,6 +70,7 @@ type stepRow struct {
 	Action      string         `json:"action"`
 	Officer     string         `json:"officer"`
 	Role        string         `json:"role"`
+	ActingFor   string         `json:"acting_for,omitempty"` // whom an acting officer took the step for
 	Signature   string         `json:"signature"`
 	LedgerBlock int64          `json:"ledger_block"`
 	Receipt     bool           `json:"receipt"`
@@ -99,10 +100,14 @@ func (l *lists) open(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 	ref = r.URL.Query().Get("case")
 	err := error(notFound)
 	if utf8NoNUL(ref) {
-		err = readTx(ctx, l.cfg.DB, func(tx *sql.Tx) error {
-			_, err := ownCase(ctx, tx, sess, ref)
-			return err
-		})
+		// An acting officer reads the cases of the role acted in.
+		var as *auth.Session
+		if as, err = l.cfg.reader(ctx, sess); err == nil {
+			err = readTx(ctx, l.cfg.DB, func(tx *sql.Tx) error {
+				_, err := ownCase(ctx, tx, as, ref)
+				return err
+			})
+		}
 	}
 	if err == nil {
 		opened, err = guardFor(l.cfg, &auth.RevocationLists{DB: l.cfg.DB}, sess, address(r)).Open(ctx, ref)
@@ -177,6 +182,9 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 		}
 		if e.Session != 0 {
 			row.Signature = "session"
+		}
+		if content.For != "" {
+			row.ActingFor = names[content.For]
 		}
 		switch content.Action {
 		case "record.corrected":

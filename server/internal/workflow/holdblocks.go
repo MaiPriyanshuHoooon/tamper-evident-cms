@@ -43,9 +43,14 @@ func checkHold(ctx context.Context, action, actor string, e ledger.Envelope, h u
 	}
 	var signed struct {
 		Time time.Time `json:"time"`
+		For  string    `json:"for"`
 	}
 	if err := json.Unmarshal(e.Content, &signed); err != nil {
 		return fmt.Errorf("workflow: %s: %w", action, err)
+	}
+	// An acting officer has no duty in a hold (ADR-035).
+	if signed.For != "" {
+		return fmt.Errorf("%w: %s is not taken for another", auth.ErrSigner, action)
 	}
 	if signed.Time.Sub(e.SavedAt) > maxHoldAhead {
 		return fmt.Errorf("%w: signed %s, saved %s", ledger.ErrClockSkew, signed.Time, e.SavedAt)

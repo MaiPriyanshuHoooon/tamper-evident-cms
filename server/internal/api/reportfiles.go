@@ -30,7 +30,7 @@ import (
 func (l *lists) filesRoutes() []Route {
 	return []Route{
 		{Method: "GET", Path: "/api/cases/report", Roles: []auth.Role{auth.IO}, Handle: l.releasedReport},
-		{Method: "GET", Path: "/api/cases/file", Roles: []auth.Role{auth.TeamLead, auth.LabManager}, Handle: l.reviewFile},
+		{Method: "GET", Path: "/api/cases/file", Acting: true, Roles: []auth.Role{auth.TeamLead, auth.LabManager}, Handle: l.reviewFile},
 	}
 }
 
@@ -43,6 +43,10 @@ func (l *lists) ofItem(r *http.Request, sess *auth.Session, kind string) (ref, m
 	}
 	if !utf8NoNUL(ref) || !utf8NoNUL(mark) {
 		return ref, mark, notFound
+	}
+	sess, err = l.cfg.reader(r.Context(), sess)
+	if err != nil {
+		return ref, mark, err
 	}
 	err = readTx(r.Context(), l.cfg.DB, func(tx *sql.Tx) error {
 		if _, err := ownCase(r.Context(), tx, sess, ref); err != nil {
@@ -82,6 +86,24 @@ var reviewStep = map[auth.Role]workflow.CaseState{
 	auth.TeamLead: workflow.CaseTechReview, auth.LabManager: workflow.CaseFinalReview,
 }
 
+// reviewStepOf is the case state in which the officer opens the files: that of the own role, or, when the case is
+// in the state of the role acted in, that one (FR-AUTH-06).
+func (l *lists) reviewStepOf(ctx context.Context, sess *auth.Session, ref string) (workflow.CaseState, error) {
+	own := reviewStep[sess.Role]
+	role, err := l.cfg.actedIn(ctx, sess)
+	if err != nil || role == "" {
+		return own, err
+	}
+	var status string
+	if err := l.cfg.DB.QueryRowContext(ctx, `SELECT status FROM cases WHERE case_ref = $1`, ref).Scan(&status); err != nil {
+		return "", fmt.Errorf("read the state of the case: %w", err)
+	}
+	if workflow.CaseState(shown(status)) == reviewStep[role] {
+		return reviewStep[role], nil
+	}
+	return own, nil
+}
+
 func (l *lists) reviewFile(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 	kind := r.URL.Query().Get("kind")
 	if kind != "report" && kind != "log" {
@@ -92,7 +114,10 @@ func (l *lists) reviewFile(w http.ResponseWriter, r *http.Request, sess *auth.Se
 	var sha [32]byte
 	if err == nil {
 		guard := guardFor(l.cfg, &auth.RevocationLists{DB: l.cfg.DB}, sess, address(r))
-		sha, err = guard.ReviewFile(ownEntry(r), ref, mark, kind == "log", reviewStep[sess.Role])
+		var step workflow.CaseState
+		if step, err = l.reviewStepOf(r.Context(), sess, ref); err == nil {
+			sha, err = guard.ReviewFile(ownEntry(r), ref, mark, kind == "log", step)
+		}
 	}
 	l.sendFile(w, r, sha, kind, ref, mark, err)
 }

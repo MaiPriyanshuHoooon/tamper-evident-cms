@@ -52,6 +52,8 @@ func (a *actions) now() time.Time { return a.cfg.Now().UTC().Truncate(time.Secon
 type signedContent struct {
 	Action string          `json:"action"`
 	Case   string          `json:"case"`
+	Role   string          `json:"role"`
+	For    string          `json:"for"` // whom an acting officer takes it for (FR-AUTH-06)
 	Data   json.RawMessage `json:"data"`
 }
 
@@ -74,7 +76,7 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 		name = f.Action
 	}
 	auditlog.About(r.Context(), name, caseNumbers(f.CaseRef)...)
-	id, content, err := a.content(sess, f)
+	id, content, err := a.content(r.Context(), sess, f)
 	var signers []heldSigner // only of an action with several
 	var shown []namedSigner
 	// A hold of the whole ledger refuses everyone; a hold of the case is told only to an officer of it.
@@ -133,9 +135,10 @@ func caseNumbers(ref string) []string {
 
 // content builds the bytes to sign: the action and data of the page, with the server's own actor, role, time
 // and one-time ID.
-func (a *actions) content(sess *auth.Session, f actionForm) (id string, content []byte, err error) {
-	// The role is judged first: it needs nothing about the case.
-	if err := workflow.CheckRole(f.Action, sess.Role); err != nil {
+func (a *actions) content(ctx context.Context, sess *auth.Session, f actionForm) (id string, content []byte, err error) {
+	// The role is judged first: it needs nothing about the case, but for a comment of an acting officer.
+	role, absent, err := a.cfg.takes(ctx, sess, f.Action, f.CaseRef, f.Data)
+	if err != nil {
 		return "", nil, err
 	}
 	data, err := contentData(f.Data)
@@ -145,7 +148,7 @@ func (a *actions) content(sess *auth.Session, f actionForm) (id string, content 
 	if id, err = ledger.NewID(); err != nil {
 		return "", nil, err
 	}
-	content, err = ledger.Content{Action: f.Action, Actor: sess.UserID, Role: string(sess.Role), Case: f.CaseRef,
+	content, err = ledger.Content{Action: f.Action, Actor: sess.UserID, Role: string(role), For: absent, Case: f.CaseRef,
 		Data: data, ID: id, Time: a.now()}.Bytes()
 	if err != nil {
 		return "", nil, fmt.Errorf("%w: %w", workflow.ErrInvalid, err)
@@ -195,6 +198,13 @@ func contentData(raw json.RawMessage) (map[string]any, error) {
 func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm, content []byte) ([]string, error) {
 	if f.Action == actionRegistered {
 		return nil, a.mayRegister(ctx, tx, sess, f)
+	}
+	var c signedContent
+	if err := json.Unmarshal(content, &c); err != nil {
+		return nil, err
+	}
+	if c.For != "" { // an action for another is judged by the cases of the role acted in
+		sess = inRole(sess, auth.Role(c.Role))
 	}
 	blocks, err := ownCase(ctx, tx, sess, f.CaseRef)
 	if err != nil {
@@ -324,7 +334,7 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		p, err := a.waiting(ctx, sess.UserID, entry.ID)
 		switch {
 		case err != nil:
-		case p.Action == actionUserProposed || p.Action == actionUserConfirmed:
+		case p.Action == actionUserProposed || p.Action == actionUserConfirmed || p.Action == actionActing:
 			err = notPrepared // saved by the address for users
 		case p.signers != nil && len(f.Actions) > 1:
 			err = invalidData // an action of several signers is signed alone
@@ -382,12 +392,16 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 // action is offered; then the officer's signature, or for a session action the number of this sign-in, is added.
 func (a *actions) signed(ctx context.Context, sess *auth.Session, p pendingAction, sig signature) (ledger.Signed, error) {
 	c := p.signedContent
-	if err := workflow.CheckRole(c.Action, sess.Role); err != nil {
+	as, err := a.cfg.of(ctx, sess, c)
+	if err != nil {
 		return ledger.Signed{}, err
 	}
-	err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
+	if err := workflow.CheckRole(c.Action, as.Role); err != nil {
+		return ledger.Signed{}, err
+	}
+	err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
 		if c.Action != actionRegistered {
-			_, err := ownCase(ctx, tx, sess, c.Case)
+			_, err := ownCase(ctx, tx, as, c.Case)
 			return err
 		}
 		blocks, err := ledger.CaseBlocks(ctx, tx, c.Case)

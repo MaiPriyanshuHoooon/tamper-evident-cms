@@ -104,8 +104,9 @@ type projection struct {
 	checked    []userBlock
 	history    []User
 	proposals  []Proposal // not confirmed, oldest first
-	installing bool       // no block has ended installation
-	other      bool       // the blocks hold an action that is not a user action
+	acting     appointments
+	installing bool // no block has ended installation
+	other      bool // the blocks hold an action that is not a user action
 }
 
 // open reports whether the first users may still be made (D-9).
@@ -115,6 +116,7 @@ func (p projection) open() bool { return p.installing && !p.other }
 // VerifiedHistory from signature-checked user blocks only.
 type History struct {
 	records []User // in block order; LastBlock is the confirming block
+	acting  appointments
 }
 
 // At returns the record of user actor as of just before block n: the last
@@ -136,14 +138,14 @@ func (h History) At(n int64, actor string) (User, bool) {
 // database.
 func VerifiedHistory(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (History, error) {
 	p, err := verified(ctx, blocks, roots, lists)
-	return History{records: p.history}, err
+	return History{records: p.history, acting: p.acting}, err
 }
 
 // HistoryOf builds the history from blocks whose rules and signatures were checked when they were stored: the
 // Auditor's own blocks of no case. It checks no chain and no signature.
 func HistoryOf(blocks []ledger.Block) (History, error) {
 	p, err := project(blocks)
-	return History{records: p.history}, err
+	return History{records: p.history, acting: p.acting}, err
 }
 
 // Registered is HistoryOf, and also returns for each user block its number and the certificate registered for its
@@ -157,7 +159,7 @@ func Registered(blocks []ledger.Block) (History, map[int64][32]byte, error) {
 			certs[b.n] = b.registered[0]
 		}
 	}
-	return History{records: p.history}, certs, err
+	return History{records: p.history, acting: p.acting}, certs, err
 }
 
 // CheckNext judges the user block next against earlier, the blocks of no case before it, which were checked when
@@ -241,6 +243,7 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 	installing, other := true, false
 	var order []string         // the IDs of the proposals, oldest first
 	var installActors []string // proposer and confirmer of each record confirmed during installation
+	var acting appointments
 	for i, b := range blocks {
 		unsigned := i == stored
 		var e ledger.Envelope
@@ -260,9 +263,54 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 			Case   string          `json:"case"`
 			Data   json.RawMessage `json:"data"`
 			Time   time.Time       `json:"time"`
+			For    string          `json:"for"`
 		}
 		if err := json.Unmarshal(e.Content, &c); err != nil {
 			return projection{}, fmt.Errorf("users: block %d: content: %w", b.N, err)
+		}
+		// Only actions on a case are taken for another (FR-AUTH-06), so no block of no case says so.
+		if c.For != "" && (c.Action == actionImported || c.Action == actionProposed || c.Action == actionConfirmed || c.Action == actionActing) {
+			return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner, refuse(b.N, "%s is not taken for another", c.Action))
+		}
+		var ofActing *actingProposal
+		if c.Action == actionConfirmed {
+			var d struct {
+				Proposal string `json:"proposal"`
+			}
+			if json.Unmarshal(c.Data, &d) == nil {
+				ofActing = acting.proposal(d.Proposal)
+			}
+		}
+		if c.Action == actionActing || ofActing != nil {
+			if installing {
+				return projection{}, refuse(b.N, "an acting officer is appointed only after installation")
+			}
+			registered, err := actorCert(b.N, false, byID, nil, c.Actor, c.Role, User{}, false)
+			if err != nil {
+				return projection{}, err
+			}
+			var block *userBlock
+			if !unsigned {
+				signer, err := checkSigned(b.N, e, c.Actor, c.Case)
+				if err != nil {
+					return projection{}, err
+				}
+				if signer != registered {
+					return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner,
+						refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor))
+				}
+				block = &userBlock{n: b.N, env: e, signed: c.Time, registered: [][32]byte{registered}}
+				checked = append(checked, *block)
+			}
+			if c.Action == actionActing {
+				err = acting.propose(b.N, c.ID, c.Actor, auth.Role(c.Role), c.Time, c.Data, byID, block)
+			} else {
+				err = acting.confirm(b.N, ofActing, c.Actor, auth.Role(c.Role), c.Time, c.Data, byID, block)
+			}
+			if err != nil {
+				return projection{}, err
+			}
+			continue
 		}
 		if c.Action == actionImported {
 			if installing {
@@ -398,7 +446,7 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 			waiting = append(waiting, Proposal{ID: id, Proposer: p.proposer, Record: p.rec})
 		}
 	}
-	return projection{users: out, checked: checked, history: history,
+	return projection{users: out, checked: checked, history: history, acting: acting,
 		proposals: waiting, installing: installing, other: other}, nil
 }
 
@@ -667,13 +715,27 @@ func (c confirmationData) matches(n int64, rec User) error {
 	return nil
 }
 
-// PendingChange is a proposal that still waits for its confirmation, and the role that may confirm it.
+// PendingChange is a proposal that still waits for its confirmation, and the role that may confirm it. For an
+// appointment Acting is set, Ends is the appointment it ends early, if it does, and Record is the acting officer's.
 type PendingChange struct {
 	Proposal
 	Confirmer auth.Role
+	Acting    *Appointment
+	Ends      string
 }
 
-// Pending returns the proposals that wait, oldest first. blocks are the blocks of no case, checked when stored.
+// Data is what the confirmation of an appointment shows.
+func (p PendingChange) Data() map[string]any {
+	d := p.Acting.Data()
+	if p.Ends != "" {
+		d["ends"] = p.Ends
+	}
+	return d
+}
+
+// Pending returns the proposals that wait: those of users, oldest first, then those of appointments, oldest first.
+// blocks are the blocks of no case, checked when stored. An appointment whose end has passed is still listed: the
+// caller has the clock.
 func Pending(blocks []ledger.Block) ([]PendingChange, error) {
 	p, err := project(blocks)
 	if err != nil {
@@ -688,6 +750,18 @@ func Pending(blocks []ledger.Block) ([]PendingChange, error) {
 		for _, role := range auth.Roles() {
 			if confirmerMayChange(role, current[w.Record.UserID], w.Record) {
 				out = append(out, PendingChange{Proposal: w, Confirmer: role})
+			}
+		}
+	}
+	for _, w := range p.acting.waiting(current) {
+		for _, role := range auth.Roles() {
+			if confirms(role, w.rec.Role) {
+				c := PendingChange{Proposal: Proposal{ID: w.id, Proposer: w.proposer, Record: current[w.rec.UserID]},
+					Confirmer: role, Acting: &w.rec}
+				if w.ends != nil {
+					c.Ends = w.ends.Proposal
+				}
+				out = append(out, c)
 			}
 		}
 	}

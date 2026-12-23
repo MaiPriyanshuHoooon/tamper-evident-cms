@@ -1,0 +1,161 @@
+package workflow
+
+// Actions of an acting officer (FR-AUTH-06, FR-WF-11, ADR-035). Such a block names in "for" the person acted
+// for, in "role" the role acted in, and is signed with the acting officer's own DSC. It is allowed only while an
+// appointment is in force at the time of saving.
+
+import (
+	"context"
+	"crypto/x509"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
+)
+
+// actingLookup tells the appointment of a user in force at a time, as of the block being checked.
+type actingLookup func(ctx context.Context, userID string, at time.Time) (users.Appointment, bool, error)
+
+// historyActing reads appointments as they were just before block n.
+func historyActing(h users.History, n int64) actingLookup {
+	return func(_ context.Context, userID string, at time.Time) (users.Appointment, bool, error) {
+		a, ok := h.Acting(n, userID, at)
+		return a, ok, nil
+	}
+}
+
+// liveActing is ActingAt for a new block.
+func liveActing(tx *sql.Tx, roots *x509.CertPool, lists *auth.RevocationLists) actingLookup {
+	return func(ctx context.Context, userID string, at time.Time) (users.Appointment, bool, error) {
+		return ActingAt(ctx, tx, userID, at, roots, lists)
+	}
+}
+
+// ActingAt returns the appointment of userID in force at time at, from the ledger as tx sees it. The two blocks
+// that made it must carry signatures that hold: one that somebody put into the database gives no rights.
+//
+// limit: once an appointment was ever proposed, every block of no case is read, as when a case is opened. Until
+// then one query that looks for such a block answers.
+func ActingAt(ctx context.Context, tx *sql.Tx, userID string, at time.Time, roots *x509.CertPool,
+	lists *auth.RevocationLists) (users.Appointment, bool, error) {
+	var proposed bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks WHERE case_ref IS NULL
+		AND position($1::bytea in envelope) > 0)`, []byte(`"content":{"action":"acting.proposed",`)).Scan(&proposed); err != nil {
+		return users.Appointment{}, false, fmt.Errorf("workflow: appointments: %w", err)
+	}
+	if !proposed {
+		return users.Appointment{}, false, nil
+	}
+	h, err := userHistory(ctx, tx)
+	if err != nil {
+		return users.Appointment{}, false, fmt.Errorf("workflow: appointments: %w", err)
+	}
+	a, ok := h.Acting(math.MaxInt64, userID, at)
+	if !ok {
+		return users.Appointment{}, false, nil
+	}
+	err = h.CheckAppointment(ctx, a.Proposal, roots, lists)
+	if errors.Is(err, auth.ErrSigner) {
+		// Somebody wrote it into the database: it gives nothing, and the officer keeps the own role.
+		slog.Error("workflow: an appointment with a signature that does not hold", "proposal", a.Proposal, "err", err)
+		return users.Appointment{}, false, nil
+	}
+	if err != nil {
+		return users.Appointment{}, false, fmt.Errorf("workflow: appointment %s: %w", a.Proposal, err)
+	}
+	return a, true, nil
+}
+
+// OwnMayTake reports whether the officer of role actor may take the action on the case in that role. When it
+// reports false, an acting officer takes it for the person acted for. prior are the blocks of the case.
+func OwnMayTake(c cases.Content, role auth.Role, prior *cases.Log) bool {
+	if CheckRole(c.Action, role) != nil {
+		return false
+	}
+	// An analyst may comment only on a case in which he or she has an item.
+	c.Role = string(role)
+	return c.Action != actionComment || checkComment(c, prior) == nil
+}
+
+// checkActing refuses a block that says "for" unless its actor, whose present record is u, acts for that person
+// in the block's role at the time of saving, and could not take the action in the own role.
+func checkActing(ctx context.Context, c cases.Content, u user, savedAt time.Time, prior *cases.Log, who userLookup,
+	acting actingLookup) error {
+	refused := func(format string, a ...any) error {
+		return fmt.Errorf("%w: %w: "+format, append([]any{cases.ErrRefused, auth.ErrSigner}, a...)...)
+	}
+	a, ok, err := acting(ctx, c.Actor, savedAt)
+	if err != nil {
+		return err
+	}
+	if !ok || a.For != c.For || string(a.Role) != c.Role || !u.active {
+		return refused("%s does not act for %s as %s at this time", c.Actor, c.For, c.Role)
+	}
+	// Asked for, so that the working row of the person acted for is compared with the record too.
+	absent, err := who(ctx, c.For)
+	if err != nil {
+		return err
+	}
+	if !absent.active || absent.role != a.Role {
+		return refused("%s is not an active %s", c.For, c.Role)
+	}
+	if OwnMayTake(c, u.role, prior) {
+		return refused("%s takes %s in the own role", c.Actor, c.Action)
+	}
+	return nil
+}
+
+// checkBothSides refuses an acting officer who would name himself or herself as a party of the action taken for
+// another (FR-WF-11): as analyst of an item, as the present analyst who hands it over, or as a second signer.
+// That the officer did earlier work of the case is refused by checkSelfReview, as for anyone. Data that cannot be
+// read is left to the checks of the action.
+func checkBothSides(c cases.Content, prior *cases.Log) error {
+	if c.For == "" {
+		return nil
+	}
+	var named []string
+	switch c.Action {
+	case actionAssigned:
+		if list, err := ParseAssignment(c.Data); err == nil {
+			for _, a := range list {
+				named = append(named, a.Analyst)
+			}
+		}
+	case actionReassigned:
+		r, err := parseReassignment(c.Data)
+		if err != nil {
+			return nil
+		}
+		by, err := assignedAnalysts(prior)
+		if err != nil {
+			return err
+		}
+		named = append(named, r.analyst)
+		for _, mark := range r.marks {
+			named = append(named, by[mark])
+		}
+	case actionResealAssigned:
+		if _, analyst, err := parseResealAssigned(c.Data); err == nil {
+			named = append(named, analyst)
+		}
+	case actionCorrected:
+		if corr, err := cases.ParseCorrection(c.Data); err == nil {
+			named = append(named, corr.LabManager)
+		}
+	case actionIOChanged:
+		if _, newIO, err := parseIOChange(c.Data); err == nil {
+			named = append(named, newIO)
+		}
+	}
+	if slices.Contains(named, c.Actor) {
+		return fmt.Errorf("%w: %q would be on both sides of %s", ErrSelfReview, c.Actor, c.Action)
+	}
+	return nil
+}

@@ -20,6 +20,7 @@ type Content struct {
 	Role   string          `json:"role"`
 	Data   json.RawMessage `json:"data"`
 	Time   time.Time       `json:"time"` // the signed time
+	For    string          `json:"for"`  // whom an acting officer acts for (FR-AUTH-06)
 }
 
 // ReadContent reads signed content.

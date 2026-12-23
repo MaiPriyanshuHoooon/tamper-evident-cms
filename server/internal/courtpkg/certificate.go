@@ -55,6 +55,7 @@ type certCase struct {
 	items         []*certItem
 	documents     []certDocument
 	labManager    string // who released the reports
+	labManagerFor string // whom that officer acted for, when not the Lab Manager (FR-AUTH-06)
 	released      []releasedReport
 	// versions are the reports of every release; amended says that the case was reopened (FR-WF-16).
 	versions             []workflow.Version
@@ -184,6 +185,7 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
 			c.released, c.labManager, c.lmNames[by] = list.Items, by, name
+			c.labManagerFor = b.Content.For
 			for mark, signer := range signers {
 				byMark[mark].analyst = signer
 			}
@@ -324,7 +326,11 @@ func (c *certCase) labManagerSigns() string {
 	if c.labManager == "" {
 		return "Lab Manager"
 	}
-	return "Lab Manager, " + who(c.lmNames, c.labManager)
+	signs := "Lab Manager, " + who(c.lmNames, c.labManager)
+	if c.labManagerFor != "" {
+		signs += ", acting for " + Clean(c.labManagerFor)
+	}
+	return signs
 }
 
 func (c *certCase) law(out *bytes.Buffer, law, pending string) {

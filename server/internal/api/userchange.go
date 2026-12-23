@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -22,6 +23,7 @@ import (
 const (
 	actionUserProposed  = "user.proposed"
 	actionUserConfirmed = "user.confirmed"
+	actionActing        = "acting.proposed"
 	actionUserChange    = "user.change" // audit action
 )
 
@@ -35,6 +37,13 @@ type userChangeForm struct {
 		Active *bool    `json:"active"`
 	} `json:"record"`
 	Proposal string `json:"proposal"`
+	Acting   *struct {
+		UserID string `json:"user_id"`
+		For    string `json:"for"`
+		From   string `json:"from"` // dates in IST; to is the last day
+		To     string `json:"to"`
+	} `json:"acting"`
+	Ends string `json:"ends"`
 }
 
 // noCaseBlocks returns the blocks of no case, which hold the user changes.
@@ -60,10 +69,12 @@ type userChangeRow struct {
 	Cert       string `json:"cert_sha256"`
 	Active     bool   `json:"active"`
 	ProposedBy string `json:"proposed_by"`
+	// Acting is set for an appointment: the fields above are then those of the acting officer.
+	Acting *actingRow `json:"acting,omitempty"`
 }
 
 // changesToConfirm lists the proposals that wait and that the officer may confirm.
-func changesToConfirm(ctx context.Context, tx *sql.Tx, sess *auth.Session, names map[string]string) ([]userChangeRow, error) {
+func changesToConfirm(ctx context.Context, tx *sql.Tx, sess *auth.Session, names map[string]string, now time.Time) ([]userChangeRow, error) {
 	out := []userChangeRow{}
 	blocks, err := noCaseBlocks(ctx, tx)
 	if err != nil {
@@ -74,12 +85,17 @@ func changesToConfirm(ctx context.Context, tx *sql.Tx, sess *auth.Session, names
 		return nil, err
 	}
 	for _, p := range pending {
-		if p.Confirmer != sess.Role || p.Proposer == sess.UserID {
+		if p.Confirmer != sess.Role || p.Proposer == sess.UserID || p.Acting != nil && !now.Before(p.Acting.Until) {
 			continue
 		}
 		u := p.Record
-		out = append(out, userChangeRow{p.ID, u.UserID, u.Name, string(u.Role), hex.EncodeToString(u.CertSHA256[:]),
-			u.Active, names[p.Proposer]})
+		row := userChangeRow{p.ID, u.UserID, u.Name, string(u.Role), hex.EncodeToString(u.CertSHA256[:]),
+			u.Active, names[p.Proposer], nil}
+		if p.Acting != nil {
+			acting := rowOfAppointment(*p.Acting, names)
+			row.Acting = &acting
+		}
+		out = append(out, row)
 	}
 	return out, nil
 }
@@ -90,13 +106,41 @@ func (a *actions) changeData(ctx context.Context, tx *sql.Tx, f userChangeForm) 
 	if err != nil {
 		return nil, err
 	}
+	if (f.Acting != nil || f.Ends != "") && f.Action != actionActing {
+		return nil, invalidData
+	}
 	switch {
+	case f.Action == actionActing && f.Record == nil && f.Proposal == "" && (f.Acting == nil) != (f.Ends == ""):
+		if f.Ends != "" {
+			return map[string]any{"ends": f.Ends}, nil
+		}
+		from, err := time.ParseInLocation(time.DateOnly, f.Acting.From, ist)
+		last, lastErr := time.ParseInLocation(time.DateOnly, f.Acting.To, ist)
+		if err != nil || lastErr != nil {
+			return nil, invalidData
+		}
+		all, err := users.Project(blocks)
+		if err != nil {
+			return nil, err
+		}
+		a := users.Appointment{UserID: f.Acting.UserID, For: f.Acting.For, From: from, Until: last.AddDate(0, 0, 1)}
+		for _, u := range all {
+			if u.UserID == a.For {
+				a.Role = u.Role // "" for a person who is not there, which the rules refuse
+			}
+		}
+		return a.Data(), nil
 	case f.Action == actionUserConfirmed && f.Record == nil && f.Proposal != "":
 		pending, err := users.Pending(blocks)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range pending {
+			if p.ID == f.Proposal && p.Acting != nil {
+				data := p.Data()
+				data["proposal"] = p.ID
+				return data, nil
+			}
 			if p.ID == f.Proposal {
 				return confirmation(p.ID, p.Record), nil
 			}
@@ -143,7 +187,7 @@ func (a *actions) prepareUserChange(w http.ResponseWriter, r *http.Request, sess
 		return
 	}
 	ctx := r.Context()
-	if f.Action == actionUserProposed || f.Action == actionUserConfirmed {
+	if f.Action == actionUserProposed || f.Action == actionUserConfirmed || f.Action == actionActing {
 		auditlog.About(ctx, f.Action)
 	}
 	id, err := ledger.NewID()
@@ -238,7 +282,7 @@ func (a *actions) saveUserChange(ctx context.Context, sess *auth.Session, id str
 	if err != nil {
 		return none, err
 	}
-	if p.Action != actionUserProposed && p.Action != actionUserConfirmed {
+	if p.Action != actionUserProposed && p.Action != actionUserConfirmed && p.Action != actionActing {
 		return none, notPrepared
 	}
 	auditlog.About(ctx, p.Action)

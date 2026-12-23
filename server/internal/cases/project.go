@@ -96,6 +96,9 @@ func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error
 	if c.Action != actionRegistered && !again {
 		return nil, nil
 	}
+	if c.For != "" { // nobody acts for an IO (FR-AUTH-06)
+		return nil, fmt.Errorf("%w: %w", auth.ErrSigner, refuse(b.N, "a registration is not made for another"))
+	}
 	if c.Role != string(auth.IO) {
 		return nil, refuse(b.N, "only an io registers a case, not %q", c.Role)
 	}

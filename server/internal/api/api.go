@@ -4,11 +4,13 @@
 package api
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/subtle"
 	"crypto/x509"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -33,9 +35,13 @@ type Route struct {
 	Public bool
 	Quiet  bool
 	Roles  []auth.Role
+	// Acting opens the route also to an acting officer whose role acted in is one of Roles (FR-AUTH-06).
+	Acting bool
 	Handle func(http.ResponseWriter, *http.Request, *auth.Session)
 
 	now func() time.Time // the server's clock, for the limit of the audit log; set by Routes
+	// actingRole is the role a user acts in now; set by Routes where Acting is.
+	actingRole func(ctx context.Context, userID string) (auth.Role, error)
 }
 
 // Config is what the endpoints need. Origin is the address of the web pages,
@@ -87,7 +93,7 @@ func Routes(cfg Config) []Route {
 		{Method: "GET", Path: "/api/waiting", Quiet: true, Roles: append(slices.Clone(officers), auth.Auditor), Handle: a.waitingList},
 		{Method: "POST", Path: "/api/users/changes/prepare", Roles: userChangers, Handle: a.prepareUserChange},
 		{Method: "POST", Path: "/api/users/changes/commit", Roles: userChangers, Handle: a.commitUserChange},
-		{Method: "POST", Path: "/api/files", Roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst}, Handle: up.upload},
+		{Method: "POST", Path: "/api/files", Acting: true, Roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst}, Handle: up.upload},
 		{Method: "POST", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.create},
 		{Method: "PUT", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.save},
 		{Method: "PUT", Path: "/api/drafts/{id}/items/{mark}/lock", Roles: []auth.Role{auth.IO}, Handle: d.lock},
@@ -100,6 +106,7 @@ func Routes(cfg Config) []Route {
 		{Method: "GET", Path: "/api/cases/receive", Roles: []auth.Role{auth.Analyst}, Handle: l.receive},
 		{Method: "GET", Path: "/api/cases/return", Roles: []auth.Role{auth.IO}, Handle: l.giveBack},
 		{Method: "GET", Path: "/api/cases/record", Roles: officers, Handle: l.record},
+		{Method: "GET", Path: "/api/acting", Quiet: true, Roles: userChangers, Handle: l.acting},
 		{Method: "GET", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.list},
 		{Method: "GET", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.read},
 	}...)
@@ -130,6 +137,9 @@ func ownPagesOnly(cfg Config, routes []Route) []Route {
 	for i := range routes {
 		routes[i].Handle = OnlyOwnPages(cfg.Origin, routes[i].Handle)
 		routes[i].now = cfg.Now
+		if routes[i].Acting {
+			routes[i].actingRole = cfg.actingRole
+		}
 	}
 	return routes
 }
@@ -266,7 +276,17 @@ func authorise(r *http.Request, rt Route, accounts Accounts) (*auth.Session, int
 		return nil, status
 	}
 	if !slices.Contains(rt.Roles, sess.Role) {
-		return sess, http.StatusForbidden
+		if rt.actingRole == nil {
+			return sess, http.StatusForbidden
+		}
+		acted, err := rt.actingRole(r.Context(), sess.UserID)
+		if err != nil {
+			slog.Error("api: the appointments could not be read", "err", err)
+			return sess, http.StatusInternalServerError
+		}
+		if !slices.Contains(rt.Roles, acted) {
+			return sess, http.StatusForbidden
+		}
 	}
 	if rt.Method != http.MethodGet && rt.Method != http.MethodHead &&
 		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(sess.CSRF)) != 1 {

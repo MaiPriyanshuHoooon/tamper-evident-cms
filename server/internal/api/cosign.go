@@ -153,14 +153,21 @@ func (a *actions) cosigned(ctx context.Context, sess *auth.Session, p pendingAct
 	if err := guardFor(a.cfg, a.lists, sess, "").NotHeld(ctx, p.Case); err != nil {
 		return out, err
 	}
-	err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
+	as := sess
+	var err error
+	if len(p.sigs) == 0 { // only the first signer may act for another
+		if as, err = a.cfg.of(ctx, sess, p.signedContent); err != nil {
+			return out, err
+		}
+	}
+	err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
 		var blocks []ledger.Block
 		var err error
 		if len(p.sigs) == 0 {
-			if err := workflow.CheckRole(p.Action, sess.Role); err != nil {
+			if err := workflow.CheckRole(p.Action, as.Role); err != nil {
 				return err
 			}
-			blocks, err = ownCase(ctx, tx, sess, p.Case)
+			blocks, err = ownCase(ctx, tx, as, p.Case)
 		} else {
 			blocks, err = ledger.CaseBlocks(ctx, tx, p.Case)
 		}
@@ -287,7 +294,7 @@ func (a *actions) waitingList(w http.ResponseWriter, r *http.Request, sess *auth
 		if err != nil {
 			return err
 		}
-		changes, err = changesToConfirm(ctx, tx, sess, names)
+		changes, err = changesToConfirm(ctx, tx, sess, names, a.now())
 		return err
 	})
 	if err != nil {

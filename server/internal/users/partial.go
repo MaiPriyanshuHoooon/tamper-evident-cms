@@ -46,11 +46,13 @@ func RecordBlocks(noCase []ledger.Block, confirmed []int64) ([]ledger.Block, err
 		if err != nil {
 			return nil, refuse(n, "unreadable: %v", err)
 		}
-		c, err := parseConfirmation(n, data)
-		if err != nil {
-			return nil, err
+		var c struct {
+			Proposal string `json:"proposal"`
 		}
-		p, ok := byID[c.proposal]
+		if err := json.Unmarshal(data, &c); err != nil {
+			return nil, refuse(n, "unreadable: %v", err)
+		}
+		p, ok := byID[c.Proposal]
 		if !ok {
 			return nil, refuse(n, "no such proposal")
 		}
@@ -79,7 +81,31 @@ func PartialHistory(blocks []ledger.Block) (History, map[int64][32]byte, error) 
 		if certs[b.N], err = checkSigned(b.N, e, actor, caseRef); err != nil {
 			return History{}, nil, err
 		}
+		if action == actionConfirmed {
+			var d struct {
+				Proposal string `json:"proposal"`
+			}
+			if err := json.Unmarshal(data, &d); err != nil {
+				return History{}, nil, refuse(b.N, "unreadable: %v", err)
+			}
+			if p := h.acting.proposal(d.Proposal); p != nil {
+				if err := p.shows(b.N, data); err != nil {
+					return History{}, nil, err
+				}
+				h.acting.take(b.N, p, nil)
+				continue
+			}
+		}
 		switch action {
+		case actionActing:
+			a, ends, err := h.acting.readProposal(b.N, data)
+			if err != nil {
+				return History{}, nil, err
+			}
+			if ends == nil {
+				a.Proposal = id
+			}
+			h.acting.proposals = append(h.acting.proposals, &actingProposal{n: b.N, id: id, rec: a, ends: ends})
 		case actionProposed:
 			if proposals[id], err = parseProposal(b.N, data); err != nil {
 				return History{}, nil, err

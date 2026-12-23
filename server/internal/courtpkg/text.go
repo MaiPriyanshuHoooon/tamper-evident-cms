@@ -134,7 +134,11 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 		c, e := b.Content, b.Envelope
 		fmt.Fprintf(&out, "\n%d. %s  %s (%s), ledger block %d\n", b.CaseSeq, inIST(e.SavedAt), words(actionWords, c.Action),
 			Clean(c.Action), e.N)
-		fmt.Fprintf(&out, "   By: %s, %s\n", Clean(c.Actor), words(roleWords, c.Role))
+		role := words(roleWords, c.Role)
+		if c.For != "" { // an acting officer (FR-AUTH-06)
+			role += ", acting for " + Clean(c.For)
+		}
+		fmt.Fprintf(&out, "   By: %s, %s\n", Clean(c.Actor), role)
 		items(&out, c.Data)
 		amendment(&out, c.Action, c.Data)
 		if e.Session != 0 {

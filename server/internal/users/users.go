@@ -154,7 +154,7 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 	if err := json.Unmarshal(s.Content, &c); err != nil {
 		return ledger.Block{}, fmt.Errorf("users: content: %w", err)
 	}
-	if c.Action != actionProposed && c.Action != actionConfirmed {
+	if c.Action != actionProposed && c.Action != actionConfirmed && c.Action != actionActing {
 		return ledger.Block{}, fmt.Errorf("users: %q is not a user action", c.Action)
 	}
 	return ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(
@@ -190,6 +190,11 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 			for _, u := range p.users {
 				if u.LastBlock == next.N {
 					return upsert(ctx, tx, u)
+				}
+			}
+			for _, a := range p.acting.proposals {
+				if a.confirmed == next.N {
+					return nil // an appointment changes no user
 				}
 			}
 			return fmt.Errorf("users: block %d changed no user", next.N)

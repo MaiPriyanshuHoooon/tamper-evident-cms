@@ -216,6 +216,7 @@ type blockContent struct {
 	Actor   string          `json:"actor"`
 	Case    string          `json:"case"`
 	Role    string          `json:"role"`
+	For     string          `json:"for"`
 	Data    json.RawMessage `json:"data"`
 }
 
@@ -312,12 +313,26 @@ func (l *lists) holdAlert(ctx context.Context) m {
 }
 
 func (l *lists) dashboard(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	// "as" asks for the dashboard of the role acted in (FR-AUTH-06).
+	role := sess.Role
+	if as := auth.Role(r.URL.Query().Get("as")); as != "" {
+		acted, err := l.cfg.actedIn(r.Context(), sess)
+		if err == nil && as != acted {
+			err = notAllowed
+		}
+		if err != nil {
+			refuse(w, err)
+			return
+		}
+		role = acted
+	}
 	var alert m
+	// Alerts are oversight, which an acting officer does not get.
 	if sess.Role == auth.LabManager {
 		alert = l.holdAlert(r.Context())
 	}
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
-		switch sess.Role {
+		switch role {
 		case auth.IO:
 			return ioDashboard(ctx, tx, sess.UserID)
 		case auth.LabManager:
@@ -645,6 +660,8 @@ func (l *lists) users(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 		if err != nil {
 			return nil, err
 		}
+		// The page of users tells of changes of accounts; appointments are on their own page.
+		pending = slices.DeleteFunc(pending, func(p users.PendingChange) bool { return p.Acting != nil })
 		proposed := map[string]bool{}
 		for _, p := range pending {
 			proposed[p.Record.UserID] = true

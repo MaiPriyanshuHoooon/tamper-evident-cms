@@ -82,7 +82,7 @@ func blockCheck(roots *x509.CertPool, lists *auth.RevocationLists) ledger.CheckF
 			return err
 		}
 		who, relied := recordingUsers(liveUsers(tx))
-		after, err := checkBlock(ctx, dataRules(fileStore{tx: tx}), c, e, cur, prior, who, roots, lists)
+		after, err := checkBlock(ctx, dataRules(fileStore{tx: tx}), c, e, cur, prior, who, liveActing(tx, roots, lists), roots, lists)
 		if err != nil {
 			return err
 		}
@@ -143,13 +143,13 @@ func dataRules(files fileStore) contentCheck {
 }
 
 // checkBlock is the one set of checks of a case action, for a new block (Apply, ApplyAll) and for a stored one
-// (Rebuild, CheckReceived, CheckPackage). cur and prior are the state and the blocks of the case before it, and who tells the users as of the
-// block. In order: the state (Next), the kind and number of signatures, the actor and his role, the data and the
+// (Rebuild, CheckReceived, CheckPackage). cur and prior are the state and the blocks of the case before it, and who and acting tell the users
+// and the acting appointments as of the block. In order: the state (Next), the kind and number of signatures, the actor and his role, the data and the
 // officer (checkContent, which also refuses an action that is not built), the signed time, the signatures.
 // It returns the state after the block. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList is
 // given only after every other check has passed.
 func checkBlock(ctx context.Context, content contentCheck, c cases.Content, e ledger.Envelope, cur State, prior *cases.Log,
-	who userLookup, roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
+	who userLookup, acting actingLookup, roots *x509.CertPool, lists *auth.RevocationLists) (State, error) {
 	a, err := actionOf(c)
 	if err != nil {
 		return State{}, err
@@ -171,10 +171,14 @@ func checkBlock(ctx context.Context, content contentCheck, c cases.Content, e le
 	if err != nil {
 		return State{}, err
 	}
-	if !u.active || string(u.role) != c.Role {
+	if c.For != "" {
+		if err := checkActing(ctx, c, u, e.SavedAt, prior, who, acting); err != nil {
+			return State{}, err
+		}
+	} else if !u.active || string(u.role) != c.Role {
 		return State{}, fmt.Errorf("%w: %w: %s is not an active %s", cases.ErrRefused, auth.ErrSigner, c.Actor, c.Role)
 	}
-	if err := CheckRole(c.Action, u.role); err != nil {
+	if err := CheckRole(c.Action, auth.Role(c.Role)); err != nil {
 		return State{}, err
 	}
 	if err := content(ctx, c, e.SavedAt, cur, prior, who); err != nil {

@@ -185,6 +185,9 @@ func ParseRejection(data json.RawMessage) (r Rejection, err error) {
 // state and the blocks of the case before this one, who tells the users as of the block, and savedAt is when the
 // block was saved.
 func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt time.Time, cur State, prior *cases.Log, who userLookup) error {
+	if err := checkBothSides(c, prior); err != nil {
+		return err
+	}
 	switch c.Action {
 	case actionCorrected:
 		return checkCorrection(ctx, c, prior, who)

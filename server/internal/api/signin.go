@@ -17,6 +17,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
 // maxBody is the largest request without a session, such as a sign-in: an ID, a
@@ -234,6 +235,20 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 		return
 	}
 	me := m{"user_id": sess.UserID, "role": sess.Role, "name": u.Name, "csrf_token": sess.CSRF}
+	if mayStandIn(sess.Role) {
+		a, ok, err := s.cfg.appointment(r.Context(), sess.UserID)
+		var absent users.User
+		if err == nil && ok {
+			absent, _, err = s.accounts.Registered(r.Context(), a.For)
+		}
+		if err != nil {
+			fail(w, "read the appointment of the signed-in user", err)
+			return
+		}
+		if ok {
+			me["acting"] = m{"for": a.For, "name": absent.Name, "role": a.Role, "until": a.Until.UTC().Format(stamp)}
+		}
+	}
 	if n, known := s.accounts.Alerts(r.Context(), sess.Role); known {
 		me["alerts"] = n
 	}

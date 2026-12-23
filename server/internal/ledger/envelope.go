@@ -20,6 +20,7 @@ type Content struct {
 	Actor  string
 	Case   string // empty for user and certificate blocks
 	Data   map[string]any
+	For    string // the user acted for by an acting officer (FR-AUTH-06); empty in one's own role
 	ID     string // the one-time ID, see NewID
 	Role   string
 	Time   time.Time
@@ -49,7 +50,7 @@ func (c Content) Bytes() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ledger: content time: %w", err)
 	}
-	for name, v := range map[string]string{"action": c.Action, "actor": c.Actor, "role": c.Role, "case": c.Case} {
+	for name, v := range map[string]string{"action": c.Action, "actor": c.Actor, "role": c.Role, "case": c.Case, "for": c.For} {
 		if !utf8.ValidString(v) {
 			return nil, fmt.Errorf("ledger: content %s is not valid UTF-8", name)
 		}
@@ -67,6 +68,9 @@ func (c Content) Bytes() ([]byte, error) {
 	}
 	if c.Case != "" {
 		m["case"] = c.Case
+	}
+	if c.For != "" {
+		m["for"] = c.For
 	}
 	raw, err := json.Marshal(m)
 	if err != nil {
@@ -237,7 +241,7 @@ func ReadContent(content []byte) (caseRef, id string, err error) {
 // content bytes and reports whether the content names a case.
 // contentKeys are the only keys signed content may have (SDS §3.1); true marks
 // the required ones.
-var contentKeys = map[string]bool{"action": true, "actor": true, "case": false, "data": true, "id": true, "role": true, "time": true}
+var contentKeys = map[string]bool{"action": true, "actor": true, "case": false, "data": true, "for": false, "id": true, "role": true, "time": true}
 
 // readContent checks signed content against the SDS §3.1 schema and returns
 // its case reference ("" for none) and one-time ID. It is the one place the
@@ -274,6 +278,11 @@ func readContent(content []byte) (caseRef, id string, err error) {
 	}
 	if _, ok := m["case"]; ok {
 		if caseRef, err = text("case"); err != nil {
+			return "", "", err
+		}
+	}
+	if _, ok := m["for"]; ok {
+		if _, err := text("for"); err != nil {
 			return "", "", err
 		}
 	}

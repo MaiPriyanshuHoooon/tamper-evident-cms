@@ -21,6 +21,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
@@ -262,6 +263,19 @@ func SignerBlocks(noCase, blocks []ledger.Block) ([]ledger.Block, users.History,
 		}
 		if action == HoldPlaced {
 			continue
+		}
+		read, err := cases.ReadBlock(b)
+		if err != nil {
+			return nil, users.History{}, fmt.Errorf("block %d: %w", b.N, err)
+		}
+		if c := read.Content; c.For != "" && len(e.Signatures) > 0 {
+			a, ok := h.Acting(b.N, c.Actor, e.SavedAt)
+			absent, known := h.At(b.N, c.For)
+			if !ok || !known || a.For != c.For {
+				return nil, users.History{}, fmt.Errorf("%w: no appointment covers block %d, taken for %q",
+					workflow.ErrCheckFailed, b.N, c.For)
+			}
+			confirmed[a.LastBlock], confirmed[absent.LastBlock] = true, true
 		}
 		for _, s := range e.Signatures {
 			u, ok := h.At(b.N, s.By)
