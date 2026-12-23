@@ -390,18 +390,18 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 	return copyDiffs, signatures, nil
 }
 
-// signatureHolds is the check of one stored signature. err says that it did not hold when its block was saved.
-// later says that it did, and that a list issued after the saving now withdraws the certificate from before it
-// (SDS §3.6). A block stored without a current list passes the first part.
+// signatureHolds is the check of one stored signature. err says that it is not good. later says that it is good in
+// every way but that a list of cancelled DSCs now withdraws the certificate from before the saving (SDS §3.6).
+// Receive refused what the lists it then held withdraw, so such a list reached this server after the block,
+// whatever its date. A block stored without a current list passes.
 func (a *Auditor) signatureHolds(ctx context.Context, lists *auth.RevocationLists, s ledger.Signature, e ledger.Envelope,
 	cert [32]byte) (later bool, err error) {
 	err = auth.CheckStoredSignature(ctx, lists, s, e.Content, a.roots, cert, e.SavedAt)
-	if err != nil && !errors.Is(err, auth.ErrNoCurrentList) {
-		return false, err
+	if err == nil || errors.Is(err, auth.ErrNoCurrentList) {
+		// The lists issued after the saving, at the time of saving, so that only a withdrawal from then or before
+		// is found.
+		_, err = auth.CheckEnded(ctx, lists, s, a.roots, e.SavedAt, e.SavedAt)
 	}
-	// At the time of saving, so that only a withdrawal from then or before is found. The first part has looked at
-	// every list issued by then, so this one is later.
-	_, err = auth.CheckEnded(ctx, lists, s, a.roots, e.SavedAt, e.SavedAt)
 	if errors.Is(err, auth.ErrRevoked) {
 		return true, nil
 	}

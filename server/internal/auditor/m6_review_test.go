@@ -198,14 +198,31 @@ func TestM6B3_ALaterListDoesNotStopTheReleaseOfAnotherHold_FR_ALR_04(t *testing.
 	s.wantHeld(t)
 }
 
-// B3: a signature that was bad when its record was saved still holds.
+// B3 (the scenario of the M8 review): the DSC is withdrawn at 08:40, the list is published at 08:50, the record
+// is signed at 09:00 and the list reaches the Auditor later. The Auditor took the signature in good faith and
+// nothing can be restored: an alert, no hold.
+func TestM6B3_AListPublishedBeforeTheSigningThatArrivesLaterHoldsNothing_FR_SIG_02(t *testing.T) {
+	t.Parallel()
+	s := checkedSite(t)
+	s.withdraw(t, audittest.AN2, -10*time.Minute, -20*time.Minute)
+	s.wantNamed(t, audittest.AN2)
+	s.wantHeld(t)
+	got := ofKind(s.alerts(t), auditor.AlertMismatch)
+	if len(got) != 1 || got[0].Differences[0].What != "withdrawn_later" {
+		t.Fatalf("alerts %+v, want one for a later list", got)
+	}
+}
+
+// B3: a signature that is not good for another reason still holds, also when a later list withdraws the officer.
 func TestM6B3_ASignatureBadAtTheTimeStillHolds_FR_ALR_01(t *testing.T) {
 	t.Parallel()
 	s := checkedSite(t)
-	s.withdraw(t, audittest.AN2, -30*time.Minute, -40*time.Minute)
+	s.withdraw(t, audittest.AN2, 30*time.Minute, -40*time.Minute)
+	// A root that no officer's certificate chains to: no signature was ever good.
+	s.aud = auditor.New(s.svc, s.key, s.clk.Now, audittest.NewPKI(t).Pool)
 	s.check(t)
 	if len(s.held(t)) == 0 {
-		t.Fatal("nothing is held for a signature that was bad when it was made")
+		t.Fatal("nothing is held for a signature that is not good")
 	}
 }
 

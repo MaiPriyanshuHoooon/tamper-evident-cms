@@ -292,18 +292,18 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 			return err
 		}
 	}
-	if crl != nil {
-		if err := CheckNotRevoked(leaf, issuer, crl, receivedAt); err != nil {
-			return err
-		}
-	}
-
 	sig, err := base64.StdEncoding.DecodeString(s.Sig)
 	if err != nil {
 		return fmt.Errorf("auth: decode signature: %w", err)
 	}
 	if err := VerifySignature(leaf, msg, sig); err != nil {
 		return err
+	}
+	// Last of the refusals: ErrRevoked then says that the signature is good in every other way (REVIEW.md D-62).
+	if crl != nil {
+		if err := CheckNotRevoked(leaf, issuer, crl, receivedAt); err != nil {
+			return err
+		}
 	}
 	if notCurrent != nil {
 		return fmt.Errorf("%w: %w", ErrNoCurrentList, notCurrent)

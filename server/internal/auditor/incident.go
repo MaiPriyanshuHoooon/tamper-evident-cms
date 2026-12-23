@@ -712,8 +712,10 @@ func (a *Auditor) holdBlock(ctx context.Context, noCase []ledger.Block, b ledger
 		if !known || !u.Active || u.Role != roles[i] {
 			return err
 		}
-		// A withdrawal by a later list refuses nothing here either (D-62).
-		if _, serr := a.signatureHolds(ctx, lists, s, e, u.CertSHA256); serr != nil {
+		// A list issued after the signing refuses nothing here either (D-62). One issued by then does: this block
+		// comes from the main server, not from what this server received.
+		serr := auth.CheckStoredSignature(ctx, lists, s, e.Content, a.roots, u.CertSHA256, e.SavedAt)
+		if serr != nil && !errors.Is(serr, auth.ErrNoCurrentList) {
 			return err
 		}
 	}
