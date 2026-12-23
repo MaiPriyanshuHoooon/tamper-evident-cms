@@ -14,6 +14,9 @@
 - The texts are written from the signed records. The verifier writes them again and compares.
 - The verifier trusts two things only, both given on the command line from paper: the fingerprint of the Auditor's key and of the root certificate. It never uses the clock of the computer.
 - Server and verifier use the same Go code for signatures, trees, the order and roles of actions, and the texts.
+- `certificate.txt` is one of the texts (FR-CRT-02). It is written from the signed blocks only, and the verifier compares it like the others. It can also be opened on its own, for printing, after the same checks.
+- The certificate is a draft. Its wording is limited to what the documents of this repository give. Everything else is a marked blank.
+- **No format version is added.** No package has left the system, so there is no older package a newer verifier must still accept. The first change of wording after a package has left needs one.
 
 ## Consequences
 - The verifier does not repeat the checks of the data of each action, which need users and files that are not in the package. The Auditor made them; its receipts and checkpoint cover the blocks.

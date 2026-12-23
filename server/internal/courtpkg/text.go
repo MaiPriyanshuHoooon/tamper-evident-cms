@@ -276,6 +276,8 @@ The files
   certificates/, crls/             the certificates of the signatures and the lists of cancelled certificates
   files/                           the released reports, each named by its SHA-256
   timeline.txt                     the custody timeline
+  certificate.txt                  the certificate, pre-filled from the signed records. A draft, to be
+                                   completed and signed
   incidents.txt                    the incidents and holds of the case
   fingerprints.txt                 the fingerprints of the files that the blocks name
   README.txt                       this file

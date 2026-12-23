@@ -46,4 +46,5 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 43 | [Proving one case without showing the ledger](43-proving-one-part-without-the-whole.md) | FR-MRK-03, FR-CRT-05 |
 | 44 | [Checking a file from someone you need not trust](44-checking-without-trusting-the-sender.md) | FR-VER-01 |
 | 46 | [Asking the keeper, not the carrier](46-asking-the-keeper-not-the-carrier.md) | FR-AUD-12 |
+| 47 | [A form filled from the record says only what the record says](47-a-form-filled-from-the-record.md) | FR-CRT-02 |
 | 49 | [Testing a backup by restoring it](49-testing-a-backup-by-restoring-it.md) | NFR-AVL-01 |

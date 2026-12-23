@@ -53,32 +53,54 @@ type pack struct {
 //
 // g.Lists must be able to give every list a signature of the case names.
 func Export(ctx context.Context, g workflow.Guard, by Officer, caseRef string, w io.Writer) error {
-	fail := func(err error) error { return fmt.Errorf("courtpkg: export case %q: %w", caseRef, err) }
+	p, err := prepare(ctx, g, by, caseRef, "case.export")
+	if err == nil {
+		err = p.write(ctx, g, w)
+	}
+	if err != nil {
+		return fmt.Errorf("courtpkg: export case %q: %w", caseRef, err)
+	}
+	return nil
+}
+
+// PrintCertificate writes certificate.txt of the package alone, for printing. It makes every check of Export and
+// refuses as Export does; its audit event is "case.certificate".
+func PrintCertificate(ctx context.Context, g workflow.Guard, by Officer, caseRef string, w io.Writer) error {
+	p, err := prepare(ctx, g, by, caseRef, "case.certificate")
+	if err == nil {
+		_, err = w.Write(p.files[CertificateFile])
+	}
+	if err != nil {
+		return fmt.Errorf("courtpkg: print the certificate of case %q: %w", caseRef, err)
+	}
+	return nil
+}
+
+// prepare makes every check, builds the package up to the reports' bytes and records the audit event.
+func prepare(ctx context.Context, g workflow.Guard, by Officer, caseRef, action string) (pack, error) {
+	var none pack
 	var holder string
 	switch {
 	case by.Role == auth.LabManager && by.ID != "":
 	case by.Role == auth.IO && by.ID != "":
 		holder = by.ID
 	default:
-		return fail(fmt.Errorf("%w: the court package is for the Lab Manager and the IO of the case", workflow.ErrRole))
+		return none, fmt.Errorf("%w: the court package is for the Lab Manager and the IO of the case", workflow.ErrRole)
 	}
 	blocks, err := g.ForCourt(ctx, caseRef, holder)
 	if err != nil {
-		return fail(err)
+		return none, err
 	}
 	p, err := build(ctx, g, caseRef, blocks)
 	if err != nil {
-		return fail(err)
+		return none, err
 	}
 	e := g.Who
-	e.Time, e.UserID, e.Role, e.Action, e.Target, e.Result = g.Now(), by.ID, string(by.Role), "case.export", caseRef, "ok"
+	e.Time, e.UserID, e.Role, e.Action, e.Target, e.Result = g.Now(), by.ID, string(by.Role), action, caseRef, "ok"
 	if err := auditlog.Queue(ctx, g.DB, e); err != nil {
-		return fail(err)
+		return none, err
 	}
-	if err := p.write(ctx, g, w); err != nil {
-		return fail(err)
-	}
-	return nil
+	return p, nil
 }
 
 // build gathers every part of the package but the reports' bytes, and checks the Auditor's answer against the
@@ -185,6 +207,9 @@ func build(ctx context.Context, g workflow.Guard, caseRef string, blocks []ledge
 		return none, err
 	}
 	if p.files[FingerprintsFile], err = Fingerprints(blocks); err != nil {
+		return none, err
+	}
+	if p.files[CertificateFile], err = Certificate(caseRef, blocks, history); err != nil {
 		return none, err
 	}
 	p.files[IncidentsFile] = Incidents(statement)

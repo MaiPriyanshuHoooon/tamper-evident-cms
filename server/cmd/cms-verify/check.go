@@ -86,7 +86,7 @@ func (v *verifier) check(key [32]byte, roots [][32]byte, newer []byte) {
 		v.signatures(roots, newer)
 	})
 	v.step("the released reports are the files that the blocks name", v.reports)
-	v.step("the timeline, incidents, fingerprints and README say what the signed records say", v.texts)
+	v.step("the timeline, certificate, incidents, fingerprints and README say what the signed records say", v.texts)
 }
 
 // read reads a part, and lists it when it cannot.
@@ -632,12 +632,15 @@ func (v *verifier) texts() {
 	}
 	history, _, herr := users.PartialHistory(v.users)
 	if v.statement == nil {
-		for _, name := range []string{courtpkg.TimelineFile, courtpkg.IncidentsFile, courtpkg.ReadmeFile} {
+		for _, name := range []string{courtpkg.TimelineFile, courtpkg.CertificateFile, courtpkg.IncidentsFile,
+			courtpkg.ReadmeFile} {
 			compare(name, nil, errors.New("there is no statement"))
 		}
 	} else {
 		timeline, err := courtpkg.Timeline(v.statement.Case, v.blocks, history)
 		compare(courtpkg.TimelineFile, timeline, errors.Join(herr, err))
+		certificate, err := courtpkg.Certificate(v.statement.Case, v.blocks, history)
+		compare(courtpkg.CertificateFile, certificate, errors.Join(herr, err))
 		compare(courtpkg.IncidentsFile, courtpkg.Incidents(*v.statement), nil)
 		compare(courtpkg.ReadmeFile, courtpkg.Readme(v.statement.Case), nil)
 	}
@@ -646,7 +649,7 @@ func (v *verifier) texts() {
 
 	single := []string{courtpkg.StatementFile, courtpkg.StatementSigFile, courtpkg.CheckpointFile, courtpkg.CheckpointSigFile,
 		courtpkg.KeyFile, courtpkg.ProofsFile, courtpkg.TimelineFile, courtpkg.IncidentsFile, courtpkg.FingerprintsFile,
-		courtpkg.ReadmeFile}
+		courtpkg.ReadmeFile, courtpkg.CertificateFile}
 	for _, name := range v.pkg.names("") {
 		folder, _, inFolder := strings.Cut(name, "/")
 		switch {
