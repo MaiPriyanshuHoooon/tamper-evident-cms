@@ -64,7 +64,7 @@ How to maintain this file:
 6. Several officers can sign at the same time without any being refused; block numbers are given when saved. <!-- FR-LED-06 | shipped -->
 7. With every signature, the signer's full certificate chain and the newest revocation list held at that moment. <!-- FR-SIG-01 | planned -->
 8. Merkle tree over all ledger blocks to RFC 6962, with inclusion proofs for single blocks and consistency proofs showing that the ledger has only been added to. <!-- FR-MRK-01, FR-MRK-02 | shipped -->
-9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | planned P2 -->
+9. Merkle tree over each case's block codes. <!-- FR-MRK-03 | shipped -->
 10. Signatures checked as at the time the Auditor received them, so that a signature can be checked after its certificate has expired. <!-- FR-SIG-02 | planned -->
 11. New revocation lists accepted on removable media as a recorded two-person step; a warning when the newest is more than 7 days old. <!-- FR-SIG-03 | planned P2 -->
 12. The signing program on the officer's computer shows what is about to be signed, opens files with its own picker and works out their fingerprint itself, refuses to sign if it differs, checks each Auditor receipt and warns when one is missing after 5 minutes, and checks the report received at step 10. It reaches the Auditor server directly, read-only, to check receipts. <!-- FR-SIG-04 | planned -->
@@ -107,12 +107,12 @@ How to maintain this file:
 2. Auditor screens: integrity checks, hash-chained ledger, alerts, incidents and audit log. <!-- FR-DASH-03 | planned -->
 3. Status shown as plain text with an icon; refused, mismatch and on-hold states marked in red. <!-- NFR-USE-01 | planned -->
 4. Lab Manager view of turnaround time, time spent at each step, and rejections by unit with reasons. <!-- FR-DASH-04 | planned P2 -->
-5. Court package per case: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed Auditor checkpoint, file fingerprints, incidents and certificates. <!-- FR-CRT-01 | planned P2 -->
+5. Court package per case: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed Auditor checkpoint, file fingerprints, incidents and certificates. <!-- FR-CRT-01 | planned P2 --> *Built: the package itself, without a screen or web address to ask for it.*
 6. Certificate pre-filled under the law that applies: Section 63(4) of the Bharatiya Sakshya Adhiniyam, 2023, with Part A, Part B and every Schedule field; or Section 65B of the Indian Evidence Act, 1872, for a matter pending before 1 July 2024. A Part A for the system's own records is pre-filled for the Lab Manager to sign. <!-- FR-CRT-02 | planned P2 -->
-7. Every incident of a case printed in its court package. <!-- FR-ALR-05 | planned P2 -->
-8. Every case's blocks numbered 1, 2, 3 and so on, with the Auditor's signed count in the court package, so that a missing block is visible. <!-- FR-CRT-05 | planned P2 -->
+7. Every incident of a case printed in its court package. <!-- FR-ALR-05 | shipped -->
+8. Every case's blocks numbered 1, 2, 3 and so on, with the Auditor's signed count in the court package, so that a missing block is visible. <!-- FR-CRT-05 | shipped -->
 9. The record described in court documents as a "hash-chained, add-only ledger with an independent auditor", and nothing more. <!-- FR-CRT-04 | planned P2 -->
-10. Offline verifier program that checks a court package on any computer without access to the system and reports pass, or fail with the exact item. <!-- FR-VER-01 | planned P2 -->
+10. Offline verifier program that checks a court package on any computer without access to the system and reports pass, or fail with the exact item. <!-- FR-VER-01 | shipped -->
 
 ## 8. System Validation
 1. Validation record of this system, signed before it is used for casework: requirements, tests run and results. <!-- FR-LAB-07 | planned P2 -->

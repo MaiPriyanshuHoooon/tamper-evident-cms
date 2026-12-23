@@ -17,13 +17,14 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **CAPA (corrective and preventive action)** (P3): the record of non-conforming work: what happened, the cause, the fix and its closure.
 - **Case reference**: the laboratory's number for a case, such as 311/2026: up to six digits, a slash and the year (D-13).
 - **Case block number**: each case's own running number for its blocks (1, 2, 3…). The Auditor signs the count, so a missing block is visible.
-- **Case Merkle tree / case root** [L 04] (P2): a small Merkle tree over one case's block codes; its root goes into the court package.
+- **Case Merkle tree / case root** [L 04] a small Merkle tree over one case's block codes; its root goes into the court package.
 - **Chain of custody**: the unbroken record of who held or handled evidence, when and why.
 - **Change of IO**: moving a case to another Investigating Officer. The Lab Manager and the new IO both sign one record with the reason. Only the new IO can then sign for the case.
 - **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time). It also proves the time of a signature [L 12].
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.
 - **Correction**: a new signed record that names an earlier record, gives a new value and states the reason. The earlier record is not changed.
-- **Court package** (P2): the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
+- **Case statement**: what the Auditor signs for one case at an export: the number of blocks, the newest code, the case root, the time and every incident.
+- **Court package**: the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
 - **Configuration file**: the file that tells a server program its addresses, folders, keys and certificates. Only the program's account can read it.
 - **Content Security Policy** [L 28]: the instruction a server sends with each page that limits what the page may load and call.
@@ -119,3 +120,4 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Restore drill** [L 49]: a backup is restored into an empty database on a spare computer, the copy is checked and the result is written in a report.
 - **Timer (systemd)** [L 49]: the part of Linux that starts a job at a set time. A job that fails is marked as a failed unit.
 - **Health figures**: the four numbers that a Super Admin's database account may see: size of the database, sessions, their limit and running time.
+- **Verifier (`cms-verify`)**: the program that checks a court package on any computer, without the system and without a network.

@@ -9,7 +9,7 @@ Three programs, built from one Go module:
 |---|---|---|
 | `cms-server` | Server 1 | API, web UI, workflow, ledger writer. `cms-server dblog` runs as a second service: the log forwarder (§6). `backup` and `filecopy` are jobs of their own (§2.9, §5.5) |
 | `cms-auditor` | Auditor server | Keeps every whole block, gives receipts, runs the checks, holds, incidents, audit log, its own screens |
-| `cms-verify` (P2) | Any PC, offline | Verifies a court package |
+| `cms-verify` | Any PC, offline | Verifies a court package |
 
 Planned code layout (created in phase B0):
 ```
@@ -422,7 +422,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 - **Recalculated, not stored.** Each check reads the codes and builds the tree in memory.
 - **Pinpointing:** compare the two trees from the root down and go into each child that differs. The walk ends at the changed blocks.
 - **Proofs:** inclusion (this block is in the tree) and consistency (the old tree is the start of the new one).
-- **Case tree (P2):** the same tree over one case's block codes, for the court package.
+- **Case tree:** the same tree over one case's block codes, in case order, for the court package (`courtpkg.CaseTree`, FR-MRK-03).
 
 ## 5. Checks on records and files
 
@@ -790,6 +790,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 
   - A change of users that the rules do not allow is refused (422 `user_rules`). An action whose signer lost the role or the account is refused (409 `signer_changed`).
   - `limit:` no list is paged. Request bodies of actions and drafts are at most 1 MiB.
+- **Court package** (ADR-028; no web address on `cms-server` yet). `cms-server` asks the Auditor with `POST /cases/{ref}/export` `{"blocks": [ledger numbers]}`, under the same TLS as the block feed. The answer is the signed case statement, the newest signed checkpoint and one inclusion proof for each number. 423 means the case is on hold, 409 that no checkpoint covers every block yet.
+- **`cms-verify`:** `-auditor <sha256> -root <sha256> [-root …] [-crl file] <ZIP or folder>`. Exit code 0 passed, 1 a check failed, 2 the check could not be made.
 - **Endpoints without a sign-in** (first users and account set-up; nobody has an account yet, the DSC proves the officer):
 
 | Call | Body | Answer |

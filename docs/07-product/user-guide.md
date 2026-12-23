@@ -275,7 +275,48 @@ A drill shows that a backup can be restored. It uses a spare computer and change
 
 The system does not tell you when a nightly backup fails. The named server person looks for this every working day.
 
-## 8. Status words
+## 8. Checking a court package (courts and defence experts)
+*This section is for a person who has never used the system.*
+
+**What the system is.** A police forensic laboratory records every step on digital evidence in a hash-chained, add-only ledger with an independent auditor. Each entry is a **block**. A block holds the fingerprint of the block before it. A second server, the **Auditor**, keeps its own copy and signs what it holds.
+
+**What you receive.** A **court package**: one ZIP file about one case. It holds the case's blocks, the released reports, a timeline in plain words, every incident on record, and the proofs that tie them together. `README.txt` in the package lists each file.
+
+**What you need, and where to get it.** Never take these from the package.
+- The program `cms-verify` (Linux) or `cms-verify.exe` (Windows). It is one file, with nothing to install.
+- The signed paper from the installation of the system. It gives the fingerprint of the Auditor's key, of the root certificate and of the program.
+
+**How to check**
+1. Use a computer of your own. It needs no network.
+2. Check the program first. Linux: `sha256sum cms-verify`. Windows: `certutil -hashfile cms-verify.exe SHA256`. The result must be the one on paper.
+3. Run, with the two fingerprints from the paper:
+```
+cms-verify -auditor <Auditor's key> -root <root certificate> package.zip
+```
+   Give `-root` once for each root certificate on paper. A folder with the unpacked package also works.
+4. If you have obtained a newer list of cancelled certificates yourself, add `-crl <file>`.
+
+**Reading the result**
+- `RESULT: PASSED`: every check passed. Each `PASS:` line says what was checked.
+- `RESULT: FAILED`: each `FAIL:` line names the file and what is wrong. All faults are listed. One fault can cause others: after a missing block, later steps appear out of order.
+- `NOTE:` lines are not failures. Read them. For example, the Auditor marked a block as received late.
+- If the program says the check could not be made, nothing was checked.
+
+**What a pass shows**
+- The case's blocks are all there, in order, and are those the Auditor signed.
+- Each custody or decision step carries a valid signature of the officer named.
+- The released reports, the timeline and the incidents match the signed records.
+
+**What a pass does not show**
+- That what an officer wrote or examined is correct.
+- Anything about the evidence before it was first recorded.
+- Who performed a step that carries no signature (comments, downloads and the like). The timeline says which these are.
+- That no newer block was added after the date in `incidents.txt`.
+- The checks of the content of each step, such as whether a named officer held a role, were made by the Auditor when it received the step. The program does not repeat them.
+
+**Making a package (laboratory).** The package is made for a released case, for the Lab Manager or the case's Investigating Officer. It is refused while the case is on hold, while a check of the case fails, or until the Auditor has checked every block of it (its next full check). *There is no screen or web address for this yet.*
+
+## 9. Status words
 | Shown | Means |
 |---|---|
 | ✓ Completed / Matches | Done, or the check passed |

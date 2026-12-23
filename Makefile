@@ -18,7 +18,8 @@ build: web/node_modules
 # Windows as the installation guide says. `go version -m` shows the commit.
 release: web/node_modules
 	rm -rf dist && mkdir dist
-	cd server && CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-server ./cmd/cms-auditor
+	cd server && CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-server ./cmd/cms-auditor ./cmd/cms-verify
+	cd server && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-verify
 	cd server && CGO_ENABLED=1 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-signer
 	cd web && npm run build && cp -r dist ../dist/web
 	cp -r deploy/systemd dist/systemd

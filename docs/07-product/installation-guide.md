@@ -132,6 +132,7 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 | `cms-auditor` | Auditor server |
 | `cms-signer` (for the build computer's system) | Officers' computers |
 | `systemd/` | The units of the nightly jobs, on both servers (section 13) |
+| `cms-verify`, `cms-verify.exe` | Courts and defence experts, with a court package |
 | `VERSION`, `SHA256SUMS` | With the files |
 
 - `VERSION` must not end in `-dirty`. That means the copy had changes that are not in the release.
@@ -433,7 +434,18 @@ openssl pkey -in backup.key -pubout -out backup.pub
 - **Nobody can sign in or sign with a DSC when the newest list of its authority is past its next update.** The log then says "past its next update".
 - Who brings the new lists, and how often, is **not decided** (question Q9). Decide this before installation: ______________________
 - Loading later root certificates and lists as a two-person step: **Not available yet (feature F8.6).**
-- Phase 2: the Auditor's public key and the verifier's fingerprint, printed on paper and signed. **Not available yet (feature F8.7).**
+
+**Fingerprints on paper, for checking court packages**
+Print these at installation and have them signed. A court needs them, and must not take them from a court package.
+
+| What | How to work it out | Fingerprint |
+|---|---|---|
+| The Auditor's signing key | `openssl pkey -pubin -in auditor-signing.pub -outform DER \| sha256sum` | |
+| The root certificate (one line for each) | `openssl x509 -in <root certificate> -outform DER \| sha256sum` | |
+| The program `cms-verify` | the line for it in `SHA256SUMS` | |
+| The program `cms-verify.exe` | the line for it in `SHA256SUMS` | |
+
+- A new release has new program fingerprints. Keep the old sheets with the packages made under them.
 
 ## 10. Evidence storage and the Auditor server
 
