@@ -28,6 +28,7 @@ const KINDS: Record<string, string> = {
   held_block: "A record was saved on a held case",
   refused: "A record was refused",
   restored: "Auditor server restored from a backup",
+  report_mismatch: "A report that reached an officer differs",
 };
 
 export const alertTitle = (kind: string) => KINDS[kind] ?? "Alert";
@@ -46,6 +47,8 @@ const fieldName = (d: Difference) => d.field || (d.table === "files" || d.table 
 
 export function DifferenceTable({ differences }: { differences: Difference[] }) {
   if (differences.length === 0) return <p className="empty">No record that differs is named.</p>;
+  // A report that differed is what an officer received, not what the main server's tables hold.
+  const report = differences.every((d) => d.field === "report");
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Records that differ">
       <table className="differences">
@@ -54,14 +57,14 @@ export function DifferenceTable({ differences }: { differences: Difference[] }) 
             <th scope="col">Record</th>
             <th scope="col">Field</th>
             <th scope="col">Ledger (Auditor's copy)</th>
-            <th scope="col">On the main server</th>
+            <th scope="col">{report ? "Received by the officer" : "On the main server"}</th>
           </tr>
         </thead>
         <tbody>
           {differences.map((d, i) => (
             <tr className="alert-row" key={i}>
               <td>
-                {TABLES[d.table] ?? plainWords(d.table)}
+                {d.field === "report" ? "Report of item" : TABLES[d.table] ?? plainWords(d.table)}
                 {d.key && <span className="sub mono">{d.key}</span>}
                 <span className="sub">
                   {[d.case && `Case ${d.case}`, (d.block || d.ledger_block) ? `Block ${d.block || d.ledger_block}` : ""].filter(Boolean).join(" · ")}
