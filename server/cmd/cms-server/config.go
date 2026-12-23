@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
@@ -138,7 +137,7 @@ func load(ctx context.Context, path string) (_ *server, err error) {
 		return nil, wrong("auditor_fingerprint", errors.New("must be 64 hexadecimal characters"))
 	}
 	copy(s.fingerprint[:], raw)
-	if s.auditorKey, err = readPublicKey(c.AuditorKey); err != nil {
+	if s.auditorKey, err = settings.ReadPublicKey(c.AuditorKey); err != nil {
 		return nil, wrong("auditor_key", err)
 	}
 	s.lists = &crlfolder.Folder{Dir: c.CRLDir, Program: "cms-server"}
@@ -243,23 +242,4 @@ func resolve(path string) (string, error) {
 		return "", err
 	}
 	return filepath.Abs(p)
-}
-
-func readPublicKey(path string) (*ecdsa.PublicKey, error) {
-	blocks, err := settings.PEM(path, "PUBLIC KEY")
-	if err != nil {
-		return nil, err
-	}
-	if len(blocks) != 1 {
-		return nil, errors.New("must hold one public key")
-	}
-	parsed, err := x509.ParsePKIXPublicKey(blocks[0])
-	if err != nil {
-		return nil, err
-	}
-	key, ok := parsed.(*ecdsa.PublicKey)
-	if !ok || key.Curve != elliptic.P256() {
-		return nil, errors.New("the Auditor's key must be ECDSA P-256")
-	}
-	return key, nil
 }

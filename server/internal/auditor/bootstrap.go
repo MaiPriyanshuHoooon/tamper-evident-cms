@@ -26,8 +26,10 @@ var Migrations fs.FS = func() fs.FS {
 // Bootstrap prepares the Auditor's database. The person installing the Auditor
 // server runs it, signed in as the PostgreSQL superuser. It is safe to run again.
 //
-// It makes cms_owner (nobody signs in as it; it owns the tables) and cms_auditor,
-// the service account. It sets no password: that is done with psql's \password.
+// It makes cms_owner (nobody signs in as it; it owns the tables), cms_auditor,
+// the service account, and cms_auditor_backup, which only reads and makes the
+// backup (FR-ADM-05); its rights on the tables come from the migrations. It sets
+// no password: that is done with psql's \password.
 // No account of the main server may connect to this database (NFR-SEC-02).
 func Bootstrap(ctx context.Context, conn *sql.DB) error {
 	var name string
@@ -50,15 +52,19 @@ func Bootstrap(ctx context.Context, conn *sql.DB) error {
 			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_auditor') THEN
 				CREATE ROLE cms_auditor LOGIN;
 			END IF;
+			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cms_auditor_backup') THEN
+				CREATE ROLE cms_auditor_backup LOGIN;
+			END IF;
 		END $$`,
 		`ALTER ROLE cms_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`ALTER ROLE cms_auditor NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
+		`ALTER ROLE cms_auditor_backup NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
 		`REVOKE ALL ON DATABASE ` + db + ` FROM PUBLIC`,
-		`GRANT CONNECT ON DATABASE ` + db + ` TO cms_auditor`,
+		`GRANT CONNECT ON DATABASE ` + db + ` TO cms_auditor, cms_auditor_backup`,
 		`ALTER DATABASE ` + db + ` OWNER TO cms_owner`,
 		`ALTER SCHEMA public OWNER TO cms_owner`,
 		`REVOKE ALL ON SCHEMA public FROM PUBLIC`,
-		`GRANT USAGE ON SCHEMA public TO cms_auditor`,
+		`GRANT USAGE ON SCHEMA public TO cms_auditor, cms_auditor_backup`,
 		// db.Migrate expects this table.
 		`CREATE TABLE IF NOT EXISTS schema_migrations (
 			version    text PRIMARY KEY,
@@ -73,16 +79,18 @@ func Bootstrap(ctx context.Context, conn *sql.DB) error {
 			return fmt.Errorf("auditor bootstrap: %w\n%s", err, s)
 		}
 	}
-	// A membership made by hand could give the service account the owner's
-	// power to drop the add-only triggers.
-	var member bool
-	err = conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_auth_members
-		WHERE member = (SELECT oid FROM pg_roles WHERE rolname = 'cms_auditor'))`).Scan(&member)
-	if err != nil {
-		return fmt.Errorf("auditor bootstrap: check memberships: %w", err)
-	}
-	if member {
-		return errors.New("auditor bootstrap: cms_auditor is a member of another account: revoke it, then run again")
+	// A membership made by hand could give an account the owner's power to drop
+	// the add-only triggers.
+	for _, account := range []string{"cms_auditor", "cms_auditor_backup"} {
+		var member bool
+		err = conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_auth_members
+			WHERE member = (SELECT oid FROM pg_roles WHERE rolname = $1))`, account).Scan(&member)
+		if err != nil {
+			return fmt.Errorf("auditor bootstrap: check memberships: %w", err)
+		}
+		if member {
+			return fmt.Errorf("auditor bootstrap: %s is a member of another account: revoke it, then run again", account)
+		}
 	}
 	return nil
 }

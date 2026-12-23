@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/backup"
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
@@ -39,7 +40,7 @@ func copyFiles(ctx context.Context, configPath string) (err error) {
 	if err != nil {
 		return err
 	}
-	conn, hide, err := openBackupAccount(ctx, c.Database)
+	conn, hide, err := backup.SignIn(ctx, c.Database, backupAccount)
 	if err != nil {
 		return err
 	}

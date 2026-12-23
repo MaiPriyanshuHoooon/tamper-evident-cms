@@ -7,6 +7,8 @@
 //
 //	cms-auditor install -db <superuser database URL>
 //	cms-auditor serve -config <file>
+//	cms-auditor backup -config <file>
+//	cms-auditor restore-drill -config <file> -key <private key> -in <backup> -report <file>
 package main
 
 import (
@@ -38,7 +40,11 @@ const usage = `usage:
   cms-auditor install -db <URL>    prepare the Auditor's database (as the PostgreSQL superuser)
   cms-auditor serve -config <file> receive blocks and run the checks
   cms-auditor restored -config <file>
-                                   after the Auditor's database was restored from a backup: hold the whole ledger`
+                                   after the Auditor's database was restored from a backup: hold the whole ledger
+  cms-auditor backup -config <file>
+                                   make one encrypted backup of the Auditor's database
+  cms-auditor restore-drill -config <file> -key <file> -in <backup> -report <file>
+                                   restore a backup into an empty database, check it and write the report`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -71,6 +77,8 @@ func run(args []string) error {
 			return err
 		}
 		return restored(context.Background(), *path)
+	case "backup", "restore-drill":
+		return backupCommand(flags, args[1:])
 	}
 	return errors.New(usage)
 }
@@ -90,7 +98,7 @@ func install(ctx context.Context, url string) (err error) {
 	if err := db.Migrate(ctx, conn, auditor.Migrations); err != nil {
 		return err
 	}
-	fmt.Println(`the Auditor's database is ready; set the service account's password with psql: \password cms_auditor`)
+	fmt.Println(`the Auditor's database is ready; set the passwords with psql: \password cms_auditor and \password cms_auditor_backup`)
 	return nil
 }
 

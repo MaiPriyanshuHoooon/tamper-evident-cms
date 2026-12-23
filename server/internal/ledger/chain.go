@@ -30,8 +30,14 @@ func CheckChain(blocks []Block) error {
 
 // CheckStored is CheckChain on the stored ledger, with one block in memory at a time.
 func CheckStored(ctx context.Context, conn *sql.DB) error {
+	return CheckTable(ctx, conn, "ledger_blocks")
+}
+
+// CheckTable is CheckStored on a table of blocks with the columns of ledger_blocks, as the Auditor's table blocks
+// has them. table is a name from the program, never from input.
+func CheckTable(ctx context.Context, conn *sql.DB, table string) error {
 	rows, err := conn.QueryContext(ctx,
-		`SELECT n, case_ref, case_seq, action_id, alg, code, envelope FROM ledger_blocks ORDER BY n`)
+		`SELECT n, case_ref, case_seq, action_id, alg, code, envelope FROM `+table+` ORDER BY n`)
 	if err != nil {
 		return fmt.Errorf("ledger: read: %w", err)
 	}

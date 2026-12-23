@@ -24,8 +24,6 @@ import (
 	"syscall"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
 )
 
 const usage = `usage:
@@ -136,34 +134,12 @@ func bootstrap(ctx context.Context, url string) error {
 	return onDatabase(url, "postgres", func(conn *sql.DB) error { return db.BootstrapHealth(ctx, conn, system) })
 }
 
-// openDatabase reads the address of a database. Its hide removes the password
-// from an error of the driver before the error is shown.
-func openDatabase(url string) (conn *sql.DB, hide func(error) error, err error) {
-	return openDatabaseNamed(url, "")
-}
-
-// openDatabaseNamed is openDatabase on another database of the same server, when name is not empty.
-func openDatabaseNamed(url, name string) (conn *sql.DB, hide func(error) error, err error) {
-	cfg, err := pgx.ParseConfig(url)
-	if err != nil {
-		// The driver's message can repeat the address, so it is not shown.
-		return nil, nil, errors.New("the database address cannot be read")
-	}
-	if name != "" {
-		cfg.Database = name
-	}
-	hide = func(err error) error {
-		if err == nil || cfg.Password == "" || !strings.Contains(err.Error(), cfg.Password) {
-			return err
-		}
-		return errors.New(strings.ReplaceAll(err.Error(), cfg.Password, "(password)"))
-	}
-	return stdlib.OpenDB(*cfg), hide, nil
-}
+// openDatabase is db.Open on the database that the address names.
+func openDatabase(url string) (*sql.DB, func(error) error, error) { return db.Open(url, "") }
 
 // onDatabase runs one installation command on the database at url, or on the one named.
 func onDatabase(url, name string, f func(*sql.DB) error) (err error) {
-	conn, hide, err := openDatabaseNamed(url, name)
+	conn, hide, err := db.Open(url, name)
 	if err != nil {
 		return err
 	}

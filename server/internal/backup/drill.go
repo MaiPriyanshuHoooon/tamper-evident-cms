@@ -1,0 +1,226 @@
+package backup
+
+// The restore drill (NFR-AVL-01): a backup is restored into an empty database, the copy is checked and the result
+// is written down. It places no hold and works on no database that holds a table.
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+)
+
+// DrillConfig are the entries that the configuration of every drill has.
+type DrillConfig struct {
+	Database   string `json:"database"`    // URL of an empty database
+	AuditorKey string `json:"auditor_key"` // PEM, the Auditor's public signing key
+}
+
+// Drill is one restore drill.
+type Drill struct {
+	DrillConfig
+	Key, In, Report string // the private key, the backup and the report to write
+	Blocks          string // the table of the blocks: a name from the program
+	// Compare, when set, compares a copy that passed the other checks with the running Auditor. It returns what it
+	// did, for the report.
+	Compare func(ctx context.Context, restored *sql.DB, auditorKey *ecdsa.PublicKey) (string, error)
+}
+
+type drillResult struct{ sum, last, auditor string }
+
+var ist = time.FixedZone("IST", 5*3600+1800)
+
+// Run does the drill and writes its report. It is nil only when the result is PASSED.
+func (d Drill) Run(ctx context.Context) error {
+	if _, err := os.Lstat(d.Report); !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("restore-drill: the report %s exists already, or cannot be looked at: give a new file name", d.Report)
+	}
+	started := time.Now()
+	r := drillResult{sum: "not worked out", last: "none"}
+	if d.Compare != nil {
+		r.auditor = "not compared"
+	}
+	cause := d.check(ctx, &r)
+
+	result := "PASSED"
+	if cause != nil {
+		result = "FAILED"
+	}
+	text := fmt.Sprintf("Result: %s\nBackup: %s\nSHA-256 of the backup: %s\nStarted: %s IST\nTime taken: %d seconds\nLast record: %s\n",
+		result, filepath.Base(d.In), r.sum, started.In(ist).Format("2006-01-02 15:04:05"), int(time.Since(started).Seconds()), r.last)
+	if r.auditor != "" {
+		text += "Auditor: " + oneLine(r.auditor) + "\n"
+	}
+	if cause != nil {
+		text += "Reason: " + oneLine(cause.Error()) + "\n"
+	}
+	err := WriteNewFile(d.Report, ".drill-*", func(w io.Writer) error {
+		_, err := io.WriteString(w, text)
+		return err
+	})
+	if err != nil {
+		return errors.Join(fmt.Errorf("restore-drill: the report was not written: %w", err), cause)
+	}
+	if cause != nil {
+		return fmt.Errorf("restore-drill: FAILED (report %s): %w", d.Report, cause)
+	}
+	fmt.Println("restore-drill: PASSED, report:", d.Report)
+	return nil
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// check fills r as it goes, so that the report of a failed drill says how far it came.
+func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
+	f, err := os.Open(d.In)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return fmt.Errorf("read the backup: %w", err)
+	}
+	r.sum = hex.EncodeToString(h.Sum(nil))
+
+	auditorKey, err := settings.ReadPublicKey(d.AuditorKey)
+	if err != nil {
+		return fmt.Errorf("configuration: auditor_key: %w", err)
+	}
+	conn, hide, err := db.Open(d.Database, "")
+	if err != nil {
+		return fmt.Errorf("configuration: database: %w", err)
+	}
+	defer func() { err = hide(errors.Join(err, conn.Close())) }()
+	// Before anything else: a database in use is never written to.
+	var used int
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\_%' AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')`).
+		Scan(&used); err != nil {
+		return fmt.Errorf("the empty database: %w", err)
+	}
+	if used > 0 {
+		return errors.New("the database of the drill is not empty: it was left as it was")
+	}
+
+	private, err := ReadPrivateKey(d.Key)
+	if err != nil {
+		return fmt.Errorf("the private key: %w", err)
+	}
+	// The whole backup is accepted before anything of it is restored.
+	if err := openFrom(io.Discard, f, private); err != nil {
+		return fmt.Errorf("the backup was not opened: %w", err)
+	}
+	if err := restore(ctx, d.Database, f, private); err != nil {
+		return err
+	}
+
+	var last int64
+	if err := conn.QueryRowContext(ctx, `SELECT coalesce(max(n), 0) FROM public.`+d.Blocks).Scan(&last); err != nil {
+		return fmt.Errorf("the restored copy: %w", err)
+	}
+	r.last = strconv.FormatInt(last, 10)
+	if err := ledger.CheckTable(ctx, conn, "public."+d.Blocks); err != nil {
+		return err
+	}
+	if err := checkReceipts(ctx, conn, d.Blocks, auditorKey); err != nil {
+		return err
+	}
+	if d.Compare != nil {
+		r.auditor, err = d.Compare(ctx, conn, auditorKey)
+	}
+	return err
+}
+
+// openFrom opens the backup from the start of the file, under the file's own name.
+func openFrom(out io.Writer, f *os.File, private *ecdh.PrivateKey) error {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	return Open(out, f, private, filepath.Base(f.Name()))
+}
+
+// restore gives the dump to pg_restore as it is opened: the plain dump never reaches a disk. It restores all or
+// nothing, and without the owners and rights, so the server of the drill needs none of the system's accounts.
+func restore(ctx context.Context, database string, f *os.File, private *ecdh.PrivateKey) error {
+	cmd, complaint, err := program(ctx, database, "pg_restore", "--single-transaction", "--no-owner", "--no-privileges")
+	if err != nil {
+		return err
+	}
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return fmt.Errorf("pg_restore: %w", err)
+	}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("pg_restore: %w", err)
+	}
+	to := &keptError{w: in}
+	opened := openFrom(to, f, private)
+	var killed error
+	if opened != nil && to.err == nil { // the backup failed, not the program: stop it before it sees an end
+		killed = cmd.Process.Kill()
+	}
+	closed := in.Close()
+	ran := cmd.Wait()
+	switch {
+	case opened != nil && to.err == nil:
+		return errors.Join(fmt.Errorf("the backup was not opened: %w", opened), killed)
+	case ran != nil:
+		// Only the program's own lines: what follows them can quote the data.
+		var said []string
+		for _, line := range strings.Split(string(complaint.b), "\n") {
+			if strings.HasPrefix(line, "pg_restore:") {
+				said = append(said, line)
+			}
+		}
+		return fmt.Errorf("pg_restore: %w: %s", ran, strings.Join(said, " "))
+	}
+	return errors.Join(opened, closed)
+}
+
+// checkReceipts checks every receipt against its block and the Auditor's key. A block without one waits for it
+// and is no fault. The blocks have passed CheckTable, so their codes are those of their bytes.
+func checkReceipts(ctx context.Context, conn *sql.DB, blocks string, key *ecdsa.PublicKey) error {
+	rows, err := conn.QueryContext(ctx, `SELECT r.n, r.alg, r.code, r.received_at, r.late, r.sig, b.code, b.case_ref, b.case_seq
+		FROM public.receipts r LEFT JOIN public.`+blocks+` b ON b.n = r.n ORDER BY r.n`)
+	if err != nil {
+		return fmt.Errorf("the restored receipts: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r ledger.Receipt
+		var code, blockCode []byte
+		var caseRef sql.NullString
+		var caseSeq sql.NullInt64
+		if err := rows.Scan(&r.N, &r.Alg, &code, &r.Time, &r.Late, &r.Sig, &blockCode, &caseRef, &caseSeq); err != nil {
+			return fmt.Errorf("the restored receipts: %w", err)
+		}
+		if !bytes.Equal(code, blockCode) {
+			return fmt.Errorf("block %d: it is not the block that the Auditor receipted", r.N)
+		}
+		copy(r.Code[:], code)
+		r.CaseRef, r.CaseSeq, r.Time = caseRef.String, caseSeq.Int64, r.Time.UTC()
+		if err := r.Verify(key); err != nil {
+			return fmt.Errorf("block %d: its receipt: %w", r.N, err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("the restored receipts: %w", err)
+	}
+	return nil
+}
