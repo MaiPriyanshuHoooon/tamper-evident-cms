@@ -1,7 +1,7 @@
 package auditor
 
 // The holds (FR-ALR-01, FR-ALR-03, SDS §3.6 check 7, §7). Only the Auditor's own checks place one; nothing that
-// the main server says does. A hold is one incident, numbered by an alert.
+// the main server says does. (A receipt that the main server shows is this server's own signature, not its word.) A hold is one incident, numbered by an alert.
 
 import (
 	"context"

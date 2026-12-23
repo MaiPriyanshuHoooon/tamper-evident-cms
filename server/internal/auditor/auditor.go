@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
@@ -73,6 +74,8 @@ type Auditor struct {
 	// in its own database.
 	roots *x509.CertPool
 	lists *auth.RevocationLists
+	// unheld is the highest block that the last quick comparison found receipted by this server and not held.
+	unheld atomic.Int64
 	// limit is of the entries of calls on the officers' address without a good certificate.
 	limit *auditlog.Limit
 	// started is when New ran: the 60 seconds without a comparison count from it until one has finished.
@@ -105,8 +108,9 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 }
 
 // receive is Receive with the receipt that the main server holds for the block, if any. After this server was
-// restored from a backup, the blocks it lost come again with their receipts (SDS §7.1). A receipt that this
-// server's key signed proves what the block of that number was: a block that differs is refused, and the same
+// restored from a backup, the blocks it lost come again with their receipts (SDS §7.4). A receipt that this
+// server's key signed proves that it had the block of that number, so the ledger is held if it was not already
+// (wentBack), and it proves what the block was: a block that differs is refused, and the same
 // block is stored with that receipt, as it was before the loss, also during a hold. Nothing new is stated, so it
 // is not judged or marked late a second time.
 func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.Time, old *ledger.Receipt) (ledger.Receipt, error) {
@@ -215,6 +219,10 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 	if old != nil && old.N == b.N && old.Verify(a.key.Public()) == nil {
 		if old.Code != b.Code {
 			return none, refuse(1, "block %d is not the block that this server gave a receipt for", b.N)
+		}
+		// It had this block and does not now.
+		if err := a.wentBack(ctx, tx, b.N); err != nil {
+			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 		}
 		// The time of the first receipt, so that check 6 of a later block counts from it.
 		if err := a.storeBlock(ctx, tx, b, e, old.Time); err != nil {

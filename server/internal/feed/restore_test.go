@@ -58,6 +58,15 @@ func (s *restoreSite) sender(t *testing.T) *feed.Sender {
 // restore puts the Auditor's database back to block kept, an hour later, and runs what the installation guide says.
 func (s *restoreSite) restore(t *testing.T) {
 	t.Helper()
+	s.goBack(t)
+	if err := s.aud.Restored(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// goBack puts the Auditor's database back to block kept, an hour later.
+func (s *restoreSite) goBack(t *testing.T) {
+	t.Helper()
 	tx, err := s.db.Begin()
 	if err != nil {
 		t.Fatal(err)
@@ -75,8 +84,17 @@ func (s *restoreSite) restore(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.clk.T = s.clk.T.Add(time.Hour)
-	if err := s.aud.Restored(context.Background()); err != nil {
+}
+
+// wantOneHold expects one hold, on the whole ledger.
+func (s *restoreSite) wantOneHold(t *testing.T) {
+	t.Helper()
+	holds, err := s.aud.Holds(context.Background())
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(holds) != 1 || holds[0].CaseRef != "" || !holds[0].Released.IsZero() {
+		t.Fatalf("holds %+v: want the whole ledger held, once", holds)
 	}
 }
 
@@ -118,6 +136,7 @@ func TestRestore_TheLostBlocksAreSentAgain_FR_AUD_13(t *testing.T) {
 		}
 	}
 	s.caughtUp(t, s.n+1)
+	s.wantOneHold(t)
 	if rows(t, s.main.admin) != before {
 		t.Fatal("the main server's receipts changed")
 	}
@@ -216,4 +235,22 @@ func TestRestore_TwoSendersAtOnce_FR_AUD_13(t *testing.T) {
 	}
 	wg.Wait()
 	s.caughtUp(t, s.n)
+}
+
+// Nobody ran `restored`: the catch-up must not hide that the Auditor went back.
+func TestRestore_WithoutTheCommandTheCatchUpHoldsTheLedger_FR_AUD_13(t *testing.T) {
+	t.Parallel()
+	s := newRestoreSite(t)
+	running := s.sender(t)
+	send(t, running, 0)
+	s.goBack(t)
+	if err := running.CatchUp(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s.caughtUp(t, s.n)
+	s.wantOneHold(t)
+	s.main.append(t, "318/2026")
+	if _, err := running.Send(context.Background()); !errors.Is(err, feed.ErrHeld) {
+		t.Fatalf("Send = %v, want the new block held", err)
+	}
 }

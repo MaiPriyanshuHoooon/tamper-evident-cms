@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"time"
@@ -770,4 +771,26 @@ func (a *Auditor) Restored(ctx context.Context) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// wentBack places the hold of Restored when this server finds by itself that it has lost block n: it holds its own
+// receipt for a block that it does not have, so nobody need have run `cms-auditor restored`. While a hold for a
+// restore lasts it adds nothing. It commits nothing; tx is the caller's.
+func (a *Auditor) wentBack(ctx context.Context, tx *sql.Tx, n int64) error {
+	if held, err := a.heldForRestore(ctx); err != nil || held {
+		return err
+	}
+	// Looked at again under the lock, so that the comparison and a block that arrives place one hold.
+	if err := lock(ctx, tx, lockRows); err != nil {
+		return err
+	}
+	if held, err := a.heldForRestore(ctx); err != nil || held {
+		return err
+	}
+	no, err := a.insertAlert(ctx, tx, alertRestored, []Difference{{Table: tableBlocks, Block: n, What: whatMissing}})
+	if err != nil {
+		return err
+	}
+	log.Printf("cms-auditor: alert: a receipt of this server is for block %d or a later one, which it does not have: its database went back", n)
+	return a.insertHold(ctx, tx, no, wholeLedger)
 }

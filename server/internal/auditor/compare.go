@@ -151,6 +151,12 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	if fresh, err = a.record(ctx, tx, kindQuick, n, view.newest(n), rootMain, rootAuditor, diffs, false); err != nil {
 		return fail(err)
 	}
+	// A block that was only arriving is held by the next comparison; one that still is not has been lost.
+	if was := a.unheld.Swap(view.beyond); was > n {
+		if err := a.wentBack(ctx, tx, n+1); err != nil {
+			return fail(err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fail(err)
 	}
@@ -229,6 +235,8 @@ type mainView struct {
 	shape    []Difference // what is wrong with the tables themselves
 	read     bool         // ledger_blocks could be read
 	receipts []ledger.Receipt
+	// beyond is the highest receipt with this server's signature for a block that it does not hold; 0 when none.
+	beyond int64
 }
 
 // newest is the number of the newest block of the ledger in either copy; n is the Auditor's last.

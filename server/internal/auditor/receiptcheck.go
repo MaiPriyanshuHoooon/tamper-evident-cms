@@ -72,6 +72,10 @@ func (a *Auditor) receiptDiffs(ctx context.Context, own []head, v *mainView) ([]
 			h, code = waiting[r.N].head, waiting[r.N].sum
 		}
 		r.CaseRef, r.CaseSeq = h.caseRef.String, h.caseSeq.Int64
+		// Our own receipt for a block above our last one: we had it (quick looks twice before it acts).
+		if r.N > int64(len(own)) && r.Verify(a.key.Public()) == nil {
+			v.beyond = max(v.beyond, r.N)
+		}
 		if slices.Equal(r.Code[:], code) && (sameReceipt(stored[r.N], r) || r.Verify(a.key.Public()) == nil) {
 			continue
 		}
