@@ -26,7 +26,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: three blocking findings, being fixed (`docs/08-reviews/M8-court-package.md`)
-- Security audit: not run
+- Security audit: one blocking finding, being fixed
 
 ## Notes
 - **F8.3 to F8.6 finished, 2026-12-23.** Tried with the built programs, software tokens and a browser. Not tried: a 65B case in the browser, printing on paper, a list past its next update, a list from an intermediate authority, a court package after an import.
