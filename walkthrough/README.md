@@ -124,7 +124,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
-| ⬜ | F10.1 | Acting officer for fixed dates, confirmed by two people | [F10.1-acting-officer.md](P2-court-and-pilot/M10-pilot-readiness/F10.1-acting-officer.md) |
+| ✅ | F10.1 | Acting officer for fixed dates, confirmed by two people | [F10.1-acting-officer.md](P2-court-and-pilot/M10-pilot-readiness/F10.1-acting-officer.md) |
 | ✅ | F10.2 | Reopen a released case for an amended report; the old one stays | [F10.2-amended-report.md](P2-court-and-pilot/M10-pilot-readiness/F10.2-amended-report.md) |
 | ✅ | F10.3 | Lab Manager figures: turnaround, time per step, rejections by unit | [F10.3-lab-manager-figures.md](P2-court-and-pilot/M10-pilot-readiness/F10.3-lab-manager-figures.md) |
 | ⬜ | F10.4 | Signed validation record of this system | not built |

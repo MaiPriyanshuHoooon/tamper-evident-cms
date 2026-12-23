@@ -352,6 +352,7 @@ func TestActing_EveryRouteOfTheRoleActedInIsOpenedOrKeptClosed_FR_AUTH_06_FR_AUT
 			"GET /api/cases/certificate":          {"/api/cases/certificate" + q(caseD), false},
 			"GET /api/revocation-lists":           {"/api/revocation-lists", false},
 			"POST /api/revocation-lists/commit":   {"/api/revocation-lists/commit", false},
+			"GET /api/figures":                    {"/api/figures", false},
 			"GET /api/acting":                     {"/api/acting", false},
 		}},
 		{uAN2, auth.Analyst, auth.TeamLead, map[string]try{

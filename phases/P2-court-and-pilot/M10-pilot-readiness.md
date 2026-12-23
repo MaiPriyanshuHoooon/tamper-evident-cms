@@ -16,7 +16,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
-| ⬜ | F10.1 | Acting officer for fixed dates, confirmed by two people | FR-AUTH-06 | Ends by itself; actions show “acting for” | — |
+| ✅ | F10.1 | Acting officer for fixed dates, confirmed by two people | FR-AUTH-06 | Ends by itself; actions show “acting for” | `feat(auth): an acting officer for fixed dates, appointed by two persons and judged in every block (FR-AUTH-06)` |
 | ✅ | F10.2 | Reopen a released case for an amended report; the old one stays | FR-WF-16 | New version states what changed | `feat(reopen): the Lab Manager reopens a released case for an amended report that states what changed, and every released version stays` |
 | ✅ | F10.3 | Lab Manager figures: turnaround, time per step, rejections by unit | FR-DASH-04 | Figures match the blocks | `feat(figures): the Lab Manager sees turnaround, time at each step and rejections by unit for a month, counted from the blocks` |
 | ⬜ | F10.4 | Signed validation record of this system | FR-LAB-07 | Lists requirements, tests run and results | — |
@@ -29,3 +29,5 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 ## Notes
 - **F10.2 and F10.3, 2026-12-23:** tried with the built programs, software tokens and a browser: release, reopening, amended report, new release, and a court package with both versions that `cms-verify` passed. With the first report taken out it failed.
 - **For the module review:** two reopenings at the same moment were not run, only reasoned; one damaged record makes the whole Figures page refuse; after a second release of a closed case the custody history does not list step 10; the month field of the figures stands above the heading.
+- **F10.1, 2026-12-23:** tried with the built programs, software tokens and a browser. The part "in force" used an appointment written by a small helper program, because the pages allow tomorrow at the earliest. The Auditor server was not part of that run.
+- **F10.1, for the module review:** `GET /api/acting` does not check signatures, so a forged appointment would be listed there, though it gives no right; an appointment that waits for its confirmation is not listed for the Super Admin.

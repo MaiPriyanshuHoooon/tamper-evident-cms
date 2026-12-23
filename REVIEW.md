@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M10 F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes of the code review of M6 and of the security audit of M7; the merge of M10 F10.1. Then: the security audits of M8 and M6; M2 F2.5 and F2.6; the rest of M5 F5.5; M9 F9.1, F9.3, F9.4; M10 F10.4; M11.
+- **Last feature done:** M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being worked on, each in its own worktree: the fixes of the code review of M6 and of the security audit of M7; the security audit of M8. Then: the security audit of M6; M2 F2.5 and F2.6; the rest of M5 F5.5; M9 F9.1, F9.3, F9.4; M10 F10.4; M11.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -45,6 +45,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q25 · Replacing the Auditor server's key.** There is no way to do it yet: old receipts and court packages would then fail. Must the key be replaceable from the start, for example every few years or after a loss? *Going on with:* one key for the life of the system, with a sealed copy, as the installation guide says.
 - [ ] **Q26 · Amended reports (F10.2).** (a) Must returned evidence be received again before an amended report? (b) Who amends when the analyst has left? *Today nobody can.* (c) May the IO download earlier versions after the new release? (d) May the lock code of a device be shown again? *Going on with:* (a) no, the image is used; (c) no, only the latest, but the court package holds all; (d) no.
 - [ ] **Q27 · Figures (F10.3).** Turnaround runs from the submission that was accepted to the first release, with the time on hold. Is this the wanted definition?
+- [ ] **Q28 · Acting officers (F10.1).** (a) Must an absence be able to start the same day, for example for sudden sick leave? Now tomorrow is the earliest. (b) Is it right that only a Team Lead acts for the Lab Manager, and only an Analyst for a Team Lead? (c) Should an acting Lab Manager also release holds, confirm user changes, bring in lists of cancelled DSCs, export court packages and see the figures? Now none of these. (d) Who corrects an acceptance that an acting officer signed, after the dates? Now nobody can. (e) Should the officer who is away lose the rights during the dates? Now they stay.
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
 - [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
 - [ ] **Q9 · Lists of cancelled DSCs (D-38).** The certifying authorities publish a new list regularly. The system has no internet, so the IT staff must bring each new list to both servers. If the newest list is out of date, nobody can sign in or sign. Who brings the lists, and how often? *Going on with:* strict, with a warning in the log. *Answer before:* installation.
@@ -65,6 +66,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M10 · F10.1 — `feat(auth): an acting officer for fixed dates, appointed by two persons and judged in every block (FR-AUTH-06)`
+- **Built:** an officer acts for the Lab Manager or a Team Lead on fixed dates. Two persons appoint, and two end it early. It ends by itself. Every action shows "acting for". SRS: FR-AUTH-06.
+- **Tried by hand** with the built programs, software tokens and a browser: appoint, confirm, act on a case, see "acting for" in the custody history and the signing window, end early, refused afterwards.
+- **Read first:** user guide (acting officers), ADR-035, `server/internal/users/acting.go`, `server/internal/workflow/acting.go`
+- **Check this:** D-65, Q28; the page has no mockup.
+- **Not done / uncertain:** see the notes in the phase file.
 
 ### [ ] M10 · F10.2 and F10.3 — `feat(reopen): the Lab Manager reopens a released case for an amended report that states what changed, and every released version stays`, `feat(figures): the Lab Manager sees turnaround, time at each step and rejections by unit for a month, counted from the blocks`
 - **Built:** the Lab Manager reopens a released case with a reason. The report, the review and the release are done again, and each new report must say what changed. The old report stays, and the court package holds every released version. The Lab Manager also sees monthly figures counted from the records. SRS: FR-WF-16, FR-DASH-04.
@@ -607,6 +615,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Taken:** each server has its own backup account and its own key. The drill needs only one account with an empty database on a spare computer; it does not test accounts and rights. When the Auditor cannot be asked, the drill can still pass and its report says "not compared".
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
+
+### [ ] D-65 · Acting officers (F10.1, ADR-035) — 2026-12-23
+- **Who appoints:** the Super Admin proposes. The Lab Manager confirms for a Team Lead, the Auditor confirms for the Lab Manager. The same two end it early.
+- **What it gives:** case work only (Q28). Nobody can do both sides of a step, once as self and once acting.
+- **When:** whole days of IST. The server judges each request by its time, and each record by the time it was saved. A sign-in begun earlier gives nothing after the end.
+- The person signs with their own DSC, and the record names whom they act for.
 
 ### [ ] D-64 · Reopening and figures (F10.2, F10.3, ADR-036) — 2026-12-23
 - **Reopening:** by the Lab Manager with one DSC signature, only from "released" or "closed", never on hold, and not by a Lab Manager who was IO of the case. Only the named items are examined again. While reopened: no correction, no change of analyst, no lock code. At the new release each item takes back its custody status.
