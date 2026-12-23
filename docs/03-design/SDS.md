@@ -650,7 +650,7 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - **Evidence file:** the second write-once store (NFR-AVL-02). Not built (F7.7).
 
 ### 7.4 Incident record and release
-- The record holds the alert number, case, time the hold began, the differences (block, record, field, original value, changed value), the database account, session, cause and how it was restored. The Auditor writes the last four. It is add-only; a later version replaces an earlier one.
+- The record holds the alert number, case, time the hold began, the differences (block, record, field, original value, changed value), the database account, session, cause and how it was restored. The Auditor writes the last four; the account and the session stay empty when there was none. It is add-only; a later version replaces an earlier one.
 - **Release** needs all of these:
   1. A full check that ran after the hold and found no difference for it. For a file hold, each file of the hold has been read again since and found good.
   2. The incident record, with cause and restoration.

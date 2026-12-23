@@ -322,7 +322,7 @@ You sign in on the Auditor server, at its own address, with your user ID, a pass
 - **Alerts:** every alert, with the older ones under **Show older alerts**, and the notices of the database below them. Open one to see each record that differs: the value in the Auditor's copy and the value found. A database command alert shows the account, the computer and the command without its values.
 - **Release a hold:**
   1. Put the original back first (with the Lab Manager, installation guide, section 13). For an evidence file, the good file is put back in the storage.
-  2. Open the alert and select **Open incident record**. Write the account used, the session, the cause and how the original was put back. Select **Save the record**.
+  2. Open the alert and select **Open incident record**. Write the account used, the session, the cause and how the original was put back. Leave the account and the session empty when there was none, for example for a changed file or a restored Auditor server. Select **Save the record**.
   3. Tick that you have read the record and select **Sign with DSC and release the hold**. The server refuses while the difference is still there: a full check must have run after the hold, and a changed file must have been read again and found good.
   4. The Lab Manager then signs on the main server. The hold ends only then.
   - If an officer who signed was switched off meanwhile, the server says to prepare the release again.

@@ -372,11 +372,13 @@ export async function signIncident(alert: number, action: "hold.released", signa
   }
 }
 
+// The third entry says which fields must be written. A changed file or a restored server has no database account
+// and no session: they stay empty, and the signed record says nothing in their place.
 const FIELDS = [
-  ["account", "Account used", false],
-  ["session", "Session", false],
-  ["cause", "Cause", true],
-  ["restoration", "Restoration: how the original was put back", true],
+  ["account", "Account used (leave empty when there was none)", false, false],
+  ["session", "Session (leave empty when there was none)", false, false],
+  ["cause", "Cause", true, true],
+  ["restoration", "Restoration: how the original was put back", true, true],
 ] as const;
 
 function RecordForm({ incident, onSaved }: { incident: Incident; onSaved?: () => void }) {
@@ -395,11 +397,11 @@ function RecordForm({ incident, onSaved }: { incident: Incident; onSaved?: () =>
   };
   return (
     <form className="form one" onSubmit={save}>
-      {FIELDS.map(([name, label, long]) => (
+      {FIELDS.map(([name, label, long, needed]) => (
         <label className="field" key={name}>
           {label}
           {long ? <textarea name={name} rows={3} required defaultValue={incident.record?.[name]} />
-            : <input name={name} required defaultValue={incident.record?.[name]} />}
+            : <input name={name} required={needed} defaultValue={incident.record?.[name]} />}
         </label>
       ))}
       <button className="btn primary">Save the record</button>
@@ -439,8 +441,8 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
           <Card title="Incident record" note="Written by the Auditor">
             {record && (
               <dl className="pairs">
-                <dt>Account</dt><dd>{record.account}</dd>
-                <dt>Session</dt><dd>{record.session}</dd>
+                <dt>Account</dt><dd>{record.account || "None"}</dd>
+                <dt>Session</dt><dd>{record.session || "None"}</dd>
                 <dt>Cause</dt><dd>{record.cause}</dd>
                 <dt>Restored</dt><dd>{record.restoration}</dd>
               </dl>

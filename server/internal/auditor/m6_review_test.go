@@ -550,3 +550,25 @@ func TestM6S8_TheLastFullCheckAndTheLastComparisonAreShownApart_FR_AUD_09(t *tes
 		t.Fatalf("last_full %v, last_quick %v", f, q)
 	}
 }
+
+// S9: a changed file or a restored server has no database account and no session. The record is taken without
+// them, and what is signed says nothing in their place.
+func TestM6S9_AnIncidentWithoutAnAccountOrASessionIsSignedAsSuch_FR_ALR_04(t *testing.T) {
+	t.Parallel()
+	s, alert := ready(t)
+	without := auditor.Record{Cause: "A stored file was changed.", Restoration: "The file was put back from the second store."}
+	if err := s.aud.RecordIncident(context.Background(), alert, audittest.AU.ID, without); err != nil {
+		t.Fatal(err)
+	}
+	content := s.prepare(t, alert, "hold.released")
+	var got struct{ Data map[string]any }
+	if err := json.Unmarshal(content, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Data["account"] != "" || got.Data["session"] != "" {
+		t.Fatalf("signed account %q and session %q, want both empty", got.Data["account"], got.Data["session"])
+	}
+	s.signed(t, content, audittest.AU, audittest.LM)
+	s.deliverSystem(t)
+	s.wantHeld(t)
+}

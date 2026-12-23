@@ -148,6 +148,19 @@ describe("notices and older alerts", () => {
 });
 
 describe("incident and release", () => {
+  it("does not demand an account or a session when there was none", () => {
+    const out = html(<IncidentView incident={incident} />);
+    const inputs = out.match(/<input[^>]*name="(account|session)"[^>]*>/g) ?? [];
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) expect(input).not.toContain("required");
+    const areas = out.match(/<textarea[^>]*>/g) ?? [];
+    expect(areas).toHaveLength(2);
+    for (const area of areas) expect(area).toContain("required");
+    expect(out).toContain("leave empty when there was none");
+    const saved = html(<IncidentView incident={{ ...incident, record: { ...record, account: "", session: "" } }} />);
+    expect(saved).toMatch(/<dt>Account<\/dt><dd>None<\/dd><dt>Session<\/dt><dd>None<\/dd>/);
+  });
+
   const release = "Sign with DSC and release the hold";
 
   it("asks for what changed, the cause, the account and the restoration before anything is signed", () => {
