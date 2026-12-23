@@ -131,6 +131,14 @@ describe("incident and release", () => {
     expect(out).toMatch(/<button[^>]*disabled/);
   });
 
+  it("asks for a signature of the second case by name after the first was released", () => {
+    const second = { ...difference, case: "9/2026" };
+    const out = html(<IncidentView incident={{ ...incident, record, case_ref: "9/2026", differences: [difference, second] }} />);
+    expect(out).toContain("Both are needed for case 9/2026");
+    expect(out).toContain(release);
+    expect(html(<IncidentView incident={{ ...incident, record, case_ref: "" }} />)).toContain("Both are needed for the whole ledger");
+  });
+
   it("offers nothing to sign once released", () => {
     const out = html(<IncidentView incident={{ ...incident, record, released: true }} />);
     expect(out).not.toContain(release);

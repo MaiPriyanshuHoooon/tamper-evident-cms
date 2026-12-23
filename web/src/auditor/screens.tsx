@@ -405,7 +405,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
               <RecordForm incident={incident} onSaved={onChanged} />
             ))}
           </Card>
-          <Card title="Signatures" note="Both are needed">
+          <Card title="Signatures" note={`Both are needed for ${scope}`}>
             {[["auditor", "Auditor"], ["lab_manager", "Lab Manager"]].map(([role, name]) => {
               const s = signatureOf(role!);
               return (
@@ -601,7 +601,8 @@ const AlertsPage: Screen = (props) => (props.loc.ref ? <OneAlert no={props.loc.r
 
 const IncidentPage: Screen = ({ loc }) => {
   const [incident, retry] = useLoad<Incident>(`/api/incidents/${encodeURIComponent(loc.ref)}`);
-  return <Loaded load={incident} retry={retry}>{(i) => <IncidentView incident={i} onChanged={retry} />}</Loaded>;
+  // The key: what was ticked or signed for one case of an incident does not stand for the next.
+  return <Loaded load={incident} retry={retry}>{(i) => <IncidentView key={i.case_ref} incident={i} onChanged={retry} />}</Loaded>;
 };
 
 const AuditLogPage: Screen = () => {

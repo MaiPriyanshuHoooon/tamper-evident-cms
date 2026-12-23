@@ -497,6 +497,11 @@ func (a *Auditor) pageIncident(r *http.Request) (any, error) {
 		Record      *recordView     `json:"record"`
 		Signatures  []signatureView `json:"signatures"`
 	}{incidentView: incidentOf(holds), Differences: inc.Differences, Signatures: []signatureView{}}
+	shown, err := a.shownHold(ctx, holds)
+	if err != nil {
+		return nil, err
+	}
+	out.CaseRef, out.Since = shown.CaseRef, shown.Since
 	if out.Differences == nil {
 		out.Differences = []Difference{}
 	}
@@ -507,26 +512,39 @@ func (a *Auditor) pageIncident(r *http.Request) (any, error) {
 	if id != 0 {
 		out.Record = &recordView{record.Account, record.Session, record.Cause, record.Restoration}
 	}
-	// The signatures that count: those over the newest content, made from the newest record.
-	for _, h := range holds {
-		for _, action := range []string{actionRestored, actionReleased} {
-			p, known, err := a.newestPrepared(ctx, h, action)
-			if err != nil {
-				return nil, err
+	// The signatures that count: those of the hold shown, over the newest content made from the newest record.
+	// Those of another case of the incident say nothing about this one.
+	for _, action := range []string{actionRestored, actionReleased} {
+		p, known, err := a.newestPrepared(ctx, shown, action)
+		if err != nil {
+			return nil, err
+		}
+		if !known || p.record != id {
+			continue
+		}
+		for i, s := range p.signatures {
+			role := auth.Auditor
+			if i == 1 {
+				role = auth.LabManager
 			}
-			if !known || p.record != id {
-				continue
-			}
-			for i, s := range p.signatures {
-				role := auth.Auditor
-				if i == 1 {
-					role = auth.LabManager
-				}
-				out.Signatures = append(out.Signatures, signatureView{action, s.By, role})
-			}
+			out.Signatures = append(out.Signatures, signatureView{action, s.By, role})
 		}
 	}
 	return out, nil
+}
+
+// shownHold is the hold of an incident that its page is about: the one that Prepare would now take for a
+// release. When none can be taken, it is the first that still lasts, and after that the first.
+func (a *Auditor) shownHold(ctx context.Context, holds []Hold) (Hold, error) {
+	lasting := slices.DeleteFunc(slices.Clone(holds), func(h Hold) bool { return !h.Released.IsZero() })
+	if len(lasting) == 0 {
+		return holds[0], nil
+	}
+	h, err := a.nextHold(ctx, lasting, actionReleased)
+	if errors.Is(err, ErrRefused) {
+		return lasting[0], nil
+	}
+	return h, err
 }
 
 func (a *Auditor) putRecord(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
