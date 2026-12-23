@@ -11,8 +11,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M6 F6.7, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** M6 F6.10 to F6.13 and F6.16; M7 F7.1 to F7.3; the missing screens of F5.3.
+- **Last feature done:** M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** M6 F6.11, F6.12 and F6.16; the missing screens of F5.3.
 - **In progress at the same time, each in its own git worktree:** M6 F6.7 with the rule of D-50, M5 F5.3 (the missing screens), the open audit points (D-48, D-51). Each is merged after the full tests pass.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
@@ -54,6 +54,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M7 and M6 · F7.1, F7.2, F7.3, F6.13, F6.10 — `feat(auditlog): every action and attempt is logged and kept on the Auditor`, `feat(auditor): a clock that is off by more than 60 seconds raises an alert`, `feat(auditor): every evidence file is read again within 30 days`
+- **Built:** every action and every refused attempt gets one numbered entry on the Auditor server. A missing number raises an alert. The Super Admin's attempts on case records are refused and logged. Nobody can read the log on the main server. The clocks are compared every minute. The Auditor reads the evidence files again every night. SRS: FR-LOG-01, FR-ADM-01, FR-ADM-02, FR-AUD-08, FR-AUD-07.
+- **Tried by hand** with both real programs: entries reached the Auditor after about 1 second; an entry removed by hand, a changed file and a clock 90 seconds ahead each raised an alert; with the Auditor off, the main server raised an alert after 310 seconds.
+- **Read first:** `server/internal/api/audit.go`, `server/internal/auditor/auditlog.go`, `filecheck.go`, ADR-022
+- **Tests:** all Go packages passed. One fault found at the merge and fixed: the audit log would have waited for each full check.
+- **Check this:** D-53, Q14. The test installation of the Auditor got the new setting `storage`.
+- **Not done / uncertain:** a change of a file is found at its turn, within 30 days. The page that shows the log comes with F6.14. Pages that refresh by themselves are logged only when refused.
 
 ### [ ] M6 · F6.7 and the rule of D-50 — `feat(auditor): a change of data without a ledger record raises an alert`, `feat(auditor): a full check runs on demand and at once after an alert`
 - **Built:** every new alert starts a full check at once, and the main server can ask for one. A change of case or user data without a ledger record in the same step raises an alert, also when the tool has another name and the change is put back. SRS: FR-AUD-04, FR-ALR-02.

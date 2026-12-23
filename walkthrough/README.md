@@ -100,10 +100,10 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.7 | Check on demand, and at once after a live alert | [F6.7-check-on-demand.md](P1-mvp/M6-auditor/F6.7-check-on-demand.md) |
 | ✅ | F6.8 | Check a case on every open; recalculate file fingerprints before release or download | [F6.8-checks-before-release.md](P1-mvp/M6-auditor/F6.8-checks-before-release.md) |
 | ✅ | F6.9 | No release or export until every block has a receipt; alert after 5 minutes | [F6.9-receipts-before-release.md](P1-mvp/M6-auditor/F6.9-receipts-before-release.md) |
-| ⬜ | F6.10 | Nightly file check, every file at least once in 30 days | [F6.10-nightly-file-check.md](P1-mvp/M6-auditor/F6.10-nightly-file-check.md) |
+| ✅ | F6.10 | Nightly file check, every file at least once in 30 days | [F6.10-nightly-file-check.md](P1-mvp/M6-auditor/F6.10-nightly-file-check.md) |
 | ⬜ | F6.11 | Hold on mismatch with alerts; the hold is kept on the Auditor | not built |
 | ⬜ | F6.12 | Incident record and release by two signatures (Auditor and Lab Manager) | not built |
-| ⬜ | F6.13 | Auditor is the clock for all servers; alert on more than 60 seconds' difference | [F6.13-clock.md](P1-mvp/M6-auditor/F6.13-clock.md) |
+| ✅ | F6.13 | Auditor is the clock for all servers; alert on more than 60 seconds' difference | [F6.13-clock.md](P1-mvp/M6-auditor/F6.13-clock.md) |
 | ⬜ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | not built |
 | ⬜ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | not built |
 | ⬜ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | not built |
@@ -112,9 +112,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
-| ⬜ | F7.1 | Add-only audit log of every action and attempt, stored on the Auditor server | [F7.1-audit-log.md](P1-mvp/M7-admin-limits/F7.1-audit-log.md) |
-| ⬜ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | [F7.2-super-admin-and-case-records.md](P1-mvp/M7-admin-limits/F7.2-super-admin-and-case-records.md) |
-| ⬜ | F7.3 | Admins refused access to their own activity log | [F7.3-own-activity-log.md](P1-mvp/M7-admin-limits/F7.3-own-activity-log.md) |
+| ✅ | F7.1 | Add-only audit log of every action and attempt, stored on the Auditor server | [F7.1-audit-log.md](P1-mvp/M7-admin-limits/F7.1-audit-log.md) |
+| ✅ | F7.2 | Super Admin cannot read, create, edit, approve, sign or delete case records; attempts logged | [F7.2-super-admin-and-case-records.md](P1-mvp/M7-admin-limits/F7.2-super-admin-and-case-records.md) |
+| ✅ | F7.3 | Admins refused access to their own activity log | [F7.3-own-activity-log.md](P1-mvp/M7-admin-limits/F7.3-own-activity-log.md) |
 | ⬜ | F7.4 | Super Admin's database account sees health figures only; backups encrypted under a service account | not built |
 | 🟡 | F7.5 | Auditor server has one named outside administrator, encrypted disk and backups | not built |
 | ✅ | F7.6 | One named person for the main server and one for evidence storage | missing |
