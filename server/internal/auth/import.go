@@ -65,9 +65,16 @@ func JudgeList(ctx context.Context, lists *RevocationLists, list, issuer []byte,
 	for _, c := range certs[1:] {
 		between.AddCert(c)
 	}
-	if _, err := ca.Verify(x509.VerifyOptions{Roots: roots, Intermediates: between, CurrentTime: now,
-		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil {
+	paths, err := ca.Verify(x509.VerifyOptions{Roots: roots, Intermediates: between, CurrentTime: now,
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}})
+	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrListIssuer, err)
+	}
+	switch err := authoritiesStand(ctx, lists, paths[0], now); {
+	case errors.Is(err, ErrRevoked):
+		return nil, fmt.Errorf("%w: %w", ErrListIssuer, err)
+	case err != nil:
+		return nil, err
 	}
 	// CheckSignatureFrom refuses a certificate that may not sign lists; the name is compared apart.
 	if !ca.IsCA || !bytes.Equal(crl.RawIssuer, ca.RawSubject) {

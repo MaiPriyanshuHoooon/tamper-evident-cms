@@ -11,6 +11,7 @@
 - **One block of no case**, signed by both, holding the fingerprint, issuer, number and dates of the list. The list is stored in the same transaction.
 - **The signers are judged with the new list in addition to the lists held.** A list that cancels a signer refuses that signer.
 - **The list is accepted** only with a good signature of a trusted authority, right dates and a number and date newer than the list held.
+- **A cancelled authority:** every certificate between the signer and the root is held to the list of the authority above it, where that list is held. So a list of the root that cancels an issuing authority refuses sign-in, signing and the import of that authority's lists, on both servers and in `cms-verify`. A missing list of the root refuses nobody: the sites already installed hold only the lists of the issuing authorities. Both servers warn of it in their log.
 - **The folder stays** for installation and for the case that nobody can sign in. It is not recorded in the ledger. The documents say so.
 - **The Auditor** records the block and still reads its lists from its own folder. It does not trust a list because the main server has it.
 

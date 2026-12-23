@@ -66,6 +66,7 @@ func entryFor(crl *x509.RevocationList, serial *big.Int) *x509.RevocationListEnt
 // cancellation that it names, unless that is a suspension.
 func (v *verifier) givenLists(ctx context.Context, given []givenList, inside [][]byte, blocks []signedBlock) {
 	paths := signerPaths(blocks)
+	v.rootLists(given, inside, paths)
 	for _, g := range given {
 		var issuer *x509.Certificate
 		for _, p := range paths {
@@ -142,4 +143,33 @@ func takesThePlace(ctx context.Context, g givenList, inside [][]byte, issuer *x5
 		return "may be only one part of the list of its authority", nil
 	}
 	return "", nil
+}
+
+// rootLists says which authority above an officer's own has no list here: the package holds the lists of the
+// issuing authorities only, so a cancellation of one of them by the root is noticed only from a list given with
+// -crl.
+func (v *verifier) rootLists(given []givenList, inside [][]byte, paths []signerPath) {
+	var held []*x509.RevocationList
+	for _, g := range given {
+		held = append(held, g.crl)
+	}
+	for _, der := range inside {
+		if crl, err := auth.ParseList(der); err == nil {
+			held = append(held, crl)
+		}
+	}
+	said := map[string]bool{}
+	for _, p := range paths {
+		for i := 2; i < len(p.certs); i++ {
+			above := p.certs[i]
+			if said[string(above.Raw)] || slices.ContainsFunc(held, func(l *x509.RevocationList) bool {
+				return l.CheckSignatureFrom(above) == nil
+			}) {
+				continue
+			}
+			said[string(above.Raw)] = true
+			v.line("NOTE: no list of cancelled certificates of %s was looked at, so it is not known whether it has "+
+				"cancelled %s; give its list with -crl", above.Subject, p.certs[i-1].Subject)
+		}
+	}
 }

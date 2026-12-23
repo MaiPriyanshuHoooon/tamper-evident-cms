@@ -34,5 +34,6 @@
 - The verifier does not judge the history of users as a whole. It relies on the Auditor's statement for which records were in force.
 - It takes one key of the Auditor. There is no written procedure for replacing that key, and no way to check a package across a replacement.
 - It knows of a cancelled DSC only from the lists in the package, which were current at signing, and from `-crl`. A DSC that a later list cancels from an earlier date gives an alert on the Auditor server and no hold (D-62, Q23). The package is still made and says nothing of the alert. It passes without `-crl`, and fails with that list given as `-crl`.
+- The package holds the lists of the issuing authorities only. A cancellation of an issuing authority by the root is noticed from a list of the root given with `-crl`; without one a `NOTE:` says that none was looked at.
 - A token must hold the certificate of every authority between the officer's certificate and the root. The servers are given roots only.
 - The Windows program has not been run on a clean Windows computer.

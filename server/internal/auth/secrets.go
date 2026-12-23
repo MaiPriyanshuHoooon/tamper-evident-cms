@@ -164,6 +164,12 @@ func CurrentList(ctx context.Context, db *sql.DB, chain []*x509.Certificate, roo
 		CheckNotRevoked(leaf, issuer, crl, now) != nil:
 		return [32]byte{}, refuse("certificate")
 	}
+	switch err := authoritiesStand(ctx, &RevocationLists{DB: db}, path[1:], now); {
+	case errors.Is(err, ErrRevoked):
+		return [32]byte{}, refuse("certificate")
+	case err != nil:
+		return [32]byte{}, err
+	}
 	return hash, nil
 }
 

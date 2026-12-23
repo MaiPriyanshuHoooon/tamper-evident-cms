@@ -139,6 +139,9 @@ func load(ctx context.Context, path string) (_ *server, err error) {
 		return nil, wrong("auditor_key", err)
 	}
 	s.lists = &crlfolder.Folder{Dir: c.CRLDir, Program: "cms-server"}
+	if s.lists.Roots, err = settings.RootCertificates(c.RootCerts); err != nil {
+		return nil, wrong("root_certs", err)
+	}
 	if err := s.lists.Check(time.Now()); err != nil {
 		return nil, wrong("crl_dir", err)
 	}

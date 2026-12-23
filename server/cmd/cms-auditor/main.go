@@ -303,6 +303,9 @@ func serve(ctx context.Context, path string) error {
 		return fmt.Errorf("root certificates: %w", err)
 	}
 	lists := &crlfolder.Folder{Dir: c.CRLDir, Program: "cms-auditor"}
+	if lists.Roots, err = settings.RootCertificates(c.Roots); err != nil {
+		return fmt.Errorf("root certificates: %w", err)
+	}
 	if err := lists.Check(time.Now()); err != nil {
 		return fmt.Errorf("configuration: crl_dir: %w", err)
 	}

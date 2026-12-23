@@ -374,8 +374,33 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 			return err
 		}
 	}
+	if err := authoritiesStand(ctx, lists, path[1:], receivedAt); err != nil {
+		return err
+	}
 	if notCurrent != nil {
 		return fmt.Errorf("%w: %w", ErrNoCurrentList, notCurrent)
+	}
+	return nil
+}
+
+// authoritiesStand refuses the path above a signer when the certificate of one authority in it is cancelled, at
+// or before at, by a list of the authority above it. path is the authorities, the one that issued the signer's
+// certificate first and the root last.
+//
+// limit: where no list of an authority is held, a cancellation by it is not noticed. Nobody is refused for that:
+// a site need not have the lists of the root. The servers warn of it (crlfolder), and cms-verify notes it.
+func authoritiesStand(ctx context.Context, lists *RevocationLists, path []*x509.Certificate, at time.Time) error {
+	for i := 0; i+1 < len(path); i++ {
+		_, crl, err := lists.NewestAt(ctx, path[i+1], at)
+		if errors.Is(err, ErrNoRevocationList) {
+			continue
+		}
+		if err == nil {
+			err = CheckNotRevoked(path[i], path[i+1], crl, at)
+		}
+		if err != nil {
+			return fmt.Errorf("the certificate of the authority %s: %w", path[i].Subject, err)
+		}
 	}
 	return nil
 }
@@ -429,21 +454,27 @@ func CheckEnded(ctx context.Context, lists *RevocationLists, s ledger.Signature,
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrSigner, err)
 	}
-	leaf, issuer := path[0], path[1]
+	leaf := path[0]
 	ended = leaf.NotAfter.Before(at)
-	_, crl, err := lists.Newest(ctx, issuer)
-	if errors.Is(err, ErrNoRevocationList) {
-		return ended, nil // CheckSignature has already said that no list was current
+	// The signer's certificate, and each authority's above it, by the newest list of the one above.
+	for i := 0; i+1 < len(path); i++ {
+		cert, issuer := path[i], path[i+1]
+		_, crl, err := lists.Newest(ctx, issuer)
+		if errors.Is(err, ErrNoRevocationList) {
+			continue // for the signer, CheckSignature has already said that no list was current
+		}
+		if err != nil {
+			return false, err
+		}
+		if err := CheckNotRevoked(cert, issuer, crl, savedAt); err != nil {
+			return false, fmt.Errorf("%w: %w", ErrSigner, err)
+		}
+		switch err := CheckNotRevoked(cert, issuer, crl, at); {
+		case errors.Is(err, ErrRevoked):
+			ended = true
+		case err != nil:
+			return false, err
+		}
 	}
-	if err != nil {
-		return false, err
-	}
-	if err := CheckNotRevoked(leaf, issuer, crl, savedAt); err != nil {
-		return false, fmt.Errorf("%w: %w", ErrSigner, err)
-	}
-	err = CheckNotRevoked(leaf, issuer, crl, at)
-	if errors.Is(err, ErrRevoked) {
-		return true, nil
-	}
-	return ended, err
+	return ended, nil
 }

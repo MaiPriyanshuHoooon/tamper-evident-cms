@@ -28,6 +28,8 @@ const every = 5 * time.Second
 type Folder struct {
 	Dir     string
 	Program string // the name before each log message
+	// Roots are the trusted root certificates. A root with no list is warned of.
+	Roots []*x509.Certificate
 
 	stored map[[32]byte]bool
 	said   map[string]bool // what has been logged, so that it is said once
@@ -129,6 +131,22 @@ func (l *Folder) Load(ctx context.Context, store *auth.RevocationLists, now time
 	}
 	l.warnOverdue(good, now)
 	l.warnOld(ctx, store, now)
+	l.warnNoRootList(ctx, store)
+}
+
+// warnNoRootList says which root has no list: a cancellation of an issuing authority under it is not noticed.
+func (l *Folder) warnNoRootList(ctx context.Context, store *auth.RevocationLists) {
+	for _, root := range l.Roots {
+		_, _, err := store.Newest(ctx, root)
+		switch {
+		case errors.Is(err, auth.ErrNoRevocationList):
+			l.once("root "+string(root.Raw), func() {
+				slog.Warn(l.Program+": no revocation list of a root authority is held, so a cancelled issuing authority under it would not be noticed; bring its list", "root", root.Subject.String())
+			})
+		case err != nil && ctx.Err() == nil:
+			l.once("root-read"+err.Error(), func() { slog.Error(l.Program+": the list of a root cannot be read", "err", err) })
+		}
+	}
 }
 
 // warnOld says which issuer's newest list, from the folder or imported, was issued long ago (FR-SIG-03). It is

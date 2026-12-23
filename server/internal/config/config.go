@@ -108,19 +108,32 @@ func PEM(path, kind string) ([][]byte, error) {
 // ReadRoots reads the root certificates that officers' DSCs must lead to.
 // Whoever can change this file can make any signature pass, so only its owner may.
 func ReadRoots(path string) (*x509.CertPool, error) {
-	blocks, err := PEM(path, "CERTIFICATE")
+	certs, err := RootCertificates(path)
 	if err != nil {
 		return nil, err
 	}
 	pool := x509.NewCertPool()
+	for _, cert := range certs {
+		pool.AddCert(cert)
+	}
+	return pool, nil
+}
+
+// RootCertificates is the certificates of the file that ReadRoots reads.
+func RootCertificates(path string) ([]*x509.Certificate, error) {
+	blocks, err := PEM(path, "CERTIFICATE")
+	if err != nil {
+		return nil, err
+	}
+	var certs []*x509.Certificate
 	for _, der := range blocks {
 		cert, err := x509.ParseCertificate(der)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
-		pool.AddCert(cert)
+		certs = append(certs, cert)
 	}
-	return pool, nil
+	return certs, nil
 }
 
 // CheckOrigin wants the address of web pages in the very form a browser sends it in Origin, because the two are
