@@ -38,36 +38,60 @@ type Checkpoint struct {
 	Root [32]byte // Merkle root of the first Size block codes
 	Time time.Time
 	Sig  []byte // ECDSA P-256 over SHA-256 of message, ASN.1
+	// The audit log at that moment: its number of entries and the code of the newest; 0 and nil when it was empty.
+	AuditEntries int64
+	AuditCode    []byte
+}
+
+// body is what the checkpoint states.
+func (c Checkpoint) body() ledger.CheckpointBody {
+	return ledger.CheckpointBody{Alg: ledger.Alg, Root: hex.EncodeToString(c.Root[:]), Size: c.Size,
+		Time: c.Time.UTC().Format(time.RFC3339), AuditEntries: c.AuditEntries, AuditCode: hex.EncodeToString(c.AuditCode)}
 }
 
 // message is the canonical JSON that is signed.
 func (c Checkpoint) message() ([]byte, error) {
-	raw, err := json.Marshal(map[string]any{"alg": ledger.Alg, "root": hex.EncodeToString(c.Root[:]), "size": c.Size,
-		"time": c.Time.UTC().Format(time.RFC3339)})
+	raw, err := json.Marshal(c.body())
 	if err != nil {
 		return nil, err
 	}
 	return ledger.Canonical(raw)
 }
 
-// Checkpoints returns the stored checkpoints, the oldest first.
-func (a *Auditor) Checkpoints(ctx context.Context) ([]Checkpoint, error) {
+// signedBy tells whether the checkpoint carries the signature of key.
+func (c Checkpoint) signedBy(key *ecdsa.PublicKey) (bool, error) {
+	msg, err := c.message()
+	if err != nil {
+		return false, fmt.Errorf("checkpoint: %w", err)
+	}
+	sum := sha256.Sum256(msg)
+	return ecdsa.VerifyASN1(key, sum[:], c.Sig), nil
+}
+
+// readCheckpoints reads stored checkpoints; rest orders and limits them.
+func readCheckpoints(ctx context.Context, q querier, rest string) ([]Checkpoint, error) {
 	var out []Checkpoint
-	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+	err := each(ctx, q, func(rows *sql.Rows) error {
 		var c Checkpoint
 		var root []byte
-		if err := rows.Scan(&c.Size, &root, &c.Time, &c.Sig); err != nil {
+		var entries sql.NullInt64
+		if err := rows.Scan(&c.Size, &root, &c.Time, &c.Sig, &entries, &c.AuditCode); err != nil {
 			return err
 		}
 		copy(c.Root[:], root)
-		c.Time = c.Time.UTC()
+		c.Time, c.AuditEntries = c.Time.UTC(), entries.Int64
 		out = append(out, c)
 		return nil
-	}, `SELECT size, root, time, sig FROM public.checkpoints ORDER BY id`)
+	}, `SELECT size, root, time, sig, audit_entries, audit_code FROM public.checkpoints `+rest)
 	if err != nil {
 		return nil, fmt.Errorf("auditor: read checkpoints: %w", err)
 	}
 	return out, nil
+}
+
+// Checkpoints returns the stored checkpoints, the oldest first.
+func (a *Auditor) Checkpoints(ctx context.Context) ([]Checkpoint, error) {
+	return readCheckpoints(ctx, a.conn, `ORDER BY id`)
 }
 
 // Check runs the full check. An error means that it could not finish. Differences are in the result, with their
@@ -212,6 +236,12 @@ func overtaken(ctx context.Context, tx *sql.Tx, began int64, diffs []Difference)
 // checkpoint signs and stores a checkpoint of the first size blocks.
 func (a *Auditor) checkpoint(ctx context.Context, size int64, root [32]byte) error {
 	c := Checkpoint{Size: size, Root: root, Time: a.now().UTC().Truncate(time.Second)}
+	// The newest head: it is stored with its entries, so it is the log as it is now.
+	err := a.conn.QueryRowContext(ctx, `SELECT entries, code FROM public.audit_heads ORDER BY id DESC LIMIT 1`).
+		Scan(&c.AuditEntries, &c.AuditCode)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("checkpoint: read the audit log: %w", err)
+	}
 	msg, err := c.message()
 	if err != nil {
 		return fmt.Errorf("checkpoint: %w", err)
@@ -219,8 +249,12 @@ func (a *Auditor) checkpoint(ctx context.Context, size int64, root [32]byte) err
 	if c.Sig, err = a.key.sign(msg); err != nil {
 		return fmt.Errorf("sign the checkpoint: %w", err)
 	}
-	if _, err := a.conn.ExecContext(ctx, `INSERT INTO public.checkpoints (size, alg, root, time, sig) VALUES ($1, 'SHA-256', $2, $3, $4)`,
-		c.Size, c.Root[:], c.Time, c.Sig); err != nil {
+	var entries any // NULL, as the code, for an empty log
+	if c.AuditEntries > 0 {
+		entries = c.AuditEntries
+	}
+	if _, err := a.conn.ExecContext(ctx, `INSERT INTO public.checkpoints (size, alg, root, time, sig, audit_entries, audit_code)
+		VALUES ($1, 'SHA-256', $2, $3, $4, $5, $6)`, c.Size, c.Root[:], c.Time, c.Sig, entries, c.AuditCode); err != nil {
 		return fmt.Errorf("store the checkpoint: %w", err)
 	}
 	return nil
@@ -413,25 +447,18 @@ func (a *Auditor) signatureHolds(ctx context.Context, lists *auth.RevocationList
 // signed root. A copy rewritten as a whole, with a sound chain, is found only here.
 func (a *Auditor) checkLastCheckpoint(ctx context.Context, codes [][]byte,
 	fault func(block int64, caseRef, what, field, right, found string)) error {
-	var c Checkpoint
-	var root []byte
-	err := a.conn.QueryRowContext(ctx, `SELECT size, root, time, sig FROM public.checkpoints ORDER BY id DESC LIMIT 1`).
-		Scan(&c.Size, &root, &c.Time, &c.Sig)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
+	last, err := readCheckpoints(ctx, a.conn, `ORDER BY id DESC LIMIT 1`)
+	if err != nil || len(last) == 0 {
+		return err
 	}
+	c := last[0]
+	signed, err := c.signedBy(a.key.Public())
 	if err != nil {
-		return fmt.Errorf("read the last checkpoint: %w", err)
+		return err
 	}
-	copy(c.Root[:], root)
-	msg, err := c.message()
-	if err != nil {
-		return fmt.Errorf("checkpoint: %w", err)
-	}
-	sum := sha256.Sum256(msg)
 	found := ""
 	switch {
-	case !ecdsa.VerifyASN1(a.key.Public(), sum[:], c.Sig):
+	case !signed:
 		found = "the checkpoint is not signed with this server's key"
 	case c.Size > int64(len(codes)):
 		found = fmt.Sprintf("only %d blocks", len(codes))

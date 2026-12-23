@@ -77,10 +77,14 @@ type CourtAnswer struct {
 
 // CheckpointBody is the signed content of a checkpoint.
 type CheckpointBody struct {
-	Alg  string `json:"alg"`
-	Root string `json:"root"`
-	Size int64  `json:"size"`
-	Time string `json:"time"`
+	Alg string `json:"alg"`
+	// The Auditor's audit log when the checkpoint was signed: how many entries and the code of the newest (hex).
+	// Absent while the log was empty.
+	AuditCode    string `json:"audit_code,omitempty"`
+	AuditEntries int64  `json:"audit_entries,omitempty"`
+	Root         string `json:"root"`
+	Size         int64  `json:"size"`
+	Time         string `json:"time"`
 }
 
 // VerifyECDSA tells whether sig is the signature, ASN.1, of the key over SHA-256 of msg: the form of every

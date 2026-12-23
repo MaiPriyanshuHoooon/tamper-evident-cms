@@ -4,9 +4,11 @@ package auditor
 // backup, it shows whether the records that were signed for are all here again, unchanged.
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -19,11 +21,8 @@ import (
 
 // checkpointFile is a checkpoint as it is written to a file: what was signed, and the signature.
 type checkpointFile struct {
-	Alg  string `json:"alg"`
-	Root string `json:"root"`
-	Size int64  `json:"size"`
-	Time string `json:"time"`
-	Sig  []byte `json:"signature"`
+	ledger.CheckpointBody
+	Sig []byte `json:"signature"`
 }
 
 // ExportCheckpoint gives the newest checkpoint as the contents of a file, with its signature.
@@ -36,8 +35,7 @@ func (a *Auditor) ExportCheckpoint(ctx context.Context) ([]byte, Checkpoint, err
 		return nil, Checkpoint{}, errors.New("auditor: no checkpoint has been made yet: the first full check makes one")
 	}
 	c := all[len(all)-1]
-	file, err := json.Marshal(checkpointFile{Alg: ledger.Alg, Root: hex.EncodeToString(c.Root[:]), Size: c.Size,
-		Time: c.Time.Format(time.RFC3339), Sig: c.Sig})
+	file, err := json.Marshal(checkpointFile{CheckpointBody: c.body(), Sig: c.Sig})
 	if err != nil {
 		return nil, Checkpoint{}, fmt.Errorf("auditor: checkpoint: %w", err)
 	}
@@ -45,18 +43,21 @@ func (a *Auditor) ExportCheckpoint(ctx context.Context) ([]byte, Checkpoint, err
 }
 
 // CompareCheckpoint checks a file that ExportCheckpoint wrote against this server's records: the signature is this
-// server's, and its first Size records still give the root. Later records change nothing.
+// server's, its first Size records still give the root, and the entry of the audit log that it names is still the
+// same. Later records and entries change nothing.
 func (a *Auditor) CompareCheckpoint(ctx context.Context, file []byte) (Checkpoint, error) {
 	var f checkpointFile
 	if err := json.Unmarshal(file, &f); err != nil {
 		return Checkpoint{}, fmt.Errorf("auditor: this is not a checkpoint file: %w", err)
 	}
-	c := Checkpoint{Size: f.Size, Sig: f.Sig}
+	c := Checkpoint{Size: f.Size, Sig: f.Sig, AuditEntries: f.AuditEntries}
+	var codeErr error
+	c.AuditCode, codeErr = hex.DecodeString(f.AuditCode)
 	root, err := hex.DecodeString(f.Root)
 	if err == nil {
 		c.Time, err = time.Parse(time.RFC3339, f.Time)
 	}
-	if err != nil || len(root) != len(c.Root) || f.Alg != ledger.Alg || f.Size < 0 {
+	if err != nil || codeErr != nil || len(root) != len(c.Root) || f.Alg != ledger.Alg || f.Size < 0 {
 		return Checkpoint{}, errors.New("auditor: this is not a checkpoint file")
 	}
 	copy(c.Root[:], root)
@@ -77,6 +78,17 @@ func (a *Auditor) CompareCheckpoint(ctx context.Context, file []byte) (Checkpoin
 	}
 	if merkle.Root(codes) != c.Root {
 		return c, fmt.Errorf("auditor: the first %d records here do not give the root of the checkpoint: they are not the same records", c.Size)
+	}
+	if c.AuditEntries > 0 {
+		var code []byte
+		err := a.conn.QueryRowContext(ctx, `SELECT code FROM public.audit_log ORDER BY event_no OFFSET $1 LIMIT 1`,
+			c.AuditEntries-1).Scan(&code)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return c, fmt.Errorf("auditor: read the audit log: %w", err)
+		}
+		if !bytes.Equal(code, c.AuditCode) {
+			return c, fmt.Errorf("auditor: entry %d of the audit log here is not the one of the checkpoint: the audit log is not all here", c.AuditEntries)
+		}
 	}
 	return c, nil
 }

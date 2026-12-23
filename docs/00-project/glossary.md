@@ -28,7 +28,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Reopening**: the Lab Manager's signed decision to examine named items of a released case again, with the reason.
 - **Report version** [L 52]: the number of a released report of one item. The first release is version 1.
 - **Change of IO**: moving a case to another Investigating Officer. The Lab Manager and the new IO both sign one record with the reason. Only the new IO can then sign for the case.
-- **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time). It also proves the time of a signature [L 12].
+- **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time, and the state of its audit log). It also proves the time of a signature [L 12].
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.
 - **Correction**: a new signed record that names an earlier record, gives a new value and states the reason. The earlier record is not changed.
 - **Case statement**: what the Auditor signs for one case at an export: the number of blocks, the newest code, the case root, the time and every incident.

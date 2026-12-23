@@ -82,17 +82,16 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	}
 
 	// The checkpoint is read after the blocks: it can only be newer.
-	var size int64
-	var root []byte
-	var signed time.Time
-	err = a.conn.QueryRowContext(ctx, `SELECT size, root, time, sig FROM public.checkpoints ORDER BY id DESC LIMIT 1`).
-		Scan(&size, &root, &signed, &out.CheckpointSig)
-	if errors.Is(err, sql.ErrNoRows) {
-		return fail(errNoCheckpoint)
-	}
+	checkpoints, err := readCheckpoints(ctx, a.conn, `ORDER BY id DESC LIMIT 1`)
 	if err != nil {
 		return fail(err)
 	}
+	if len(checkpoints) == 0 {
+		return fail(errNoCheckpoint)
+	}
+	c := checkpoints[0]
+	size := c.Size
+	out.CheckpointSig = c.Sig
 	for _, n := range ns {
 		if n < 1 {
 			return fail(fmt.Errorf("there is no block %d", n))
@@ -102,7 +101,6 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	if newest > size {
 		return fail(errNoCheckpoint)
 	}
-	c := Checkpoint{Size: size, Root: [32]byte(root), Time: signed}
 	if out.Checkpoint, err = c.message(); err != nil {
 		return fail(err)
 	}

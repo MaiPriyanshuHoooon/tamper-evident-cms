@@ -39,9 +39,11 @@ type Drill struct {
 	// Compare, when set, compares a copy that passed the other checks with the running Auditor. It returns what it
 	// did, for the report.
 	Compare func(ctx context.Context, restored *sql.DB, auditorKey *ecdsa.PublicKey) (string, error)
+	// AuditLog, when set, checks the audit log of the copy and returns what the report says of it.
+	AuditLog func(ctx context.Context, restored *sql.DB, auditorKey *ecdsa.PublicKey) (string, error)
 }
 
-type drillResult struct{ sum, last, unreceipted, auditor string }
+type drillResult struct{ sum, last, unreceipted, auditor, log string }
 
 var ist = time.FixedZone("IST", 5*3600+1800)
 
@@ -63,6 +65,9 @@ func (d Drill) Run(ctx context.Context) error {
 	}
 	text := fmt.Sprintf("Result: %s\nBackup: %s\nSHA-256 of the backup: %s\nStarted: %s IST\nTime taken: %d seconds\nLast record: %s\nBlocks without a receipt: %s\n",
 		result, filepath.Base(d.In), r.sum, started.In(ist).Format("2006-01-02 15:04:05"), int(time.Since(started).Seconds()), r.last, r.unreceipted)
+	if r.log != "" {
+		text += "Audit log: " + oneLine(r.log) + "\n"
+	}
 	if r.auditor != "" {
 		text += "Auditor: " + oneLine(r.auditor) + "\n"
 	}
@@ -153,6 +158,11 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 	}
 	if err := checkReceipts(ctx, conn, d.Blocks, auditorKey); err != nil {
 		return err
+	}
+	if d.AuditLog != nil {
+		if r.log, err = d.AuditLog(ctx, conn, auditorKey); err != nil {
+			return err
+		}
 	}
 	if d.Compare != nil {
 		r.auditor, err = d.Compare(ctx, conn, auditorKey)

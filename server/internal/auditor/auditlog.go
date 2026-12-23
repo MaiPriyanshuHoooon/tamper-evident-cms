@@ -7,6 +7,7 @@ package auditor
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
@@ -270,16 +271,43 @@ func (a *Auditor) raise(ctx context.Context, q execer, kind string, diffs []Diff
 	return no, nil
 }
 
-// checkAuditLog works out the chain of the stored audit log again and compares it with the stored codes and
-// heads. It writes nothing: storeEvents counts on from the newest head, and a head written here, of the log as it
+// checkAuditLog works out the chain of the stored audit log again and compares it with the stored codes, heads
+// and signed checkpoints. It writes nothing: storeEvents counts on from the newest head, and a head written here, of the log as it
 // was when the check began to read, could come after the head of a later batch.
 //
 // limit: every entry and every head is read each time.
 func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
-	// One snapshot, so that a batch that arrives meanwhile is in neither the heads nor the entries.
-	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	diffs, _, _, err := auditLogDiffs(ctx, a.conn, a.key.Public())
+	return diffs, err
+}
+
+// CheckRestoredAuditLog is that check on a restored copy of the Auditor's database, for the restore drill. It
+// returns what the report says of the log.
+func CheckRestoredAuditLog(ctx context.Context, conn *sql.DB, key *ecdsa.PublicKey) (string, error) {
+	diffs, entries, stated, err := auditLogDiffs(ctx, conn, key)
 	if err != nil {
-		return nil, err
+		return "", fmt.Errorf("the restored audit log: %w", err)
+	}
+	if len(diffs) > 0 {
+		return "", fmt.Errorf("the audit log does not agree with its heads and the signed checkpoints: %s %s (%s)",
+			diffs[0].Table, diffs[0].Key, diffs[0].What)
+	}
+	said := "no checkpoint states it"
+	if stated > 0 {
+		said = fmt.Sprintf("the newest checkpoint that states it names %d", stated)
+	}
+	return fmt.Sprintf("%d entries; %s", entries, said), nil
+}
+
+// auditLogDiffs reads the log in conn. entries is how many it holds, stated the number the newest checkpoint with
+// one names.
+//
+// limit: every checkpoint is verified each time, one an hour. Upgrade path: keep the highest number verified.
+func auditLogDiffs(ctx context.Context, conn *sql.DB, key *ecdsa.PublicKey) (diffs []Difference, entries, stated int64, err error) {
+	// One snapshot, so that a batch that arrives meanwhile is in neither the heads nor the entries.
+	tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, 0, 0, err
 	}
 	defer tx.Rollback() // no effect after Commit
 	heads := map[int64][]string{}
@@ -293,15 +321,35 @@ func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
 		heads[entries], most = append(heads[entries], string(code)), max(most, entries)
 		return nil
 	}, `SELECT entries, code FROM public.audit_heads`); err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
-
-	var diffs []Difference
 	bad := func(key, what string) {
 		diffs = append(diffs, Difference{Table: tableAuditLog, Key: key, What: what})
 	}
+	// The checkpoints lie in the same database, but nobody can write one without the signing key.
+	checkpoints, err := readCheckpoints(ctx, tx, `ORDER BY id`)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	for _, c := range checkpoints {
+		signed, err := c.signedBy(key)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		if !signed {
+			if len(diffs) == 0 {
+				bad("checkpoint "+strconv.FormatInt(c.Size, 10), whatChanged)
+			}
+			continue
+		}
+		if c.AuditEntries > 0 {
+			heads[c.AuditEntries], most = append(heads[c.AuditEntries], string(c.AuditCode)), max(most, c.AuditEntries)
+			stated = c.AuditEntries
+		}
+	}
 	var prev [32]byte
 	var count int64
+	broken := false
 	if err := each(ctx, tx, func(rows *sql.Rows) error {
 		var eventNo int64
 		v, again, code, err := scanEntry(rows, &eventNo)
@@ -318,18 +366,19 @@ func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
 		for _, head := range heads[count] {
 			wrong = wrong || head != string(code)
 		}
-		if wrong && len(diffs) == 0 {
+		if wrong && !broken {
+			broken = true
 			bad(strconv.FormatInt(eventNo, 10), whatChanged)
 		}
 		copy(prev[:], code)
 		return nil
 	}, `SELECT event_no, `+entryColumns+` FROM public.audit_log ORDER BY event_no`); err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	if count < most {
 		bad(fmt.Sprintf("entry %d of %d", count+1, most), whatMissing)
 	}
-	return diffs, nil
+	return diffs, count, stated, nil
 }
 
 func (a *Auditor) postEvents(w http.ResponseWriter, r *http.Request) {

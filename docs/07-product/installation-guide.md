@@ -989,6 +989,7 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 - Every block against its code and the chain.
 - Every receipt against its block and the Auditor's key. The report says how many blocks have no receipt. A few of the newest may wait for one; a larger number needs a reason.
 - A backup that holds no record of the ledger fails the drill.
+- For the Auditor server: the audit log against its heads and the signed checkpoints. The report line `Audit log:` gives the number of entries and the number the newest checkpoint states. `no checkpoint states it` needs a reason.
 - For Server 1, if `drill.json` names the running Auditor: for each case, the Auditor's signed count.
 
 **Comparing with the running Auditor (Server 1 only).** Add to `drill.json` the four entries `auditor_url`, `auditor_fingerprint`, `tls_cert` and `tls_key`, as in `cms-server.json` (section 10.3).
@@ -1082,7 +1083,7 @@ The last command gives the database its access rules again.
 5. Start `cms-auditor serve -config <file>`. Leave `cms-server` running on Server 1. Put back the **same** Auditor signing key: with another key the old receipts prove nothing.
 6. Server 1 now sends the blocks that the backup lacks, by itself, usually within a minute. Each lost block comes back with the receipt it had. Blocks made meanwhile are stored without a receipt until the release.
 7. On the Auditor's pages, wait until the newest block number under **Ledger** has stopped rising for two minutes, and check that the log of `cms-server` has no new message about a refused block. Then run a check under **Integrity checks** and wait for it to match.
-8. The Lab Manager and the Auditor bring the newest checkpoint file from the removable media to the Auditor server and run `cms-auditor checkpoint -config <file> -compare <checkpoint file>`. It must say that the records here agree with the checkpoint. It checks the Auditor's signature on the file and works out the root again from the records it has. If it reports fewer records or another root, do not sign: find the missing records first.
+8. The Lab Manager and the Auditor bring the newest checkpoint file from the removable media to the Auditor server and run `cms-auditor checkpoint -config <file> -compare <checkpoint file>`. It must say that the records here agree with the checkpoint. It checks the Auditor's signature on the file, works out the root again from the records it has, and checks that the audit log still holds the last entry the file names. If it reports fewer records or another root, do not sign: find the missing records first.
 9. Both sign the release: the Auditor on the Auditor server's pages, then the Lab Manager on Server 1. Prepare it only after step 7, because it names the number of blocks of the last check. The number must not be smaller than the number of records in the checkpoint file. The Auditor's password and authenticator come back with the database; the key file `totp_key` must be put back from its sealed copy.
 
 **Alerts that a restore raises.** Write them in the incident record.

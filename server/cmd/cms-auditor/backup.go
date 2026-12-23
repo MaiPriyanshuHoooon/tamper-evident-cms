@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/backup"
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
 )
@@ -53,5 +54,6 @@ func backupCommand(flags *flag.FlagSet, args []string) error {
 	if err := settings.Read(*values["config"], &c); err != nil {
 		return err
 	}
-	return backup.Drill{DrillConfig: c, Key: *values["key"], In: *values["in"], Report: *values["report"], Blocks: "blocks"}.Run(ctx)
+	return backup.Drill{DrillConfig: c, Key: *values["key"], In: *values["in"], Report: *values["report"], Blocks: "blocks",
+		AuditLog: auditor.CheckRestoredAuditLog}.Run(ctx)
 }
