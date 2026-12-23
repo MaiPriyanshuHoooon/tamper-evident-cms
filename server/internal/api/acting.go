@@ -109,6 +109,7 @@ type actingRow struct {
 	Role     string `json:"role"`
 	From     string `json:"from"`
 	Until    string `json:"until"`
+	Ends     bool   `json:"ends,omitempty"` // of a waiting change: the early end of the appointment, not a new one
 }
 
 func rowOfAppointment(a users.Appointment, names map[string]string) actingRow {

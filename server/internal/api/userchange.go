@@ -93,6 +93,7 @@ func changesToConfirm(ctx context.Context, tx *sql.Tx, sess *auth.Session, names
 			u.Active, names[p.Proposer], nil}
 		if p.Acting != nil {
 			acting := rowOfAppointment(*p.Acting, names)
+			acting.Ends = p.Ends != ""
 			row.Acting = &acting
 		}
 		out = append(out, row)

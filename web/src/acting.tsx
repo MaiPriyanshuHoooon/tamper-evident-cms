@@ -93,7 +93,11 @@ export function ActingView({ role, data, users }: { role: Role; data: { appointm
               ...(admin ? [{ head: "Early end", cell: (a: Appointment) => <EndEarly appointment={a} /> }] : []),
             ]}
           />
-          {admin && <Note>An early end takes effect when a second officer confirms it.</Note>}
+          <Note>
+            {admin
+              ? "An early end takes effect when a second officer confirms it."
+              : "A proposal that waits for you is under Waiting for your signature, on your first page."}
+          </Note>
         </Card>
         {admin && <AppointForm users={users} />}
       </div>
