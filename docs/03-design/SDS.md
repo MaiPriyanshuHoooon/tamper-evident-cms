@@ -375,7 +375,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 - The rows are compared by writing what the blocks give into temporary tables with the function that the Auditor uses, and comparing the case's rows of `cases`, `case_files` and `items` both ways. The transaction is rolled back.
 - Each block is judged by the rules of the action as at its receipt, signatures included; the signature of a hold block and the blocks of users are taken as judged when they were saved.
 - If the Auditor gives no answer, the other checks are still made, the page says the Auditor's copy was not compared, and a block removed from the end of the case is not seen.
-- The full check that step 5 asks for is not started by the report (F6.7).
+- The report starts the full check of step 5 when it stores a new alert (F6.7).
 
 Time measured on a shared 4-core machine, with test blocks most of which are comments: 0.1 s for a case of 100 blocks, 0.3 to 0.5 s for 400.
 
@@ -432,7 +432,12 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 - A block is named by its number and case, with the two codes, never the envelope. A row is named by table, case and key (item mark, file fingerprint or user ID), with the column, the right value and the value found.
 - Measured with 100,000 test blocks on a shared 4-core machine: the full check took 1 minute 14 seconds (NFR-PERF-02: under 5 minutes).
 
-`limit:` not yet built: the hold (F6.11), check on demand (F6.7), screens that show alerts (F6.14) and the maintenance window that pauses the comparison (F6.12). An alert is stored on the Auditor server and written to the program's log.
+**Check on demand and after an alert (F6.7).**
+- A stored command alert, log alert or failed case starts a full check at once, as a mismatch or a missing comparison does.
+- `POST /checks/full` asks for one. It answers 202 before the check runs.
+- While a check runs, any number of further alerts and requests give one more check after it, because the running one may have read before the change.
+
+`limit:` not yet built: the hold (F6.11), a button to ask for a check, screens that show alerts (F6.14) and the maintenance window that pauses the comparison (F6.12). An alert is stored on the Auditor server and written to the program's log.
 
 `limit:` a row changed and changed back between two comparisons is not seen. The command log (§6, F6.6) is the control for that. The same applies to a setting that shows the application, but not the Auditor, another table (for example a search path set for `cms_app`).
 
@@ -490,7 +495,7 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
   - Where the text is not certain, it is alerted: several statements in one record that both change data and begin or end a transaction, a name written with codes, or a text that could be read in two ways.
 - **One alert per database session** (kind `command`). Later lines of the session belong to it.
 - **The log stops** (kind `log`): no record has arrived for one minute; or the probe did not come back. **Probe:** with each 30-second comparison the Auditor runs one statement with a new random value on the main database. If the value has not come back through the log after 45 seconds, it alerts. One silence and one run of missing probes have one alert each.
-- A full check at once after a live alert: F6.7.
+- A live alert starts a full check at once (§5.3).
 
 `limit:` a person with full control of Server 1 can forward a false log; §5.3 does not depend on it. One who also answers the Auditor's queries falsely hides a change for longer, but cannot change the Auditor's copy or forge a receipt (ADR-011).
 `limit:` the program name comes from the client, which can change it. A person on Server 1 who has the password of `cms_app` and names the program differently can **read** rows by hand without an alert. A change of case or user data is alerted by the rule above.
@@ -687,8 +692,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 |---|---|---|
 | Main → Auditor | `POST /blocks` | One envelope, with the main server's clock in `Cms-Server-Time`; the answer is a receipt, or 409 with `{"check": n, "error": text}` |
 | Main → Auditor | `GET /cases/{ref}?nonce=` | Hold and signed count (§3.6) |
-| Main → Auditor | `POST /checks` | `{"case": ref}`: a case failed its check. Built: the Auditor stores an alert and answers 204. Planned: a full check at once (F6.7) |
-| Main → Auditor | `POST /checks/full` | Ask for a full check at once |
+| Main → Auditor | `POST /checks` | `{"case": ref}`: a case failed its check. The Auditor stores an alert, starts a full check and answers 204 |
+| Main → Auditor | `POST /checks/full` | Ask for a full check at once; 202, the check runs afterwards |
 | Main → Auditor | `POST /events`, `POST /dblog` | Audit events; database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked every 15 seconds |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release |

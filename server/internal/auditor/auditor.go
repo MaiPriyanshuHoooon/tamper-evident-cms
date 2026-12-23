@@ -53,6 +53,9 @@ type Auditor struct {
 	probes      map[string]time.Time
 	probeMissed bool
 
+	// fullAsked holds one wish for a full check until Watch takes it.
+	fullAsked chan struct{}
+
 	conn *sql.DB
 	key  *Key
 	now  func() time.Time
@@ -67,7 +70,7 @@ type Auditor struct {
 // New returns an Auditor. conn is signed in as cms_auditor; now is its clock;
 // roots are the root certificates that officers' certificates must chain to.
 func New(conn *sql.DB, key *Key, now func() time.Time, roots *x509.CertPool) *Auditor {
-	return &Auditor{conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}, started: now()}
+	return &Auditor{fullAsked: make(chan struct{}, 1), conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}, started: now()}
 }
 
 // Receive checks one block, stores it with its receipt and returns the receipt.
@@ -100,7 +103,7 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 	defer tx.Rollback() // no effect after Commit
 	// A statement of its own, so that the reads below see what was committed
 	// while waiting for the lock.
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, lockReceive); err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: lock: %w", b.N, err)
 	}
 

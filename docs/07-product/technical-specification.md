@@ -76,7 +76,7 @@ How to maintain this file:
 1. Separate Auditor server with its own administrator and credentials. Each whole block is sent to it as it is created, and it answers with a signed receipt. <!-- FR-AUD-01 | planned -->
 2. Check every hour: chain and Merkle root recalculated, every new signature checked, case tables compared with the ledger, all compared with the Auditor's copy, and a signed checkpoint stored. <!-- FR-AUD-02 | planned -->
 3. On a mismatch, the changed block or blocks found by comparing the Merkle tree from the top, and the changed record or records identified. <!-- FR-AUD-03 | planned -->
-4. Check on demand, and at once after any live alert. <!-- FR-AUD-04 | planned -->
+4. Check on demand, and at once after any live alert. The Auditor server takes the request from the main server; no screen sends it yet. <!-- FR-AUD-04 | shipped -->
 5. The database's own command log sent to the Auditor as it is written. Within 60 seconds, an alert on any sign-in or command not made by a service account, or if the log stops. Also an alert on a change of case or user data that is made without a ledger record. <!-- FR-ALR-02 | shipped -->
 6. A case checked against its blocks every time it is opened. Before a report or court package is released or downloaded, the fingerprints of its files are also recalculated. On failure the action is refused and an alert is raised. Built for opening a case, release and download; the court package is not built yet. The case's records are also compared with the ledger before every action is saved, and the action is refused if they differ. <!-- FR-AUD-05 | shipped -->
 7. Fingerprints of stored files recalculated every night, so that every file is covered at least once in 30 days. <!-- FR-AUD-07 | planned -->

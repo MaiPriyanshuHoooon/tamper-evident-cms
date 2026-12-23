@@ -27,8 +27,9 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 }
 
 // Handler serves the calls of the main server (SDS §11): GET /cases/{ref}, the signed
-// count of a case; POST /checks, a case that failed its check; POST /dblog, records of
-// the command log (SDS §6); and POST /blocks, one envelope in, its receipt out. The
+// count of a case; POST /checks, a case that failed its check; POST /checks/full, a full check asked for at
+// once, answered before the check runs; POST /dblog, records of the command log (SDS §6); and POST /blocks,
+// one envelope in, its receipt out. The
 // header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
 // status 409 with {"check": n, "error": text}.
 // It must be served with ServerTLS; a request without a client certificate is refused.
@@ -38,6 +39,7 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("POST /dblog", a.postLog)
 	mux.HandleFunc("GET /cases/{ref}", a.getCase)
 	mux.HandleFunc("POST /checks", a.postCheck)
+	mux.HandleFunc("POST /checks/full", a.postFullCheck)
 	return mux
 }
 
@@ -95,4 +97,12 @@ func (a *Auditor) postBlock(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(receipt); err != nil {
 		log.Printf("auditor: answer for block %d: %v", receipt.N, err) // the block is sent again
 	}
+}
+
+func (a *Auditor) postFullCheck(w http.ResponseWriter, r *http.Request) {
+	if !fromMain(w, r) {
+		return
+	}
+	a.askFullCheck()
+	w.WriteHeader(http.StatusAccepted)
 }

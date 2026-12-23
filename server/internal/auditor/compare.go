@@ -59,11 +59,14 @@ const (
 	// The two working places in the Auditor's database (migration 0004).
 	kept    = "expected"
 	rebuilt = "rebuilt"
+)
 
-	// Advisory locks of the Auditor's database. Receive holds 1; no check takes it.
-	lockRows = 2 // the kept rows and the alerts
-	lockLog  = 3 // the lines of the command log
-	lockFull = 3 // one full check at a time
+// Advisory locks of the Auditor's database. Each has its own number.
+const (
+	lockReceive = iota + 1 // one block is received at a time; no check takes it
+	lockRows               // the kept rows and the alerts
+	lockLog                // the lines of the command log and the open transactions
+	lockFull               // one full check at a time
 )
 
 // workingTables are the tables of the main database that are built from its blocks.

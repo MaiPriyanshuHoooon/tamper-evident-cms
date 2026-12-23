@@ -100,6 +100,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Waiting too long** (alert): raised once for a record that has had no receipt from the Auditor for more than 5 minutes.
 - **Check on opening a case** [L 31]: before a case's history is shown, the Auditor's signed count, the blocks, receipts and table rows are compared. A case that differs is not shown.
 - **Change without a ledger record** [L 32]: case or user data written in the database in a transaction that did not also add a block. The system's own programs never do this, so it raises an alert.
+- **Full check** [L 05]: the Auditor's check of everything: its own copy, the signatures, and the case tables of the main server. It runs every hour, at once after a live alert, and when the main server asks.
 - **Probe** [L 32]: a statement with a new random value that the Auditor runs on the main database. The value must come back through the command log; if it does not, the log is not complete.
 - **Notice** [L 32]: a Super Admin's ordinary database sign-in or health query. It is kept and shown, and is not an alert.
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.

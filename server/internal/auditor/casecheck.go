@@ -46,7 +46,8 @@ func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.
 	return c, nil
 }
 
-// caseFailed stores the alert for a case that failed its check on the main server. A case that is reported again
+// caseFailed stores the alert for a case that failed its check on the main server, and asks for a full check
+// (SDS §5.1 step 5). A case that is reported again
 // before a full check has matched raises no second one (as record does for a difference).
 func (a *Auditor) caseFailed(ctx context.Context, caseRef string) error {
 	detail, err := json.Marshal([]Difference{{Case: caseRef, What: whatChanged, Field: "case check",
@@ -78,7 +79,7 @@ func (a *Auditor) caseFailed(ctx context.Context, caseRef string) error {
 		return err
 	}
 	if stored > 0 {
-		log.Printf("cms-auditor: alert: case %q failed its check on the main server", caseRef)
+		a.alerted([]string{fmt.Sprintf("case %q failed its check on the main server", caseRef)})
 	}
 	return nil
 }

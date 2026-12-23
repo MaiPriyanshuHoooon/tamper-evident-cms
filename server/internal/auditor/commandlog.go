@@ -211,10 +211,14 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 	return nil
 }
 
-// alerted prints new command and log alerts. Call it only once they are stored.
+// alerted prints new command, log and case alerts and asks Watch for a full check (FR-AUD-04). Call it only
+// once they are stored.
 func (a *Auditor) alerted(said []string) {
 	for _, s := range said {
 		log.Printf("cms-auditor: alert: %s", s)
+	}
+	if len(said) > 0 {
+		a.askFullCheck()
 	}
 }
 

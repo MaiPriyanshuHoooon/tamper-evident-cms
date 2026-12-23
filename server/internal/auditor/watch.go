@@ -141,9 +141,18 @@ func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
 	return stored > 0, nil
 }
 
+// askFullCheck makes Watch run a full check as soon as none is running.
+func (a *Auditor) askFullCheck() {
+	select {
+	case a.fullAsked <- struct{}{}:
+	default: // one is already asked for and not yet started
+	}
+}
+
 // Watch runs the checks until ctx ends. On each tick, by the Auditor's clock: a comparison starts when 30 seconds
 // have passed since the last start and none is running; the full check starts at the first tick, then each hour,
-// and when an alert is raised; the watch on a missing comparison runs every time, also while a run hangs.
+// when an alert is raised, and when one is asked for; a wish that comes while it runs gets one more run after
+// it. The watch on a missing comparison runs every time, also while a run hangs.
 // With LogRules set, a probe of the command log goes with every comparison, and the log is watched every time.
 func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time) {
 	var (
@@ -193,6 +202,8 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 			checking = false
 		case <-probed:
 			probing = false
+		case <-a.fullAsked:
+			fullAsked = true
 		case <-tick:
 			now := a.now()
 			if !comparing && now.Sub(lastStart) >= compareEvery {
