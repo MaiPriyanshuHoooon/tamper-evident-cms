@@ -6,7 +6,6 @@ package auth
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"database/sql"
@@ -15,6 +14,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -119,29 +119,74 @@ func StoreList(ctx context.Context, tx *sql.Tx, der []byte) error {
 	return err
 }
 
-// OldIssuers names the issuers whose newest stored list was issued more than OldAfter before now.
-//
-// limit: issuers are told apart by name, so that no list is read. A false list of the same name, which only
-// someone who can write to the folder of lists can add, would hide the warning; it is never used for a signature.
-func (r *RevocationLists) OldIssuers(ctx context.Context, now time.Time) ([]string, error) {
+// authorityKeys remembers the key identifier of each stored list by the list's SHA-256, so that a list is read
+// for it once. A list never changes.
+var authorityKeys sync.Map // [32]byte to string
+
+type newestList struct {
+	sha256   [32]byte
+	issuer   string
+	issuedOn time.Time
+}
+
+// newest returns the most recently issued stored list of each authority, in the order of the names. An authority
+// that takes a new key keeps its name, so the key identifier tells the two apart, as in the folder of lists.
+func (r *RevocationLists) newest(ctx context.Context) ([]newestList, error) {
 	rows, err := r.DB.QueryContext(ctx,
-		`SELECT issuer FROM revocation_lists GROUP BY issuer HAVING max(issued_on) < $1 ORDER BY issuer`, now.Add(-OldAfter).UTC())
+		`SELECT sha256, issuer, issued_on FROM revocation_lists ORDER BY issuer, issued_on DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("%w: query: %w", ErrListStore, err)
 	}
 	defer rows.Close()
-	var out []string
+	var all []newestList
 	for rows.Next() {
-		var issuer string
-		if err := rows.Scan(&issuer); err != nil {
+		var l newestList
+		var hash []byte
+		if err := rows.Scan(&hash, &l.issuer, &l.issuedOn); err != nil {
 			return nil, fmt.Errorf("%w: scan: %w", ErrListStore, err)
 		}
-		out = append(out, issuer)
+		copy(l.sha256[:], hash)
+		all = append(all, l)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
 	}
+	seen := map[[2]string]bool{}
+	out := []newestList{}
+	for _, l := range all {
+		key, known := authorityKeys.Load(l.sha256)
+		if !known {
+			crl, err := r.Get(ctx, l.sha256)
+			if err != nil {
+				return nil, fmt.Errorf("%w: a stored list: %w", ErrListStore, err)
+			}
+			key = string(crl.AuthorityKeyId)
+			authorityKeys.Store(l.sha256, key)
+		}
+		if authority := [2]string{l.issuer, key.(string)}; !seen[authority] {
+			seen[authority] = true
+			out = append(out, l)
+		}
+	}
 	return out, nil
+}
+
+// OldIssuers names the issuers whose newest stored list was issued more than OldAfter before now.
+//
+// limit: after an authority changes its key, the list of the old key is warned about like any other, although no
+// officer may have a certificate of it any more: the system keeps no officer's certificate to tell.
+func (r *RevocationLists) OldIssuers(ctx context.Context, now time.Time) ([]string, error) {
+	lists, err := r.newest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, l := range lists {
+		if l.issuedOn.Before(now.Add(-OldAfter)) {
+			out = append(out, l.issuer)
+		}
+	}
+	return slices.Compact(out), nil
 }
 
 // OldListWords is the warning about the issuers that OldIssuers names.
@@ -156,28 +201,19 @@ type HeldList struct {
 	CRL    *x509.RevocationList
 }
 
-// Latest returns the most recently issued stored list of each issuer name.
+// Latest returns the most recently issued stored list of each authority.
 func (r *RevocationLists) Latest(ctx context.Context) ([]HeldList, error) {
-	rows, err := r.DB.QueryContext(ctx,
-		`SELECT DISTINCT ON (issuer) body FROM revocation_lists ORDER BY issuer, issued_on DESC`)
+	lists, err := r.newest(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("%w: query: %w", ErrListStore, err)
+		return nil, err
 	}
-	defer rows.Close()
 	out := []HeldList{}
-	for rows.Next() {
-		var body []byte
-		if err := rows.Scan(&body); err != nil {
-			return nil, fmt.Errorf("%w: scan: %w", ErrListStore, err)
-		}
-		crl, err := x509.ParseRevocationList(body)
+	for _, l := range lists {
+		crl, err := r.Get(ctx, l.sha256)
 		if err != nil {
 			return nil, fmt.Errorf("%w: a stored list: %w", ErrListStore, err)
 		}
-		out = append(out, HeldList{sha256.Sum256(body), crl})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
+		out = append(out, HeldList{l.sha256, crl})
 	}
 	return out, nil
 }
