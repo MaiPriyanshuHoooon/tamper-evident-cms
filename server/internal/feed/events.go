@@ -117,6 +117,9 @@ func (s *Sender) postEvents(ctx context.Context, events []numberedEvent) error {
 // AlertQueue raises one alert when the oldest audit event has waited more than 5 minutes, by the Sender's clock,
 // and reports whether it raised one now. The alert is an event "audit.overdue"; while it waits in the queue, no
 // second one is raised.
+//
+// limit: it reads every queued row to look for that event, so a queue that grows while the Auditor is away is
+// read in full at each call. Upgrade path: keep in a column, or in the Sender, that the alert waits.
 func (s *Sender) AlertQueue(ctx context.Context) (bool, error) {
 	var raw []byte
 	err := s.conn.QueryRowContext(ctx, `SELECT coalesce(CASE WHEN octet_length(event) <= $1 THEN event END, '') FROM audit_queue

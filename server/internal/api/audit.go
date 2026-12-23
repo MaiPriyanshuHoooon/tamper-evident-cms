@@ -3,6 +3,10 @@ package api
 // The audit log of requests (FR-LOG-01, SDS §12): every request that acts, every opening of a case and every
 // refused attempt gives exactly one event. A handler that writes its own event (sign-in, sign-out and others)
 // gives that one. For every other request the event is written here, when the answer is about to start.
+//
+// limit: the event of a signed action is written after its block is saved, in a transaction of its own. A server
+// that stops between the two leaves the block without the event. Upgrade path: queue the event in the transaction
+// that saves the block.
 
 import (
 	"context"
