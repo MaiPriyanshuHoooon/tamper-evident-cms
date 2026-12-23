@@ -319,7 +319,7 @@ func TestLiveAlert_ChangeWithALedgerRecordIsQuiet_FR_ALR_02(t *testing.T) {
 		}},
 		{"the session ended without COMMIT", func(h, _ *hand) { h.run("BEGIN", change) }},
 		{"the temporary tables of the check on opening a case", func(h, _ *hand) {
-			h.run("BEGIN")
+			h.run("BEGIN", pathLine)
 			h.run(tempTables...)
 			h.run(`INSERT INTO cases SELECT * FROM public.cases`, `INSERT INTO case_files SELECT * FROM public.case_files`,
 				`INSERT INTO items SELECT * FROM public.items`, `UPDATE cases SET offence = 'x'`, "COMMIT")
@@ -377,7 +377,7 @@ func TestLiveAlert_TransactionSentInTwoParts_FR_ALR_02(t *testing.T) {
 			func(h *hand) { h.run("BEGIN"); h.block() },
 			func(h *hand) { h.run(change, "COMMIT") }, 0},
 		"the temporary tables, then the rows": {
-			func(h *hand) { h.run("BEGIN"); h.run(tempTables...) },
+			func(h *hand) { h.run("BEGIN", pathLine); h.run(tempTables...) },
 			func(h *hand) { h.run(`INSERT INTO cases SELECT * FROM public.cases`, "COMMIT") }, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
