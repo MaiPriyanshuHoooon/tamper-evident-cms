@@ -152,6 +152,10 @@ func TestSuperAdminAccount_SeesHealthFiguresOnly_FR_ADM_03(t *testing.T) {
 		}
 	}
 
+	// The superuser signs in first, so that two sessions are open when the figures are read.
+	if err := super.Ping(); err != nil {
+		t.Fatal(err)
+	}
 	t.Run("the figures are there and true", func(t *testing.T) { checkFigures(t, figures(t, admin)) })
 
 	t.Run("an object of its own cannot stand in for a figure", func(t *testing.T) {
