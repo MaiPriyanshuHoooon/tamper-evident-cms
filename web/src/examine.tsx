@@ -173,7 +173,7 @@ function ItemWork(step: Step) {
           <Report {...step} />
         </>
       )}
-      {toReseal && (item.type === "digital_files" ? <p className="sub">An uploaded file has no seal to renew.</p> : <Reseal {...step} />)}
+      {toReseal && (item.type === "digital_files" ? <p className="sub">An uploaded file has no seal to renew. The Lab Manager records it as kept.</p> : <Reseal {...step} />)}
       {item.report && (
         <p className="sub">
           Report by {item.report.by}: <Hash value={item.report.sha256} />, tool {item.report.tool} {item.report.tool_version}
