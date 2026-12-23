@@ -25,3 +25,4 @@
 - The same signing key must be put back after a restore.
 - A block whose receipt was removed on the main server is judged as new. The comparison of receipts and the checkpoint on removable media are what shows a change then.
 - The audit log entries sent after the backup are not covered: the main server no longer has them.
+- A release of the whole ledger is not prepared while the last comparison found a receipt for a record that the Auditor still lacks. The number of records in a release is that of the newest signed check.

@@ -4,9 +4,14 @@ package auditor_test
 // also when nobody ran `cms-auditor restored` (FR-AUD-13).
 
 import (
+	"context"
 	"database/sql"
+	"errors"
+	"strings"
 	"testing"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
@@ -76,4 +81,28 @@ func TestWentBack_ABlockThatArrivesBetweenTwoComparisonsHoldsNothing_FR_AUD_13(t
 	}
 	s.clean(t)
 	s.wantHeld(t)
+}
+
+// ADR-034: the release of the whole ledger names a number of blocks. It is not prepared while the main server
+// holds records that this server lacks, or it would name too few.
+func TestWentBack_NoReleaseIsPreparedBeforeTheLostBlocksArrive_FR_AUD_13(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.keepReceipts(t)
+	s.clean(t)
+	s.goBack(t, 1)
+	s.clean(t)
+	s.clean(t)
+	alert := s.wholeHeld(t)
+	s.check(t)
+	s.writeRecord(t, alert)
+	if _, err := s.aud.Prepare(context.Background(), alert, "hold.released", audittest.AU.ID); !errors.Is(err, auditor.ErrRefused) ||
+		!strings.Contains(err.Error(), "not arrived") {
+		t.Fatalf("Prepare before the lost block arrived = %v, want a refusal that says so", err)
+	}
+	if err := s.send(t, s.c.Blocks[len(s.c.Blocks)-1]); err != nil && !errors.Is(err, auditor.ErrHeld) {
+		t.Fatal(err)
+	}
+	s.clean(t)
+	s.prepare(t, alert, "hold.released")
 }

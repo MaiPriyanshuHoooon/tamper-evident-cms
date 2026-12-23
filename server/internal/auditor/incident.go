@@ -323,6 +323,15 @@ func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) (
 	// Both officers sign the number of blocks and the root of a checkpoint, to compare them with the copy of
 	// that checkpoint on removable media (ADR-013 #16).
 	if h.CaseRef == wholeLedger {
+		// After a restore the main server holds receipts for records that this server lacks until they are sent
+		// again (ADR-034). The number would be too small.
+		n, err := a.lastBlock(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("auditor: read the newest block: %w", err)
+		}
+		if held := a.unheld.Load(); held > n {
+			return nil, refusedf("the main server holds records up to number %d that have not arrived here; try again when they have", held)
+		}
 		var size int64
 		var root []byte
 		if err := a.conn.QueryRowContext(ctx, `SELECT size, root FROM public.checkpoints ORDER BY id DESC LIMIT 1`).
