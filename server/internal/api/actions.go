@@ -19,6 +19,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -67,6 +68,12 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 	if !readJSON(w, r, maxAction, &f) {
 		return
 	}
+	// For the audit log. Only a known action and a case number: the rest is text of the caller.
+	name := ""
+	if _, err := workflow.KindOf(f.Action); err == nil {
+		name = f.Action
+	}
+	auditlog.About(r.Context(), name, caseNumbers(f.CaseRef)...)
 	id, content, err := a.content(sess, f)
 	var signers []heldSigner // only of an action with several
 	var shown []namedSigner
@@ -103,6 +110,14 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 		out["signers"] = shown
 	}
 	writeJSON(w, out)
+}
+
+// caseNumbers is ref as the audit log may hold it: nothing that is not a case number.
+func caseNumbers(ref string) []string {
+	if !cases.ValidRef(ref) {
+		return nil
+	}
+	return []string{ref}
 }
 
 // content builds the bytes to sign: the action and data of the page, with the server's own actor, role, time
@@ -285,6 +300,7 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 	ctx := context.WithoutCancel(r.Context())
 	var list []ledger.Signed
 	var first signedContent
+	var about []string
 	seen := map[string]bool{}
 	for i, entry := range f.Actions {
 		if seen[entry.ID] {
@@ -312,6 +328,10 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		default:
 			c = p.signedContent
 			signed, err = a.signed(ctx, sess, p, entry.signature)
+		}
+		if c.Action != "" {
+			about = append(about, caseNumbers(c.Case)...)
+			auditlog.About(ctx, c.Action, about...)
 		}
 		if err == nil && c.Action == actionRevealed {
 			err = useReveal
@@ -443,6 +463,7 @@ func (a *actions) reveal(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 	}
 	var s ledger.Signed
 	if err == nil {
+		auditlog.About(ctx, p.Action, caseNumbers(p.Case)...)
 		s, err = a.signed(ctx, sess, p, f)
 	}
 	if err == nil && a.cfg.LockKey.ID == "" {

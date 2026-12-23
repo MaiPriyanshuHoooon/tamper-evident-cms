@@ -68,6 +68,7 @@ func (s *server) serve(ctx context.Context) error {
 	running.Go(func() { s.lists.Keep(background, store) })
 	running.Go(func() { send(background, sender) })
 	running.Go(func() { watchReceipts(background, sender) })
+	running.Go(func() { sendEvents(background, sender) })
 
 	served := make(chan error, 1)
 	go func() { served <- srv.ServeTLS(listener, "", "") }()
@@ -100,7 +101,8 @@ func wait(ctx context.Context, d time.Duration) bool {
 }
 
 // watchReceipts raises the alert for a block that waits too long for the
-// Auditor's receipt (FR-AUD-06), until ctx ends.
+// Auditor's receipt (FR-AUD-06), and for audit events that wait too long
+// (FR-LOG-01), until ctx ends.
 func watchReceipts(ctx context.Context, sender *feed.Sender) {
 	for pause := time.Duration(0); wait(ctx, pause); pause = waitingEvery {
 		blocks, err := sender.AlertWaiting(ctx)
@@ -109,6 +111,13 @@ func watchReceipts(ctx context.Context, sender *feed.Sender) {
 		}
 		if err != nil && ctx.Err() == nil {
 			slog.Error("cms-server: the waiting blocks could not be checked", "err", err)
+		}
+		overdue, err := sender.AlertQueue(ctx)
+		if overdue {
+			slog.Error("cms-server: alert: audit log entries have waited more than 5 minutes for the Auditor server; tell the Lab Manager and the Auditor")
+		}
+		if err != nil && ctx.Err() == nil {
+			slog.Error("cms-server: the waiting audit log entries could not be checked", "err", err)
 		}
 	}
 }
@@ -141,6 +150,30 @@ func send(ctx context.Context, sender *feed.Sender) {
 			slog.Error("cms-server: Auditor cannot be reached or its answer cannot be used; blocks wait and are sent later", "err", err)
 		case refused:
 			slog.Error("cms-server: the Auditor refuses a block; tell the Lab Manager and the Auditor", "err", err)
+		}
+	}
+}
+
+// sendEvents sends the audit events to the Auditor until ctx ends. It logs a change, not every attempt.
+func sendEvents(ctx context.Context, sender *feed.Sender) {
+	failing := false
+	for pause := time.Duration(0); wait(ctx, pause); {
+		_, err := sender.SendEvents(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		pause = feedPause
+		if err != nil {
+			pause = feedRetry
+		}
+		if (err != nil) == failing {
+			continue
+		}
+		failing = err != nil
+		if failing {
+			slog.Error("cms-server: the audit log cannot be sent to the Auditor; it waits and is sent later", "err", err)
+		} else {
+			slog.Info("cms-server: the audit log is sent again")
 		}
 	}
 }

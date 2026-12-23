@@ -65,10 +65,10 @@ func SetupRoutes(cfg Config) []Route {
 		challenges: newChallenges(), failures: newLimiter(),
 		pending: pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}}}
 	return []Route{
-		{Method: "GET", Path: "/api/setup/installation", Public: true, Handle: s.installation},
+		{Method: "GET", Path: "/api/setup/installation", Public: true, Quiet: true, Handle: s.installation},
 		{Method: "POST", Path: "/api/setup/installation/prepare", Public: true, Handle: s.prepare},
 		{Method: "POST", Path: "/api/setup/installation/commit", Public: true, Handle: s.commit},
-		{Method: "POST", Path: "/api/setup/challenge", Public: true, Handle: s.challenge},
+		{Method: "POST", Path: "/api/setup/challenge", Public: true, Quiet: true, Handle: s.challenge},
 		{Method: "POST", Path: "/api/setup/account", Public: true, Handle: s.begin},
 		{Method: "POST", Path: "/api/setup/account/confirm", Public: true, Handle: s.confirm},
 	}

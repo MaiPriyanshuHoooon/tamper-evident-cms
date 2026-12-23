@@ -113,6 +113,7 @@ func (s Secrets) CreateCredentials(ctx context.Context, db *sql.DB, passwordHash
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("auth: commit: %w", err)
 	}
+	auditlog.Written(ctx)
 	return nil
 }
 
@@ -304,5 +305,6 @@ func (Secrets) record(ctx context.Context, db *sql.DB, acct Account, step int64,
 	if err := tx.Commit(); err != nil {
 		return "", Session{}, fmt.Errorf("auth: commit: %w", err)
 	}
+	auditlog.Written(ctx)
 	return token, sess, nil
 }

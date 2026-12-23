@@ -14,6 +14,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -48,6 +49,7 @@ func readDraft(w http.ResponseWriter, r *http.Request) (ref string, body []byte,
 		fail(w, "keep a draft", err)
 		return "", nil, false
 	}
+	auditlog.About(r.Context(), "", caseNumbers(f.CaseRef)...)
 	return f.CaseRef, body, true
 }
 

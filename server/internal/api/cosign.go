@@ -315,7 +315,11 @@ func (a *actions) refuseSigning(w http.ResponseWriter, r *http.Request, sess *au
 			IP: address(r), Action: actionSignatureRefused, Target: id, Result: "ok"}); err != nil {
 			return err
 		}
-		return tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		auditlog.Written(ctx)
+		return nil
 	}()
 	if err != nil {
 		refuse(w, err)

@@ -143,6 +143,9 @@ func (a *actions) prepareUserChange(w http.ResponseWriter, r *http.Request, sess
 		return
 	}
 	ctx := r.Context()
+	if f.Action == actionUserProposed || f.Action == actionUserConfirmed {
+		auditlog.About(ctx, f.Action)
+	}
 	id, err := ledger.NewID()
 	var content []byte
 	if err == nil {
@@ -211,6 +214,7 @@ func (a *actions) saveUserChange(ctx context.Context, sess *auth.Session, id str
 	if p.Action != actionUserProposed && p.Action != actionUserConfirmed {
 		return none, notPrepared
 	}
+	auditlog.About(ctx, p.Action)
 	s, err := a.dsc(ctx, sess.UserID, sig)
 	if err != nil {
 		return none, err

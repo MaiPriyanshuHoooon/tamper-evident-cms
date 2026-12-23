@@ -125,6 +125,13 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		sortDifferences(res.Differences)
 	}
 
+	logDiffs, err := a.checkAuditLog(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	res.Differences = append(res.Differences, logDiffs...)
+	sortDifferences(res.Differences)
+
 	if err := lock(ctx, tx, lockRows); err != nil {
 		return fail(err)
 	}

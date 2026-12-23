@@ -67,7 +67,9 @@ func (a *Auditor) Alerts(ctx context.Context) ([]Alert, error) {
 // quickSees tells whether the quick comparison would find these differences again. It does not look at the
 // Auditor's own copy, nor at signatures.
 func quickSees(diffs []Difference) bool {
-	return !slices.ContainsFunc(diffs, func(d Difference) bool { return d.Table == tableCopy || d.Field == fieldSignature })
+	return !slices.ContainsFunc(diffs, func(d Difference) bool {
+		return d.Table == tableCopy || d.Table == tableAuditLog || d.Field == fieldSignature
+	})
 }
 
 // record stores a finished check and, for a difference not yet alerted, its alert. fresh is true when it raised

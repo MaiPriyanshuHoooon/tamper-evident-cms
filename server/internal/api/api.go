@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
@@ -24,11 +25,13 @@ import (
 // CookieName is the session cookie.
 const CookieName = "cms_session"
 
-// Route is one endpoint. A route is either Public or lists the roles allowed.
+// Route is one endpoint. A route is either Public or lists the roles allowed. A Quiet route changes nothing and
+// shows no case: its use is not in the audit log. A refusal on it is.
 type Route struct {
 	Method string
 	Path   string
 	Public bool
+	Quiet  bool
 	Roles  []auth.Role
 	Handle func(http.ResponseWriter, *http.Request, *auth.Session)
 }
@@ -72,23 +75,23 @@ func Routes(cfg Config) []Route {
 	d := &drafts{cfg: cfg}
 	l := &lists{cfg: cfg}
 	routes := []Route{
-		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Handle: s.challenge},
+		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Quiet: true, Handle: s.challenge},
 		{Method: "POST", Path: "/api/sign-in", Public: true, Handle: s.signIn},
 		{Method: "POST", Path: "/api/sign-out", Roles: auth.Roles(), Handle: s.signOut},
-		{Method: "GET", Path: "/api/me", Roles: auth.Roles(), Handle: s.me},
+		{Method: "GET", Path: "/api/me", Quiet: true, Roles: auth.Roles(), Handle: s.me},
 		{Method: "POST", Path: "/api/actions/prepare", Roles: officers, Handle: a.prepare},
 		{Method: "POST", Path: "/api/actions/commit", Roles: officers, Handle: a.commit},
 		{Method: "POST", Path: "/api/actions/{id}/reveal", Roles: []auth.Role{auth.Analyst}, Handle: a.reveal},
 		{Method: "POST", Path: "/api/actions/{id}/refuse", Roles: officers, Handle: a.refuseSigning},
-		{Method: "GET", Path: "/api/waiting", Roles: append(slices.Clone(officers), auth.Auditor), Handle: a.waitingList},
+		{Method: "GET", Path: "/api/waiting", Quiet: true, Roles: append(slices.Clone(officers), auth.Auditor), Handle: a.waitingList},
 		{Method: "POST", Path: "/api/users/changes/prepare", Roles: userChangers, Handle: a.prepareUserChange},
 		{Method: "POST", Path: "/api/users/changes/commit", Roles: userChangers, Handle: a.commitUserChange},
 		{Method: "POST", Path: "/api/files", Roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst}, Handle: up.upload},
 		{Method: "POST", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.create},
 		{Method: "PUT", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.save},
 		{Method: "PUT", Path: "/api/drafts/{id}/items/{mark}/lock", Roles: []auth.Role{auth.IO}, Handle: d.lock},
-		{Method: "GET", Path: "/api/dashboard", Roles: officers, Handle: l.dashboard},
-		{Method: "GET", Path: "/api/users", Roles: []auth.Role{auth.SuperAdmin}, Handle: l.users},
+		{Method: "GET", Path: "/api/dashboard", Quiet: true, Roles: officers, Handle: l.dashboard},
+		{Method: "GET", Path: "/api/users", Quiet: true, Roles: []auth.Role{auth.SuperAdmin}, Handle: l.users},
 		{Method: "GET", Path: "/api/cases/timeline", Roles: officers, Handle: l.timeline},
 		{Method: "GET", Path: "/api/cases/receive", Roles: []auth.Role{auth.Analyst}, Handle: l.receive},
 		{Method: "GET", Path: "/api/cases/return", Roles: []auth.Role{auth.IO}, Handle: l.giveBack},
@@ -110,7 +113,8 @@ func onlyOwnPages(origin string, next func(http.ResponseWriter, *http.Request, *
 
 // New builds the handler. It refuses a route that is neither public nor given
 // roles, a public route with roles, and a repeated method and path. Any other
-// method and path gets 404. A part of a path written as {name} stands for any one
+// method and path gets 404. Every request is put into the audit log of the database
+// of sessions (audit.go). A part of a path written as {name} stands for any one
 // part, which the handler reads with r.PathValue.
 func New(routes []Route, sessions auth.Sessions) (http.Handler, error) {
 	byKey := map[string]Route{}
@@ -129,23 +133,42 @@ func New(routes []Route, sessions auth.Sessions) (http.Handler, error) {
 	}
 	table := slices.Clone(routes)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		i := slices.IndexFunc(table, func(rt Route) bool { return rt.Method == r.Method && matches(rt.Path, r) })
-		if i < 0 {
-			http.NotFound(w, r)
-			return
-		}
-		rt := table[i]
-		if rt.Public {
-			rt.Handle(w, r, nil)
-			return
-		}
-		sess, status := authorise(r, rt, sessions)
-		if status != 0 {
-			http.Error(w, http.StatusText(status), status)
-			return
-		}
-		rt.Handle(w, r, sess)
+		ctx, event := auditlog.ForRequest(r.Context())
+		r = r.WithContext(ctx)
+		a := &audited{ResponseWriter: w, r: r, db: sessions.DB, event: event}
+		returned := false
+		defer func() { a.finish(returned) }()
+		serve(a, r, table, sessions)
+		returned = true
 	}), nil
+}
+
+func serve(a *audited, r *http.Request, table []Route, sessions auth.Sessions) {
+	i := slices.IndexFunc(table, func(rt Route) bool { return rt.Method == r.Method && matches(rt.Path, r) })
+	if i < 0 {
+		// Who asked for what is not there is recorded too.
+		sess, status := signedIn(r, sessions)
+		if status == http.StatusInternalServerError {
+			http.Error(a, http.StatusText(status), status)
+			return
+		}
+		a.sess = sess
+		http.NotFound(a, r)
+		return
+	}
+	rt := table[i]
+	a.route = &rt
+	if rt.Public {
+		rt.Handle(a, r, nil)
+		return
+	}
+	sess, status := authorise(r, rt, sessions)
+	a.sess = sess
+	if status != 0 {
+		http.Error(a, http.StatusText(status), status)
+		return
+	}
+	rt.Handle(a, r, sess)
 }
 
 // matches reports whether the path of r is the path of a route, and keeps the parts that stand for a {name}.
@@ -173,8 +196,8 @@ func matches(path string, r *http.Request) bool {
 	return true
 }
 
-// authorise returns the session, or the HTTP status that refuses the request.
-func authorise(r *http.Request, rt Route, sessions auth.Sessions) (*auth.Session, int) {
+// signedIn returns the session of the request, or the HTTP status that says why there is none.
+func signedIn(r *http.Request, sessions auth.Sessions) (*auth.Session, int) {
 	c, err := r.Cookie(CookieName)
 	if err != nil {
 		return nil, http.StatusUnauthorized
@@ -186,12 +209,22 @@ func authorise(r *http.Request, rt Route, sessions auth.Sessions) (*auth.Session
 	if err != nil {
 		return nil, http.StatusInternalServerError // detail stays server-side
 	}
+	return &sess, 0
+}
+
+// authorise returns the session, or the HTTP status that refuses the request. With a refusal of a signed-in
+// user it returns the session too, so that the audit log names him or her.
+func authorise(r *http.Request, rt Route, sessions auth.Sessions) (*auth.Session, int) {
+	sess, status := signedIn(r, sessions)
+	if status != 0 {
+		return nil, status
+	}
 	if !slices.Contains(rt.Roles, sess.Role) {
-		return nil, http.StatusForbidden
+		return sess, http.StatusForbidden
 	}
 	if rt.Method != http.MethodGet && rt.Method != http.MethodHead &&
 		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(sess.CSRF)) != 1 {
-		return nil, http.StatusForbidden
+		return sess, http.StatusForbidden
 	}
-	return &sess, 0
+	return sess, 0
 }

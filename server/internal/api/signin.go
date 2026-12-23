@@ -214,6 +214,9 @@ func (s *signIns) signOut(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 			return auditlog.Queue(ctx, tx, auditlog.Event{Time: s.cfg.Now(), UserID: sess.UserID,
 				Role: string(sess.Role), IP: address(r), Action: "signout", Result: "ok"})
 		})
+		if err == nil {
+			auditlog.Written(ctx)
+		}
 	}
 	if err != nil {
 		fail(w, "sign-out", err)

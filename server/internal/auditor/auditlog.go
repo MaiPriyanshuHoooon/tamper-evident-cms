@@ -1,0 +1,287 @@
+package auditor
+
+// The audit log of the main server (FR-LOG-01, FR-ADM-02, SDS §2.5, §11). The main server is not trusted: what
+// it sends is stored once and never changed, and a number that is missing or used again is an alert. Nothing of
+// the log is given back over the link between the servers.
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
+)
+
+const (
+	// AlertAuditLog is a number of the audit log that is missing or used again, or an event of the main server
+	// that could not be read.
+	AlertAuditLog = "audit_log"
+
+	tableAuditLog = "audit_log"
+	lockEvents    = 4 // one batch of audit events at a time
+	maxEventsBody = 4 << 20
+)
+
+// AuditEntry is one stored event of the audit log.
+type AuditEntry struct {
+	No       int64     // the number the main server gave it
+	Received time.Time // by the Auditor's clock
+	auditlog.Event
+}
+
+// link is the code of an entry: it covers the code of the entry before and every stored value.
+func link(prev [32]byte, v AuditEntry, again bool) ([32]byte, error) {
+	raw, err := json.Marshal([]any{v.No, again, v.Received.UTC().Format(time.RFC3339Nano), v.Time.UTC().Format(time.RFC3339Nano),
+		v.UserID, v.Role, v.IP, v.Action, v.Target, v.Result})
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return sha256.Sum256(append(prev[:], raw...)), nil
+}
+
+const auditColumns = `main_no, received, again, time, user_id, role, ip, action, target, result, code`
+
+func scanEntry(rows interface{ Scan(...any) error }, before ...any) (v AuditEntry, again bool, code []byte, err error) {
+	err = rows.Scan(append(before, &v.No, &v.Received, &again, &v.Time, &v.UserID, &v.Role, &v.IP, &v.Action, &v.Target,
+		&v.Result, &code)...)
+	v.Received, v.Time = v.Received.UTC(), v.Time.UTC()
+	return v, again, code, err
+}
+
+// AuditLog returns the audit log in the order received.
+//
+// limit: all of it at once. The Auditor's screens (F6.14) read it in pages.
+func (a *Auditor) AuditLog(ctx context.Context) ([]AuditEntry, error) {
+	var out []AuditEntry
+	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+		v, _, _, err := scanEntry(rows)
+		out = append(out, v)
+		return err
+	}, `SELECT `+auditColumns+` FROM public.audit_log ORDER BY event_no`)
+	if err != nil {
+		return nil, fmt.Errorf("auditor: read the audit log: %w", err)
+	}
+	return out, nil
+}
+
+// storeEvents stores the events that are not stored yet, raises the alerts and keeps the new head, all or none.
+func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
+	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // no effect after Commit
+	if err := lock(ctx, tx, lockEvents); err != nil {
+		return err
+	}
+	var highest, entries int64
+	var code []byte
+	var lastAgain bool
+	err = tx.QueryRowContext(ctx, `SELECT code, again FROM public.audit_log ORDER BY event_no DESC LIMIT 1`).Scan(&code, &lastAgain)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(main_no), 0) FROM public.audit_log`).Scan(&highest); err != nil {
+		return err
+	}
+	err = tx.QueryRowContext(ctx, `SELECT entries FROM public.audit_heads ORDER BY id DESC LIMIT 1`).Scan(&entries)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	var prev [32]byte
+	copy(prev[:], code)
+
+	var alerts []string
+	stored := int64(0)
+	received := a.now().UTC().Truncate(time.Second)
+	for _, v := range events {
+		var used, same bool
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) > 0, coalesce(bool_or(time = $2 AND user_id = $3 AND role = $4 AND ip = $5
+				AND action = $6 AND target = $7 AND result = $8), false) FROM public.audit_log WHERE main_no = $1`,
+			v.No, v.Time, v.UserID, v.Role, v.IP, v.Action, v.Target, v.Result).Scan(&used, &same); err != nil {
+			return err
+		}
+		if same {
+			continue // sent again: the answer was lost
+		}
+		switch {
+		case v.No == highest+2:
+			alerts = append(alerts, fmt.Sprintf("entry %d of the audit log is missing: it was removed on the main server before it was sent", highest+1))
+		case v.No > highest+2:
+			alerts = append(alerts, fmt.Sprintf("entries %d to %d of the audit log are missing: they were removed on the main server before they were sent", highest+1, v.No-1))
+		case used && !lastAgain: // one alert for one run of numbers used again
+			alerts = append(alerts, fmt.Sprintf("the number %d of the audit log was used again with other content: the main database was put back, or written by hand", v.No))
+		}
+		if v.Action == "audit.unreadable" {
+			alerts = append(alerts, fmt.Sprintf("entry %d of the audit log could not be read on the main server: its queue was written by hand", v.No))
+		}
+		v.Received = received
+		if prev, err = link(prev, v, used); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO public.audit_log (`+auditColumns+`, alg)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'SHA-256')`,
+			v.No, v.Received, used, v.Time, v.UserID, v.Role, v.IP, v.Action, v.Target, v.Result, prev[:]); err != nil {
+			return err
+		}
+		highest, lastAgain, stored = max(highest, v.No), used, stored+1
+	}
+	if stored > 0 {
+		if err := a.keepHead(ctx, tx, entries+stored, prev); err != nil {
+			return err
+		}
+	}
+	for _, reason := range alerts {
+		if err := a.raise(ctx, tx, AlertAuditLog, nil, reason); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for _, reason := range alerts {
+		log.Printf("cms-auditor: alert: %s", reason)
+	}
+	return nil
+}
+
+func (a *Auditor) keepHead(ctx context.Context, x auditlog.Execer, entries int64, code [32]byte) error {
+	_, err := x.ExecContext(ctx, `INSERT INTO public.audit_heads (time, entries, alg, code) VALUES ($1, $2, 'SHA-256', $3)`,
+		a.now().UTC(), entries, code[:])
+	return err
+}
+
+// raise stores one alert.
+func (a *Auditor) raise(ctx context.Context, x auditlog.Execer, kind string, diffs []Difference, reason string) error {
+	if diffs == nil {
+		diffs = []Difference{}
+	}
+	detail, err := json.Marshal(diffs)
+	if err != nil {
+		return err
+	}
+	_, err = x.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check, reason)
+		VALUES ($1, $2, $3, (SELECT coalesce(max(id), 0) FROM public.checks), $4)`, a.now().UTC(), kind, string(detail), reason)
+	if err != nil {
+		return fmt.Errorf("store the alert: %w", err)
+	}
+	return nil
+}
+
+// checkAuditLog works out the chain of the stored audit log again and compares it with the stored codes and
+// heads. A log that is in order gets a new head.
+//
+// limit: every entry and every head is read each time.
+func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
+	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() // no effect after Commit
+	heads := map[int64][]string{}
+	var most int64
+	if err := each(ctx, tx, func(rows *sql.Rows) error {
+		var entries int64
+		var code []byte
+		if err := rows.Scan(&entries, &code); err != nil {
+			return err
+		}
+		heads[entries], most = append(heads[entries], string(code)), max(most, entries)
+		return nil
+	}, `SELECT entries, code FROM public.audit_heads`); err != nil {
+		return nil, err
+	}
+
+	var diffs []Difference
+	bad := func(key, what string) {
+		diffs = append(diffs, Difference{Table: tableAuditLog, Key: key, What: what})
+	}
+	var prev [32]byte
+	var count int64
+	if err := each(ctx, tx, func(rows *sql.Rows) error {
+		var eventNo int64
+		v, again, code, err := scanEntry(rows, &eventNo)
+		if err != nil {
+			return err
+		}
+		count++
+		want, err := link(prev, v, again)
+		if err != nil {
+			return err
+		}
+		// The first break is reported: every entry after a removed one breaks too.
+		wrong := string(code) != string(want[:])
+		for _, head := range heads[count] {
+			wrong = wrong || head != string(code)
+		}
+		if wrong && len(diffs) == 0 {
+			bad(strconv.FormatInt(eventNo, 10), whatChanged)
+		}
+		copy(prev[:], code)
+		return nil
+	}, `SELECT event_no, `+auditColumns+` FROM public.audit_log ORDER BY event_no`); err != nil {
+		return nil, err
+	}
+	if count < most {
+		bad(fmt.Sprintf("entry %d of %d", count+1, most), whatMissing)
+	}
+	if len(diffs) == 0 && count > 0 {
+		if err := a.keepHead(ctx, tx, count, prev); err != nil {
+			return nil, err
+		}
+	}
+	return diffs, tx.Commit()
+}
+
+func (a *Auditor) postEvents(w http.ResponseWriter, r *http.Request) {
+	if !fromMain(w, r) {
+		return
+	}
+	events, err := readEvents(http.MaxBytesReader(w, r.Body, maxEventsBody))
+	if err != nil {
+		log.Printf("auditor: audit events refused: %v", err)
+		http.Error(w, "the audit events could not be read", http.StatusBadRequest)
+		return
+	}
+	if err := a.storeEvents(r.Context(), events); err != nil {
+		log.Printf("auditor: store audit events: %v", err)
+		http.Error(w, "the audit events could not be stored", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// readEvents reads {"events": [{"no": n, "event": {...}}]}. One entry that is wrong refuses all.
+func readEvents(body io.Reader) ([]AuditEntry, error) {
+	var f struct {
+		Events []struct {
+			No    int64           `json:"no"`
+			Event json.RawMessage `json:"event"`
+		} `json:"events"`
+	}
+	dec := json.NewDecoder(body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&f); err != nil {
+		return nil, err
+	}
+	out := make([]AuditEntry, len(f.Events))
+	for i, v := range f.Events {
+		if v.No < 1 {
+			return nil, fmt.Errorf("event %d has no number", i)
+		}
+		e, err := auditlog.Parse(v.Event)
+		if err != nil {
+			return nil, fmt.Errorf("event %d: %w", v.No, err)
+		}
+		out[i] = AuditEntry{No: v.No, Event: e}
+	}
+	return out, nil
+}
