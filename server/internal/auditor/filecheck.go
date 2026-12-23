@@ -338,8 +338,13 @@ func (a *Auditor) keepFileResult(ctx context.Context, second bool, sha []byte, r
 		return err
 	}
 	before := resultOK
-	err = tx.QueryRowContext(ctx, `SELECT result FROM public.file_checks WHERE sha256 IS NOT DISTINCT FROM $1 AND second = $2
-		ORDER BY id DESC LIMIT 1`, sha, second).Scan(&before)
+	// "=" and "IS NULL", not IS NOT DISTINCT FROM, which the index on the fingerprint does not serve.
+	of, args := `sha256 = $2`, []any{second, sha}
+	if sha == nil {
+		of, args = `sha256 IS NULL`, args[:1]
+	}
+	err = tx.QueryRowContext(ctx, `SELECT result FROM public.file_checks WHERE second = $1 AND `+of+`
+		ORDER BY id DESC LIMIT 1`, args...).Scan(&before)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
