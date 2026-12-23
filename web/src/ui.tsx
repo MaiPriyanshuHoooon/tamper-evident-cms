@@ -38,6 +38,9 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
   );
 }
 
+/** The number beside a menu entry. Alerts are counted by the server for the bell and the menu alike. */
+const count = (me: Me, page: PageId) => me.counts?.[page] ?? (page === "alerts" && me.alerts ? me.alerts : undefined);
+
 export function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   const nav = useRef<HTMLElement>(null);
   useSlidingHighlight(nav, active);
@@ -51,8 +54,8 @@ export function Menu({ me, active }: { me: Me; active: PageId | "" }) {
           <a key={row.page} href={href(row.page)} className={row.page === active ? "on" : undefined} aria-current={row.page === active ? "page" : undefined}>
             <Icon name={row.icon} />
             {row.label}
-            {me.counts?.[row.page] !== undefined && (
-              <span className={row.page === "alerts" && me.counts[row.page] ? "count alert-count" : "count"}>{me.counts[row.page]}</span>
+            {count(me, row.page) !== undefined && (
+              <span className={row.page === "alerts" && count(me, row.page) ? "count alert-count" : "count"}>{count(me, row.page)}</span>
             )}
           </a>
         ),

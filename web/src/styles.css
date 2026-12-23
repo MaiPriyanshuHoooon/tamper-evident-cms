@@ -349,3 +349,20 @@ td .full-hash, .full-hash { overflow-wrap: anywhere; white-space: normal; displa
 .card > .field, .card > h3, .card > ul:not([class]) { padding-inline: 18px; }
 .card > ul:not([class]) { margin: 0; padding-bottom: 12px; list-style: none; }
 .form .card-foot { padding-inline: 0; }
+
+/* The Auditor's pages and the alerts */
+.kpis dd.word { font-size: 18px; overflow-wrap: anywhere; }
+.kpis dd.word .status { font-size: inherit; }
+.kpis dd.word .mono { font-size: inherit; }
+.command { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; white-space: normal; }
+.differences td { overflow-wrap: anywhere; vertical-align: top; }
+.filters { padding-inline: 0; }
+.filters label { width: 180px; }
+.columns.log { grid-template-columns: minmax(0, 1fr) 320px; }
+.card > .more { padding: 0 18px 16px; }
+.more .form { padding-inline: 0; }
+.card > .banner, .row .btn { flex: none; }
+.card-foot.receipt { flex-direction: column; align-items: stretch; }
+@media (max-width: 1340px) {
+  .columns.log { grid-template-columns: minmax(0, 1fr); }
+}

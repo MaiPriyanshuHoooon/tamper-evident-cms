@@ -6,7 +6,7 @@ import { Banner, Card, Note, PageHead } from "./ui";
 /** Pages that hold case records. Admin accounts never get them (FR-ADM, CLAUDE.md §6). */
 const CASE_PAGES: ReadonlySet<PageId> = new Set([
   "new-case", "my-cases", "collect", "court-packages", "custody", "incoming", "priority", "final-review",
-  "analyst-items", "assign", "technical-review", "examinations", "reports", "receive", "return", "verify", "cosign", "case-items", "team",
+  "analyst-items", "assign", "technical-review", "examinations", "reports", "receive", "return", "verify", "cosign", "case-items", "team", "incident",
 ]);
 
 export type Screen = (props: { me: Me; loc: Location }) => React.ReactNode;

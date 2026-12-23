@@ -4,6 +4,7 @@
 graphify-out/cache/
 web/node_modules/
 web/dist/
+web/dist-auditor/
 /dist/
 .env
 .env.*

@@ -8,7 +8,7 @@ export type PageId =
   | "incoming" | "priority" | "final-review" | "analyst-items" | "user-changes" | "alerts"
   | "assign" | "technical-review" | "team"
   | "examinations" | "reports"
-  | "checks" | "ledger" | "audit-log" | "verify" | "audit-reports"
+  | "checks" | "ledger" | "incident" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
   | "receive" | "return" | "cosign" | "case-items";
 
@@ -69,6 +69,7 @@ export const UNDER: Partial<Record<PageId, { role: Role; menu: PageId }>> = {
   receive: { role: "analyst", menu: "examinations" },
   return: { role: "io", menu: "collect" },
   "case-items": { role: "lab_manager", menu: "dashboard" },
+  incident: { role: "auditor", menu: "alerts" },
 };
 
 export function canOpen(role: Role, page: PageId): boolean {

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "tsc -p . && vite build",
+    "build": "tsc -p . && vite build && vite build --config vite.auditor.config.ts",
     "test": "vitest run"
   },
   "dependencies": {

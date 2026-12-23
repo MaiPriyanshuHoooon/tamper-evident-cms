@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { asApiError, getMe, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
 import { newCaseTyped } from "./intake";
 import { withTransition } from "./motion";
-import { resolve } from "./pages";
+import type { PageId } from "./nav";
+import { resolve, type Screen } from "./pages";
 import { SCREENS } from "./screens";
 import { failureText } from "./sign";
 import { endSitting } from "./signer";
@@ -39,7 +40,8 @@ export async function endedSession(typed: boolean): Promise<string> {
 
 export type Session = { state: "loading" } | { state: "signed_out"; notice?: string } | { state: "error"; error: ApiError } | { state: "ok"; me: Me };
 
-export function AppView({ session, hash, onSignedIn, onSignOut, signOutError }: {
+export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, screens = SCREENS }: {
+  screens?: Partial<Record<PageId, Screen>>;
   session: Session;
   hash: string;
   onSignedIn: () => void;
@@ -63,7 +65,7 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError }: 
       </>
     );
   }
-  const { active, body } = resolve(session.me, hash, SCREENS);
+  const { active, body } = resolve(session.me, hash, screens);
   return (
     <Layout me={session.me} active={active} onSignOut={onSignOut}>
       {signOutError && <Banner icon="warning" title="You are still signed in">{signOutError}</Banner>}
@@ -72,7 +74,8 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError }: 
   );
 }
 
-export function App() {
+/** `screens` are the pages of the server that serves this build: the main server's unless the Auditor's. */
+export function App({ screens }: { screens?: Partial<Record<PageId, Screen>> }) {
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [signOutError, setSignOutError] = useState("");
   const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
@@ -124,5 +127,5 @@ export function App() {
     signOutEverywhere().then(signedOut, (e) => setSignOutError(asApiError(e).message));
   };
 
-  return <AppView session={session} hash={hash} onSignedIn={load} onSignOut={leave} signOutError={signOutError} />;
+  return <AppView session={session} hash={hash} onSignedIn={load} onSignOut={leave} signOutError={signOutError} screens={screens} />;
 }
