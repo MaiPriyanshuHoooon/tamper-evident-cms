@@ -450,6 +450,7 @@ openssl pkey -in backup.key -pubout -out backup.pub
 - Carry only `backup.pub` to the servers: on Server 1 to `/etc/cms-backup/backup.pub`, on the Auditor server to `/etc/cms-auditor-backup/backup.pub`.
 - Keep `backup.key` on encrypted removable media, held by the Lab Manager and the Auditor. Keep a second copy in another place.
 - **If `backup.key` is lost, no backup can be opened.** There is no other way in.
+- `backup-open` and `restore-drill` refuse a key file that others than its owner can use. Removable media that shows every file as readable by all (FAT, exFAT) must be mounted so that only its owner can read it.
 - The documents do not yet fix the places and the holders (question Q16). Write them here:
 
 | Copy | Held by | Place | Date |

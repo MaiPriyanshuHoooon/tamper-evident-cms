@@ -215,6 +215,7 @@ Both servers use package `backup`. `cms-server backup -config <file>` and `cms-a
   - The HPKE `info` is the first three parts. The additional data of a record is one byte: `0x01` for the last record, else `0x00`.
   - Every record but the last holds 65536 bytes of the dump. The last holds 0 to 65536.
 - So a changed, cut, added, moved or renamed backup is refused. `backup-open` writes the dump only when the whole file was accepted.
+- The private key file must be usable by its owner only; `backup-open` and `restore-drill` refuse any other.
 - **Limit:** anyone who has the public key can make a backup, and a forged one can run programs while a superuser restores it. So each job prints the SHA-256 of the file it made (it is in the service's log), the value is kept away from that server, and it is compared before every restore and drill. After a restore the database must match the Auditor's copy (§5.3).
 - **Account `cms_auditor_backup`:** made by `cms-auditor install`. `CONNECT` on the Auditor's database, `USAGE` on the schemas `public`, `expected` and `rebuilt`, `SELECT` on their tables and numberings, also on those of later migrations (migration 0070 sets default rights). It is a member of no account.
 - **Nightly runs:** systemd timers in `deploy/systemd/`, carried in the release. A failed run is a failed unit. **Limit:** nothing tells a user of the application.

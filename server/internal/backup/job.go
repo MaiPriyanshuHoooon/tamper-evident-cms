@@ -226,8 +226,11 @@ func readPublicKey(path string) (*ecdh.PublicKey, error) {
 	return key, nil
 }
 
-// ReadPrivateKey reads the key that opens backups (PEM, X25519).
+// ReadPrivateKey reads the key that opens backups (PEM, X25519). Only its owner may use the file.
 func ReadPrivateKey(path string) (*ecdh.PrivateKey, error) {
+	if err := settings.OwnerOnly(path); err != nil {
+		return nil, err
+	}
 	der, err := onePEM(path, "PRIVATE KEY")
 	if err != nil {
 		return nil, err
