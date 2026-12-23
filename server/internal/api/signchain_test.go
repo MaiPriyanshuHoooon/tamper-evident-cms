@@ -143,3 +143,13 @@ func TestCommit_WithAnIssuingAuthorityBetween_FR_VER_01(t *testing.T) {
 	b := w.saved(w.commit(lm2, entry(o.der, inter.cert.Raw)), 1, "the authority on the token")[0]
 	wantPath(t, w.block(b.Block).Envelope, "a web action", o.der, inter.cert.Raw, w.ca.Raw)
 }
+
+func TestRevocationImport_ASecondSignatureOfTheSuperAdminIsToldWhoMustConfirm_FR_SIG_03(t *testing.T) {
+	w := newWorld(t)
+	p := w.prepareList(w.newer(2))
+	w.firstSignature(p)
+	w.wantError(w.signList(uSA, p), http.StatusConflict, "needs_lab_manager", "the Super Admin twice")
+	if body := w.signList(uSA, p).Body.String(); !strings.Contains(body, "A Lab Manager must confirm") {
+		t.Errorf("the words: %q", body)
+	}
+}

@@ -57,6 +57,7 @@ var (
 	listIssuer     = refusal{http.StatusUnprocessableEntity, "list_issuer", "The list is not signed by the authority whose certificate was given, or the system does not trust that authority."}
 	listOld        = refusal{http.StatusUnprocessableEntity, "list_old", "The list is not newer than the one the system already has."}
 	listDates      = refusal{http.StatusUnprocessableEntity, "list_dates", "The dates of the list are not right: it is issued in the future, or its next update has passed."}
+	needsManager   = refusal{http.StatusConflict, "needs_lab_manager", "This list has the Super Admin's signature. A Lab Manager must confirm it."}
 	noList         = refusal{http.StatusUnprocessableEntity, "revocation_list", "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."}
 )
 

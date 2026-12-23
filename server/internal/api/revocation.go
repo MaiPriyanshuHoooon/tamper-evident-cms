@@ -213,6 +213,9 @@ func (a *actions) signList(ctx context.Context, sess *auth.Session, ip, id strin
 		return nil, fmt.Errorf("read the signatures: %w", err)
 	}
 	first := len(sigs) == 0
+	if !first && sess.Role == auth.SuperAdmin {
+		return nil, needsManager
+	}
 	if first && (sess.UserID != owner || sess.Role != auth.SuperAdmin) || !first && sess.Role != auth.LabManager {
 		return nil, notPrepared
 	}
