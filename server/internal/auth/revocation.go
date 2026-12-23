@@ -81,8 +81,10 @@ func (r *RevocationLists) Loaded(ctx context.Context) (*RevocationLists, error) 
 		if l.crl, err = x509.ParseRevocationList(body); err != nil {
 			continue // as NewestAt does with a list it cannot read
 		}
-		h.byHash[l.hash] = l.crl
-		h.lists = append(h.lists, l)
+		h.byHash[l.hash] = l.crl // a signature may name it
+		if _, err := scopeOf(l.crl); err == nil {
+			h.lists = append(h.lists, l)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
@@ -102,20 +104,22 @@ func (h *heldLists) signedBy(l heldList, issuer *x509.Certificate) bool {
 }
 
 // Store keeps a DER revocation list and returns the SHA-256 of its bytes.
-// Storing the same list again is not an error.
+// Storing the same list again is not an error. A list that may be one part of a split list is not stored in the
+// place of a list held (ErrListPart).
 func (r *RevocationLists) Store(ctx context.Context, der []byte) ([32]byte, error) {
 	return StoreList(ctx, r.DB, der)
 }
 
 // StoreList is Store on a database or on a transaction.
-func StoreList(ctx context.Context, db interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, der []byte) ([32]byte, error) {
+func StoreList(ctx context.Context, db listDB, der []byte) ([32]byte, error) {
 	crl, err := ParseList(der)
 	if err != nil {
 		return [32]byte{}, fmt.Errorf("auth: parse revocation list: %w", err)
 	}
 	h := sha256.Sum256(der)
+	if err := notAPart(ctx, db, h, crl); err != nil {
+		return [32]byte{}, err
+	}
 	_, err = db.ExecContext(ctx,
 		`INSERT INTO revocation_lists (sha256, alg, issuer, issued_on, body)
 		 VALUES ($1, 'SHA-256', $2, $3, $4) ON CONFLICT (sha256) DO NOTHING`,
@@ -124,6 +128,53 @@ func StoreList(ctx context.Context, db interface {
 		return [32]byte{}, fmt.Errorf("auth: store revocation list: %w", err)
 	}
 	return h, nil
+}
+
+// listDB is a database or a transaction.
+type listDB interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+// notAPart refuses crl with ErrListPart when it names a distribution point and the list held of its authority and
+// key is of another one, or of none. A list that is stored already is not judged again.
+//
+// limit: the authority is told by its name and key identifier, as the signature cannot be checked without its
+// certificate; NewestAt judges the same again with the signatures checked.
+func notAPart(ctx context.Context, db listDB, hash [32]byte, crl *x509.RevocationList) error {
+	if point(crl) == "" {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT sha256, body FROM revocation_lists WHERE issuer = $1 ORDER BY issued_on DESC`,
+		crl.Issuer.String())
+	if err != nil {
+		return fmt.Errorf("%w: query: %w", ErrListStore, err)
+	}
+	defer rows.Close()
+	var points []string
+	for rows.Next() {
+		var h, body []byte
+		if err := rows.Scan(&h, &body); err != nil {
+			return fmt.Errorf("%w: scan: %w", ErrListStore, err)
+		}
+		if bytes.Equal(h, hash[:]) {
+			return nil
+		}
+		held, err := ParseList(body)
+		if err != nil || !bytes.Equal(held.AuthorityKeyId, crl.AuthorityKeyId) {
+			continue
+		}
+		if n := len(points); n == 0 || points[n-1] != "" {
+			points = append(points, point(held))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("%w: read: %w", ErrListStore, err)
+	}
+	if len(points) > 0 && points[counted(points)] != point(crl) {
+		return ErrListPart
+	}
+	return nil
 }
 
 // Newest returns the most recently issued list for issuer whose signature
@@ -137,14 +188,30 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 	if x := r.extra; x != nil && !x.ThisUpdate.After(at) && x.CheckSignatureFrom(issuer) == nil {
 		return sha256.Sum256(x.Raw), x, nil
 	}
+	// The lists of this issuer, newest first, up to the first that names no distribution point.
+	var hashes [][32]byte
+	var lists []*x509.RevocationList
+	var points []string
+	// take adds one list and tells whether no older one is needed.
+	take := func(hash [32]byte, crl *x509.RevocationList) bool {
+		hashes, lists, points = append(hashes, hash), append(lists, crl), append(points, point(crl))
+		return points[len(points)-1] == ""
+	}
+	newest := func() ([32]byte, *x509.RevocationList, error) {
+		if len(lists) == 0 {
+			return [32]byte{}, nil, ErrNoRevocationList
+		}
+		i := counted(points)
+		return hashes[i], lists[i], nil
+	}
 	if h := r.held; h != nil {
 		name := issuer.Subject.String()
 		for _, l := range h.lists {
-			if l.issuer == name && !l.issuedOn.After(at) && h.signedBy(l, issuer) {
-				return l.hash, l.crl, nil
+			if l.issuer == name && !l.issuedOn.After(at) && h.signedBy(l, issuer) && take(l.hash, l.crl) {
+				break
 			}
 		}
-		return [32]byte{}, nil, ErrNoRevocationList
+		return newest()
 	}
 	rows, err := r.DB.QueryContext(ctx,
 		`SELECT sha256, body FROM revocation_lists WHERE issuer = $1 AND issued_on <= $2 ORDER BY issued_on DESC`,
@@ -153,26 +220,28 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 		return [32]byte{}, nil, fmt.Errorf("%w: query: %w", ErrListStore, err)
 	}
 	defer rows.Close()
-	// limit: scans every list for this issuer name until one verifies, so
-	// forged lists with the same name cost a read; upgrade by indexing on the
-	// issuer key id if the table grows large.
+	// limit: scans every list for this issuer name until one verifies, so forged lists with the same name cost a
+	// read; and an authority whose lists name a distribution point costs a read of all its lists. Upgrade by
+	// keeping the issuer key and the point in columns.
 	for rows.Next() {
 		var h, body []byte
 		if err := rows.Scan(&h, &body); err != nil {
 			return [32]byte{}, nil, fmt.Errorf("%w: scan: %w", ErrListStore, err)
 		}
-		crl, err := x509.ParseRevocationList(body)
+		crl, err := ParseList(body)
 		if err != nil || crl.CheckSignatureFrom(issuer) != nil {
 			continue
 		}
-		var out [32]byte
-		copy(out[:], h)
-		return out, crl, nil
+		var hash [32]byte
+		copy(hash[:], h)
+		if take(hash, crl) {
+			break
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return [32]byte{}, nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
 	}
-	return [32]byte{}, nil, ErrNoRevocationList
+	return newest()
 }
 
 // Get returns the stored list with this SHA-256.

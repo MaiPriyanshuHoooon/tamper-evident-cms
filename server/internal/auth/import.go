@@ -7,8 +7,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/asn1"
 	"errors"
 	"fmt"
 	"slices"
@@ -34,32 +32,29 @@ var (
 	ErrListDates      = errors.New("auth: the dates of the list are not right")
 )
 
-// deltaIndicator marks a list that names only what changed since a full list (RFC 5280, section 5.2.4).
-var deltaIndicator = asn1.ObjectIdentifier{2, 5, 29, 27}
-
-// ParseList reads a full revocation list, DER. A delta list is refused: taken as the newest list, it would make
-// every certificate that the full list withdraws good again.
+// ParseList reads a full revocation list, DER. A list that covers only some certificates, such as a delta list,
+// is refused (scope.go): taken as the newest list, it would make every certificate that it leaves out good again.
 func ParseList(der []byte) (*x509.RevocationList, error) {
 	crl, err := x509.ParseRevocationList(der)
 	if err != nil {
 		return nil, err
 	}
-	if slices.ContainsFunc(crl.Extensions, func(e pkix.Extension) bool { return e.Id.Equal(deltaIndicator) }) {
-		return nil, errors.New("only the changes since another list (a delta list); a full list is needed")
+	if _, err := scopeOf(crl); err != nil {
+		return nil, err
 	}
 	return crl, nil
 }
 
 // JudgeList accepts a DER list for import: signed by the authority of issuer, which leads to one of roots;
 // issued by now with its next update still to come; and newer, in number and in time of issue, than the newest
-// one held of that authority. issuer is that authority's certificate, DER, with any intermediate ones after it.
+// one held of that authority, and not one part of a split list in the place of it. issuer is that authority's certificate, DER, with any intermediate ones after it.
 func JudgeList(ctx context.Context, lists *RevocationLists, list, issuer []byte, roots *x509.CertPool, now time.Time) (*x509.RevocationList, error) {
 	if len(list) > MaxList {
 		return nil, fmt.Errorf("%w: too large", ErrListUnreadable)
 	}
 	crl, err := ParseList(list)
 	if err != nil || crl.Number == nil {
-		return nil, fmt.Errorf("%w: %v", ErrListUnreadable, err)
+		return nil, fmt.Errorf("%w: %w", ErrListUnreadable, err)
 	}
 	certs, err := x509.ParseCertificates(issuer)
 	if err != nil || len(certs) == 0 {
@@ -91,6 +86,8 @@ func JudgeList(ctx context.Context, lists *RevocationLists, list, issuer []byte,
 		return nil, err
 	case !crl.ThisUpdate.After(held.ThisUpdate) || held.Number != nil && crl.Number.Cmp(held.Number) <= 0:
 		return nil, fmt.Errorf("%w: number %s of %s is held", ErrListOld, held.Number, held.ThisUpdate)
+	case point(crl) != "" && point(crl) != point(held):
+		return nil, fmt.Errorf("%w: list %s of %s is held", ErrListPart, held.Number, held.ThisUpdate)
 	}
 	return crl, nil
 }
@@ -112,9 +109,20 @@ func CheckImportSignature(ctx context.Context, lists *RevocationLists, crl *x509
 	return CheckSignature(ctx, lists.With(crl), s, msg, roots, registered, at)
 }
 
-// authorityKeys remembers the key identifier of each stored list by the list's SHA-256, so that a list is read
-// for it once. A list never changes.
-var authorityKeys sync.Map // [32]byte to string
+// point is the distribution point of a list that ParseList takes.
+func point(crl *x509.RevocationList) string {
+	p, _ := scopeOf(crl) // a list that is held has passed
+	return p
+}
+
+// authorityKeys remembers what each stored list is by the list's SHA-256, so that a list is read for it once. A
+// list never changes.
+var authorityKeys sync.Map // [32]byte to listKind
+
+type listKind struct {
+	key, point string
+	limited    bool // ParseList refuses it: stored by an earlier version
+}
 
 type newestList struct {
 	sha256   [32]byte
@@ -122,7 +130,7 @@ type newestList struct {
 	issuedOn time.Time
 }
 
-// newest returns the most recently issued stored list of each authority, in the order of the names. An authority
+// newest returns the list that stands for each authority, in the order of the names. An authority
 // that takes a new key keeps its name, so the key identifier tells the two apart, as in the folder of lists.
 func (r *RevocationLists) newest(ctx context.Context) ([]newestList, error) {
 	rows, err := r.DB.QueryContext(ctx,
@@ -144,22 +152,40 @@ func (r *RevocationLists) newest(ctx context.Context) ([]newestList, error) {
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
 	}
-	seen := map[[2]string]bool{}
-	out := []newestList{}
+	type authority struct {
+		lists  []newestList
+		points []string
+	}
+	found := map[[2]string]*authority{}
+	var order []*authority
 	for _, l := range all {
-		key, known := authorityKeys.Load(l.sha256)
+		kind, known := authorityKeys.Load(l.sha256)
 		if !known {
 			crl, err := r.Get(ctx, l.sha256)
 			if err != nil {
 				return nil, fmt.Errorf("%w: a stored list: %w", ErrListStore, err)
 			}
-			key = string(crl.AuthorityKeyId)
-			authorityKeys.Store(l.sha256, key)
+			p, scopeErr := scopeOf(crl)
+			kind = listKind{key: string(crl.AuthorityKeyId), point: p, limited: scopeErr != nil}
+			authorityKeys.Store(l.sha256, kind)
 		}
-		if authority := [2]string{l.issuer, key.(string)}; !seen[authority] {
-			seen[authority] = true
-			out = append(out, l)
+		k := kind.(listKind)
+		if k.limited {
+			continue
 		}
+		name := [2]string{l.issuer, k.key}
+		a := found[name]
+		if a == nil {
+			a = &authority{}
+			found[name], order = a, append(order, a)
+		}
+		if n := len(a.points); n == 0 || a.points[n-1] != "" {
+			a.lists, a.points = append(a.lists, l), append(a.points, k.point)
+		}
+	}
+	out := []newestList{}
+	for _, a := range order {
+		out = append(out, a.lists[counted(a.points)])
 	}
 	return out, nil
 }

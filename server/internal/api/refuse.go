@@ -57,6 +57,8 @@ var (
 	listIssuer     = refusal{http.StatusUnprocessableEntity, "list_issuer", "The list is not signed by the authority whose certificate was given, or the system does not trust that authority."}
 	listOld        = refusal{http.StatusUnprocessableEntity, "list_old", "The list is not newer than the one the system already has."}
 	listDates      = refusal{http.StatusUnprocessableEntity, "list_dates", "The dates of the list are not right: it is issued in the future, or its next update has passed."}
+	listLimited    = refusal{http.StatusUnprocessableEntity, "list_limited", "The list covers only some of the certificates of the authority, so it cannot be used. Get the full list of the authority."}
+	listPart       = refusal{http.StatusUnprocessableEntity, "list_part", "The list may be only one part of the list of the authority: it is for another distribution point than the list the system has. Get the full list of the authority."}
 	needsManager   = refusal{http.StatusConflict, "needs_lab_manager", "This list has the Super Admin's signature. A Lab Manager must confirm it."}
 	noList         = refusal{http.StatusUnprocessableEntity, "revocation_list", "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."}
 )
@@ -77,6 +79,8 @@ var refusals = []struct {
 	{ledger.ErrIDUsed, notPrepared},
 	{ledger.ErrTooLarge, tooLarge},
 	{auth.ErrNoCurrentList, noList},
+	{auth.ErrListLimited, listLimited}, // before ErrListUnreadable, which wraps it
+	{auth.ErrListPart, listPart},
 	{auth.ErrListUnreadable, listUnreadable},
 	{auth.ErrListIssuer, listIssuer},
 	{auth.ErrListOld, listOld},

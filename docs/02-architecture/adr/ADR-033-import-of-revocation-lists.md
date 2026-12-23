@@ -18,7 +18,13 @@
 - A site needs both officers present, and both must be good by the lists held. If the held list of **their own** authority has run out and the new list is of another authority, only the folder can help.
 - The list must be carried to the Auditor server separately. A recorded step on the Auditor server is left open.
 - A list put into the folder leaves no record in the ledger. The server log names the file.
-- A delta list (only the changes since a full list) is refused by the import, by the folder and by `cms-verify`. Taken as the newest list, it would make cancelled certificates good again.
+- **Only a list of all the certificates of its authority is taken.** The system takes the newest list as the whole of what an authority has cancelled, so a shorter list would make cancelled certificates good again. These are refused by the import, by the folder, when a list is stored or read, and by `cms-verify`:
+  - a delta list (only the changes since a full list);
+  - a list whose Issuing Distribution Point limits it: only users, only authorities, only attribute certificates, only some reasons, or an indirect list;
+  - a list with any other critical field that the program does not know, in the list or in one of its entries.
+- **A list that names a distribution point and no limit** may be one part of a split list. It is taken only when no list of that authority and key is held, or when the one held names the same point. A list without a point is always taken.
+- **Lists stored before these rules** are judged the same way each time they are read. One that is refused stays stored and does not count. A refused file in the folder stops the start of the server; take it out.
+- **Limits:** if the first list of an authority is one part of a split list, the system cannot tell. If an authority that names a point changes its address, its new lists are refused until a list without a point is brought. No real list of an authority has been tried; a list that names only users would be refused, and the authority would have to give a full list.
 - The warning and the page group lists by the name of the authority and its key identifier. An authority that takes a new key has two lists.
 - The list of an old key is warned about like any other, although no officer may have a certificate of it any more. The system keeps no officer's certificate to tell.
 - **Records signed with a DSC that a later list cancels from an earlier date** are genuine but doubtful. They give an alert that names them and no hold, because nothing can be restored (D-62, Q23; the Lab Manager decides with the law officer). Importing such a list does not ask about them first.

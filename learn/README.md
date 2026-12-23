@@ -54,3 +54,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 52 | [Amending a record that cannot be changed](52-amending-without-changing.md) | FR-WF-16 |
 | 53 | [One file, two readings](53-one-file-two-readings.md) | FR-VER-01 |
 | 54 | [Is the shelf empty, or is this the wrong shelf?](54-is-the-shelf-empty-or-the-wrong-shelf.md) | FR-AUD-07 |
+| 55 | [A list that covers only part](55-a-list-that-covers-only-part.md) | FR-SIG-03 |

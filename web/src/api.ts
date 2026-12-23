@@ -95,6 +95,8 @@ const codes: Record<string, string> = {
   list_issuer: "The list is not signed by the authority whose certificate was given, or the system does not trust that authority.",
   list_old: "The list is not newer than the one the system already has.",
   list_dates: "The dates of the list are not right: it is issued in the future, or its next update has passed.",
+  list_limited: "The list covers only some of the certificates of the authority, so it cannot be used. Get the full list of the authority.",
+  list_part: "The list may be only one part of the list of the authority: it is for another distribution point than the list the system has. Get the full list of the authority.",
 };
 
 export function errorFor(status: number, detail = "", retryAfter: string | null = null, code = ""): ApiError {

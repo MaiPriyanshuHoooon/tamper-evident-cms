@@ -58,7 +58,7 @@ func (l *Folder) read() (good []listFile, err error) {
 			crl, err = auth.ParseList(der)
 		}
 		if err != nil {
-			bad = append(bad, fmt.Errorf("%s is not a revocation list in DER form: %w", name, err))
+			bad = append(bad, fmt.Errorf("%s is not a revocation list in DER form that can be used: %w", name, err))
 			continue
 		}
 		good = append(good, listFile{name, der, crl})
