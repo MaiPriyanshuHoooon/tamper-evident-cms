@@ -33,6 +33,10 @@ const monthBlocks = `SELECT n, case_ref, case_seq, action_id, alg, code, envelop
 			AND substring(envelope from position('","saved_at":"'::bytea in envelope) + 14 for 20) < $2))
 	ORDER BY case_ref, case_seq`
 
+// The figures replay every block of a month's cases, so they are worked out for one request at a time.
+var figuresBusy = refusal{http.StatusServiceUnavailable, "busy",
+	"The figures are being worked out for another request. Try again in a moment."}
+
 func (l *lists) figures(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	month := r.URL.Query().Get("month")
 	if month == "" {
@@ -45,6 +49,10 @@ func (l *lists) figures(w http.ResponseWriter, r *http.Request, _ *auth.Session)
 	}
 	to := from.AddDate(0, 1, 0)
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
+		if !l.figured.TryLock() {
+			return nil, figuresBusy
+		}
+		defer l.figured.Unlock()
 		var blocks []ledger.Block
 		bound := func(t time.Time) []byte { return []byte(t.UTC().Format(stamp)) }
 		err := rows(ctx, tx, func(r *sql.Rows) error {

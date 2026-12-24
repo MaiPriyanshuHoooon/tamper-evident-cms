@@ -193,7 +193,7 @@ func Serve(routes []Route, accounts Accounts) (http.Handler, error) {
 	anon := limited(now, accounts)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, event := auditlog.ForRequest(r.Context())
-		r = r.WithContext(ctx)
+		r = r.WithContext(readingOnce(ctx))
 		a := &audited{ResponseWriter: w, r: r, accounts: accounts, event: event, anon: anon}
 		returned := false
 		defer func() { a.finish(returned) }()

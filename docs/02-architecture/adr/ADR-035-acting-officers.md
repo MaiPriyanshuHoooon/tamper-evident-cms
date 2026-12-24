@@ -21,7 +21,7 @@
 
 ## Consequences
 - An appointment written straight into the database gives no rights, also not one signed by users that were written into it first. The server logs it. Only rows that carry the signatures of real officers give rights. That the Auditor reports forged blocks was not tried. The list on the "Acting officers" page may still show it, because that list does not check signatures.
-- The check reads and verifies every user block again for each request that uses an appointment.
+- The check reads and verifies every user block again for each request that uses an appointment, once in the request.
 - A change of the role or account of either person stops the appointment for as long as the change holds.
 - Once one appointment was ever proposed, a request that may need it reads all user blocks. Until then one query answers.
 - The first day is tomorrow at the earliest on the pages. An absence that starts today waits until tomorrow.

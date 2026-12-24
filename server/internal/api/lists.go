@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -37,7 +38,10 @@ const (
 	stamp = "2006-01-02T15:04:05Z"
 )
 
-type lists struct{ cfg Config }
+type lists struct {
+	cfg     Config
+	figured sync.Mutex // held while the figures are worked out
+}
 
 // view reads with f in one read-only transaction and answers with what it gives.
 func (l *lists) view(w http.ResponseWriter, r *http.Request, f func(ctx context.Context, tx *sql.Tx) (any, error)) {

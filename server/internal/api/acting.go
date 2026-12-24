@@ -16,13 +16,35 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
-// appointment is the one of the officer in force now.
-func (cfg Config) appointment(ctx context.Context, userID string) (a users.Appointment, ok bool, err error) {
-	err = readTx(ctx, cfg.DB, func(tx *sql.Tx) (err error) {
-		a, ok, err = workflow.ActingAt(ctx, tx, userID, cfg.Now().UTC(), cfg.Roots, (&auth.RevocationLists{DB: cfg.DB}).In(tx))
+// appointmentsRead is the key of what one request has read of appointments.
+type appointmentsRead struct{}
+
+type foundAppointment struct {
+	a  users.Appointment
+	ok bool
+}
+
+// readingOnce returns a context in which the appointment of a user is read from the ledger once. It is for the
+// goroutine of one request.
+func readingOnce(ctx context.Context) context.Context {
+	return context.WithValue(ctx, appointmentsRead{}, map[string]foundAppointment{})
+}
+
+// appointment is the one of the officer in force now, as the request first read it.
+func (cfg Config) appointment(ctx context.Context, userID string) (users.Appointment, bool, error) {
+	seen, _ := ctx.Value(appointmentsRead{}).(map[string]foundAppointment)
+	if f, read := seen[userID]; read {
+		return f.a, f.ok, nil
+	}
+	var f foundAppointment
+	err := readTx(ctx, cfg.DB, func(tx *sql.Tx) (err error) {
+		f.a, f.ok, err = workflow.ActingAt(ctx, tx, userID, cfg.Now().UTC(), cfg.Roots, (&auth.RevocationLists{DB: cfg.DB}).In(tx))
 		return err
 	})
-	return a, ok, err
+	if err == nil && seen != nil {
+		seen[userID] = f
+	}
+	return f.a, f.ok, err
 }
 
 // actingRole is the role acted in now, "" for none.

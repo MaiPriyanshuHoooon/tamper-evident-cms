@@ -371,6 +371,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Time at each step:** how long cases stayed at each step. A stay counts in the month in which it ended. A step that is still going on is not counted. The work on an amended report is counted too.
 - **Cases sent back:** each rejected submission, by the unit that registered it, with the reason.
 - The figures are counted from the ledger. They name no officer.
+- The figures are worked out for one request at a time. If the page says that they are being worked out, try again in a moment.
 - If a stored record of a case cannot be read, the page shows no figures and says so. Tell the Auditor.
 
 ### Validation record of the system
