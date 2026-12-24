@@ -17,7 +17,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
@@ -40,6 +43,9 @@ type PutBackOptions struct {
 	AuditorKey *ecdsa.PublicKey
 	Files      *storage.Store
 	Second     string // the folder of the second store; may be empty
+	// NeedSecond refuses to put anything back while a named file is not in the storage and Second is not a second
+	// store: the row of that file would have size 0, and no row can be corrected.
+	NeedSecond bool
 	Now        func() time.Time
 }
 
@@ -107,6 +113,11 @@ func PutBack(ctx context.Context, conn *sql.DB, c ledger.Copy, o PutBackOptions)
 	if err := putFiles(ctx, tx, c, head, o, &done); err != nil {
 		return fail(err)
 	}
+	if o.NeedSecond && len(done.MissingFiles) > 0 {
+		if err := secondStore(o.Second); err != nil {
+			return fail(fmt.Errorf("%w; the storage does not hold: %s", err, strings.Join(done.MissingFiles, "; ")))
+		}
+	}
 	if len(missing) > 0 {
 		noCase := slices.DeleteFunc(slices.Clone(c.Blocks), func(b ledger.Block) bool { return b.CaseRef != "" })
 		if err := users.WriteRows(ctx, tx, noCase); err != nil {
@@ -142,6 +153,18 @@ func PutBack(ctx context.Context, conn *sql.DB, c ledger.Copy, o PutBackOptions)
 			"moved on: run put-back again before cms-server is started: %w", err)
 	}
 	return done, nil
+}
+
+// secondStore fails unless dir is a second store that can be read: it holds the mark, as a disk that is mounted does.
+func secondStore(dir string) error {
+	if dir == "" {
+		return errors.New(`put the entry "second_storage", the folder of the second store, into the configuration file ` +
+			"and run put-back again")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, storage.MarkName)); err != nil {
+		return fmt.Errorf("the second_storage folder does not hold the mark of the store (is the disk mounted?): %w", err)
+	}
+	return nil
 }
 
 // beginning returns the number of blocks of the database, which must be the first blocks of the copy, unchanged.

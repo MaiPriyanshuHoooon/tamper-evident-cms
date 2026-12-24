@@ -800,6 +800,7 @@ sudo install -d -o cms -g cms-evidence -m 2750 <folder on the write-once storage
   "totp_key": "/etc/cms/totp.key",
   "lock_key": "/etc/cms/lockpin.key",
   "storage": "<folder on the write-once storage>",
+  "second_storage": "<folder on the second write-once store>",
   "web": "/opt/cms/web",
   "auditor_url": "https://<Auditor server address>:<port>",
   "auditor_fingerprint": "<64 characters, section 5.1>",
@@ -807,7 +808,8 @@ sudo install -d -o cms -g cms-evidence -m 2750 <folder on the write-once storage
 }
 ```
 
-- Every entry is required. The only other entry allowed is `second_storage` (section 10.6).
+- Every entry but `second_storage` is required. No other entry is allowed.
+- `second_storage` is the folder of the second store (section 10.5). `cms-server` itself does not use it, and starts when that disk is off. `put-back` (section 13) and `erase` (section 10.6) need it. The account `cms` must be able to read the folder: the group of section 10.1 gives this.
 - `origin` is the address officers type in the browser, in small letters, with no `/` at the end and without `:443`. The signing program's `-origin` must be exactly the same.
 - In the password, write `\\'` for `'` and `\\\\` for `\`, or choose a password without these characters.
 - No secret file and not the storage folder may be inside the `web` folder.
@@ -934,10 +936,7 @@ sudo -u cms /opt/cms/cms-server filerestore -config /etc/cms/filerestore.json -s
 ### 10.6 Erasing the files of a case (`cms-server erase`)
 The officers order an erasure in the application (user guide). The order removes nothing. This command does, and only when somebody runs it on Server 1.
 
-1. Make `/etc/cms/erase.json`, owner `root`, mode 0600. It is a copy of `cms-server.json` with one entry more:
-```
-  "second_storage": "<folder on the second write-once store>"
-```
+1. Make `/etc/cms/erase.json`, owner `root`, mode 0600. It is a copy of `cms-server.json`. It must hold the entry `second_storage` (section 10.3).
 2. After an order, after the nightly copy has ended, and **outside working hours**, run:
 ```
 sudo /opt/cms/cms-server erase -config /etc/cms/erase.json
@@ -1252,7 +1251,7 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 - Tried on PostgreSQL 16 as the superuser, on a new test server and on a closed server with its database renamed. **Not tried:** with the emergency account.
 - Delete `cms.dump` after the restore.
 
-5. Restore the key files, and the evidence files if they are lost (section 10.5). The folder of the evidence files must be mounted, with its mark `.cms-evidence-store`.
+5. Restore the key files, and the evidence files if they are lost (section 10.5). The folder of the evidence files must be mounted, with its mark `.cms-evidence-store`. Mount the second store too, and see that `/etc/cms/cms-server.json` holds the entry `second_storage` (section 10.3). If a record names a file that the storage does not hold, `put-back` takes its size from the second store. That size can never be corrected, so `put-back` refuses when the entry is missing.
 6. **Put back the records that the backup lacks.** Do this also when you do not know whether it lacks any.
    - On the Auditor server, the person for the Auditor server writes the Auditor's copy of the ledger into a **new** file:
 ```
@@ -1280,6 +1279,8 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 | `this database holds block N, which the Auditor's copy does not have` | The Auditor has less than this database | An incident for people. Do not restore over it |
 | `the copy is refused` | The file was changed, cut, or is from another Auditor server | Make a new file. If it happens again, treat it as an incident |
 | `no revocation list was current` or `a revocation list that is not stored` | A list of cancelled DSCs that a record names is missing | Put that list into the folder of `crl_dir` and run it again |
+| `put the entry "second_storage"` | A file that a record names is not in the storage, and the settings do not name the second store | Add the entry (section 10.3) and run it again |
+| `the second_storage folder does not hold the mark` | The second store is not mounted, or the entry names another folder | Mount it, or correct the entry, and run it again |
 | `the storage ... is the disk mounted?` | The folder of the evidence files is not there | Mount it and run it again |
 
 **What no record holds is lost.** The ledger and the Auditor's copy hold records. They do not hold the other tables. For what was done after the backup:

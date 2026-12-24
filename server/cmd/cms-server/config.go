@@ -39,7 +39,7 @@ type config struct {
 	AuditorURL         string `json:"auditor_url"`         // https://host:port
 	AuditorFingerprint string `json:"auditor_fingerprint"` // SHA-256 of the Auditor's certificate (DER), hex
 	AuditorKey         string `json:"auditor_key"`         // PEM, the Auditor's public signing key
-	SecondStorage      string `json:"second_storage"`      // optional: the second store, which only erase uses
+	SecondStorage      string `json:"second_storage"`      // optional: the second store, which erase and put-back use
 }
 
 // dbConns is the most connections this server holds open to its database. PostgreSQL takes 100 as installed, and

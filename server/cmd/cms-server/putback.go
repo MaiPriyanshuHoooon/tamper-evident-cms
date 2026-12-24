@@ -48,7 +48,8 @@ func putBack(ctx context.Context, configPath, in string) error {
 	// The lists of cancelled DSCs of the folder, as serve reads them when it starts.
 	s.lists.Load(ctx, &auth.RevocationLists{DB: s.db}, time.Now())
 	done, err := workflow.PutBack(ctx, s.db, copied, workflow.PutBackOptions{Roots: s.roots, AuditorKey: s.auditorKey,
-		Files: &storage.Store{Dir: s.Storage, DB: s.db}, Second: s.SecondStorage, Now: time.Now})
+		Files: &storage.Store{Dir: s.Storage, DB: s.db}, Second: s.SecondStorage, NeedSecond: true,
+		Now: time.Now})
 	if err != nil {
 		return fmt.Errorf("put-back: %w", err)
 	}
