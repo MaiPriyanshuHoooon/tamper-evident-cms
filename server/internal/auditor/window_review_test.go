@@ -4,12 +4,14 @@ package auditor_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 )
 
 // W1: a probe missed inside a window is one entry of it, and says nothing about the probes after the window.
@@ -112,4 +114,55 @@ func TestW2_AFullCheckThatReadBeforeTheWindowDoesNotCloseIt_FR_AUD_10(t *testing
 		t.Fatalf("window %+v, closed although the record differs", w)
 	}
 	s.wantHeld(t, caseA)
+}
+
+var au2 = audittest.Actor{ID: "u-au2", Role: auth.Auditor, Cert: 36}
+
+// twoAuditors is newSite with one more Auditor.
+func twoAuditors(t *testing.T) *site {
+	t.Helper()
+	s := newUnloadedSite(t)
+	ordinary(s.c)
+	s.c.Confirm(audittest.LM, s.c.Propose(audittest.SA, au2, "Second Auditor", true))
+	s.loadMain(t)
+	s.deliverFirst(t, len(s.c.Blocks))
+	return s
+}
+
+// W3: the main server saves a signed text only when the first signature is that of its actor, so no other is taken.
+func TestW3_TheFirstSignatureIsThatOfTheOfficerWhoPrepared_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	t.Run("a window", func(t *testing.T) {
+		t.Parallel()
+		s := twoAuditors(t)
+		s.clean(t)
+		content := s.prepareWindow(t, s.plan())
+		if err := s.sign(content, au2); !errors.Is(err, auditor.ErrRefused) {
+			t.Fatalf("signed by another Auditor: %v, want a refusal", err)
+		}
+		s.signed(t, content, audittest.AU, audittest.LM)
+	})
+	t.Run("a release", func(t *testing.T) {
+		t.Parallel()
+		s := twoAuditors(t)
+		restore := s.backup(t)
+		s.tamper(t, changeSeal, caseA)
+		s.compare(t)
+		alert := s.holds(t)[0].Alert
+		restore()
+		s.clean(t)
+		s.check(t)
+		s.writeRecord(t, alert)
+		content, err := s.aud.Prepare(ctx, alert, "hold.released", au2.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.sign(content, audittest.AU); !errors.Is(err, auditor.ErrRefused) {
+			t.Fatalf("signed by another Auditor: %v, want a refusal", err)
+		}
+		s.signed(t, content, au2, audittest.LM)
+		s.deliverSystem(t)
+		s.wantHeld(t)
+	})
 }

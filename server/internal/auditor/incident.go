@@ -595,6 +595,18 @@ func (a *Auditor) takeSignature(ctx context.Context, q writer, p, newest prepare
 	if err != nil {
 		return err
 	}
+	// The main server saves a block only when its first signature is by the actor named in it (checkHold).
+	if len(p.signatures) == 0 {
+		var made struct {
+			Actor string `json:"actor"`
+		}
+		if err := json.Unmarshal(p.content, &made); err != nil {
+			return fmt.Errorf("auditor: read the prepared content: %w", err)
+		}
+		if s.By != made.Actor {
+			return refusedf("%s prepared this content and signs it first; prepare it again to sign it yourself", made.Actor)
+		}
+	}
 	if err := may(); err != nil {
 		return err
 	}
