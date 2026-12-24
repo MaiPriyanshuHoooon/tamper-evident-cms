@@ -428,3 +428,43 @@ func TestWindow_TheRunningAuditorChecksAtTheEnd_FR_AUD_10(t *testing.T) {
 		return s.countRows(t, fullChecks) > full && len(ofKind(s.alerts(t), auditor.AlertMismatch)) == 1
 	})
 }
+
+// A window may last longer than the three hours after which a missing full check is an alert. Inside it no full
+// check is written down, and that is not the silence the alert is about.
+func TestWindow_NoAlertOfAMissingFullCheckWhileItLasts_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	s, until := watching(t)
+	p := s.plan()
+	p.Until = p.From.Add(4 * time.Hour)
+	s.signed(t, s.prepareWindow(t, p), audittest.AU, audittest.LM)
+	s.clk.advance(3*time.Hour + 30*time.Minute)
+	settle(until)
+	if got := ofKind(s.alerts(t), "no_full_check"); len(got) != 0 {
+		t.Fatalf("alerts %+v inside the window, want none", got)
+	}
+}
+
+// The server holds a limited number of connections (M7): a signature of a window waits for no second one.
+func TestWindow_SigningNeedsOneConnectionOnly_NFR_AVL(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	s.svc.SetMaxOpenConns(1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.openWindow(t)
+		content, err := s.aud.PrepareWindowEnd(context.Background(), audittest.AU.ID)
+		if err != nil {
+			t.Errorf("PrepareWindowEnd: %v", err)
+			return
+		}
+		s.signed(t, content, audittest.AU, audittest.LM)
+		s.compareClock(t, 2*time.Minute)
+	}()
+	select {
+	case <-done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("a signature waited for a second connection")
+	}
+}
