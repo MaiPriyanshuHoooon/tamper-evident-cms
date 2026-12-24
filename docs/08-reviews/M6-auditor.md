@@ -40,5 +40,34 @@ Found apart from this review: after a restore of the Auditor from an older backu
 - **For the security audit:** whoever takes away every evidence file and the mark file of the store causes an alert but no hold; a store that already held files before this version has no mark. While an alert about a later list stands, every check tells of a mismatch.
 - **Open on the main server:** a list issued before a record was saved, but loaded later, still stops the opening of that case. `cms-verify` also fails such a package (REVIEW.md Q30).
 
-## Security audit
-Not run. It follows.
+## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 993c20f)
+"Run" means it was seen to happen.
+
+| # | Severity | Where | Finding | Shown by | Fixed in |
+|---|---|---|---|---|---|
+| A1 | **Blocking** | `users/project.go`, `auditor/compare.go` | A user name or ID may hold a character that the database cannot store. One such record, signed by two people and put in by one who controls the main database, makes every later check fail for good: a changed record is then not found, and no hold can end. | Run | open |
+| A2 | **Blocking** | `users/project.go`, `auditor/overdue.go` | The proposal of such a user, by the Super Admin alone, can stop the audit log on its way to the Auditor. | Run | open |
+| A3 | **Blocking** | `auditor/watch.go`, `filecheck.go` | A very large file that no record names keeps the nightly file check busy for a day or for years. No other check starts and nothing warns. | Run; the length is calculated | open |
+| A4 | Should fix | `auditor/compare.go`, `holds.go` | One false row that cannot be read stops the comparison while it is there. It gives the alert "no comparison", not a hold. | Run | open |
+| A5 | Should fix | `auditor/holds.go`, `feed/ask.go` | False cases that are added and removed again leave so many or so large holds that all work stops and the program cannot end them. | Run | open |
+| A6 | Should fix | `api/limits.go`, `signer/api.go` | The sign-in challenge does not name its server, so a signature asked for by one server can be used at the other. | Read | open |
+| A7 | Minor | `auditor/incident.go` | Long false case numbers can make a release too large to sign. | Read | open |
+| A8 | Minor | `auditor/overdue.go` | One false entry with a very high number silences later alerts about missing receipts. | Read | open |
+| A9 | Minor | `auditor/incident.go` | The number of records still missing after a restore is kept in memory only. | Read | open |
+| A10 | Minor | `auditor/accounts.go`, `api/signin.go` | The session cookie can be set by another site under the same parent name. | Read | open |
+| A11 | Minor | `auditor/officers.go` | An officer has no limit on asking for the releases of a case. | Read | open |
+
+### Fixes of the code review
+All that were tried hold. M1, M4 and M5 were not looked at again.
+
+### What resisted
+- 1,456 changed values in the records of users and of a whole case: only the names and IDs of users were weak (A1). Hold records that the Auditor did not make, changed records with an old receipt, and a release without its checks were refused. No shared password or key between the servers was found.
+
+### Risks to accept
+- Whoever controls the main server can cut the Auditor off. The Auditor then says "no comparison"; it cannot say what was changed meanwhile.
+- A changed evidence file may be found only after up to 30 days, or when it is downloaded.
+- Comments and download notes rest on the word of the main server, not on a signature.
+- The Auditor and the Lab Manager together can end a hold.
+
+### Not checked
+- A browser, a real token, two computers, real network storage.

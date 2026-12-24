@@ -35,7 +35,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: four blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)
-- Security audit: not run
+- Security audit: three blocking findings, being fixed (`docs/08-reviews/M6-auditor.md`)
 
 ## Notes
 - From the M4 audit: S12 (recalculate the fingerprints of the released reports, and of an uploaded file at receipt) belongs to F6.8. S13 (compare the working rows with the ledger before each save, SDS §3.3 step 4) comes at the latest with F6.3.
