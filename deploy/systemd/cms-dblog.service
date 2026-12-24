@@ -1,0 +1,21 @@
+# Sends the database log to the Auditor server (Server 1)
+# Installation guide, section 10.4. It needs no database account.
+[Unit]
+Description=Sends the database log to the Auditor server
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=cms-dblog
+ExecStart=/opt/cms/cms-server dblog -config /etc/cms-dblog/dblog.json
+StateDirectory=cms-dblog
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

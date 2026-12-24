@@ -1,0 +1,33 @@
+#!/usr/sbin/nft -f
+# Example firewall rules of the Auditor server (installation guide, section 3). Replace every address with the
+# site's own, then install it as /etc/nftables.conf. It refuses everything that the table does not list.
+flush ruleset
+
+define officers = 192.0.2.0/24    # the network of the officers' computers
+define auditor_pc = 192.0.2.11    # the Auditor's computer
+define server1  = 198.51.100.1    # Server 1
+define storage  = 198.51.100.3    # the evidence storage
+
+table inet cms {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related accept
+		iif "lo" accept
+		ip saddr $server1 tcp dport 8445 accept     # listen: blocks and the database log
+		ip saddr $officers tcp dport 8446 accept    # officers_listen: signing programs
+		ip saddr $auditor_pc tcp dport 8447 accept  # screens_listen: the Auditor's pages
+		ip saddr { $server1, $storage } udp dport 123 accept    # time
+		reject
+	}
+	chain output {
+		type filter hook output priority filter; policy drop;
+		ct state established,related accept
+		oif "lo" accept
+		ip daddr $server1 tcp dport { 8443, 5432 } accept
+		ip daddr $storage tcp dport 2049 accept     # evidence files, read only: this line is for NFS 4
+		reject
+	}
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+	}
+}
