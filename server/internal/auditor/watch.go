@@ -157,29 +157,34 @@ func forGood(d Difference) bool { return d.What == whatWithdrawn || d.What == wh
 
 // matched is the condition on a row of checks that found nothing to put right: a match, or a mismatch of nothing
 // but what can never match again (forGood).
+//
+// Such an alert is told by its text, not by reading it as jsonb, which fails on a text with a NUL. The quotes
+// inside a value are escaped in the stored JSON, so only a field "what" can read like this.
 const matched = `(result = 'match' OR alert_no IN (SELECT alert_no FROM public.alerts
-	WHERE kind = 'mismatch' AND detail::jsonb -> 0 ->> 'what' IN ('` + whatWithdrawn + `', '` + whatUnworkable + `')))`
+	WHERE kind = 'mismatch' AND (position('"what":"` + whatWithdrawn + `"' IN detail) > 0
+		OR position('"what":"` + whatUnworkable + `"' IN detail) > 0)))`
 
 // recordLasting stores the alert that names the records of this sort (what) that no earlier alert names, and gives
 // its number; when there is no such record, the number of the last alert of this sort.
 func (a *Auditor) recordLasting(ctx context.Context, tx *sql.Tx, what string, diffs []Difference) (alert sql.NullInt64,
 	fresh bool, err error) {
-	rows, err := tx.QueryContext(ctx, `SELECT alert_no, (d ->> 'block')::bigint FROM public.alerts,
-		jsonb_array_elements(detail::jsonb) d WHERE kind = $1 AND d ->> 'what' = $2 ORDER BY alert_no`,
-		AlertMismatch, what)
-	if err != nil {
-		return alert, false, err
-	}
-	defer rows.Close()
 	named := map[int64]bool{}
-	for rows.Next() {
-		var block int64
-		if err := rows.Scan(&alert, &block); err != nil {
-			return alert, false, err
+	err = each(ctx, tx, func(rows *sql.Rows) error {
+		var detail string
+		var earlier []Difference
+		if err := rows.Scan(&alert, &detail); err != nil {
+			return err
 		}
-		named[block] = true
-	}
-	if err := rows.Err(); err != nil {
+		if err := json.Unmarshal([]byte(detail), &earlier); err != nil {
+			return err
+		}
+		for _, d := range earlier {
+			named[d.Block] = true
+		}
+		return nil
+	}, `SELECT alert_no, detail FROM public.alerts WHERE kind = $1 AND position($2 IN detail) > 0 ORDER BY alert_no`,
+		AlertMismatch, `"what":"`+what+`"`)
+	if err != nil {
 		return alert, false, err
 	}
 	diffs = slices.DeleteFunc(diffs, func(d Difference) bool { return named[d.Block] })

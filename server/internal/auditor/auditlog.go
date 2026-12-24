@@ -147,7 +147,7 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 	}
 	var late []string
 	for _, target := range overdue {
-		reason, err := a.overdueAlert(ctx, tx, target)
+		reason, err := a.overdueOrFailed(ctx, tx, target)
 		if err != nil {
 			return err
 		}
@@ -228,6 +228,28 @@ func (a *Auditor) recordOwn(ctx context.Context, tx *sql.Tx, e auditlog.Event) e
 	}
 	e.Time = a.now()
 	return a.logOwn(ctx, tx, e)
+}
+
+// overdueOrFailed is overdueAlert. An alert that cannot be made must not refuse the entries, which would stop the
+// audit log for good: the failure is logged and is an alert of the audit log itself. err is a fault of the
+// transaction, which refuses the entries so that they are sent again.
+func (a *Auditor) overdueOrFailed(ctx context.Context, tx *sql.Tx, target string) (reason string, err error) {
+	if _, err := tx.ExecContext(ctx, `SAVEPOINT overdue`); err != nil {
+		return "", err
+	}
+	reason, failed := a.overdueAlert(ctx, tx, target)
+	if failed == nil {
+		_, err = tx.ExecContext(ctx, `RELEASE SAVEPOINT overdue`)
+		return reason, err
+	}
+	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT overdue; RELEASE SAVEPOINT overdue`); err != nil {
+		return "", errors.Join(failed, err)
+	}
+	log.Printf("cms-auditor: the alert about a late record (%q) could not be made: %v", target, failed)
+	reason = fmt.Sprintf("a record of the main server (%q) waited for its receipt, and the alert about it could not be "+
+		"made: see the log of cms-auditor", cut(target))
+	_, err = a.raise(ctx, tx, AlertAuditLog, nil, reason)
+	return reason, err
 }
 
 // raise stores one alert.

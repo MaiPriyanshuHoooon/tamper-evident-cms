@@ -5,8 +5,11 @@ package auditor_test
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -95,4 +98,73 @@ func TestCompare_AStoredRecordWhoseRowsCannotBeWrittenHoldsAndCanBeReleased_M6_A
 	s.check(t)
 	s.compare(t)
 	s.wantHeld(t)
+}
+
+// takeBlock puts a block straight into the Auditor's copy, as one stored before the rule of its texts was.
+func (s *site) takeBlock(t *testing.T, b ledger.Block, received time.Time) {
+	t.Helper()
+	asReplica(t, s.admin, func(tx *sql.Tx) {
+		if _, err := tx.Exec(`INSERT INTO blocks (n, alg, code, envelope, received_at, action_id) VALUES ($1, $2, $3, $4, $5, $6)`,
+			b.N, b.Alg, b.Code[:], b.Envelope, received, b.ActionID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(`INSERT INTO receipts (n, alg, code, received_at, late, sig) VALUES ($1, $2, $3, $4, false, $3)`,
+			b.N, b.Alg, b.Code[:], received); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// A2: a stored record that the database cannot read as JSON does not stop the audit log on its way.
+func TestPostEvents_AStoredRecordWithANULDoesNotStopTheAuditLog_M6_A2(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	l := linkTo(t, s.aud)
+	n := len(s.c.Blocks)
+	l.stored(t, overdueEvent(1, n)) // the first alert of an outage
+	s.c.At = s.clk.Now()
+	s.c.Propose(audittest.SA, poisoned, "A\x00B", true)
+	s.takeBlock(t, s.c.Blocks[n], s.clk.Now())
+	// The next entry looks at the records since that alert, the proposal among them.
+	l.stored(t, overdueEvent(2, n+2))
+	if got := len(auditLog(t, s.aud)); got != 2 {
+		t.Fatalf("%d entries in the audit log, want 2", got)
+	}
+	// That record arrived in time, so the outage had ended.
+	if got := ofKind(s.alerts(t), auditor.AlertReceiptOverdue); len(got) != 2 {
+		t.Fatalf("alerts %+v, want a second one", got)
+	}
+}
+
+// A2: an alert about a late record that cannot be made does not refuse the entries, and is not silent.
+func TestPostEvents_AnOverdueAlertThatFailsKeepsTheEntriesAndIsAlerted_M6_A2(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	if _, err := s.admin.Exec(`ALTER TABLE alerts ADD CONSTRAINT no_overdue CHECK (kind <> 'receipt_overdue') NOT VALID`); err != nil {
+		t.Fatal(err)
+	}
+	l := linkTo(t, s.aud)
+	l.stored(t, overdueEvent(1, len(s.c.Blocks)+1))
+	if got := len(auditLog(t, s.aud)); got != 1 {
+		t.Fatalf("%d entries in the audit log, want 1", got)
+	}
+	got := ofKind(s.alerts(t), auditor.AlertAuditLog)
+	if len(got) != 1 || !strings.Contains(got[0].Reason, "waited") {
+		t.Fatalf("alerts %+v, want one that says the alert about the late record could not be made", got)
+	}
+}
+
+// A2: an alert that names text the database cannot read as JSON does not stop the later checks.
+func TestCompare_AnAlertThatNamesANULDoesNotStopTheNextCheck_M6_A2(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t) // a check that a later one is judged against
+	if _, err := s.admin.Exec(`INSERT INTO alerts (time, kind, detail, after_check) VALUES ($1, 'mismatch', $2, 0)`,
+		s.clk.Now(), `[{"table":"ledger_blocks","case":"1\u0000","what":"added"}]`); err != nil {
+		t.Fatal(err)
+	}
+	s.tamper(t, changeSeal, caseA)
+	s.compare(t)
+	s.wantHeld(t, caseA)
+	s.check(t)
 }
