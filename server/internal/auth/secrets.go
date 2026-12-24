@@ -38,7 +38,7 @@ var errShortTOTPSecret = errors.New("auth: TOTP secret is shorter than 20 bytes"
 
 // SetCredentials stores the Argon2id hash of password and the TOTP secret,
 // encrypted with AES-256-GCM under a fresh random nonce (nonce || ciphertext).
-// It replaces any earlier row and resets the last used TOTP step to 0.
+// It replaces any earlier row, as one never reset, and sets the last used TOTP step to 0.
 func (s Secrets) SetCredentials(ctx context.Context, db *sql.DB, userID, password string, totpSecret []byte) error {
 	if len(totpSecret) < minTOTPSecret {
 		return errShortTOTPSecret
@@ -47,15 +47,16 @@ func (s Secrets) SetCredentials(ctx context.Context, db *sql.DB, userID, passwor
 	if err != nil {
 		return err
 	}
-	enc, err := s.seal(userID, totpSecret)
+	enc, err := s.seal(userID, Stamps{}, hash, totpSecret)
 	if err != nil {
 		return err
 	}
 	_, err = db.ExecContext(ctx, `
-		INSERT INTO user_secrets (user_id, password_hash, totp_enc, totp_last_step)
-		VALUES ($1, $2, $3, 0)
+		INSERT INTO user_secrets (user_id, password_hash, totp_enc, totp_last_step, password_reset, totp_reset)
+		VALUES ($1, $2, $3, 0, 0, 0)
 		ON CONFLICT (user_id) DO UPDATE
-		SET password_hash = EXCLUDED.password_hash, totp_enc = EXCLUDED.totp_enc, totp_last_step = 0`,
+		SET password_hash = EXCLUDED.password_hash, totp_enc = EXCLUDED.totp_enc, totp_last_step = 0,
+		    password_reset = 0, totp_reset = 0`,
 		userID, hash, enc)
 	if err != nil {
 		return fmt.Errorf("auth: store credentials: %w", err)
@@ -63,8 +64,18 @@ func (s Secrets) SetCredentials(ctx context.Context, db *sql.DB, userID, passwor
 	return nil
 }
 
+// boundTo is what a sealed TOTP secret is tied to. After a reset that is also the resets it was set under and the
+// password hash beside it, so that neither can be exchanged for an older one.
+func boundTo(userID string, set Stamps, passwordHash string) []byte {
+	if set == (Stamps{}) {
+		return []byte(userID)
+	}
+	// No user ID holds a NUL.
+	return fmt.Appendf(nil, "%s\x00%d\x00%d\x00%s", userID, set.Password, set.Authenticator, passwordHash)
+}
+
 // seal encrypts the TOTP secret of userID under a fresh random nonce.
-func (s Secrets) seal(userID string, totpSecret []byte) ([]byte, error) {
+func (s Secrets) seal(userID string, set Stamps, passwordHash string, totpSecret []byte) ([]byte, error) {
 	g, err := s.gcm()
 	if err != nil {
 		return nil, err
@@ -73,27 +84,32 @@ func (s Secrets) seal(userID string, totpSecret []byte) ([]byte, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, fmt.Errorf("auth: nonce: %w", err)
 	}
-	return g.Seal(nonce, nonce, totpSecret, []byte(userID)), nil
+	return g.Seal(nonce, nonce, totpSecret, boundTo(userID, set, passwordHash)), nil
 }
 
 // ErrAlreadySet means the account has a password and an authenticator.
 var ErrAlreadySet = errors.New("auth: the account is already set up")
 
-// CreateCredentials stores the first password hash and TOTP secret of e.UserID and records e, both or neither.
-// step is the TOTP step the officer proved the authenticator with, so that the same code cannot sign in. It
-// never replaces a stored row: it returns ErrAlreadySet.
-func (s Secrets) CreateCredentials(ctx context.Context, store Store, passwordHash string, totpSecret []byte, step int64, e auditlog.Event) error {
+// CreateCredentials stores the password hash and TOTP secret of e.UserID and records e, both or neither, as
+// Store.NewCredentials does; it fills c.Sealed. c.Step is the step the officer proved the authenticator with, so
+// that the same code cannot sign in.
+func (s Secrets) CreateCredentials(ctx context.Context, store Store, c Credentials, totpSecret []byte, e auditlog.Event) error {
 	if len(totpSecret) < minTOTPSecret {
 		return errShortTOTPSecret
 	}
-	enc, err := s.seal(e.UserID, totpSecret)
-	if err != nil {
+	var err error
+	if c.Sealed, err = s.seal(e.UserID, c.Set, c.PasswordHash, totpSecret); err != nil {
 		return err
 	}
-	return store.NewCredentials(ctx, passwordHash, enc, step, e)
+	return store.NewCredentials(ctx, c, e)
 }
 
-func (s Secrets) decrypt(userID string, enc []byte) ([]byte, error) {
+// Open returns the TOTP secret of a stored account.
+func (s Secrets) Open(userID string, a StoredAccount) ([]byte, error) {
+	return s.decrypt(userID, a.Set, a.PasswordHash, a.SealedSecret)
+}
+
+func (s Secrets) decrypt(userID string, set Stamps, passwordHash string, enc []byte) ([]byte, error) {
 	g, err := s.gcm()
 	if err != nil {
 		return nil, err
@@ -101,7 +117,7 @@ func (s Secrets) decrypt(userID string, enc []byte) ([]byte, error) {
 	if len(enc) < g.NonceSize() {
 		return nil, errors.New("auth: stored TOTP secret is too short")
 	}
-	plain, err := g.Open(nil, enc[:g.NonceSize()], enc[g.NonceSize():], []byte(userID))
+	plain, err := g.Open(nil, enc[:g.NonceSize()], enc[g.NonceSize():], boundTo(userID, set, passwordHash))
 	if err != nil {
 		return nil, errors.New("auth: cannot decrypt stored TOTP secret")
 	}
@@ -123,10 +139,11 @@ func (s Secrets) Identify(ctx context.Context, db *sql.DB, userID string, a Atte
 
 // IdentifyIn is Identify on the accounts of store.
 func (s Secrets) IdentifyIn(ctx context.Context, store Store, userID string, a Attempt, expected []byte, roots *x509.CertPool, now time.Time) (Caller, error) {
-	acct, role, found, err := s.load(ctx, store, userID)
+	stored, found, err := s.load(ctx, store, userID)
 	if err != nil || !found {
 		return Caller{}, err
 	}
+	acct, role := stored.Account, stored.Role
 	err = CheckToken(ctx, store.Lists(), a, acct.CertSHA256, expected, roots, now)
 	if err != nil && !errors.Is(err, ErrSignInRefused) {
 		return Caller{}, err
@@ -214,13 +231,24 @@ func (s Secrets) AuthenticateIn(ctx context.Context, store Store, userID string,
 		}
 		return "", Session{}, cause
 	}
-	acct, role, found, err := s.load(ctx, store, userID)
+	stored, found, err := s.load(ctx, store, userID)
 	if err != nil {
 		return "", Session{}, err
 	}
 	if !found {
 		_ = CheckPassword(noAccountHash, a.Password) // the work only; there is nothing to match
 		return refused(unknownUser, "", refuse("password"))
+	}
+	acct, role := stored.Account, stored.Role
+	// Read after the account: a reset confirmed in between is seen here, and one confirmed later stops
+	// StartSession (EndSignIns).
+	resets, err := store.Resets(ctx, userID)
+	if err != nil {
+		return "", Session{}, err
+	}
+	if stored.Set != resets.Stamps() {
+		_ = CheckPassword(noAccountHash, a.Password) // the same work as for any account
+		return refused(userID, role, refuse("reset"))
 	}
 	step, err := SignIn(acct, a, expected, roots, now)
 	if err == nil {
@@ -243,18 +271,18 @@ func (s Secrets) AuthenticateIn(ctx context.Context, store Store, userID string,
 }
 
 // load reads an account and opens its authenticator secret.
-func (s Secrets) load(ctx context.Context, store Store, userID string) (acct Account, role string, found bool, err error) {
+func (s Secrets) load(ctx context.Context, store Store, userID string) (StoredAccount, bool, error) {
+	var none StoredAccount
 	// PostgreSQL text cannot hold a NUL, so no account has such an ID.
 	if strings.ContainsRune(userID, 0) {
-		return Account{}, "", false, nil
+		return none, false, nil
 	}
 	stored, found, err := store.Account(ctx, userID)
 	if err != nil || !found {
-		return Account{}, "", false, err
+		return none, false, err
 	}
-	acct = stored.Account
-	if acct.TOTPSecret, err = s.decrypt(userID, stored.SealedSecret); err != nil {
-		return Account{}, "", false, err
+	if stored.TOTPSecret, err = s.Open(userID, stored); err != nil {
+		return none, false, err
 	}
-	return acct, stored.Role, true, nil
+	return stored, true, nil
 }

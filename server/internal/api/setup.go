@@ -30,7 +30,10 @@ const (
 	preparedPerAddress = 20
 	preparedAtOnce     = 50
 
-	setupLife  = 10 * time.Minute
+	setupLife = 10 * time.Minute
+	// resetLife is how long after the confirmation of a reset the officer can set the new password or
+	// authenticator. The first set-up has no such limit.
+	resetLife  = 24 * time.Hour
 	setupCodes = 5 // codes that may be tried on one authenticator secret
 	totpBytes  = 20
 )
@@ -156,8 +159,12 @@ func (s *setup) stillOpen(ctx context.Context, w http.ResponseWriter) (users.Ins
 
 // confirmation is the data of a user.confirmed block: the proposal and what it proposes.
 func confirmation(proposal string, u users.User) map[string]any {
-	return map[string]any{"proposal": proposal, "name": u.Name, "role": string(u.Role),
+	data := map[string]any{"proposal": proposal, "name": u.Name, "role": string(u.Role),
 		"cert_sha256": hex.EncodeToString(u.CertSHA256[:]), "active": u.Active}
+	if u.Reset != "" {
+		data["reset"], data["reason"] = u.Reset, u.Reason
+	}
+	return data
 }
 
 // preparedStep is one installation step as it will be signed.
@@ -340,6 +347,7 @@ type pendingSetup struct {
 	chain        []*x509.Certificate
 	passwordHash string
 	secret       []byte
+	shownFor     accountState // what the secret was shown for
 	expires      time.Time
 	tries        int
 }
@@ -423,32 +431,86 @@ func (s *setup) registered(ctx context.Context, userID string) (role string, cer
 	return string(u.Role), u.CertSHA256, found, err
 }
 
+// accountState is what a set-up has to store: under which resets, in place of which row, and what of it is asked.
+type accountState struct {
+	set      auth.Stamps
+	replaces *auth.Stamps // nil when the account has no password yet
+	stored   auth.StoredAccount
+}
+
+// keeps reports which of the two the officer keeps: after a reset of one, the other is asked for as proof.
+func (a accountState) keeps() (password, authenticator bool) {
+	if a.replaces == nil {
+		return false, false
+	}
+	return a.replaces.Password == a.set.Password, a.replaces.Authenticator == a.set.Authenticator
+}
+
+func (a accountState) same(b accountState) bool {
+	return a.set == b.set && (a.replaces == nil) == (b.replaces == nil) && (a.replaces == nil || *a.replaces == *b.replaces)
+}
+
 // judge reports why userID may not set up an account with this certificate, or "" if it may: the ledger must
-// hold the user as active with this certificate, and no password may be set.
-func (s *setup) judge(ctx context.Context, userID string, cert [32]byte) (string, error) {
+// hold the user as active with this certificate, and either no password is set, or one of the two was reset less
+// than resetLife ago.
+func (s *setup) judge(ctx context.Context, userID string, cert [32]byte) (state accountState, reason string, err error) {
 	u, found, err := s.accounts.Current(ctx, userID)
 	if err != nil {
-		return "", err
+		return state, "", err
 	}
 	if !found || !u.Active || u.CertSHA256 != cert {
-		return "ledger", nil
+		return state, "ledger", nil
 	}
-	set, err := s.accounts.HasCredentials(ctx, userID)
-	if err != nil || !set {
-		return "", err
+	stored, set, err := s.accounts.Account(ctx, userID)
+	if err != nil {
+		return state, "", err
 	}
-	return "already-set", nil
+	resets, err := s.accounts.Resets(ctx, userID)
+	if err != nil {
+		return state, "", err
+	}
+	state.set = resets.Stamps()
+	if !set {
+		return state, "", nil
+	}
+	state.stored, state.replaces = stored, &stored.Set
+	var newest time.Time
+	password, authenticator := state.keeps()
+	if !password {
+		newest = resets.Password.At
+	}
+	if !authenticator && resets.Authenticator.At.After(newest) {
+		newest = resets.Authenticator.At
+	}
+	switch {
+	case password && authenticator:
+		return state, "already-set", nil
+	case s.cfg.Now().Sub(newest) > resetLife:
+		return state, "reset-expired", nil
+	}
+	return state, "", nil
+}
+
+// stored is the audit entry of a set-up that stored something; the target says when it followed a reset.
+func (s *setup) stored(r *http.Request, userID, role string, state accountState) auditlog.Event {
+	e := auditlog.Event{Time: s.cfg.Now(), UserID: userID, Role: role, IP: address(r), Action: actionSetup, Result: "ok"}
+	if state.replaces != nil {
+		e.Target = "reset"
+	}
+	return e
 }
 
 type accountForm struct {
 	ID        string   `json:"id"`
 	UserID    string   `json:"user_id"`
 	Password  string   `json:"password"`
+	OTP       string   `json:"otp"` // of the present authenticator, after a reset of the password alone
 	Chain     [][]byte `json:"chain"`
 	Signature []byte   `json:"signature"`
 }
 
-// begin checks the DSC and the password and shows a new authenticator secret, once. It stores nothing.
+// begin checks the DSC and the password and shows a new authenticator secret, once. It stores nothing, except
+// after a reset of the password alone: there the present authenticator proves the officer and no secret is shown.
 func (s *setup) begin(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	var f accountForm
 	if !ownPage(w, r, s.cfg.Origin) || !readForm(w, r, &f) {
@@ -488,10 +550,26 @@ func (s *setup) begin(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	if !s.admit(ctx, w, r, holder, userID, role, limitsFor(caller, f.UserID, address(r))...) {
 		return
 	}
+	var state accountState
 	if caller.HasToken {
-		if reason, err = s.judge(ctx, f.UserID, cert); err != nil {
+		if state, reason, err = s.judge(ctx, f.UserID, cert); err != nil {
 			fail(w, "account set-up", err)
 			return
+		}
+	}
+	keepPassword, keepAuthenticator := state.keeps()
+	if reason == "" && keepPassword && auth.CheckPassword(state.stored.PasswordHash, f.Password) != nil {
+		reason = "password"
+	}
+	var step int64
+	var secret []byte
+	if reason == "" && keepAuthenticator {
+		if secret, err = s.cfg.Secrets.Open(f.UserID, state.stored); err != nil {
+			fail(w, "account set-up", err)
+			return
+		}
+		if step, err = auth.CheckTOTP(secret, f.OTP, now, state.stored.LastTOTPStep); err != nil {
+			reason = "code"
 		}
 	}
 	if reason != "" {
@@ -499,16 +577,32 @@ func (s *setup) begin(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 		return
 	}
 
-	hash, err := auth.HashPassword(f.Password)
-	if err != nil {
-		fail(w, "account set-up", err)
+	hash := state.stored.PasswordHash
+	if !keepPassword {
+		if hash, err = auth.HashPassword(f.Password); err != nil {
+			fail(w, "account set-up", err)
+			return
+		}
+	}
+	if keepAuthenticator {
+		err = s.cfg.Secrets.CreateCredentials(ctx, s.accounts, auth.Credentials{PasswordHash: hash, Step: step,
+			Set: state.set, Replaces: state.replaces}, secret, s.stored(r, f.UserID, role, state))
+		switch {
+		case errors.Is(err, auth.ErrAlreadySet):
+			s.refuse(ctx, w, r, f.UserID, role, "already-set")
+		case err != nil:
+			fail(w, "account set-up", err)
+		default:
+			s.failures.clear(f.UserID)
+			w.WriteHeader(http.StatusNoContent)
+		}
 		return
 	}
-	secret := make([]byte, totpBytes)
+	secret = make([]byte, totpBytes)
 	rand.Read(secret) // never returns an error; it ends the program if it cannot read
 	setupID := hex.EncodeToString(random32())
 	s.pending.put(setupID, &pendingSetup{userID: f.UserID, role: role, cert: cert, chain: attempt.Chain,
-		passwordHash: hash, secret: secret, expires: now.Add(setupLife)})
+		passwordHash: hash, secret: secret, shownFor: state, expires: now.Add(setupLife)})
 
 	text := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(secret)
 	// The parameters are those of auth.CheckTOTP (RFC 6238).
@@ -554,15 +648,20 @@ func (s *setup) confirm(w http.ResponseWriter, r *http.Request, _ *auth.Session)
 		fail(w, "account set-up", err)
 		return
 	}
+	var state accountState
 	if reason == "" {
-		if reason, err = s.judge(ctx, p.userID, p.cert); err != nil {
+		if state, reason, err = s.judge(ctx, p.userID, p.cert); err != nil {
 			fail(w, "account set-up", err)
 			return
 		}
 	}
+	// A reset confirmed after the key was shown: the officer starts again.
+	if reason == "" && !state.same(p.shownFor) {
+		reason = "reset"
+	}
 	if reason == "" {
-		err = s.cfg.Secrets.CreateCredentials(ctx, s.accounts, p.passwordHash, p.secret, step, auditlog.Event{
-			Time: now, UserID: p.userID, Role: p.role, IP: address(r), Action: actionSetup, Result: "ok"})
+		err = s.cfg.Secrets.CreateCredentials(ctx, s.accounts, auth.Credentials{PasswordHash: p.passwordHash, Step: step,
+			Set: state.set, Replaces: state.replaces}, p.secret, s.stored(r, p.userID, p.role, state))
 		if errors.Is(err, auth.ErrAlreadySet) {
 			reason = "already-set"
 		} else if err != nil {

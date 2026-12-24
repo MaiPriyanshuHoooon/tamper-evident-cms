@@ -22,6 +22,7 @@ func reserved(n int64, content []byte) error {
 		Data   struct {
 			UserID string `json:"user_id"`
 			Name   string
+			Reason string
 		}
 	}
 	if err := json.Unmarshal(content, &c); err != nil || c.Action != actionProposed {
@@ -31,7 +32,7 @@ func reserved(n int64, content []byte) error {
 		return refuse(n, "%s is the name of the Auditor server and no user's ID", ServerName)
 	}
 	// A missing text is refused by the rules of Project, which say what the data must hold.
-	for _, t := range []struct{ name, text string }{{"user_id", c.Data.UserID}, {"name", c.Data.Name}} {
+	for _, t := range []struct{ name, text string }{{"user_id", c.Data.UserID}, {"name", c.Data.Name}, {"reason", c.Data.Reason}} {
 		if err := ledger.CheckText(t.text); t.text != "" && err != nil {
 			return refuse(n, "%s %v", t.name, err)
 		}

@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -34,6 +35,10 @@ type User struct {
 	CertSHA256 [32]byte
 	Active     bool
 	LastBlock  int64 // number of the confirming block
+	// Reset is set on a record made by a reset of sign-in (FR-ADM-04): "password", "authenticator" or "both".
+	// Reason is why.
+	Reset  string
+	Reason string
 }
 
 const (
@@ -380,6 +385,11 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 		}
 		role, _ := auth.ParseRole(c.Role) // c.Role is not empty; an unknown role fails the role rules below
 		if c.Action == actionProposed {
+			if rec.Reset != "" {
+				if err := resetAllowed(b.N, installing, byID[rec.UserID], rec); err != nil {
+					return projection{}, err
+				}
+			}
 			if err := checkCertUnused(b.N, byID, named, installing, rec); err != nil {
 				return projection{}, err
 			}
@@ -427,7 +437,7 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 			return projection{}, refuse(b.N, "%s may not confirm this change", c.Role)
 		}
 		p.confirmed = true
-		p.rec.LastBlock = b.N
+		p.rec.LastBlock = b.N // a record that was reset keeps saying so until the next change
 		byID[p.rec.UserID] = p.rec
 		history = append(history, p.rec)
 		if installing {
@@ -589,6 +599,21 @@ func checkCertUnused(n int64, byID, named map[string]User, installing bool, rec 
 	return nil
 }
 
+// resetAllowed holds a reset of sign-in (FR-ADM-04, ADR-042) to the record in force: it replaces a password or an
+// authenticator and changes nothing else of an active account. Who may propose and confirm it is as for any change
+// of that account, so neither of the two is the person concerned.
+func resetAllowed(n int64, installing bool, cur, rec User) error {
+	switch {
+	case installing:
+		return refuse(n, "a password or authenticator is reset only after installation")
+	case cur.LastBlock == 0 || !cur.Active:
+		return refuse(n, "only an active user's password or authenticator can be reset")
+	case rec.Name != cur.Name || rec.Role != cur.Role || rec.CertSHA256 != cur.CertSHA256 || !rec.Active:
+		return refuse(n, "a reset changes nothing else of the record")
+	}
+	return nil
+}
+
 // proposerMayChange: a Super Admin proposes, but a Lab Manager does when the
 // record is or becomes a Super Admin's.
 func proposerMayChange(role auth.Role, cur User, exists bool, rec User) bool {
@@ -630,8 +655,23 @@ func text(n int64, raw json.RawMessage, name string) (string, error) {
 	return s, nil
 }
 
+// maxReason is the longest reason of a reset, in characters.
+const maxReason = 500
+
+// resetKeys adds the two fields of a reset to keys when data holds either.
+func resetKeys(data map[string]json.RawMessage, keys []string) []string {
+	if data["reset"] != nil || data["reason"] != nil {
+		keys = append(keys, "reset", "reason")
+	}
+	return keys
+}
+
 func parseProposal(n int64, data json.RawMessage) (User, error) {
-	m, err := dataFields(n, data, "user_id", "name", "role", "cert_sha256", "active")
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return User{}, refuse(n, "data must be an object")
+	}
+	m, err := dataFields(n, data, resetKeys(probe, []string{"user_id", "name", "role", "cert_sha256", "active"})...)
 	if err != nil {
 		return User{}, err
 	}
@@ -665,6 +705,21 @@ func parseProposal(n int64, data json.RawMessage) (User, error) {
 	default:
 		return User{}, refuse(n, "active must be true or false")
 	}
+	if _, reset := m["reset"]; !reset {
+		return u, nil
+	}
+	if u.Reset, err = text(n, m["reset"], "reset"); err != nil {
+		return User{}, err
+	}
+	if u.Reset != "password" && u.Reset != "authenticator" && u.Reset != "both" {
+		return User{}, refuse(n, "reset must be password, authenticator or both")
+	}
+	if u.Reason, err = text(n, m["reason"], "reason"); err != nil {
+		return User{}, err
+	}
+	if utf8.RuneCountInString(u.Reason) > maxReason {
+		return User{}, refuse(n, "the reason has at most %d characters", maxReason)
+	}
 	return u, nil
 }
 
@@ -675,7 +730,8 @@ type confirmationData struct {
 	shown    map[string]json.RawMessage
 }
 
-// parseConfirmation takes the proposal alone, or with name, role and cert_sha256, or with those and active.
+// parseConfirmation takes the proposal alone, or with name, role and cert_sha256, or with those and active; of a
+// reset also reset and reason.
 func parseConfirmation(n int64, data json.RawMessage) (confirmationData, error) {
 	var out confirmationData
 	var m map[string]json.RawMessage
@@ -688,6 +744,7 @@ func parseConfirmation(n int64, data json.RawMessage) (confirmationData, error) 
 		if _, ok := m["active"]; ok {
 			keys = append(keys, "active")
 		}
+		keys = resetKeys(m, keys)
 	}
 	m, err := dataFields(n, data, keys...)
 	if err != nil {
@@ -719,6 +776,15 @@ func (c confirmationData) matches(n int64, rec User) error {
 	}
 	if raw, ok := c.shown["active"]; ok && string(raw) != strconv.FormatBool(rec.Active) {
 		return refuse(n, "active differs from the proposal")
+	}
+	for name, want := range map[string]string{"reset": rec.Reset, "reason": rec.Reason} {
+		raw, ok := c.shown[name]
+		if !ok && want == "" {
+			continue
+		}
+		if got, err := text(n, raw, name); err != nil || got != want {
+			return refuse(n, "%s differs from the proposal", name)
+		}
 	}
 	return nil
 }

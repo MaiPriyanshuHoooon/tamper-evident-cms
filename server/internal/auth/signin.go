@@ -18,7 +18,7 @@ func (refusal) Error() string    { return ErrSignInRefused.Error() }
 func (refusal) Unwrap() error    { return ErrSignInRefused }
 func refuse(reason string) error { return refusal{reason} }
 
-// Reason returns "password", "code", "certificate", "signature" or "inactive"
+// Reason returns "password", "code", "certificate", "signature", "inactive" or "reset"
 // for a sign-in refusal, and "" for any other error. Log it; never show it.
 func Reason(err error) string {
 	var r refusal

@@ -20,6 +20,7 @@ import (
 // accountChange is what /api/me says of the change. Its fields are text, as the other fields of /api/me are.
 type accountChange struct {
 	At, Role, ProposedBy, ConfirmedBy string
+	Reset                             string // of a reset of sign-in: what was reset
 	Active                            bool
 }
 
@@ -27,6 +28,9 @@ func (c *accountChange) add(me map[string]any) {
 	me["account_changed_at"], me["account_changed_role"] = c.At, c.Role
 	me["account_changed_active"] = strconv.FormatBool(c.Active)
 	me["account_changed_proposed_by"], me["account_changed_confirmed_by"] = c.ProposedBy, c.ConfirmedBy
+	if c.Reset != "" {
+		me["account_changed_reset"] = c.Reset
+	}
 }
 
 // accountChange is the change that put the officer's record in force, if it was saved since the sign-in before this
@@ -82,7 +86,7 @@ func (s *signIns) accountChange(ctx context.Context, sess *auth.Session) (*accou
 		}
 		return u.Name, err
 	}
-	out := &accountChange{At: c.At.UTC().Format(stamp), Role: c.Role, Active: c.Active}
+	out := &accountChange{At: c.At.UTC().Format(stamp), Role: c.Role, Active: c.Active, Reset: c.Reset}
 	if out.ProposedBy, err = name(c.ProposedBy); err != nil {
 		return nil, err
 	}

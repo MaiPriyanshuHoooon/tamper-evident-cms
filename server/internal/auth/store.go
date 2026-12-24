@@ -17,9 +17,12 @@ import (
 type Store interface {
 	// Account returns the account of userID, and false if there is none with a password.
 	Account(ctx context.Context, userID string) (StoredAccount, bool, error)
-	// NewCredentials stores the first password and sealed authenticator secret of e.UserID and records e, both
-	// or neither. It returns ErrAlreadySet rather than replace.
-	NewCredentials(ctx context.Context, passwordHash string, sealed []byte, step int64, e auditlog.Event) error
+	// NewCredentials stores the password and sealed authenticator secret of e.UserID and records e, both or
+	// neither. Without c.Replaces they are the first: it returns ErrAlreadySet rather than replace. With it, it
+	// replaces only the row set under those resets, and ends every session of the user.
+	NewCredentials(ctx context.Context, c Credentials, e auditlog.Event) error
+	// Resets returns the newest resets of the account, from this server's copy of the ledger.
+	Resets(ctx context.Context, userID string) (Resets, error)
 	// StartSession stores the used TOTP step, a session and the "signin ok" event, all or none. It returns
 	// ErrReplay when the step was used meanwhile.
 	StartSession(ctx context.Context, acct Account, step int64, ip string, now time.Time) (string, Session, error)
@@ -34,6 +37,16 @@ type StoredAccount struct {
 	Account      // TOTPSecret is empty
 	Role         string
 	SealedSecret []byte
+	Set          Stamps // the resets these were set under
+}
+
+// Credentials is what a set-up stores.
+type Credentials struct {
+	PasswordHash string
+	Sealed       []byte // the authenticator secret
+	Step         int64  // the code step used to prove the authenticator
+	Set          Stamps
+	Replaces     *Stamps // nil for the first set-up
 }
 
 // ErrReplay means another sign-in used the TOTP step first.
@@ -49,10 +62,10 @@ func (d database) Lists() *sql.DB { return d.db }
 func (d database) Account(ctx context.Context, userID string) (a StoredAccount, found bool, err error) {
 	var fpr []byte
 	err = d.db.QueryRowContext(ctx, `
-		SELECT u.active, u.role, u.cert_sha256, k.password_hash, k.totp_enc, k.totp_last_step
+		SELECT u.active, u.role, u.cert_sha256, k.password_hash, k.totp_enc, k.totp_last_step, k.password_reset, k.totp_reset
 		FROM users u JOIN user_secrets k ON k.user_id = u.user_id
 		WHERE u.user_id = $1`, userID).
-		Scan(&a.Active, &a.Role, &fpr, &a.PasswordHash, &a.SealedSecret, &a.LastTOTPStep)
+		Scan(&a.Active, &a.Role, &fpr, &a.PasswordHash, &a.SealedSecret, &a.LastTOTPStep, &a.Set.Password, &a.Set.Authenticator)
 	if errors.Is(err, sql.ErrNoRows) {
 		return StoredAccount{}, false, nil
 	}
@@ -66,16 +79,25 @@ func (d database) Account(ctx context.Context, userID string) (a StoredAccount, 
 	return a, true, nil
 }
 
-func (d database) NewCredentials(ctx context.Context, passwordHash string, sealed []byte, step int64, e auditlog.Event) error {
+func (d database) NewCredentials(ctx context.Context, c Credentials, e auditlog.Event) error {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("auth: begin: %w", err)
 	}
 	defer tx.Rollback() // no-op after Commit
-	res, err := tx.ExecContext(ctx, `
-		INSERT INTO user_secrets (user_id, password_hash, totp_enc, totp_last_step)
-		VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING`,
-		e.UserID, passwordHash, sealed, step)
+	var res sql.Result
+	if c.Replaces == nil {
+		res, err = tx.ExecContext(ctx, `
+			INSERT INTO user_secrets (user_id, password_hash, totp_enc, totp_last_step, password_reset, totp_reset)
+			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id) DO NOTHING`,
+			e.UserID, c.PasswordHash, c.Sealed, c.Step, c.Set.Password, c.Set.Authenticator)
+	} else {
+		res, err = tx.ExecContext(ctx, `
+			UPDATE user_secrets SET password_hash = $2, totp_enc = $3, totp_last_step = $4, password_reset = $5, totp_reset = $6
+			WHERE user_id = $1 AND password_reset = $7 AND totp_reset = $8`,
+			e.UserID, c.PasswordHash, c.Sealed, c.Step, c.Set.Password, c.Set.Authenticator,
+			c.Replaces.Password, c.Replaces.Authenticator)
+	}
 	if err != nil {
 		return fmt.Errorf("auth: store credentials: %w", err)
 	}
@@ -83,6 +105,9 @@ func (d database) NewCredentials(ctx context.Context, passwordHash string, seale
 		return fmt.Errorf("auth: store credentials: %w", err)
 	} else if n != 1 {
 		return ErrAlreadySet
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, e.UserID); err != nil {
+		return fmt.Errorf("auth: store credentials: %w", err)
 	}
 	if err := auditlog.Queue(ctx, tx, e); err != nil {
 		return err

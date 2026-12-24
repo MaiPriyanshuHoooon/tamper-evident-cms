@@ -729,6 +729,9 @@ func itemSteps(c *listedCase, i listedItem) []m {
 var roleNames = map[auth.Role]string{auth.IO: "Investigating Officer", auth.LabManager: "Lab Manager",
 	auth.TeamLead: "Team Lead", auth.Analyst: "Analyst", auth.Auditor: "Auditor", auth.SuperAdmin: "Super Admin"}
 
+var resetWords = map[string]string{"password": "password", "authenticator": "authenticator",
+	"both": "password and authenticator"}
+
 // users lists the accounts and every change that waits for a second person. No case record is read.
 func (l *lists) users(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
@@ -783,6 +786,9 @@ func userChange(now map[string]users.User, rec users.User) (string, bool) {
 	cur, known := now[rec.UserID]
 	if !known {
 		return "New user", true
+	}
+	if rec.Reset != "" { // the record itself does not change
+		return "Reset of " + resetWords[rec.Reset], false
 	}
 	var what []string
 	if cur.Name != rec.Name {

@@ -192,9 +192,16 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 				return nil
 			}
 			for _, u := range p.users {
-				if u.LastBlock == next.N {
-					return upsert(ctx, tx, u)
+				if u.LastBlock != next.N {
+					continue
 				}
+				// The old password or authenticator stops with this block: end what was signed in with it.
+				if u.Reset != "" {
+					if err := auth.EndSignIns(ctx, tx, u.UserID); err != nil {
+						return err
+					}
+				}
+				return upsert(ctx, tx, u)
 			}
 			for _, a := range p.acting.proposals {
 				if a.confirmed == next.N {

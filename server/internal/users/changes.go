@@ -18,6 +18,9 @@ type Change struct {
 	Active      bool      `json:"active"`
 	ProposedBy  string    `json:"proposed_by"`
 	ConfirmedBy string    `json:"confirmed_by"`
+	// Reset is "password", "authenticator" or "both" for a reset of sign-in, which changes nothing else.
+	Reset  string `json:"reset,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // Changes are the confirmed changes of users among blocks, oldest first. The blocks must hold each proposal before
@@ -62,11 +65,14 @@ func Changes(blocks []ledger.Block) ([]Change, error) {
 				Name   string `json:"name"`
 				Role   string `json:"role"`
 				Active bool   `json:"active"`
+				Reset  string `json:"reset"`
+				Reason string `json:"reason"`
 			}
 			if err := json.Unmarshal(p.data, &record); err != nil {
 				return nil, fmt.Errorf("users: read the proposal of block %d: %w", e.N, err)
 			}
 			change.UserID, change.Name, change.Role, change.Active = record.UserID, record.Name, record.Role, record.Active
+			change.Reset, change.Reason = record.Reset, record.Reason
 			out = append(out, change)
 		}
 	}

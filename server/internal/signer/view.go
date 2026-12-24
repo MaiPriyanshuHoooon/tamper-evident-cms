@@ -72,13 +72,17 @@ var fieldLabels = map[string]string{
 	"absent_reason": "Reason the present analyst does not sign", "items": "Items", "mark": "Item", "block": "Corrects ledger block",
 	"changes": "Changes", "field": "What is corrected", "value": "New value",
 	"user_id": "User", "for": "Acts for", "role": "Role", "from": "From", "until": "Until, not including",
-	"ends": "Appointment that ends early", "proposal": "Proposal confirmed",
+	"ends": "Appointment that ends early", "proposal": "Proposal confirmed", "reset": "What is reset",
 }
 
 var roleNames = map[string]string{
 	"io": "Investigating Officer", "lab_manager": "Lab Manager", "team_lead": "Team Lead", "analyst": "Analyst",
 	"auditor": "Auditor", "super_admin": "Super Admin",
 }
+
+// resetNames are the words for the values of "reset".
+var resetNames = map[string]string{"password": "Password only", "authenticator": "Authenticator device only",
+	"both": "Password and authenticator device"}
 
 // named is the plain label of a key with the key beside it. A key with no label is shown as it is.
 func named(key string) string {
@@ -119,6 +123,9 @@ func rows(out []row, name []string, v any) []row {
 			out = rows(out, append(slices.Clip(name), fmt.Sprint(i+1)), e)
 		}
 	case string:
+		if n, ok := resetNames[v]; ok && len(name) == 1 && name[0] == named("reset") {
+			return leaf(n + " (" + v + ")")
+		}
 		if v == "" {
 			return leaf("(empty text)")
 		}
@@ -161,7 +168,14 @@ func show(c signed) shown {
 func title(c signed) string {
 	_, appointment := c.data["for"]
 	_, ends := c.data["ends"]
+	what, _ := c.data["reset"].(string)
+	reset := map[string]string{"password": "a password reset", "authenticator": "an authenticator reset",
+		"both": "a reset of password and authenticator"}[what]
 	switch {
+	case c.action == "user.proposed" && reset != "":
+		return "Proposal of " + reset
+	case c.action == "user.confirmed" && reset != "":
+		return "Confirmation of " + reset
 	case c.action == "acting.proposed" && ends:
 		return "Proposal to end the appointment of an acting officer early"
 	case c.action == "user.confirmed" && ends:

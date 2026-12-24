@@ -36,6 +36,12 @@ type userChangeForm struct {
 		Chain  [][]byte `json:"chain"`
 		Active *bool    `json:"active"`
 	} `json:"record"`
+	// Reset proposes a new password or authenticator for a user: the record itself stays as it is.
+	Reset *struct {
+		UserID string `json:"user_id"`
+		What   string `json:"what"`
+		Reason string `json:"reason"`
+	} `json:"reset"`
 	Proposal string `json:"proposal"`
 	Acting   *struct {
 		UserID string `json:"user_id"`
@@ -69,6 +75,8 @@ type userChangeRow struct {
 	Cert       string `json:"cert_sha256"`
 	Active     bool   `json:"active"`
 	ProposedBy string `json:"proposed_by"`
+	Reset      string `json:"reset,omitempty"` // a reset of sign-in: what, and why
+	Reason     string `json:"reason,omitempty"`
 	// Acting is set for an appointment: the fields above are then those of the acting officer.
 	Acting *actingRow `json:"acting,omitempty"`
 }
@@ -89,8 +97,9 @@ func changesToConfirm(ctx context.Context, tx *sql.Tx, sess *auth.Session, names
 			continue
 		}
 		u := p.Record
-		row := userChangeRow{p.ID, u.UserID, u.Name, string(u.Role), hex.EncodeToString(u.CertSHA256[:]),
-			u.Active, names[p.Proposer], nil}
+		row := userChangeRow{Proposal: p.ID, UserID: u.UserID, Name: u.Name, Role: string(u.Role),
+			Cert: hex.EncodeToString(u.CertSHA256[:]), Active: u.Active, ProposedBy: names[p.Proposer],
+			Reset: u.Reset, Reason: u.Reason}
 		if p.Acting != nil {
 			acting := rowOfAppointment(*p.Acting, names)
 			acting.Ends = p.Ends != ""
@@ -110,7 +119,23 @@ func (a *actions) changeData(ctx context.Context, tx *sql.Tx, f userChangeForm) 
 	if (f.Acting != nil || f.Ends != "") && f.Action != actionActing {
 		return nil, invalidData
 	}
+	if f.Reset != nil && (f.Action != actionUserProposed || f.Record != nil || f.Proposal != "") {
+		return nil, invalidData
+	}
 	switch {
+	case f.Reset != nil:
+		all, err := users.Project(blocks)
+		if err != nil {
+			return nil, err
+		}
+		for _, u := range all {
+			if u.UserID == f.Reset.UserID {
+				return map[string]any{"user_id": u.UserID, "name": u.Name, "role": string(u.Role),
+					"cert_sha256": hex.EncodeToString(u.CertSHA256[:]), "active": u.Active,
+					"reset": f.Reset.What, "reason": f.Reset.Reason}, nil
+			}
+		}
+		return nil, userRules
 	case f.Action == actionActing && f.Record == nil && f.Proposal == "" && (f.Acting == nil) != (f.Ends == ""):
 		if f.Ends != "" {
 			return map[string]any{"ends": f.Ends}, nil

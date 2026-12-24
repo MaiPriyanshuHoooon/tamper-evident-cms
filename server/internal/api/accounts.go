@@ -33,8 +33,6 @@ type Accounts interface {
 	Registered(ctx context.Context, userID string) (users.User, bool, error)
 	// Current returns the user as the ledger has it.
 	Current(ctx context.Context, userID string) (users.User, bool, error)
-	// HasCredentials tells whether a password is set.
-	HasCredentials(ctx context.Context, userID string) (bool, error)
 }
 
 // dbAccounts is Accounts of the main server.
@@ -101,9 +99,4 @@ func (d dbAccounts) Registered(ctx context.Context, userID string) (users.User, 
 
 func (d dbAccounts) Current(ctx context.Context, userID string) (users.User, bool, error) {
 	return users.Current(ctx, d.cfg.DB, userID, d.cfg.Roots, d.lists)
-}
-
-func (d dbAccounts) HasCredentials(ctx context.Context, userID string) (set bool, err error) {
-	err = d.cfg.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM user_secrets WHERE user_id = $1)`, userID).Scan(&set)
-	return set, err
 }

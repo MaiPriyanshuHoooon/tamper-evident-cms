@@ -61,9 +61,18 @@ func (p pageAccounts) Current(ctx context.Context, userID string) (users.User, b
 	return p.Registered(ctx, userID)
 }
 
-func (p pageAccounts) HasCredentials(ctx context.Context, userID string) (set bool, err error) {
-	err = p.a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.credentials WHERE user_id = $1)`, userID).Scan(&set)
-	return set, err
+// Resets are those that the Auditor's own blocks hold. They apply to the accounts of this server too: a lost
+// device held the entries of both.
+func (p pageAccounts) Resets(ctx context.Context, userID string) (auth.Resets, error) {
+	blocks, _, err := p.a.userRecords(ctx, p.a.conn)
+	if err != nil {
+		return auth.Resets{}, fmt.Errorf("auditor: %w", err)
+	}
+	envelopes := make([][]byte, len(blocks))
+	for i, b := range blocks {
+		envelopes[i] = b.Envelope
+	}
+	return auth.ResetsIn(userID, envelopes), nil
 }
 
 func (p pageAccounts) Account(ctx context.Context, userID string) (auth.StoredAccount, bool, error) {
@@ -73,8 +82,9 @@ func (p pageAccounts) Account(ctx context.Context, userID string) (auth.StoredAc
 		return none, false, err
 	}
 	s := auth.StoredAccount{Account: auth.Account{UserID: userID, Active: u.Active, CertSHA256: u.CertSHA256}, Role: string(u.Role)}
-	err = p.a.conn.QueryRowContext(ctx, `SELECT password_hash, totp_enc, totp_last_step FROM public.credentials
-		WHERE user_id = $1`, userID).Scan(&s.PasswordHash, &s.SealedSecret, &s.LastTOTPStep)
+	err = p.a.conn.QueryRowContext(ctx, `SELECT password_hash, totp_enc, totp_last_step, password_reset, totp_reset
+		FROM public.credentials WHERE user_id = $1`, userID).
+		Scan(&s.PasswordHash, &s.SealedSecret, &s.LastTOTPStep, &s.Set.Password, &s.Set.Authenticator)
 	if errors.Is(err, sql.ErrNoRows) {
 		return none, false, nil
 	}
@@ -110,10 +120,22 @@ func (p pageAccounts) Record(ctx context.Context, e auditlog.Event) error {
 	return p.inTx(ctx, e, nil)
 }
 
-func (p pageAccounts) NewCredentials(ctx context.Context, passwordHash string, sealed []byte, step int64, e auditlog.Event) error {
+func (p pageAccounts) NewCredentials(ctx context.Context, c auth.Credentials, e auditlog.Event) error {
 	return p.inTx(ctx, e, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO public.credentials (user_id, password_hash, totp_enc, totp_last_step)
-			VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING`, e.UserID, passwordHash, sealed, step)
+		var res sql.Result
+		var err error
+		if c.Replaces == nil {
+			res, err = tx.ExecContext(ctx, `INSERT INTO public.credentials
+				(user_id, password_hash, totp_enc, totp_last_step, password_reset, totp_reset)
+				VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id) DO NOTHING`,
+				e.UserID, c.PasswordHash, c.Sealed, c.Step, c.Set.Password, c.Set.Authenticator)
+		} else {
+			res, err = tx.ExecContext(ctx, `UPDATE public.credentials SET password_hash = $2, totp_enc = $3,
+				totp_last_step = $4, password_reset = $5, totp_reset = $6
+				WHERE user_id = $1 AND password_reset = $7 AND totp_reset = $8`,
+				e.UserID, c.PasswordHash, c.Sealed, c.Step, c.Set.Password, c.Set.Authenticator,
+				c.Replaces.Password, c.Replaces.Authenticator)
+		}
 		if err != nil {
 			return fmt.Errorf("auditor: store credentials: %w", err)
 		}
@@ -121,6 +143,10 @@ func (p pageAccounts) NewCredentials(ctx context.Context, passwordHash string, s
 			return fmt.Errorf("auditor: store credentials: %w", err)
 		} else if n != 1 {
 			return auth.ErrAlreadySet
+		}
+		// The sessions of before the reset are not live again with the new password.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM public.page_sessions WHERE user_id = $1`, e.UserID); err != nil {
+			return fmt.Errorf("auditor: store credentials: %w", err)
 		}
 		return nil
 	})
@@ -178,6 +204,18 @@ func (p pageAccounts) Lookup(ctx context.Context, token string) (auth.Session, e
 		return auth.Session{}, err
 	}
 	if !known || !u.Active {
+		return auth.Session{}, auth.ErrNoSession
+	}
+	// A reset whose block has arrived ends the sessions: none is live while the account waits to be set up again.
+	account, found, err := p.Account(ctx, s.UserID)
+	if err != nil {
+		return auth.Session{}, err
+	}
+	resets, err := p.Resets(ctx, s.UserID)
+	if err != nil {
+		return auth.Session{}, err
+	}
+	if found && account.Set != resets.Stamps() {
 		return auth.Session{}, auth.ErrNoSession
 	}
 	s.Role = u.Role
