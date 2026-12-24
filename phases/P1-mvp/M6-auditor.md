@@ -32,8 +32,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | FR-AUD-09, FR-DASH-03 | Matches `checks.png`, `ledger.png`, `alert.png`, `incident.png`, `audit-log.png` | `feat(web): the Auditor's pages as a second build of the web` |
 | ✅ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | FR-AUD-12 | A changed report is refused at download | `feat(signer): the IO's report only through the signing program, checked with the Auditor server (F6.15)` |
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | `feat(auditor): the whole ledger is held after the Auditor's own check fails or it is restored` |
-| ⬜ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | FR-AUD-10 | No alert for an announced update; a change that is not of the update is still found after the window | — |
-| ⬜ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | FR-AUD-08 | The month's comparison is on record; a missing one is shown | — |
+| ✅ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | FR-AUD-10 | No alert for an announced update; a change that is not of the update is still found after the window | `feat(auditor): a maintenance window signed by the Auditor and the Lab Manager pauses only the comparison (F6.17)` |
+| ✅ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | FR-AUD-08 | The month's comparison is on record; a missing one is shown | `feat(auditor): the Auditor records and signs the monthly comparison of the clock (F6.18)` |
 
 ## Module review
 - Code review: four blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)
