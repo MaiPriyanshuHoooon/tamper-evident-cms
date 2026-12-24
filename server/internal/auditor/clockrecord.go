@@ -1,6 +1,6 @@
 package auditor
 
-// The monthly comparison of the server clock with Indian Standard Time (FR-AUD-10, ADR-008, ADR-041). The network
+// The monthly comparison of the server clock with Indian Standard Time (FR-AUD-08, ADR-008, ADR-041). The network
 // has no way out (NFR-OPS-01), so a person reads the time at a source and writes it down on the Auditor's pages.
 // The record counts once that Auditor has signed it, and becomes a ledger block like the other texts made here.
 

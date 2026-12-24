@@ -1,5 +1,5 @@
 // The monthly comparison of the server clock with Indian Standard Time
-// (FR-AUD-10). A person reads the time at a source and writes it down here; the
+// (FR-AUD-08). A person reads the time at a source and writes it down here; the
 // Auditor signs it (server/internal/auditor/clockrecord.go).
 import { useState } from "react";
 import { asApiError, request } from "./api";
