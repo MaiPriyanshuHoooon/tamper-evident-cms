@@ -204,13 +204,21 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 	if err != nil {
 		return nil, fmt.Errorf("workflow: erase: %w", err)
 	}
-	defer tx.Rollback() // it writes nothing
+	defer tx.Rollback() // it writes nothing; given back below, before anything else is stored
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
 		return nil, fmt.Errorf("workflow: erase: lock: %w", err)
 	}
+	var answer ledger.CaseCount
 	if len(counted) > 0 {
-		if _, err := g.atAuditor(ctx, tx); err != nil {
+		if answer, err = g.atAuditor(ctx, tx); err != nil {
 			return nil, errors.Join(append(errs, err)...)
+		}
+		// A hold can have been placed since the cases were checked, while this run waited for the lock.
+		for _, ref := range slices.Sorted(maps.Keys(counted)) {
+			if err := HoldSet(answer.Holds).Refuse(ref); err != nil {
+				errs = append(errs, fmt.Errorf("case %s: %w", ref, err))
+				delete(counted, ref)
+			}
 		}
 	}
 	now, err := readUses(ctx, tx)
@@ -238,6 +246,16 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 				did[ref].Left++
 				failed[ref] = true
 			}
+		}
+	}
+
+	// The lock and its connection are given back before the holds that were heard are stored.
+	if err := tx.Rollback(); err != nil {
+		errs = append(errs, fmt.Errorf("workflow: erase: %w", err))
+	}
+	if answer.Sig != nil {
+		if _, err := g.heard(ctx, answer); err != nil {
+			errs = append(errs, err)
 		}
 	}
 
