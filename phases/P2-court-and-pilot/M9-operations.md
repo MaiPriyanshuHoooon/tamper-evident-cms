@@ -23,7 +23,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | — | Followed on a clean machine | — |
 
 ## Module review
-- Code review: 2026-12-24, one blocking finding, being fixed ([record](../../docs/08-reviews/M9-operations.md))
+- Code review: 2026-12-24, all 11 findings fixed ([record](../../docs/08-reviews/M9-operations.md))
 - Security audit: not run
 
 ## Notes
