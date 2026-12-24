@@ -459,6 +459,12 @@ journalctl -u cms-server -u cms-dblog -n 20
 ```
 8. Set a new password for the emergency account and seal it again (section 7).
 9. Put the new `cms-signer` on each officer's computer.
+10. **With the access gateway (section 15),** update its copy of `cms-server` too, on the gateway:
+```
+sudo systemctl stop cms-gatewaylog
+sudo install -m 0755 cms-server /opt/cms/
+sudo systemctl start cms-gatewaylog
+```
 
 - `cms-server` does not start on a database that is not up to date. A release may add entries to a configuration file: the program names a missing entry.
 - There is no step back to the release before. If an update fails, restore the backups of step 2 (section 13).
@@ -1047,7 +1053,6 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 - A token with an RSA key must offer RSA-PSS or raw RSA signing. Try each token model: a token that offers neither cannot connect to the Auditor server, and the program says so.
 - On the Auditor's computer add `-auditor-origin https://<Auditor server address>:<port for the pages>`, the `screens_origin` of section 10.2. The program then answers both addresses and no other.
 - Starting it by itself when the officer signs in to Windows: not decided yet.
-- Checking the Auditor's receipts in the signing program: **Not available yet (feature F2.5, second part, with M6).**
 - **Browser policy.** Chrome and Edge block the call from the web page to the signing program unless it is allowed. Without it the sign-in page says that the signing program does not answer. Allow it for the CMS address only, by group policy:
   - Policy `LoopbackNetworkAllowedForUrls`, value: the `origin` of section 10.3, for example `["https://<Server 1 address>:8443"]`. On the Auditor's computer add the `screens_origin` of section 10.2 to the list.
   - Older browser versions know only the wider `LocalNetworkAccessAllowedForUrls`. **To check** against the policy list of the version you install.
@@ -1544,7 +1549,7 @@ For each administrator:
 ```
 sudo -u cms-gwssh ssh-keygen -q -t ed25519 -N '' -f /etc/cms-gateway/keys/<name>
 ```
-Copy the **public** half (`keys/<name>.pub`) to Server 1 and the storage, as `/etc/ssh/cms-keys/<name>` (root, 0644).
+Copy the **public** half (`keys/<name>.pub`) to Server 1 and the storage, as `/etc/ssh/cms-keys/<name>` (root, 0644). Make the folder first on each of the two: `sudo install -d -m 0755 /etc/ssh/cms-keys`.
 
 Put the host key of Server 1 and of the storage in `/etc/cms-gateway/known_hosts`, one line each: `<address> ssh-ed25519 <key>`. Read the key from `/etc/ssh/ssh_host_ed25519_key.pub` **at the console** of that machine.
 
@@ -1585,7 +1590,7 @@ sudo install -d -o root -g cms-gwlog -m 0750 /var/log/cms-gateway
   "gateway_fingerprint": "<openssl x509 -in gateway.crt -outform DER | sha256sum>"
 ```
 Open this port to the gateway only.
-3. On the gateway, copy `cms-server` to `/opt/cms/`, and write `/etc/cms-gatewaylog/gatewaylog.json`, owner `cms-gwlog`, mode 0600, with its certificate and key beside it (key mode 0600, owner `cms-gwlog`):
+3. On the gateway, make the folders with `sudo install -d -m 0755 /opt/cms` and `sudo install -d -m 0750 -o root -g cms-gwlog /etc/cms-gatewaylog`. Copy `cms-server` to `/opt/cms/`, and write `/etc/cms-gatewaylog/gatewaylog.json`, owner `cms-gwlog`, mode 0600, with its certificate and key beside it (key mode 0600, owner `cms-gwlog`):
 ```
 {
   "log_dir": "/var/log/cms-gateway",
