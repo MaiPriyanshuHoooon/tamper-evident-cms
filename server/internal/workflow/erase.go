@@ -313,6 +313,7 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 		did[ref] = &Erasure{CaseRef: ref}
 	}
 	failed := map[string]bool{}
+	var lost error // the connection that holds the ledger lock no longer answers
 	for _, sha := range now.files() {
 		if !now.due(sha, counted) {
 			if now.orders[sha] {
@@ -329,9 +330,19 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 			}
 			continue
 		}
-		removed, err := g.Files.Erase(ctx, second, sha, g.Now())
-		if err != nil {
-			errs = append(errs, err)
+		// The lock is gone with its connection, and a record that names the file could then be saved: the
+		// connection is asked before each removal. What is still due is counted as left.
+		if lost == nil {
+			if _, lost = tx.ExecContext(ctx, `SELECT 1`); lost != nil {
+				errs = append(errs, fmt.Errorf("workflow: erase: stopped, the ledger lock is lost: %w", lost))
+			}
+		}
+		var removed bool
+		err := lost
+		if lost == nil {
+			if removed, err = g.Files.Erase(ctx, second, sha, g.Now()); err != nil {
+				errs = append(errs, err)
+			}
 		}
 		for _, ref := range now.cases[sha] {
 			if removed {
