@@ -59,6 +59,7 @@ const (
 	actionHoldReleased    = "hold.released"
 	actionWindowOpened    = "maintenance.opened"
 	actionWindowClosed    = "maintenance.closed"
+	actionClockCompared   = "clock.compared"
 )
 
 // holdStep reads one of the three hold blocks (FR-WF-10, SDS 7). It returns the new state and true

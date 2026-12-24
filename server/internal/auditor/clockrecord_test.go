@@ -26,17 +26,21 @@ import (
 
 var india = time.FixedZone("IST", 5*3600+1800)
 
-func (s *site) at(month time.Month, day int) {
+// at moves the clock to 10:00 IST of the day, with a list of cancelled certificates that is current until then.
+func (s *site) at(t *testing.T, month time.Month, day int) {
+	t.Helper()
 	year := 2026
 	if month < time.December {
 		year = 2027
 	}
 	s.clk.advance(time.Date(year, month, day, 10, 0, 0, 0, india).Sub(s.clk.Now()))
+	audittest.StoreList(t, s.admin, s.pki.ListUntil(s.clk.Now().Add(-time.Hour), s.clk.Now().AddDate(0, 1, 0)))
 }
 
+// reading is a comparison in which the server is ahead of the source by difference.
 func (s *site) reading(difference time.Duration) auditor.ClockReading {
 	now := s.clk.Now().Truncate(time.Second)
-	return auditor.ClockReading{Source: "NPL time signal", ReadAt: now.Add(difference), ServerTime: now}
+	return auditor.ClockReading{Source: "NPL time signal", ReadAt: now.Add(-difference), ServerTime: now}
 }
 
 func (s *site) compareClock(t *testing.T, difference time.Duration) []byte {
@@ -150,14 +154,14 @@ func TestClockRecord_ReminderThenOneAlertWhenAMonthIsMissing_FR_AUD_10(t *testin
 	if m := s.missing(t); m != "" {
 		t.Fatalf("missing %q in the month of the first records", m)
 	}
-	s.at(time.January, 7)
+	s.at(t, time.January, 7)
 	if m := s.missing(t); m != "2026-12" {
 		t.Fatalf("on the 7th: %q, want the reminder for December", m)
 	}
 	if got := s.monthly(t); len(got) != 0 {
 		t.Fatalf("an alert already on the 7th: %+v", got)
 	}
-	s.at(time.January, 8)
+	s.at(t, time.January, 8)
 	s.monthly(t)
 	s.clk.advance(24 * time.Hour)
 	got := s.monthly(t)
@@ -169,7 +173,7 @@ func TestClockRecord_ReminderThenOneAlertWhenAMonthIsMissing_FR_AUD_10(t *testin
 	if r := s.records(t); r[0].Month != "2027-01" {
 		t.Fatalf("records %+v", r)
 	}
-	s.at(time.February, 3)
+	s.at(t, time.February, 3)
 	if m := s.missing(t); m != "" {
 		t.Fatalf("January was compared, yet missing %q", m)
 	}
@@ -179,7 +183,7 @@ func TestClockRecord_InTheFirstWeekItCountsForTheMissingMonth_FR_AUD_10(t *testi
 	t.Parallel()
 	s := newSite(t)
 	s.clean(t)
-	s.at(time.January, 2)
+	s.at(t, time.January, 2)
 	s.compareClock(t, 0)
 	if r := s.records(t); r[0].Month != "2026-12" {
 		t.Fatalf("records %+v", r)
@@ -187,7 +191,7 @@ func TestClockRecord_InTheFirstWeekItCountsForTheMissingMonth_FR_AUD_10(t *testi
 	if m := s.missing(t); m != "" {
 		t.Fatalf("missing %q", m)
 	}
-	s.at(time.January, 8)
+	s.at(t, time.January, 8)
 	if got := s.monthly(t); len(got) != 0 {
 		t.Fatalf("alerts %+v", got)
 	}
@@ -212,7 +216,7 @@ func TestScreens_TheTimeComparisonIsRecordedAndSigned_FR_AUD_10(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	s.clean(t)
-	s.at(time.January, 2)
+	s.at(t, time.January, 2)
 	p := newPortal(t, s)
 	v := p.signIn(audittest.AU)
 	var state struct {

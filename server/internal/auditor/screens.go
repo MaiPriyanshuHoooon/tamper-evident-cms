@@ -79,6 +79,9 @@ func (a *Auditor) Screens(cfg ScreensConfig) (http.Handler, error) {
 	add("GET", "/api/maintenance", true, read(a.pageMaintenance))
 	add("POST", "/api/maintenance/prepare", false, a.postWindow)
 	add("POST", "/api/maintenance/sign", false, a.signWindowPage)
+	add("GET", "/api/clock-records", true, read(a.pageClockRecords))
+	add("POST", "/api/clock-records/prepare", false, a.postClockRecord)
+	add("POST", "/api/clock-records/sign", false, a.signClockPage)
 	add("GET", "/api/audit", true, read(a.pageAudit))
 	handler, err := api.Serve(routes, accounts)
 	if err != nil {
@@ -209,6 +212,7 @@ func (a *Auditor) pageState(r *http.Request) (any, error) {
 		BlocksWithoutReceipt int            `json:"blocks_without_receipt"`
 		OpenIncidents        int            `json:"open_incidents"`
 		Clock                *clockView     `json:"clock"`
+		ClockMissing         string         `json:"clock_missing"` // the month of the reminder, or ""
 	}
 	// The newest check, and the newest of each kind: a comparison that matched must not hide a full check that did not.
 	lastOf := func(kind string) (*lastCheckView, error) {
@@ -229,6 +233,9 @@ func (a *Auditor) pageState(r *http.Request) (any, error) {
 		if *v.into, err = lastOf(v.kind); err != nil {
 			return nil, err
 		}
+	}
+	if out.ClockMissing, err = a.MissingComparison(ctx); err != nil {
+		return nil, err
 	}
 	var files sql.NullTime
 	if err := a.conn.QueryRowContext(ctx, `SELECT max(time) FROM public.file_runs WHERE state = $1`, runFinished).

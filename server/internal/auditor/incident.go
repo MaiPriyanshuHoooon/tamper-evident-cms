@@ -395,6 +395,7 @@ type subject struct {
 	alert   int64
 	caseRef string
 	window  int64
+	clock   int64 // a clock record
 	record  int64
 }
 
@@ -412,9 +413,10 @@ func (a *Auditor) prepare(ctx context.Context, q execer, of subject, action, act
 	if err != nil {
 		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
 	}
-	err = q.QueryRowContext(ctx, `INSERT INTO public.prepared (alert_no, case_ref, action, action_id, content, record, window_id, time)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-		orNull(of.alert), of.caseRef, action, actionID, content, orNull(of.record), orNull(of.window), a.now().UTC()).Scan(&id)
+	err = q.QueryRowContext(ctx, `INSERT INTO public.prepared (alert_no, case_ref, action, action_id, content, record, window_id,
+			clock_record, time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		orNull(of.alert), of.caseRef, action, actionID, content, orNull(of.record), orNull(of.window), orNull(of.clock),
+		a.now().UTC()).Scan(&id)
 	if err != nil {
 		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
 	}
@@ -431,6 +433,7 @@ type prepared struct {
 	content    []byte
 	record     int64
 	window     int64
+	clock      int64
 	signatures []ledger.Signature
 }
 
@@ -447,8 +450,8 @@ func (a *Auditor) readPrepared(ctx context.Context, q reader, where string, args
 	var p prepared
 	var record sql.NullInt64
 	err := q.QueryRowContext(ctx, `SELECT id, coalesce(alert_no, 0), case_ref, action, action_id, content, record,
-		coalesce(window_id, 0) FROM public.prepared WHERE `+where+` ORDER BY id DESC LIMIT 1`, args...).
-		Scan(&p.id, &p.alert, &p.caseRef, &p.action, &p.actionID, &p.content, &record, &p.window)
+		coalesce(window_id, 0), coalesce(clock_record, 0) FROM public.prepared WHERE `+where+` ORDER BY id DESC LIMIT 1`, args...).
+		Scan(&p.id, &p.alert, &p.caseRef, &p.action, &p.actionID, &p.content, &record, &p.window, &p.clock)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, false, nil
 	}
@@ -542,6 +545,9 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	}
 	if isWindowAction(p.action) {
 		return a.signWindow(ctx, p, s)
+	}
+	if p.action == actionClockCompared {
+		return a.signClockRecord(ctx, p, s)
 	}
 	h, err := holdOf(ctx, a.conn, p.alert, p.caseRef)
 	if err != nil {

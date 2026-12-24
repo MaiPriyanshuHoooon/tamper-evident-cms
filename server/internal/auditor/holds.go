@@ -282,9 +282,11 @@ func actionName(content []byte) string {
 	return c.Action
 }
 
-// isSystemAction tells the blocks that this server makes itself: those of a hold and of a maintenance window.
+// isSystemAction tells the blocks that this server makes itself: those of a hold, of a maintenance window and of
+// the monthly comparison of the clock.
 func isSystemAction(action string) bool {
-	return action == actionHoldPlaced || action == actionRestored || action == actionReleased || isWindowAction(action)
+	return action == actionHoldPlaced || action == actionRestored || action == actionReleased || isWindowAction(action) ||
+		action == actionClockCompared
 }
 
 const (

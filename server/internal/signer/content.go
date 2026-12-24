@@ -137,6 +137,7 @@ var actionNames = map[string]string{
 	"user.proposed": "Proposal of a user change", "user.confirmed": "Confirmation of a user change",
 	"incident.restored": "Original restored", "hold.released": "Hold released",
 	"maintenance.opened": "Opening of a maintenance window", "maintenance.closed": "Closing of a maintenance window",
+	"clock.compared":      "Comparison of the server clock with Indian Standard Time",
 	"revocation.imported": "Import of a list of cancelled certificates",
 	"case.reopened":       "Reopening of a released case for an amended report",
 	"case.retention_set":  "Retention period of a case",

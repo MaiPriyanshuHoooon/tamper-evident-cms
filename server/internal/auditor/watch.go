@@ -389,6 +389,9 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 					}
 				}()
 			}
+			if err := a.CheckMonthly(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("cms-auditor: %v", err)
+			}
 			raised, err := a.overdue(ctx)
 			if err != nil && ctx.Err() == nil {
 				log.Printf("cms-auditor: %v", err)

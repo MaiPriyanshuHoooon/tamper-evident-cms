@@ -32,7 +32,7 @@ func checkHold(ctx context.Context, action, actor string, e ledger.Envelope, h u
 	switch action {
 	case actionHoldPlaced:
 		return nil
-	case actionIncidentRestore:
+	case actionIncidentRestore, actionClockCompared:
 		roles = []auth.Role{auth.Auditor}
 	case actionHoldReleased, actionWindowOpened, actionWindowClosed:
 		roles = []auth.Role{auth.Auditor, auth.LabManager}
@@ -85,7 +85,7 @@ func checkWholeHold(ctx context.Context, b ledger.Block, h users.History, roots 
 		return err
 	}
 	switch c.Action {
-	case actionHoldPlaced, actionIncidentRestore, actionHoldReleased, actionWindowOpened, actionWindowClosed:
+	case actionHoldPlaced, actionIncidentRestore, actionHoldReleased, actionWindowOpened, actionWindowClosed, actionClockCompared:
 		return checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
 	}
 	return nil
