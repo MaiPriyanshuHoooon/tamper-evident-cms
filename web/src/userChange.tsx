@@ -44,6 +44,12 @@ export const userRecord = (f: UserForm) => ({
   user_id: f.user_id.trim(), name: f.name.trim(), role: f.role as Role, active: f.active, ...(f.chain.length && { chain: f.chain }),
 });
 
+/** The form for the user chosen in the list, "" being a new one. A certificate chosen before belongs to nobody now. */
+export function pickedUser(users: UsersPage["users"], id: string): UserForm {
+  const u = users.find((x) => x.user_id === id);
+  return u ? { user_id: u.user_id, name: u.name, role: u.role, active: u.active, chain: [] } : emptyUserForm();
+}
+
 /** Signs and saves the proposal that `prepare` asks the server for. A second officer confirms it. */
 export async function signProposal(prepare: () => Promise<Prepared>, signal: AbortSignal): Promise<Outcome> {
   let sent = false;
@@ -81,8 +87,8 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
           <select
             value={existing ? form.user_id : ""}
             onChange={(ev) => {
-              const u = users.find((x) => x.user_id === ev.target.value);
-              set(u ? { user_id: u.user_id, name: u.name, role: u.role, active: u.active, chain: form.chain } : emptyUserForm());
+              set(pickedUser(users, ev.target.value));
+              setFileError("");
             }}
           >
             <option value="">New user</option>
@@ -103,7 +109,8 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
           options={[["active", "Active"], ["closed", "Deactivate"]]} />
         <label className="field">
           DSC certificate file{existing ? " (only for a new certificate)" : ""}
-          <input type="file" accept=".cer,.crt,.der,.pem" onChange={(ev) => void read(ev.target.files?.[0])} />
+          {/* A new field for each user chosen, so that it names no file of another one. */}
+          <input key={`file of ${existing ? form.user_id : ""}`} type="file" accept=".cer,.crt,.der,.pem" onChange={(ev) => void read(ev.target.files?.[0])} />
           <FieldError message={fileError || see.chain} />
         </label>
       </div>

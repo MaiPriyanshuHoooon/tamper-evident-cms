@@ -13,6 +13,7 @@ import { LabAlertsView } from "./labAlerts";
 import { hasUnsaved, markSaved, markTyped, mayLeave } from "./leave";
 import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
+import { pickedUser, ProposeForm } from "./userChange";
 import { refreshTick } from "./waiting";
 
 vi.mock("./signer", async (actual) => ({
@@ -335,5 +336,20 @@ describe("C13: a wrong file is taken out before signing", () => {
     takeOut(editor, photo.name)();
     expect(removeDoc.mock.calls.map(([d]) => d)).toEqual([letter, partA, upload]);
     expect(set).toHaveBeenCalledWith({ photographs: [] });
+  });
+});
+
+describe("C14: another user is chosen for a change", () => {
+  const users = [{ user_id: "ps", name: "P. Sharma", role: "analyst" as const, certificate: "registered" as const, active: true }];
+
+  it("starts without the certificate chosen before, from a new user to an existing one and back", () => {
+    expect(pickedUser(users, "ps")).toEqual({ user_id: "ps", name: "P. Sharma", role: "analyst", active: true, chain: [] });
+    expect(pickedUser(users, "")).toEqual({ user_id: "", name: "", role: "", active: true, chain: [] });
+  });
+
+  it("draws an empty file field for each user chosen", () => {
+    const view = drawn(() => ProposeForm({ users }));
+    const [file] = all(view, (e) => e.type === "input" && e.props.type === "file");
+    expect(file!.key).toBe("file of ");
   });
 });
