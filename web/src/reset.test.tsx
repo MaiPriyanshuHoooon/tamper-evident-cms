@@ -102,7 +102,7 @@ describe("who is told", () => {
   const me = { user_id: "u-an", name: "Asha Verma", role: "analyst" as const, csrf_token: "t" };
 
   it("is the officer at the next sign-in", () => {
-    const out = text(html(<AppView session={{ state: "signed_in", me: { ...me, account_changed_at: "2026-12-09T04:00:00Z", account_changed_role: "analyst",
+    const out = text(html(<AppView session={{ state: "ok", me: { ...me, account_changed_at: "2026-12-09T04:00:00Z", account_changed_role: "analyst",
       account_changed_active: "true", account_changed_reset: "password", account_changed_proposed_by: "Super Admin Sen", account_changed_confirmed_by: "Manager Meera" } }}
       hash="#/" onSignedIn={() => {}} onSignOut={() => {}} />));
     expect(out).toContain("password was reset");

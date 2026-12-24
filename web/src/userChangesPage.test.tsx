@@ -10,7 +10,7 @@ const me = { user_id: "u-lm", name: "Arjun Rao", role: "lab_manager" as const, c
 
 describe("the page User changes", () => {
   it("is built", () => {
-    const out = renderToString(<AppView session={{ state: "signed_in", me }} hash="#/user-changes" screens={SCREENS} onSignedIn={() => {}} onSignOut={() => {}} />);
+    const out = renderToString(<AppView session={{ state: "ok", me }} hash="#/user-changes" screens={SCREENS} onSignedIn={() => {}} onSignOut={() => {}} />);
     expect(out).toContain("User changes");
     expect(out).not.toContain("not built");
   });
