@@ -186,6 +186,13 @@ type fileRow struct {
 	Name, Path []part
 	Size       int64
 	SHA256     string
+	ReadAt     string // empty when the file is read again at the click
+}
+
+// readingView is a reading that is going on.
+type readingView struct {
+	Name     []part
+	Read, Of int64
 }
 
 type link struct {
@@ -224,6 +231,7 @@ type view struct {
 	Unsaved  bool // the list of signed records is only in memory
 	Checks   bool // an Auditor server is set, so receipts are checked
 
+	Reading *readingView
 	Report  *reportView
 	Refresh bool // the page is read again every two seconds
 }
@@ -335,6 +343,10 @@ func (p *Program) look() (v view, pickFrom bool) {
 		return v, false
 	}
 	v.Request, v.Problem = q.id, visible(q.problem)
+	if r := q.reading; r != nil {
+		v.Kind, v.Reading, v.Refresh = "reading", &readingView{visible(r.name), r.read.Load(), r.of}, true
+		return v, false
+	}
 	switch q.kind {
 	case kindPair:
 		v.Kind, v.NeedPIN, v.Asked = "pair", true, showTime(q.at)
@@ -352,8 +364,13 @@ func (p *Program) look() (v view, pickFrom bool) {
 		if err != nil {
 			v.Problem = visible(err.Error())
 		}
+		again := secondReading(files)
 		for _, f := range files {
-			v.Files = append(v.Files, fileRow{visible(f.name), visible(f.path), f.size, f.sha256})
+			row := fileRow{Name: visible(f.name), Path: visible(f.path), Size: f.size, SHA256: f.sha256}
+			if !again[f.path] {
+				row.ReadAt = showTime(f.readAt)
+			}
+			v.Files = append(v.Files, row)
 		}
 	case kindFile:
 		v.Kind = "file"

@@ -4,7 +4,7 @@
 
 const BASE = "http://127.0.0.1:47615";
 const POLL_MS = 1000;
-const GIVE_UP_MS = 10 * 60 * 1000; // as the program's own request expiry
+const GIVE_UP_MS = 10 * 60 * 1000; // as the program's own request expiry, which waits while a file is read
 
 export const NO_ANSWER =
   "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.";
@@ -90,14 +90,26 @@ interface Answer {
   state: "waiting" | "cancelled" | "done";
 }
 
-/** Asks about once a second until the officer has answered in the program's window. */
-async function until<T extends { state: string }>(path: string, signal: AbortSignal): Promise<T> {
-  const end = Date.now() + GIVE_UP_MS;
+/** How far the program is with reading a file, in bytes. */
+export interface Progress {
+  read: number;
+  of: number;
+}
+export type OnProgress = (p: Progress | null) => void;
+
+/**
+ * Asks about once a second until the officer has answered in the program's window. The wait starts again for as
+ * long as the program says that it is reading: a large disk image takes hours (D-66).
+ */
+async function until<T extends { state: string }>(path: string, signal: AbortSignal, onProgress?: OnProgress): Promise<T> {
+  let end = Date.now() + GIVE_UP_MS;
   try {
     while (Date.now() < end) {
       await pause(POLL_MS, signal);
-      const answer = (await (await call("GET", path, undefined, signal)).json()) as T;
+      const answer = (await (await call("GET", path, undefined, signal)).json()) as T & { reading?: boolean; read?: number; of?: number };
       if (answer.state !== "waiting") return answer;
+      if (answer.reading) end = Date.now() + GIVE_UP_MS;
+      onProgress?.(answer.reading ? { read: answer.read ?? 0, of: answer.of ?? 0 } : null);
     }
     throw new SignerError("timeout", "The signing program was not answered in time. Nothing was done. Try again.");
   } catch (e) {
@@ -106,8 +118,8 @@ async function until<T extends { state: string }>(path: string, signal: AbortSig
   }
 }
 
-async function answerTo<T extends Answer>(path: string, signal: AbortSignal): Promise<T> {
-  const answer = await until<T>(path, signal);
+async function answerTo<T extends Answer>(path: string, signal: AbortSignal, onProgress?: OnProgress): Promise<T> {
+  const answer = await until<T>(path, signal, onProgress);
   open.delete(path.slice(path.lastIndexOf("/") + 1));
   if (answer.state === "cancelled") throw new SignerError("cancelled", "You cancelled in the signing program. Nothing was done.");
   return answer;
@@ -163,9 +175,9 @@ export interface PickedFile {
 }
 
 /** The officer picks the file in the program's own window, which fingerprints it. */
-export async function pickFile(signal: AbortSignal): Promise<PickedFile> {
+export async function pickFile(signal: AbortSignal, onProgress?: OnProgress): Promise<PickedFile> {
   const path = await ask("/v1/files", undefined, signal);
-  const a = await answerTo<Answer & { name: string; size?: number; sha256: string }>(path, signal);
+  const a = await answerTo<Answer & { name: string; size?: number; sha256: string }>(path, signal, onProgress);
   return { name: a.name, size: a.size ?? 0, sha256: a.sha256, content: `${path}/content` };
 }
 

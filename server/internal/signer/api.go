@@ -40,6 +40,7 @@ type request struct {
 	challenge []byte   // pair: what is signed
 	contents  []signed // sign
 	result    answer
+	reading   *reading   // set while the file of this request is read
 	file      pickedFile // file
 	report    *download  // report
 }
@@ -59,6 +60,10 @@ type answer struct {
 	Reason      string       `json:"reason,omitempty"`
 	Files       []reportFile `json:"files,omitempty"`
 	NotExamined []string     `json:"not_examined,omitempty"`
+	// Of a request whose file is being read (D-66): the bytes read, of so many.
+	Reading bool  `json:"reading,omitempty"`
+	Read    int64 `json:"read,omitempty"`
+	Of      int64 `json:"of,omitempty"`
 	// Of the question about the token.
 	Removed *bool `json:"removed,omitempty"`
 }
@@ -216,6 +221,9 @@ func (p *Program) poll(w http.ResponseWriter, r *http.Request, k kind) {
 	}
 	a := q.result
 	a.State = q.state
+	if q.reading != nil {
+		a.Reading, a.Read, a.Of = true, q.reading.read.Load(), q.reading.of
+	}
 	if q.report != nil {
 		reportAnswer(&a, q.report)
 	}
@@ -312,6 +320,7 @@ func (p *Program) cancelRequest(w http.ResponseWriter, r *http.Request) {
 			p.discard(q.report)
 			q.state = cancelled
 		case q.state == waiting:
+			q.release() // a reading stops at once
 			q.state = cancelled
 		case q.kind == kindPair && q.state == done:
 			err = p.end() // the page never collected this sitting

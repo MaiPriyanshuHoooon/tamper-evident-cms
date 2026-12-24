@@ -14,13 +14,19 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 // pickedFile is a file the officer picked, as it was read at that moment.
 type pickedFile struct {
 	path, name, sha256 string
 	size               int64
+	info               fs.FileInfo // as it was before it was read
+	held               *os.File    // kept open when the reading took long
+	readAt             time.Time
+	took               time.Duration
 }
 
 var errNotAFile = errors.New("this is not an ordinary file")
@@ -53,21 +59,6 @@ func openRegular(path string) (*os.File, error) {
 	return f, nil
 }
 
-// readFile fingerprints a file as a stream.
-func readFile(path string) (pickedFile, error) {
-	f, err := openRegular(path)
-	if err != nil {
-		return pickedFile{}, err
-	}
-	defer f.Close() // read only: nothing can be lost
-	h := sha256.New()
-	n, err := io.Copy(h, f)
-	if err != nil {
-		return pickedFile{}, err
-	}
-	return pickedFile{path: path, name: filepath.Base(path), size: n, sha256: hex.EncodeToString(h.Sum(nil))}, nil
-}
-
 // picksFor returns a picked file for every fingerprint that needs one. p.mu is held.
 func (p *Program) picksFor(contents []signed) ([]pickedFile, error) {
 	var out []pickedFile
@@ -91,17 +82,6 @@ func (p *Program) picked(sha string) (pickedFile, bool) {
 		}
 	}
 	return pickedFile{}, false
-}
-
-// unchanged reads the files again and reports the first that is not as picked.
-func unchanged(files []pickedFile) error {
-	for _, f := range files {
-		now, err := readFile(f.path)
-		if err != nil || now.sha256 != f.sha256 {
-			return fmt.Errorf("%s was changed, moved or removed after you picked it: nothing is signed", f.name)
-		}
-	}
-	return nil
 }
 
 // fileContent sends a picked file to the page, only if it is still the one that
@@ -131,29 +111,38 @@ func (p *Program) fileContent(w http.ResponseWriter, r *http.Request) {
 	defer f.Close() // read only: nothing can be lost
 
 	// Read once to refuse with a clear answer, then again while sending: the
-	// bytes sent are the bytes hashed.
-	h := sha256.New()
-	n, err := io.Copy(h, f)
-	if err != nil || n != file.size || hex.EncodeToString(h.Sum(nil)) != file.sha256 {
-		http.Error(w, changed, http.StatusConflict)
-		return
-	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		http.Error(w, "the file cannot be read again", http.StatusInternalServerError)
-		return
+	// bytes sent are the bytes hashed. A file that took long is only looked at here, because a browser does not
+	// wait that long for an answer to begin.
+	var read atomic.Int64
+	if file.took > reReadLimit {
+		if file.asPicked() != nil {
+			http.Error(w, changed, http.StatusConflict)
+			return
+		}
+	} else {
+		sha, n, err := p.fingerprint(r.Context(), f, &read)
+		if err != nil || n != file.size || sha != file.sha256 {
+			http.Error(w, changed, http.StatusConflict)
+			return
+		}
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			http.Error(w, "the file cannot be read again", http.StatusInternalServerError)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.FormatInt(file.size, 10))
 	if file.size == 0 {
 		return
 	}
-	h.Reset()
+	h := sha256.New()
+	in := counted{r.Context(), p.disk(f), &read} // a page that stops waiting stops the reading
 	// The last byte is held back until the fingerprint is right, so a file that
 	// changes during the transfer never arrives whole.
 	last := make([]byte, 1)
-	_, err = io.CopyN(w, io.TeeReader(f, h), file.size-1)
+	_, err = io.CopyN(w, io.TeeReader(in, h), file.size-1)
 	if err == nil {
-		_, err = io.ReadFull(f, last)
+		_, err = io.ReadFull(in, last)
 	}
 	h.Write(last)
 	if err == nil && hex.EncodeToString(h.Sum(nil)) != file.sha256 {

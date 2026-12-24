@@ -382,6 +382,7 @@ func (p *Program) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.dropReports()
+	p.release(nil)
 }
 
 // RemoveLeftovers removes the unchecked files that a stopped computer or program left in the reports folder. It is

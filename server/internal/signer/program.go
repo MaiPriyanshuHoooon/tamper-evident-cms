@@ -13,6 +13,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -76,6 +77,9 @@ type Program struct {
 	awaiting []*awaited       // signed records without a receipt, oldest first
 	received map[string]int64 // one-time ID to the block number of the receipt seen
 	unsaved  bool             // the list could not be written to the folder
+
+	disk      func(io.Reader) io.Reader // what a picked file is read through: the file itself
+	clickWait time.Duration
 }
 
 // sitting is one sign-in (FR-SIG-05).
@@ -109,7 +113,8 @@ func New(cfg Config) (*Program, error) {
 	if n, e := strconv.Atoi(port); err != nil || e != nil || n < 1 || n > 65535 || host != "127.0.0.1" {
 		return nil, fmt.Errorf("signer: the address %q must be 127.0.0.1 with a port", cfg.Addr)
 	}
-	p := &Program{cfg: cfg, secret: rand.Text(), received: map[string]int64{}}
+	p := &Program{cfg: cfg, secret: rand.Text(), received: map[string]int64{},
+		disk: func(f io.Reader) io.Reader { return f }, clickWait: clickWait}
 	if cfg.Auditor != nil {
 		if err := cfg.Auditor.check(); err != nil {
 			return nil, err
@@ -214,8 +219,8 @@ func (p *Program) tokenGone() error {
 func (p *Program) expire() error {
 	now := p.cfg.Now()
 	p.requests = slices.DeleteFunc(p.requests, func(r *request) bool {
-		// A picked file is kept for the sitting.
-		old := now.Sub(r.at) > requestExpiry && !(r.kind == kindFile && r.state == done)
+		// A picked file is kept for the sitting. A request does not expire while its file is read (D-66).
+		old := now.Sub(r.at) > requestExpiry && !(r.kind == kindFile && r.state == done) && r.reading == nil
 		if old && r.kind == kindReport {
 			p.discard(r.report) // nothing unchecked stays on the disk
 			if p.report == r && r.state == ready {
@@ -242,6 +247,16 @@ func (p *Program) lock() error {
 // end ends the sitting: sign-out or token removal (FR-AUTH-05). p.mu is held.
 func (p *Program) end() error {
 	p.dropReports()
+	p.release(nil)
 	p.sitting, p.requests, p.signed = nil, nil, nil
 	return p.lock()
+}
+
+// release stops every reading and closes every kept file, but those of keep. p.mu is held.
+func (p *Program) release(keep *request) {
+	for _, q := range p.requests {
+		if q != keep {
+			q.release()
+		}
+	}
 }

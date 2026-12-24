@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"crypto/x509"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -109,7 +108,15 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 	}
 	defer clear(pin)
 
-	// limit: a click on a very large file makes the next click wait for it.
+	// Redirect, so that reloading the window never sends the form again.
+	done := func() { http.Redirect(w, r, "/?key="+p.secret, http.StatusSeeOther) }
+	if form.Get("do") == "cancel" {
+		p.cancelClick(form.Get("request"))
+		done()
+		return
+	}
+
+	// limit: while files are read again for a signature, the next click but Cancel waits for it.
 	p.click.Lock()
 	defer p.click.Unlock()
 	p.enter()
@@ -124,14 +131,13 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A click acts only on the request it was shown with, and only once.
-	i := slices.IndexFunc(p.requests, func(q *request) bool { return q.id == form.Get("request") && q.state == waiting })
+	i := slices.IndexFunc(p.requests, func(q *request) bool {
+		return q.id == form.Get("request") && q.state == waiting && q.reading == nil
+	})
 	if i >= 0 {
 		q := p.requests[i]
 		q.problem = ""
 		switch do := form.Get("do"); {
-		case do == "cancel":
-			p.lastUse = p.cfg.Now()
-			q.state, q.at = cancelled, p.lastUse
 		case do == "pick" && q.kind == kindFile:
 			p.lastUse = p.cfg.Now()
 			err = p.pick(q, form.Get("path"))
@@ -146,8 +152,21 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 			q.problem = err.Error()
 		}
 	}
-	// Redirect, so that reloading the window never sends the form again.
-	http.Redirect(w, r, "/?key="+p.secret, http.StatusSeeOther)
+	done()
+}
+
+// cancelClick is the officer's Cancel. It does not wait for a click that is being worked on, so that it stops a
+// reading at once.
+func (p *Program) cancelClick(id string) {
+	p.enter()
+	defer p.mu.Unlock()
+	for _, q := range p.requests {
+		if q.id == id && q.state == waiting {
+			p.lastUse = p.cfg.Now()
+			q.release()
+			q.state, q.at, q.problem = cancelled, p.lastUse, ""
+		}
+	}
 }
 
 // withoutLock runs fn without p.mu, for reading files. It reports whether q is
@@ -157,21 +176,6 @@ func (p *Program) withoutLock(q *request, fn func()) bool {
 	fn()
 	p.enter()
 	return slices.Contains(p.requests, q) && q.state == waiting
-}
-
-// pick fingerprints the file the officer picked. p.mu is held.
-func (p *Program) pick(q *request, path string) error {
-	var file pickedFile
-	var err error
-	if !p.withoutLock(q, func() { file, err = readFile(path) }) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("this file cannot be picked: %w", err)
-	}
-	q.file, q.state, q.at = file, done, p.cfg.Now()
-	q.result = answer{Name: file.name, Size: file.size, SHA256: file.sha256}
-	return nil
 }
 
 // unlock logs in to the token with the officer's PIN. p.mu is held.
@@ -230,6 +234,7 @@ func (p *Program) confirmPair(q *request, pin []byte) error {
 	}
 	// The new sitting keeps nothing of the one before it.
 	p.dropReports()
+	p.release(q)
 	p.sitting = &sitting{bearer: rand.Text(), cert: chain[0]}
 	p.requests, p.signed, p.removed = []*request{q}, nil, false
 	// The questions for receipts are spaced out; an officer who signs in again does not wait for the next one.
@@ -254,7 +259,8 @@ func (p *Program) confirmSign(q *request, pin []byte) error {
 	if err != nil {
 		return err
 	}
-	if !p.withoutLock(q, func() { err = unchanged(files) }) {
+	still, err := p.unchanged(q, files)
+	if !still {
 		return nil
 	}
 	if err != nil {

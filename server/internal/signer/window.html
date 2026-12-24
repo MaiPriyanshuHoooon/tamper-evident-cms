@@ -23,7 +23,15 @@
 <button name="do" value="dismiss">I have read this</button>
 </form>{{end}}
 {{if .Unsaved}}<p class="problem" role="alert">The list of what you signed could not be saved on this computer. Keep this program open until each receipt has arrived.</p>{{end}}
-{{if eq .Kind "pair"}}
+{{if eq .Kind "reading"}}
+<h1>Reading {{template "text" .Reading.Name}}</h1>
+<p role="status">{{.Reading.Read}} of {{.Reading.Of}} bytes read</p>
+<p class="muted">A large file takes long. Keep this program running. You can close this window; the reading goes on.</p>
+<form method="post" action="{{.Action}}">
+<input type="hidden" name="request" value="{{.Request}}">
+<div class="buttons"><button name="do" value="cancel">Cancel</button></div>
+</form>
+{{else if eq .Kind "pair"}}
 <h1>Unlock your DSC token</h1>
 <p class="muted">Asked when you sign in or set up your account, and again after the token has locked.</p>
 {{template "holder" .}}
@@ -47,8 +55,9 @@
 {{end}}
 {{if .Files}}
 <section>
-<h2>Files you picked, read again when you click Sign</h2>
-{{range .Files}}<dl><dt>File</dt><dd>{{template "text" .Name}}</dd><dt>Folder and name</dt><dd>{{template "text" .Path}}</dd><dt>Size in bytes</dt><dd>{{.Size}}</dd><dt>SHA-256</dt><dd class="code">{{.SHA256}}</dd></dl>{{end}}
+<h2>Files you picked</h2>
+{{range .Files}}<dl><dt>File</dt><dd>{{template "text" .Name}}</dd><dt>Folder and name</dt><dd>{{template "text" .Path}}</dd><dt>Size in bytes</dt><dd>{{.Size}}</dd><dt>SHA-256</dt><dd class="code">{{.SHA256}}</dd></dl>
+{{if .ReadAt}}<p class="status">Read at {{.ReadAt}} and not read again, because reading it takes long. When you click Sign, the program checks that it is the same file, with the same size and time of change.</p>{{else}}<p class="note">Read again when you click Sign.</p>{{end}}{{end}}
 </section>
 {{end}}
 <form method="post" action="{{.Action}}">
