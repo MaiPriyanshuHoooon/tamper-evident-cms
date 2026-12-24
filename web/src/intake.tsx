@@ -8,7 +8,7 @@ import { fileSize, PickFile, RemoveFile } from "./files";
 import { Icon } from "./icons";
 import { markSaved, markTyped } from "./leave";
 import {
-  detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemProblems, newItem, nextMark,
+  detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemFieldProblems, itemProblems, newItem, nextMark,
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
 import { ActionButton, type Outcome } from "./motion";
@@ -277,9 +277,12 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
   onSave: () => void;
   problems: string[];
 }) {
+  // Once "Save item" found something, each message stands at its field and follows what is typed.
+  const errors = problems.length ? itemFieldProblems(item) : {};
   const field = (key: "make" | "model" | "colour" | "serial_no" | "imei" | "mac" | "uin" | "cloud_id" | "iccid" | "seal_no" | "seized_by" | "seized_at" | "seized_place" | "battery" | "damage") => ({
     value: item[key],
     set: (v: string) => set({ [key]: v }),
+    error: errors[key],
   });
   const name = ITEM_TYPES.find((t) => t[0] === item.type)?.[1] ?? item.type;
   const out = (d: Doc) => removeDoc && <> <RemoveFile name={d.name} onRemove={() => removeDoc(d)} /></>;
@@ -330,6 +333,7 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
             ))}
           </ul>
           <PickFile label="Attach photograph" onPicked={(f) => set({ photographs: [...item.photographs.filter((p) => p.sha256 !== f.sha256), f] })} />
+          <FieldError message={errors.photographs} />
           <h3>Part A certificate from the source, if any</h3>
           {partA.map((d) => <p className="sub" key={d.sha256}>{d.name} · SHA-256 <Hash value={d.sha256} />{out(d)}</p>)}
           <PickFile label="Attach Part A certificate" onPicked={addPartA} />
@@ -337,9 +341,15 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
         <div>
           <h3>Condition at seizure</h3>
           <div className="form">
-            <Choice legend="Power" name="power" value={item.power} onChange={(v) => set({ power: v })} options={POWER} />
-            <Choice legend="Flight mode or shielded bag" name="isolation" value={item.isolation} onChange={(v) => set({ isolation: v })}
-              options={ISOLATION} />
+            <div className="field">
+              <Choice legend="Power" name="power" value={item.power} onChange={(v) => set({ power: v })} options={POWER} />
+              <FieldError message={errors.power} />
+            </div>
+            <div className="field">
+              <Choice legend="Flight mode or shielded bag" name="isolation" value={item.isolation} onChange={(v) => set({ isolation: v })}
+                options={ISOLATION} />
+              <FieldError message={errors.isolation} />
+            </div>
             <Field label="Battery level (%)" {...field("battery")} inputMode="numeric" />
             <Field label="Visible damage" {...field("damage")} />
             {item.type === "mobile" && (

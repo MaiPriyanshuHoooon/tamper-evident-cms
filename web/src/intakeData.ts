@@ -171,15 +171,19 @@ export function detailsFieldProblems(f: DetailsForm): Partial<Record<keyof Detai
 
 export const detailsProblems = (f: DetailsForm) => [...new Set(Object.values(detailsFieldProblems(f)))];
 
-export function itemProblems(i: ItemForm): string[] {
-  const out: string[] = [];
-  if (!i.seal_no || !i.seized_by || !i.seized_at || !i.seized_place) out.push("Give the seal number, who seized the item, when and where.");
-  if (isDevice(i.type) && (!i.make || !i.model)) out.push("Give the make and model.");
-  if (!i.power || !i.isolation) out.push("Give the power state and how the item was isolated.");
-  if (i.battery && !/^(100|[1-9]?[0-9])$/.test(i.battery)) out.push("Battery level is a whole number from 0 to 100.");
-  if (i.photographs.length === 0) out.push("Attach at least one photograph.");
+/** What is missing or wrong in one item, by the field to show it at. */
+export function itemFieldProblems(i: ItemForm): Partial<Record<keyof ItemForm, string>> {
+  const out: Partial<Record<keyof ItemForm, string>> = {};
+  const need = (keys: (keyof ItemForm)[], message: string) => keys.forEach((k) => i[k] || (out[k] = message));
+  need(["seal_no", "seized_by", "seized_at", "seized_place"], "Give the seal number, who seized the item, when and where.");
+  if (isDevice(i.type)) need(["make", "model"], "Give the make and model.");
+  need(["power", "isolation"], "Give the power state and how the item was isolated.");
+  if (i.battery && !/^(100|[1-9]?[0-9])$/.test(i.battery)) out.battery = "Battery level is a whole number from 0 to 100.";
+  if (i.photographs.length === 0) out.photographs = "Attach at least one photograph.";
   return out;
 }
+
+export const itemProblems = (i: ItemForm) => [...new Set(Object.values(itemFieldProblems(i)))];
 
 export const identification = (i: ItemForm) =>
   i.imei ? `IMEI ${i.imei}` : i.iccid ? `ICCID ${i.iccid}` : i.serial_no ? `Serial ${i.serial_no}` : i.uin || i.mac || i.cloud_id || "—";

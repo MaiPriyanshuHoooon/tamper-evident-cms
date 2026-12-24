@@ -6,7 +6,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { changePage, endedSession, followPage, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
 import { CaseDetails, draftBody, ItemEditor, leaveItem, Review, SaveDraft, withOpenItem, type Doc } from "./intake";
-import { EMPTY_DETAILS, newItem, NO_CONDITION } from "./intakeData";
+import { EMPTY_DETAILS, itemFieldProblems, newItem, NO_CONDITION } from "./intakeData";
 import { fromDraft, type Draft } from "./reopen";
 import { ConditionFields, FilePick } from "./forms";
 import { LabAlertsView } from "./labAlerts";
@@ -448,5 +448,25 @@ describe("C18: a change of page", () => {
     expect(focus).not.toHaveBeenCalled();
     followPage(doc, "#/dashboard", "#/custody");
     expect(focus).toHaveBeenCalledOnce();
+  });
+});
+
+describe("C19: what is missing in an item", () => {
+  const editor = (item: ReturnType<typeof newItem>, problems: string[]) =>
+    html(<ItemEditor item={item} lock={noLock} partA={[]} set={noop} setLock={noop} addPartA={noop} onSave={noop} problems={problems} />);
+
+  it("is named by its field", () => {
+    expect(Object.keys(itemFieldProblems({ ...newItem("mobile", "A"), battery: "101" })).sort()).toEqual(
+      ["battery", "isolation", "make", "model", "photographs", "power", "seal_no", "seized_at", "seized_by", "seized_place"]);
+    expect(itemFieldProblems({ ...newItem("sim", "A"), seal_no: "S" })).not.toHaveProperty("seal_no");
+  });
+
+  it("is shown at that field once the officer has selected Save item", () => {
+    const item = newItem("mobile", "A");
+    expect(editor(item, [])).not.toContain("field-error");
+    const page = editor(item, ["x"]);
+    expect(page).toMatch(/Seal number<input[^>]*aria-invalid="true"[^>]*\/><span class="field-error">/);
+    expect(page).toMatch(/Make<input[^>]*aria-invalid="true"/);
+    expect(page.match(/class="field-error"/g)).toHaveLength(9);
   });
 });
