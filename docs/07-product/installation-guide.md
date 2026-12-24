@@ -114,7 +114,10 @@ Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show t
 
 - No server, storage or officer's computer of this system connects to an outside network.
 - Everything not listed below is refused by the firewall.
-- All traffic on the internal network uses TLS.
+- The system's own programs and PostgreSQL use TLS on the network.
+- **The evidence files are not covered by this.** The programs read and write them in a folder. What crosses the network is the file service of the storage, and NFS 4 as usually mounted does not encrypt it. A person who can listen on the network can then read the files.
+- **The laboratory must encrypt that traffic** (NFR-SEC-02): use an encryption that the storage offers, for the storage and the second store, on Server 1 and on the Auditor server. For NFS this is RPC-with-TLS (`xprtsec=tls`) or Kerberos with privacy (`sec=krb5p`). Both need settings that this guide does not give. Neither was tried with this system. Until it is in place, this requirement is not met.
+- Time (NTP) crosses the network unencrypted. The gateway's sessions are encrypted by SSH.
 
 | From | To | What for |
 |---|---|---|
@@ -125,6 +128,9 @@ Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show t
 | Auditor server | Server 1 | Adding system blocks (HTTPS) |
 | Auditor server | Server 1, PostgreSQL | Checks, as `cms_auditor_ro`, read only |
 | Server 1 | Evidence storage | Writing evidence files once |
+| Server 1 | Second store | The nightly copy of the files |
+| Server 1 and Auditor server | Backup store, if it is on another machine | The nightly backups |
+| Auditor server | Second store | Nightly file check, read only |
 | Auditor server | Evidence storage | Nightly file check, read only |
 | Administrators' computers | Gateway, SSH | The only way to the servers and the database (section 15) |
 | Gateway | Server 1 and storage, SSH; Server 1, PostgreSQL | Recorded sessions; health figures for the Super Admin |
@@ -145,6 +151,7 @@ sudo nft list ruleset
 ```
 - They refuse everything that is not in the table, in both directions, on the server itself. The console is how you look after the server. SSH comes only with the gateway (section 15).
 - The port for the storage in the examples is the one of NFS 4. Change it for your storage.
+- The examples open **one** storage address. If the second store or the backup store is another machine, add a line for it to `chain output` of each server that uses it. Without that line the nightly jobs and the file check fail.
 - The ports of the Auditor server in the examples are those of section 10.2: 8445, 8446 and 8448.
 
 Check: from each machine, try a connection that is not in the table. Expected: refused.
@@ -605,7 +612,7 @@ Print these at installation and have them signed. A court needs them, and must n
 ### 10.1 Write-once storage
 - Use a storage mode in which **no one** can delete a file before its retention period ends. This includes the storage's own administrator.
 - Retention period set on the storage (the organisation decides): ______________________
-- In Phase 1 nothing is erased.
+- Files are removed only by the erasure of section 10.6. A store that locks each file refuses that until the lock ends.
 - Server 1 writes each file once. The Auditor server can only read.
 - The program makes the file read-only and then gives it its final name with a second (hard) link. Ask the supplier whether the storage allows this in its write-once mode. Some storage locks a file as soon as it is made read-only.
 - Device images stay on the laboratory's own storage. Only their fingerprint is in the ledger.
@@ -1460,7 +1467,7 @@ sudo -u cms sh -c 'ls /var/log/cms-postgresql'
 ```
 Expected: `.csv` log files, owner `postgres`, group `cms-dblog`, rights `-rw-r-----`. The second command is refused.
 
-### 14.5 Checks that cannot be run yet
+### 14.5 Further checks
 | Check | State |
 |---|---|
 | Change a test row: an alert within 60 seconds | On a test system, or before go-live with a case made for this test: as `cms_app`, run `UPDATE cases SET offence = offence \|\| ' x';` in `psql`, wait 60 seconds, then on the Auditor server run `SELECT alert_no, time, kind, reason FROM alerts;` in its database. There are alerts of the kind `command` within seconds, and one of the kind `mismatch`. The command is in the table `db_log`. The case is then on hold: throw the test database away, or follow section 13 |
@@ -1670,6 +1677,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 14 | First restore drill of both backups passed (section 13.1) | [ ] | |
 | 15 | Person and day named for the daily look for failed runs (section 13) | [ ] | |
 | 16 | Access gateway in place; checks of section 15.7 passed; holder of each console named | [ ] | |
+| 17 | The evidence files cross the network encrypted (section 3); the way is written here | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|
