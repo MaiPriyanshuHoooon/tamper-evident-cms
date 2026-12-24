@@ -76,6 +76,9 @@ func (a *Auditor) Screens(cfg ScreensConfig) (http.Handler, error) {
 	add("PUT", "/api/incidents/{alert}/record", false, a.putRecord)
 	add("POST", "/api/incidents/{alert}/prepare", false, a.postPrepare)
 	add("POST", "/api/incidents/{alert}/sign", false, a.signPage)
+	add("GET", "/api/maintenance", true, read(a.pageMaintenance))
+	add("POST", "/api/maintenance/prepare", false, a.postWindow)
+	add("POST", "/api/maintenance/sign", false, a.signWindowPage)
 	add("GET", "/api/audit", true, read(a.pageAudit))
 	handler, err := api.Serve(routes, accounts)
 	if err != nil {
@@ -682,19 +685,33 @@ type signedForm struct {
 
 // signPage takes the signature of the officer who is signed in, over content prepared here for this incident.
 func (a *Auditor) signPage(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
-	var f signedForm
-	ctx := r.Context()
 	holds, err := a.holdsAsked(r)
 	if err != nil {
 		answerError(w, err)
 		return
 	}
+	a.signPrepared(w, r, sess, func(p prepared) error {
+		if p.alert != holds[0].Alert {
+			return refusedf("this content was not prepared for this incident")
+		}
+		return nil
+	})
+}
+
+// signPrepared reads a signed form and takes the signature of the officer who is signed in. of tells whether the
+// content is of what the address names.
+func (a *Auditor) signPrepared(w http.ResponseWriter, r *http.Request, sess *auth.Session, of func(prepared) error) {
+	var f signedForm
+	ctx := r.Context()
 	if !readBody(w, r, &f) {
 		return
 	}
 	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action <> 'hold.placed'`, f.Content)
-	if err == nil && (!known || p.alert != holds[0].Alert) {
-		err = refusedf("this content was not prepared for this incident")
+	if err == nil && !known {
+		err = refusedf("this content was not prepared here")
+	}
+	if err == nil {
+		err = of(p)
 	}
 	if err != nil {
 		answerError(w, err)

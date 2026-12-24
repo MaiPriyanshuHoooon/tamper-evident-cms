@@ -65,6 +65,32 @@ func (s *Sender) Incidents(ctx context.Context) ([]Incident, error) {
 	return out, nil
 }
 
+// Window is the maintenance window that the Auditor tells of (FR-AUD-10). Content is the text for the Lab
+// Manager to sign: the opening, or the closing when Closing is true.
+type Window struct {
+	What     string     `json:"what"`
+	Workers  string     `json:"workers"`
+	Versions string     `json:"versions"`
+	From     time.Time  `json:"from"`
+	Until    time.Time  `json:"until"`
+	Open     bool       `json:"open"`
+	Ended    *time.Time `json:"ended,omitempty"`
+	Closing  bool       `json:"closing"`
+	Signers  []string   `json:"signers,omitempty"`
+	Content  []byte     `json:"content,omitempty"`
+}
+
+// Maintenance asks for the window that is agreed, open or waiting for the Lab Manager; nil when there is none.
+func (s *Sender) Maintenance(ctx context.Context) (*Window, error) {
+	var out struct {
+		Window *Window `json:"window"`
+	}
+	if err := s.get(ctx, &out, "maintenance"); err != nil {
+		return nil, fmt.Errorf("feed: maintenance window: %w", err)
+	}
+	return out.Window, nil
+}
+
 func (s *Sender) get(ctx context.Context, into any, path string) error {
 	status, answer, err := s.ask(ctx, http.MethodGet, "", nil, path)
 	if err != nil {

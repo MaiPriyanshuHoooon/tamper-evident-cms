@@ -15,6 +15,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 var (
@@ -126,6 +127,34 @@ func (h alerts) sendRelease(ctx context.Context, sess *auth.Session, alert int64
 		return auditorError(err)
 	}
 	return nil
+}
+
+// maintenance tells every signed-in user of the maintenance window: who works and until when (FR-AUD-10). The
+// text to sign goes to the Lab Manager only. While the Auditor does not answer, its last signed answer counts.
+func (h alerts) maintenance(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	ctx, cfg := r.Context(), h.actions.cfg
+	window, err := cfg.Auditor.Maintenance(ctx)
+	if errors.Is(err, feed.ErrNoAnswer) {
+		slog.Warn("api: the Auditor server did not answer", "err", err)
+		window, err = h.storedWindow(ctx)
+	}
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	if window != nil && sess.Role != auth.LabManager {
+		window.Content = nil
+	}
+	writeJSON(w, m{"window": window})
+}
+
+func (h alerts) storedWindow(ctx context.Context) (*feed.Window, error) {
+	from, until, err := workflow.StoredWindow(ctx, h.actions.cfg.DB, h.actions.cfg.Auditor)
+	now := h.actions.now()
+	if err != nil || until.IsZero() || !now.Before(until) {
+		return nil, err
+	}
+	return &feed.Window{From: from, Until: until, Open: !now.Before(from)}, nil
 }
 
 // lasting returns the number of incidents whose hold lasts.

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -107,6 +108,15 @@ func StoredHolds(ctx context.Context, q interface {
 }, auditor *feed.Sender) (HoldSet, error) {
 	count, err := storedAnswer(ctx, q, auditor)
 	return count.Holds, err
+}
+
+// StoredWindow is the maintenance window of the newest stored answer of the Auditor, for when it cannot be
+// reached: from when until when, zero times when there is none.
+func StoredWindow(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, auditor *feed.Sender) (from, until time.Time, err error) {
+	count, err := storedAnswer(ctx, q, auditor)
+	return count.WindowFrom, count.WindowUntil, err
 }
 
 // storedAnswer is the newest stored answer that the Auditor signed; a zero one when none is stored.
