@@ -1213,7 +1213,7 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 **Restoring the main server**
 **Use the newest backup, and know what it lacks.** A record made after the backup was made is not in it. The Auditor server still has its block, names it as missing and holds the **whole ledger**. Step 6 puts such records back from the Auditor's copy. The restore is an incident: write the incident record, and release the hold only as said below.
 
-**Do not start `cms-server` between the restore and step 6.** A server that runs writes new records under the numbers of the missing ones. Then nothing can be put back: restore the backup again.
+**Do not start `cms-server` between the restore and step 6.** A server that runs writes new records under the numbers of the missing ones. Then nothing can be put back: restore the backup again. The one exception is under "The database is ahead of the Auditor" below.
 
 1. Done by the person for the main server. Stop the programs: `sudo systemctl stop cms-server cms-dblog cms-filecopy.timer cms-backup.timer`.
 2. The emergency account is opened by the Lab Manager and the Auditor together.
@@ -1276,12 +1276,20 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 |---|---|---|
 | `cms-server answers on ...: stop it first` | The server runs | Stop it. If it ran since the restore, restore the backup again |
 | `block N of this database is not the block that the Auditor holds` | The server ran after the restore, or the database was changed | Restore the backup again. If it happens again, treat it as an incident |
-| `this database holds block N, which the Auditor's copy does not have` | The Auditor has less than this database | An incident for people. Do not restore over it |
+| `this database holds block N, which the Auditor's copy does not have` | The Auditor has less than this database | See below |
 | `the copy is refused` | The file was changed, cut, or is from another Auditor server | Make a new file. If it happens again, treat it as an incident |
 | `no revocation list was current` or `a revocation list that is not stored` | A list of cancelled DSCs that a record names is missing | Put that list into the folder of `crl_dir` and run it again |
 | `put the entry "second_storage"` | A file that a record names is not in the storage, and the settings do not name the second store | Add the entry (section 10.3) and run it again |
 | `the second_storage folder does not hold the mark` | The second store is not mounted, or the entry names another folder | Mount it, or correct the entry, and run it again |
 | `the storage ... is the disk mounted?` | The folder of the evidence files is not there | Mount it and run it again |
+
+**The database is ahead of the Auditor.** `put-back` says which case it is.
+- **The extra blocks have no receipt, and `cms-server` has not run since the restore.** The backup holds blocks that had not yet reached the Auditor. This is the one case in which `cms-server` is started before step 6 is done:
+  1. Start it: `sudo systemctl start cms-server`. It sends the blocks by itself, usually within a minute.
+  2. Wait until the Auditor's pages show the newest block number of the database under **Ledger**.
+  3. Stop it: `sudo systemctl stop cms-server`. Run step 6 again with a **new** copy. It must say that no block is missing.
+- **The extra blocks have no receipt, and `cms-server` has run since the restore.** Treat it as an incident.
+- **One of them has a receipt.** The Auditor server held the block and no longer does, or the copy is old. Make a new copy. If the new one lacks the block too, this is an incident: change nothing, and see whether the Auditor server was restored ("Restoring the Auditor server", below).
 
 **What no record holds is lost.** The ledger and the Auditor's copy hold records. They do not hold the other tables. For what was done after the backup:
 

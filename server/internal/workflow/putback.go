@@ -193,8 +193,7 @@ func beginning(ctx context.Context, tx *sql.Tx, copied []ledger.Block) (int, err
 	}
 	for i, b := range have {
 		if i == len(copied) {
-			return 0, fmt.Errorf("this database holds block %d, which the Auditor's copy does not have: it was written "+
-				"after the restore, or the copy is old. This is an incident for people", b.N)
+			return 0, ahead(ctx, tx, b.N)
 		}
 		if !bytes.Equal(b.Envelope, copied[i].Envelope) {
 			return 0, fmt.Errorf("block %d of this database is not the block that the Auditor holds under this number: "+
@@ -202,6 +201,23 @@ func beginning(ctx context.Context, tx *sql.Tx, copied []ledger.Block) (int, err
 		}
 	}
 	return len(have), nil
+}
+
+// ahead is the refusal of a database whose blocks from n on are not in the copy (installation guide, section 13).
+func ahead(ctx context.Context, tx *sql.Tx, n int64) error {
+	var receipted bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM receipts WHERE n >= $1)`, n).Scan(&receipted); err != nil {
+		return fmt.Errorf("read the receipts: %w", err)
+	}
+	if receipted {
+		return fmt.Errorf("this database holds block %d, which the Auditor's copy does not have, and the Auditor gave a "+
+			"receipt for it or for a later one: the Auditor server went back, or the copy is old. Make a new copy. If the "+
+			"new one lacks the block too, this is an incident for people: change nothing", n)
+	}
+	return fmt.Errorf("this database holds block %d, which the Auditor's copy does not have, and no receipt of the Auditor "+
+		"for it. If cms-server has not run since the restore, the backup is ahead of the Auditor server: start "+
+		"cms-server, which sends the blocks, then stop it, make a new copy and run put-back again. If cms-server has run "+
+		"since the restore, this is an incident for people", n)
 }
 
 // judge checks every block above head as a rebuild does, with the officers and the state of each case as of that
