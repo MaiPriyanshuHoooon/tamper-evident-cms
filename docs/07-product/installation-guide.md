@@ -21,18 +21,12 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - Do not use real case data until every "Not available yet" mark has been removed.
 
 ### 0.2 What has been tried
-- The database commands in sections 5 to 7, and the database checks in section 14, were tried on PostgreSQL 16 on Linux, on one machine.
-- `cms-server bootstrap`, `migrate`, `check` and `serve` were tried on one Linux machine, with test certificates and a software token. One test officer was added by hand with a test program.
-- `cms-server dblog`, `cms-auditor serve`, the log folder of section 5.2 and the backup command of section 13 were tried on one Linux machine, with PostgreSQL 16. The service accounts were stood in for by account numbers. The service file of section 10.4 has **not** been tried.
-- Sections 5, 6, 8, 9 (server keys and certificates), 10.2 to 10.4 and 11 were followed on 2026-12-23 on an empty system, with the programs started by hand, up to the first sign-in of each of the first three users and of one more officer added by two people. One Linux machine stood in for both servers and the officers' computer. Software tokens stood in for DSC tokens, account numbers for the service accounts, and test folders for the paths named here. The signing program was started again for each token, because the software token was then not seen when it was put in while the program runs. The program now looks again when it finds no token; this has not been tried with a real token. The browser was given the permission of section 12 directly, not by group policy.
 - The Auditor's pages and the release of a hold (section 10.2) were tried with the built programs, software tokens and test certificates on one machine. Not tried: a real token, two machines.
-- The certificate commands for the web and Auditor server certificates, and the key commands, were tried.
 - The backups of both servers, the restore drill and a restore of the Auditor server (section 13) were tried with the built programs on three PostgreSQL 16 test servers on one machine.
-- The backup and copy units in `systemd/` were checked with `systemd-analyze verify`. They have **not** been run by systemd.
-- The service file of section 10.3 has **not** been tried.
-- **Not tried:** two real machines, encrypted disks, the write-once storage, firewalls, the time service and the officers' computers.
-- The access gateway of section 15 was tried with `make test-gateway` on one Linux computer: each machine was a separate network, with the shipped files, and the real `sshd`, `sudo`, `nftables` and PostgreSQL. **Not tried:** separate machines, real accounts made with the commands of section 15, the systemd units, a storage appliance, hardware Option 1.
-- This guide has not yet been followed from start to end on clean machines. Sections 2, 3, 7 (by two people), 10.1, 10.5, 13, 14 and the service files were not part of the run above.
+- On 2026-12-24 the guide was followed again with the released programs, on one Linux computer. Each machine of the guide was a separate set of folders, processes and network, with systemd 255 running its own services, PostgreSQL 16, the shipped units and the example firewall rules. Software tokens stood in for DSC tokens. Followed: sections 2.3, 3 to 11, 13 (backups, nightly jobs, drill, `filerestore`, checkpoint, restore of the main server), 14 and 6.4, a first case up to receipt by the analyst, and restarts after the processes were killed in the middle of work.
+- **Not tried:** real machines and a real restart, encrypted disks, the write-once storage and its mounting, a restore of the Auditor server and the release of a hold in this run, the time service with a clock being set, and the officers' computers (Windows, a real token, the browser's group policy).
+- The access gateway of section 15 was tried with `make test-gateway` on one Linux computer: each machine was a separate network, with the shipped files, and the real `sshd`, `sudo`, `nftables` and PostgreSQL. **Not tried:** separate machines, real accounts made with the commands of section 15, the systemd units of the gateway, a storage appliance, hardware Option 1.
+- This guide has **not** yet been followed on clean, separate machines. Do that before go-live, with section 16.
 
 ### 0.3 What you need
 | Item | Purpose |
@@ -44,7 +38,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 | Second write-once store | Nightly copy of the evidence files |
 | Backup store, and a place off site | Encrypted database backups |
 | Removable media | Daily copy of the Auditor's checkpoint |
-| Build computer | To build the programs. It needs Go 1.26 or later and Node.js |
+| Build computer | To build the programs (section 4) |
 | One DSC token for each officer and administrator | Class 3 Digital Signature Certificate |
 
 - The servers run Linux. The documents do not name a distribution. The file paths in this guide come from PostgreSQL itself.
