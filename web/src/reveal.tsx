@@ -78,6 +78,7 @@ export function RevealPin({ caseRef, mark }: { caseRef: string; mark: string }) 
       </span>
       <ActionButton
         icon="lock"
+        signs
         act={async () => {
           const result = await revealPin(caseRef, mark, leave());
           if (!result.ok) return result;

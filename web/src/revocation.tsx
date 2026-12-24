@@ -91,7 +91,7 @@ function BringForm() {
       {problem && <p className="sub" role="alert">{problem}</p>}
       <Note icon="usb">Your signing program shows what you sign, with the fingerprint of the list.</Note>
       <div className="card-foot">
-        <ActionButton className="primary" icon="usb" once disabled={!list || !issuer} resetKey={`${list.length}:${list.slice(-64)}:${issuer.slice(-64)}`} act={() => bring(list, issuer, leave())}>
+        <ActionButton className="primary" icon="usb" signs once disabled={!list || !issuer} resetKey={`${list.length}:${list.slice(-64)}:${issuer.slice(-64)}`} act={() => bring(list, issuer, leave())}>
           Sign
         </ActionButton>
       </div>
@@ -114,7 +114,7 @@ function ConfirmCard({ item }: { item: Waiting }) {
       </dl>
       <Note>Check the authority, the number and the dates before you sign. If anything is wrong, do not sign.</Note>
       <div className="card-foot">
-        <ActionButton className="primary" icon="usb" once act={() => confirm(item, leave())}>Sign</ActionButton>
+        <ActionButton className="primary" icon="usb" signs once act={() => confirm(item, leave())}>Sign</ActionButton>
       </div>
     </Card>
   );

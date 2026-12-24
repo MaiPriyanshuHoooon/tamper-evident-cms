@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asApiError, getMe, ME_CHANGED, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { isSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
 import { MaintenanceStrip } from "./maintenance";
@@ -117,6 +118,17 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
   );
 }
 
+type Page = { location: { hash: string }; history: { pushState: (data: null, unused: string, url: string) => void } };
+
+/** Called when the address changed from `shown`: shows the new page, or puts the address back. */
+export function changePage(shown: string, win: Page, show: (hash: string) => void) {
+  const next = win.location.hash;
+  if (next === shown) return;
+  // The answer of a signing is shown on the page that started it, so that page stays.
+  if (isSigning()) return win.history.pushState(null, "", shown || "#");
+  show(next);
+}
+
 /** `screens` are the pages of the server that serves this build: the main server's unless the Auditor's. */
 export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId, Screen>>; accountsOnly?: boolean }) {
   const [session, setSession] = useState<Session>({ state: "loading" });
@@ -136,6 +148,8 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     );
   }, []);
 
+  const shown = useRef(hash);
+  shown.current = hash;
   const signedIn = useRef(false);
   signedIn.current = session.state === "ok";
   const ending = useRef(false);
@@ -161,7 +175,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
 
   useEffect(() => {
     load();
-    const changed = () => withTransition(() => setHash(window.location.hash));
+    const changed = () => changePage(shown.current, window, (next) => withTransition(() => setHash(next)));
     window.addEventListener("hashchange", changed);
     // A screen that changed what GET /api/me answers, the warning of an old list, asks for it again.
     window.addEventListener(ME_CHANGED, load);
@@ -186,7 +200,17 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     });
   }, [signedInNow, signedOut]);
 
+  useEffect(() => {
+    // Asks the browser to question a reload or a close.
+    const unload = (ev: BeforeUnloadEvent) => {
+      if (isSigning()) ev.preventDefault();
+    };
+    window.addEventListener("beforeunload", unload);
+    return () => window.removeEventListener("beforeunload", unload);
+  }, []);
+
   const leave = () => {
+    if (isSigning() && !window.confirm("Something is being signed. If you sign out now, you may not learn whether it was saved. Sign out?")) return;
     signOutEverywhere().then(signedOut, (e) => setSignOutError(asApiError(e).message));
   };
 

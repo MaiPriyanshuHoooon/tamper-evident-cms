@@ -525,6 +525,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
                 <ActionButton
                   className="primary wide"
                   icon="usb"
+                  signs
                   once
                   disabled={!read}
                   act={async () => {

@@ -63,6 +63,7 @@ function Incident({ incident, onChanged }: { incident: LabIncident; onChanged?: 
           <ActionButton
             className="primary"
             icon="usb"
+            signs
             once
             disabled={!read}
             resetKey={incident.content}

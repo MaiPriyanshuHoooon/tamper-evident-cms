@@ -112,7 +112,7 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
         {Object.keys(errors).length ? (
           <button type="button" className="btn primary" onClick={() => setShown(true)}>Sign</button>
         ) : (
-          <ActionButton className="primary" icon="usb" once resetKey={JSON.stringify(form)} act={() => signProposal(() => prepareProposal(userRecord(form)), leave())}>Sign</ActionButton>
+          <ActionButton className="primary" icon="usb" signs once resetKey={JSON.stringify(form)} act={() => signProposal(() => prepareProposal(userRecord(form)), leave())}>Sign</ActionButton>
         )}
       </div>
     </Card>

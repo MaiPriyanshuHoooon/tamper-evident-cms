@@ -173,7 +173,7 @@ export function CosignView({ item }: { item: WaitingAction }) {
           </ol>
           <Note>Nothing is saved until every officer has signed. Signing gives you no access to the case.</Note>
           <div className="card-foot">
-            <ActionButton className="primary" icon="usb" disabled={done} act={() => once(signWaiting(item, leave()))}>Sign</ActionButton>
+            <ActionButton className="primary" icon="usb" signs disabled={done} act={() => once(signWaiting(item, leave()))}>Sign</ActionButton>
             <ActionButton disabled={done} act={() => once(drop(item.id, "Refused."))}>Refuse</ActionButton>
           </div>
         </Card>
@@ -200,7 +200,7 @@ function AppointmentView({ change, acting }: { change: UserChange; acting: NonNu
         </dl>
         <Note>Check the two officers and the days before you sign. If anything is wrong, do not sign.</Note>
         <div className="card-foot">
-          <ActionButton className="primary" icon="usb" once act={() => signConfirmation(change.proposal, leave())}>Confirm and sign</ActionButton>
+          <ActionButton className="primary" icon="usb" signs once act={() => signConfirmation(change.proposal, leave())}>Confirm and sign</ActionButton>
         </div>
       </Card>
     </>
@@ -226,7 +226,7 @@ export function UserChangeView({ change }: { change: UserChange }) {
         </dl>
         <Note>Check the name, the role and the fingerprint before you sign. If anything is wrong, do not sign.</Note>
         <div className="card-foot">
-          <ActionButton className="primary" icon="usb" once act={() => signConfirmation(change.proposal, leave())}>Confirm and sign</ActionButton>
+          <ActionButton className="primary" icon="usb" signs once act={() => signConfirmation(change.proposal, leave())}>Confirm and sign</ActionButton>
         </div>
       </Card>
     </>

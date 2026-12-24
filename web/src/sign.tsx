@@ -209,6 +209,7 @@ export function SignButton({ actions, disabled, wide }: {
       disabled={disabled}
       resetKey={JSON.stringify(actions)}
       once
+      signs
       act={() => signActions(actions, leave())}
     >
       Sign

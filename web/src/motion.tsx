@@ -3,6 +3,7 @@
 // does nothing when the officer asks for less motion.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import { whileSigning } from "./busy";
 import { Icon, type IconName } from "./icons";
 
 export function reducedMotion(): boolean {
@@ -143,30 +144,49 @@ export function ActionButtonView({ phase, message, className = "", icon, disable
   );
 }
 
+export interface ButtonState {
+  phase: Phase;
+  message: string;
+  key: string;
+}
+
+/**
+ * An act that was started for the form `started` reports while the form is `now`. The tick is only for the form that
+ * was signed; the words of the answer are always shown.
+ */
+export const settled = (phase: Phase, message: string, started: string, now: string): ButtonState =>
+  phase === "busy" ? { phase, message, key: started } : { phase: started === now ? phase : "idle", message, key: now };
+
+/** A running act stays busy whatever changes in the form. A change after its answer takes the answer away. */
+export const shownState = (state: ButtonState, resetKey: string): ButtonState =>
+  state.phase === "busy" || state.key === resetKey ? state : { phase: "idle", message: "", key: resetKey };
+
 /** `resetKey` changes when what was confirmed changes, which takes the tick away. */
 /** `once`: after success the same thing cannot be done again. */
-export function ActionButton({ act, resetKey = "", once, ...view }: {
+/** `signs`: the act signs with the DSC, so the page cannot be changed while it runs. */
+export function ActionButton({ act, resetKey = "", once, signs, ...view }: {
   act: () => Promise<Outcome>;
   resetKey?: string;
   once?: boolean;
+  signs?: boolean;
   className?: string;
   icon?: IconName;
   disabled?: boolean;
   children: ReactNode;
 }) {
-  const [state, setState] = useState<{ phase: Phase; message: string; key: string }>({ phase: "idle", message: "", key: resetKey });
+  const [state, setState] = useState<ButtonState>({ phase: "idle", message: "", key: resetKey });
   const latest = useRef(resetKey);
   latest.current = resetKey;
-  const current = state.key === resetKey;
+  const shown = shownState(state, resetKey);
   return (
     <ActionButtonView
       {...view}
-      phase={current ? state.phase : "idle"}
-      disabled={view.disabled || (once && current && state.phase === "done")}
-      message={current ? state.message : ""}
+      phase={shown.phase}
+      disabled={view.disabled || (once && shown.phase === "done")}
+      message={shown.message}
       onClick={() => {
-        const key = latest.current;
-        runAction(act, (phase, message) => setState({ phase, message, key }));
+        const started = latest.current;
+        runAction(signs ? () => whileSigning(act) : act, (phase, message) => setState(settled(phase, message, started, latest.current)));
       }}
     />
   );

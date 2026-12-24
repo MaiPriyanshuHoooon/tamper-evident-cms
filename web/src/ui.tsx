@@ -1,6 +1,7 @@
 // Shared parts of every screen.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { asApiError, request, type ApiError, type Me } from "./api";
+import { useSigning } from "./busy";
 import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
@@ -68,13 +69,17 @@ export function Menu({ me, active }: { me: Me; active: PageId | "" }) {
 }
 
 export function Layout({ me, active, onSignOut, children }: { me: Me; active: PageId | ""; onSignOut?: () => void; children: ReactNode }) {
+  const signing = useSigning();
   return (
     <>
       <a className="skip" href="#content" onClick={(ev) => { ev.preventDefault(); document.getElementById("content")?.focus(); }}>Skip to content</a>
       <TopBar me={me} onSignOut={onSignOut} />
-      <div className="wrap">
+      <div className="wrap" inert={signing}>
         <Menu me={me} active={active} />
         <main id="content" tabIndex={-1}>{children}</main>
+      </div>
+      <div className="signing-bar" role="status">
+        {signing && "Signing: the page cannot be changed until the signing program has answered. To stop, select Cancel in the signing program."}
       </div>
     </>
   );

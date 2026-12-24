@@ -57,7 +57,7 @@ function AppointForm({ users }: { users: Users }) {
         days in India. The appointment ends by itself.
       </Note>
       <div className="card-foot">
-        <ActionButton className="primary" icon="usb" once disabled={!complete} resetKey={JSON.stringify(form)}
+        <ActionButton className="primary" icon="usb" signs once disabled={!complete} resetKey={JSON.stringify(form)}
           act={() => signProposal(() => prepareActing(form), leave())}>Sign</ActionButton>
       </div>
     </Card>
@@ -67,7 +67,7 @@ function AppointForm({ users }: { users: Users }) {
 function EndEarly({ appointment }: { appointment: Appointment }) {
   const leave = useLeaveSignal();
   return (
-    <ActionButton once act={() => signProposal(() => prepareActingEnd(appointment.proposal), leave())}>
+    <ActionButton signs once act={() => signProposal(() => prepareActingEnd(appointment.proposal), leave())}>
       End early<span className="sr-only">: {appointment.name} for {appointment.for_name}</span>
     </ActionButton>
   );
