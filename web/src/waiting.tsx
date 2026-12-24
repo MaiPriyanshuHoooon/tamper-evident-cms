@@ -290,14 +290,17 @@ export function useRefreshed<T>(path: string, everyMs: number) {
   return { load: shown, again, failed };
 }
 
+/** The proposals to confirm alone, for the page User changes. */
+export const userChangesOnly = (d: Waiting): Waiting => ({ ...d, to_sign: [], mine: [] });
+
 /** The list on a dashboard, read again quietly: the rows change in place. */
-export function WaitingPanel() {
+export function WaitingPanel({ only = (d: Waiting) => d }: { only?: (d: Waiting) => Waiting }) {
   const { load, again, failed } = useRefreshed<Waiting>("/api/waiting", EVERY_MS);
   return (
     <Loaded load={load} retry={again}>
       {(d) => (
         <>
-          <WaitingView data={d} onRefresh={again} />
+          <WaitingView data={only(d)} onRefresh={again} />
           {failed && <p className="sub" role="status">The waiting list could not be read again. Use Refresh.</p>}
         </>
       )}

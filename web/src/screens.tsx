@@ -18,7 +18,8 @@ import { TeamScreen } from "./several";
 import { ProposeUser } from "./userChange";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
-import { CosignScreen, WaitingPanel } from "./waiting";
+import { PageHead } from "./ui";
+import { CosignScreen, userChangesOnly, WaitingPanel } from "./waiting";
 import { NotBuilt, type Screen } from "./pages";
 
 const Dashboard: Screen = ({ me }) => {
@@ -52,6 +53,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   custody: ({ loc }) => <CustodyScreen caseRef={loc.ref} />,
   "court-packages": ({ loc }) => <CourtPackageScreen caseRef={loc.ref} />,
   cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
+  "user-changes": () => <><PageHead trail="Home" title="User changes" /><WaitingPanel only={userChangesOnly} /></>,
   // The Auditor has no dashboard yet and confirms some user changes, so the list is on the first page.
   checks: () => <><NotBuilt title="Integrity checks" /><WaitingPanel /></>,
 };
