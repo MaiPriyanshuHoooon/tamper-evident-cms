@@ -983,7 +983,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 
 
 **Daily copy of the checkpoint**
-1. On the Auditor server: `sudo -u <account of the Auditor> /opt/cms/cms-auditor checkpoint -config <file> <new file>`. Use a new name each day, for example `checkpoint-2026-12-23.json`. The program never writes over a file.
+1. On the Auditor server: `sudo -u cms-auditor /opt/cms/cms-auditor checkpoint -config /etc/cms-auditor/cms-auditor.json <new file>`, with the new file in a folder that this account can write, for example `/tmp`. Use a new name each day, for example `checkpoint-2026-12-23.json`. The program never writes over a file.
 2. It shows the number of records, the root and the time of signing. Write these three in the register of the Lab Manager.
 3. Copy the file to the removable media and keep it with the Lab Manager.
 
@@ -1009,8 +1009,9 @@ Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
 | Server 1 | `cms-backup.service`, `.timer` | 23:00 | the backup store |
 | Auditor server | `cms-auditor-backup.service`, `.timer` | 23:00 | the backup store |
 
-On Server 1, for the backup:
+On Server 1, for the backup (the folders were made in section 10.5; `backup.pub` is the file of section 9):
 ```
+sudo install -m 0644 backup.pub /etc/cms-backup/backup.pub
 sudo cp systemd/cms-backup.service systemd/cms-backup.timer /etc/systemd/system/
 sudo systemctl edit cms-backup.service
 ```
@@ -1062,7 +1063,14 @@ The drill shows that a backup can be restored and that the copy is right. It res
 ```
 sudo -u postgres psql -c "CREATE ROLE cms_drill LOGIN" -c "\password cms_drill"
 ```
-Allow it to sign in: `local all cms_drill scram-sha-256` in `pg_hba.conf`.
+Allow it to sign in: add `local all cms_drill scram-sha-256` to `pg_hba.conf` **above** the line `local all all peer`, then `sudo systemctl reload postgresql`.
+
+4. For drills of the Auditor's backup, make the accounts that its database names. Without them the drill fails with `role "cms_auditor" does not exist`:
+```
+sudo -u postgres psql -c "CREATE DATABASE cms_setup"
+sudo -u postgres /opt/cms/cms-auditor install -db "host=/var/run/postgresql dbname=cms_setup"
+sudo -u postgres psql -c "DROP DATABASE cms_setup"
+```
 
 **Each drill**
 1. Make the empty database:
@@ -1099,7 +1107,7 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 - For the Auditor server: the audit log against its heads and the signed checkpoints. The report line `Audit log:` gives the number of entries and the number the newest checkpoint states. `no checkpoint states it` needs a reason.
 - For Server 1, if `drill.json` names the running Auditor: for each case, the Auditor's signed count.
 
-**Comparing with the running Auditor (Server 1 only).** Add to `drill.json` the four entries `auditor_url`, `auditor_fingerprint`, `tls_cert` and `tls_key`, as in `cms-server.json` (section 10.3).
+**Comparing with the running Auditor (Server 1 only).** Keep a second file for the Auditor's drill: it refuses these entries. Add to the `drill.json` of Server 1's drill the four entries `auditor_url`, `auditor_fingerprint`, `tls_cert` and `tls_key`, as in `cms-server.json` (section 10.3).
 - The Auditor answers only the main server's certificate. So the spare computer then needs `main.crt` and `main.key`, and a firewall rule to the Auditor's port. With that key it can act as Server 1 towards the Auditor. Decide this with the Auditor, and remove the key and the rule after the drill.
 - Without these entries, or when the Auditor does not answer, the drill goes on and the report says `Auditor: not compared`.
 - An answer that the Auditor did not sign fails the drill.
