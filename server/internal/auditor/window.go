@@ -114,6 +114,25 @@ func unfinished(ws []Window) (Window, bool) {
 	return Window{}, false
 }
 
+// windowSteps counts the openings and ends of windows up to now. Two counts that differ mean that a window opened
+// or ended in between.
+func (a *Auditor) windowSteps(ctx context.Context, q querier) (steps int, err error) {
+	ws, err := readWindows(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	now := a.now()
+	for _, w := range ws {
+		if w.agreed() && !now.Before(w.From) {
+			steps++
+		}
+		if !w.Ended.IsZero() {
+			steps++
+		}
+	}
+	return steps, nil
+}
+
 // clockWentBack tells whether this server's clock now shows a time well before something it has already recorded
 // since the window was agreed: the clock was put back, and a window judged by it would last longer.
 func (a *Auditor) clockWentBack(ctx context.Context, w Window, now time.Time) (bool, error) {

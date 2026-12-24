@@ -133,6 +133,12 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		return fail(err)
 	}
 
+	// As the windows stood before the main server was read: see below.
+	steps, err := a.windowSteps(ctx, a.conn)
+	if err != nil {
+		return fail(err)
+	}
+
 	res := Result{Blocks: n}
 	var view mainView
 	// In a maintenance window the main server is not compared; the copy and the audit log still are checked.
@@ -205,6 +211,13 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		if late, err = overtaken(ctx, tx, began, res.Differences); err != nil {
 			return fail(err)
 		}
+		// A window that opened or ended meanwhile: this check may have read the main server before the update,
+		// and written down as made it would close the window.
+		now, err := a.windowSteps(ctx, tx)
+		if err != nil {
+			return fail(err)
+		}
+		late = late || now != steps
 	}
 	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences, late || paused); err != nil {
 		return fail(err)

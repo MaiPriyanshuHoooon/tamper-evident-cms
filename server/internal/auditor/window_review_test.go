@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
 )
 
 // W1: a probe missed inside a window is one entry of it, and says nothing about the probes after the window.
@@ -56,4 +57,59 @@ func TestW1_AProbeMissedInAWindowDoesNotSilenceTheLaterOnes_FR_ALR_02(t *testing
 	if n := probeAlerts(); n != 1 {
 		t.Fatalf("%d alerts for the probes missed after the window, want one", n)
 	}
+}
+
+// W2: a full check that read the main server before a window cannot be the one that closes it.
+func TestW2_AFullCheckThatReadBeforeTheWindowDoesNotCloseIt_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newSite(t)
+	s.clean(t)
+	s.check(t)
+	s.agreeWindow(t)
+	// The check reads the audit log only after it has read the main server: it waits there.
+	stop, err := s.admin.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop.Rollback()
+	if _, err := stop.Exec(`LOCK TABLE public.audit_log IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	full := s.countRows(t, fullChecks)
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.aud.Check(ctx, s.ro)
+		done <- err
+	}()
+	for start := time.Now(); count(t, s.admin, `pg_locks WHERE NOT granted AND relation = 'public.audit_log'::regclass`) == 0; {
+		if time.Since(start) > 20*time.Second {
+			t.Fatal("the full check did not reach the audit log")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	s.clk.advance(11 * time.Minute)
+	s.tamper(t, changeSeal, caseA)
+	content, err := s.aud.PrepareWindowEnd(ctx, audittest.AU.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.signed(t, content, audittest.AU, audittest.LM)
+	if err := stop.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if w := s.windows(t)[0]; !w.Matched.IsZero() {
+		t.Fatalf("window %+v, closed by a check that read before it", w)
+	}
+	if n := s.countRows(t, fullChecks); n != full {
+		t.Errorf("the old check is written down as made")
+	}
+	s.check(t) // one that reads after the window finds the change
+	if w := s.windows(t)[0]; !w.Matched.IsZero() {
+		t.Fatalf("window %+v, closed although the record differs", w)
+	}
+	s.wantHeld(t, caseA)
 }
