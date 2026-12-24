@@ -682,7 +682,8 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 
 ### 7.3 Restore
 - Two people open the emergency account and put back the rows and blocks from the Auditor's copy. This is an operating procedure (ADR-009; installation guide, section 13).
-- **Evidence file:** the second write-once store (NFR-AVL-02). Not built (F7.7).
+- **Evidence file:** the second write-once store (NFR-AVL-02).
+- **Records lost with a restore of the main server:** §7.6.
 
 ### 7.4 Incident record and release
 - The record holds the alert number, case, time the hold began, the differences (block, record, field, original value, changed value), the database account, session, cause and how it was restored. The Auditor writes the last four; the account and the session stay empty when there was none. It is add-only; a later version replaces an earlier one.
@@ -722,6 +723,29 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 ### 7.6 Not built
 - The comparison of the block count with the checkpoint on removable media after a restore of the Auditor. It is done by hand before the two signatures.
 - **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
+
+### 7.6 Records lost with a restore of the main server (F9.5, ADR-043)
+Two commands and a file between them. The Auditor server opens no new connection and shares no credentials.
+
+**`cms-auditor copy-out -config <file> <new file>`** (account `cms_auditor`, reads only)
+- Runs the own-copy check first (§3.6, FR-AUD-11). A later withdrawal of a DSC does not stop it.
+- Writes JSON lines: every block with its receipt, then the named lists of cancelled DSCs that it holds, then a statement signed with the Auditor's key. The file is new, mode 0600, and removed when the command fails.
+- The statement: kind `ledger copy`, number of blocks, Merkle root over the block codes, highest audit number held, the `account.setup` entries, the list fingerprints, time.
+
+**`cms-server put-back -config <file> -in <file>`** (account `cms_app`, run by hand, server stopped)
+1. Refuse when something answers on `listen`, or the storage lacks its mark.
+2. `ledger.ReadCopy`: statement signature, then each block's number, chain link and receipt, then count and root.
+3. One transaction under the ledger lock:
+   - the database's blocks must be the first blocks of the copy, byte for byte;
+   - each missing block is judged as `rebuild` judges a stored block (officers' signatures, roles, order, data rules; `hold.placed` against the Auditor's key);
+   - blocks are added with the ledger's one insert statement, then receipts, rows of named files, user rows, case rows;
+   - files that an erasure removed are recorded in `erased_files`;
+   - the audit numbering is moved past the highest number the Auditor holds, and one entry `ledger.putback` is queued.
+4. After the commit, the numbering of sign-ins is moved past the highest number a block names, in a transaction that is rolled back (a number once given is not given again).
+
+- **Why the order of the rollbacks matters:** the Auditor reads the command log. A rollback to a savepoint after a change would look as if the block record was taken back. So the only savepoint is before the first change.
+- `limit:` the copy is held in memory. One row is updated for each audit number passed over.
+- `limit:` a file that neither store holds gets a row of size 0, which cannot be corrected later (`files` is add-only).
 
 ## 8. Signatures
 - **What the block keeps** (`auth.SignatureCerts`): the path that verified, signer first, up to the root, with the authorities between. Not what the token sent: a token may hold no root. The servers are given roots only, so the token must hold every authority between; else the signature is refused with words that say so. The signature itself is over the content alone and is not changed.

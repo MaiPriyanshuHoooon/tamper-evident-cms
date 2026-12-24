@@ -41,5 +41,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [039](ADR-039-validation-record.md) | The validation record is a printed document that people sign, not an action in the system | Proposed 2026-12-24 |
 | [040](ADR-040-challenge-of-one-server-and-unreadable-records.md) | A sign-in names its server, and what cannot be read holds the ledger | Proposed 2026-12-24 |
 | [041](ADR-041-maintenance-window-and-clock-comparison.md) | A maintenance window pauses only the comparison, and the monthly time comparison is a signed record | Proposed 2026-12-24 |
+| [043](ADR-043-records-lost-with-a-restore-of-the-main-server.md) | Records that a restored backup lacks are put back from the Auditor's copy | Proposed 2026-12-24 |
 
 Template: copy any ADR and keep the four headings.

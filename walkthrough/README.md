@@ -108,8 +108,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | [F6.14-auditor-screens.md](P1-mvp/M6-auditor/F6.14-auditor-screens.md) |
 | ✅ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | [F6.15-report-through-the-signing-program.md](P1-mvp/M6-auditor/F6.15-report-through-the-signing-program.md) |
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | [F6.16-whole-ledger-hold.md](P1-mvp/M6-auditor/F6.16-whole-ledger-hold.md) |
-| ⬜ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | [F6.17-maintenance-window.md](P1-mvp/M6-auditor/F6.17-maintenance-window.md) |
-| ⬜ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | [F6.18-monthly-time-comparison.md](P1-mvp/M6-auditor/F6.18-monthly-time-comparison.md) |
+| ✅ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | [F6.17-maintenance-window.md](P1-mvp/M6-auditor/F6.17-maintenance-window.md) |
+| ✅ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | [F6.18-monthly-time-comparison.md](P1-mvp/M6-auditor/F6.18-monthly-time-comparison.md) |
 
 ## P1-mvp / M7-admin-limits
 
@@ -152,7 +152,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | [F9.1-access-gateway.md](P2-court-and-pilot/M9-operations/F9.1-access-gateway.md) |
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | [F9.2-nightly-backup-and-restore-drill.md](P2-court-and-pilot/M9-operations/F9.2-nightly-backup-and-restore-drill.md) |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
-| ⬜ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | not built |
+| ⬜ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention

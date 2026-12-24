@@ -452,6 +452,15 @@ The key that opens the backups is with you. Without it no backup can be opened.
 3. A message "the backup was not opened" means the file was changed, cut or renamed, or the key is wrong. No dump is written.
 4. The restore is done by the named server person (installation guide, section 13). Delete `cms.dump` afterwards.
 
+### After a restore of the main server
+When the main server is restored from a backup, the named server person puts the newer records back from the Auditor server (installation guide, section 13).
+1. Until both of you have released the hold, no step on a case is accepted.
+2. Lab Manager and Auditor: release the hold as after any hold. The page can ask for your signature more than once: once for the whole ledger and once for each case held.
+3. Every officer signs in again. Look at your last actions. Do a missing one again.
+4. You may have to **set your password and authenticator again**, if you set them shortly before the restore. The server person tells you.
+5. A case that was typed but not registered is gone: type it again. An upload that no record names yet is made again.
+6. The lock code of a device that was entered shortly before the restore may be gone. The server person names the item.
+
 ### Restore drill (Lab Manager and Auditor)
 A drill shows that a backup can be restored. It uses a spare computer and changes nothing on the servers.
 1. Bring the private key to the named server person, who runs the drill (installation guide, section 13.1).

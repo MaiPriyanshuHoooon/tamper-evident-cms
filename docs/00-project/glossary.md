@@ -131,6 +131,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Nightly file check**: the Auditor server reads some stored files every night and compares their fingerprints, so that each file is read at least once in 30 days.
 - **Clock difference**: how far a server's clock is from the Auditor's clock. More than 60 seconds is an alert.
 - **Encrypted backup** [L 38]: a copy of the database that is locked as it is made. The server holds only the key that locks; the key that opens is kept off the server.
+- **Putting records back** [L 64]: after the main server was restored from an older backup, adding the records that the backup did not have, from the Auditor's copy of the ledger. Nothing that is there is changed.
+- **Auditor's copy file**: a file that `cms-auditor copy-out` writes: every block with its receipt, signed by the Auditor server. It holds case data.
 - **Second store** [L 23]: another write-once storage that gets a copy of each evidence file every night.
 - **Restore drill** [L 49]: a backup is restored into an empty database on a spare computer, the copy is checked and the result is written in a report.
 - **Timer (systemd)** [L 49]: the part of Linux that starts a job at a set time. A job that fails is marked as a failed unit.

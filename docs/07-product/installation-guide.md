@@ -1201,7 +1201,9 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 - Tried on test data of 232 MB (Server 1) and 334 MB (Auditor): the backups took 3 and 7 seconds, each drill under 5 seconds. Real data will differ. **Not tried:** two real machines.
 
 **Restoring the main server**
-**Use the newest backup, and know what it lacks.** A record made after the backup was made is not in it. The Auditor server still has its block, names it as missing and holds the **whole ledger**. There is no command that brings such a record back from the Auditor server (only the restore of the Auditor server has one, below). Treat it as an incident and do not release the hold.
+**Use the newest backup, and know what it lacks.** A record made after the backup was made is not in it. The Auditor server still has its block, names it as missing and holds the **whole ledger**. Step 6 puts such records back from the Auditor's copy. The restore is an incident: write the incident record, and release the hold only as said below.
+
+**Do not start `cms-server` between the restore and step 6.** A server that runs writes new records under the numbers of the missing ones. Then nothing can be put back: restore the backup again.
 
 1. Done by the person for the main server. Stop the programs: `sudo systemctl stop cms-server cms-dblog cms-filecopy.timer cms-backup.timer`.
 2. The emergency account is opened by the Lab Manager and the Auditor together.
@@ -1239,8 +1241,53 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 - Tried on PostgreSQL 16 as the superuser, on a new test server and on a closed server with its database renamed. **Not tried:** with the emergency account.
 - Delete `cms.dump` after the restore.
 
-5. Restore the key files, and the evidence files if they are lost (section 10.5).
-6. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour.
+5. Restore the key files, and the evidence files if they are lost (section 10.5). The folder of the evidence files must be mounted, with its mark `.cms-evidence-store`.
+6. **Put back the records that the backup lacks.** Do this also when you do not know whether it lacks any.
+   - On the Auditor server, the person for the Auditor server writes the Auditor's copy of the ledger into a **new** file:
+```
+sudo -u cms-auditor /opt/cms/cms-auditor copy-out -config /etc/cms-auditor/cms-auditor.json /tmp/ledger-copy.jsonl
+```
+   - The command first checks the Auditor's own copy. If that check fails it writes nothing: stop, this is an incident of the Auditor server.
+   - The file holds **case data**. Carry it to Server 1 on encrypted removable media. Delete it on both servers and on the media afterwards.
+   - On Server 1, with `cms-server` stopped, the person for the main server gives the file to the account `cms` (`sudo chown cms <file>`) and runs:
+```
+sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <file>
+```
+   - It says how many blocks it put back, from which number to which. Keep its whole output with the incident record.
+   - It changes nothing that is there. It adds the missing blocks with their first signatures and receipts, and then the case, item and user records that they give. All of it is added, or nothing.
+   - Run it again if you are not sure. When nothing is missing it says so.
+7. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour.
+8. Release the hold, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released.
+9. After the release, if the output named files of erased cases, or an erasure was ordered after the backup, run `cms-server erase` (user guide, section 3).
+
+**If `put-back` refuses, it changes nothing.** It names the block.
+
+| What it says | What it means | What to do |
+|---|---|---|
+| `cms-server answers on ...: stop it first` | The server runs | Stop it. If it ran since the restore, restore the backup again |
+| `block N of this database is not the block that the Auditor holds` | The server ran after the restore, or the database was changed | Restore the backup again. If it happens again, treat it as an incident |
+| `this database holds block N, which the Auditor's copy does not have` | The Auditor has less than this database | An incident for people. Do not restore over it |
+| `the copy is refused` | The file was changed, cut, or is from another Auditor server | Make a new file. If it happens again, treat it as an incident |
+| `no revocation list was current` or `a revocation list that is not stored` | A list of cancelled DSCs that a record names is missing | Put that list into the folder of `crl_dir` and run it again |
+| `the storage ... is the disk mounted?` | The folder of the evidence files is not there | Mount it and run it again |
+
+**What no record holds is lost.** The ledger and the Auditor's copy hold records. They do not hold the other tables. For what was done after the backup:
+
+| Table | What is lost | What to do |
+|---|---|---|
+| `ledger_blocks`, `receipts`, `users`, `cases`, `case_files`, `items` | Nothing, for every record that the Auditor received. Step 6 puts them back | Nothing |
+| Records that the Auditor never received | The records of the last moments before the loss, if the server could not send them | Each officer looks at his or her last actions and does a missing one again |
+| `files` (the list of stored files) | Put back for the files that a record names. The type is read from the file; the time is that of the first record that names it | Nothing. A file that the storage does not hold is named: put it back with `cms-server filerestore` (section 10.5) |
+| `file_uploads` (who uploaded a file) | Uploads of files not yet named by a record | The officer uploads the file again |
+| `drafts` (cases typed but not registered) | All drafts saved after the backup | The IO types the case and uploads its files again |
+| `pending_actions`, `pending_signatures`, `pending_lists` (waiting for a signature) | Actions that were prepared or half signed | Start the action again |
+| `sessions` | All open sign-ins | Every officer signs in again |
+| `sign_ins` (record of sign-ins) | The sign-ins after the backup. Their numbers are not used again | Nothing. The audit log on the Auditor server has them |
+| `user_secrets` (passwords and authenticators) | A password and authenticator set after the backup. The database has the older ones, or none. `put-back` **names these officers** | Tell each one. An officer with none sets them up again (section 11.3). If the older ones work again, have the account's password and authenticator set new, where your release has a reset |
+| `item_secrets` (lock codes of devices) | The codes of items registered or corrected after the backup. `put-back` names the items | The record still says that a code is held, and the system no longer has it. The IO gives the code to the analyst by the laboratory's own written procedure |
+| `audit_queue` (audit entries not yet sent) | Entries that the lost server had not sent | Nothing can bring them back. `put-back` moves the numbering past the Auditor's, so no number is used twice |
+| `erased_files` | Put back from the erasure orders | Run `cms-server erase` if files of an erased case are still there |
+| `revocation_lists`, `hold_lists`, `receipt_alerts` | Read again from the folder of `crl_dir` and from the Auditor server | Nothing. Bring the newest lists as always |
 
 - A restore that is planned while both servers run, and with no hold, is done inside a maintenance window (section 6.4). After a failure of Server 1, or while a hold stands, no window can be opened: the alerts stand, and are written in the incident record.
 - Before a restore is needed, the drill of section 13.1 shows that the backup is good.
