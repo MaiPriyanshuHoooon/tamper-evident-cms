@@ -295,8 +295,8 @@ var whichDraft = refusal{http.StatusConflict, "draft_lock", "You have more than 
 
 // endDraft runs in the transaction of a registration block of userID. It stores the lock secrets of the draft that is
 // signed under this registration and deletes that draft, and no other. named is nil for a page of an older version:
-// then the one draft of the case is taken, and its secrets only for items that are exactly as signed. others is set to
-// the number of drafts of the case that are left.
+// then the one draft of the case is taken, and its secrets only for items that are exactly as signed; with no draft of
+// the case at all, no secret is stored. others is set to the number of drafts of the case that are left.
 func (a *actions) endDraft(userID string, c signedContent, named *signedDraft, others *int, now time.Time) ledger.CheckFunc {
 	return func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 		data, err := cases.ParseData(c.Data, now)
@@ -317,6 +317,10 @@ func (a *actions) endDraft(userID string, c signedContent, named *signedDraft, o
 				userID, c.Case).Scan(&n, &id)
 			if err != nil {
 				return fmt.Errorf("end a draft: %w", err)
+			}
+			// A client that keeps no draft of this case: there is no secret to take and none to remove.
+			if n == 0 {
+				return nil
 			}
 			if n > 1 {
 				if len(held) > 0 {
