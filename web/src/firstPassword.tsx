@@ -226,7 +226,7 @@ export function FirstPasswordView({ state, busy, userId, what = "first", onWhat,
         </label>
       )}
       <p className="muted">
-        At least {MIN_CHARS} characters. A sentence that you can remember is a good password. A password cannot be changed
+        At least {MIN_CHARS} characters. A sentence that you can remember is a good password. A password cannot be replaced
         by you alone: if you forget it, or lose the device, two officers reset it and you set a new one here.
       </p>
       <button className="btn primary wide">Continue with your DSC</button>
