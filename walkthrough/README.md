@@ -82,7 +82,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.2 | Role dashboards: IO, Lab Manager, Team Lead, Analyst, Super Admin | [F5.2-role-dashboards.md](P1-mvp/M5-screens/F5.2-role-dashboards.md) |
 | ✅ | F5.3 | Intake screens (case form, items, Part A, PIN grid) and signing screens | [F5.3-intake-and-signing-screens.md](P1-mvp/M5-screens/F5.3-intake-and-signing-screens.md) |
 | ✅ | F5.4 | Custody timeline: each step, officer, signature status, ledger block | [F5.4-custody-timeline.md](P1-mvp/M5-screens/F5.4-custody-timeline.md) |
-| 🟡 | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | [F5.5-server-program.md](P1-mvp/M5-screens/F5.5-server-program.md) |
+| ✅ | F5.5 | `cms-server` runs as a service: configuration (key, storage and certificate paths), key files checked, one command for bootstrap, migrations, CCA root and revocation lists; release build | [F5.5-server-program.md](P1-mvp/M5-screens/F5.5-server-program.md) |
 | ✅ | F5.6 | First-users ceremony, password and authenticator set-up for each officer | [F5.6-first-users-and-account-set-up.md](P1-mvp/M5-screens/F5.6-first-users-and-account-set-up.md) |
 | ✅ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | [F5.7-endpoints-behind-the-screens.md](P1-mvp/M5-screens/F5.7-endpoints-behind-the-screens.md) |
 | ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
@@ -152,11 +152,12 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | [F9.1-access-gateway.md](P2-court-and-pilot/M9-operations/F9.1-access-gateway.md) |
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | [F9.2-nightly-backup-and-restore-drill.md](P2-court-and-pilot/M9-operations/F9.2-nightly-backup-and-restore-drill.md) |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
+| ⬜ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | not built |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention
 
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
-| ⬜ | F11.1 | Retention period kept for each case | [F11.1-retention-period.md](P3-retention/M11-retention/F11.1-retention-period.md) |
-| ⬜ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | [F11.2-erasure.md](P3-retention/M11-retention/F11.2-erasure.md) |
+| ✅ | F11.1 | Retention period kept for each case | [F11.1-retention-period.md](P3-retention/M11-retention/F11.1-retention-period.md) |
+| ✅ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | [F11.2-erasure.md](P3-retention/M11-retention/F11.2-erasure.md) |
