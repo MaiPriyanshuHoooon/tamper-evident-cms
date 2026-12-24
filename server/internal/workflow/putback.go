@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -103,7 +104,7 @@ func PutBack(ctx context.Context, conn *sql.DB, c ledger.Copy, o PutBackOptions)
 		}
 		done.Receipts += int(n)
 	}
-	if err := putFiles(ctx, tx, c.Blocks, head, o, &done); err != nil {
+	if err := putFiles(ctx, tx, c, head, o, &done); err != nil {
 		return fail(err)
 	}
 	if len(missing) > 0 {
@@ -259,7 +260,8 @@ func insertBlocks(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error 
 // hold. A file that an erasure removed is recorded as erased again (FR-RET-02), also when its order is older than
 // the backup, so that the nightly copy does not report it as lost. A file that is still there is left to
 // cms-server erase.
-func putFiles(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, head int, o PutBackOptions, done *PutBackReport) error {
+func putFiles(ctx context.Context, tx *sql.Tx, c ledger.Copy, head int, o PutBackOptions, done *PutBackReport) error {
+	blocks := c.Blocks
 	uses := fileUses{cases: map[[32]byte][]string{}, orders: map[[32]byte]bool{}, erased: map[string]bool{}}
 	for _, b := range blocks {
 		if b.CaseRef == "" {
@@ -269,9 +271,13 @@ func putFiles(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, head int, 
 			return err
 		}
 	}
+	counted, err := removing(c, uses.erased)
+	if err != nil {
+		return err
+	}
 	gone := map[[32]byte]bool{} // removed by an erasure
 	for _, sha := range uses.files() {
-		if !uses.due(sha, uses.erased) {
+		if !uses.due(sha, counted) {
 			continue
 		}
 		here, err := o.Files.Here(sha)
@@ -324,6 +330,40 @@ func putFiles(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, head int, 
 		done.ErasedFiles += int(n)
 	}
 	return nil
+}
+
+// removing are the erased cases whose order can have removed files. An order after the period that the Auditor
+// received too early never counts for cms-server erase (periodEnded), so it explains no missing file.
+func removing(c ledger.Copy, erased map[string]bool) (map[string]bool, error) {
+	counted := maps.Clone(erased)
+	logs := map[string]*cases.Log{}
+	for i, raw := range c.Blocks {
+		if !erased[raw.CaseRef] {
+			continue
+		}
+		b, err := cases.ReadBlock(raw)
+		if err != nil {
+			return nil, fmt.Errorf("block %d: %w", raw.N, err)
+		}
+		if logs[raw.CaseRef] == nil {
+			logs[raw.CaseRef] = &cases.Log{}
+		}
+		order, err := ReadErasure(raw)
+		if err != nil {
+			return nil, err
+		}
+		if order != nil && order.Ground == groundPeriod {
+			r, err := RetentionOf(logs[raw.CaseRef])
+			if err != nil {
+				return nil, fmt.Errorf("block %d: %w", raw.N, err)
+			}
+			if c.Receipts[i] == nil || !afterKept(c.Receipts[i].Time, r) {
+				delete(counted, raw.CaseRef)
+			}
+		}
+		logs[raw.CaseRef].Add(b)
+	}
+	return counted, nil
 }
 
 // lostLockCodes names the items, of the cases that the blocks touch, for which the record says that a lock code is

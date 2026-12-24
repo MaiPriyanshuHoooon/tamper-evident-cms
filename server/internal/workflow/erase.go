@@ -180,12 +180,17 @@ func (g Guard) periodEnded(ctx context.Context, c checked) error {
 		if err != nil {
 			return err
 		}
-		if day := at.In(india).Format(time.DateOnly); r == nil || day <= r.KeepUntil {
+		if !afterKept(at, r) {
 			return fmt.Errorf("%w: the Auditor received the order on %s, which is not after the last day the files "+
-				"are kept (is the clock of this server ahead?)", ErrOutOfOrder, day)
+				"are kept (is the clock of this server ahead?)", ErrOutOfOrder, at.In(india).Format(time.DateOnly))
 		}
 	}
 	return nil
+}
+
+// afterKept reports whether the day of at, in India, is after the last day the files are kept.
+func afterKept(at time.Time, r *Retention) bool {
+	return r != nil && at.In(india).Format(time.DateOnly) > r.KeepUntil
 }
 
 // atAuditor asks the Auditor once more, now for the whole ledger, and refuses unless the main ledger holds exactly
