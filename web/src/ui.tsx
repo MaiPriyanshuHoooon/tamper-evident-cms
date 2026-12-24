@@ -28,7 +28,6 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
             <Icon name="bell" />
             {me.alerts ? <b>{me.alerts}</b> : unknown ? <b>?</b> : null}
           </span>
-          <a href={href("help")} aria-label="Help"><Icon name="help" /></a>
           <span className="who">
             <span className="avatar" aria-hidden="true">{initials(name)}</span>
             <span>

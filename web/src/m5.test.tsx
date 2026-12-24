@@ -15,6 +15,11 @@ import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
 import { pickedUser, ProposeForm } from "./userChange";
 import { refreshTick } from "./waiting";
+import { AUDITOR_SCREENS } from "./auditor/screens";
+import type { Role } from "./api";
+import { entries, href, MENUS } from "./nav";
+import { SCREENS } from "./screens";
+import { TopBar } from "./ui";
 
 vi.mock("./signer", async (actual) => ({
   ...(await actual<typeof import("./signer")>()),
@@ -351,5 +356,23 @@ describe("C14: another user is chosen for a change", () => {
     const view = drawn(() => ProposeForm({ users }));
     const [file] = all(view, (e) => e.type === "input" && e.props.type === "file");
     expect(file!.key).toBe("file of ");
+  });
+});
+
+describe("C15: the menu and the top bar", () => {
+  it("lead only to pages that are built", () => {
+    for (const role of Object.keys(MENUS) as Role[]) {
+      const built = role === "auditor" ? AUDITOR_SCREENS : SCREENS;
+      // "User changes" of the Lab Manager has its own feature (F2.9).
+      expect(entries(role).map((m) => m.page).filter((p) => !(p in built) && p !== "user-changes")).toEqual([]);
+    }
+  });
+
+  it("have no Help until there is one", () => {
+    expect(html(<TopBar me={me} />)).not.toContain(`href="${href("help" as never)}"`);
+  });
+
+  it("keeps the return of items under the dashboard, where the items to collect are", () => {
+    expect(html(<Layout me={me} active="dashboard"><p /></Layout>)).not.toContain("Items to collect");
   });
 });

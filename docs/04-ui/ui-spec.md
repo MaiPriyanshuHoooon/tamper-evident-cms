@@ -8,8 +8,8 @@ Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the 
 ## 1. Layout
 - **Top bar:** 58 px high, navy `#0f2a4a`.
   - Left: an emblem (a circle with a gold `#c9a227` ring) and "Tamper-Evident Case Management System", with the subtitle "Digital evidence and chain of custody".
-  - Right: alerts bell with count, help, then user initials, name and role.
-- **Left menu:** white, 228 px wide, items differ by role (§3). Active item: background `rgba(15,42,74,.07)`, navy text, semibold. Counts are right-aligned, in a red pill only for alerts.
+  - Right: alerts bell with count, then user initials, name and role. The help icon of the mockups is not built.
+- **Left menu:** white, 228 px wide, items differ by role (§3). An entry is shown when its page is built (§4.12). Active item: background `rgba(15,42,74,.07)`, navy text, semibold. Counts are right-aligned, in a red pill only for alerts.
 - **Page:** background `#f5f5f7`. Breadcrumb (12.5 px, grey), then the page title (26 px, semibold) with actions on the right.
 - **Cards:** white, 1 px border `rgba(0,0,0,.07)`, radius 12, very light shadow. Card header: title 15 px semibold, note 12.5 px grey on the right.
 
@@ -188,6 +188,23 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 | "Maintenance" | Auditor | The form of a new window, "Sign with DSC"; "Sign the end of the window with DSC" once both have signed; a note while a proposal waits; the list of windows: planned time, work, who, how it ended, when the full check matched, entries |
 | "Time comparison" | Auditor | Source, time read there (IST), "Note the server time now", "Sign with DSC and record"; the comparisons with the difference, a red mark above 60 seconds |
 | "Integrity checks" and "Time comparison", 1st to 7th | Auditor | A banner when last month has no comparison |
+
+### 4.13 In this document or a mockup, not built
+None of these has a page. None has a menu entry, unless the table says so.
+
+| Entry | Role | State |
+|---|---|---|
+| Help (top bar and menu) | All | Not built |
+| Verify a case | Auditor | Not built |
+| Audit reports | Auditor | Not built |
+| Roles | Super Admin | Not built |
+| System health | Super Admin | Not built |
+| Backups | Super Admin | Not built |
+| Items to collect (a page of its own) | IO | Not built. The items are listed on the dashboard |
+| Priority queue | Lab Manager | Not built. The dashboard lists the cases by approved priority. The menu of an acting Lab Manager still has the entry, which says that the screen is not built |
+| Analysts' open items (a page of its own) | Lab Manager | Not built. The numbers are on the dashboard |
+| User changes | Lab Manager | Being built with F2.9 |
+| Integrity checks, ledger, maintenance, time comparison and audit log on the main server | Auditor | Not built. These pages are on the Auditor server |
 
 ## 5. Writing rules for screen text
 - Plain official English and sentence case.

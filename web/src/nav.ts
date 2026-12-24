@@ -1,10 +1,11 @@
-// Menus by role (ui-spec §1, mockups) and which pages each role may open. The
+// Menus by role (ui-spec §1, mockups) and which pages each role may open. An entry is added when its page is built;
+// ui-spec says which entries of the mockups have none. The
 // server enforces access (FR-AUTH-03); this only keeps the screens honest.
 import type { Role } from "./api";
 import type { IconName } from "./icons";
 
 export type PageId =
-  | "dashboard" | "new-case" | "my-cases" | "collect" | "court-packages" | "custody" | "help"
+  | "dashboard" | "new-case" | "my-cases" | "collect" | "court-packages" | "custody"
   | "incoming" | "priority" | "final-review" | "analyst-items" | "user-changes" | "alerts" | "figures"
   | "assign" | "technical-review" | "team"
   | "examinations" | "reports"
@@ -25,13 +26,13 @@ const custody = [{ section: "Records" }, e("custody", "Custody history", "timeli
 export const MENUS: Record<Role, MenuRow[]> = {
   io: [
     e("dashboard", "Dashboard", "dashboard"), e("new-case", "New case", "newCase"), e("my-cases", "My cases", "folders"),
-    e("collect", "Items to collect", "package"), e("court-packages", "Court packages", "certificate"),
-    ...custody, e("help", "Help", "help"),
+    e("court-packages", "Court packages", "certificate"),
+    ...custody,
   ],
   lab_manager: [
-    e("dashboard", "Dashboard", "dashboard"), e("incoming", "Incoming cases", "inbox"), e("priority", "Priority queue", "flag"),
+    e("dashboard", "Dashboard", "dashboard"), e("incoming", "Incoming cases", "inbox"),
     e("final-review", "Final review", "checklist"), e("court-packages", "Court packages", "certificate"),
-    e("analyst-items", "Analysts' open items", "users"), e("figures", "Figures", "report"), e("user-changes", "User changes", "userCheck"),
+    e("figures", "Figures", "report"), e("user-changes", "User changes", "userCheck"),
     e("acting", "Acting officers", "id"), e("alerts", "Alerts", "warning"),
     e("revocation-lists", "Cancelled certificates", "ban"),
     ...custody,
@@ -45,11 +46,11 @@ export const MENUS: Record<Role, MenuRow[]> = {
   ],
   auditor: [
     e("checks", "Integrity checks", "shield"), e("ledger", "Hash-chained ledger", "link"), e("alerts", "Alerts", "warning"),
-    e("maintenance", "Maintenance", "server"), e("time-comparison", "Time comparison", "clock"), e("audit-log", "Audit log", "checklist"), e("verify", "Verify a case", "eye"), e("audit-reports", "Audit reports", "report"),
+    e("maintenance", "Maintenance", "server"), e("time-comparison", "Time comparison", "clock"), e("audit-log", "Audit log", "checklist"),
     e("acting", "Acting officers", "id"),
   ],
   super_admin: [
-    e("users", "Users", "users"), e("acting", "Acting officers", "userCheck"), e("roles", "Roles", "id"), e("health", "System health", "server"), e("backups", "Backups", "database"),
+    e("users", "Users", "users"), e("acting", "Acting officers", "userCheck"),
     e("revocation-lists", "Cancelled certificates", "ban"),
     { section: "Account" }, e("activity", "My activity", "history"),
   ],
@@ -83,12 +84,12 @@ export function menuFor(role: Role, acted?: Role): MenuRow[] {
   return more.length ? [...own, { section: `Acting as ${ROLE_NAMES[acted!]}` }, ...more] : own;
 }
 export const entries = (role: Role, acted?: Role): MenuEntry[] => menuFor(role, acted).filter((r): r is MenuEntry => "page" in r);
-export const homePage = (role: Role): PageId => entries(role)[0]?.page ?? "help";
+export const homePage = (role: Role): PageId => entries(role)[0]?.page ?? "dashboard";
 
 /** Pages reached from a screen rather than from the menu, and the menu entry they sit under. */
 export const UNDER: Partial<Record<PageId, { role: Role; menu: PageId }>> = {
   receive: { role: "analyst", menu: "examinations" },
-  return: { role: "io", menu: "collect" },
+  return: { role: "io", menu: "dashboard" },
   "case-items": { role: "lab_manager", menu: "dashboard" },
   incident: { role: "auditor", menu: "alerts" },
 };
