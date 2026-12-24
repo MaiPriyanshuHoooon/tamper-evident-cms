@@ -204,3 +204,35 @@ func TestW3_ASignedTextThatNeverBecomesABlockIsAlerted_FR_AUD_10(t *testing.T) {
 		t.Fatalf("alerts %+v for a saved text", got)
 	}
 }
+
+// W4: a clock put back inside a window ends it, also when nothing arrived meanwhile.
+func TestW4_AClockPutBackWhileNothingArrives_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	endedByClock := func(t *testing.T, s *site) {
+		t.Helper()
+		s.clk.advance(-20 * time.Minute)
+		s.end(t)
+		if w := s.windows(t)[0]; w.EndedBy != "clock" {
+			t.Fatalf("window %+v, want ended for the clock", w)
+		}
+	}
+	t.Run("seen by the running program", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		s.clean(t)
+		s.openWindow(t)
+		s.clk.advance(30 * time.Minute)
+		s.end(t)
+		endedByClock(t, s)
+	})
+	t.Run("only a checkpoint is stored, then a restart", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		s.clean(t)
+		s.openWindow(t)
+		s.clk.advance(30 * time.Minute)
+		s.check(t)
+		s.aud = auditor.New(s.svc, s.key, s.clk.Now, s.pki.Pool)
+		endedByClock(t, s)
+	})
+}

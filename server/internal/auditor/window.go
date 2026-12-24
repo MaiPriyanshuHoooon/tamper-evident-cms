@@ -133,28 +133,50 @@ func (a *Auditor) windowSteps(ctx context.Context, q querier) (steps int, err er
 	return steps, nil
 }
 
-// clockWentBack tells whether this server's clock now shows a time well before something it has already recorded
-// since the window was agreed: the clock was put back, and a window judged by it would last longer.
+// clockWentBack tells whether this server's clock now shows a time well before a time that it has shown since the
+// window was agreed: the clock was put back, and a window judged by it would last longer. The latest time seen is
+// kept in memory; after a restart it starts from the largest time stored.
 func (a *Auditor) clockWentBack(ctx context.Context, w Window, now time.Time) (bool, error) {
-	var seen sql.NullTime
-	// greatest passes over what is not there.
-	if err := a.conn.QueryRowContext(ctx, `SELECT greatest(
+	a.mu.Lock()
+	first := a.seenWindow != w.ID
+	a.mu.Unlock()
+	// The newest rows each time, and once for a window the largest times of all: a clock that was put back gives
+	// newer rows earlier times. greatest passes over what is not there. Times after the planned end are left out
+	// of the largest: inside the window there are none, and a clock that was once far ahead must not end every
+	// window after it.
+	query, args := `SELECT greatest(
 			(SELECT received_at FROM public.db_log ORDER BY id DESC LIMIT 1),
 			(SELECT received_at FROM public.blocks ORDER BY n DESC LIMIT 1),
-			(SELECT time FROM public.clock_checks ORDER BY id DESC LIMIT 1))`).Scan(&seen); err != nil {
+			(SELECT time FROM public.clock_checks ORDER BY id DESC LIMIT 1))`, []any{}
+	if first {
+		query, args = `SELECT greatest(
+			(SELECT max(received_at) FROM public.db_log WHERE received_at <= $1),
+			(SELECT max(received_at) FROM public.blocks WHERE received_at <= $1),
+			(SELECT max(time) FROM public.clock_checks WHERE time <= $1),
+			(SELECT max(time) FROM public.checkpoints WHERE time <= $1),
+			(SELECT max(time) FROM public.checks WHERE time <= $1))`, []any{w.Until}
+	}
+	var stored sql.NullTime
+	if err := a.conn.QueryRowContext(ctx, query, args...).Scan(&stored); err != nil {
 		return false, fmt.Errorf("auditor: read the newest time: %w", err)
 	}
-	latest := w.Agreed
-	if seen.Valid && seen.Time.After(latest) {
-		latest = seen.Time
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.seenWindow != w.ID {
+		a.seenWindow, a.seenAt = w.ID, w.Agreed
 	}
-	return latest.Sub(now) > clockLimit, nil
+	for _, t := range []time.Time{stored.Time, now} {
+		if t.After(a.seenAt) {
+			a.seenAt = t
+		}
+	}
+	return a.seenAt.Sub(now) > clockLimit, nil
 }
 
 // openWindow returns the window in which the comparison pauses now.
 //
-// limit: a clock put back by less than 60 seconds is not told from an honest correction; and one put back while
-// nothing at all arrives is found only when something does.
+// limit: a clock put back by less than 60 seconds is not told from an honest correction. One put back while the
+// program is stopped is found only if a time after the new one was stored before.
 func (a *Auditor) openWindow(ctx context.Context) (Window, bool, error) {
 	ws, err := readWindows(ctx, a.conn)
 	if err != nil {

@@ -61,9 +61,12 @@ type Auditor struct {
 	SecondDir string
 
 	memory      memory     // what is kept between records (kept.go)
-	mu          sync.Mutex // guards the probes
+	mu          sync.Mutex // guards the probes, and the latest time seen
 	probes      map[string]time.Time
 	probeMissed bool
+	// seenAt is the latest time of this server's clock seen since the window seenWindow was agreed (window.go).
+	seenWindow int64
+	seenAt     time.Time
 
 	// fullAsked holds one wish for a full check until Watch takes it.
 	fullAsked chan struct{}
