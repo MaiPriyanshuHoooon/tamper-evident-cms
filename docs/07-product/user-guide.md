@@ -29,6 +29,8 @@ You can do this once your user record has been proposed and confirmed by two peo
 
 If your sign-in ends while you are working, the sign-in screen appears and says so. What was typed in **New case** and not saved is lost. A saved draft is opened again from **My cases** (2.1).
 
+**Leaving a page with typed text.** The page asks before you lose text that is not saved: at a menu entry, the back button, **Sign out**, and when you load the page again or close it. Select **Cancel** to stay. It cannot ask when the sign-in ends by itself, or when the token is removed: the text is then lost.
+
 Every sign-in, including a failed one, is recorded. After 30 minutes without use of the signing program your token locks. Use means a click in its window, or a request to sign or to pick a file. Work in the web pages alone does not count. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out ends the sign-in and locks your token, also after you loaded the page again or from a second tab. So does removing the token: within a few seconds the page says so and shows the sign-in screen. This needs the signing program to be running and the page to be open. Take your token when you leave your desk.
 
 **If the token cannot be read** (a fault of its driver, or a second token plugged in), the program locks your token and nothing can be signed. If it lasts, the sign-in ends and the page says that the token could not be read. Check that only one token is inserted, then sign in again.
@@ -49,13 +51,16 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
 1. The signing program opens its own window and shows you every field that is about to be signed, and each file you picked with its fingerprint.
 2. Check it, then select **Sign**. You are not asked for the PIN again. Each field has a plain name, with the name stored in the record beside it.
 3. If the token was locked, you are asked for the PIN again.
+   - While the signing program has not answered, the web page cannot be changed or left. A line at the foot of the page says so. To stop, select **Cancel** in the signing program's window.
+   - The page does not start a second signing in another tab of the same browser meanwhile.
 4. To add a file, pick it in the signing program's window, not in the web page. If the file changes after you picked it, nothing is signed. Pick it again.
    - **A large file takes long to read**, about an hour for a large disk. The web page and the window show how much is read. Keep the signing program running and the page open. **Cancel reading** stops at once.
    - A file that was read quickly is read again when you select **Sign**. A file that took longer than about 2 minutes is not read twice. The window says when it was read and that it was not read again. The program checks that it is the same file, with the same size and time of change. Do not move, rename or open it for writing before you sign.
    - Your token may lock during a long reading. You then type your PIN again when you sign.
    - A reading of more than 2 hours ends your sign-in. Sign in again and pick the file again.
 5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
-6. After you sign, the program asks the Auditor server itself for its receipt of the record. The window says "Auditor's receipt received", with the ledger block number.
+6. To take a file off the page before you sign, select **Remove** beside it.
+7. After you sign, the program asks the Auditor server itself for its receipt of the record. The window says "Auditor's receipt received", with the ledger block number.
 
 **If the program warns you about a receipt**
 - The window opens by itself when no receipt has arrived 5 minutes after you signed. It opens at once if the Auditor holds something other than what you signed, or if its answer cannot be trusted.
@@ -89,7 +94,7 @@ These are a change of Investigating Officer, a change of analyst after receipt, 
 4. Read every field. It is the same as in the signing program's window. Select **Sign**, or **Refuse**.
 5. When the last officer signs, the record is saved and the block number is shown.
 
-- **Refuse:** nothing is saved. The first officer must start again if the action is still needed.
+- **Refuse:** the page asks you to confirm. Nothing is saved. The first officer must start again if the action is still needed.
 - **Withdraw:** the first officer can withdraw it from "Started by you" before the last signature.
 - **Out of time:** after 10 minutes the action is removed. Start it again.
 - Being asked to sign does not let you open the case.
@@ -180,7 +185,7 @@ The officer who is away keeps all rights and can still act.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
 4. Attach the request letter, seizure list and seal impression. You pick each file in the window of the signing program. Only PDF, JPEG, PNG and raw image files are taken.
-5. **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case.
+5. **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case, with the item you are still typing.
 
 **Open a saved draft again:** **My cases** → **Saved drafts** → **Open draft**.
 - What you typed is there. A device lock that was saved shows "Held, hidden".
@@ -192,8 +197,9 @@ The officer who is away keeps all rights and can still act.
 2. Record the condition: power on or off, network isolation, battery level, visible damage, SIM and memory card. Attach at least one photograph.
 3. For a device lock, enter the PIN, password or pattern. A pattern is drawn on a 3 × 3 grid. It is stored encrypted. Afterwards everyone sees "Held, hidden".
 4. If you upload files from another source, such as bank CCTV clips, attach that source's signed Part A.
-5. **Save item**. Repeat for each item.
-6. **Next: review and sign** → check what is listed → **Sign**. The signing program shows the same content; select **Sign** there too. One signature covers the case and all items shown.
+5. **Save item**. If something is missing, a message appears at the field. Repeat for each item.
+   - If you choose another type, or open another item, while this one is not saved, the page asks first. If you say yes, what was typed and the files attached to that item are dropped.
+6. **Next: review and sign** → check what is listed. It shows every field in words, the documents, and each item with its photographs → **Sign**. The signing program shows the same content; select **Sign** there too. One signature covers the case and all items shown. After it, the case cannot be changed on this page and no draft is kept.
 - If the program asks for your PIN again, the page was reloaded or your token locked. Type it in the program's window.
 
 ### 2.3 Correct a rejected case
@@ -276,7 +282,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - **Alerts** shows each hold with the record that differs, the value in the Auditor's copy and the value on the main server, and below them the newest alerts.
   - If the Auditor server cannot be reached, the page and the dashboard say so. They do not show "no alerts".
 - **After a change was found:** you and the Auditor open the emergency account and put the right values back from the Auditor's copy (installation guide, section 13).
-- **Hold release:** the Auditor writes the incident record and signs first. Until then the page says it is waiting. Then tick that you agree and select **Sign with DSC and release the hold**. The signing program shows the record before it signs. The case stays on hold until you have signed.
+- **Hold release:** the Auditor writes the incident record and signs first. Until then the page says it is waiting. Then tick that you agree and select **Sign with DSC and release the hold**. The signing program shows the record before it signs. The case stays on hold until you have signed. The answer stays on the screen; select **Refresh** to read the alerts again.
 - **User changes:** the Super Admin proposes a change to a user, role or certificate. Your dashboard lists it under "Waiting for your signature" as "User change". Open it, check the name, role, certificate fingerprint and whether the account stays open, then select **Confirm and sign**. The signing program's window shows the same. No user can have the user ID `auditor-server`, in any letters: the Auditor server signs under that name.
 - **Turnaround figures** and **rejections by unit** (P2).
 - **Amended report:** open the case from **Dashboard** (**Items**, or **Reopen** for a closed case).

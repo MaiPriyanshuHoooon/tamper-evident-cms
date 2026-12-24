@@ -82,6 +82,7 @@ No mockup. Built from the cards, tables and buttons of the approved screens. To 
 |---|---|
 | Dashboard of each role that signs; "Integrity checks" for the Auditor | "Waiting for your signature": the action, the case, who started it, the time it ends (IST) and a link "Open". "Started by you": the officer who signs next and a "Withdraw" button. "User changes to confirm". A "Refresh" button. Nothing is shown when nothing waits |
 | Page of one action | Every field that will be signed, the same as in the signing program's window; the signers in order, each "Signed" or "Awaiting"; "Sign" and "Refuse". "Refuse" asks first and is off while "Sign" is waiting. After either, both buttons are off |
+| Alerts of the Lab Manager | A "Refresh" button. After a release is signed, the answer stays until it is selected |
 | Page of one user change | User ID, name, role, certificate fingerprint and whether the account stays open; "Sign". There is no "Refuse": a proposal that nobody confirms changes nothing |
 
 - The answer says whether the action was saved, with its block number, or whom it waits for and until when.
@@ -104,7 +105,12 @@ No mockup. Each is a plain page from the cards, tables, fields and buttons of th
 | Correct a record | IO, Lab Manager | My cases; Items | What to correct, old value, new value, reason; a Lab Manager for a value that identifies a device |
 | Propose a change | Super Admin | Users | User, name, role, account, certificate file |
 
-- A required field that is missing has its message at the field when "Sign" is selected.
+- A required field that is missing has its message at the field when "Sign" is selected. In "Add an item", the messages come with "Save item".
+- While something is signed, the page under it cannot be used or left. A bar at the foot says: "Signing: the page cannot be changed until the signing program has answered. To stop, select Cancel in the signing program."
+- A page with typed text that is not saved asks "What you typed on this page is not saved and will be lost. Leave the page?" before it is left.
+- A file picked for signing has "Remove".
+- "Review and sign" lists the case in words, with dates written out, the documents by kind and item, and each item under "Item X as signed". After signing it has no "Back" and no "Save draft".
+- An item that is not saved is replaced by another only after a question.
 - A long fingerprint that is signed is shown in full.
 
 ### 4.5 Cancelled certificates (F8.6)
