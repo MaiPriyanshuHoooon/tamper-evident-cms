@@ -17,7 +17,8 @@ const PERMISSIONS: [boolean, string][] = [
 ];
 
 export function UsersView({ data }: { data: UsersPage }) {
-  const p = data.pending;
+  const waiting = data.waiting ?? [];
+  const of = (id: string) => waiting.filter((w) => w.user_id === id);
   return (
     <>
       <PageHead trail="Administration › Users" title="Users" />
@@ -31,11 +32,11 @@ export function UsersView({ data }: { data: UsersPage }) {
             columns={[
               { head: "Name", cell: (u) => <strong>{u.name}</strong> },
               { head: "Role", cell: (u) => ROLE_NAMES[u.role] ?? u.role },
-              { head: "DSC certificate", cell: (u) => <span className="muted">{CERTIFICATE[u.certificate]}</span> },
+              { head: "DSC certificate", cell: (u) => <span className="muted">{CERTIFICATE[of(u.user_id).some((w) => w.new_certificate) ? "change_proposed" : u.certificate === "none" ? "none" : "registered"]}</span> },
               {
                 head: "Status",
                 cell: (u) =>
-                  u.certificate === "change_proposed" ? <Status kind="waiting" label="Awaiting confirmation" />
+                  of(u.user_id).length ? <Status kind="waiting" label="Awaiting confirmation" />
                   : u.active ? <Status kind="done" label="Active" />
                   : <Status kind="waiting" label="Not active" />,
               },
@@ -43,10 +44,10 @@ export function UsersView({ data }: { data: UsersPage }) {
           />
         </Card>
         <div className="stack">
-          <Card title="Proposed change" note={p?.change}>
-            {!p && <p className="empty">No change is awaiting confirmation.</p>}
-            {p && (
-              <>
+          <Card title="Proposed changes" note={waiting.length ? `${waiting.length} awaiting confirmation` : undefined}>
+            {!waiting.length && <p className="empty">No change is awaiting confirmation.</p>}
+            {waiting.map((p, i) => (
+              <div key={i}>
                 <dl className="pairs">
                   <dt>Officer</dt><dd>{p.name} · {ROLE_NAMES[p.role] ?? p.role}</dd>
                   <dt>Change</dt><dd>{p.change}</dd>
@@ -59,9 +60,9 @@ export function UsersView({ data }: { data: UsersPage }) {
                   <span className="grow">{p.confirmer}<span className="sub">Confirms the change</span></span>
                   <Status kind="waiting" label="Awaiting" />
                 </div>
-                <Note>Awaiting confirmation. The present record stays in use until then.</Note>
-              </>
-            )}
+              </div>
+            ))}
+            {waiting.length > 0 && <Note>Awaiting confirmation. The present record stays in use until then.</Note>}
           </Card>
           <Card title="Super Admin permissions" reveal>
             <ul>

@@ -55,7 +55,7 @@ Phases are those of [../01-requirements/SRS.md](../01-requirements/SRS.md).
 | Hash-chained ledger | Auditor | P1 | `ledger.png` | Latest blocks with previous code and block code, latest root, Auditor receipts |
 | Ledger mismatch alert | Auditor | P1 | `alert.png` | Live alert and immediate check, the changed block pinpointed, the record that differs, linked activity. The hold is automatic; out of hours the alert is shown at the next sign-in |
 | Audit log | Auditor | P1 | `audit-log.png`, `audit-db.png` | Filters, events with result, event details, read-only note |
-| Users | Super Admin | P1 | `superadmin.png` | No case content. "Case records are not available to admin accounts", users, a proposed change awaiting the Lab Manager, permissions list |
+| Users | Super Admin | P1 | `superadmin.png` | No case content. "Case records are not available to admin accounts", users, each proposed change that awaits its second person in its own row (the certificate is marked only when it changes), permissions list |
 | My activity | Super Admin | P1 | `sa-log.png` | "Not available to admin accounts" |
 | Court package | Lab Manager | P2 | `court-package.png` | Contents with the check before export, law that applies, Section 63 certificate Part A and Part B, "Draft wording, to be approved by the law officer" |
 | Receive items, with the signing program's window | Analyst | P1 | `sp-sign.png` | Items with seal number, seal intact or not, who handed over; "Sign" on the web page opens the signing program's own window, which lists exactly what will be signed, says the token is unlocked for the sitting (no PIN), and has "Cancel" and "Sign" |

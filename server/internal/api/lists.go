@@ -729,7 +729,7 @@ func itemSteps(c *listedCase, i listedItem) []m {
 var roleNames = map[auth.Role]string{auth.IO: "Investigating Officer", auth.LabManager: "Lab Manager",
 	auth.TeamLead: "Team Lead", auth.Analyst: "Analyst", auth.Auditor: "Auditor", auth.SuperAdmin: "Super Admin"}
 
-// users lists the accounts and the change that waits for a second person, if any. No case record is read.
+// users lists the accounts and every change that waits for a second person. No case record is read.
 func (l *lists) users(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
 		all, names, active, err := people(ctx, tx)
@@ -746,44 +746,59 @@ func (l *lists) users(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 		}
 		// The page of users tells of changes of accounts; appointments are on their own page.
 		pending = slices.DeleteFunc(pending, func(p users.PendingChange) bool { return p.Acting != nil })
-		proposed := map[string]bool{}
+		current, err := users.Project(noCase)
+		if err != nil {
+			return nil, err
+		}
+		now := map[string]users.User{}
+		for _, u := range current {
+			now[u.UserID] = u
+		}
+		proposed, waiting := map[string]bool{}, []m{}
 		for _, p := range pending {
 			proposed[p.Record.UserID] = true
+			change, newCertificate := userChange(now, p.Record)
+			waiting = append(waiting, m{"user_id": p.Record.UserID, "name": p.Record.Name, "role": p.Record.Role, "change": change,
+				"new_certificate": newCertificate, "proposed_by": names[p.Proposer], "confirmer": roleNames[p.Confirmer]})
 		}
 		list := []m{}
 		for _, p := range all {
+			// "change_proposed" says that a change of the account waits; "new_certificate" says of which kind.
 			certificate := "registered"
 			if proposed[p.id] {
 				certificate = "change_proposed"
 			}
 			list = append(list, m{"user_id": p.id, "name": p.name, "role": p.role, "certificate": certificate, "active": active[p.id]})
 		}
-		out := m{"users": list}
-		if len(pending) > 0 {
-			p := pending[0]
-			i := slices.IndexFunc(all, func(u person) bool { return u.id == p.Record.UserID })
-			change := "New user"
-			if i >= 0 {
-				var what []string
-				if all[i].name != p.Record.Name {
-					what = append(what, "New name")
-				}
-				if all[i].role != string(p.Record.Role) {
-					what = append(what, "New role: "+roleNames[p.Record.Role])
-				}
-				if active[all[i].id] != p.Record.Active {
-					what = append(what, map[bool]string{true: "Activate the account", false: "Deactivate the account"}[p.Record.Active])
-				}
-				if len(what) == 0 {
-					what = []string{"New certificate"}
-				}
-				change = strings.Join(what, ", ")
-			}
-			out["pending"] = m{"name": p.Record.Name, "role": p.Record.Role, "change": change,
-				"proposed_by": names[p.Proposer], "confirmer": roleNames[p.Confirmer]}
+		out := m{"users": list, "waiting": waiting}
+		if len(waiting) > 0 {
+			out["pending"] = waiting[0] // the oldest
 		}
 		return out, nil
 	})
+}
+
+// userChange says what a proposed record would change, and whether the certificate is part of it.
+func userChange(now map[string]users.User, rec users.User) (string, bool) {
+	cur, known := now[rec.UserID]
+	if !known {
+		return "New user", true
+	}
+	var what []string
+	if cur.Name != rec.Name {
+		what = append(what, "New name")
+	}
+	if cur.Role != rec.Role {
+		what = append(what, "New role: "+roleNames[rec.Role])
+	}
+	if cur.Active != rec.Active {
+		what = append(what, map[bool]string{true: "Activate the account", false: "Deactivate the account"}[rec.Active])
+	}
+	certificate := cur.CertSHA256 != rec.CertSHA256
+	if certificate || len(what) == 0 {
+		what = append(what, "New certificate")
+	}
+	return strings.Join(what, ", "), certificate
 }
 
 // ---------- receiving and return ----------

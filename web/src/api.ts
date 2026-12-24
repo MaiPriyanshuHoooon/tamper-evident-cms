@@ -359,9 +359,12 @@ export interface AnalystDashboard {
 
 // ---- Super Admin: users and no case content
 
+export interface ProposedChange { user_id: string; name: string; role: Role; change: string; new_certificate: boolean; proposed_by: string; confirmer: string }
 export interface UsersPage {
   users: { user_id: string; name: string; role: Role; certificate: "registered" | "change_proposed" | "none"; active: boolean }[];
-  pending?: { name: string; role: Role; change: string; proposed_by: string; confirmer: string };
+  /** Every change of an account that waits for a second person, oldest first. */
+  waiting?: ProposedChange[];
+  pending?: Omit<ProposedChange, "user_id" | "new_certificate">;
 }
 
 // ---- Custody timeline: GET /api/cases/timeline?case=318%2F2026
