@@ -36,7 +36,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | [F2.6-idle-lock.md](P1-mvp/M2-identity/F2.6-idle-lock.md) |
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | [F2.7-signatures-over-time.md](P1-mvp/M2-identity/F2.7-signatures-over-time.md) |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | [F2.8-two-person-user-changes.md](P1-mvp/M2-identity/F2.8-two-person-user-changes.md) |
-| ⬜ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | [F2.9-reset-of-sign-in.md](P1-mvp/M2-identity/F2.9-reset-of-sign-in.md) |
+| ✅ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | [F2.9-reset-of-sign-in.md](P1-mvp/M2-identity/F2.9-reset-of-sign-in.md) |
 
 ## P1-mvp / M3-intake
 
