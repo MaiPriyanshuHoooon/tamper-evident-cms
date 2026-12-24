@@ -407,6 +407,7 @@ var everyAddress = []struct{ method, path string }{
 	{"POST", "/api/incidents/1/prepare"}, {"POST", "/api/incidents/1/sign"},
 	{"GET", "/api/audit"},
 	{"GET", "/api/maintenance"}, {"POST", "/api/maintenance/prepare"}, {"POST", "/api/maintenance/sign"},
+	{"GET", "/api/clock-records"}, {"POST", "/api/clock-records/prepare"}, {"POST", "/api/clock-records/sign"},
 }
 
 func TestScreens_EveryAddressNeedsASessionTheCSRFTokenAndItsOrigin_FR_AUTH_03(t *testing.T) {
