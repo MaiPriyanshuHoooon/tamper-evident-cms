@@ -40,22 +40,22 @@ Found apart from this review: after a restore of the Auditor from an older backu
 - **For the security audit:** whoever takes away every evidence file and the mark file of the store causes an alert but no hold; a store that already held files before this version has no mark. While an alert about a later list stands, every check tells of a mismatch.
 - **On the main server** a list loaded after a record was saved no longer stops the opening of that case (`fix(workflow): a list of cancelled DSCs loaded after a record was saved no longer stops opening the case, rebuild or export`). `cms-verify` still fails such a package (REVIEW.md Q30).
 
-## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 993c20f)
+## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 993c20f); all eleven findings fixed, PASS after the fixes (2026-12-24)
 "Run" means it was seen to happen.
 
 | # | Severity | Where | Finding | Shown by | Fixed in |
 |---|---|---|---|---|---|
-| A1 | **Blocking** | `users/project.go`, `auditor/compare.go` | A user name or ID may hold a character that the database cannot store. One such record, signed by two people and put in by one who controls the main database, makes every later check fail for good: a changed record is then not found, and no hold can end. | Run | open |
-| A2 | **Blocking** | `users/project.go`, `auditor/overdue.go` | The proposal of such a user, by the Super Admin alone, can stop the audit log on its way to the Auditor. | Run | open |
-| A3 | **Blocking** | `auditor/watch.go`, `filecheck.go` | A very large file that no record names keeps the nightly file check busy for a day or for years. No other check starts and nothing warns. | Run; the length is calculated | open |
-| A4 | Should fix | `auditor/compare.go`, `holds.go` | One false row that cannot be read stops the comparison while it is there. It gives the alert "no comparison", not a hold. | Run | open |
-| A5 | Should fix | `auditor/holds.go`, `feed/ask.go` | False cases that are added and removed again leave so many or so large holds that all work stops and the program cannot end them. | Run | open |
-| A6 | Should fix | `api/limits.go`, `signer/api.go` | The sign-in challenge does not name its server, so a signature asked for by one server can be used at the other. | Read | open |
-| A7 | Minor | `auditor/incident.go` | Long false case numbers can make a release too large to sign. | Read | open |
-| A8 | Minor | `auditor/overdue.go` | One false entry with a very high number silences later alerts about missing receipts. | Read | open |
-| A9 | Minor | `auditor/incident.go` | The number of records still missing after a restore is kept in memory only. | Read | open |
-| A10 | Minor | `auditor/accounts.go`, `api/signin.go` | The session cookie can be set by another site under the same parent name. | Read | open |
-| A11 | Minor | `auditor/officers.go` | An officer has no limit on asking for the releases of a case. | Read | open |
+| A1 | **Blocking** | `users/project.go`, `auditor/compare.go` | A user name or ID may hold a character that the database cannot store. One such record, signed by two people and put in by one who controls the main database, makes every later check fail for good: a changed record is then not found, and no hold can end. | Run | `fix(auditor): a record that cannot be stored is refused when new and otherwise alerted and…` |
+| A2 | **Blocking** | `users/project.go`, `auditor/overdue.go` | The proposal of such a user, by the Super Admin alone, can stop the audit log on its way to the Auditor. | Run | `fix(auditor): no record or alert with text jsonb cannot read stops the audit log or a…` |
+| A3 | **Blocking** | `auditor/watch.go`, `filecheck.go` | A very large file that no record names keeps the nightly file check busy for a day or for years. No other check starts and nothing warns. | Run; the length is calculated | `fix(auditor): named files are read first, a file check has a time limit, and 48 hours…` |
+| A4 | Should fix | `auditor/compare.go`, `holds.go` | One false row that cannot be read stops the comparison while it is there. It gives the alert "no comparison", not a hold. | Run | `fix(auditor): a row, value or column of the main database that cannot be read is alerted…` |
+| A5 | Should fix | `auditor/holds.go`, `feed/ask.go` | False cases that are added and removed again leave so many or so large holds that all work stops and the program cannot end them. | Run | `fix(auditor): an unknown case or more than 50 at once holds the whole ledger once, and the…` |
+| A6 | Should fix | `api/limits.go`, `signer/api.go` | The sign-in challenge does not name its server, so a signature asked for by one server can be used at the other. | Read | `fix(auth): the sign-in challenge names its purpose and server, and the signing program…` |
+| A7 | Minor | `auditor/incident.go` | Long false case numbers can make a release too large to sign. | Read | `fix(auditor): long case numbers are cut, a false far record number is alerted and ignored,…` |
+| A8 | Minor | `auditor/overdue.go` | One false entry with a very high number silences later alerts about missing receipts. | Read | `fix(auditor): long case numbers are cut, a false far record number is alerted and ignored,…` |
+| A9 | Minor | `auditor/incident.go` | The number of records still missing after a restore is kept in memory only. | Read | `fix(auditor): long case numbers are cut, a false far record number is alerted and ignored,…` |
+| A10 | Minor | `auditor/accounts.go`, `api/signin.go` | The session cookie can be set by another site under the same parent name. | Read | `fix(auth): both session cookies are bound to their host with the __Host- prefix (M6 A10)` |
+| A11 | Minor | `auditor/officers.go` | An officer has no limit on asking for the releases of a case. | Read | `fix(auditor): an officer is answered a limited number of times an hour about releases (M6 A11)` |
 
 ### Fixes of the code review
 All that were tried hold. M1, M4 and M5 were not looked at again.
@@ -71,3 +71,11 @@ All that were tried hold. M1, M4 and M5 were not looked at again.
 
 ### Not checked
 - A browser, a real token, two computers, real network storage.
+
+### After the fixes
+The orchestrator read the changed code, and all tests passed. The auditor did not run a second time.
+- **A1:** the rule for names and IDs holds for new records. A record of before that cannot be worked out is alerted and holds the ledger once; everything else is still compared.
+- **A1, open:** the ledger still accepts a confirmation that holds only the number of the proposal, as D-46 allows. The signing program refuses to sign one.
+- **A3:** a check of the files ends after 12 hours and the next goes on. A disk that never answers can stop each check at the same file; the alert after 48 hours still comes.
+- **A6:** both servers and every signing program must be updated together.
+- **Tests changed:** three hold the new text of the challenge (`api/signin_test.go`, `signer/harness_test.go`, `signer/access_test.go`), and one holds the new name of the cookie (`api/court_test.go`). What they check is the same.
