@@ -224,6 +224,17 @@ export interface OpenItem {
 
 const filesOfItem = (docs: Doc[], mark: string) => docs.filter((d) => d.mark === mark);
 
+/** The list with this item in its place, in the order of the marks. */
+const placed = (items: ItemForm[], item: ItemForm) =>
+  [...items.filter((i) => i.mark !== item.mark), item].sort((a, b) => a.mark.length - b.mark.length || a.mark.localeCompare(b.mark));
+
+/** The items as the draft keeps them: with the open form, finished or not, when it holds something. */
+export function withOpenItem(items: ItemForm[], open: ItemForm | null, docs: Doc[], lock: Lock): ItemForm[] {
+  if (!open) return items;
+  const empty = lock.value === "" && filesOfItem(docs, open.mark).length === 0 && JSON.stringify(open) === JSON.stringify(newItem(open.type, open.mark));
+  return empty ? items : placed(items, open);
+}
+
 /**
  * What happens to the attached files when the open item is dropped for another one: null when the officer keeps it.
  * The files and certificates of its mark go with what is dropped, so a mark never carries a file to another item.
@@ -479,9 +490,17 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     setSavedAt(formatDateTime(new Date().toISOString()).slice(12, 17));
     return id;
   };
+  const draftItems = withOpenItem(items, editing, docs, lock);
   const save = async (): Promise<Outcome> => {
     try {
-      await store(items);
+      // A typed lock of the open item goes to the draft as with "Save item".
+      const item = editing && lock.value ? { ...editing, lock_held: true } : editing;
+      const id = await store(withOpenItem(items, item, docs, lock));
+      if (item && lock.value) {
+        await saveLock(id, item.mark, lock.kind, lock.value);
+        setEditing(item);
+        setLock(NO_LOCK);
+      }
     } catch (e) {
       return { ok: false, message: `The draft was not saved. ${failureText(e)}` };
     }
@@ -494,7 +513,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     setProblems(found);
     if (found.length) return;
     const item = { ...editing, lock_held: editing.lock_held || lock.value !== "" };
-    const list = [...items.filter((i) => i.mark !== item.mark), item].sort((a, b) => a.mark.length - b.mark.length || a.mark.localeCompare(b.mark));
+    const list = placed(items, item);
     setSaveError(null);
     try {
       // The lock secret is only kept by the server, so the draft must be saved with it.
@@ -515,7 +534,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     // The server forgets the lock secret of a removed item when the draft is saved without it, and the mark can then
     // be given to another item. So the draft is saved first.
     try {
-      if (draftId) await saveDraft(draftId, draftBody(details, next.items, next.docs));
+      if (draftId) await saveDraft(draftId, draftBody(details, withOpenItem(next.items, editing?.mark === mark ? null : editing, next.docs, lock), next.docs));
     } catch (e) {
       setSaveError({ title: `Item ${mark} was not removed`, text: failureText(e) });
       return;
@@ -551,6 +570,14 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     if (editing) {
       const after = leaveItem({ item: editing, lock, filed: opened.filed }, items, docs, window.confirm.bind(window));
       if (!after) return;
+      // The draft may hold what is dropped, so it is saved without it first.
+      setSaveError(null);
+      try {
+        if (draftId) await saveDraft(draftId, draftBody(details, items, after));
+      } catch (e) {
+        setSaveError({ title: `Item ${editing.mark} is still open`, text: failureText(e) });
+        return;
+      }
       kept = after;
       setDocs(kept);
     }
@@ -564,7 +591,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     <>
       <PageHead trail={step === 1 && !resent ? trail : `${trail} › ${details.case_ref}`} title={step === 1 ? "Case details" : step === 2 ? "Evidence items" : "Review and sign"}>
         {savedAt && <span>Draft saved {savedAt}</span>}
-        <ActionButton act={save} resetKey={JSON.stringify(draftBody(details, items, docs))}>Save draft</ActionButton>
+        <ActionButton act={save} resetKey={JSON.stringify(draftBody(details, draftItems, docs))}>Save draft</ActionButton>
         {step === 1 ? (
           <button type="button" className="btn primary" onClick={next}>Next: evidence items</button>
         ) : (

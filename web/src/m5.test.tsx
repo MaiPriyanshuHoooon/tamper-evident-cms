@@ -4,8 +4,9 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { changePage } from "./App";
 import { isSigning, whileSigning } from "./busy";
-import { leaveItem, type Doc } from "./intake";
-import { newItem } from "./intakeData";
+import { draftBody, leaveItem, withOpenItem, type Doc } from "./intake";
+import { EMPTY_DETAILS, newItem } from "./intakeData";
+import { fromDraft, type Draft } from "./reopen";
 import { settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
 
@@ -111,5 +112,25 @@ describe("C4: the open item is dropped for another one", () => {
     const saved = newItem("sim", "A");
     const changed = { item: { ...saved, seal_no: "S-2" }, lock: noLock, filed: [] as Doc[] };
     expect(leaveItem(changed, [saved], [letter, partA], () => true)).toEqual([letter]);
+  });
+});
+
+describe("C5: the draft holds the open item", () => {
+  it("keeps an item that is not finished, and gives it back when the draft is opened", () => {
+    const open = { ...newItem("mobile", "A"), make: "Acme", battery: "4" };
+    const body = draftBody(EMPTY_DETAILS, withOpenItem([], open, [], noLock), []);
+    const again = fromDraft({ id: "d", case_ref: "", locked: [], items: body.items as Draft["items"] });
+    expect(again.items).toMatchObject([{ mark: "A", type: "mobile", make: "Acme", battery: "4", model: "", seized_at: "", power: "" }]);
+  });
+
+  it("holds the open form of a saved item, keeps the order, and leaves out a form with nothing in it", () => {
+    const a = { ...newItem("sim", "A"), seal_no: "S-1" };
+    const b = { ...newItem("sim", "B"), seal_no: "S-2" };
+    expect(withOpenItem([a, b], { ...a, seal_no: "S-9" }, [], noLock).map((i) => i.seal_no)).toEqual(["S-9", "S-2"]);
+    expect(withOpenItem([a], newItem("sim", "B"), [], noLock)).toEqual([a]);
+    expect(withOpenItem([a], null, [], noLock)).toEqual([a]);
+    // A certificate alone, or a typed lock alone, is something.
+    expect(withOpenItem([], newItem("sim", "A"), [partA], noLock)).toHaveLength(1);
+    expect(withOpenItem([], newItem("mobile", "A"), [], { kind: "pin", value: "1" })).toHaveLength(1);
   });
 });
