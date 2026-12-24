@@ -99,6 +99,9 @@ func ReadKeyFile(path string) (key [32]byte, err error) {
 		return key, errors.New("secrets: key file must be exactly 32 bytes")
 	}
 	copy(key[:], buf[:32])
+	if key == ([32]byte{}) {
+		return key, errors.New("secrets: key file holds only zeros: make a new random key")
+	}
 	return key, nil
 }
 

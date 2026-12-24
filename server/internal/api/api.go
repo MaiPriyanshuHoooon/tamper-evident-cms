@@ -264,7 +264,8 @@ func signedIn(r *http.Request, accounts Accounts) (*auth.Session, int) {
 		return nil, http.StatusUnauthorized
 	}
 	if err != nil {
-		return nil, http.StatusInternalServerError // detail stays server-side
+		slog.Error("api: the session could not be looked up", "err", err) // detail stays server-side
+		return nil, http.StatusInternalServerError
 	}
 	return &sess, 0
 }
