@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M6; the fixes of the security audit of M7; M2 F2.5 and F2.6; M11 F11.1 and F11.2; M9 F9.1. Then: the rest of M5 F5.5; M9 F9.3, F9.4; M10 F10.4.
+- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M6; the fixes of the security audit of M7; the review and audit of the finished M2; M11 F11.1 and F11.2; M9 F9.1. Then: the rest of M5 F5.5; M9 F9.3, F9.4; M10 F10.4.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -69,6 +69,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M2 · F2.5 and F2.6, last part — `feat(signer): ask the Auditor for the receipt of each signed record, check it and warn after 5 minutes (FR-SIG-04)`, `fix(signer): a left page leaves nothing to unlock, and token removal ends the web sign-in (FR-AUTH-05)`
+- **Built:** the signing program asks the Auditor itself for the receipt of everything the officer signed, checks it against the exact bytes signed, and warns after 5 minutes without one. Taking the token out signs the officer out of the web page. A PIN window whose page was closed no longer takes the PIN. A token put in while the program runs is seen. SRS: FR-SIG-04, FR-SIG-05, FR-AUTH-05.
+- **Tried by hand** with the built programs, software tokens and a browser: receipt shown; Auditor stopped, warning after 5 minutes, gone when the Auditor is back; token folder taken away and put back; PIN asked again after 31 minutes idle.
+- **Read first:** user guide (signing), `walkthrough/` F2.5 and F2.6, `server/internal/signer/receipts.go`
+- **Check this:** every officer who signs, not only the IO, now needs the Auditor's address in the settings of the signing program and a way to it in the network. An officer can put a warning aside with "I have read this".
+- **Not done / uncertain:** a real USB token; a warning during the first installation; work in the web page does not count as use for the idle lock (D-31).
 
 ### [ ] M10 · F10.1 — `feat(auth): an acting officer for fixed dates, appointed by two persons and judged in every block (FR-AUTH-06)`
 - **Built:** an officer acts for the Lab Manager or a Team Lead on fixed dates. Two persons appoint, and two end it early. It ends by itself. Every action shows "acting for". SRS: FR-AUTH-06.
