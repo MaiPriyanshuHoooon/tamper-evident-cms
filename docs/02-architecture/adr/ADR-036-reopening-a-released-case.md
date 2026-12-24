@@ -12,6 +12,7 @@
 - **The custody state** of a named item (re-sealed, returned, kept) is given back at the new release. It is worked out from the earlier blocks, so the server, the rebuild and the Auditor agree.
 - **Who signs the report,** first or amended: the analyst of the latest assignment or change of analyst of the item. An officer named only for re-sealing never examined it, so a reopening ends that naming. The check of the server, the pages, a rebuild and the Auditor read it in one place (`assignedAnalysts`).
 - **No exception for older records:** the rule was made before the system was used for any case, so no saved record follows an older one. `cms-verify` does not judge who the analyst was.
+- **The new report file** is in no `report.signed` block of the case before the reopening, as report or log, of any item. A report signed before the reopening is refused as the log too. A tool log may still be named again as the log.
 - **While reopened:** no correction, no change of analyst, no lock code. The IO keeps the last released report.
 - **The court package** holds every released report of every release, with its version. A report signed and not released is not in it.
 - **The check program** finds a missing earlier version from the case's own blocks.

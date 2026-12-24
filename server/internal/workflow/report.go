@@ -21,8 +21,8 @@ var (
 // {"items": marks, "reports": [{"mark", "report", "log", "tool", "tool_version"}, ...]} with one entry for each
 // mark, a report file and a different log file, a non-blank tool and version, and the analyst of every item as the actor. The report file and the log
 // file of every entry must be stored files. The entry of a reopened item has also "changes", a text that says what
-// changed, and a report file that was not signed for the item before the reopening (FR-WF-16); no other entry has
-// "changes". The order is: shape (ErrInvalid), analyst (ErrNotAssigned), the amendment (ErrInvalid), stored files
+// changed, and a report file that no report.signed block of the case named, as report or log, before the
+// reopening (FR-WF-16); no other entry has "changes". No log file is a report of before the reopening. The order is: shape (ErrInvalid), analyst (ErrNotAssigned), the amendment (ErrInvalid), stored files
 // (ErrInvalid). cur and prior are the state and the blocks of the case before this one. Apply and Rebuild both
 // call it.
 func checkReport(ctx context.Context, files fileStore, c cases.Content, cur State, prior *cases.Log) error {
@@ -33,7 +33,7 @@ func checkReport(ctx context.Context, files fileStore, c cases.Content, cur Stat
 	if err := checkAnalyst(c.Actor, marks, prior); err != nil {
 		return err
 	}
-	var earlier map[string]map[[32]byte]bool // read once, and only for a reopened item
+	var oldReports, oldFiles map[[32]byte]bool // read once, and only for a reopened item
 	for _, mark := range marks {
 		_, again := cur.Reopened[mark]
 		if _, said := changes[mark]; said != again {
@@ -42,13 +42,19 @@ func checkReport(ctx context.Context, files fileStore, c cases.Content, cur Stat
 		if !again {
 			continue
 		}
-		if earlier == nil {
-			if earlier, err = reportsBeforeReopening(prior); err != nil {
+		if oldFiles == nil {
+			if oldReports, oldFiles, err = filesBeforeReopening(prior); err != nil {
 				return err
 			}
 		}
-		if earlier[mark][reports[mark]] {
-			return fmt.Errorf("%w: item %q: the report file is one of an earlier report", ErrInvalid, mark)
+		if oldFiles[reports[mark]] {
+			return fmt.Errorf("%w: item %q: the report file was signed before the reopening", ErrInvalid, mark)
+		}
+	}
+	// limit: a tool log may be named again as a log; only an earlier report is refused in its place (M10 audit S1).
+	for _, f := range named {
+		if oldReports[f.SHA256] {
+			return fmt.Errorf("%w: a file of the report is a report that was signed before the reopening", ErrInvalid)
 		}
 	}
 	return invalid(files.check(ctx, named))

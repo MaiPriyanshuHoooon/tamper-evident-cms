@@ -81,38 +81,35 @@ func reopenedMarks(prior *cases.Log) (marks []string, err error) {
 	return marks, nil
 }
 
-// reportsBeforeReopening are, for each item, the report files that were signed for it before it was last
-// reopened. The amended report is none of them.
-func reportsBeforeReopening(prior *cases.Log) (map[string]map[[32]byte]bool, error) {
-	earlier := map[string]map[[32]byte]bool{}
-	since := map[string][][32]byte{} // signed since the last reopening of the item
+// filesBeforeReopening are the report files, and all files, report and log alike, that the report.signed blocks of
+// the case named before it was last reopened. The amended report is none of them.
+func filesBeforeReopening(prior *cases.Log) (reports, all map[[32]byte]bool, err error) {
+	reports, all = map[[32]byte]bool{}, map[[32]byte]bool{}
+	var reportsSince, allSince [][32]byte // signed since the last reopening
 	for _, b := range prior.Blocks {
 		switch b.Content.Action {
 		case actionReport:
-			_, _, reports, _, err := parseReport(b.Content.Data)
+			_, files, of, _, err := parseReport(b.Content.Data)
 			if err != nil {
-				return nil, damaged(b.N, err)
+				return nil, nil, damaged(b.N, err)
 			}
-			for mark, sha := range reports {
-				since[mark] = append(since[mark], sha)
+			for _, sha := range of {
+				reportsSince = append(reportsSince, sha)
+			}
+			for _, f := range files {
+				allSince = append(allSince, f.SHA256)
 			}
 		case actionReopened:
-			marks, _, err := parseReopen(b.Content.Data)
-			if err != nil {
-				return nil, damaged(b.N, err)
+			for _, sha := range reportsSince {
+				reports[sha] = true
 			}
-			for _, mark := range marks {
-				if earlier[mark] == nil {
-					earlier[mark] = map[[32]byte]bool{}
-				}
-				for _, sha := range since[mark] {
-					earlier[mark][sha] = true
-				}
-				delete(since, mark)
+			for _, sha := range allSince {
+				all[sha] = true
 			}
+			reportsSince, allSince = nil, nil
 		}
 	}
-	return earlier, nil
+	return reports, all, nil
 }
 
 // Version is one released report of one item. Changes is what the report says changed; "" for the first.
