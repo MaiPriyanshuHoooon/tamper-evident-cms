@@ -529,8 +529,8 @@ func (a *Auditor) lastWindowEnd(ctx context.Context) (time.Time, error) {
 }
 
 // expectedInWindow tells whether a record of the command log is work of the update inside the window: the
-// emergency account, from Server 1 itself, not refused, and written after the window opened.
+// emergency account, from Server 1 itself, not refused, and written from the start of the window on.
 func expectedInWindow(w Window, l LogLine) bool {
 	return l.Account == "cms_emergency" && l.Address == local && l.SQLState != "42501" &&
-		!strings.HasPrefix(l.SQLState, "28") && !l.Time.Before(w.From.Add(-clockLimit))
+		!strings.HasPrefix(l.SQLState, "28") && !l.Time.Before(w.From)
 }

@@ -345,3 +345,20 @@ func TestW7_TheWindowsRecordShowsTheEmergencyAccountsCommands_FR_AUD_10(t *testi
 		t.Fatalf("commands %+v, want the two of the window", w.Commands)
 	}
 }
+
+// W8: the emergency account is excused from the start of the window, not before it.
+func TestW8_TheEmergencyAccountIsAlertedUpToTheStart_FR_ALR_02(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.aud.LogRules = auditor.LogRules{AuditorAddress: "127.0.0.1"}
+	s.clean(t)
+	p := s.openWindow(t)
+	s.emergency(t, "e.1", p.From.Add(-time.Second))
+	if got := ofKind(s.alerts(t), auditor.AlertCommand); len(got) != 1 {
+		t.Fatalf("alerts %+v, want the command written before the start", got)
+	}
+	s.emergency(t, "e.2", p.From)
+	if got := ofKind(s.alerts(t), auditor.AlertCommand); len(got) != 1 {
+		t.Fatalf("alerts %+v, want none for the command at the start", got)
+	}
+}
