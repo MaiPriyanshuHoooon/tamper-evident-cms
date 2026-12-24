@@ -7,6 +7,7 @@ import { asApiError, request, type Role } from "../api";
 import { ClockRecordsPage, ComparisonReminder } from "../clockRecords";
 import { formatDateTime } from "../format";
 import { Icon } from "../icons";
+import { markSaved } from "../leave";
 import { ActionButton, type Outcome } from "../motion";
 import { MaintenancePage } from "../maintenance";
 import { href, ROLE_NAMES } from "../nav";
@@ -432,10 +433,12 @@ function RecordForm({ incident, onSaved }: { incident: Incident; onSaved?: () =>
   const save = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
+    const form = ev.currentTarget;
     const record = Object.fromEntries(FIELDS.map(([name]) => [name, String(f.get(name)).trim()]));
     request("PUT", `/api/incidents/${incident.alert}/record`, record).then(
       () => {
         setMessage("The record is saved.");
+        markSaved(form);
         onSaved?.();
       },
       (e) => setMessage(asApiError(e).message),

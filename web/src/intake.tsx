@@ -6,6 +6,7 @@ import { createDraft, saveDraft, saveLock, type Me } from "./api";
 import { formatDateTime } from "./format";
 import { fileSize, PickFile } from "./files";
 import { Icon } from "./icons";
+import { markSaved, markTyped } from "./leave";
 import {
   detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemProblems, newItem, nextMark,
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
@@ -190,7 +191,10 @@ export function LockField({ held, lock, set, error }: { held: boolean; lock: Loc
       {lock.kind === "pattern" && (
         <div className="pattern" role="group" aria-label="Draw the pattern dot by dot">
           {DOTS.map((d) => (
-            <button type="button" key={d} aria-label={`Dot ${d}`} aria-pressed={lock.value.includes(d)} onClick={() => lock.value.includes(d) || set({ ...lock, value: lock.value + d })} />
+            <button type="button" key={d} aria-label={`Dot ${d}`} aria-pressed={lock.value.includes(d)} onClick={(ev) => {
+              markTyped(ev.currentTarget);
+              if (!lock.value.includes(d)) set({ ...lock, value: lock.value + d });
+            }} />
           ))}
           <p className="sub" role="status">{lock.value.length} dots entered</p>
           <button type="button" className="link" onClick={() => set({ ...lock, value: "" })}>Clear</button>
@@ -504,6 +508,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     } catch (e) {
       return { ok: false, message: `The draft was not saved. ${failureText(e)}` };
     }
+    markSaved();
     return { ok: true, message: "" };
   };
 
@@ -588,7 +593,8 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   };
 
   return (
-    <>
+    // One form over three steps: it is signed or saved as a whole, so it counts as one for leaving (C12).
+    <div data-unit className="whole">
       <PageHead trail={step === 1 && !resent ? trail : `${trail} › ${details.case_ref}`} title={step === 1 ? "Case details" : step === 2 ? "Evidence items" : "Review and sign"}>
         {savedAt && <span>Draft saved {savedAt}</span>}
         <ActionButton act={save} resetKey={JSON.stringify(draftBody(details, draftItems, docs))}>Save draft</ActionButton>
@@ -655,6 +661,6 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
         <Review details={details} items={items} docs={docs} officer={me.name ?? me.user_id} onEdit={edit} action={start?.action}
           blocked={files.length > 0 || wrong.length > 0} />
       )}
-    </>
+    </div>
   );
 }

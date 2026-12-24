@@ -134,7 +134,7 @@ export function AcceptView({ data, form, set, shown, onShow }: {
         <div className="stack">
           <Registered data={data} />
         </div>
-        <div className="stack" data-form>
+        <div className="stack" data-form data-unit>
           <Card title="Check of the delivery">
             <div className="form">
               <Pickone legend="Are the seals intact?" name="seals" value={form.seals} set={(seals) => change({ seals })} options={YES_NO} error={see.seals} />

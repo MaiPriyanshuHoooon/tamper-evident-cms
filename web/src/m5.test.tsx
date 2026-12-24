@@ -3,12 +3,13 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { changePage, meReader } from "./App";
+import { changePage, endedSession, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
 import { draftBody, leaveItem, withOpenItem, type Doc } from "./intake";
 import { EMPTY_DETAILS, newItem } from "./intakeData";
 import { fromDraft, type Draft } from "./reopen";
 import { LabAlertsView } from "./labAlerts";
+import { hasUnsaved, markSaved, markTyped, mayLeave } from "./leave";
 import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
 import { refreshTick } from "./waiting";
@@ -224,5 +225,69 @@ describe("C9: the officer's alerts, old lists and acting are read again", () => 
     refreshTick(true, 0, read, tell);
     expect(read).toHaveBeenCalledOnce();
     expect(tell).toHaveBeenCalledOnce();
+  });
+});
+
+/** An element inside a card or a whole form, as far as the page asks it. */
+function field(inside: Partial<Record<".find" | "[data-unit]" | ".card", object>> = {}) {
+  const e = { isConnected: true, closest: (selector: keyof typeof inside) => inside[selector] ?? null };
+  return e as unknown as Element & { isConnected: boolean };
+}
+const box = () => ({ isConnected: true });
+
+describe("C12: leaving a form with typed text", () => {
+  afterEach(() => markSaved());
+
+  it("is asked about only when something was typed and not saved", () => {
+    const ask = vi.fn(() => false);
+    expect(mayLeave(ask)).toBe(true);
+    markTyped(field({ ".find": box() }));
+    expect(mayLeave(ask)).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
+    markTyped(field());
+    expect(mayLeave(ask)).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+  });
+
+  it("is over for the card that was signed, and not for another card", () => {
+    const [a, b] = [box(), box()];
+    const [inA, inB] = [field({ ".card": a }), field({ ".card": b })];
+    markTyped(inA);
+    markTyped(inB);
+    markSaved(inA);
+    expect(hasUnsaved()).toBe(true);
+    markSaved(inB);
+    expect(hasUnsaved()).toBe(false);
+  });
+
+  it("counts a whole form of several cards as one, and forgets what is no longer on the page", () => {
+    const whole = { isConnected: true };
+    markTyped(field({ "[data-unit]": whole, ".card": box() }));
+    markSaved(field({ "[data-unit]": whole, ".card": box() }));
+    expect(hasUnsaved()).toBe(false);
+    markTyped(field({ "[data-unit]": whole }));
+    whole.isConnected = false;
+    expect(hasUnsaved()).toBe(false);
+  });
+
+  it("keeps the page when the officer says no to the menu or the Back button", () => {
+    const show = vi.fn();
+    let stay = false;
+    const win = { location: { hash: "#/dashboard" }, history: { pushState: vi.fn() }, confirm: () => !stay };
+    stay = true;
+    markTyped(field());
+    changePage("#/new-case", win, show);
+    expect(show).not.toHaveBeenCalled();
+    expect(win.history.pushState).toHaveBeenCalledWith(null, "", "#/new-case");
+    stay = false;
+    changePage("#/new-case", win, show);
+    expect(show).toHaveBeenCalledOnce();
+    expect(hasUnsaved()).toBe(false);
+  });
+
+  it("is told of when the sign-in ends by itself", async () => {
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
+    expect(await endedSession(false, true)).toContain("What you typed on this page and had not saved is lost.");
+    expect(await endedSession(false, false)).not.toContain("lost");
   });
 });

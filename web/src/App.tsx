@@ -3,6 +3,7 @@ import { asApiError, getMe, ME_CHANGED, onSessionEnded, setCsrfToken, signOut, t
 import { isSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
+import { hasUnsaved, markSaved, mayLeave } from "./leave";
 import { MaintenanceStrip } from "./maintenance";
 import { withTransition } from "./motion";
 import { ROLE_NAMES, type PageId } from "./nav";
@@ -27,9 +28,13 @@ export async function signOutEverywhere(): Promise<string> {
   return warning;
 }
 
+/** What is said when the page is left without a question: the server or the token ended the sign-in. */
+const lostWords = (newCase: boolean, typed: boolean) =>
+  newCase ? "What you typed in New case is lost." : typed ? "What you typed on this page and had not saved is lost." : "";
+
 /** The words for the sign-in screen when the server says that the session has ended. */
-export async function endedSession(typed: boolean): Promise<string> {
-  const lost = typed ? "What you typed in New case is lost." : "";
+export async function endedSession(newCase: boolean, typed = false): Promise<string> {
+  const lost = lostWords(newCase, typed);
   return ["Your sign-in has ended. Sign in again.", lost, await lockToken()].filter(Boolean).join(" ");
 }
 
@@ -148,14 +153,19 @@ export function meReader(apply: (me: Me) => void, ended: () => void) {
   };
 }
 
-type Page = { location: { hash: string }; history: { pushState: (data: null, unused: string, url: string) => void } };
+type Page = {
+  location: { hash: string };
+  history: { pushState: (data: null, unused: string, url: string) => void };
+  confirm: (question: string) => boolean;
+};
 
 /** Called when the address changed from `shown`: shows the new page, or puts the address back. */
 export function changePage(shown: string, win: Page, show: (hash: string) => void) {
   const next = win.location.hash;
   if (next === shown) return;
   // The answer of a signing is shown on the page that started it, so that page stays.
-  if (isSigning()) return win.history.pushState(null, "", shown || "#");
+  if (isSigning() || !mayLeave((q) => win.confirm(q))) return win.history.pushState(null, "", shown || "#");
+  markSaved();
   show(next);
 }
 
@@ -184,6 +194,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
   signedIn.current = session.state === "ok";
   const ending = useRef(false);
   const signedOut = useCallback((notice: string) => {
+    markSaved();
     setSignOutError("");
     setCsrfToken("");
     window.location.hash = "";
@@ -194,7 +205,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     if (!signedIn.current || ending.current) return;
     ending.current = true;
     // Read now, while the screen that holds the typed text is still open.
-    endedSession(newCaseTyped()).then((notice) => {
+    endedSession(newCaseTyped(), hasUnsaved()).then((notice) => {
       ending.current = false;
       signedOut(notice);
     });
@@ -214,11 +225,14 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     }, sessionOver);
     // On a change of page, and when a screen or the refresh of a list asks for it (ME_CHANGED).
     const again = () => void (signedIn.current && reread());
-    const changed = () =>
+    const changed = () => {
+      // The screens without a sign-in have their own steps, and nothing of an officer to lose.
+      if (!signedIn.current) return setHash(window.location.hash);
       changePage(shown.current, window, (next) => {
         withTransition(() => setHash(next));
         again();
       });
+    };
     window.addEventListener("hashchange", changed);
     window.addEventListener(ME_CHANGED, again);
     return () => {
@@ -232,7 +246,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     if (!signedInNow) return;
     return watchToken(async (why) => {
       // Read now, while the screen that holds the typed text is still open.
-      const lost = newCaseTyped() ? "What you typed in New case is lost." : "";
+      const lost = lostWords(newCaseTyped(), hasUnsaved());
       try {
         const warning = await signOutEverywhere();
         signedOut([tokenWords[why], lost, warning].filter(Boolean).join(" "));
@@ -245,14 +259,15 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
   useEffect(() => {
     // Asks the browser to question a reload or a close.
     const unload = (ev: BeforeUnloadEvent) => {
-      if (isSigning()) ev.preventDefault();
+      if (isSigning() || hasUnsaved()) ev.preventDefault();
     };
     window.addEventListener("beforeunload", unload);
     return () => window.removeEventListener("beforeunload", unload);
   }, []);
 
   const leave = () => {
-    if (isSigning() && !window.confirm("Something is being signed. If you sign out now, you may not learn whether it was saved. Sign out?")) return;
+    const ask = (question: string) => window.confirm(question);
+    if (isSigning() ? !ask("Something is being signed. If you sign out now, you may not learn whether it was saved. Sign out?") : !mayLeave(ask)) return;
     signOutEverywhere().then(signedOut, (e) => setSignOutError(asApiError(e).message));
   };
 

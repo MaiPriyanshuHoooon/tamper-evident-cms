@@ -1,8 +1,9 @@
 // Files are picked in the signing program's own window (never a file input on
 // the page), so that it fingerprints what the officer chose.
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { ApiError, request, uploadFile } from "./api";
 import { Icon } from "./icons";
+import { markTyped } from "./leave";
 import type { Attached } from "./intakeData";
 import { ensureSitting, failureText, useLeaveSignal } from "./sign";
 import { fileBytes, pickFile, type OnProgress, type Progress } from "./signer";
@@ -55,7 +56,8 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<Progress | null>(null);
   const stop = useRef<AbortController>(null);
-  const pick = () => {
+  const pick = (ev: MouseEvent<HTMLButtonElement>) => {
+    const button = ev.currentTarget;
     setBusy(true);
     setError("");
     setProgress(null);
@@ -68,6 +70,8 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
         // The form that asked for the file is gone, so the file is not put anywhere.
         if (left.aborted) return;
         setBusy(false);
+        // An attached file is lost like typed text when the page is left.
+        markTyped(button);
         onPicked(f);
       },
       (e) => {

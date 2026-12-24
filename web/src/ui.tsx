@@ -4,6 +4,7 @@ import { asApiError, request, type ApiError, type Me } from "./api";
 import { useSigning } from "./busy";
 import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
+import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
 import { href, menuFor, ROLE_NAMES, type PageId } from "./nav";
 
@@ -76,7 +77,7 @@ export function Layout({ me, active, onSignOut, children }: { me: Me; active: Pa
       <TopBar me={me} onSignOut={onSignOut} />
       <div className="wrap" inert={signing}>
         <Menu me={me} active={active} />
-        <main id="content" tabIndex={-1}>{children}</main>
+        <main id="content" tabIndex={-1} onChange={(ev) => markTyped(ev.target as Element)}>{children}</main>
       </div>
       <div className="signing-bar" role="status">
         {signing && "Signing: the page cannot be changed until the signing program has answered. To stop, select Cancel in the signing program."}

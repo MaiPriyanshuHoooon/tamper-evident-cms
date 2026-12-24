@@ -1,10 +1,11 @@
 // Motion, from the owner's SANGRAH design: CSS and small browser APIs, no
 // library. Only transform, opacity and stroke-dashoffset move. Every helper
 // does nothing when the officer asks for less motion.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { whileSigning } from "./busy";
 import { Icon, type IconName } from "./icons";
+import { markSaved } from "./leave";
 
 export function reducedMotion(): boolean {
   // With no browser to ask, show the finished state.
@@ -127,7 +128,7 @@ export function ActionButtonView({ phase, message, className = "", icon, disable
   className?: string;
   icon?: IconName;
   disabled?: boolean;
-  onClick?: () => void;
+  onClick?: (ev: MouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
 }) {
   return (
@@ -184,9 +185,14 @@ export function ActionButton({ act, resetKey = "", once, signs, ...view }: {
       phase={shown.phase}
       disabled={view.disabled || (once && shown.phase === "done")}
       message={shown.message}
-      onClick={() => {
+      onClick={(ev) => {
         const started = latest.current;
-        runAction(signs ? () => whileSigning(act) : act, (phase, message) => setState(settled(phase, message, started, latest.current)));
+        const button = ev.currentTarget;
+        runAction(signs ? () => whileSigning(act) : act, (phase, message) => {
+          // What was typed in the card of a Sign button is in the record now.
+          if (signs && phase === "done") markSaved(button);
+          setState(settled(phase, message, started, latest.current));
+        });
       }}
     />
   );
