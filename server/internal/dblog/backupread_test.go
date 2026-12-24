@@ -43,3 +43,15 @@ func TestLiveAlert_TheFileCopyIsQuiet_FR_ALR_02(t *testing.T) {
 	s.forward()
 	s.quiet()
 }
+
+// The nightly copy also reads which files an erasure removed (FR-RET-02), and that alone: more columns, or another
+// table, is reading by hand.
+func TestLiveAlert_TheListOfErasedFilesIsReadByTheFileCopy_FR_ALR_02(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	s := newSite(t, c.logs)
+	c.run(t, byHand(c.socket("cms_backup", "cms")), `SELECT sha256 FROM erased_files`)
+	c.stop(t)
+	s.forward()
+	s.quiet()
+}

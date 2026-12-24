@@ -28,6 +28,7 @@ var (
 		regexp.MustCompile(`^lock table (only )?public\.[a-z_0-9]+(, (only )?public\.[a-z_0-9]+)* in access share mode$`),
 		regexp.MustCompile(`^copy public\.[a-z_0-9]+ (\([a-z_0-9, ]*\) )?to stdout$`),
 		regexp.MustCompile(`^select sha256, size from files order by stored_at, sha256$`), // storage.CopyTo
+		regexp.MustCompile(`^select sha256 from erased_files$`),                           // storage.CopyTo, FR-RET-02
 	}
 
 	// Functions that read what a text or a name given to them says: no literal is looked into.
