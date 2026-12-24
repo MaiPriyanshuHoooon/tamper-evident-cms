@@ -363,7 +363,14 @@ func (a *Auditor) CheckLog(ctx context.Context) (err error) {
 		if now.Sub(sent) <= probeDue {
 			continue
 		}
-		if !a.probeMissed {
+		switch {
+		case inWindow:
+			// One entry for the window, whichever probe it was. No alert was raised, so the next missing probe
+			// after the window still is one.
+			if err := say("the Auditor's probe did not come back through the log"); err != nil {
+				return err
+			}
+		case !a.probeMissed:
 			if err := say("the Auditor's probe sent at " + sent.UTC().Format(time.RFC3339) + " did not come back through the log"); err != nil {
 				return err
 			}
