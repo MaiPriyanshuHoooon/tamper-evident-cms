@@ -81,13 +81,15 @@ export const cardToSign = (w: WindowNow | null, signed: ToSign | undefined): ToS
   w?.content ? { ...w, content: w.content } : signed;
 
 function LabSignature({ window: w, onSigned, onRefresh }: { window: ToSign; onSigned: () => void; onRefresh?: () => void }) {
-  const [read, setRead] = useState(false);
+  // The text the tick was set for: the strip can put another window in this card (M5 S3).
+  const [readFor, setReadFor] = useState("");
+  const read = readFor === w.content;
   const leave = useLeaveSignal();
   return (
     <section className="card">
       <div className="card-foot receipt">
         <label className="confirm">
-          <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
+          <input type="checkbox" checked={read} onChange={(e) => setReadFor(e.target.checked ? w.content : "")} />
           {w.closing
             ? "I agree that the maintenance work is finished and the window is closed now."
             : "I agree to this maintenance window. No case action can be saved inside it."}

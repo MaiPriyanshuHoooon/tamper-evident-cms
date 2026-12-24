@@ -459,7 +459,7 @@ Used for a software update or a planned restore.
 After you sign here, on the incident page or under **Time comparison**, the message that it was saved stays on the screen. Select **Refresh** to read the page again.
 
 1. The Auditor opens **Maintenance** on the Auditor server's pages, writes what the work is for, who does it, the versions or migrations (for an update), the planned start and the planned end (at most 4 hours later), and selects **Sign with DSC**. The Auditor who writes the plan is the one who signs it first.
-2. The Lab Manager, on the main server, reads the strip at the top of the page, ticks that he or she agrees, and selects **Sign with DSC**. This must be done before the planned start.
+2. The Lab Manager, on the main server, reads the strip at the top of the page, ticks that he or she agrees, and selects **Sign with DSC**. This must be done before the planned start. The tick counts for the window that was shown when you set it: if another window takes its place, read it and tick again.
 3. While the window is open, every page of both servers shows who is working and until when. No case action can be saved. A case can still be opened and read. A released report cannot be downloaded, because a download is recorded. The main server is not compared with the Auditor's copy. Everything else is still checked.
 4. To end it early, the Auditor selects **Sign the end of the window with DSC**, then the Lab Manager signs. Otherwise it ends at the planned end.
 5. A full check runs. The list under **Maintenance** shows when it matched. A change made inside the window is then alerted and the case is put on hold.

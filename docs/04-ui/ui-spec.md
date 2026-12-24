@@ -196,7 +196,7 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 | Screen | Who | What is on it |
 |---|---|---|
 | Top of every signed-in page of both servers, while a window is agreed, open or waits for its check | Everyone signed in | A banner: waits for the Lab Manager, announced, open, or ended and not yet matched; from and until (IST), who works, what for, versions; "No case action can be saved until it ends" while open. A note when this cannot be read |
-| The same, main server | Lab Manager | Under the banner a card: a box to tick and "Sign with DSC", for the opening or the end |
+| The same, main server | Lab Manager | Under the banner a card: a box to tick and "Sign with DSC", for the opening or the end. The tick is gone when the card shows another text |
 | "Maintenance" | Auditor | The form of a new window, "Sign with DSC"; "Sign the end of the window with DSC" once both have signed; a note while a proposal waits; the list of windows: planned time, work, who, how it ended, when the full check matched, entries |
 | "Time comparison" | Auditor | Source, time read there (IST), "Note the server time now", "Sign with DSC and record"; the comparisons with the difference, a red mark above 60 seconds |
 | "Integrity checks" and "Time comparison", 1st to 7th | Auditor | A banner when last month has no comparison |
