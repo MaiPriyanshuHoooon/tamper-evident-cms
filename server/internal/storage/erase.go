@@ -19,6 +19,8 @@ import (
 var ErrBusy = errors.New("storage: another erasure is running; run this again later")
 
 // lockErase is the advisory lock of the database that one erasure takes alone. The ledger lock is 1.
+// It stays beside the lock on the mark file (cmd/cms-server): that one holds on one server only, this one also
+// for two computers that run the command on the same database.
 const lockErase = 2
 
 // LockErasure keeps every other erasure out until release is called. It does not keep the nightly copy out: the
