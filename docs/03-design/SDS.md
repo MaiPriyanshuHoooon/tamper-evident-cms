@@ -414,7 +414,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 **As built (F6.8, F6.9).**
 - `GET /cases/{ref}?nonce=…` on the Auditor, with the main server's certificate. The case number is escaped in the path. The nonce is 1 to 64 characters; the main server sends a new random one each time.
 - The answer is JSON with the case, the count, the code of the newest block, the algorithm, the Auditor's time, the nonce, `held`, `holds` and the signature. The signature is ECDSA P-256 over SHA-256 of the canonical JSON of `alg`, `case`, `code`, `count`, `held`, `holds`, `nonce`, `time`; `holds` is left out when empty. A case the Auditor does not know has count 0. `holds` lists what is on hold and touches the case; an empty name is the whole ledger (§7.2).
-- `GET /holds?nonce=` gives the same form for no case: every hold in force.
+- `GET /holds?nonce=` gives the same form for no case: every hold in force. Its count is then the number of the newest block that the Auditor holds, and its code is that block's. The erasure compares them with the main server's ledger (§10.4).
 - The main server takes an answer only if the Auditor's key signed it for this case and this nonce, so an old answer cannot be given again.
 - **No answer** means: the connection failed, it took more than 5 seconds, or the status was 5xx, as while the Auditor starts again. Any other status, and any 200 that is not such a signed answer, fails the check.
 - `POST /checks` with `{"case": ref}` stores an alert of kind `case_check` before it answers. The same case raises no second one until a full check has matched.
@@ -887,8 +887,14 @@ Each action makes exactly one block. One signature covers everything on the scre
 - `case.retention_set` {`keep_until` (YYYY-MM-DD, a day in IST), `reason`}: after the day of signing, and after the day set before. No default.
 - `erasure.ordered` {`ground` (`period_over` or `court_order`), `reason`, `method` (`clear`, `purge`, `destroy`), `media_by`, `team_lead`; for a court order also `order_no` and `order` {alg, sha256}}. Signed by the actor and then `team_lead`. Refused with `for`. `period_over` needs a period that has ended. Self-review (FR-WF-11): neither signer was an IO of the case or signed `items.received`, `item.imaged`, `item.mismatch`, `report.signed` or `items.resealed` in it; the Lab Manager also did no technical review of it.
 - The block removes nothing. Case state `closed` → `erased`. In `erased` only `comment.added` and hold actions are accepted.
-- `cms-server erase`: for each erased case, the checks of a release (Auditor reached, no hold, every block receipted, rows and blocks unchanged). Then, under the ledger lock, it removes each file whose every naming case passed, except court orders: the second store first, then the storage. Before that it notes the fingerprint in `erased_files`. The nightly copy skips a noted file that is in neither store.
-- A new block that names a file is refused when the file is not in the storage, since the row of `files` stays after an erasure.
+- `cms-server erase`, one run at a time (database lock) and not during the nightly copy (lock of the mark file):
+  1. For each erased case, the checks of a release (Auditor reached, no hold, every block receipted, rows and blocks unchanged). For `period_over` also: the IST day of the Auditor's receipt of the order is after `keep_until`.
+  2. It takes the ledger lock and asks the Auditor again with `GET /holds`. Nothing is removed unless no receipt is above the Auditor's newest block, the chain of the main ledger is good, and the main ledger holds that block with that code. A case held by now is dropped; a hold of the whole ledger drops all.
+  3. With a second store, nothing is removed when a due file is in the storage, is not in the second store and has no row in `erased_files`.
+  4. It removes each file whose every naming case passed, except court orders: the second store first, then the storage. Before that it notes the fingerprint in `erased_files`. Before each file it asks the connection that holds the lock; when that fails, it stops.
+  - The nightly copy skips a noted file that is in neither store, and says how many it skipped.
+  - The case page counts the files named by the case's own blocks, without the court order, that are still in the storage. No block of another case is read for it.
+- A new block that names a file is refused when the file is not in the storage, since the row of `files` stays after an erasure. The same is refused at prepare, before anybody signs (422 `file`).
 - The Auditor does not report a file as missing when every case that names it has an erasure order that the Auditor has receipted, by its own blocks. Court order files are still looked for.
 
 ## 11. Interfaces

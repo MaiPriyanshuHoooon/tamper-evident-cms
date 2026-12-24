@@ -348,14 +348,16 @@ You can correct a mistake from the acceptance of the case until its release. The
   2. For a court order, type its number and attach the order.
   3. Give the reason. Choose what is to be done with the media (clear, purge or destroy, after NIST SP 800-88), who does it, and the Team Lead.
   4. Select **Sign with DSC**. The Team Lead finds the order under "Waiting for your signature" and signs.
-  - "The retention period is over" is accepted only after the last day kept, in IST.
+  - "The retention period is over" is accepted only after the last day kept, in IST. The files are removed only when the Auditor server also received the order after that day. If the clock of the main server is ahead, tell the administrator before you sign.
   - Nobody who worked on the case signs the order: not its Investigating Officer, not an analyst who received, imaged, reported or re-sealed its items. The Lab Manager must also not be the person who did its technical review.
   - An acting officer cannot order or sign an erasure.
   - The order cannot be taken back. The case shows **Erasure ordered** and cannot be reopened.
-  - The files are removed when the administrator runs the erasure command. Until then the case page says how many files are still in the storage. Downloads are refused from the moment of the order.
+  - The files are removed when the administrator runs the erasure command. Downloads are refused from the moment of the order.
+  - The case page says how many files of the case are still in the storage. It says that the files are erased only when none is left.
   - A file that another case also names stays until that case is erased too.
+  - The court order itself stays with the record. It is not counted.
   - The record of the case, the signatures and the fingerprints stay. A court package can still be made. It holds no file and says that the files were ordered to be erased.
-  - To register one of these files again for a new case, attach the file again.
+  - To register one of these files again for a new case, attach the file again. If you do not, the page says that the file is no longer stored, before you sign.
   - The system does not clear or destroy a disk. The person named in the order does that.
 
 ### Figures

@@ -12,7 +12,12 @@
 - **Self-review (FR-WF-11):** neither signer was the IO or took part in the examination. The Lab Manager also did no technical review. Arrival photographs taken at acceptance do not bar the Lab Manager, as acceptance does not bar a release.
 - **The order removes nothing.** The block is saved and receipted first. `cms-server erase`, run by hand on the main server, removes the files.
 - **The command removes only** when the Auditor answers, every block of the case has a receipt, there is no hold and the records are unchanged. It can be run again after a stop.
-- **A file that several cases name** goes only when each of them has an order. The file of a court order stays.
+- **The main server alone does not say which files are needed.** Under the ledger lock the command asks the Auditor again, for the whole ledger. It removes nothing unless the main ledger holds the Auditor's newest block, with a good chain up to it, and no receipt on the main server is for a later block. A main server that lacks records, for example after a restore from an older backup, then removes nothing. A block above that number has no receipt yet: the files it names are kept like any other.
+- **A hold heard at that moment** drops its case. A hold of the whole ledger stops the run. This is also what happens after the Auditor was restored and holds the ledger (ADR-034).
+- **After the period** the order also counts only when the day of the Auditor's receipt (IST) is after the last day kept. A main server clock that is ahead cannot end the period early.
+- **The second store is checked first.** A file that is due, is in the storage and is not in the second store stops the run: the folder is wrong, or the copy has not run. A file noted by an earlier run is excepted, so that a stopped run can be finished.
+- **A broken connection** that held the ledger lock stops the removal.
+- **A file that several cases name** goes only when each of them has an order. The file of a court order stays. The case page counts every file of the case that is still stored, so a case is called erased only when none is left.
 - **The Auditor excuses a missing file** only by its own copy of receipted orders of every case that names it. The main server cannot tell it to.
 - **What stays:** the ledger, receipts, rows of files and fingerprints. The court package of an erased case is made without files, and `cms-verify` says so.
 - **Media:** the software deletes files and records which method was ordered (NIST SP 800-88: clear, purge, destroy) and by whom. It does not claim to clear or destroy a disk.
@@ -21,7 +26,9 @@
 ## Consequences
 - This is the one case in which an evidence file is removed. Every other removal is still an alert.
 - The command runs as `root`, with its own configuration, so that no service account gets a new right on the stores.
-- The nightly copy and the command lock the mark file of the storage, so they do not run at once. This holds on one server only.
+- The nightly copy and the command lock the mark file of the storage, so they do not run at once. This holds on one server only. A second lock, in the database, keeps two runs of the command apart also from two computers.
+- The command reads and hashes the whole ledger while it holds the ledger lock. Saving waits, so the command is run outside working hours.
+- An order after the period that the Auditor received too early stays refused: the day of its receipt does not change, and an erased case takes no second order. Only a person can decide what happens then.
 - Store-level locks of a write-once device can refuse the removal. The command then reports it.
 - Not removed: files that no record names, leftover temporary files, court packages already made, copies that officers saved, and the sealed lock PIN of a device (its table is add-only). The laboratory must decide about the last.
 - A court order for a case that is not closed cannot be carried out in the software. The case has to be closed first.

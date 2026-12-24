@@ -915,12 +915,13 @@ ReadWritePaths=<folder on the second write-once store>
 ```
 Run it once by hand: `sudo systemctl start cms-filecopy`, then `journalctl -u cms-filecopy`. It runs every night at 22:00.
 
-- Expected: `N files recorded, N copied now`. A failed run names each file at fault by its fingerprint. Tell the Lab Manager and the Auditor.
+- Expected: `N files recorded, N copied now, N left out because they were erased`. A failed run names each file at fault by its fingerprint. Tell the Lab Manager and the Auditor.
 - The first run copies every file and can take long. The program reads at no more than 50 MiB a second and each new file twice, so about 1 TiB takes 12 hours.
 - Nothing is replaced or removed. A file in the second store that does not fit its record stays, and is named every night until a person has looked.
 - The write-once mode of the second store needs the same test as the first (section 10.1). The program gives a copy its name with a hard link.
 - A file whose name begins with `.copy-` is left by a run that was stopped. It is not used.
-- A file that was erased (section 10.6) is not copied again and is not reported.
+- A file that was erased (section 10.6) is not copied again. The line above counts these files.
+- A file that was erased, attached again for a new case and then lost from both stores is counted in the same way. The nightly check of the Auditor server names it.
 
 **Putting a lost file back.** Only by hand, after the loss is noted as an incident. `filerestore` must be able to write `storage`, so run it as `cms`. Make `/etc/cms/filerestore.json` for it (owner `cms`, mode 0600), with the entries `storage` and `second_storage` of `filecopy.json`, without the database entry:
 ```
@@ -937,15 +938,22 @@ The officers order an erasure in the application (user guide). The order removes
 ```
   "second_storage": "<folder on the second write-once store>"
 ```
-2. After an order, and after the nightly copy has ended, run:
+2. After an order, after the nightly copy has ended, and **outside working hours**, run:
 ```
 sudo /opt/cms/cms-server erase -config /etc/cms/erase.json
 ```
 3. Expected: one line for each erased case, then `nothing is left to remove`. Exit code 0.
+   - `N files stay because another case names them` is a second line for a case. Those files go when the other case is erased too.
+   - `nothing was removed; the reason is named below` means that the order did not count in this run.
+
+While the command removes files it holds the lock under which records are saved, and it reads the whole ledger. Officers cannot save until it ends.
 
 - Run it as `root`. It removes files from both stores. The accounts of the web server and of the copy get no new right.
 - It removes a file only when every case that names it has an order that counts. The file of a court order is kept.
-- An order counts only when the Auditor server answers, has a receipt for every record of the case, holds no hold on it, and nothing of the case is changed. The Auditor server and `cms-server` must be running.
+- An order counts only when the Auditor server answers, has a receipt for every record of the case, holds no hold on it, and nothing of the case is changed. The Auditor server and `cms-server` must be running. Both must be of the same release.
+- **It removes nothing at all** when the main server does not hold the newest record that the Auditor server holds, or has a receipt for a later one. One of the two servers was then restored from an older backup, or records were changed. Do not try to get round it. Follow section 13, and tell the Lab Manager and the Auditor.
+- **It removes nothing at all** when a file that is to go is in the storage and not in the second store. Check `second_storage`, then run `sudo systemctl start cms-filecopy`, then run the command again.
+- After the retention period, an order that the Auditor server received on or before the last day kept is refused, and stays refused. Check the time service of the main server (section 2.3) and tell the Lab Manager.
 - A run that stops, or a file that cannot be removed, ends with an error that names it. Correct the cause and run the command again. The case page shows how many files are still in the storage.
 - It refuses to run while the nightly copy or another erasure runs, and when a store does not hold the file `.cms-evidence-store`.
 - **Write-once storage.** A store that locks each file for a period refuses the removal. Set the lock period of the store with the retention rules of the laboratory in mind.
