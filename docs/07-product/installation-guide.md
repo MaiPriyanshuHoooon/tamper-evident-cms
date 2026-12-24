@@ -1336,6 +1336,13 @@ The last command gives the database its access rules again.
 5. Start `cms-auditor serve -config <file>`. Leave `cms-server` running on Server 1. Put back the **same** Auditor signing key: with another key the old receipts prove nothing.
 6. Server 1 now sends the blocks that the backup lacks, by itself, usually within a minute. Each lost block comes back with the receipt it had. Blocks made meanwhile are stored without a receipt until the release.
 7. On the Auditor's pages, wait until the newest block number under **Ledger** has stopped rising for two minutes, and check that the log of `cms-server` has no new message about a refused block. Then run a check under **Integrity checks** and wait for it to match.
+   - **With the access gateway (section 15): send the recordings again.** The gateway remembers what it has sent, and does not send it a second time by itself. Recordings made since the backup are missing on the Auditor server, and no alert says so. On the gateway:
+```
+sudo systemctl stop cms-gatewaylog
+sudo rm /var/lib/cms-gatewaylog/place
+sudo systemctl start cms-gatewaylog
+```
+     Every recording that is still on the gateway is sent from its start. The Auditor server keeps each part once. A recording that was removed from the gateway, and is not in the backup, is lost: note it in the incident record.
 8. The Lab Manager and the Auditor bring the newest checkpoint file from the removable media to the Auditor server and run `cms-auditor checkpoint -config <file> -compare <checkpoint file>`. It must say that the records here agree with the checkpoint. It checks the Auditor's signature on the file, works out the root again from the records it has, and checks that the audit log still holds the last entry the file names. If it reports fewer records or another root, do not sign: find the missing records first.
 9. Both sign the release: the Auditor on the Auditor server's pages, then the Lab Manager on Server 1. Prepare it only after step 7, because it names the number of blocks of the last check. The number must not be smaller than the number of records in the checkpoint file. The Auditor's password and authenticator come back with the database; the key file `totp_key` must be put back from its sealed copy.
 
@@ -1548,7 +1555,7 @@ sudo ss -ltn                                 # port 22 listens on the address yo
 sudo install -d -o root -g cms-gwlog -m 0750 /var/log/cms-gateway
 ```
 - Watch its free space. A session that cannot be recorded is ended.
-- A recording that has ended and arrived may be removed from the gateway. The Auditor server keeps it.
+- **Keep a recording on the gateway until a later backup of the Auditor server holds it**: a backup that was made after the session ended and after the recording arrived (section 13). Until then the Auditor server has only one copy, and a restore of that server would lose it.
 
 ### 15.5 The copy to the Auditor server
 1. Make the gateway's own certificate, on the computer of the certificate authority (section 5.1), as `gateway.crt` and `gateway.key`, with `extendedKeyUsage=clientAuth`. **Do not use the main server's certificate.**
