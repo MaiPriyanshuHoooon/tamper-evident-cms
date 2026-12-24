@@ -154,19 +154,30 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 
 - Build on a separate computer. Carry the result to the servers on removable media.
 - In a clean copy of the release, run `make release`. It puts the files in `dist/`.
+- The build computer needs `git`, `make`, a C compiler, Go and Node.js, and it must be able to fetch the Go modules and npm packages that `server/go.sum` and `web/package-lock.json` name. It is the only computer that needs this.
 
 | In `dist/` | Goes to |
 |---|---|
 | `cms-server`, `web/` | Server 1 |
 | `cms-auditor`, `web-auditor/` (the Auditor's pages) | Auditor server |
 | `cms-signer` (for the build computer's system) | Officers' computers |
-| `systemd/` | The units of the nightly jobs, on both servers (section 13) |
+| `systemd/` | The units of the services and of the nightly jobs (sections 10 and 13) |
+| `firewall/` | Example firewall rules of both servers (section 3) |
 | `cms-verify`, `cms-verify.exe` | Courts and defence experts, with a court package |
 | `gateway/` | The gateway, and the settings it needs on the servers (section 15) |
 | `VERSION`, `SHA256SUMS` | With the files |
 
 - `VERSION` must not end in `-dirty`. That means the copy had changes that are not in the release.
-- On each server, after copying: `sha256sum -c SHA256SUMS --ignore-missing`. Expected: `OK` on every line.
+- On each server, after copying: `sha256sum -c SHA256SUMS --ignore-missing`, in the folder that holds the copy. Expected: `OK` on every line.
+- The programs live in `/opt/cms/`. The service accounts must be able to read them, so do not copy them with a restrictive `umask`. On Server 1, from the folder that holds the copy:
+```
+sudo install -d -m 0755 /opt/cms
+sudo install -m 0755 cms-server /opt/cms/
+sudo cp -r web /opt/cms/
+sudo install -m 0644 VERSION /opt/cms/
+sudo chmod -R a+rX /opt/cms
+```
+- On the Auditor server the same, with `cms-auditor` and `web-auditor`.
 - `cms-signer` for Windows needs a C compiler for Windows (MinGW-w64): `cd server && GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc go build -trimpath ./cmd/cms-signer`. This was built on Linux; it has not been run on Windows.
 
 ## 5. PostgreSQL on Server 1
@@ -220,6 +231,14 @@ Expected from the last command: `OK` for each of the four files.
 | `main.crt`, `main.key` | Server 1, for `cms-server`: the web pages and the connection to the Auditor server | Key: the account that runs `cms-server`, mode 0600 |
 | `auditor-server.crt`, `auditor-server.key` | Auditor server, for `cms-auditor` | Key: the account that runs `cms-auditor`, mode 0600 |
 
+Put the files of Server 1 for PostgreSQL in a folder of their own (`<path>` in section 5.2), from the folder that holds them:
+```
+sudo install -d -m 0755 /etc/cms-postgresql
+sudo install -m 0644 ca.crt server.crt /etc/cms-postgresql/
+sudo install -o postgres -g postgres -m 0600 server.key /etc/cms-postgresql/
+```
+- The other files are put in place in sections 10.2 and 10.3.
+
 - `umask 077` makes every file readable by its owner only, the certificates too. A certificate is not secret. On each server give the certificates (`.crt`) mode 0644, so that the program that needs one can read it: `chmod 644 *.crt`.
 - The name in `auditor.crt` must be exactly `cms_auditor_ro`.
 - The two servers know each other by these certificates (ADR-019):
@@ -228,7 +247,7 @@ Expected from the last command: `OK` for each of the four files.
 - Note when each certificate ends. The documents do not say how certificates are renewed.
 
 ### 5.2 Settings
-Find the settings file with `SHOW config_file;`. Set these lines, then restart PostgreSQL.
+Find the settings file with `SHOW config_file;`. Set these lines, then restart PostgreSQL with `sudo systemctl restart postgresql`. `<path>` is `/etc/cms-postgresql` (section 5.1).
 
 ```
 listen_addresses = '<Server 1 internal address>'
@@ -422,11 +441,14 @@ sudo systemctl reload postgresql
 ### 8.2 What this does not do
 - A person with full control of Server 1 can change this file back. The system cannot stop that. The Auditor's checks are there to detect changes.
 - Some operating system tools sign in to PostgreSQL as `postgres`. They stop working.
+- On Debian and Ubuntu, the package's own start script tries to sign in as `postgres` after each start of PostgreSQL, about ten times, to see that the server answers. PostgreSQL starts all the same, a few seconds later. Each refused try is an **alert** on the Auditor server once section 10.4 runs. So every start or restart of PostgreSQL on Server 1 gives a group of such alerts (`postgres`, from `[local]`, refused). Check that the time is that of a start you know of, and note it.
 - Keep the operating system's administrator access to the named person.
 
 ## 9. Keys and certificates
 
 Keys are files on disk. They are never put in the database, in a backup of the database or in the code.
+
+Make each key on the server that uses it, in a folder that only the administrator can read (`sudo -i`, then `mkdir -m 0700 /root/cms-keys`). Sections 10.2 and 10.3 copy them into place. Remove the folder after section 11.3, once the sealed copies are made.
 
 | Key | Where | Rights | How it is made |
 |---|---|---|---|
@@ -524,6 +546,12 @@ Print these at installation and have them signed. A court needs them, and must n
 - A second write-once store gets a copy of the files every night (section 10.5). It must be another device than the first.
 - Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. Mount the folder of `storage` on the Auditor server **read only** (section 10.2).
 
+**Who may read the files.** `cms-server` writes them, the nightly copy reads them, and the Auditor server reads them over the network. A network file system compares account **numbers**, not names, so use one group with the same number on both servers. Choose a number that is free on both (`getent group <number>` shows nothing), and run on Server 1 and on the Auditor server:
+```
+sudo groupadd -g <number> cms-evidence
+```
+Sections 10.2, 10.3 and 10.5 put the accounts into this group and make the folders.
+
 Checks, using a test file that may stay on the storage until its retention period ends:
 1. Try to delete it as the storage administrator. Expected: refused.
 2. Try to change it from Server 1. Expected: refused.
@@ -532,12 +560,65 @@ Checks, using a test file that may stay on the storage until its retention perio
 ### 10.2 Auditor server
 Done by the person for the Auditor server.
 - Encrypted disk (section 2.1) and encrypted backups.
-- Install PostgreSQL from the operating system's packages.
-- Make an operating system account for the program, for example `cms-auditor`, with no login.
-- Copy `cms-auditor` of the release to `/opt/cms/`.
-- Store `auditor.crt`, `auditor.key`, `auditor-server.crt`, `auditor-server.key` and `ca.crt` (section 5.1).
-- Make an empty database, then run `cms-auditor install -db <URL>` as the PostgreSQL superuser. It makes the tables and the account `cms_auditor`. Then set that account's password with `\password cms_auditor` in `psql`.
-- Write the configuration file (JSON, mode 0600) with `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`, `second_storage` and `officers_listen`. The Auditor's pages need four more (below).
+- Install PostgreSQL from the operating system's packages. Its settings file is not changed.
+- Copy `cms-auditor`, `web-auditor/` and `systemd/` of the release as in section 4.
+
+1. Make the account of the program, with no login, and put it into the group of section 10.1:
+```
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms-auditor
+sudo usermod -aG cms-evidence cms-auditor
+```
+2. Put the files in place. `ca.crt`, `auditor.*` and `auditor-server.*` are those of section 5.1, `auditor-signing.key` and `auditor-totp.key` those of section 9, `roots.pem` and the lists those of section 9 on removable media:
+```
+sudo install -d -m 0755 /etc/cms-auditor /etc/cms-auditor/crl
+sudo install -m 0644 ca.crt auditor.crt auditor-server.crt roots.pem /etc/cms-auditor/
+sudo install -o cms-auditor -g cms-auditor -m 0600 auditor.key auditor-server.key auditor-signing.key auditor-totp.key /etc/cms-auditor/
+sudo install -m 0644 *.crl /etc/cms-auditor/crl/
+```
+3. Make the empty database, the tables and the account `cms_auditor`, and set that account's password. This guide calls the database `cms_auditor`.
+```
+sudo -u postgres psql -c "CREATE DATABASE cms_auditor"
+sudo -u postgres /opt/cms/cms-auditor install -db "host=/var/run/postgresql dbname=cms_auditor"
+sudo -u postgres psql -d cms_auditor
+\password cms_auditor
+\password cms_auditor_backup
+```
+4. **Let the two accounts sign in.** Find the sign-in rules file with `SHOW hba_file;`. Add these lines **above** the line `local all all peer` that the package installed, then run `sudo systemctl reload postgresql`. Without them `cms-auditor` is refused with `Peer authentication failed`.
+```
+local     cms_auditor   cms_auditor                           scram-sha-256
+local     cms_auditor   cms_auditor_backup                    scram-sha-256
+```
+5. Write `/etc/cms-auditor/cms-auditor.json`, owner `cms-auditor`, mode 0600. The ports are this guide's choice; `<SHA-256 of main.crt>` is explained below.
+```
+{
+  "listen": "<Auditor server address>:8445",
+  "officers_listen": "<Auditor server address>:8446",
+  "database": "postgres://cms_auditor:<password>@/cms_auditor?host=/var/run/postgresql",
+  "signing_key": "/etc/cms-auditor/auditor-signing.key",
+  "tls_cert": "/etc/cms-auditor/auditor-server.crt",
+  "tls_key": "/etc/cms-auditor/auditor-server.key",
+  "main_fingerprint": "<SHA-256 of main.crt>",
+  "roots": "/etc/cms-auditor/roots.pem",
+  "crl_dir": "/etc/cms-auditor/crl",
+  "main_database": "postgres://cms_auditor_ro:<password>@<Server 1 address>:5432/cms?sslmode=verify-full&sslrootcert=/etc/cms-auditor/ca.crt&sslcert=/etc/cms-auditor/auditor.crt&sslkey=/etc/cms-auditor/auditor.key",
+  "auditor_address": "<Auditor server address>",
+  "admins": {},
+  "storage": "<folder where the evidence storage is mounted, read only>",
+  "second_storage": "<folder where the second store is mounted, read only>"
+}
+```
+6. Run it as a service:
+```
+sudo cp systemd/cms-auditor.service /etc/systemd/system/
+sudo systemctl edit cms-auditor.service    # only if the storage is mounted: [Unit] RequiresMountsFor=<both folders>
+sudo systemctl daemon-reload
+sudo systemctl enable --now cms-auditor
+journalctl -u cms-auditor
+```
+Expected: `listening on` the address of `listen`, and the lists `revocation list stored`.
+
+**The entries of the configuration file**
+- `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins` and `storage` are required. The Auditor's pages need four more (below).
   - `officers_listen` is the address and port for the officers' signing programs, for example `"<Auditor server address>:8446"`. Use a port of its own, not the port of `listen`. Without it signing programs cannot check receipts and IOs cannot collect reports; the log warns of this at start. Open this port to the officers' computers only.
   - `tls_cert` and `tls_key` are `auditor-server.crt` and `auditor-server.key`.
   - `main_database` is the address of the main database, signed in as `cms_auditor_ro`, the read-only account of section 6. It holds that account's password, so the file must stay readable by its owner only. It must say `sslmode=verify-full`. In one line:
@@ -545,9 +626,9 @@ Done by the person for the Auditor server.
   - Write characters such as `@ : / ? # %` in the password in percent form (for example `%40` for `@`).
   - `database` is the Auditor's own database, signed in as `cms_auditor`. It is not the main database.
   - `main_fingerprint` is the SHA-256 of `main.crt` (section 5.1): `openssl x509 -in main.crt -outform DER | sha256sum`.
-  - The account `cms-auditor` must be able to read every file that this configuration names, and the lists in `crl_dir`. Give it the key files and the configuration file (mode 0600).
+  - The account `cms-auditor` must be able to read every file that this configuration names, and the lists in `crl_dir`. Each new list copied there needs mode 0644.
   - `roots` is a PEM file with the root certificates that officers' DSC certificates must lead to (the CCA root). Bring it on removable media. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
-  - `storage` is the folder where the evidence storage is mounted on the Auditor server. Mount it read only. The account that runs `cms-auditor` must be able to list the folder and read the files in it: the files are written by `cms-server`, so give that account the matching group on the storage. A folder or file that cannot be read raises an alert.
+  - `storage` is the folder where the evidence storage is mounted on the Auditor server. Mount it read only. The account that runs `cms-auditor` must be able to list the folder and read the files in it: the files are written by `cms-server`; the group `cms-evidence` of section 10.1 gives this right. A folder or file that cannot be read raises an alert.
   - `second_storage` is the folder where the **second** store is mounted on the Auditor server, also read only, with the same rights to read. Without it the Auditor does not watch the copy, and its log warns of this at start.
   - `auditor_address` is the IP address of the Auditor server as Server 1 sees it: the address in the `cms_auditor_ro` line of section 8.1.
   - `admins` names each Super Admin's database account and the IP address of the gateway, as in section 8.1. For example: `"admins": {"cms_admin_asha": "<gateway address>"}`. Write `{}` if there is none.
@@ -555,7 +636,6 @@ Done by the person for the Auditor server.
   - `cms-auditor` reads the folder at start and every few seconds after. A new list is used without a restart. A broken or older file never replaces a good list; the log names it.
   - `cms-auditor serve` does not start when the folder holds no list, or a file that cannot be read.
   - While the newest list of an authority is past its next update, the Auditor marks every block signed with a DSC of that authority "late".
-- Start it with `cms-auditor serve -config <file>`.
 - While it runs it compares the main database with its own copy every 30 seconds, and every hour checks everything and signs a checkpoint.
 - Watch the free disk space of its database. Records are only added. The table `checks` grows by about 2,900 rows a day, `db_log` with every command of the main database, and `file_checks` and `clock_checks` with every night's file check and every report of the clock.
 - It keeps the audit log that Server 1 sends: every action and every refused attempt.
@@ -579,16 +659,16 @@ Done by the person for the Auditor server.
 2. Make `auditor-totp.key` (section 9).
 3. Add four entries to the configuration file. Give all four, or none.
 ```
-  "screens_listen": "<Auditor server address>:<port for the pages>",
-  "screens_origin": "https://<Auditor server address>:<port for the pages>",
+  "screens_listen": "<Auditor server address>:8448",
+  "screens_origin": "https://<Auditor server address>:8448",
   "totp_key": "/etc/cms-auditor/auditor-totp.key",
   "web": "/opt/cms/web-auditor"
 ```
-  - `screens_listen` is a port of its own, not the one of `listen` or of `officers_listen`.
+  - `screens_listen` is a port of its own, not the one of `listen`, of `officers_listen` or of `gateway_listen` (section 15.5, which uses 8447).
   - `screens_origin` is the address the Auditor types in the browser, in small letters, with no `/` at the end and without `:443`.
   - No key file, the configuration file or the storage may be inside the `web` folder.
 4. The pages use the certificate of `tls_cert` and `tls_key` (`auditor-server.crt`). It already names the address of the server (section 5.1). The Auditor's computer must trust `ca.crt`.
-5. Start `cms-auditor serve` again. The pages ask for no client certificate. They answer no request of Server 1, and the port of `listen` answers no request of a browser.
+5. Start the service again (`sudo systemctl restart cms-auditor`). The pages ask for no client certificate. They answer no request of Server 1, and the port of `listen` answers no request of a browser.
 6. On the Auditor's computer, start the signing program with both addresses (section 12).
 
 **The first set-up of the Auditor's account.** The account on this server is separate from the account on Server 1: another password and another secret on the authenticator device. Only a user whose record in the ledger says `auditor`, and is open, can set one up. So do it after installation (section 11).
@@ -601,30 +681,43 @@ Done by the person for the Auditor server.
 - A password that is set cannot be replaced.
 
 **The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
-1. Set its password with `\password cms_auditor_backup` in `psql`.
-2. Add its line to the sign-in rules file of the Auditor server (find it with `SHOW hba_file;`), above any line that would match it first. Then reload PostgreSQL.
+1. Its password and its sign-in line are set in steps 3 and 4 above.
+2. Make an operating system account with no login. It must be able to **write** the backup store and nothing else. It must not read the keys or the configuration of `cms-auditor`.
 ```
-local     <Auditor database>   cms_auditor_backup                 scram-sha-256
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms-auditor-backup
+sudo install -d -m 0755 /etc/cms-auditor-backup
+sudo install -d -o cms-auditor-backup -g cms-auditor-backup -m 0700 <folder of the backup store>
 ```
-3. Make an operating system account `cms-auditor-backup`, with no login. It must be able to **write** the backup store and nothing else. It must not read the keys or the configuration of `cms-auditor`.
-4. Copy `backup.pub` (section 9) to `/etc/cms-auditor-backup/`. Write `/etc/cms-auditor-backup/backup.json`, owner `cms-auditor-backup`, mode 0600:
+3. Copy `backup.pub` (section 9) to `/etc/cms-auditor-backup/`. Write `/etc/cms-auditor-backup/backup.json`, owner `cms-auditor-backup`, mode 0600:
 ```
 {
-  "database": "postgres://cms_auditor_backup:<password>@/<Auditor database>?host=/var/run/postgresql",
+  "database": "postgres://cms_auditor_backup:<password>@/cms_auditor?host=/var/run/postgresql",
   "public_key": "/etc/cms-auditor-backup/backup.pub",
   "dir": "<folder of the backup store>"
 }
 ```
-5. Install the units `cms-auditor-backup.service` and `.timer` as in section 13.
+4. Install the units `cms-auditor-backup.service` and `.timer` as in section 13.
 
 - The signing key, the TLS key, the key of the authenticator secrets (`totp_key`) and the configuration files are **not** in the backup. Keep sealed copies of them (section 9).
 
 ### 10.3 `cms-server` on Server 1
 Do this after section 8.
 
-1. Make an operating system account for the program, for example `cms`, with no login.
-2. Copy `cms-server` and the folder `web` to `/opt/cms/`. The account `cms` must be able to read them, not change them.
-3. Put the keys, certificates and `roots.pem` in `/etc/cms/`, and make the folder `/etc/cms/crl` for the lists. Give the key files to `cms`. The account `cms` must be able to read the certificates, `roots.pem`, `auditor-signing.pub` and the lists (mode 0644), and to write the folder of `storage`.
+1. Make the account of the program, with no login, and put it into the group of section 10.1:
+```
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms
+sudo usermod -aG cms-evidence cms
+```
+2. `cms-server` and the folder `web` are in `/opt/cms/` (section 4). The account `cms` can read them, not change them.
+3. Put the files in place (`main.*` of section 5.1; the keys, `roots.pem`, the lists and `auditor-signing.pub` of section 9), and make the folder of the evidence files on the storage. The `2` in `2750` gives every file the group.
+```
+sudo install -d -m 0755 /etc/cms /etc/cms/crl
+sudo install -m 0644 main.crt roots.pem auditor-signing.pub /etc/cms/
+sudo install -m 0644 *.crl /etc/cms/crl/
+sudo install -o cms -g cms -m 0600 main.key /etc/cms/
+sudo install -o cms -g cms -m 0400 totp.key lockpin.key /etc/cms/
+sudo install -d -o cms -g cms-evidence -m 2750 <folder on the write-once storage>
+```
 4. Write `/etc/cms/cms-server.json`, owner `cms`, mode 0600. It holds the database password.
 
 ```
@@ -657,31 +750,28 @@ sudo -u cms /opt/cms/cms-server check -config /etc/cms/cms-server.json
 ```
 Expected: `the configuration and the installation are in order`. A refusal names the entry to correct.
 
-6. Run it as a service. Put this in `/etc/systemd/system/cms-server.service` (not tried):
+6. Run it as a service. The unit is in `systemd/` of the release. The folder of `storage` is the site's own, so it is added in a drop-in:
+```
+sudo cp systemd/cms-server.service /etc/systemd/system/
+sudo systemctl edit cms-server.service
+```
+In the editor, between the two comment lines, write:
 ```
 [Unit]
-Description=Case Management System server
-After=postgresql.service network-online.target
-Wants=network-online.target
+RequiresMountsFor=<folder on the write-once storage>
 
 [Service]
-User=cms
-ExecStart=/opt/cms/cms-server serve -config /etc/cms/cms-server.json
-Restart=on-failure
-RestartSec=10
-TimeoutStopSec=60
-NoNewPrivileges=yes
-ProtectSystem=strict
 ReadWritePaths=<folder on the write-once storage>
-# The web server must not read the database log:
-InaccessiblePaths=/var/log/cms-postgresql
-# Only for port 443:
+# Only if `listen` uses port 443:
 # AmbientCapabilities=CAP_NET_BIND_SERVICE
-
-[Install]
-WantedBy=multi-user.target
 ```
-Then `sudo systemctl enable --now cms-server` and `journalctl -u cms-server`.
+Then:
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now cms-server
+journalctl -u cms-server
+```
+Expected: `listening`, and no "Auditor cannot be reached". Without the drop-in an upload is refused, because the service cannot write the storage.
 
 **What the program does at start**
 - It does not start if a configuration entry is wrong, the database is not up to date, or the check of the whole ledger fails. **A failed ledger check is an incident:** tell the Lab Manager and the Auditor, and change nothing.
@@ -711,28 +801,14 @@ sudo install -o cms-dblog -g cms-dblog -m 0600 /etc/cms/main.key /etc/cms-dblog/
   "tls_key": "/etc/cms-dblog/main.key"
 }
 ```
-3. Put this in `/etc/systemd/system/cms-dblog.service` (not tried):
+3. Run it as a service. The unit is in `systemd/` of the release and needs no change.
 ```
-[Unit]
-Description=Sends the database log to the Auditor server
-After=postgresql.service network-online.target
-Wants=network-online.target
-
-[Service]
-User=cms-dblog
-ExecStart=/opt/cms/cms-server dblog -config /etc/cms-dblog/dblog.json
-StateDirectory=cms-dblog
-StateDirectoryMode=0700
-Restart=always
-RestartSec=5
-NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=yes
-
-[Install]
-WantedBy=multi-user.target
+sudo cp systemd/cms-dblog.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cms-dblog
+journalctl -u cms-dblog
 ```
-Then `sudo systemctl enable --now cms-dblog` and `journalctl -u cms-dblog`.
+Expected: `sending the database log`.
 
 - At its first start it sends the whole log. The work done during installation then appears as alerts. Note them in the installation record.
 - If it stops, the Auditor raises an alert after about one minute. When it starts again it goes on where it stopped; nothing is lost while the log files are still there.
@@ -741,8 +817,15 @@ Then `sudo systemctl enable --now cms-dblog` and `journalctl -u cms-dblog`.
 ### 10.5 Nightly copy to the second store (`cms-server filecopy`)
 Do this on Server 1.
 
-1. Make an operating system account `cms-backup`, with no login. It must be able to **read** the folder of `storage` and to **write** the second store. It must not be able to change the files of `storage`.
-2. Make `/etc/cms-backup/`. Write `/etc/cms-backup/filecopy.json`, owner `cms-backup`, mode 0600:
+1. Make an account with no login. It must be able to **read** the folder of `storage` (the group of section 10.1 gives this) and to **write** the second store. It must not be able to change the files of `storage`. Make the folders:
+```
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms-backup
+sudo usermod -aG cms-evidence cms-backup
+sudo install -d -m 0755 /etc/cms-backup
+sudo install -d -o cms-backup -g cms-evidence -m 2750 <folder on the second write-once store>
+sudo install -d -o cms-backup -g cms-backup -m 0700 <folder of the backup store>
+```
+2. Write `/etc/cms-backup/filecopy.json`, owner `cms-backup`, mode 0600:
 ```
 {
   "database": "postgres://cms_backup:<password>@/cms?host=/var/run/postgresql",
@@ -918,7 +1001,7 @@ Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
 }
 ```
 
-**The units.** The release holds them in the folder `systemd/`. They need no change. The folder that a job writes to is the site's own, so it is added in a drop-in.
+**The units.** The release holds them in the folder `systemd/`. They need no change. Copy them from `systemd/` of the release. The folder that a job writes to is the site's own, so it is added in a drop-in.
 
 | Server | Units | Time | Drop-in names |
 |---|---|---|---|
@@ -931,7 +1014,7 @@ On Server 1, for the backup:
 sudo cp systemd/cms-backup.service systemd/cms-backup.timer /etc/systemd/system/
 sudo systemctl edit cms-backup.service
 ```
-In the editor, write the drop-in (it is saved as `cms-backup.service.d/override.conf`):
+In the editor, write the drop-in **between the two comment lines** that the editor shows (it is saved as `cms-backup.service.d/override.conf`):
 ```
 [Unit]
 RequiresMountsFor=<folder of the backup store>

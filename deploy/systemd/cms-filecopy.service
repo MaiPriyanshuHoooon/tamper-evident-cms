@@ -1,6 +1,6 @@
 # Copy of the evidence files to the second store
-# Installation guide, section 13. The folder that this job writes to is the site's own: give it in a drop-in,
-# cms-filecopy.service.d/site.conf. A run that fails leaves the unit failed: see systemctl --failed and journalctl -u cms-filecopy.
+# Installation guide, section 13. The folder that this job writes to is the site's own: give it in a drop-in
+# (systemctl edit cms-filecopy.service). A run that fails leaves the unit failed: see systemctl --failed and journalctl -u cms-filecopy.
 [Unit]
 Description=Copy of the evidence files to the second store
 After=postgresql.service

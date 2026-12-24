@@ -1,6 +1,6 @@
 # Encrypted backup of the Auditor's database
-# Installation guide, section 13. The folder that this job writes to is the site's own: give it in a drop-in,
-# cms-auditor-backup.service.d/site.conf. A run that fails leaves the unit failed: see systemctl --failed and journalctl -u cms-auditor-backup.
+# Installation guide, section 13. The folder that this job writes to is the site's own: give it in a drop-in
+# (systemctl edit cms-auditor-backup.service). A run that fails leaves the unit failed: see systemctl --failed and journalctl -u cms-auditor-backup.
 [Unit]
 Description=Encrypted backup of the Auditor's database
 After=postgresql.service

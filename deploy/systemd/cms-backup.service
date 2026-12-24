@@ -1,6 +1,6 @@
 # Encrypted backup of the database
-# Installation guide, section 13. The folder that this job writes to is the site's own: give it in a drop-in,
-# cms-backup.service.d/site.conf. A run that fails leaves the unit failed: see systemctl --failed and journalctl -u cms-backup.
+# Installation guide, section 13. The folder that this job writes to is the site's own: give it in a drop-in
+# (systemctl edit cms-backup.service). A run that fails leaves the unit failed: see systemctl --failed and journalctl -u cms-backup.
 [Unit]
 Description=Encrypted backup of the database
 After=postgresql.service
