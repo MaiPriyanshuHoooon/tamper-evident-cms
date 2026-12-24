@@ -73,7 +73,13 @@ function EndEarly({ appointment }: { appointment: Appointment }) {
   );
 }
 
-export function ActingView({ role, data, users }: { role: Role; data: { appointments: Appointment[] }; users: Users }) {
+/** The answer of GET /api/acting. A waiting row has the proposal of the new appointment or of the early end. */
+export interface Acting {
+  appointments: Appointment[];
+  waiting?: (Appointment & { ends?: boolean })[];
+}
+
+export function ActingView({ role, data, users }: { role: Role; data: Acting; users: Users }) {
   const admin = role === "super_admin";
   return (
     <>
@@ -99,19 +105,36 @@ export function ActingView({ role, data, users }: { role: Role; data: { appointm
               : "A proposal that waits for you is under Waiting for your signature, on your first page."}
           </Note>
         </Card>
+        {!!data.waiting?.length && (
+          <Card title="Waiting for confirmation" note="Not in force until a second officer confirms it">
+            <Table
+              label="Proposals that wait for confirmation"
+              empty=""
+              rows={data.waiting}
+              rowKey={(a) => a.proposal}
+              columns={[
+                { head: "Proposal", cell: (a) => (a.ends ? "Early end" : "New appointment") },
+                { head: "Acting officer", cell: (a) => <strong>{a.name}</strong> },
+                { head: "For", cell: (a) => a.for_name },
+                { head: "In the role", cell: (a) => ROLE_NAMES[a.role] ?? a.role },
+                { head: "Days", cell: days },
+              ]}
+            />
+          </Card>
+        )}
         {admin && <AppointForm users={users} />}
       </div>
     </>
   );
 }
 
-function AdminActing({ data }: { data: { appointments: Appointment[] } }) {
+function AdminActing({ data }: { data: Acting }) {
   const [load, retry] = useLoad<UsersPage>("/api/users");
   return <Loaded load={load} retry={retry}>{(d) => <ActingView role="super_admin" data={data} users={d.users} />}</Loaded>;
 }
 
 export function ActingScreen({ role }: { role: Role }) {
-  const [load, retry] = useLoad<{ appointments: Appointment[] }>("/api/acting");
+  const [load, retry] = useLoad<Acting>("/api/acting");
   return (
     <Loaded load={load} retry={retry}>
       {(d) => (role === "super_admin" ? <AdminActing data={d} /> : <ActingView role={role} data={d} users={[]} />)}

@@ -17,7 +17,7 @@ How to maintain this file:
 4. Six roles with separate rights: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor and Super Admin; each user holds exactly one role; access denied by default, with each function listing the roles allowed. <!-- FR-AUTH-02, FR-AUTH-03 | planned -->
 5. Sign-in with user ID, password, one-time code from an authenticator device and Digital Signature Certificate (DSC) check; no outside service used; every sign-in, including failed attempts, recorded. <!-- FR-AUTH-01, FR-AUTH-04 | shipped -->
 6. After 30 minutes idle the officer's DSC token is locked, but the officer stays signed in; the next signature asks for the PIN again. Sign-out or removing the token ends both the sign-in and the signing sitting. <!-- FR-AUTH-05 | shipped -->
-7. A Lab Manager or Team Lead can hand duties to a named acting officer for fixed dates. The change is confirmed in two steps, ends by itself on the last date, and every action of the acting officer shows "acting for". The rules on self-review still apply. <!-- FR-AUTH-06 | shipped P2 -->
+7. A Lab Manager or Team Lead can hand duties to a named acting officer for fixed dates. The change is confirmed in two steps (a proposal that waits is listed as waiting), ends by itself on the last date, and every action of the acting officer shows "acting for". The rules on self-review still apply. <!-- FR-AUTH-06 | shipped P2 -->
 
 ## 2. Case and Evidence Intake
 1. Case registration with case reference, date, unit, Investigating Officer, nature of offence, examination required and requested priority with reason. <!-- FR-CASE-01 | planned -->

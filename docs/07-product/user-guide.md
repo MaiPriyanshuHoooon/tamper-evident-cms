@@ -167,6 +167,8 @@ A Team Lead can act for the Lab Manager. An Analyst can act for a Team Lead. It 
 1. **Super Admin:** open **Acting officers**. Choose the officer who is away, the acting officer, the first day and the last day. The first day is tomorrow or later. Select **Sign**.
 2. **Lab Manager** (when a Team Lead is away) or **Auditor** (when the Lab Manager is away): open the proposal on your first page. Check both officers and the days. Select **Confirm and sign**.
 
+Until then the page **Acting officers** shows the proposal under **Waiting for confirmation**, also a proposed early end. A proposal cannot be taken back. It gives no rights while it waits.
+
 **To end it early:** the Super Admin selects **End early** beside the appointment. The same second officer confirms it. It ends at that moment.
 
 **As the acting officer**

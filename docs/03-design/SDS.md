@@ -445,7 +445,7 @@ The **signed count** is the Auditor's signature over the case, its number of blo
 - **In force** at a time when it was confirmed by an earlier block, not ended by an earlier block, `from` <= time < `until`, and both persons are active with the needed roles.
 - **A block of an acting officer** has `for` in its content and the role acted in as `role`. It is accepted only if the appointment is in force at the saving time, the actor could not take the action in the own role, and the actor is not on both sides of it. Server, rebuild, Auditor and court package use the same check. A court package holds the appointment, its early end if it had one, and the registration of the officer acted for.
 - **Requests.** Routes that an acting officer may use are marked. The server looks up the appointment at each request and checks the signatures of its two blocks. The session keeps its own role.
-- **Pages.** `GET /api/me` adds `acting`. `GET /api/dashboard?as=<role>` gives the dashboard of the role acted in. `GET /api/acting` lists appointments for the Super Admin, Lab Manager and Auditor.
+- **Pages.** `GET /api/me` adds `acting`. `GET /api/dashboard?as=<role>` gives the dashboard of the role acted in. `GET /api/acting` lists appointments for the Super Admin, Lab Manager and Auditor, and apart from them (`waiting`) the proposals that can still be confirmed.
 - `limit:` once an appointment was ever proposed, every user block is read for each such request. A table of appointments built from the blocks would remove that.
 
 ## 4. Merkle trees (RFC 6962)

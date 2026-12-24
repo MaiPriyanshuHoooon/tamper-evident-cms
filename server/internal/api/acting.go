@@ -117,7 +117,8 @@ func rowOfAppointment(a users.Appointment, names map[string]string) actingRow {
 		From: a.From.UTC().Format(stamp), Until: a.Until.UTC().Format(stamp)}
 }
 
-// acting lists the appointments that are confirmed and not over, for those who propose and confirm them.
+// acting lists the appointments that are confirmed and not over, and apart from them the proposals that wait for a
+// second officer and can still be confirmed, for those who propose and confirm them.
 func (l *lists) acting(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
 		_, names, _, err := people(ctx, tx)
@@ -138,7 +139,20 @@ func (l *lists) acting(w http.ResponseWriter, r *http.Request, _ *auth.Session) 
 			row.Proposal, row.UserID, row.Name = a.Proposal, a.UserID, names[a.UserID]
 			out = append(out, row)
 		}
-		return m{"appointments": out}, nil
+		pending, err := users.Pending(blocks)
+		if err != nil {
+			return nil, err
+		}
+		waiting := []actingRow{}
+		for _, p := range pending {
+			if p.Acting == nil || !l.cfg.Now().Before(p.Acting.Until) {
+				continue
+			}
+			row := rowOfAppointment(*p.Acting, names)
+			row.Proposal, row.UserID, row.Name, row.Ends = p.ID, p.Record.UserID, names[p.Record.UserID], p.Ends != ""
+			waiting = append(waiting, row)
+		}
+		return m{"appointments": out, "waiting": waiting}, nil
 	})
 }
 
