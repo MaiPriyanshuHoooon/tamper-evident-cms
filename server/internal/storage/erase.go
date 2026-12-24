@@ -84,8 +84,8 @@ func (s *Store) Here(sha [32]byte) (bool, error) {
 	return err == nil, err
 }
 
-// erased lists the files that an erasure has set out to remove.
-func (s *Store) erased(ctx context.Context) (map[[32]byte]bool, error) {
+// Erased lists the files that an erasure has set out to remove.
+func (s *Store) Erased(ctx context.Context) (map[[32]byte]bool, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT sha256 FROM erased_files`)
 	if err != nil {
 		return nil, err

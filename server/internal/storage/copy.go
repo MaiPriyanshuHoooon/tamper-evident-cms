@@ -65,7 +65,7 @@ func (s *Store) CopyTo(ctx context.Context, second string, fault func(sha string
 			return out, err
 		}
 	}
-	erased, err := s.erased(ctx)
+	erased, err := s.Erased(ctx)
 	if err != nil {
 		return out, fmt.Errorf("storage: read the list of erased files: %w", err)
 	}

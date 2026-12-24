@@ -130,6 +130,36 @@ func (g Guard) FilesLeft(blocks []ledger.Block) (int, error) {
 	return left, nil
 }
 
+// inSecond refuses when a file that is to go is in the storage and not in the second store: that folder is not the
+// one that the nightly copy fills, or the copy has not run since the file was taken in. A file that an earlier run
+// noted can rightly be gone there: that run removed it from the second store first and did not finish.
+//
+// limit: a file that was erased once and then taken in again is noted already, and is not looked for.
+func (g Guard) inSecond(second string, u fileUses, counted map[string]bool, noted map[[32]byte]bool) error {
+	other := &storage.Store{Dir: second}
+	for _, sha := range u.files() {
+		if !u.due(sha, counted) || noted[sha] {
+			continue
+		}
+		here, err := g.Files.Here(sha)
+		if err != nil {
+			return fmt.Errorf("workflow: look for file %x: %w", sha, err)
+		}
+		if !here {
+			continue
+		}
+		there, err := other.Here(sha)
+		if err != nil {
+			return fmt.Errorf("workflow: look for file %x in the second store: %w", sha, err)
+		}
+		if !there {
+			return fmt.Errorf("workflow: erase: nothing is removed: file %x is in the storage and not in the second store "+
+				"%s (is this the right folder? has filecopy run since the file was taken in?)", sha, second)
+		}
+	}
+	return nil
+}
+
 // periodEnded refuses an order on the ground of the period unless the Auditor received it after the last day kept,
 // in India: the day of saving is that of the main server's clock, which can be ahead. A late receipt is not refused
 // as such. An order refused here stays refused: the day of its receipt does not change.
@@ -240,6 +270,12 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 		counted[ref] = true
 	}
 
+	// What earlier runs set out to remove. Only an erasure adds to it, and no other runs now.
+	noted, err := g.Files.Erased(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("workflow: erase: read the list of erased files: %w", err)
+	}
+
 	// The files are removed under the ledger lock, and the blocks are read again under it, so that no case can
 	// come to name a file between the reading and the removal.
 	tx, err := g.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
@@ -266,6 +302,11 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 	now, err := readUses(ctx, tx)
 	if err != nil {
 		return nil, err
+	}
+	if second != "" {
+		if err := g.inSecond(second, now, counted, noted); err != nil {
+			return nil, errors.Join(append(errs, err)...)
+		}
 	}
 	did := map[string]*Erasure{}
 	for ref := range now.erased {

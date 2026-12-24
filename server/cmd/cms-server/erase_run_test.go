@@ -170,3 +170,44 @@ func TestEraseRun_SaysWhichFilesStayAndWhichCaseWasRefused_FR_RET_02(t *testing.
 		t.Errorf("a refused case is said to have nothing left:\n%s", out)
 	}
 }
+
+// A second store that lacks a file is not the one the nightly copy fills, or the copy has not run: nothing is
+// removed. A run that stopped between the two stores is finished by the next run.
+func TestEraseRun_AWrongSecondStoreRemovesNothing_FR_RET_02_NFR_AVL_02(t *testing.T) {
+	s := newEraseSite(t)
+	s.orderBoth(t)
+	other := t.TempDir() // a store with the mark, but another one
+	if err := os.WriteFile(filepath.Join(other, storage.MarkName), nil, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	s.files.config["second_storage"] = other
+	s.refusedErase(t, "not in the second store", "filecopy")
+
+	// One file is missing from the right store: the copy has not run since it was taken in.
+	s.files.config["second_storage"] = s.second
+	if err := os.Remove(filepath.Join(s.second, courttest.Erased[0])); err != nil {
+		t.Fatal(err)
+	}
+	s.refusedErase(t, courttest.Erased[0], "not in the second store")
+	wantFiles(t, s.second, len(courttest.Erased)-1, "second store")
+}
+
+func TestEraseRun_ARunThatStoppedAfterTheSecondStoreIsFinished_FR_RET_02(t *testing.T) {
+	s := newEraseSite(t)
+	s.orderBoth(t)
+	// As a run that stopped: it noted the file and removed it from the second store, not yet from the storage.
+	sha, err := hex.DecodeString(courttest.Erased[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.App.Exec(`INSERT INTO erased_files (sha256, alg, removed_at) VALUES ($1, 'SHA-256', now())`, sha); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(s.second, courttest.Erased[0])); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := s.erase(t); code != 0 {
+		t.Fatalf("exit code %d:\n%s", code, out)
+	}
+	wantFiles(t, s.Dir, 0, "storage")
+}
