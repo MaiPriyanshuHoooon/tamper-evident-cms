@@ -218,7 +218,10 @@ func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt
 	case actionRetention:
 		return checkRetention(c, prior)
 	case actionErasure:
-		return checkErasure(ctx, files, c, savedAt, prior, who)
+		if err := checkErasure(ctx, files, c, savedAt, prior, who); err != nil {
+			return err
+		}
+		return checkSelfReview(c, prior)
 	case actionReport:
 		return checkReport(ctx, files, c, cur, prior)
 	case actionResealed:

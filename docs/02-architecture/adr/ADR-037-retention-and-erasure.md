@@ -9,6 +9,7 @@
 ## Decision
 - **Period:** `case.retention_set`, signed by the Lab Manager: the last day kept (IST) and a reason. Only to a later day. No default period.
 - **Order:** `erasure.ordered`, one block signed by the Lab Manager and then a Team Lead. Closed cases only, never on hold or reopened. No acting officer.
+- **Self-review (FR-WF-11):** neither signer was the IO or took part in the examination. The Lab Manager also did no technical review. Arrival photographs taken at acceptance do not bar the Lab Manager, as acceptance does not bar a release.
 - **The order removes nothing.** The block is saved and receipted first. `cms-server erase`, run by hand on the main server, removes the files.
 - **The command removes only** when the Auditor answers, every block of the case has a receipt, there is no hold and the records are unchanged. It can be run again after a stop.
 - **A file that several cases name** goes only when each of them has an order. The file of a court order stays.

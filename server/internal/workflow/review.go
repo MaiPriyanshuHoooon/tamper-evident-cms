@@ -28,11 +28,14 @@ var ErrSelfReview = errors.New("workflow: a person may not review work of the ca
 // checkSelfReview refuses an actor who did earlier work of the case that the action may not follow (FR-WF-11).
 // Whoever registered the case or was its IO may not accept, reject, review or release it. The technical review is
 // also refused to an author of a report, and the final review to an author and to a technical reviewer. "Not
-// examined" is refused to an author of a report and to whoever signed a mismatch of one of its items. It reads
-// prior, the blocks of the case before this one, not the working tables.
+// examined" is refused to an author of a report and to whoever signed a mismatch of one of its items. An erasure
+// removes the files of the examination, so neither of its two signers may have taken part in it; the Lab Manager
+// is also judged as at the final review. It reads prior, the blocks of the case before this one, not the working
+// tables.
 func checkSelfReview(c cases.Content, prior *cases.Log) error {
 	var barred []string
 	var marks []string // the items of item.not_examined
+	var second string  // the second signer of erasure.ordered
 	switch c.Action {
 	case actionReviewApproved, actionReviewReturned:
 		barred = []string{actionReport}
@@ -44,22 +47,32 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 			return err
 		}
 		barred, marks = []string{actionReport}, a.Items
+	case actionErasure:
+		o, err := parseErasure(c.Data)
+		if err != nil {
+			return err
+		}
+		barred = []string{actionReceived, actionImaged, actionMismatch, actionReport, actionResealed}
+		second = o.TeamLead
 	}
 	if c.Action != actionNotExamined {
 		ios, err := caseIOs(prior)
 		if err != nil {
 			return err
 		}
-		if slices.Contains(ios, c.Actor) {
-			return fmt.Errorf("%w: %q is or was the IO of the case", ErrSelfReview, c.Actor)
+		for _, who := range []string{c.Actor, second} {
+			if slices.Contains(ios, who) {
+				return fmt.Errorf("%w: %q is or was the IO of the case", ErrSelfReview, who)
+			}
 		}
 	}
 	for _, b := range prior.Blocks {
 		p := b.Content
-		if p.Actor != c.Actor {
+		if p.Actor != c.Actor && p.Actor != second {
 			continue
 		}
-		did := slices.Contains(barred, p.Action)
+		did := slices.Contains(barred, p.Action) || c.Action == actionErasure && p.Actor == c.Actor &&
+			(p.Action == actionReviewApproved || p.Action == actionReviewReturned)
 		if p.Action == actionMismatch && marks != nil {
 			a, err := actionOf(p)
 			if err != nil {
@@ -68,7 +81,7 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 			did = slices.ContainsFunc(a.Items, func(m string) bool { return slices.Contains(marks, m) })
 		}
 		if did {
-			return fmt.Errorf("%w: %q did %s in block %d", ErrSelfReview, c.Actor, p.Action, b.N)
+			return fmt.Errorf("%w: %q did %s in block %d", ErrSelfReview, p.Actor, p.Action, b.N)
 		}
 	}
 	return nil
