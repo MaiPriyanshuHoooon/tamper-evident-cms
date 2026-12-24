@@ -324,7 +324,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 2. Choose another month to see it.
 
 - **Turnaround:** the average time from the submission that was accepted to the first release of the report. It counts in the month of that release.
-- **Time at each step:** how long cases stayed at each step. A stay counts in the month in which it ended. A step that is still going on is not counted.
+- **Time at each step:** how long cases stayed at each step. A stay counts in the month in which it ended. A step that is still going on is not counted. The work on an amended report is counted too.
 - **Cases sent back:** each rejected submission, by the unit that registered it, with the reason.
 - The figures are counted from the ledger. They name no officer.
 - If a stored record of a case cannot be read, the page shows no figures and says so. Tell the Auditor.

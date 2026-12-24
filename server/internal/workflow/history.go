@@ -5,7 +5,6 @@ package workflow
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 )
@@ -32,11 +31,6 @@ func checkAnalyst(actor string, marks []string, prior *cases.Log) error {
 	}
 	return nil
 }
-
-// A reopening saved from this time on ends a naming for re-sealing. An earlier one is judged by the rule of its
-// time, under which the officer named for re-sealing also signed the amended report: such a block must stay valid
-// on rebuild and at the Auditor (ADR-036).
-var reopeningEndsResealNaming = time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 
 // assignedAnalysts maps each item mark to the analyst who has it now: the one of its latest items.assigned or
 // item.reassigned block, or the one named after it by item.reseal_assigned. A reopening takes the item back from an
@@ -66,9 +60,6 @@ func assignedAnalysts(prior *cases.Log) (map[string]string, error) {
 				by[a.Mark], examiner[a.Mark] = a.Analyst, a.Analyst
 			}
 		case actionReopened:
-			if b.Envelope.SavedAt.Before(reopeningEndsResealNaming) {
-				break
-			}
 			var marks []string
 			marks, _, err = parseReopen(c.Data)
 			for _, m := range marks {

@@ -1,8 +1,7 @@
 package workflow_test
 
 // F10.2 (FR-WF-16, FR-WF-18, ADR-036): the report of a reopened item, first or amended, is signed by the analyst
-// of its latest assignment or change of analyst, never by one named only for re-sealing. A reopening saved before
-// 25 December 2026 is judged by the rule of its time, so that no saved block becomes a fault.
+// of its latest assignment or change of analyst, never by one named only for re-sealing.
 
 import (
 	"context"
@@ -26,8 +25,7 @@ func TestCheck_WhoSignsAnAmendedReport_FR_WF_16_FR_WF_18(t *testing.T) {
 		author, refused audittest.Actor
 	}{
 		// AN examined M-1; AN2 was then named to re-seal it.
-		{"reopened from the date on", time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), audittest.AN, audittest.AN2},
-		{"reopened before the date", time.Date(2026, 12, 24, 23, 0, 0, 0, time.UTC), audittest.AN2, audittest.AN},
+		{"reopened after a naming for re-sealing", time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), audittest.AN, audittest.AN2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := audittest.NewChain(t)

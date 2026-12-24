@@ -845,7 +845,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 - The Auditor checks role, case, state and time for every action (FR-AUD-11). For a session action there is no signature to check; a block marked "session" for a DSC action is refused (§3.6).
 - **Amended report (FR-WF-16, ADR-036):** `case.reopened` moves the named items back to Verified. The old report stays, and the new version says what changed.
   - While reopened, `record.corrected`, `item.reassigned` and `secret.revealed` are refused, and so is every item action on an item that was not named. The case state is derived from the named items only.
-  - The reopening ends a naming for re-sealing: the report of a reopened item is signed by the analyst of its latest `items.assigned` or `item.reassigned` (a reopening saved before 25 December 2026 is judged as it was then, ADR-036).
+  - The reopening ends a naming for re-sealing: the report of a reopened item is signed by the analyst of its latest `items.assigned` or `item.reassigned`.
   - `report.signed` then carries `changes`, one text for each reopened item, and no file signed before the reopening.
   - `report.released` lists every item: the named ones with their new report, the others as last released. It gives each item back its earlier custody state.
   - `report.downloaded` stays allowed and takes the last release.
