@@ -414,8 +414,14 @@ export function AttachAgain({ files, onLeaveOut }: { files: Again[]; onLeaveOut:
   );
 }
 
+/** A draft is kept only until the case is signed: the server drops it then. */
+export function SaveDraft({ signed, act, resetKey }: { signed: boolean; act: () => Promise<Outcome>; resetKey: string }) {
+  return signed ? null : <ActionButton act={act} resetKey={resetKey}>Save draft</ActionButton>;
+}
+
 /** Step 3: what the officer signs. The signing program shows the same content before it signs it. */
-export function Review({ details, items, docs, officer, onEdit, action, blocked }: {
+export function Review({ details, items, docs, officer, onEdit, action, blocked, onSigned }: {
+  onSigned?: () => void;
   details: DetailsForm; items: ItemForm[]; docs: Doc[]; officer: string; onEdit: (i: ItemForm) => void;
   action?: Start["action"];
   /** Whether something is still missing, so that the form cannot be signed yet. */
@@ -448,7 +454,7 @@ export function Review({ details, items, docs, officer, onEdit, action, blocked 
       <section className="card pad">
         <Note icon="usb">One signature covers the case and all its items.</Note>
         {blocked && <p className="field-error">Complete the items and attach or leave out each earlier file before you sign.</p>}
-        <SignButton wide disabled={blocked} actions={[registration(details, items, docs, action)]} />
+        <SignButton wide disabled={blocked} onDone={onSigned} actions={[registration(details, items, docs, action)]} />
       </section>
     </div>
   );
@@ -480,14 +486,16 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   const [stillAsked, setAsked] = useState(start?.again ?? []);
   const [locks, setLocks] = useState(start?.locksToType ?? []);
   const [savedAt, setSavedAt] = useState("");
+  // The case is in the record: nothing of this form is saved or changed any more.
+  const [signed, setSigned] = useState(false);
   const [saveError, setSaveError] = useState<{ title: string; text: string } | null>(null);
 
   useEffect(() => {
-    typed = isTyped(details, docs, items, editing);
+    typed = !signed && isTyped(details, docs, items, editing);
     return () => {
       typed = false;
     };
-  }, [details, docs, items, editing]);
+  }, [signed, details, docs, items, editing]);
 
   const addDoc = (d: Doc) => setDocs((all) => [...all.filter((o) => !(o.sha256 === d.sha256 && o.mark === d.mark)), d]);
 
@@ -574,6 +582,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     }
   };
   const edit = async (item: ItemForm) => {
+    if (signed) return;
     setStep(2);
     // The same item stays open, with what is typed in it.
     if (editing && editing.mark === item.mark && editing.type === item.type) return;
@@ -602,11 +611,11 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     // One form over three steps: it is signed or saved as a whole, so it counts as one for leaving (C12).
     <div data-unit className="whole">
       <PageHead trail={step === 1 && !resent ? trail : `${trail} › ${details.case_ref}`} title={step === 1 ? "Case details" : step === 2 ? "Evidence items" : "Review and sign"}>
-        {savedAt && <span>Draft saved {savedAt}</span>}
-        <ActionButton act={save} resetKey={JSON.stringify(draftBody(details, draftItems, docs))}>Save draft</ActionButton>
+        {savedAt && !signed && <span>Draft saved {savedAt}</span>}
+        <SaveDraft signed={signed} act={save} resetKey={JSON.stringify(draftBody(details, draftItems, docs))} />
         {step === 1 ? (
           <button type="button" className="btn primary" onClick={next}>Next: evidence items</button>
-        ) : (
+        ) : !signed && (
           <button type="button" className="btn" onClick={() => { setStep(step === 3 ? 2 : 1); setProblems([]); }}>Back</button>
         )}
         {step === 2 && (
@@ -643,7 +652,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
           </Card>
           {again}
           <Problems list={editing ? [] : wrong} />
-          <ItemsTable items={items} docs={docs} onEdit={edit} onRemove={remove} />
+          <ItemsTable items={items} docs={docs} onEdit={edit} onRemove={signed ? undefined : remove} />
           {saveError && <Banner icon="warning" title={saveError.title}>{saveError.text}</Banner>}
           {editing && (
             <ItemEditor
@@ -666,7 +675,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
       )}
       {step === 3 && (
         <Review details={details} items={items} docs={docs} officer={me.name ?? me.user_id} onEdit={edit} action={start?.action}
-          blocked={files.length > 0 || wrong.length > 0} />
+          blocked={files.length > 0 || wrong.length > 0} onSigned={() => setSigned(true)} />
       )}
     </div>
   );

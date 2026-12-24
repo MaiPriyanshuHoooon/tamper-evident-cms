@@ -196,7 +196,8 @@ export function useLeaveSignal(): () => AbortSignal {
   return () => controller.current.signal;
 }
 
-export function SignButton({ actions, disabled, wide }: {
+export function SignButton({ actions, disabled, wide, onDone }: {
+  onDone?: () => void;
   actions: Signable[];
   disabled?: boolean;
   wide?: boolean;
@@ -210,6 +211,7 @@ export function SignButton({ actions, disabled, wide }: {
       resetKey={JSON.stringify(actions)}
       once
       signs
+      onDone={onDone}
       act={() => signActions(actions, leave())}
     >
       Sign

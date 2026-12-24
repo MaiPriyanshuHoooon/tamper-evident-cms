@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { changePage, endedSession, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
-import { CaseDetails, draftBody, ItemEditor, leaveItem, withOpenItem, type Doc } from "./intake";
+import { CaseDetails, draftBody, ItemEditor, leaveItem, Review, SaveDraft, withOpenItem, type Doc } from "./intake";
 import { EMPTY_DETAILS, newItem, NO_CONDITION } from "./intakeData";
 import { fromDraft, type Draft } from "./reopen";
 import { ConditionFields, FilePick } from "./forms";
@@ -14,6 +14,7 @@ import { hasUnsaved, markSaved, markTyped, mayLeave } from "./leave";
 import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
 import { pickedUser, ProposeForm } from "./userChange";
+import { SignButton } from "./sign";
 import { refreshTick } from "./waiting";
 import { AUDITOR_SCREENS } from "./auditor/screens";
 import type { Role } from "./api";
@@ -374,5 +375,34 @@ describe("C15: the menu and the top bar", () => {
 
   it("keeps the return of items under the dashboard, where the items to collect are", () => {
     expect(html(<Layout me={me} active="dashboard"><p /></Layout>)).not.toContain("Items to collect");
+  });
+});
+
+describe("C16: the case was signed", () => {
+  it("tells the screen after the answer of the server, and not after a refusal", async () => {
+    const click = async (ok: boolean) => {
+      const onDone = vi.fn();
+      const act = vi.fn(async () => ({ ok, message: "" }));
+      const [view] = all(drawn(() => ActionButton({ act, onDone, signs: true, children: "Sign" })), () => true);
+      view!.props.onClick({ currentTarget: field() });
+      await vi.waitFor(() => expect(isSigning()).toBe(false));
+      expect(act).toHaveBeenCalledOnce();
+      return onDone;
+    };
+    expect(await click(true)).toHaveBeenCalledOnce();
+    expect(await click(false)).not.toHaveBeenCalled();
+  });
+
+  it("takes away Save draft", () => {
+    const save = async () => ({ ok: true, message: "" });
+    expect(html(<SaveDraft signed={false} act={save} resetKey="" />)).toContain("Save draft");
+    expect(html(<SaveDraft signed act={save} resetKey="" />)).toBe("");
+  });
+
+  it("is known to New case from its Sign button", () => {
+    const onSigned = vi.fn();
+    const view = drawn(() => Review({ details: EMPTY_DETAILS, items: [], docs: [], officer: "N", onEdit: noop, onSigned }));
+    const [sign] = all(view, (e) => e.type === SignButton);
+    expect(sign!.props.onDone).toBe(onSigned);
   });
 });

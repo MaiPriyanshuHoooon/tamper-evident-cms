@@ -165,8 +165,10 @@ export const shownState = (state: ButtonState, resetKey: string): ButtonState =>
 /** `resetKey` changes when what was confirmed changes, which takes the tick away. */
 /** `once`: after success the same thing cannot be done again. */
 /** `signs`: the act signs with the DSC, so the page cannot be changed while it runs. */
-export function ActionButton({ act, resetKey = "", once, signs, ...view }: {
+export function ActionButton({ act, resetKey = "", once, signs, onDone, ...view }: {
   act: () => Promise<Outcome>;
+  /** Called when the server has confirmed the action. */
+  onDone?: () => void;
   resetKey?: string;
   once?: boolean;
   signs?: boolean;
@@ -191,6 +193,7 @@ export function ActionButton({ act, resetKey = "", once, signs, ...view }: {
         runAction(signs ? () => whileSigning(act) : act, (phase, message) => {
           // What was typed in the card of a Sign button is in the record now.
           if (signs && phase === "done") markSaved(button);
+          if (phase === "done") onDone?.();
           setState(settled(phase, message, started, latest.current));
         });
       }}
