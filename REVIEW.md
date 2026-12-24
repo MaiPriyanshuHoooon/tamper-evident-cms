@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes of the code reviews of M5, M10 and M11. Then: M9 F9.3, F9.4; M10 F10.4 (the record itself); the reviews and audits of M2, M5, M9, M10 and M11.
+- **Next feature:** being worked on, each in its own worktree: the fixes for M5, M9 and M10; the security audits of M2 and M11. Then: M9 F9.3, F9.4 and its audit; M10 F10.4 (the record itself); the end phase.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -678,6 +678,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-70 · An erasure order received too early (M11 review C3, ADR-037) — 2026-12-24
+- **Question:** when the clock of the main server was ahead and the Auditor received an order before the period ended, may a second order be given?  **Chosen:** no; the files stay.  **Why:** keeping files too long can be repaired, removing them cannot.  **Undo cost:** low.
+
 ### [ ] D-69 · Review by an analyst who found a difference (M10 audit S2) — 2026-12-24
 - **Question:** may an analyst who signed a fingerprint difference in a case approve its technical review as acting Team Lead?  **Chosen:** no, like the author of a report.  **Why:** nobody should review the own work.  **Undo cost:** low.
 
@@ -1124,8 +1127,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Blocking:** the device PIN of another draft could be stored (C1); an analyst with more than one item often cannot reveal a PIN (C2); a form changed during signing showed nothing although the earlier text was saved (C3); a Part A certificate could be signed for the wrong item (C4).
 - **Full record:** [`docs/08-reviews/M5-screens.md`](docs/08-reviews/M5-screens.md)
 
-### [ ] M11 Retention (F11.1, F11.2) — code review: one blocking finding, being fixed (2026-12-24)
-- **Blocking:** C1, after a restore from an older backup the erase command could delete files that a newer case needs. **Do not run `cms-server erase` before this is fixed.**
+### [ ] M11 Retention (F11.1, F11.2) — code review: all 12 findings fixed (2026-12-24); security audit running
+- **Blocking, fixed:** C1, after a restore from an older backup the erase command could delete files that a newer case needs. It now removes nothing unless the main ledger holds every record that the Auditor holds. Wait with `cms-server erase` until the security audit has passed.
 - **Full record:** [`docs/08-reviews/M11-retention.md`](docs/08-reviews/M11-retention.md)
 
 ### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94); review of the finished module: one blocking finding, fixed; its security audit follows F2.9 (2026-12-24)
