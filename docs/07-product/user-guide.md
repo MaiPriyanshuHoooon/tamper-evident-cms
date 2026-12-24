@@ -288,6 +288,16 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Cases sent back:** each rejected submission, by the unit that registered it, with the reason.
 - The figures are counted from the ledger. They name no officer.
 
+### Validation record of the system
+Before the system is used for casework, you approve a validation record on paper. It is not a page of the system.
+1. The person who builds the release runs `make validation-record` on a clean copy of that version, on the build computer. It writes `validation/<version>/validation-record.html`. Open it in a browser and print it.
+2. A record marked **DRAFT** is not for signature.
+3. Read section 2 (summary), section 3 (what was not checked), section 4 (tests that did not pass), section 6 (known limits) and section 7 (open questions).
+4. In section 5, **Passed** means that every test that names the requirement passed. Any other wording says what is missing.
+5. Mark your decision and sign section 10, after the person who ran the tests and the person who checked the record.
+6. Keep the signed paper together with the result files of the same folder.
+7. A new version of the system needs a new record.
+
 ## 4. Team Lead
 *Assigning analysts, change of analyst, naming an analyst for re-sealing and the technical review are built.*
 - **Assign analyst:** assign an analyst to each item. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.

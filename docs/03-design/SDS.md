@@ -150,7 +150,7 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 - Their columns are those of the main database, without links and checks. A change to a working table there needs the same change in a migration of the Auditor's database.
 
 ### 2.6 Tables added in later phases
-- **P2:** acting officers, court packages exported, the validation record. Reports gain the kind "amended".
+- **P2:** acting officers, court packages exported. Reports gain the kind "amended". The validation record has no table: it is a printed document that people sign (ADR-039).
 - **P3:** retention periods.
 
 ### 2.7 Database accounts and rights (main database)

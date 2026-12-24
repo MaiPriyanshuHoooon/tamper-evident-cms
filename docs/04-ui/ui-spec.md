@@ -72,7 +72,7 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 | Phase | Screens |
 |---|---|
 | P1 | Review and sign (step 3 of 3) · receive and verify an item (one signature) · verify a case · roles, system health and backups. The action screens built without a mockup are in 4.4 |
-| P2 | Acting officer · turnaround time, time at each step, rejections by unit (built, see 4.7, 4.8 and 4.9) · system validation record |
+| P2 | Acting officer · turnaround time, time at each step, rejections by unit (built, see 4.7, 4.8 and 4.9). The system validation record has no screen (ADR-039) |
 | P3 | Retention and court-ordered erasure |
 
 ### 4.3 Actions waiting for your signature (F5.9)

@@ -115,7 +115,7 @@ How to maintain this file:
 10. Offline verifier program that checks a court package on any computer without access to the system and reports pass, or fail with the exact item. <!-- FR-VER-01 | shipped -->
 
 ## 8. System Validation
-1. Validation record of this system, signed before it is used for casework: requirements, tests run and results. <!-- FR-LAB-07 | planned P2 -->
+1. Validation record of this system, signed before it is used for casework: requirements, tests run and results. Built: the tool that makes the record from a real run of the tests (ADR-039). Not yet done: the record of the final version and the signatures. <!-- FR-LAB-07 | planned P2 -->
 
 ## 9. Storage over Time
 1. Retention period for each case. Files erased only after that period or on a court order, with two signatures, following NIST SP 800-88. The ledger record and fingerprints stay. <!-- FR-RET-02 | planned P3 -->
