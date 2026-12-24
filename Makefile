@@ -1,11 +1,15 @@
 # One command runs every test: make test (CLAUDE.md §3, docs/06-process/tdd.md).
-.PHONY: test test-go test-web test-docs build release test-db-stop
+.PHONY: test test-go test-web test-docs test-gateway build release test-db-stop
 
 test: test-go test-web test-docs
 
 # Starts the throwaway test PostgreSQL (tools/test-db.sh) and runs every Go test against it.
 test-go:
 	url=$$(tools/test-db.sh start) && cd server && go vet ./... && CMS_TEST_DB_URL="$$url" go test -count=1 ./...
+
+# The deployment test of the access gateway (FR-GW-01): needs root and sshd; see the head of the script.
+test-gateway:
+	tools/gateway-test.sh
 
 # The documents agree with each other, and the check of them still finds an over-claim.
 test-docs:

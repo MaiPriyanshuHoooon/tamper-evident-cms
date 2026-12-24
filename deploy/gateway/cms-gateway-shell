@@ -1,0 +1,14 @@
+#!/bin/sh
+# The only command of a sign-in on the gateway (FR-GW-01): ssh -t <name>@<gateway> server | storage | database.
+# It starts the connection under sudo, which records it as root's files. env -i: nothing of the caller's
+# environment goes into the record.
+set -eu
+case "${SSH_ORIGINAL_COMMAND-}" in
+server | storage) run_as=cms-gwssh ;;
+database) run_as=cms-gwdb ;;
+*)
+	echo "Give one of: server, storage, database. Example: ssh -t <name>@<gateway> server" >&2
+	exit 1
+	;;
+esac
+exec /usr/bin/env -i TERM="${TERM:-dumb}" /usr/bin/sudo -n -u "$run_as" -- /etc/cms-gateway/cms-gateway-connect "$SSH_ORIGINAL_COMMAND"

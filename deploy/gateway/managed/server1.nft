@@ -1,0 +1,19 @@
+#!/usr/sbin/nft -f
+# Firewall of Server 1 (installation guide, sections 3 and 15). Set the addresses; several are written { a, b }.
+define gateway = <gateway address>
+define officers = <network of the officers' computers>
+define auditor = <auditor server address>
+define web_port = 8443
+
+table inet cms_server
+delete table inet cms_server
+table inet cms_server {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ip saddr $gateway tcp dport 22 accept
+        ip saddr { $gateway, $auditor } tcp dport 5432 accept
+        ip saddr { $officers, $auditor } tcp dport $web_port accept
+    }
+}

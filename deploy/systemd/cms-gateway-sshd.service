@@ -1,0 +1,17 @@
+# The access gateway's OpenSSH server (FR-GW-01): its own configuration, apart from the machine's ssh service.
+# Installation guide, section 15.
+[Unit]
+Description=Access gateway for administrators
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+RuntimeDirectory=sshd
+RuntimeDirectoryPreserve=yes
+ExecStartPre=/usr/sbin/sshd -t -f /etc/cms-gateway/sshd_config
+ExecStart=/usr/sbin/sshd -D -e -f /etc/cms-gateway/sshd_config
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

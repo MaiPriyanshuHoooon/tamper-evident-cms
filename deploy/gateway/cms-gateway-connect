@@ -1,0 +1,19 @@
+#!/bin/sh
+# Run by sudo only, as cms-gwssh (which holds the keys of the servers) or cms-gwdb (which holds none). The
+# administrator's name is the one sudo gives, never one that was typed.
+set -eu
+admin=${SUDO_USER:?this program is started through sudo}
+case "${1-}" in
+# -e none: no escape to a local command or a forwarding.
+server | storage)
+	exec ssh -F /etc/cms-gateway/ssh_config -tt -e none -i "/etc/cms-gateway/keys/$admin" -l "$admin" "$1"
+	;;
+database)
+	# No pager: it has a shell of its own and hides what was typed. \! in psql gives a shell as cms-gwdb: it holds no key, and it is recorded as the rest of the session.
+	PGSERVICEFILE=/etc/cms-gateway/pg_service.conf PSQL_HISTORY=/dev/null exec psql -X -P pager=off "service=cms-database user=cms_admin_$admin"
+	;;
+*)
+	echo "unknown target" >&2
+	exit 1
+	;;
+esac

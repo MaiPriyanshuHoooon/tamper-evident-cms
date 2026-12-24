@@ -1,0 +1,30 @@
+#!/usr/sbin/nft -f
+# Firewall of the gateway, when it is a machine of its own (installation guide, section 15). Loaded by
+# nftables.service. Set the addresses; several are written { a, b }.
+define admin_computers = <administrators' computers>
+define server1 = <server 1 address>
+define storage = <storage address>
+define auditor = <auditor server address>
+define auditor_port = <port of gateway_listen>
+
+table inet cms_gateway
+delete table inet cms_gateway
+table inet cms_gateway {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ip saddr $admin_computers tcp dport 22 accept
+    }
+    # What each recording account may reach. The administrators' own accounts run nothing but the forced command.
+    chain output {
+        type filter hook output priority filter; policy accept;
+        ct state established,related accept
+        meta skuid cms-gwssh ip daddr { $server1, $storage } tcp dport 22 accept
+        meta skuid cms-gwssh drop
+        meta skuid cms-gwdb ip daddr $server1 tcp dport 5432 accept
+        meta skuid cms-gwdb drop
+        meta skuid cms-gwlog ip daddr $auditor tcp dport $auditor_port accept
+        meta skuid cms-gwlog drop
+    }
+}

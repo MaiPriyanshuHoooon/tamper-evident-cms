@@ -1,0 +1,19 @@
+# Sends the gateway's session recordings to the Auditor server (FR-GW-01). Installation guide, section 15.
+[Unit]
+Description=Sends the gateway's recordings to the Auditor server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=cms-gwlog
+ExecStart=/opt/cms/cms-server gatewaylog -config /etc/cms-gatewaylog/gatewaylog.json
+StateDirectory=cms-gatewaylog
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

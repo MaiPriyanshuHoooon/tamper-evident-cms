@@ -1,0 +1,17 @@
+# Where the gateway connects to, as /etc/cms-gateway/ssh_config. Only the host keys in known_hosts are accepted.
+Host server
+    HostName <server 1 address>
+Host storage
+    HostName <storage address>
+Host *
+    Port 22
+    UserKnownHostsFile /etc/cms-gateway/known_hosts
+    GlobalKnownHostsFile /dev/null
+    StrictHostKeyChecking yes
+    UpdateHostKeys no
+    IdentitiesOnly yes
+    PreferredAuthentications publickey
+    BatchMode yes
+    ForwardAgent no
+    ClearAllForwardings yes
+    ServerAliveInterval 60

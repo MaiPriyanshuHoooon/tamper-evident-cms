@@ -1,0 +1,16 @@
+# Installed as /etc/sudoers.d/cms-gateway, owner root, mode 0440; check with: visudo -c
+# sudo records each session of the gateway as root's files, which the administrator cannot reach (FR-GW-01).
+Cmnd_Alias CMS_SERVERS = /etc/cms-gateway/cms-gateway-connect server, /etc/cms-gateway/cms-gateway-connect storage
+Cmnd_Alias CMS_DATABASE = /etc/cms-gateway/cms-gateway-connect database
+
+Defaults!CMS_SERVERS,CMS_DATABASE env_reset, use_pty
+Defaults!CMS_SERVERS,CMS_DATABASE log_input, log_output
+# What is typed after a password prompt is kept as stars: no password goes into a recording.
+Defaults!CMS_SERVERS,CMS_DATABASE !log_passwords
+Defaults!CMS_SERVERS,CMS_DATABASE iolog_dir=/var/log/cms-gateway, iolog_file=%{seq}
+Defaults!CMS_SERVERS,CMS_DATABASE iolog_group=cms-gwlog, iolog_mode=0640, !compress_io, iolog_flush
+# A session that cannot be recorded does not go on.
+Defaults!CMS_SERVERS,CMS_DATABASE !ignore_iolog_errors, !ignore_logfile_errors
+
+%cms-server-admins ALL=(cms-gwssh) NOPASSWD: CMS_SERVERS
+%cms-db-admins ALL=(cms-gwdb) NOPASSWD: CMS_DATABASE

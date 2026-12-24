@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+# Firewall of the evidence storage, when it is a Linux machine. A storage appliance has its own settings: limit
+# its management to the gateway there. Set the addresses and the ports of the file service.
+define gateway = <gateway address>
+define file_clients = { <server 1 address>, <auditor server address> }
+define file_ports = 2049
+
+table inet cms_storage
+delete table inet cms_storage
+table inet cms_storage {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ip saddr $gateway tcp dport 22 accept
+        ip saddr $file_clients tcp dport $file_ports accept
+    }
+}
