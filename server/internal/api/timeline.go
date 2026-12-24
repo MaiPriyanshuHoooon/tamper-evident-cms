@@ -165,6 +165,7 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 
 	steps := []stepRow{}
 	done := map[string]bool{} // the steps that have a block
+	amended := false          // the case was reopened for an amended report
 	log := &cases.Log{}       // the blocks before the one being told
 	for _, b := range opened.Blocks {
 		content, e, err := readContent(b)
@@ -201,10 +202,13 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
 			row.Reason = d.Reason
+			amended = true
 			// The report and what follows it are done again.
 			for _, s := range []string{"7", "8", "9", "10"} {
 				delete(done, s)
 			}
+		case actionReleased:
+			delete(done, "10") // a download made before, or while the case was reopened, was of an earlier release
 		case actionRetention, actionErasure:
 			var d struct{ Reason string }
 			if err := json.Unmarshal(content.Data, &d); err != nil {
@@ -254,7 +258,7 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 	return m{"case_ref": c.ref, "title": c.title, "on_hold": opened.Held,
 		"case_blocks": m{"count": len(opened.Blocks), "missing": 0},
 		"checks":      m{"chain": "match", "tables": "match", "auditor_copy": auditorCopy, "receipts": receipts},
-		"steps":       steps, "remaining": remaining(c, done, state), "files": files}, nil
+		"steps":       steps, "remaining": remaining(c, done, amended, state), "files": files}, nil
 }
 
 // correctionOf is what a record.corrected block changed, given the blocks before it: the values before it, as the earlier
@@ -314,8 +318,9 @@ var stepsAhead = []struct {
 }
 
 // remaining are the steps still ahead of a case, from its state. A reopened item takes back the state it had at
-// the new release, so it is not re-sealed or returned a second time.
-func remaining(c *listedCase, done map[string]bool, state workflow.State) []m {
+// the new release, so it is not re-sealed or returned a second time. The download stays ahead until the latest
+// release was downloaded, also of a re-sealed case and of one closed with an amended report.
+func remaining(c *listedCase, done map[string]bool, amended bool, state workflow.State) []m {
 	next := 0
 	switch workflow.CaseState(c.status) {
 	case workflow.CaseRejected:
@@ -342,6 +347,11 @@ func remaining(c *listedCase, done map[string]bool, state workflow.State) []m {
 		next = 10
 	case workflow.CaseResealed:
 		next = 12
+	case workflow.CaseClosed:
+		if !amended {
+			return []m{}
+		}
+		next = 13 // after every step: only the download can be left
 	default:
 		return []m{}
 	}
@@ -361,7 +371,8 @@ func remaining(c *listedCase, done map[string]bool, state workflow.State) []m {
 		if s.step == 11 && !reseal || s.step == 12 && !giveBack {
 			continue
 		}
-		if s.step < next || (s.step == 1 && next != 1) || (s.step == 10 && done["10"]) {
+		downloaded := done["10"] && len(state.Reopened) == 0
+		if (s.step < next && s.step != 10) || (s.step == 1 && next != 1) || (s.step == 10 && downloaded) {
 			continue
 		}
 		state := "awaiting"

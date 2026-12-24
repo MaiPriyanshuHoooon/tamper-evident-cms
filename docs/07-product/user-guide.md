@@ -149,7 +149,7 @@ The screens show the records of the system. No list is split into pages by the s
 - A receipt of an uploaded evidence file is also stopped if the stored file has changed. Record the difference instead.
 - **When a signed step is refused because a record was changed.** Before any step is saved, the system compares what it holds about the case, and about the officers the step names, with the ledger. If something was changed outside the system, the step is not saved. The message says the case "did not pass its check"; it is the same message as on opening a case. Do not sign again and do not try another way. Tell the Lab Manager. The refusal is recorded, the Auditor server is told, and the changed record is left as it is.
 - A corrected record shows the old value, the new value and the reason.
-- **Remaining steps** and **Files and fingerprints** are below. Point at a shortened fingerprint to see it in full.
+- **Remaining steps** and **Files and fingerprints** are below. The download of the report stays listed until the latest release was downloaded, also after re-sealing and after an amended release of a closed case. Point at a shortened fingerprint to see it in full.
 
 **Long tables.** A long table shows its first 50 rows, and every row on hold or with a problem. Select **Show more** for the next rows, or **Show all**. The browser's "find on page" searches only the rows shown.
 
