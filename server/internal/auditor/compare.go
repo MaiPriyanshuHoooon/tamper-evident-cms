@@ -20,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
@@ -734,6 +735,8 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 			b, parseErr = ledger.NewBlock(e)
 		}
 		ok := !refused && parseErr == nil && w.n == n+1 && b.N == n+1 && e.Prev == last && !used[b.ActionID]
+		// The database is asked about both below, and cannot be asked about any text (M6 A5).
+		ok = ok && (b.CaseRef == "" || cases.ValidRef(b.CaseRef)) && !strings.ContainsRune(b.ActionID, 0)
 		if ok {
 			var earlier bool
 			if err := a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.blocks WHERE action_id = $1 AND n <= $2)`,

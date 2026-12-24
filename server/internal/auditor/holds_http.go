@@ -3,11 +3,13 @@ package auditor
 // The addresses of the holds (SDS §11). Every one answers the main server only.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -19,6 +21,27 @@ func answerJSON(w http.ResponseWriter, what string, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		log.Printf("auditor: answer %s: %v", what, err) // the main server asks again
 	}
+}
+
+// answerBudget is the most bytes of one list given to the main server, below the 4 MiB that it reads (feed).
+const answerBudget = 3 << 20
+
+// fitting keeps the first items whose JSON together stays within budget, and at least one. The rest are given
+// when the first are done with.
+//
+// limit: an incident left out of the list cannot be signed on the main server until an earlier one is released.
+func fitting[T any](items []T, budget int) []T {
+	size := 0
+	for i, item := range items {
+		raw, err := json.Marshal(item)
+		if err != nil {
+			return items // the encoding of the answer reports it
+		}
+		if size += len(raw) + 1; i > 0 && size > budget {
+			return items[:i]
+		}
+	}
+	return items
 }
 
 func (a *Auditor) getSystemBlocks(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +63,7 @@ func (a *Auditor) getSystemBlocks(w http.ResponseWriter, r *http.Request) {
 	for i, b := range blocks {
 		out[i] = block{b.Content, b.Signatures}
 	}
-	answerJSON(w, "the system blocks", out)
+	answerJSON(w, "the system blocks", fitting(out, answerBudget))
 }
 
 // waitingIncident is one hold that lasts, as the main server is told of it. Content is the release to sign; it
@@ -96,7 +119,18 @@ func (a *Auditor) getIncidents(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the incidents could not be read", http.StatusInternalServerError)
 		return
 	}
-	answerJSON(w, "the incidents", incidents)
+	// Those that wait for the second signature come first, then those of the whole ledger.
+	rank := func(w waitingIncident) int {
+		switch {
+		case w.Content != nil:
+			return 0
+		case w.Case == wholeLedger:
+			return 1
+		}
+		return 2
+	}
+	slices.SortStableFunc(incidents, func(a, b waitingIncident) int { return cmp.Compare(rank(a), rank(b)) })
+	answerJSON(w, "the incidents", fitting(incidents, answerBudget))
 }
 
 // postSign takes a signature of a release that the main server passes on: the Lab Manager's.

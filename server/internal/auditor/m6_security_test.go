@@ -5,6 +5,7 @@ package auditor_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -342,4 +343,43 @@ func TestCompare_AWorkingValueThatCannotBeReadHoldsTheWholeLedger_M6_A4(t *testi
 	s.compare(t)
 	s.wantHeld(t, "")
 	s.check(t)
+}
+
+// A5: a case that the Auditor does not know is no case to hold: the whole ledger is held.
+func TestCompare_ADifferenceOfAnUnknownCaseHoldsTheWholeLedger_M6_A5(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	s.tamper(t, `UPDATE cases SET case_ref = '999/2026' WHERE case_ref = $1`, caseA)
+	s.compare(t)
+	s.wantHeld(t, "", caseA)
+}
+
+// A5: a case number with a NUL, in a block that waits on the main server, ends neither the comparison nor the hold.
+func TestCompare_AWaitingBlockWithABadCaseNumberIsRefused_M6_A5(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	s.c.At = s.clk.Now()
+	b := s.c.Push(s.c.Session(audittest.IO, "1\x00/2026", "comment.added", map[string]any{"text": "x"}))
+	b.CaseRef = "1/2026" // the column cannot hold a NUL
+	insertMainBlock(t, s.main, b)
+	s.compare(t)
+	s.wantHeld(t, "")
+}
+
+// A5: more than 50 cases at once are one hold of the whole ledger, not a hold for each.
+func TestCompare_MoreThan50CasesAtOnceAreOneHold_M6_A5(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	s.c.At = s.clk.Now()
+	for i := range 51 { // registered and held by the Auditor; the main database loses them all
+		b := s.c.Push(s.c.DSC(audittest.IO, fmt.Sprintf("%d/2026", 400+i), "case.registered", withDocuments(audittest.PhotoABC)))
+		if err := s.send(t, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.compare(t)
+	s.wantHeld(t, "")
 }

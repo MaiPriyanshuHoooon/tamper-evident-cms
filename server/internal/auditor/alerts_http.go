@@ -46,5 +46,5 @@ func (a *Auditor) getAlerts(w http.ResponseWriter, r *http.Request) {
 		out = append(out, linkAlert{No: v.No, Time: v.Time, Kind: v.Kind, CaseRef: v.CaseRef, Differences: diffs,
 			More: len(v.Differences) - len(diffs), Reason: cut(v.Reason)})
 	}
-	answerJSON(w, "the alerts", out)
+	answerJSON(w, "the alerts", fitting(out, answerBudget))
 }

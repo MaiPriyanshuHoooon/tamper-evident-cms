@@ -15,6 +15,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
@@ -104,8 +105,11 @@ func (a *Auditor) place(ctx context.Context, tx *sql.Tx, diffs []Difference, ale
 	if err != nil {
 		return err
 	}
-	for _, d := range diffs {
-		s := scope(d, newest)
+	scopes, err := scopesOf(ctx, tx, diffs, newest)
+	if err != nil {
+		return err
+	}
+	for _, s := range scopes {
 		if slices.Contains(held, s) {
 			continue
 		}
@@ -127,6 +131,43 @@ func (a *Auditor) place(ctx context.Context, tx *sql.Tx, diffs []Difference, ale
 		}
 	}
 	return nil
+}
+
+// maxCaseHolds is the most cases that one finding holds one by one.
+const maxCaseHolds = 50
+
+// scopesOf is what the differences of one finding hold, each scope once. A difference can name any text as its
+// case: one that is no case number, or a case of which the Auditor holds no block, holds the whole ledger. So do
+// more than maxCaseHolds cases at once, as one hold (M6 A5).
+func scopesOf(ctx context.Context, tx *sql.Tx, diffs []Difference, newest int64) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, d := range diffs {
+		s := scope(d, newest)
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		if s != wholeLedger {
+			known := false
+			if cases.ValidRef(s) {
+				if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.blocks WHERE case_ref = $1)`, s).
+					Scan(&known); err != nil {
+					return nil, fmt.Errorf("auditor: place a hold: %w", err)
+				}
+			}
+			if !known {
+				s = wholeLedger
+			}
+		}
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	if len(out) > maxCaseHolds {
+		return []string{wholeLedger}, nil
+	}
+	return out, nil
 }
 
 // insertHold places one hold.

@@ -43,6 +43,10 @@ func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.
 	}
 	c.Held = slices.Contains(held, caseRef) || slices.Contains(held, wholeLedger)
 	c.Holds = held
+	// The answer stays within what the main server reads. This many holds are told as one of everything.
+	if len(held) > maxListedHolds {
+		c.Holds = []string{wholeLedger}
+	}
 	signed, err := c.Bytes()
 	if err != nil {
 		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)
@@ -90,6 +94,9 @@ func (a *Auditor) caseFailed(ctx context.Context, caseRef string) error {
 	}
 	return nil
 }
+
+// maxListedHolds is the most held cases that one count lists, about 1 MiB of it.
+const maxListedHolds = 50_000
 
 func (a *Auditor) getCase(w http.ResponseWriter, r *http.Request) {
 	if !fromMain(w, r) {
