@@ -720,7 +720,7 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 // ownSystemBlocks are the fully signed texts that belong to no hold and have not arrived as blocks.
 //
 // limit: one whose signer was switched off before the main server saved it is never a block; the window and its
-// signatures stay on this server.
+// signatures stay on this server, and CheckUnsaved says so.
 func (a *Auditor) ownSystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 	var ids []int64
 	if err := each(ctx, a.conn, func(rows *sql.Rows) error {
@@ -749,6 +749,47 @@ func (a *Auditor) ownSystemBlocks(ctx context.Context) ([]ledger.Signed, error) 
 		out = append(out, ledger.Signed{Content: p.content, Signatures: p.signatures})
 	}
 	return out, nil
+}
+
+// unsavedAfter is how long the main server has to save a signed text of no hold. It asks every few seconds.
+const unsavedAfter = time.Hour
+
+// CheckUnsaved alerts, once for each, a signed text of no hold that has not arrived as a block for an hour: the
+// main server cannot save it, or does not.
+func (a *Auditor) CheckUnsaved(ctx context.Context) error {
+	var found []Difference
+	if err := each(ctx, a.conn, func(rows *sql.Rows) error {
+		var action, id string
+		if err := rows.Scan(&action, &id); err != nil {
+			return err
+		}
+		found = append(found, Difference{Table: tableBlocks, What: whatMissing,
+			Field: "the signed " + action + " is not in the ledger", Found: id})
+		return nil
+	}, `SELECT p.action, p.action_id FROM public.prepared p
+		CROSS JOIN LATERAL (SELECT count(*) AS n, max(time) AS last FROM public.prepared_signatures WHERE prepared = p.id) s
+		WHERE p.alert_no IS NULL AND s.n >= CASE p.action WHEN $1 THEN 1 ELSE 2 END AND s.last < $2
+		AND NOT EXISTS (SELECT 1 FROM public.blocks b WHERE b.action_id = p.action_id) ORDER BY p.id`,
+		actionClockCompared, a.now().Add(-unsavedAfter).UTC()); err != nil {
+		return fmt.Errorf("auditor: the signed texts that are not saved: %w", err)
+	}
+	if len(found) == 0 {
+		return nil
+	}
+	tx, err := a.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("auditor: the signed texts that are not saved: %w", err)
+	}
+	defer tx.Rollback() // no effect after Commit
+	for _, d := range found {
+		if err := a.alertOnce(ctx, tx, alertRefused, d); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("auditor: the signed texts that are not saved: %w", err)
+	}
+	return nil
 }
 
 // madeHere checks check 4 of a hold block: its content and signatures are those this server made and took. It

@@ -166,3 +166,41 @@ func TestW3_TheFirstSignatureIsThatOfTheOfficerWhoPrepared_FR_AUD_10(t *testing.
 		s.wantHeld(t)
 	})
 }
+
+// W3: a text that both signed and that never becomes a block is alerted, once.
+func TestW3_ASignedTextThatNeverBecomesABlockIsAlerted_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newSite(t)
+	s.clean(t)
+	s.agreeWindow(t)
+	unsaved := func() []auditor.Alert {
+		t.Helper()
+		if err := s.aud.CheckUnsaved(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return ofKind(s.alerts(t), "refused")
+	}
+	s.clk.advance(30 * time.Minute)
+	if got := unsaved(); len(got) != 0 {
+		t.Fatalf("alerted already after half an hour: %+v", got)
+	}
+	s.clk.advance(31 * time.Minute)
+	unsaved()
+	got := unsaved()
+	if len(got) != 1 || len(got[0].Differences) != 1 || !strings.Contains(got[0].Differences[0].Field, "maintenance.opened") {
+		t.Fatalf("alerts %+v, want one for the opening", got)
+	}
+
+	saved := newSite(t)
+	saved.clean(t)
+	saved.agreeWindow(t)
+	saved.deliverSystem(t)
+	saved.clk.advance(2 * time.Hour)
+	if err := saved.aud.CheckUnsaved(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := ofKind(saved.alerts(t), "refused"); len(got) != 0 {
+		t.Fatalf("alerts %+v for a saved text", got)
+	}
+}
