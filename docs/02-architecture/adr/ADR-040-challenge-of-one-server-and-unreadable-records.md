@@ -1,4 +1,4 @@
-# ADR-039: A sign-in names its server, and what cannot be read holds the ledger
+# ADR-040: A sign-in names its server, and what cannot be read holds the ledger
 **Status:** Proposed 2026-12-24
 
 ## Context

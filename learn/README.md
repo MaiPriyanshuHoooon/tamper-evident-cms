@@ -58,4 +58,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 56 | [Asking for your own receipt](56-asking-for-your-own-receipt.md) | FR-SIG-04 |
 | 57 | [Recording a person who has great rights](57-recording-the-administrator.md) | FR-GW-01 |
 | 58 | [Showing what was tested, and what was not](58-showing-what-was-tested.md) | FR-LAB-07 |
-| 58 | [A signature that says where it is for](58-a-signature-that-says-where-it-is-for.md) | FR-AUTH-01 |
+| 60 | [A signature that says where it is for](60-a-signature-that-says-where-it-is-for.md) | FR-AUTH-01 |
