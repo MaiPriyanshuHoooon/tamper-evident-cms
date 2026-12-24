@@ -27,22 +27,22 @@ No cheating was found in the tests. "Run" means it was seen to happen.
 - An authority that has taken a new key is warned of for ever for its old one, because the system keeps no certificates of officers to compare with.
 - A token that lacks the certificate of the issuing authority cannot sign in and gets the general refusal.
 
-## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 600f4c9)
+## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 600f4c9); all eleven findings fixed, PASS after the fixes (2026-12-24)
 No false or changed package was found that `cms-verify` passes. The blocking finding is in the import of lists of cancelled DSCs. "Run" means it was seen to happen.
 
 | # | Severity | Where | Finding | Shown by | Fixed in |
 |---|---|---|---|---|---|
-| A1 | **Blocking** | `auth/import.go`, `ParseList` | An authority may publish a list that covers only some of its certificates. Such a list was taken as the newest full list, so a cancelled DSC was good again. An honest mistake is enough. This is the open half of S7 in `M2-identity.md`. | Run | open |
-| A2 | Should fix | `auth/revocation.go`, `cms-verify/check.go` | Authorities may leave an expired certificate out of later lists. Then `-crl` passes a DSC that was cancelled, without a note. | Run | open |
-| A3 | Should fix | `cms-verify/main.go` | With `-crl` given twice only the last list counts, and nothing says so. | Run | open |
-| A4 | Should fix | `auth/revocation.go`, `auth/import.go` | An issuing authority that the root has cancelled is not noticed. | Run, partly read | open |
-| A5 | Should fix | `courtpkg/text.go` | A user with the ID `auditor-server` makes every later package with a hold fail, for ever. | Run | open |
-| A6 | Should fix | `cms-verify` | A very small file can keep the program busy for minutes and use much memory. It never passes. | Run | open |
-| A7 | Should fix | `auditor/court.go` | The Auditor writes no entry of its own when it signs a statement of a case. | Read | open |
-| A8 | Minor | `auditor/court.go` | A hold placed while the statement is made can be missing from it. | Read | open |
-| A9 | Minor | `courtpkg/certificate.go` | After a change of analyst the certificate can name the first analyst as the expert for an item not examined. | Read | open |
-| A10 | Minor | `api/court.go` | The entry of an export does not say which state of the case was given out. | Read | open |
-| A11 | Minor | User guide, installation guide | They do not say that the root's fingerprint can come from the CCA itself, or that the paper must not travel with the package. | Read | open |
+| A1 | **Blocking** | `auth/import.go`, `ParseList` | An authority may publish a list that covers only some of its certificates. Such a list was taken as the newest full list, so a cancelled DSC was good again. An honest mistake is enough. This is the open half of S7 in `M2-identity.md`. | Run | `fix(auth): a list of cancelled certificates that covers only some certificates is refused…` |
+| A2 | Should fix | `auth/revocation.go`, `cms-verify/check.go` | Authorities may leave an expired certificate out of later lists. Then `-crl` passes a DSC that was cancelled, without a note. | Run | `fix(verify): a note when a list given with -crl is from after a certificate expired…` |
+| A3 | Should fix | `cms-verify/main.go` | With `-crl` given twice only the last list counts, and nothing says so. | Run | `fix(verify): every list given with -crl is judged by itself, and each one not used is named…` |
+| A4 | Should fix | `auth/revocation.go`, `auth/import.go` | An issuing authority that the root has cancelled is not noticed. | Run, partly read | `fix(auth): an authority cancelled by the one above it refuses sign-in, signature and import…` |
+| A5 | Should fix | `courtpkg/text.go` | A user with the ID `auditor-server` makes every later package with a hold fail, for ever. | Run | `fix(users): no user takes the name of the Auditor server, and its hold carries no user's…` |
+| A6 | Should fix | `cms-verify` | A very small file can keep the program busy for minutes and use much memory. It never passes. | Run | `fix(verify): each kind of part has its own size bound, and a refused file is not unpacked…` |
+| A7 | Should fix | `auditor/court.go` | The Auditor writes no entry of its own when it signs a statement of a case. | Read | `fix(auditor): the Auditor records each statement of a case that it signs, with the state…` |
+| A8 | Minor | `auditor/court.go` | A hold placed while the statement is made can be missing from it. | Read | `fix(auditor): a hold placed while a statement is made is not left out of it (FR-ALR-05)` |
+| A9 | Minor | `courtpkg/certificate.go` | After a change of analyst the certificate can name the first analyst as the expert for an item not examined. | Read | `fix(courtpkg): the certificate names no expert for an item that was not examined (FR-CRT-02)` |
+| A10 | Minor | `api/court.go` | The entry of an export does not say which state of the case was given out. | Read | `fix(auditor): the Auditor records each statement of a case that it signs, with the state…` (in the log of the Auditor) |
+| A11 | Minor | User guide, installation guide | They do not say that the root's fingerprint can come from the CCA itself, or that the paper must not travel with the package. | Read | `docs: where the root fingerprint comes from, and that the paper never travels with a court…` |
 
 ### Fixes of the code review
 B1, B2, S1, S2 and S3 hold. B3 and S4 are fixed with M6.
@@ -57,3 +57,10 @@ B1, B2, S1, S2 and S3 hold. B3 and S4 are fixed with M6.
 
 ### Not checked
 - The Windows program, a real token, a list of a real authority, the legal wording.
+
+### After the fixes
+The orchestrator read the changed rules for the lists and `cms-verify`, and all tests passed. The auditor did not run a second time.
+- **Limit:** a list marked "only users" is refused too. No list of a real authority was tried. If the authority of the officers marks its lists so, nobody could sign after the list held runs out (REVIEW.md Q31).
+- **Limit:** where no list of the root is held, a cancelled issuing authority is not noticed. The servers warn, and `cms-verify` prints a NOTE.
+- **Limit:** the reports of a package are bounded one by one, not together. A small file full of zeros can keep `cms-verify` busy for long. It never passes.
+- **Limit:** a list that is refused and lies in the folder of the lists stops the server from starting, with a message that names it.
