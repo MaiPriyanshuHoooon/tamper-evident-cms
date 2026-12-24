@@ -31,7 +31,7 @@ func TestRetention_ThePeriodIsSignedShownAndOnTheTimeline_FR_RET_02(t *testing.T
 	}
 
 	data := map[string]any{"keep_until": "2036-12-31", "reason": retentionWhy}
-	w.wantError(w.tryPrepare(uTL, "case.retention_set", caseA, data), 403, "forbidden", "a Team Lead")
+	w.wantError(w.tryPrepare(uTL, "case.retention_set", caseA, data), 403, "not_allowed", "a Team Lead")
 	p := w.prepare(uLM, "case.retention_set", caseA, data)
 	if rec := w.commit(uLM, w.sig(uLM, p)); rec.Code != 200 {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
@@ -45,7 +45,7 @@ func TestRetention_ThePeriodIsSignedShownAndOnTheTimeline_FR_RET_02(t *testing.T
 		Steps []struct{ Action, Reason string }
 	}
 	w.get(uLM, "/api/cases/timeline"+q(caseA), "timeline", &tl)
-	if last := tl.Steps[len(tl.Steps)-1]; last.Action != "case.retention_set" || last.Reason != retentionWhy {
+	if last := tl.Steps[len(tl.Steps)-1]; last.Action != "Retention period set" || last.Reason != retentionWhy {
 		t.Errorf("last step: %+v", last)
 	}
 }
