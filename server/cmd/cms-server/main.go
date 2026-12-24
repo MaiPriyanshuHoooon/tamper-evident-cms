@@ -14,6 +14,7 @@
 //	cms-server filecopy -config <file>
 //	cms-server filerestore -config <file> -sha256 <fingerprint>
 //	cms-server erase -config <file>
+//	cms-server put-back -config <file> -in <file>
 package main
 
 import (
@@ -49,7 +50,10 @@ const usage = `usage:
                                     copy the evidence files to the second store
   cms-server filerestore -config <file> -sha256 <fingerprint>
                                     put one missing file back from the second store
-  cms-server erase -config <file>   remove the files of the cases whose erasure was ordered, from both stores`
+  cms-server erase -config <file>   remove the files of the cases whose erasure was ordered, from both stores
+  cms-server put-back -config <file> -in <file>
+                                    after a restore: add the records that the backup did not have, from the file of
+                                    cms-auditor copy-out; cms-server must be stopped`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -68,6 +72,7 @@ var flagsOf = map[string][]string{
 	"gatewaylog": {"config"}, "gateway-check": {"open", "refused"},
 	"backup": {"config"}, "backup-open": {"key", "in", "out"}, "restore-drill": {"config", "key", "in", "report"},
 	"filecopy": {"config"}, "filerestore": {"config", "sha256"}, "erase": {"config"},
+	"put-back": {"config", "in"},
 }
 
 var flagHelp = map[string]string{
@@ -76,7 +81,7 @@ var flagHelp = map[string]string{
 	"open":    "addresses that must answer, host:port separated by commas",
 	"refused": "addresses that must not answer, host:port separated by commas",
 	"key":     "private key of the backups (PEM)",
-	"in":      "the backup file",
+	"in":      "the file to read: the backup, or for put-back the Auditor's copy",
 	"out":     "the dump to write; it must not exist",
 	"report":  "the report to write; it must not exist",
 	"sha256":  "fingerprint of the file, 64 hexadecimal characters",
@@ -128,6 +133,8 @@ func run(ctx context.Context, args []string) error {
 		return restoreFile(ctx, *values["config"], *values["sha256"])
 	case "erase":
 		return eraseFiles(ctx, *values["config"])
+	case "put-back":
+		return putBack(ctx, *values["config"], *values["in"])
 	}
 	s, err := load(ctx, *values["config"])
 	if err != nil {

@@ -11,6 +11,7 @@
 //	cms-auditor recordings -config <file> <new folder>
 //	cms-auditor backup -config <file>
 //	cms-auditor restore-drill -config <file> -key <private key> -in <backup> -report <file>
+//	cms-auditor copy-out -config <file> <new file>
 package main
 
 import (
@@ -54,7 +55,10 @@ const usage = `usage:
   cms-auditor backup -config <file>
                                    make one encrypted backup of the Auditor's database
   cms-auditor restore-drill -config <file> -key <file> -in <backup> -report <file>
-                                   restore a backup into an empty database, check it and write the report`
+                                   restore a backup into an empty database, check it and write the report
+  cms-auditor copy-out -config <file> <new file>
+                                   write the copy of the ledger, signed, for cms-server put-back on a restored
+                                   main server`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -97,6 +101,8 @@ func run(args []string) error {
 		return recordings(context.Background(), *path, flags.Args())
 	case "backup", "restore-drill":
 		return backupCommand(flags, args[1:])
+	case "copy-out":
+		return copyOutCommand(context.Background(), flags, args[1:])
 	}
 	return errors.New(usage)
 }

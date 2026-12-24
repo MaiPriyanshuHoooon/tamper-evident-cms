@@ -42,6 +42,30 @@ func (u fileUses) files() [][32]byte {
 	return slices.SortedFunc(maps.Keys(u.cases), func(a, b [32]byte) int { return bytes.Compare(a[:], b[:]) })
 }
 
+// add takes what one block of a case says about files.
+func (u fileUses) add(b ledger.Block) error {
+	named, err := NamedFiles([]ledger.Block{b})
+	if err != nil {
+		return fmt.Errorf("workflow: case %s: %w", b.CaseRef, err)
+	}
+	for _, sha := range named {
+		if !slices.Contains(u.cases[sha], b.CaseRef) {
+			u.cases[sha] = append(u.cases[sha], b.CaseRef)
+		}
+	}
+	o, err := ReadErasure(b)
+	if err != nil {
+		return fmt.Errorf("workflow: case %s: %w", b.CaseRef, err)
+	}
+	if o != nil {
+		u.erased[b.CaseRef] = true
+		if o.Order != nil {
+			u.orders[*o.Order] = true
+		}
+	}
+	return nil
+}
+
 // readUses reads the blocks of every case. A block that cannot be read stops it: the file it names could be taken
 // for one that no other case needs.
 //
@@ -65,24 +89,8 @@ func readUses(ctx context.Context, q interface {
 		if err != nil {
 			return u, fmt.Errorf("workflow: read the blocks: %w", err)
 		}
-		named, err := NamedFiles([]ledger.Block{b})
-		if err != nil {
-			return u, fmt.Errorf("workflow: case %s: %w", b.CaseRef, err)
-		}
-		for _, sha := range named {
-			if !slices.Contains(u.cases[sha], b.CaseRef) {
-				u.cases[sha] = append(u.cases[sha], b.CaseRef)
-			}
-		}
-		o, err := ReadErasure(b)
-		if err != nil {
-			return u, fmt.Errorf("workflow: case %s: %w", b.CaseRef, err)
-		}
-		if o != nil {
-			u.erased[b.CaseRef] = true
-			if o.Order != nil {
-				u.orders[*o.Order] = true
-			}
+		if err := u.add(b); err != nil {
+			return u, err
 		}
 	}
 	return u, rows.Err()
