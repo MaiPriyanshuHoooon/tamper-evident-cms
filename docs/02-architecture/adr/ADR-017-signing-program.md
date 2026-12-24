@@ -32,3 +32,8 @@ Option A. The browser talks to `cms-signer` only on `127.0.0.1`, through a pairi
 - The list of records without a receipt is a file in the reports folder, so closing the program does not forget it. Every officer who signs therefore needs the Auditor settings of ADR-030, not only an IO, and the officer's computer must reach the Auditor's address for signing programs.
 - The question for a receipt is made without a click: the token signs the TLS handshake while it is unlocked. It signs no record.
 - When no token is seen, the program stops and starts the PKCS#11 driver to look again. This is tested with SoftHSM only; try it with each token model before the pilot.
+
+## Added after the module review (2026-12-24)
+- **Large files (REVIEW.md D-66).** A request does not expire while a file is read. A file read in up to 2 minutes is read again at signing. A longer one is kept open from the pick and signed only if the same open file has the same size and time of change and its path still leads to it. The officer is told. A change that also sets the time back is found only at the next comparison.
+- **Signing out** has a second route without a bearer, `POST /v1/signout`, which only ends the sitting and locks the token. It takes requests from the installed origins only, as every page request does.
+- **A driver error** locks the token at once. It ends the sitting after 30 seconds of errors, with its own words. Only a missing or exchanged token is reported as removed.

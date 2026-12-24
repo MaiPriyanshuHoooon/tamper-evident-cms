@@ -29,7 +29,11 @@ You can do this once your user record has been proposed and confirmed by two peo
 
 If your sign-in ends while you are working, the sign-in screen appears and says so. What was typed in **New case** and not saved is lost. A saved draft is opened again from **My cases** (2.1).
 
-Every sign-in, including a failed one, is recorded. After 30 minutes without use of the signing program your token locks. Use means a click in its window, or a request to sign or to pick a file. Work in the web pages alone does not count. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out ends the sign-in. So does removing the token: within a few seconds the page says so and shows the sign-in screen. This needs the signing program to be running and the page to be open. Take your token when you leave your desk.
+Every sign-in, including a failed one, is recorded. After 30 minutes without use of the signing program your token locks. Use means a click in its window, or a request to sign or to pick a file. Work in the web pages alone does not count. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out ends the sign-in and locks your token, also after you loaded the page again or from a second tab. So does removing the token: within a few seconds the page says so and shows the sign-in screen. This needs the signing program to be running and the page to be open. Take your token when you leave your desk.
+
+**If the token cannot be read** (a fault of its driver, or a second token plugged in), the program locks your token and nothing can be signed. If it lasts, the sign-in ends and the page says that the token could not be read. Check that only one token is inserted, then sign in again.
+
+**If your account was changed** (role, active or certificate) since your last sign-in, your pages say when, what the role is now, who proposed the change and who confirmed it. If you did not expect it, tell the Auditor.
 
 **If sign-in is refused**
 - The message is the same whatever was wrong. Check your user ID, password, code and token, and try again.
@@ -46,6 +50,10 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
 2. Check it, then select **Sign**. You are not asked for the PIN again. Each field has a plain name, with the name stored in the record beside it.
 3. If the token was locked, you are asked for the PIN again.
 4. To add a file, pick it in the signing program's window, not in the web page. If the file changes after you picked it, nothing is signed. Pick it again.
+   - **A large file takes long to read**, about an hour for a large disk. The web page and the window show how much is read. Keep the signing program running and the page open. **Cancel reading** stops at once.
+   - A file that was read quickly is read again when you select **Sign**. A file that took longer than about 2 minutes is not read twice. The window says when it was read and that it was not read again. The program checks that it is the same file, with the same size and time of change. Do not move, rename or open it for writing before you sign.
+   - Your token may lock during a long reading. You then type your PIN again when you sign.
+   - A reading of more than 2 hours ends your sign-in. Sign in again and pick the file again.
 5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
 6. After you sign, the program asks the Auditor server itself for its receipt of the record. The window says "Auditor's receipt received", with the ledger block number.
 
@@ -53,6 +61,7 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
 - The window opens by itself when no receipt has arrived 5 minutes after you signed. It opens at once if the Auditor holds something other than what you signed, or if its answer cannot be trusted.
 - If the page told you that nothing was saved, there is no record and no receipt. Select **I have read this**.
 - If the page said it was saved, tell the Auditor. Give the case, the action and the time shown.
+- Only the officer who signed can put a warning aside. On a shared computer, others see only that a record of another officer waits. That officer must sign in there to see it.
 - A record that needs two officers is saved only when both have signed. The first officer is warned if the second has not signed within 5 minutes. Check that the second signature was made.
 - The program can ask only while your token is unlocked. If you signed out or closed the program first, it asks again when you sign in with the same token.
 - The program keeps the list of records without a receipt in its reports folder. Do not delete or change that file.
@@ -329,6 +338,7 @@ You sign in on the Auditor server, at its own address, with your user ID, a pass
 
 - **Integrity checks:** the checks with their results, the last full check and the last comparison, the next full check and the difference of the main server's clock. A comparison that matched says nothing about what only the full check looks at, so read both. The pages of checks, ledger and alerts are read again every 30 seconds while you use them. **Run check now** asks for a full check at once. The evidence files are read once a night, not by this button.
 - **Hash-chained ledger:** the blocks of the Auditor's copy, the newest first, with who signed each. Nothing can be changed here.
+- **Changes to users:** the Notices page lists every confirmed change of a user, role or certificate from the Auditor's own copy, the newest first, with who proposed and who confirmed it.
 - **Alerts:** every alert, with the older ones under **Show older alerts**, and the notices of the database below them. Open one to see each record that differs: the value in the Auditor's copy and the value found. A database command alert shows the account, the computer and the command without its values.
 - **Release a hold:**
   1. Put the original back first (with the Lab Manager, installation guide, section 13). For an evidence file, the good file is put back in the storage.

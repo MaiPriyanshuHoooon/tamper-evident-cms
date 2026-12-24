@@ -59,3 +59,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 57 | [Recording a person who has great rights](57-recording-the-administrator.md) | FR-GW-01 |
 | 58 | [Showing what was tested, and what was not](58-showing-what-was-tested.md) | FR-LAB-07 |
 | 60 | [A signature that says where it is for](60-a-signature-that-says-where-it-is-for.md) | FR-AUTH-01 |
+| 61 | [Read once, and keep the file open](61-read-once-and-keep-it-open.md) | FR-SIG-04 |
