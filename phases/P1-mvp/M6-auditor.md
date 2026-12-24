@@ -32,6 +32,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | FR-AUD-09, FR-DASH-03 | Matches `checks.png`, `ledger.png`, `alert.png`, `incident.png`, `audit-log.png` | `feat(web): the Auditor's pages as a second build of the web` |
 | ✅ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | FR-AUD-12 | A changed report is refused at download | `feat(signer): the IO's report only through the signing program, checked with the Auditor server (F6.15)` |
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | `feat(auditor): the whole ledger is held after the Auditor's own check fails or it is restored` |
+| ⬜ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | FR-AUD-10 | No alert for an announced update; a change that is not of the update is still found after the window | — |
+| ⬜ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | FR-AUD-08 | The month's comparison is on record; a missing one is shown | — |
 
 ## Module review
 - Code review: four blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)
@@ -65,3 +67,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **F6.15, 2026-12-23:** tried with software tokens on Linux only. **For the module review:** the Auditor server now has a second address that officers' computers can reach; a report passes through the browser's memory on its way to the signing program; the signing program cannot yet ask the Auditor for single receipts (see M2, F2.5).
 - **F6.14, F6.11 and F6.12 finished, 2026-12-23.** Tried with the built programs, a browser and software tokens: a changed row and a changed file each held the case, both officers signed, and the hold ended. **For the module review:** the page of a report mismatch was not seen in a browser; there is no screen for the first password (F5.6), so an Auditor's account cannot yet be set up without a script.
 - **After a restore of the Auditor, 2026-12-23:** the main server sends the lost records again, each with the receipt it had (ADR-034). A restore that nobody reported is noticed and holds the ledger. Tried with the built programs, before the second part was added. Entries of the audit log sent after the backup stay lost (REVIEW.md D-63).
+- **F6.17 and F6.18 were added on 2026-12-24:** the validation record (F10.4) showed that these parts of FR-AUD-10 and FR-AUD-08 were not built, although F6.3 and F6.13 were ticked.

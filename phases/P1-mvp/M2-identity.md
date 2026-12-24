@@ -24,6 +24,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | FR-AUTH-05 | Next signature after idle asks for the PIN again | `fix(signer): a left page leaves nothing to unlock, and token removal ends the web sign-in (FR-AUTH-05)` |
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | FR-SIG-01, FR-SIG-02 | A signature still verifies after its certificate expires (receipt check tested in M6) | `feat(auth): keep chain and revocation list with each signature; check as at receipt` |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | FR-ADM-04 | One person alone is refused; both steps are blocks | `feat(users): two-person user changes as ledger blocks; users table rebuilt from blocks` |
+| ⬜ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | FR-ADM-04, FR-AUTH-01 | One person alone is refused; the old password and code stop working | — |
 
 ## Module review
 - Code review: first parts passed (`docs/08-reviews/M2-identity.md`); the finished module: one blocking finding, being fixed
@@ -36,3 +37,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - F2.3 built the route table, role check, sessions and CSRF check. "IO sees own cases, analyst own items" is checked per case and item, so it comes with the case and item endpoints (M3, M4), each with a test. Sessions end after 2 hours idle or 12 hours in all (D-11, Q7).
 - F2.2 built the factor checks as pure functions (`auth.SignIn`). The endpoint, the limits and the permanent sign-in number came on 2026-12-22 (D-35).
 - Build M1 F1.6 (`project(blocks) → rows`, drop and rebuild gives identical tables) together with F2.8: the user blocks are the first actions it projects (D-6).
+- **F2.9 was added on 2026-12-24** (REVIEW.md Q12): without it an officer who forgets the password or loses the phone is locked out for good. Built with the safest rule until the question is answered.

@@ -36,6 +36,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | [F2.6-idle-lock.md](P1-mvp/M2-identity/F2.6-idle-lock.md) |
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | [F2.7-signatures-over-time.md](P1-mvp/M2-identity/F2.7-signatures-over-time.md) |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | [F2.8-two-person-user-changes.md](P1-mvp/M2-identity/F2.8-two-person-user-changes.md) |
+| ⬜ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | not built |
 
 ## P1-mvp / M3-intake
 
@@ -107,6 +108,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.14 | Auditor's own sign-in and screens, working when the main server is down | [F6.14-auditor-screens.md](P1-mvp/M6-auditor/F6.14-auditor-screens.md) |
 | ✅ | F6.15 | Step 10: IO downloads the report only through the signing program, checked directly with the Auditor | [F6.15-report-through-the-signing-program.md](P1-mvp/M6-auditor/F6.15-report-through-the-signing-program.md) |
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | [F6.16-whole-ledger-hold.md](P1-mvp/M6-auditor/F6.16-whole-ledger-hold.md) |
+| ⬜ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | not built |
+| ⬜ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | not built |
 
 ## P1-mvp / M7-admin-limits
 
@@ -127,7 +130,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F10.1 | Acting officer for fixed dates, confirmed by two people | [F10.1-acting-officer.md](P2-court-and-pilot/M10-pilot-readiness/F10.1-acting-officer.md) |
 | ✅ | F10.2 | Reopen a released case for an amended report; the old one stays | [F10.2-amended-report.md](P2-court-and-pilot/M10-pilot-readiness/F10.2-amended-report.md) |
 | ✅ | F10.3 | Lab Manager figures: turnaround, time per step, rejections by unit | [F10.3-lab-manager-figures.md](P2-court-and-pilot/M10-pilot-readiness/F10.3-lab-manager-figures.md) |
-| ⬜ | F10.4 | Signed validation record of this system | [F10.4-validation-record.md](P2-court-and-pilot/M10-pilot-readiness/F10.4-validation-record.md) |
+| 🟡 | F10.4 | Signed validation record of this system | [F10.4-validation-record.md](P2-court-and-pilot/M10-pilot-readiness/F10.4-validation-record.md) |
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | not built |
 
 ## P2-court-and-pilot / M8-court-package
