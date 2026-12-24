@@ -373,7 +373,7 @@ export interface Timeline {
   title: string;
   on_hold: boolean;
   case_blocks: { count: number; missing: number };
-  checks: { chain: CheckResult; tables: CheckResult; auditor_copy: CheckResult; receipts: CheckResult; hourly_check_at?: string };
+  checks: { chain: CheckResult; tables: CheckResult; auditor_copy: CheckResult; receipts: CheckResult; /** Not sent by the server, and not shown. */ hourly_check_at?: string };
   steps: {
     case_seq: number;
     time: string;

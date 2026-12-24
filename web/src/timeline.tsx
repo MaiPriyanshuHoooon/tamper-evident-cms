@@ -102,8 +102,6 @@ export function TimelineView({ data }: { data: Timeline }) {
                 <dd><Status {...checkStatus(data.checks[key], good)} /></dd>
               </div>
             ))}
-            <dt>Hourly check</dt>
-            <dd className="mono">{data.checks.hourly_check_at ? formatDateTime(data.checks.hourly_check_at) : "Not run yet"}</dd>
           </dl>
           <Note>The case is checked against the ledger every time it is opened.</Note>
         </Card>
