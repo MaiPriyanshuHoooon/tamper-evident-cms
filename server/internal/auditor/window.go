@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,6 +55,8 @@ type Window struct {
 	EndedBy                 string
 	Signers                 []string
 	Entries                 []WindowEntry
+	// Commands are those of the emergency account that this window excused (expectedInWindow).
+	Commands []LogLine
 
 	recorded time.Time // when the end was noticed
 }
@@ -468,7 +471,38 @@ func (a *Auditor) Windows(ctx context.Context) ([]Window, error) {
 		}, `SELECT time, what FROM public.window_entries WHERE window_id = $1 ORDER BY id`, w.ID); err != nil {
 			return nil, fmt.Errorf("auditor: read a maintenance window: %w", err)
 		}
+		if w.agreed() {
+			if w.Commands, err = a.windowCommands(ctx, w); err != nil {
+				return nil, err
+			}
+		}
 		out = append(out, w)
+	}
+	return out, nil
+}
+
+// windowCommands reads the commands of the emergency account that were received while the window was open and
+// written after its start: those kept as notices and not alerted.
+//
+// limit: at most maxLines of one window are returned; all are in db_log.
+func (a *Auditor) windowCommands(ctx context.Context, w Window) ([]LogLine, error) {
+	end := w.Until
+	if !w.Ended.IsZero() {
+		end = w.Ended
+	}
+	out := []LogLine{}
+	if err := each(ctx, a.conn, func(rows *sql.Rows) error {
+		var l LogLine
+		if err := rows.Scan(&l.Time, &l.Account, &l.Address, &l.Program, &l.SQLState, &l.Command); err != nil {
+			return err
+		}
+		l.Time = l.Time.UTC()
+		out = append(out, l)
+		return nil
+	}, `SELECT time, account, address, program, result, command FROM public.db_log
+		WHERE notice AND account = 'cms_emergency' AND time >= $1 AND received_at >= $1 AND received_at < $2
+		ORDER BY time, id LIMIT `+strconv.Itoa(maxLines), w.From, end); err != nil {
+		return nil, fmt.Errorf("auditor: read the commands of a maintenance window: %w", err)
 	}
 	return out, nil
 }

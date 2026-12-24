@@ -158,6 +158,8 @@ export interface WindowRecord {
   matched: string | null;
   signers: string[];
   entries: { time: string; what: string }[];
+  /** The commands of the emergency account that the window excused. */
+  commands?: { time: string; command: string }[];
 }
 
 const ENDED_BY = { "": "", signature: "both signatures", time: "the planned end", clock: "the clock being put back", hold: "a hold that stood at its start" };
@@ -259,6 +261,7 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
               { head: "Ended", cell: (r) => (r.ended ? `${formatDateTime(r.ended)} by ${ENDED_BY[r.ended_by]}` : "Not ended") },
               { head: "Full check matched", cell: (r) => (r.matched ? formatDateTime(r.matched) : "Not yet") },
               { head: "Kept as entries", cell: (r) => r.entries.map((e) => `${formatDateTime(e.time)}: ${e.what}`).join("; ") || "–" },
+              { head: "Commands of the emergency account", cell: (r) => r.commands?.map((c) => `${formatDateTime(c.time)}: ${c.command}`).join("; ") || "–" },
             ]}
           />
         </Card>

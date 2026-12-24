@@ -5,6 +5,7 @@ package auditor_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -313,5 +314,34 @@ func TestW6_AHoldPlacedAfterTheStartLeavesTheWindowOpen_FR_AUD_10(t *testing.T) 
 	s.end(t)
 	if w := s.windows(t)[0]; !w.Ended.IsZero() {
 		t.Fatalf("window %+v, ended by a hold placed inside it", w)
+	}
+}
+
+// emergency sends one command of the emergency account from the main server itself, written at its clock's time at.
+func (s *site) emergency(t *testing.T, session string, at time.Time) {
+	t.Helper()
+	line := byHandRecord(session, 1)
+	line = strings.Replace(line, "2026-12-15 09:00:00.000 UTC", at.UTC().Format("2006-01-02 15:04:05.000")+" UTC", 1)
+	line = strings.Replace(line, `"postgres"`, `"cms_emergency"`, 1)
+	if code := s.call(t, "/dblog", line, true); code != http.StatusNoContent {
+		t.Fatalf("POST /dblog: %d", code)
+	}
+}
+
+// W7: the commands of the emergency account received during a window are part of its record.
+func TestW7_TheWindowsRecordShowsTheEmergencyAccountsCommands_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.aud.LogRules = auditor.LogRules{AuditorAddress: "127.0.0.1"}
+	s.clean(t)
+	s.openWindow(t)
+	s.emergency(t, "e.1", s.clk.Now())
+	s.emergency(t, "e.2", s.clk.Now())
+	s.clk.advance(2 * time.Hour)
+	s.end(t)
+	s.emergency(t, "e.3", s.clk.Now()) // after the window: an alert, not part of it
+	w := s.windows(t)[0]
+	if len(w.Commands) != 2 || w.Commands[0].Account != "cms_emergency" || !strings.Contains(w.Commands[0].Command, "UPDATE items") {
+		t.Fatalf("commands %+v, want the two of the window", w.Commands)
 	}
 }

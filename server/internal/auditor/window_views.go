@@ -102,6 +102,13 @@ type windowRecord struct {
 	Matched  *time.Time    `json:"matched"`
 	Signers  []string      `json:"signers"`
 	Entries  []WindowEntry `json:"entries"`
+	Commands []windowLine  `json:"commands"`
+}
+
+// windowLine is one command of the emergency account, as the page shows it.
+type windowLine struct {
+	Time    time.Time `json:"time"`
+	Command string    `json:"command"`
 }
 
 func (a *Auditor) pageMaintenance(r *http.Request) (any, error) {
@@ -117,8 +124,12 @@ func (a *Auditor) pageMaintenance(r *http.Request) (any, error) {
 	out := []windowRecord{}
 	for i := len(windows) - 1; i >= 0 && len(out) < listed; i-- {
 		if w := windows[i]; !w.Agreed.IsZero() {
+			commands := make([]windowLine, len(w.Commands))
+			for j, l := range w.Commands {
+				commands[j] = windowLine{l.Time, l.Command}
+			}
 			out = append(out, windowRecord{w.What, w.Workers, w.Versions, w.From, w.Until, at(w.Ended), w.EndedBy,
-				at(w.Matched), w.Signers, w.Entries})
+				at(w.Matched), w.Signers, w.Entries, commands})
 		}
 	}
 	return map[string]any{"window": current, "windows": out}, nil
