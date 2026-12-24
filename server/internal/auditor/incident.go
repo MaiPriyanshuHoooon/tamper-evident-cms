@@ -256,7 +256,7 @@ func (a *Auditor) signedDifferences(ctx context.Context, h Hold) (list []any, mo
 			case len(list) == maxSignedDifferences:
 				more++
 			default:
-				one := map[string]any{"table": d.Table, "case": d.Case, "key": cut(d.Key), "field": d.Field,
+				one := map[string]any{"table": d.Table, "case": cut(d.Case), "key": cut(d.Key), "field": cut(d.Field),
 					"what": d.What, "right": cut(d.Right), "found": cut(d.Found)}
 				if d.Block != 0 { // only a difference of the ledger copy itself names a block
 					one["ledger_block"] = d.Block
@@ -329,7 +329,11 @@ func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) (
 		if err != nil {
 			return nil, fmt.Errorf("auditor: read the newest block: %w", err)
 		}
-		if held := a.unheld.Load(); held > n {
+		held, err := unheld(ctx, a.conn)
+		if err != nil {
+			return nil, fmt.Errorf("auditor: read the records that have not arrived: %w", err)
+		}
+		if held > n {
 			return nil, refusedf("the main server holds records up to number %d that have not arrived here; try again when they have", held)
 		}
 		var size int64

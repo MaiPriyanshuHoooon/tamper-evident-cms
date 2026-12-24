@@ -174,7 +174,16 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 		return fail(err)
 	}
 	// A block that was only arriving is held by the next comparison; one that still is not has been lost.
-	if was := a.unheld.Swap(view.beyond); was > n {
+	was, err := unheld(ctx, tx)
+	if err != nil {
+		return fail(err)
+	}
+	if view.beyond != was {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO public.unheld_receipts (n) VALUES ($1)`, view.beyond); err != nil {
+			return fail(err)
+		}
+	}
+	if was > n {
 		if err := a.wentBack(ctx, tx, n+1); err != nil {
 			return fail(err)
 		}
@@ -183,6 +192,18 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 		return fail(err)
 	}
 	return res, fresh, nil
+}
+
+// unheld is the highest block that the last quick comparison found receipted by this server and not held by it; 0
+// when there is none.
+func unheld(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}) (n int64, err error) {
+	err = q.QueryRowContext(ctx, `SELECT n FROM public.unheld_receipts ORDER BY id DESC LIMIT 1`).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return n, err
 }
 
 func lock(ctx context.Context, tx *sql.Tx, key int) error {

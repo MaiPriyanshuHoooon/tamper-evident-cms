@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"log"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
@@ -76,8 +75,6 @@ type Auditor struct {
 	// in its own database.
 	roots *x509.CertPool
 	lists *auth.RevocationLists
-	// unheld is the highest block that the last quick comparison found receipted by this server and not held.
-	unheld atomic.Int64
 	// limit is of the entries of calls on the officers' address without a good certificate.
 	limit *auditlog.Limit
 	// started is when New ran: the 60 seconds without a comparison count from it until one has finished.

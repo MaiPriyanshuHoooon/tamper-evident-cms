@@ -3,9 +3,12 @@ package auditor_test
 // The findings A1 to A11 of the security audit of M6 (docs/08-reviews/M6-auditor.md).
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -382,4 +385,57 @@ func TestCompare_MoreThan50CasesAtOnceAreOneHold_M6_A5(t *testing.T) {
 	}
 	s.compare(t)
 	s.wantHeld(t, "")
+}
+
+// A7: a false case number of great length is cut like the other values.
+func TestLists_ALongCaseNumberIsCut_M6_A7(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	s.tamper(t, `UPDATE cases SET case_ref = repeat('9', 100000) WHERE case_ref = $1`, caseA)
+	s.compare(t)
+	l := linkTo(t, s.aud)
+	for _, path := range []string{"/incidents", "/alerts"} {
+		status, body := do(t, l.client, "GET", l.url+path, nil)
+		if status != http.StatusOK || !bytes.Contains(body, []byte("999")) || bytes.Contains(body, []byte(strings.Repeat("9", 1000))) {
+			t.Errorf("GET %s = %d, %d bytes: want the number cut", path, status, len(body))
+		}
+	}
+}
+
+// A8: a number far above the newest record does not silence the later alerts; it is alerted once.
+func TestPostEvents_ANumberFarAboveTheNewestRecordIsIgnoredAndAlertedOnce_M6_A8(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	l := linkTo(t, s.aud)
+	n := len(s.c.Blocks)
+	l.stored(t, overdueEvent(1, 999999999), overdueEvent(2, 888888888))
+	l.stored(t, overdueEvent(3, 999999999))
+	if got := ofKind(s.alerts(t), auditor.AlertAuditLog); len(got) != 1 || !strings.Contains(got[0].Reason, "far above") {
+		t.Fatalf("alerts %+v, want one for the false number", got)
+	}
+	l.stored(t, overdueEvent(4, n+1))
+	got := ofKind(s.alerts(t), auditor.AlertReceiptOverdue)
+	if len(got) != 1 || !strings.Contains(got[0].Reason, fmt.Sprintf("record %d ", n+1)) {
+		t.Fatalf("alerts %+v, want one for record %d", got, n+1)
+	}
+}
+
+// A9: what is still missing after a restore is known also after a restart.
+func TestWentBack_NoReleaseAfterARestartBeforeTheLostBlocksArrive_M6_A9(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.keepReceipts(t)
+	s.clean(t)
+	s.goBack(t, 1)
+	s.clean(t)
+	s.clean(t)
+	alert := s.wholeHeld(t)
+	s.check(t)
+	s.writeRecord(t, alert)
+	s.aud = auditor.New(s.svc, s.key, s.clk.Now, s.pki.Pool) // the program was started again
+	if _, err := s.aud.Prepare(context.Background(), alert, "hold.released", audittest.AU.ID); !errors.Is(err, auditor.ErrRefused) ||
+		!strings.Contains(err.Error(), "not arrived") {
+		t.Fatalf("Prepare after a restart = %v, want a refusal that says so", err)
+	}
 }

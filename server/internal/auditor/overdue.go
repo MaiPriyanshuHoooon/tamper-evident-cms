@@ -29,6 +29,14 @@ func (a *Auditor) overdueAlert(ctx context.Context, tx *sql.Tx, target string) (
 	if err != nil {
 		return "", nil // not of the form that the main server writes; the entry is in the audit log
 	}
+	var newest int64
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(n), 0) FROM public.blocks`).Scan(&newest); err != nil {
+		return "", err
+	}
+	if n > newest+maxAhead {
+		// Taken as the last one alerted, such a number would keep every later alert back (M6 A8).
+		return a.farAhead(ctx, tx)
+	}
 	last, first, err := lastOverdue(ctx, tx)
 	if err != nil {
 		return "", err
@@ -51,6 +59,26 @@ func (a *Auditor) overdueAlert(ctx context.Context, tx *sql.Tx, target string) (
 		"the records that follow may have waited too", n)
 	_, err = a.raise(ctx, tx, AlertReceiptOverdue, []Difference{{Table: tableBlocks, Block: n, What: whatMissing,
 		Field: "receipt"}}, reason)
+	return reason, err
+}
+
+// maxAhead is how far above the newest record here the number of a late record may be: the records that the main
+// server saved while the Auditor did not receive them.
+//
+// limit: after an outage in which more records than this were saved, they raise the alert of a false number
+// instead.
+const maxAhead = 10_000
+
+// farAhead raises the alert of a number that is no record's, once.
+func (a *Auditor) farAhead(ctx context.Context, tx *sql.Tx) (string, error) {
+	const reason = "an entry of the audit log names a record far above the newest record of the Auditor as late: " +
+		"the number is not believed, see the audit log"
+	var raised bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $1 AND reason = $2)`,
+		AlertAuditLog, reason).Scan(&raised); err != nil || raised {
+		return "", err
+	}
+	_, err := a.raise(ctx, tx, AlertAuditLog, nil, reason)
 	return reason, err
 }
 

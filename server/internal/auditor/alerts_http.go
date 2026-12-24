@@ -41,9 +41,11 @@ func (a *Auditor) getAlerts(w http.ResponseWriter, r *http.Request) {
 	for _, v := range all {
 		diffs := v.Differences[:min(len(v.Differences), linkDifferences)]
 		for i := range diffs {
-			diffs[i].Key, diffs[i].Right, diffs[i].Found = cut(diffs[i].Key), cut(diffs[i].Right), cut(diffs[i].Found)
+			d := &diffs[i]
+			d.Case, d.Field = cut(d.Case), cut(d.Field)
+			d.Key, d.Right, d.Found = cut(d.Key), cut(d.Right), cut(d.Found)
 		}
-		out = append(out, linkAlert{No: v.No, Time: v.Time, Kind: v.Kind, CaseRef: v.CaseRef, Differences: diffs,
+		out = append(out, linkAlert{No: v.No, Time: v.Time, Kind: v.Kind, CaseRef: cut(v.CaseRef), Differences: diffs,
 			More: len(v.Differences) - len(diffs), Reason: cut(v.Reason)})
 	}
 	answerJSON(w, "the alerts", fitting(out, answerBudget))
