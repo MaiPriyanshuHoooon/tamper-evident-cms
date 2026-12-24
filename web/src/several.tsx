@@ -71,7 +71,7 @@ export function AnalystChangeView({ data, analysts, forms, set }: {
           const form = forms[i.mark] ?? emptyChange();
           const body = analystChangeData(i.mark, form);
           return (
-            <Card key={i.mark} title={`Item ${i.mark} · ${i.description}`} note={i.analyst ? `Analyst: ${i.analyst}` : "No analyst yet"}>
+            <Card key={i.mark} title={`Item ${i.mark} · ${i.description}`} note={i.analyst ? `Analyst: ${i.analyst} (${i.analyst_id})` : "No analyst yet"}>
               <p><Status {...itemStatus(i.status, data.on_hold)} /></p>
               {!data.on_hold && i.analyst && CHANGEABLE.includes(i.status) && (
                 <div className="form one">
@@ -79,7 +79,7 @@ export function AnalystChangeView({ data, analysts, forms, set }: {
                     New analyst for item {i.mark}
                     <select value={form.analyst} onChange={(ev) => set(i.mark, { ...form, analyst: ev.target.value })}>
                       <option value="">Choose the analyst</option>
-                      {analysts.filter((a) => a.name !== i.analyst).map((a) => <option key={a.user_id} value={a.user_id}>{a.name} ({a.user_id})</option>)}
+                      {analysts.filter((a) => a.user_id !== i.analyst_id).map((a) => <option key={a.user_id} value={a.user_id}>{a.name} ({a.user_id})</option>)}
                     </select>
                   </label>
                   {i.status !== "assigned" && (

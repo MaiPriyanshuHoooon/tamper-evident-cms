@@ -183,7 +183,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Ro
 	items := []m{}
 	for _, i := range c.items {
 		row := m{"mark": i.mark, "type": i.kind, "description": i.description, "status": i.status,
-			"seal_no": i.sealNow(), "analyst": names[analysts[i.mark]], "mine": analysts[i.mark] == sess.UserID}
+			"seal_no": i.sealNow(), "analyst": names[analysts[i.mark]], "analyst_id": analysts[i.mark], "mine": analysts[i.mark] == sess.UserID}
 		if rep, ok := reports[i.mark]; ok {
 			row["report"] = rep
 		}

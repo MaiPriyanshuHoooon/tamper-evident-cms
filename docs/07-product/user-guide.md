@@ -385,7 +385,7 @@ Before the system is used for casework, you approve a validation record on paper
 ## 4. Team Lead
 *Assigning analysts, change of analyst, naming an analyst for re-sealing and the technical review are built.*
 - **Assign analyst:** assign an analyst to each item. The list shows each analyst's name and user ID, so two of one name can be told apart. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
-- **Change of analyst:** **Team** → **Change analyst**. Choose the new analyst for the item and sign. Each item is changed on its own. It is offered until the report of the item is signed.
+- **Change of analyst:** **Team** → **Change analyst**. Choose the new analyst for the item and sign. The present analyst is shown with his or her user ID and is not in the list; another of the same name is. Each item is changed on its own. It is offered until the report of the item is signed.
   - If nobody has received the item yet, you sign alone.
   - If it has been received, you, the present analyst and the new analyst sign the same record. If the present analyst cannot sign, tick **The present analyst cannot sign** and write the reason; you and the new analyst sign.
   - This stays so for every later change of that item.

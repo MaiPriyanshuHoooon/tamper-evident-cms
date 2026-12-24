@@ -48,6 +48,8 @@ export interface CaseItem {
   /** The number of the seal the item has now. */
   seal_no: string;
   analyst: string;
+  /** The user ID of the analyst, "" when there is none: two of one name are told apart by it. */
+  analyst_id?: string;
   mine: boolean;
   report?: { sha256: string; log: string; tool: string; tool_version: string; by: string; changes?: string };
   /** True while the item is examined again for an amended report. */
