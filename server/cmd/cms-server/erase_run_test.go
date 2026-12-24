@@ -145,3 +145,28 @@ func TestEraseRun_WhileTheNightlyCopyRunsNothingIsRemoved_FR_RET_02_NFR_AVL_02(t
 	}
 	s.refusedErase(t, "the nightly copy or an erasure is running")
 }
+
+// "Erased" is not said of files that stay: they are counted and named as staying, and a case that was refused is
+// not said to have nothing left.
+func TestEraseRun_SaysWhichFilesStayAndWhichCaseWasRefused_FR_RET_02(t *testing.T) {
+	s := newEraseSite(t)
+	s.OrderErasure(t, courttest.CaseA)
+	code, out := s.erase(t)
+	if code != 0 || !strings.Contains(out, "7 files stay because another case names them") {
+		t.Errorf("exit code %d, want 0 and the files that stay for case B:\n%s", code, out)
+	}
+	wantFiles(t, s.Dir, len(courttest.Erased), "storage")
+
+	s.OrderErasure(t, courttest.CaseB)
+	s.Hold(t, courttest.CaseA)
+	s.Hold(t, courttest.CaseB)
+	out = s.refusedErase(t)
+	for _, ref := range []string{courttest.CaseA, courttest.CaseB} {
+		if !strings.Contains(out, "case "+ref+": nothing was removed") {
+			t.Errorf("the output does not say that nothing was removed of case %s:\n%s", ref, out)
+		}
+	}
+	if strings.Contains(out, "0 still to remove") {
+		t.Errorf("a refused case is said to have nothing left:\n%s", out)
+	}
+}

@@ -233,7 +233,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Ro
 		out["team_leads"] = leads
 	}
 	if c.status == string(workflow.CaseErased) {
-		if out["erasure"], err = erasureOfCase(ctx, ref, opened, guard); err != nil {
+		if out["erasure"], err = erasureOfCase(ref, opened, guard); err != nil {
 			return nil, err
 		}
 	}
@@ -245,8 +245,8 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Ro
 	return out, nil
 }
 
-// erasureOfCase is the erasure order of the case, with the number of its files that are still to be removed.
-func erasureOfCase(ctx context.Context, ref string, opened workflow.Opened, guard workflow.Guard) (any, error) {
+// erasureOfCase is the erasure order of the case, with the number of its files that are still in the storage.
+func erasureOfCase(ref string, opened workflow.Opened, guard workflow.Guard) (any, error) {
 	for _, b := range opened.Blocks {
 		o, err := workflow.ReadErasure(b)
 		if err != nil {
@@ -255,7 +255,7 @@ func erasureOfCase(ctx context.Context, ref string, opened workflow.Opened, guar
 		if o == nil {
 			continue
 		}
-		left, err := guard.FilesLeft(ctx, ref)
+		left, err := guard.FilesLeft(opened.Blocks)
 		if err != nil {
 			return nil, err
 		}

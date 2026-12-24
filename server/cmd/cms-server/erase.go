@@ -49,7 +49,14 @@ func eraseFiles(ctx context.Context, configPath string) error {
 		Lists: &auth.RevocationLists{DB: s.db}, Now: time.Now, Who: auditlog.Event{Role: "cms-server erase"}}
 	done, err := guard.Erase(ctx, s.SecondStorage)
 	for _, e := range done {
+		if e.Refused {
+			fmt.Printf("cms-server: erase: case %s: nothing was removed; the reason is named below\n", e.CaseRef)
+			continue
+		}
 		fmt.Printf("cms-server: erase: case %s: %d files removed now, %d still to remove\n", e.CaseRef, e.Removed, e.Left)
+		if e.Kept > 0 {
+			fmt.Printf("cms-server: erase: case %s: %d files stay because another case names them\n", e.CaseRef, e.Kept)
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("erase did not finish; correct what is named below and run it again: %w", err)

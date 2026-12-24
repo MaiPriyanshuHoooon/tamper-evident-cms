@@ -23,8 +23,10 @@ import (
 // Erasure is what a run did for one case that has an erasure order.
 type Erasure struct {
 	CaseRef string
-	Removed int // files that this run removed
-	Left    int // files that are due to go and are still there
+	Removed int  // files that this run removed
+	Left    int  // files that are due to go and are still there
+	Kept    int  // files of the case that stay because a case without an order that counts names them
+	Refused bool // the order did not count in this run, so nothing of the case was looked at
 }
 
 // fileUses is which cases name each stored file, as the blocks give it.
@@ -71,8 +73,8 @@ func (u fileUses) add(b ledger.Block) error {
 // readUses reads the blocks of every case. A block that cannot be read stops it: the file it names could be taken
 // for one that no other case needs.
 //
-// limit: every block of every case is read for each run, and for each opening of an erased case. A table of the
-// files that each case names is the change when that is too slow.
+// limit: every block of every case is read for each run. A table of the files that each case names is the change
+// when that is too slow.
 func readUses(ctx context.Context, q interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }) (fileUses, error) {
@@ -98,17 +100,25 @@ func readUses(ctx context.Context, q interface {
 	return u, rows.Err()
 }
 
-// FilesLeft counts the files of the case that are due to be removed and are still in the storage.
-func (g Guard) FilesLeft(ctx context.Context, caseRef string) (int, error) {
-	u, err := readUses(ctx, g.DB)
+// FilesLeft counts the files that the blocks of one erased case name and that are still in the storage: those that
+// are still to be removed, and those that stay because another case names them. The file of the court order stays
+// with the record and is not counted. No block of another case is read.
+func (g Guard) FilesLeft(blocks []ledger.Block) (int, error) {
+	files, err := NamedFiles(blocks)
 	if err != nil {
 		return 0, err
 	}
-	left := 0
-	for sha, refs := range u.cases {
-		if !slices.Contains(refs, caseRef) || !u.due(sha, u.erased) {
-			continue
+	for _, b := range blocks {
+		o, err := ReadErasure(b)
+		if err != nil {
+			return 0, err
 		}
+		if o != nil && o.Order != nil {
+			files = slices.DeleteFunc(files, func(sha [32]byte) bool { return sha == *o.Order })
+		}
+	}
+	left := 0
+	for _, sha := range files {
 		here, err := g.Files.Here(sha)
 		if err != nil {
 			return 0, fmt.Errorf("workflow: look for file %x: %w", sha, err)
@@ -264,6 +274,18 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 	failed := map[string]bool{}
 	for _, sha := range now.files() {
 		if !now.due(sha, counted) {
+			if now.orders[sha] {
+				continue
+			}
+			here, err := g.Files.Here(sha)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("workflow: look for file %x: %w", sha, err))
+			}
+			for _, ref := range now.cases[sha] {
+				if here && counted[ref] {
+					did[ref].Kept++
+				}
+			}
 			continue
 		}
 		removed, err := g.Files.Erase(ctx, second, sha, g.Now())
@@ -294,6 +316,7 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 	var out []Erasure
 	for _, ref := range slices.Sorted(maps.Keys(did)) {
 		e := *did[ref]
+		e.Refused = !counted[ref]
 		out = append(out, e)
 		event := g.Who
 		event.Time, event.Action, event.Target, event.Result = g.Now(), "case.erase", ref, "ok"
