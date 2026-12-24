@@ -19,7 +19,7 @@ import (
 // appointment is the one of the officer in force now.
 func (cfg Config) appointment(ctx context.Context, userID string) (a users.Appointment, ok bool, err error) {
 	err = readTx(ctx, cfg.DB, func(tx *sql.Tx) (err error) {
-		a, ok, err = workflow.ActingAt(ctx, tx, userID, cfg.Now().UTC(), cfg.Roots, &auth.RevocationLists{DB: cfg.DB})
+		a, ok, err = workflow.ActingAt(ctx, tx, userID, cfg.Now().UTC(), cfg.Roots, (&auth.RevocationLists{DB: cfg.DB}).In(tx))
 		return err
 	})
 	return a, ok, err
