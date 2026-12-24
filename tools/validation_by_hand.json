@@ -271,19 +271,28 @@
    "ids": [
     "NFR-USE-01"
    ],
-   "kind": "reading",
-   "date": "2026-12-24",
-   "what": "A web test checks that red is used only for refused, mismatch, on hold and alerts. Its title does not name this requirement.",
-   "where": "web/src/App.test.tsx"
-  },
-  {
-   "ids": [
-    "NFR-USE-01"
-   ],
    "kind": "open",
    "date": "2026-12-24",
    "what": "The SRS asks for a review of the screens. No review of all screen texts is written down, and several screens have no approved picture.",
    "where": "docs/04-ui/ui-spec.md; REVIEW.md"
+  },
+  {
+   "ids": [
+    "FR-ITEM-04"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a test that every certificate field has a source. No test named for this requirement makes that check: the tests check what a registration accepts.",
+   "where": "server/internal/courtpkg/certificate_test.go"
+  },
+  {
+   "ids": [
+    "FR-ITEM-05"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a test that no export contains a lock PIN, password or pattern. The tests check the roles, the log and the block. No test looks for the secret in a court package.",
+   "where": "server/internal/courtpkg/export_test.go"
   },
   {
    "ids": [

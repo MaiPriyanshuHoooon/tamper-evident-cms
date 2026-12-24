@@ -16,7 +16,7 @@ const data: Timeline = {
 };
 const show = (t: Timeline) => renderToString(<TimelineView data={t} />);
 
-describe("custody timeline", () => {
+describe("custody timeline (FR-DASH-02)", () => {
   const html = show(data).replaceAll("<!-- -->", ""); // markers that server rendering puts between texts
 
   it("shows each step's officer, signature, ledger block and receipt, in IST", () => {

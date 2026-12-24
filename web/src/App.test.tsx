@@ -83,7 +83,7 @@ describe("role menu", () => {
   });
 });
 
-describe("status style", () => {
+describe("status style (NFR-USE-01)", () => {
   it("is red only for refused, mismatch, on hold and alerts", () => {
     const kinds: StatusKind[] = ["done", "progress", "waiting", "review", "refused", "mismatch", "hold", "alert"];
     expect(kinds.filter(isProblem)).toEqual(["refused", "mismatch", "hold", "alert"]);

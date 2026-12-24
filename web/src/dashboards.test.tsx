@@ -14,7 +14,7 @@ const io: IoDashboard = {
   reports: [{ case_ref: "296/2026", kind: "report", released_at: "2026-12-08T11:40:00Z" }],
 };
 
-describe("IO dashboard", () => {
+describe("IO dashboard (FR-DASH-01)", () => {
   const html = renderToString(<IoDashboardView data={io} />);
 
   it("marks only the case on hold as an alert row", () => {
@@ -38,7 +38,7 @@ describe("IO dashboard", () => {
   });
 });
 
-describe("a case returned to the IO", () => {
+describe("a case returned to the IO (FR-DASH-01)", () => {
   const many = Array.from({ length: 80 }, (_, i) => ({ case_ref: `${i}/2026`, title: "t", status: i === 70 ? "rejected" : "submitted", on_hold: false }));
   const manager = many.map((c) => ({ ...c, requested: "routine" as const, analysts: [] }));
   const lab: LabManagerDashboard = { awaiting_acceptance: 0, awaiting_final_review: 0, on_hold: 0, awaiting_return: 0, analysts: [], cases: manager };
@@ -57,7 +57,7 @@ describe("a case returned to the IO", () => {
   });
 });
 
-describe("Lab Manager dashboard", () => {
+describe("Lab Manager dashboard (FR-DASH-01)", () => {
   const data: LabManagerDashboard = {
     awaiting_acceptance: 1, awaiting_final_review: 0, on_hold: 0, awaiting_return: 1, analysts: [],
     cases: [{ case_ref: "296/2026", title: "Vehicle theft", requested: "routine", analysts: [], status: "resealed", on_hold: false }],
@@ -75,7 +75,7 @@ describe("Lab Manager dashboard", () => {
   });
 });
 
-describe("Team Lead assignment", () => {
+describe("Team Lead assignment (FR-DASH-01)", () => {
   const assign: TeamLeadDashboard["assign"] = ["299/2026", "305/2026"].map((case_ref) => ({
     case_ref, title: "t", priority: "urgent", accepted_at: "2026-12-08T13:14:00Z",
     items: [{ mark: "A", type: "computer", description: "Laptop" }, { mark: "B", type: "storage_media", description: "Pen drive" }],
@@ -95,7 +95,7 @@ describe("Team Lead assignment", () => {
   });
 });
 
-describe("Analyst queue", () => {
+describe("Analyst queue (FR-DASH-01)", () => {
   const data: AnalystDashboard = {
     items_with_me: 1, critical: 1, on_hold: 0, returned: 0,
     items: [{ case_ref: "318/2026", mark: "A", description: "Mobile phone", priority: "critical", status: "verified", on_hold: false }],
@@ -110,7 +110,7 @@ describe("Analyst queue", () => {
   });
 });
 
-describe("Super Admin", () => {
+describe("Super Admin (FR-DASH-01)", () => {
   const data: UsersPage = { users: [{ user_id: "rsharma", name: "R. Sharma", role: "io", certificate: "registered", active: true }] };
 
   it("shows users and permissions, and no case content", () => {

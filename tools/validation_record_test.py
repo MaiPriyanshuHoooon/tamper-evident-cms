@@ -5,7 +5,7 @@ of the commit it describes.
 Usage: python3 tools/validation_record_test.py      standard library and git only
 The test names end in FR_LAB_07 by the way the record counts this whole script for that requirement.
 """
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import validation_record as v
@@ -186,6 +186,17 @@ class TheRepository(unittest.TestCase):
         known = v.requirements(root)
         self.assertGreater(len(known), 90)
         v.by_hand(root, known)
+
+    def test_a_check_by_UI_test_is_carried_by_a_web_test_of_the_page_FR_LAB_07(self):
+        """Without it the record can say "Passed" from the server's tests alone, while no page was tested."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        named = set()
+        for path in v.tracked(root, r"^web/.*\.(test|spec)\.[cm]?[tj]sx?$"):
+            for title in re.findall(r'\b(?:describe|it|test)\("([^"]*)"', v.read(os.path.join(root, path))):
+                named.update(re.findall(r"N?FR-[A-Z]+-\d+", title))
+        for i, (_, _, check) in v.requirements(root).items():
+            if check == "UI test":
+                self.assertIn(i, named, f"{i} asks for a UI test, and no web test names it")
 
 
 if __name__ == "__main__":

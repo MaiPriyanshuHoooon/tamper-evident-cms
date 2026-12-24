@@ -52,7 +52,7 @@ const entry = {
   action: "comment.added", target: "318/2026", result: "refused:not_allowed",
 };
 
-describe("Integrity checks", () => {
+describe("Integrity checks (FR-DASH-03)", () => {
   it("shows the history with both roots, the times in IST and the result", () => {
     const out = html(<ChecksView state={state} checks={[bad, check]} />);
     for (const words of ["Integrity checks", atIST, "a3f9…02be", "77c1…9d10", "Mismatch", "Match", "Run check now"]) {
@@ -73,7 +73,7 @@ describe("Integrity checks", () => {
   });
 });
 
-describe("results of the checks", () => {
+describe("results of the checks (FR-DASH-03)", () => {
   const apart = {
     ...state,
     last_check: { time: at, type: "quick" as const, result: "match" as const },
@@ -95,7 +95,7 @@ describe("results of the checks", () => {
   });
 });
 
-describe("Hash-chained ledger", () => {
+describe("Hash-chained ledger (FR-DASH-03)", () => {
   it("lists the blocks with their codes and says whether every receipt was given", () => {
     const out = html(<LedgerView state={state} blocks={[block]} />);
     for (const words of ["Hash-chained ledger", "42", "318/2026", "u-an", atIST, "a3f9…02be", "77c1…9d10", "Add-only"]) {
@@ -109,7 +109,7 @@ describe("Hash-chained ledger", () => {
   });
 });
 
-describe("alerts", () => {
+describe("alerts (FR-DASH-03)", () => {
   const kinds = ["mismatch", "no_comparison", "command", "log", "case_check", "late", "audit_log", "clock", "file",
     "held_block", "refused", "restored"];
 
@@ -130,7 +130,7 @@ describe("alerts", () => {
   });
 });
 
-describe("notices and older alerts", () => {
+describe("notices and older alerts (FR-DASH-03)", () => {
   const notice = { id: 3, time: at, account: "superadmin", address: "10.0.0.9", program: "psql", command: "SELECT 1" };
 
   it("lists the notices of the database with who ran what", () => {
@@ -147,7 +147,7 @@ describe("notices and older alerts", () => {
   });
 });
 
-describe("incident and release", () => {
+describe("incident and release (FR-DASH-03)", () => {
   it("does not demand an account or a session when there was none", () => {
     const out = html(<IncidentView incident={incident} />);
     const inputs = out.match(/<input[^>]*name="(account|session)"[^>]*>/g) ?? [];
@@ -226,7 +226,7 @@ describe("incident and release", () => {
   });
 });
 
-describe("Audit log", () => {
+describe("Audit log (FR-DASH-03)", () => {
   it("shows each entry with its user, address, action, result and time in IST, with the filters", () => {
     const out = html(<AuditLogView entries={[entry]} />);
     for (const words of ["Audit log", atIST, "u-an", "10.0.0.5", "318/2026", "Refused", "Role", "Result", "Date", "Read only"]) {
