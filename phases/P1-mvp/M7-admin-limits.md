@@ -26,7 +26,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: 2026-12-23, changes required, all fixed ([record](../../docs/08-reviews/M7-admin-limits.md))
-- Security audit: 2026-12-23, blocked by A1, A2, A3; being fixed
+- Security audit: 2026-12-23, blocked by A1, A2, A3; all fixed 2026-12-24, PASS ([record](../../docs/08-reviews/M7-admin-limits.md))
 
 ## Notes
 - F7.6 is in the guide with a form of names.

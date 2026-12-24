@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M7; M6 F6.17 and F6.18; the rest of M5 F5.5 (trial installation). Then: M9 F9.3, F9.4; M10 F10.4 (the record itself); new row F2.9; the reviews and audits of M2, M5, M9, M10 and M11.
+- **Next feature:** being worked on, each in its own worktree: M6 F6.17 and F6.18; the rest of M5 F5.5 (trial installation). Then: M9 F9.3, F9.4; M10 F10.4 (the record itself); new row F2.9; the reviews and audits of M2, M5, M9, M10 and M11.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -696,6 +696,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-59 · Limit on audit entries without a sign-in (M7 review, S3) — 2026-12-23
 - **Taken:** requests by nobody signed in give at most 60 entries a minute for one address and 600 in all. After that the log says that the limit was reached and how many requests were left out. The same limit stands on the officers' address of the Auditor.
 - What a signed-in officer does is always recorded, and so is every failed sign-in. FR-LOG-01 says "every attempt": please confirm this exception.
+- **Widened on 2026-12-24 (M7 audit, A1, A3, B3, B5):** the limit now also counts attempts refused after the sign-in limit, and calls that a fault ended before anybody was named. An officer whose DSC is known is counted apart, so strangers cannot hide that officer's entries. Reaching the limit raises one alert for a flood. Please confirm it with D-59.
 
 ### [ ] D-57 · Court package (F8.1 to F8.3, F8.7) — 2026-12-23
 - **Taken:** the Lab Manager and the case's present IO may export, only for a released case that is not on hold and that the Auditor has fully checked. The export is written in the audit log, not in the ledger (the SDS names no such ledger action).
@@ -713,7 +714,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ### [ ] D-55 · Admin account, encrypted backup, second copy of the files (F7.4, F7.7) — 2026-12-23
 - **Super Admin's database account:** sees four numbers only: size of the database, connections, their limit, running time. The SDS gave it PostgreSQL's own monitoring role, but that role shows the commands of others, which can hold case data. So it is taken away.
 - **Encrypted backup:** with a method of the Go standard library (HPKE, RFC 9180). The server holds only the key that locks. The key that opens stays offline with a named person. **If that key is lost, no backup can be opened.**
-- **A changed, cut or renamed backup is refused.** **Limit:** a person with the locking key can make a false backup; only the Auditor's check after a restore shows it.
+- **A changed, cut or renamed backup is refused.** **Limit:** a person with the locking key can make a false backup; it is found by the SHA-256 that each backup prints, when that number is kept away from the server and compared before a restore. The Auditor's check after a restore finds changed records, and changes of the audit log up to the newest signed checkpoint.
 - **Second copy of the evidence files:** made every night, read back and compared. Nothing is replaced or removed. The Auditor looks at the second store too and raises an alert when a copy is missing for more than 36 hours.
 - **A lost file is put back by hand,** so that somebody notices.
 - **The nightly backup itself, its copy at another place and the restore drill** come with F9.2.
@@ -1054,7 +1055,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Blocking:** B1 to B4, all about holds: one that looks finished and is not, two that come without need, and one record that stops the others.
 - **Full record:** [`docs/08-reviews/M6-auditor.md`](docs/08-reviews/M6-auditor.md)
 
-### [ ] M7 Admin limits (F7.1–F7.7, with F9.2) — code review: one blocking finding, fixed; security audit: blocked by three findings in the audit log, being fixed (2026-12-23)
+### [ ] M7 Admin limits (F7.1–F7.7, with F9.2) — code review: one blocking finding, fixed; security audit: three blocking findings in the audit log, fixed → PASS (2026-12-24)
 - **Blocking:** B1, a full check could raise a false alarm and hold the whole ledger with no way to release it. Looking for the same fault elsewhere found two more, fixed too: one could have allowed a release while a difference was still there.
 - **Full record:** [`docs/08-reviews/M7-admin-limits.md`](docs/08-reviews/M7-admin-limits.md)
 

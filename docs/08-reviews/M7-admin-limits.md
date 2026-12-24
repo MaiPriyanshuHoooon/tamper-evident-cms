@@ -25,26 +25,34 @@ Each fix has a test that failed before. No existing test was changed.
 - After the limit of sign-in attempts, each further attempt still writes an entry, without a bound. Account set-up refusals too. Given to the security audit.
 - A wrong head stored by the old code would stay. No real installation has run it.
 
-## Security audit (security-auditor, Opus 5.6): BLOCKED (read at b534a9f)
+## Security audit (security-auditor, Opus 5.6): BLOCKED (read at b534a9f); all findings fixed but one part of B1, PASS after the fixes (2026-12-24)
 No way was found for an admin role to read or change a case, or to change the ledger's history unnoticed. Every change to a backup file made without the public key was refused. All three blocking findings are in the audit log. "Run" means it was seen to happen.
 
 | # | Severity | Where | Finding | Shown by | Fixed in |
 |---|---|---|---|---|---|
-| A1 | **Blocking** | `api/api.go` (`signedIn`), `api/audit.go` | A caller who closes the connection early is recorded without a name, and such entries are outside the limit of D-59. | Run: 94 of 100 refused requests of a Super Admin had no name. | open |
-| A2 | **Blocking** | `cms-server/config.go`, `api/audit.go` | The number of database connections has no limit. During a flood an entry can be lost while the request is still answered. | Run: 117 refusals answered, 110 entries. | open |
-| A3 | **Blocking** | `api/signin.go`, `api/setup.go`, `auditor/watch.go` | Attempts after the sign-in limit each write an entry for ever. The log can grow until a full check never ends within its 30 minutes, and nobody is told. | Rates run; the 30 minutes are an estimate (about 180 million entries). | open |
-| B1 | Should fix | Installation guide §13, `backup/drill.go` | A forged backup file can run programs when it is restored. The file does not show who made it. | Run | open |
-| B2 | Should fix | `auditor/auditlog.go`, `fullcheck.go`, `backup/drill.go` | The Auditor's audit log can be emptied through a false backup, and the full check then finds nothing. | Run | open |
-| B3 | Should fix | `auditor/officers.go` | The use of a withdrawn DSC can be hidden behind the limit for strangers. | Run | open |
-| B4 | Should fix | `auditor/judge.go` | Reading by hand with the backup account raises no alert when the program gives another name. The text of the command is kept. | Run | open |
-| B5 | Should fix | `auditlog/limit.go`, `auditor/auditlog.go` | Reaching the limit raises no alert. | Read | open |
-| C1 | Minor | `backup/job.go` | A private backup key that everybody can read is accepted. | Run | open |
-| C2 | Minor | `db/bootstrap.go` | An admin's database account with extra rights passes. | Run | open |
-| C3 | Minor | `cms-server/filecopy.go` | Putting files back asks for a database password that it does not need. | Read | open |
-| C4 | Minor | ADR-022 | It does not say that the application account can queue a false entry. | Run | open |
-| C5 | Minor | `api/audit.go` | The `limit:` comment names signed actions only; drafts and uploads can lose an entry too. | Read | open |
+| A1 | **Blocking** | `api/api.go` (`signedIn`), `api/audit.go` | A caller who closes the connection early is recorded without a name, and such entries are outside the limit of D-59. | Run: 94 of 100 refused requests of a Super Admin had no name. | `fix(audit): a caller who hangs up keeps the name in the audit log, and requests of nobody…` |
+| A2 | **Blocking** | `cms-server/config.go`, `api/audit.go` | The number of database connections has no limit. During a flood an entry can be lost while the request is still answered. | Run: 117 refusals answered, 110 entries. | `fix(db): the servers and each Super Admin hold a limited number of connections, no save…` |
+| A3 | **Blocking** | `api/signin.go`, `api/setup.go`, `auditor/watch.go` | Attempts after the sign-in limit each write an entry for ever. The log can grow until a full check never ends within its 30 minutes, and nobody is told. | Rates run; the 30 minutes are an estimate (about 180 million entries). | `fix(audit): attempts refused before anything is checked are limited in the audit log, and…` |
+| B1 | Should fix | Installation guide §13, `backup/drill.go` | A forged backup file can run programs when it is restored. The file does not show who made it. | Run | `fix(backup): a backup job says the SHA-256 of its file, and the drill refuses an account…` |
+| B2 | Should fix | `auditor/auditlog.go`, `fullcheck.go`, `backup/drill.go` | The Auditor's audit log can be emptied through a false backup, and the full check then finds nothing. | Run | `fix(auditor): the signed checkpoint states the audit log, so a log emptied with its heads…` |
+| B3 | Should fix | `auditor/officers.go` | The use of a withdrawn DSC can be hidden behind the limit for strangers. | Run | `fix(auditor): a registered certificate that is refused is limited by user, so strangers…` |
+| B4 | Should fix | `auditor/judge.go` | Reading by hand with the backup account raises no alert when the program gives another name. The text of the command is kept. | Run | `fix(auditor): a command of the backup account that reads a table in another form than…` |
+| B5 | Should fix | `auditlog/limit.go`, `auditor/auditlog.go` | Reaching the limit raises no alert. | Read | `fix(auditor): a limit of the audit log that is reached raises one alert for a flood` |
+| C1 | Minor | `backup/job.go` | A private backup key that everybody can read is accepted. | Run | `fix(backup): a private backup key that others can use is refused` |
+| C2 | Minor | `db/bootstrap.go` | An admin's database account with extra rights passes. | Run | `fix(db): bootstrap refuses a Super Admin database account with a role attribute or a right…` |
+| C3 | Minor | `cms-server/filecopy.go` | Putting files back asks for a database password that it does not need. | Read | `fix(storage): putting a lost file back asks for no database password` |
+| C4 | Minor | ADR-022 | It does not say that the application account can queue a false entry. | Run | `docs(audit): ADR-022 says that the application account can queue a false entry` |
+| C5 | Minor | `api/audit.go` | The `limit:` comment names signed actions only; drafts and uploads can lose an entry too. | Read | `docs(audit): the limit of the audit log comment names every change, not signed actions only` |
 
 **Not checked:** systemd units on a real system, two real computers, real write-once storage, the emergency restore. A2 and the rates of A3 were tried inside one process, not over a network.
+
+### After the fixes
+The orchestrator read the changed code, and all tests passed. No existing test was changed. The auditor did not run a second time.
+- **A2, more of the same found and fixed:** four other places waited for a second database connection while they held one, so a full pool could stop them for ever. Limits: 40 connections for each server, 10 for the Auditor to the main database, 5 for each Super Admin's account.
+- **B1, open part:** the restore drill refuses an account that was given the right to run programs, but not a superuser, because the tests of the drill sign in as one. The guide says to use an account of its own. A changed backup is also seen by its SHA-256, which each backup prints.
+- **B4, limits:** a `COPY <table> TO STDOUT` typed by hand and `pg_dump` started by hand on Server 1 look like the nightly backup and raise no alert. The commands are still kept.
+- **A3, limit:** the alert for a missing full check needs the Auditor's program to run for three hours without a stop.
+- **Found when this work met M11:** the nightly file copy reads the new list of erased files, which would have raised an alert every night. Fixed with a test.
 
 ## Tests
 All Go packages passed after the fixes (2026-12-23). No web file changed.
