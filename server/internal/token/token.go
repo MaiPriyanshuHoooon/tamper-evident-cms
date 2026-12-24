@@ -45,6 +45,8 @@ type Token struct {
 	sess   pkcs11.SessionHandle
 	// unlocked is true only between a successful login on sess and its end.
 	unlocked bool
+	// swapped says that another token took the place of the one in use. It is set until the next login.
+	swapped bool
 }
 
 // Open loads the PKCS#11 driver at the path module. The Token starts locked.
@@ -80,7 +82,8 @@ func (t *Token) Close() error {
 	return nil
 }
 
-// Present reports whether a token is inserted.
+// Present reports whether the token in use is inserted. Another token in its place counts as its removal, also
+// if it was put in between two looks, until the next Unlock.
 func (t *Token) Present() (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -88,7 +91,7 @@ func (t *Token) Present() (bool, error) {
 	if errors.Is(err, ErrNoToken) {
 		return false, nil
 	}
-	return err == nil, err
+	return err == nil && !t.swapped, err
 }
 
 // Unlock logs in to the token with the officer's PIN. The PIN is checked even
@@ -123,7 +126,7 @@ func (t *Token) Unlock(pin []byte) error {
 	err := t.ctx.Login(t.sess, pkcs11.CKU_USER, string(pin))
 	switch {
 	case err == nil:
-		t.unlocked = true
+		t.unlocked, t.swapped = true, false
 		return nil
 	case isCode(err, pkcs11.CKR_PIN_INCORRECT, pkcs11.CKR_PIN_INVALID, pkcs11.CKR_PIN_LEN_RANGE):
 		return ErrWrongPIN
@@ -311,6 +314,7 @@ func (t *Token) check() error {
 	if err != nil {
 		return err
 	}
+	t.swapped = t.swapped || t.serial != "" && serial != t.serial
 	t.slot, t.serial = slot, serial
 	return nil
 }
