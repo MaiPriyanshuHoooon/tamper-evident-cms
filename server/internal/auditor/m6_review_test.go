@@ -572,3 +572,16 @@ func TestM6S9_AnIncidentWithoutAnAccountOrASessionIsSignedAsSuch_FR_ALR_04(t *te
 	s.deliverSystem(t)
 	s.wantHeld(t)
 }
+
+// The main server goes by the list that a stored block names. A new block that names an old list on purpose, while
+// the Auditor holds a newer one that withdraws the signer, is refused on receipt.
+func TestLaterList_AnOldListNamedOnPurposeIsRefusedOnReceipt_FR_SIG_02(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.c.At = s.clk.Now()
+	b := s.c.Make(s.c.DSC(audittest.IO, "77/2026", "case.registered", audittest.RegData()))
+	audittest.StoreList(t, s.admin, s.pki.List(s.clk.Now().Add(-10*time.Minute),
+		s.pki.Revoked(audittest.IO.Cert, s.clk.Now().Add(-20*time.Minute))))
+	s.clock.T = s.clk.Now()
+	s.refused(t, b.Envelope)
+}

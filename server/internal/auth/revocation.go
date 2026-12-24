@@ -42,6 +42,19 @@ type RevocationLists struct {
 	held *heldLists
 	// extra is a list that is being imported and is not stored yet (With).
 	extra *x509.RevocationList
+	// saved is set by ForSavedBlocks.
+	saved bool
+}
+
+// ForSavedBlocks returns the store for judging blocks that are already saved, on the main server: an officer's
+// certificate is withdrawn only by the list that the block itself names, the one used when it was saved, and the
+// authorities above are not judged again. A list loaded later,
+// whatever date it carries, then locks nothing; the Auditor finds it and alerts (REVIEW.md D-62). Never use it to
+// accept a new block, or on the Auditor.
+func (r *RevocationLists) ForSavedBlocks() *RevocationLists {
+	c := *r
+	c.saved = true
+	return &c
 }
 
 type heldLists struct {
@@ -89,7 +102,7 @@ func (r *RevocationLists) Loaded(ctx context.Context) (*RevocationLists, error) 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("%w: read: %w", ErrListStore, err)
 	}
-	return &RevocationLists{DB: r.DB, held: h}, nil
+	return &RevocationLists{DB: r.DB, held: h, saved: r.saved}, nil
 }
 
 // signedBy tells whether the list carries issuer's signature.
@@ -368,14 +381,30 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 	if err := VerifySignature(leaf, msg, sig); err != nil {
 		return err
 	}
+	if lists.saved { // a saved block: the list it names says who was withdrawn, not one loaded since
+		used, err := lists.namedList(ctx, s.CRLs, issuer, receivedAt)
+		if err != nil {
+			return err
+		}
+		if used != nil {
+			crl = used
+			// Nor does one loaded since, already run out at saving, make the list then used out of date.
+			if errors.Is(notCurrent, ErrStaleRevocationList) && (used.NextUpdate.IsZero() || !used.NextUpdate.Before(receivedAt)) {
+				notCurrent = nil
+			}
+		}
+	}
 	// Last of the refusals: ErrRevoked then says that the signature is good in every other way (REVIEW.md D-62).
 	if crl != nil {
 		if err := CheckNotRevoked(leaf, issuer, crl, receivedAt); err != nil {
 			return err
 		}
 	}
-	if err := authoritiesStand(ctx, lists, path[1:], receivedAt); err != nil {
-		return err
+	// A saved block names no list of the authorities above the issuer: what they cancel is judged only when new.
+	if !lists.saved {
+		if err := authoritiesStand(ctx, lists, path[1:], receivedAt); err != nil {
+			return err
+		}
 	}
 	if notCurrent != nil {
 		return fmt.Errorf("%w: %w", ErrNoCurrentList, notCurrent)
@@ -403,6 +432,30 @@ func authoritiesStand(ctx context.Context, lists *RevocationLists, path []*x509.
 		}
 	}
 	return nil
+}
+
+// namedList is the newest stored list of issuer among those that names gives, issued by at, or nil: a block saved
+// without a current list may name none that is held here, and is then judged by the lists held.
+func (r *RevocationLists) namedList(ctx context.Context, names []string, issuer *x509.Certificate, at time.Time) (*x509.RevocationList, error) {
+	var newest *x509.RevocationList
+	for _, name := range names {
+		raw, err := hex.DecodeString(name)
+		if err != nil || len(raw) != sha256.Size {
+			continue // checkNamedLists judges the names; this only reads them
+		}
+		crl, err := r.Get(ctx, [32]byte(raw))
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if bytes.Equal(crl.RawIssuer, issuer.RawSubject) && !crl.ThisUpdate.After(at) && crl.CheckSignatureFrom(issuer) == nil &&
+			(newest == nil || crl.ThisUpdate.After(newest.ThisUpdate)) {
+			newest = crl
+		}
+	}
+	return newest, nil
 }
 
 // checkNamedLists refuses names unless every one is a stored list and one is a list of issuer, issued by at.

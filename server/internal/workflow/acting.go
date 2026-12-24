@@ -61,7 +61,7 @@ func ActingAt(ctx context.Context, tx *sql.Tx, userID string, at time.Time, root
 	if !ok {
 		return users.Appointment{}, false, nil
 	}
-	err = h.CheckAppointment(ctx, a.Proposal, roots, lists)
+	err = h.CheckAppointment(ctx, a.Proposal, roots, lists.ForSavedBlocks())
 	if errors.Is(err, auth.ErrSigner) {
 		// Somebody wrote it into the database: it gives nothing, and the officer keeps the own role.
 		slog.Error("workflow: an appointment with a signature that does not hold", "proposal", a.Proposal, "err", err)

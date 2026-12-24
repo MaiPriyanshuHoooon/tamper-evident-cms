@@ -199,8 +199,8 @@ func checkChain(blocks []ledger.Block) error {
 	return nil
 }
 
-// verified is project plus the signature check of every user block. Rebuild
-// and VerifiedHistory both use it.
+// verified is project plus the signature check of every user block. blocks are saved ones, so the list each names
+// decides (auth.ForSavedBlocks). Rebuild, FirstUsers and VerifiedHistory use it.
 func verified(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (projection, error) {
 	if err := checkChain(blocks); err != nil {
 		return projection{}, err
@@ -209,6 +209,7 @@ func verified(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, 
 	if err != nil {
 		return projection{}, err
 	}
+	lists = lists.ForSavedBlocks()
 	for _, b := range p.checked {
 		if err := b.verify(ctx, lists, roots); err != nil {
 			return projection{}, err

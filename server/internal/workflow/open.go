@@ -240,6 +240,7 @@ func checkBytes(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error {
 func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists,
 	auditor *feed.Sender) (State, *cases.Log, error) {
 	fail := func(err error) (State, *cases.Log, error) { return State{}, nil, err }
+	lists = lists.ForSavedBlocks()
 	h, err := userHistory(ctx, tx)
 	if err != nil {
 		return fail(err)
