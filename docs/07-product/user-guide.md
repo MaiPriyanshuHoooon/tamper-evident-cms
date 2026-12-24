@@ -208,7 +208,7 @@ Until then the page **Acting officers** shows the proposal under **Waiting for c
 
 **As the acting officer**
 - From the first day, a line at the top of every page says for whom you act and until when. The menu has a part **Acting as …**.
-- You do the case work of that role and sign with your own DSC. The record shows "acting for".
+- You do the case work of that role and sign with your own DSC. The record shows "acting for". The audit log names the role when you open a case.
 - You do not change users, handle cancelled certificates, alerts or holds, or make court packages.
 - You cannot review your own report, or name yourself as analyst or second signer of work you do for another.
 - After the last day the extra pages are gone and the server refuses the actions.
@@ -371,6 +371,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **Time at each step:** how long cases stayed at each step. A stay counts in the month in which it ended. A step that is still going on is not counted. The work on an amended report is counted too.
 - **Cases sent back:** each rejected submission, by the unit that registered it, with the reason.
 - The figures are counted from the ledger. They name no officer.
+- Each time the figures are opened, the audit log records it.
 - The figures are worked out for one request at a time. If the page says that they are being worked out, try again in a moment.
 - If a stored record of a case cannot be read, the page shows no figures and says so. Tell the Auditor.
 

@@ -104,7 +104,14 @@ func (l *lists) open(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 	if utf8NoNUL(ref) {
 		// An acting officer reads the cases of the role acted in.
 		var as *auth.Session
-		if as, err = l.cfg.reader(ctx, sess); err == nil {
+		var acted auth.Role
+		if acted, err = l.cfg.actedIn(ctx, sess); err == nil {
+			if acted != "" {
+				auditlog.About(ctx, "acting as "+string(acted)) // FR-LOG-01: the role acted in
+			}
+			as, err = l.cfg.reader(ctx, sess)
+		}
+		if err == nil {
 			err = readTx(ctx, l.cfg.DB, func(tx *sql.Tx) error {
 				_, err := ownCase(ctx, tx, as, ref)
 				return err
