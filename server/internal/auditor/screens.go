@@ -196,6 +196,7 @@ func (a *Auditor) pageState(r *http.Request) (any, error) {
 		LastCheck            *lastCheckView `json:"last_check"`
 		LastFull             *lastCheckView `json:"last_full"`
 		LastQuick            *lastCheckView `json:"last_quick"`
+		LastFileCheck        *time.Time     `json:"last_file_check"` // the last run that finished
 		NextFullCheck        *time.Time     `json:"next_full_check"`
 		Connected            bool           `json:"connected"`
 		LastComparison       *time.Time     `json:"last_comparison"`
@@ -225,6 +226,12 @@ func (a *Auditor) pageState(r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
+	var files sql.NullTime
+	if err := a.conn.QueryRowContext(ctx, `SELECT max(time) FROM public.file_runs WHERE state = $1`, runFinished).
+		Scan(&files); err != nil {
+		return nil, err
+	}
+	out.LastFileCheck = nullTime(files)
 	var full, quick sql.NullTime
 	var root []byte
 	if err := a.conn.QueryRowContext(ctx, `SELECT

@@ -8,6 +8,7 @@ package auditor
 // file that the blocks name must be there one night after the Auditor received the block that first names it.
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -31,6 +32,8 @@ import (
 const (
 	// AlertFile is a stored file that is changed, missing or unreadable, or a store that cannot be read.
 	AlertFile = "file"
+	// AlertFilesOverdue is no finished check of the stored files for 48 hours.
+	AlertFilesOverdue = "files_overdue"
 
 	tableFiles       = "files"
 	tableSecondFiles = "second_files"
@@ -48,6 +51,21 @@ const (
 	// at any hour.
 	nightHours = 6 * time.Hour
 	overdueRun = 36 * time.Hour
+
+	// A run that has not finished after fileRunLimit ends, and the next goes on. A read that does not return is
+	// given up after hungGrace more.
+	fileRunLimit = 12 * time.Hour
+	hungGrace    = time.Minute
+	// Files that no record names are read last: at most unnamedFiles of them a run, for at most unnamedLimit.
+	// Whoever fills the storage with them cannot keep the named files from being read.
+	unnamedFiles = 100
+	unnamedLimit = time.Hour
+	// filesOverdueAfter without a finished run raises an alert.
+	filesOverdueAfter = 48 * time.Hour
+
+	runStarted  = "started"
+	runFinished = "finished"
+	runCut      = "cut"
 )
 
 var india = time.FixedZone("IST", 5*3600+30*60)
@@ -71,8 +89,10 @@ type namedFile struct {
 }
 
 // CheckFiles is one night's run over the folder dir, and over SecondDir when it is set. It holds no lock and no
-// transaction while it reads. It ends with an error when ctx ends; a file that was not read to its end is not
-// counted. A store that cannot be listed does not stop the reading of the other.
+// transaction while it reads. The files that the records name are read first, in both stores, and with them the run
+// is finished; then those that no record names. It ends with an error when ctx ends; a file that was not read to its
+// end is not counted, and the next run takes it last. A store that cannot be listed does not stop the reading of
+// the other.
 func (a *Auditor) CheckFiles(ctx context.Context, dir string) (FileCheck, error) {
 	var out FileCheck
 	fail := func(err error) (FileCheck, error) { return out, fmt.Errorf("auditor: check the stored files: %w", err) }
@@ -81,17 +101,52 @@ func (a *Auditor) CheckFiles(ctx context.Context, dir string) (FileCheck, error)
 	if named == nil {
 		return fail(unread)
 	}
-	pace := storage.NewPace(ctx)
-	first, err := a.checkStore(ctx, pace, dir, false, named)
-	out.Files = first
-	if ctx.Err() != nil {
+	cut, err := a.cutAt(ctx)
+	if err != nil {
 		return fail(err)
 	}
-	if a.SecondDir != "" {
-		second, serr := a.checkStore(ctx, pace, a.SecondDir, true, named)
-		out.Second = second
-		if serr != nil {
+	if err := a.noteRun(ctx, runStarted, ""); err != nil {
+		return fail(err)
+	}
+	pace := storage.NewPace(ctx)
+	var unnamed []string
+	var stopped string // the file being read when ctx ended
+	store := func(dir string, second bool) ([]FileResult, error) {
+		due, others, err := a.dueInStore(ctx, dir, second, named)
+		if err != nil {
+			return nil, err
+		}
+		unnamed = append(unnamed, others...)
+		// The file at which the last run was cut off is taken last, so that it keeps no other from being read.
+		if i := slices.Index(due, cut); i >= 0 {
+			due = append(slices.Delete(due, i, i+1), cut)
+		}
+		read, at, err := a.readFiles(ctx, pace, dir, second, due, named)
+		stopped = cmp.Or(stopped, at)
+		return read, err
+	}
+	out.Files, err = store(dir, false)
+	if ctx.Err() == nil && a.SecondDir != "" {
+		var serr error
+		if out.Second, serr = store(a.SecondDir, true); serr != nil {
 			err = errors.Join(err, fmt.Errorf("the second store: %w", serr))
+		}
+	}
+	// Written also when ctx has ended.
+	switch {
+	case ctx.Err() != nil:
+		err = errors.Join(fmt.Errorf("not finished: %w", ctx.Err()), a.noteRun(context.WithoutCancel(ctx), runCut, stopped))
+	case err == nil:
+		err = a.noteRun(ctx, runFinished, "")
+	}
+	if ctx.Err() == nil {
+		limited, cancel := context.WithTimeout(ctx, unnamedLimit)
+		defer cancel()
+		read, _, uerr := a.readFiles(limited, storage.NewPace(limited), dir, false, unnamed, named)
+		out.Files = append(out.Files, read...)
+		// Their own time limit is not a failure of the run.
+		if uerr != nil && (limited.Err() == nil || ctx.Err() != nil) {
+			err = errors.Join(err, uerr)
 		}
 	}
 	if err := errors.Join(err, unread); err != nil {
@@ -100,8 +155,9 @@ func (a *Auditor) CheckFiles(ctx context.Context, dir string) (FileCheck, error)
 	return out, nil
 }
 
-// checkStore reads tonight's files of one of the two stores and keeps their results.
-func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string, second bool, named map[string]namedFile) ([]FileResult, error) {
+// dueInStore gives tonight's files of one of the two stores: those that the records name, and those that no record
+// names.
+func (a *Auditor) dueInStore(ctx context.Context, dir string, second bool, named map[string]namedFile) (due, unnamed []string, err error) {
 	listed, err := os.ReadDir(dir)
 	there := map[string]bool{}
 	for _, e := range listed {
@@ -114,18 +170,18 @@ func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string
 		err = a.isStore(dir, second, there, named)
 	}
 	if serr := a.storeSeen(ctx, second, err); serr != nil {
-		return nil, errors.Join(err, serr)
+		return nil, nil, errors.Join(err, serr)
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	last, err := a.lastChecks(ctx, second)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Of the storage, every named file is looked at, and any other file in it. Of the second store, the named
 	// files that are in it; a missing one is reported below.
-	var all, absent []string
+	var all, absent, others []string
 	for sha, f := range named {
 		switch {
 		case !second || there[sha]:
@@ -137,24 +193,19 @@ func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string
 	if !second {
 		for sha := range there {
 			if _, ok := named[sha]; !ok {
-				all = append(all, sha)
+				others = append(others, sha)
 			}
 		}
 	}
-	due := a.dueFiles(all, last)
-	// A file with a fault is read again every night, so that a file put back is confirmed and a later fault is
-	// seen as a new one.
-	for _, sha := range all {
-		if l, ok := last[sha]; ok && l.result != resultOK && !slices.Contains(due, sha) {
-			due = append(due, sha)
-		}
-	}
+	due = a.withFaulty(a.dueFiles(all, last), all, last)
+	unnamed = a.withFaulty(a.dueFiles(others, last), others, last)
+	unnamed = unnamed[:min(len(unnamed), unnamedFiles)]
 	if !second {
 		// The files of a held case are read on every run, whatever their last result: a release needs each file
 		// of the hold to have been read again and found good.
 		held, err := heldScopes(ctx, a.conn)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, sha := range all {
 			isHeld := slices.ContainsFunc(named[sha].cases, func(ref string) bool { return slices.Contains(held, ref) })
@@ -164,20 +215,122 @@ func (a *Auditor) checkStore(ctx context.Context, pace *storage.Pace, dir string
 		}
 	}
 	slices.Sort(absent) // only the second store has absent files
-	due = append(absent, due...)
-	var out []FileResult
-	for _, sha := range due {
+	return append(absent, due...), unnamed, nil
+}
+
+// withFaulty adds to due the files of all with a fault: such a file is read again every night, so that a file put
+// back is confirmed and a later fault is seen as a new one.
+func (a *Auditor) withFaulty(due, all []string, last map[string]lastCheck) []string {
+	for _, sha := range all {
+		if l, ok := last[sha]; ok && l.result != resultOK && !slices.Contains(due, sha) {
+			due = append(due, sha)
+		}
+	}
+	return due
+}
+
+// readFiles reads the files in turn and keeps their results. stopped is the file it was reading when ctx ended.
+func (a *Auditor) readFiles(ctx context.Context, pace *storage.Pace, dir string, second bool, shas []string,
+	named map[string]namedFile) (out []FileResult, stopped string, err error) {
+	for _, sha := range shas {
 		result, err := readStored(ctx, pace, filepath.Join(dir, sha), sha)
 		if err != nil {
-			return out, err
+			return out, sha, err
 		}
 		f := FileResult{SHA256: sha, Result: result, Cases: named[sha].cases}
 		if err := a.storeFile(ctx, second, f); err != nil {
-			return out, err
+			return out, "", err
 		}
 		out = append(out, f)
 	}
-	return out, nil
+	return out, "", nil
+}
+
+// noteRun records that a run started, finished, or was cut off at the file sha.
+func (a *Auditor) noteRun(ctx context.Context, state, sha string) error {
+	var raw []byte
+	if sha != "" {
+		var err error
+		if raw, err = hex.DecodeString(sha); err != nil {
+			return err
+		}
+	}
+	if _, err := a.conn.ExecContext(ctx, `INSERT INTO public.file_runs (time, state, sha256) VALUES ($1, $2, $3)`,
+		a.now().UTC(), state, raw); err != nil {
+		return fmt.Errorf("note the run: %w", err)
+	}
+	return nil
+}
+
+// cutAt is the file at which the last run that ended was cut off, or "".
+func (a *Auditor) cutAt(ctx context.Context) (string, error) {
+	var state string
+	var sha []byte
+	err := a.conn.QueryRowContext(ctx, `SELECT state, sha256 FROM public.file_runs WHERE state <> $1
+		ORDER BY id DESC LIMIT 1`, runStarted).Scan(&state, &sha)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the last run: %w", err)
+	}
+	return hex.EncodeToString(sha), nil
+}
+
+// filesOverdue raises the alert when no run has finished for 48 hours: counted from the last finished one, or from
+// the first that started, or from the start of this program. One alert for one silence. It reads no file, so that
+// storage that hangs cannot stop it.
+func (a *Auditor) filesOverdue(ctx context.Context) error {
+	var last, first sql.NullTime
+	if err := a.conn.QueryRowContext(ctx, `SELECT (SELECT max(time) FROM public.file_runs WHERE state = $1),
+		(SELECT min(time) FROM public.file_runs)`, runFinished).Scan(&last, &first); err != nil {
+		return fmt.Errorf("auditor: read the last check of the stored files: %w", err)
+	}
+	since := a.started
+	switch {
+	case last.Valid:
+		since = last.Time
+	case first.Valid:
+		since = first.Time
+	}
+	now := a.now()
+	if now.Sub(since) <= filesOverdueAfter {
+		return nil
+	}
+	res, err := a.conn.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check, reason)
+		SELECT $1::timestamptz, $2::text, '[]', (SELECT coalesce(max(id), 0) FROM public.checks), $3::text
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND time > $4::timestamptz)`,
+		now.UTC(), AlertFilesOverdue, "no check of the stored files has finished for more than 48 hours", since)
+	if err != nil {
+		return fmt.Errorf("auditor: store the alert: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n > 0 {
+		log.Print("cms-auditor: alert: no check of the stored files has finished for more than 48 hours")
+	}
+	return nil
+}
+
+// limit: a file whose read never returns is not noted as the one where the run was cut off, so the next run can
+// stop at it again. The alert of 48 hours tells of it.
+//
+// within runs do with a time limit. A do that does not return although its context has ended, a read of storage
+// that hangs, is left behind after grace.
+func within(ctx context.Context, limit, grace time.Duration, do func(context.Context) error) error {
+	run, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- do(run) }()
+	select {
+	case err := <-done:
+		return err
+	case <-run.Done():
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(grace):
+		return fmt.Errorf("auditor: not finished, and a read does not return: %w", run.Err())
+	}
 }
 
 func isFingerprint(name string) bool {

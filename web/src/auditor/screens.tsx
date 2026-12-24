@@ -23,6 +23,7 @@ interface State {
   last_check: { time: string; type: "quick" | "full"; result: "match" | "mismatch" } | null;
   last_full?: Result | null;
   last_quick?: Result | null;
+  last_file_check?: string | null;
   next_full_check: string | null;
   connected: boolean;
   last_comparison: string | null;
@@ -128,6 +129,7 @@ const RunOf = ({ run }: { run?: Result | null }) =>
 const lastChecks = (state: State): [string, React.ReactNode][] => [
   ["Last full check", <RunOf run={state.last_full} />],
   ["Last comparison", <RunOf run={state.last_quick} />],
+  ["Last finished check of stored files", state.last_file_check ? when(state.last_file_check) : "No check yet"],
 ];
 
 // ---- Integrity checks

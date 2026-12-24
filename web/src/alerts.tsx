@@ -30,6 +30,7 @@ const KINDS: Record<string, string> = {
   restored: "Auditor server restored from a backup",
   report_mismatch: "A report that reached an officer differs",
   receipt_overdue: "A record waited too long for its receipt",
+  files_overdue: "The stored files have not been checked",
 };
 
 export const alertTitle = (kind: string) => KINDS[kind] ?? "Alert";

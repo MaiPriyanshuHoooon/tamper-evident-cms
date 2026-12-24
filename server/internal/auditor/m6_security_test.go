@@ -168,3 +168,126 @@ func TestCompare_AnAlertThatNamesANULDoesNotStopTheNextCheck_M6_A2(t *testing.T)
 	s.wantHeld(t, caseA)
 	s.check(t)
 }
+
+// shaFirst sorts before every other file, so that it is the first of the files never read.
+const shaFirst = "0000000000000000000000000000000000000000000000000000000000000000"
+
+// runFor is one run that is cut off after d, and the files that have a result after it.
+func (s *fileSite) runFor(t *testing.T, d time.Duration) (results map[string]int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	if _, err := s.aud.CheckFiles(ctx, s.dir); err == nil {
+		t.Fatal("the run was to be cut off")
+	}
+	results = map[string]int{}
+	rows, err := s.admin.Query(`SELECT encode(sha256, 'hex'), count(*) FROM file_checks WHERE sha256 IS NOT NULL GROUP BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sha string
+		var n int
+		if err := rows.Scan(&sha, &n); err != nil {
+			t.Fatal(err)
+		}
+		results[sha] = n
+	}
+	return results
+}
+
+// A3: a very large file that no record names is read after the files that the records name.
+func TestCheckFiles_FilesThatNoRecordNamesAreReadLast_M6_A3(t *testing.T) {
+	t.Parallel()
+	s := newFileSite(t)
+	s.caseAOnly(t)
+	s.sparse(t, shaFirst, 8<<30)
+	got := s.runFor(t, 3*time.Second)
+	for _, sha := range []string{audittest.PhotoABC, audittest.PhotoABCDBC, audittest.FileSHA} {
+		if got[sha] != 1 {
+			t.Errorf("results %v: the named file %s was not read", got, sha)
+		}
+	}
+	// The named files were read, so the run counts as finished.
+	var finished int
+	if err := s.admin.QueryRow(`SELECT count(*) FROM file_runs WHERE state = 'finished'`).Scan(&finished); err != nil || finished != 1 {
+		t.Errorf("finished runs %d (%v), want 1", finished, err)
+	}
+}
+
+// A3: a run that is cut off at a large file leaves it to the end of the next run, which reads the others first.
+func TestCheckFiles_TheFileWhereARunWasCutOffIsReadLast_M6_A3(t *testing.T) {
+	t.Parallel()
+	s := newFileSite(t)
+	s.load(t, s.c)
+	s.c.Push(s.c.DSC(audittest.IO, caseA, "case.registered", withDocuments(shaFirst, audittest.PhotoABC)))
+	s.load(t, s.c)
+	s.put(t, audittest.PhotoABC, "abc")
+	s.sparse(t, shaFirst, 8<<30)
+	if got := s.runFor(t, 2*time.Second); got[audittest.PhotoABC] != 0 || got[shaFirst] != 0 {
+		t.Fatalf("results %v, want the run cut off at the large file", got)
+	}
+	s.clk.advance(day)
+	if got := s.runFor(t, 3*time.Second); got[audittest.PhotoABC] != 1 {
+		t.Fatalf("results %v, want the other file read", got)
+	}
+}
+
+// A3: no finished check of the files for 48 hours is an alert, also while a run does not return.
+func TestWatch_NoFinishedFileCheckFor48HoursIsAlerted_M6_A3(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	// The run cannot keep a result and so never returns, as with storage that hangs.
+	stop, err := s.admin.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop.Rollback()
+	if _, err := stop.Exec(`LOCK TABLE file_checks IN EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	s.aud.FilesDir = dir
+	overdue := func() []auditor.Alert { return ofKind(s.alerts(t), auditor.AlertFilesOverdue) }
+	until := watch(t, s, s.ro)
+	until("the run has started", func() bool {
+		var n int
+		if err := s.admin.QueryRow(`SELECT count(*) FROM file_runs`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n > 0
+	})
+	if got := overdue(); len(got) != 0 {
+		t.Fatalf("alerts %+v, want none yet", got)
+	}
+	s.clk.advance(49 * time.Hour)
+	until("the alert", func() bool { return len(overdue()) > 0 })
+	s.clk.advance(time.Hour)
+	seen := 0
+	until("some more ticks", func() bool { seen++; return seen > 5 })
+	if got := overdue(); len(got) != 1 {
+		t.Fatalf("alerts %+v, want one", got)
+	}
+	if err := stop.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A3: the pages show when the last check of the files finished.
+func TestPages_TheLastFinishedFileCheckIsShown_M6_A3(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	if _, err := s.admin.Exec(`INSERT INTO file_runs (time, state) VALUES ('2026-12-14T19:00:00Z', 'finished'),
+		('2026-12-15T19:00:00Z', 'started')`); err != nil {
+		t.Fatal(err)
+	}
+	p := newPortal(t, s)
+	var state struct {
+		LastFileCheck *time.Time `json:"last_file_check"`
+	}
+	p.get(p.signIn(audittest.AU), "/api/state", &state)
+	if state.LastFileCheck == nil || !state.LastFileCheck.Equal(time.Date(2026, 12, 14, 19, 0, 0, 0, time.UTC)) {
+		t.Fatalf("last_file_check = %v", state.LastFileCheck)
+	}
+}

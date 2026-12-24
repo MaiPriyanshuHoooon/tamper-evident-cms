@@ -360,11 +360,20 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 					log.Printf("cms-auditor: %v", err)
 				}
 			}
+			if a.FilesDir != "" {
+				if err := a.filesOverdue(ctx); err != nil && ctx.Err() == nil {
+					log.Printf("cms-auditor: %v", err)
+				}
+			}
 			if a.FilesDir != "" && !filing && fileRunDue(now, lastFiles) {
 				filing, lastFiles = true, now
 				go func() {
 					defer func() { filed <- struct{}{} }()
-					if _, err := a.CheckFiles(ctx, a.FilesDir); err != nil && ctx.Err() == nil {
+					err := within(ctx, fileRunLimit, hungGrace, func(run context.Context) error {
+						_, err := a.CheckFiles(run, a.FilesDir)
+						return err
+					})
+					if err != nil && ctx.Err() == nil {
 						log.Printf("cms-auditor: %v", err)
 					}
 				}()
