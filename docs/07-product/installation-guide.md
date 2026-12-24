@@ -1041,6 +1041,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 - The token maker's driver (PKCS#11) for the officer's DSC token. Most officers use Windows.
 - Install `ca.crt` so that the browser and the signing program trust the servers.
 - Lock the screen when away. Officers take their token with them.
+- **Browser history.** The address of a page can hold a case reference, and the browser keeps it in its history. On a computer that several officers use, give each officer an own operating-system account. Where that cannot be done, set the browser to clear its history when it is closed, and officers close it when they leave.
 - The signing program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
 - **Every officer who signs** needs four more settings, so that the program can check the Auditor's receipts. An IO also collects released reports with them. Give all four or none.
   - `-auditor https://<Auditor server address>:<port of officers_listen>`
