@@ -47,7 +47,7 @@ export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?
       <Kpis items={[["Open cases", data.open_cases], ["On hold", data.on_hold, true], ["Returned to me", data.returned_to_me], ["Items to collect", data.items_to_collect]]} />
       {waiting}
       <div className="columns">
-        <Card title="My cases" note="Latest activity first">
+        <Card title="My cases" note="Sorted by priority, then legal due date">
           <Table
             label="My cases"
             empty="You have no cases."

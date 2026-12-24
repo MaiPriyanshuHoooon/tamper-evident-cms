@@ -42,7 +42,7 @@ Phases are those of [../01-requirements/SRS.md](../01-requirements/SRS.md).
 | Screen | Role | Phase | Mockup | Must show |
 |---|---|---|---|---|
 | Sign in | All | P1 | `login.png` | User ID, password, one-time code from the authenticator, DSC token status, "DSC token: PIN entered in the signing program, once per sitting; locks after 30 minutes idle". The DSC PIN is never typed into the web page, "every sign-in is recorded" |
-| Dashboard | IO | P1 | `io-dash.png` | 4 counts, my cases with legal due date and status, items to collect, reports ready ("Download" opens the signing program, which checks the report against the Auditor before saving it) |
+| Dashboard | IO | P1 | `io-dash.png` | 4 counts, my cases with legal due date and status, items to collect, reports ready ("Download" opens the signing program, which checks the report against the Auditor before saving it). My cases are in the order of the queue, priority and then legal due date (FR-CASE-05), and the card says so; the mockup's "Latest activity first" is not followed |
 | Case details (step 1 of 3) | IO | P1 | `intake-a.png` | Stepper, case form, priority requested with reason, legal details with due date, "pending before 1 July 2024", documents with fingerprints |
 | Evidence items (step 2 of 3) | IO | P1 | `intake-b.png` | 8 type tiles, items table with the source's Part A, item form: device details, seizure, condition, photographs, lock PIN or pattern as "Held, hidden" |
 | Return of items (steps 11 and 12) | IO | P1 | `item-return.png` | New seal number, condition and photographs from the laboratory, the IO's receipt, content shown, then one "Sign" button that closes the case |
