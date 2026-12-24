@@ -319,7 +319,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 One pure function: no database, clock or random values. It takes one case's blocks in order (or the user blocks) and returns that case's rows in every working-copy table. It fails on an unknown action or a move the state machine forbids.
 
 The latest registration of a case (`case.registered` or `case.resubmitted`) counts everywhere: items, seal numbers, fingerprints and requested priority. Earlier blocks stay. The working tables keep two things from earlier versions:
-- An item that the new version leaves out keeps its row, with the status "removed".
+- An item that the new version leaves out keeps its row, with the status "removed". No list, count or remaining step of the screens has it; the history keeps it.
 - `case_files` is add-only. A fingerprint that is already listed is not listed again, and rows of earlier documents stay.
 
 | Used for | How |

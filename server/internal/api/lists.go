@@ -127,7 +127,8 @@ var itemTypes = map[string]string{"mobile": "Mobile phone", "computer": "Compute
 	"cctv": "CCTV recorder", "drone": "Drone", "sim": "SIM card", "digital_files": "Digital files", "online_account": "Online account"}
 
 // readCases returns, in queue order, the cases that where picks, each with its items and its hold. where is one of
-// the fixed conditions of this file, never text of a request.
+// the fixed conditions of this file, never text of a request. An item that a resubmission left out ("removed") is
+// not part of the case any more, so no list has it; the history keeps it.
 func readCases(ctx context.Context, tx *sql.Tx, where string, args ...any) ([]*listedCase, error) {
 	var out []*listedCase
 	var refs []string
@@ -165,7 +166,7 @@ func readCases(ctx context.Context, tx *sql.Tx, where string, args ...any) ([]*l
 		byRef[ref].items = append(byRef[ref].items, i)
 		return nil
 	}, `SELECT case_ref, mark, type, make, model, seal_no, new_seal_no, status, analyst, lock_held, condition_resealed
-		FROM items WHERE case_ref = ANY($1::text[]) ORDER BY case_ref, mark`, refs)
+		FROM items WHERE case_ref = ANY($1::text[]) AND status <> 'removed' ORDER BY case_ref, mark`, refs)
 	if err != nil {
 		return nil, err
 	}
