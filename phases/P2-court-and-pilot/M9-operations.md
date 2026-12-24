@@ -19,7 +19,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | FR-GW-01 | Direct admin access is refused | `feat(gateway): the gateway's recordings are copied to the Auditor, add-only, and a direct way in is checked` |
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | NFR-AVL-01 | Restore drill passes | `feat(backup): restore drill of the main server's backup, compared with the running Auditor` |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | NFR-PERF-01 | Pages under 2 s, including the check on open | — |
-| ⬜ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | NFR-AVL-01 | After a restore from an older backup, both copies match again and the hold can be released | — |
+| ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | NFR-AVL-01 | After a restore from an older backup, both copies match again and the hold can be released | `feat(backup): put back from the Auditor's copy the records that a restored backup of the main server lacks (F9.5, NFR-AVL-01)` |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | — | Followed on a clean machine | — |
 
 ## Module review

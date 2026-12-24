@@ -152,7 +152,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | [F9.1-access-gateway.md](P2-court-and-pilot/M9-operations/F9.1-access-gateway.md) |
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | [F9.2-nightly-backup-and-restore-drill.md](P2-court-and-pilot/M9-operations/F9.2-nightly-backup-and-restore-drill.md) |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
-| ⬜ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
+| ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention
