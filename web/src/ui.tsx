@@ -85,7 +85,17 @@ export function Layout({ me, active, onSignOut, children }: { me: Me; active: Pa
   );
 }
 
+export const tabTitle = (page: string, system: string) => `${page} · ${system}`;
+/** The title the tab had before any page named itself: each server's build has its own. */
+const TAB = typeof document === "undefined" ? "" : document.title;
+
 export function PageHead({ trail, title, children }: { trail: string; title: string; children?: ReactNode }) {
+  useEffect(() => {
+    document.title = tabTitle(title, TAB);
+    return () => {
+      document.title = TAB;
+    };
+  }, [title]);
   return (
     <>
       <div className="trail">{trail}</div>

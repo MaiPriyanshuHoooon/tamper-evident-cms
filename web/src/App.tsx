@@ -169,6 +169,11 @@ export function changePage(shown: string, win: Page, show: (hash: string) => voi
   show(next);
 }
 
+/** A new page gets the focus, so that the keyboard and a screen reader start there. `from` is null on the first one. */
+export function followPage(doc: { getElementById: (id: string) => { focus: () => void } | null }, from: string | null, to: string) {
+  if (from !== null && from !== to) doc.getElementById("content")?.focus();
+}
+
 /** `screens` are the pages of the server that serves this build: the main server's unless the Auditor's. */
 export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId, Screen>>; accountsOnly?: boolean }) {
   const [session, setSession] = useState<Session>({ state: "loading" });
@@ -242,6 +247,15 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
   }, [load, sessionOver]);
 
   const signedInNow = session.state === "ok";
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    if (!signedInNow) {
+      focused.current = null;
+      return;
+    }
+    followPage(document, focused.current, hash);
+    focused.current = hash;
+  }, [signedInNow, hash]);
   useEffect(() => {
     if (!signedInNow) return;
     return watchToken(async (why) => {

@@ -3,7 +3,7 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { changePage, endedSession, meReader } from "./App";
+import { changePage, endedSession, followPage, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
 import { CaseDetails, draftBody, ItemEditor, leaveItem, Review, SaveDraft, withOpenItem, type Doc } from "./intake";
 import { EMPTY_DETAILS, newItem, NO_CONDITION } from "./intakeData";
@@ -20,7 +20,7 @@ import { AUDITOR_SCREENS } from "./auditor/screens";
 import type { Role } from "./api";
 import { entries, href, MENUS } from "./nav";
 import { SCREENS } from "./screens";
-import { TopBar } from "./ui";
+import { tabTitle, TopBar } from "./ui";
 
 vi.mock("./signer", async (actual) => ({
   ...(await actual<typeof import("./signer")>()),
@@ -432,5 +432,21 @@ describe("C17: the review step shows everything that is signed, in the officer's
     expect(out).toContain("Request letter: letter.pdf");
     expect(out).toContain("Part A certificate of item A: part-a.pdf");
     expect(out).toContain("Uploaded file of item A: export.zip");
+  });
+});
+
+describe("C18: a change of page", () => {
+  it("is named in the title of the tab", () => {
+    expect(tabTitle("Custody history", "Case Management System")).toBe("Custody history · Case Management System");
+  });
+
+  it("takes the focus to the new page, and not on the first one", () => {
+    const focus = vi.fn();
+    const doc = { getElementById: (id: string) => (id === "content" ? { focus } : null) };
+    followPage(doc, null, "#/dashboard");
+    followPage(doc, "#/dashboard", "#/dashboard");
+    expect(focus).not.toHaveBeenCalled();
+    followPage(doc, "#/dashboard", "#/custody");
+    expect(focus).toHaveBeenCalledOnce();
   });
 });
