@@ -51,7 +51,7 @@ func checkReport(ctx context.Context, files fileStore, c cases.Content, cur Stat
 			return fmt.Errorf("%w: item %q: the report file was signed before the reopening", ErrInvalid, mark)
 		}
 	}
-	// limit: a tool log may be named again as a log; only an earlier report is refused in its place (M10 audit S1).
+	// An unchanged tool log may be named again as the log; only an earlier report is refused in its place (D-72).
 	for _, f := range named {
 		if oldReports[f.SHA256] {
 			return fmt.Errorf("%w: a file of the report is a report that was signed before the reopening", ErrInvalid)

@@ -879,7 +879,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Amended report (FR-WF-16, ADR-036):** `case.reopened` moves the named items back to Verified. The old report stays, and the new version says what changed.
   - While reopened, `record.corrected`, `item.reassigned` and `secret.revealed` are refused, and so is every item action on an item that was not named. The case state is derived from the named items only.
   - The reopening ends a naming for re-sealing: the report of a reopened item is signed by the analyst of its latest `items.assigned` or `item.reassigned`.
-  - `report.signed` then carries `changes`, one text for each reopened item, and no file signed before the reopening. Checked today: the new report file is in no earlier `report.signed` block of the case, as report or log, and no file named is an earlier report. **Not yet checked:** an unchanged tool log named again as the log is accepted.
+  - `report.signed` then carries `changes`, one text for each reopened item. The new report file is in no earlier `report.signed` block of the case, as report or log, and no file named is an earlier report. An unchanged tool log may be named again as the log (D-72).
   - `report.released` lists every item: the named ones with their new report, the others as last released. It gives each item back its earlier custody state.
   - `report.downloaded` stays allowed and takes the last release.
 

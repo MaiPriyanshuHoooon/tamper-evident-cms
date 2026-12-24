@@ -34,3 +34,28 @@ The full test run, the built command from end to end, real write-once or network
 - C3: an order after the period that the Auditor received too early (the clock of the main server was ahead) never counts. The case is then "erased" and takes no second order, so its files stay for good (D-70).
 - The nightly file check of the Auditor still excuses a missing file of such a case. For the audit.
 - A run that removes something reads the whole ledger while no record can be saved. The guide says to run it outside working hours.
+
+## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 8e06491, 2026-12-24)
+Work was stopped after this audit at Priyanshu's word. **None of these findings is being fixed yet.** No way was found to make `cms-server erase` remove a file of a live case or act on a forged order. The open problem is on the watching side.
+
+| ID | Severity | Where | Finding | How | Fixed in |
+|---|---|---|---|---|---|
+| S1 | **Blocking** | `auditor/filecheck.go` | An order that came too early never counts for the command, but the Auditor still takes it as the reason why files are missing. Whoever can write to the stores can then remove the files by hand before the period ends, and no alert names them. One administrator of the main server can set its clock ahead himself. | Run | open |
+| S2 | Should fix | `workflow/erase.go` | A hold placed while the command reads the ledger, after it asked the Auditor, does not stop the removal. | Run | open |
+| S3 | Should fix | `auditor/filecheck.go` | Files of an erased case removed by hand while the case is on hold raise no alert. | Run | open |
+| S4 | Should fix | `workflow/erase.go` | A run that is stopped after the last file, before its entry is written, leaves no entry in the audit log. | Run | open |
+| S5 | Should fix | `workflow/guard.go`, `erasure.go` | With the main clock ahead, an order that can never count is saved, and the case counts as erased for good. | Read | open |
+| S6 | Minor | `workflow/erase.go`, `erasure.tsx` | With the disk not mounted the page says that no file is left. | Run | open |
+| S7 | Minor | Migration 0160 | The database account of the web server may write the list of erased files, and nobody compares that list. | Read | open |
+
+**Smallest fixes, as proposed**
+- S1: the Auditor uses the rule of the command: the day of its receipt, in India, must be after the last day kept. One shared function for the command, `put-back` and the Auditor.
+- S2: ask the Auditor again just before the first removal.
+- S3: a file that was read as good after the hold began, and is then missing, is a fault.
+- S4: an entry "started" before the first removal; no removal if it cannot be stored.
+- S5: at prepare and at saving, compare the last day kept with the time in the Auditor's signed answer.
+- S6: an error when the store has no mark. S7: the Auditor reports a row that none of its orders explains.
+
+**What holds:** one signature, a wrong second signer, a replayed or changed order, a forged row and an old answer of the Auditor are all refused; a file goes only when every case that names it has an order that counts; fingerprints, records and receipts stay; the certificate and `cms-verify` say that erasure was ordered.
+
+**Not checked:** real write-once or network storage, speed with a large ledger, the page in a real browser.

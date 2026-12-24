@@ -24,7 +24,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: 2026-12-24, all 9 findings fixed ([record](../../docs/08-reviews/M10-lab-processes.md))
-- Security audit: passed 2026-12-24, no blocking finding; 8 smaller ones being fixed
+- Security audit: passed 2026-12-24, no blocking finding; its 8 smaller ones fixed
 
 ## Notes
 - **F10.2 and F10.3, 2026-12-23:** tried with the built programs, software tokens and a browser: release, reopening, amended report, new release, and a court package with both versions that `cms-verify` passed. With the first report taken out it failed.

@@ -43,15 +43,20 @@ No blocking finding.
 
 | ID | Severity | Where | Finding | How | Fixed in |
 |---|---|---|---|---|---|
-| S1 | Should fix | `workflow/report.go`, `reopen.go` | A file signed before the reopening passes as the new report: the report of another item, or the old tool log. Three persons sign it and its fingerprint shows the repetition. | Run | open |
-| S2 | Should fix | `workflow/review.go` | An analyst who signed a difference on an item can approve the technical review of that case as acting Team Lead. | Run | open |
-| S3 | Should fix | `courtpkg/certificate.go` | The certificate alone does not say that the case is reopened, or which version of a report is the current one. | Run | open |
-| S4 | Should fix | `tools/validation_record.py` | A result file of the web tests that the run did not make is believed. | Run | open |
-| S5 | Minor | `tools/validation_record.py` | Two tests of one name can hide a skipped one. No such pair exists today. | Run | open |
-| S6 | Minor | `users/acting.go`, ADR-035 | Someone who can add rows to the ledger table and has two valid DSCs can forge an appointment by first forging two users. The Auditor should refuse the rows. The text says that forged rows give no rights. | Read | open |
-| S7 | Minor | `api/figures.go`, `workflow/acting.go` | Slow requests: the figures of 1,000 cases took 8.9 s on a very busy machine, and appointments are looked up several times in one request. | Run and read | open |
-| S8 | Minor | `api/timeline.go`, `api/api.go` | The audit log does not name the role acted in when a case is opened, and does not record the use of the figures. | Read | open |
+| S1 | Should fix | `workflow/report.go`, `reopen.go` | A file signed before the reopening passes as the new report: the report of another item, or the old tool log. Three persons sign it and its fingerprint shows the repetition. | Run | `fix(workflow): a report or log signed before the reopening is no new report file (M10 audit S1)` |
+| S2 | Should fix | `workflow/review.go` | An analyst who signed a difference on an item can approve the technical review of that case as acting Team Lead. | Run | `fix(workflow): whoever signed a difference on an item does no technical review of that case (M10 audit S2)` |
+| S3 | Should fix | `courtpkg/certificate.go` | The certificate alone does not say that the case is reopened, or which version of a report is the current one. | Run | `fix(court): the certificate says that a case was reopened and which report version is current (M10 audit S3)` |
+| S4 | Should fix | `tools/validation_record.py` | A result file of the web tests that the run did not make is believed. | Run | `fix(validation): a web report that the run did not list is not read (M10 audit S4)` |
+| S5 | Minor | `tools/validation_record.py` | Two tests of one name can hide a skipped one. No such pair exists today. | Run | `fix(validation): the worst result of tests with one name counts (M10 audit S5)` |
+| S6 | Minor | `users/acting.go`, ADR-035 | Someone who can add rows to the ledger table and has two valid DSCs can forge an appointment by first forging two users. The Auditor should refuse the rows. The text says that forged rows give no rights. | Read | `fix(acting): an appointment gives rights only when every user block behind it is signed (M10 audit S6)` |
+| S7 | Minor | `api/figures.go`, `workflow/acting.go` | Slow requests: the figures of 1,000 cases took 8.9 s on a very busy machine, and appointments are looked up several times in one request. | Run and read | `perf(api): the figures are worked out for one request at a time, and one request reads an appointment once (M10 audit S7)` |
+| S8 | Minor | `api/timeline.go`, `api/api.go` | The audit log does not name the role acted in when a case is opened, and does not record the use of the figures. | Read | `fix(audit): the entry of an opened case names the role acted in, and the figures are logged (M10 audit S8)` |
 
 **What holds:** two persons are always needed for an appointment, and neither can be the one who gains; rights cannot be backdated; administrators cannot act for anyone; an author cannot approve the own report by acting; every released version stays in the court package; the validation record refuses changed results.
 
 **Not checked:** the web pages, a real run of `make validation-record`, speed on a quiet machine.
+
+### After the fixes of the audit (2026-12-24)
+- S1: a report or log signed before the reopening is refused as the new report file, and an earlier report is refused in any place. **An unchanged tool log may be named again as the log** (D-72).
+- S7: one month with 1,000 cases still takes seconds to count (2.95 s on a busy machine, without reading the database). Only one request is counted at a time now.
+- Not tried: whether the Auditor reports forged rows for users.

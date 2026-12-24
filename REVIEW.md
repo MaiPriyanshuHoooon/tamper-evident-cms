@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes for M5, M9 and M10; the security audits of M2 and M11. Then: M9 F9.3, F9.4 and its audit; M10 F10.4 (the record itself); the end phase.
+- **Next feature:** **work was stopped on 2026-12-24 at Priyanshu's word; no agent is running.** To go on, in this order: (1) M2 audit S1 (Q40), then S2 to S9; (2) M11 audit S1, then S2 to S7; (3) M9 F9.3 load test, then the security audit of M9; (4) the end phase E.1 to E.4; (5) M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -679,6 +679,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-72 · The tool log of an amended report (M10 audit S1, ADR-036) — 2026-12-24
+- **Question:** may an amended report name the same tool log as the report before?  **Chosen:** yes, as the log; never as the report.  **Why:** when only the words of a report are corrected, the tool was not run again.  **Undo cost:** low.
+
 ### [ ] D-71 · Sample data of one test completed (M5 audit S4) — 2026-12-24
 - **Question:** may an existing test be touched, when the server now also sends the analyst's user ID?  **Chosen:** the ID was added to the sample data of one test in `web/src/several.test.tsx`; its checks are unchanged.  **Why:** two analysts of one name can only be told apart by the ID.  **Undo cost:** low.
 
@@ -1126,7 +1129,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Blocking, fixed:** C1, `cms-server put-back` could record a file with size 0 for good although the second store holds it. It now refuses first.
 - **Full record:** [`docs/08-reviews/M9-operations.md`](docs/08-reviews/M9-operations.md)
 
-### [ ] M10 (F10.1–F10.4) — code review: all 9 findings fixed; security audit passed, 8 smaller findings being fixed (2026-12-24)
+### [ ] M10 (F10.1–F10.4) — code review: all 9 findings fixed; security audit passed, its 8 smaller findings fixed (2026-12-24)
 - **Blocking:** C1, a genuine court package can fail its check after an appointment of an acting officer was ended early.
 - **Check this:** C2. The analyst named only for re-sealing no longer gets the right to sign the amended report. See Q26 (b).
 - **Full record:** [`docs/08-reviews/M10-lab-processes.md`](docs/08-reviews/M10-lab-processes.md)
@@ -1135,8 +1138,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Blocking:** the device PIN of another draft could be stored (C1); an analyst with more than one item often cannot reveal a PIN (C2); a form changed during signing showed nothing although the earlier text was saved (C3); a Part A certificate could be signed for the wrong item (C4).
 - **Full record:** [`docs/08-reviews/M5-screens.md`](docs/08-reviews/M5-screens.md)
 
-### [ ] M11 Retention (F11.1, F11.2) — code review: all 12 findings fixed (2026-12-24); security audit running
-- **Blocking, fixed:** C1, after a restore from an older backup the erase command could delete files that a newer case needs. It now removes nothing unless the main ledger holds every record that the Auditor holds. Wait with `cms-server erase` until the security audit has passed.
+### [ ] M11 Retention (F11.1, F11.2) — code review: all 12 findings fixed; security audit: BLOCKED, one blocking finding, not being fixed yet (2026-12-24)
+- **Blocking, fixed:** C1, after a restore from an older backup the erase command could delete files that a newer case needs. It now removes nothing unless the main ledger holds every record that the Auditor holds.
+- **Blocking, open:** S1 of the audit, the Auditor raises no alert when files are removed by hand under an erasure order that came too early. **Do not use erasure before this is fixed.**
 - **Full record:** [`docs/08-reviews/M11-retention.md`](docs/08-reviews/M11-retention.md)
 
 ### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94); review of the finished module: one blocking finding, fixed; its security audit follows F2.9 (2026-12-24)

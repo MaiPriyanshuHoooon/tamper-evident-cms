@@ -335,7 +335,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - Only items that had a released report can be chosen. A case on hold, or with items partly returned, cannot be reopened.
   - You cannot reopen a case for which you were the IO.
   - The chosen items go back to the analyst who was assigned to them. An officer named only for re-sealing does not sign the amended report. The other items do not change.
-  - The analyst signs a new report file and states **What changed in this version**. A file signed for the case before the reopening is refused as the new report, and an earlier report is refused as the tool log. The Team Lead and you review it, and you release the case again.
+  - The analyst signs a new report file and states **What changed in this version**. A file signed for the case before the reopening is refused as the new report, and an earlier report is refused as the tool log. If the tool was not run again, name the same tool log as before. The Team Lead and you review it, and you release the case again.
   - Until then no correction, change of analyst or lock code is possible for the case. The IO keeps the last released report.
 
 - **Retention period:** the last day on which the files of a case are kept.
