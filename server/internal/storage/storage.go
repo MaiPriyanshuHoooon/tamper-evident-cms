@@ -27,12 +27,15 @@ var (
 	ErrMismatch = errors.New("storage: stored file does not match its fingerprint")
 )
 
+// noType is the media type of a file of which no type is stated.
+const noType = "application/octet-stream"
+
 // allowedTypes lists the media types accepted for evidence.
 var allowedTypes = map[string]bool{
-	"application/pdf":          true,
-	"image/jpeg":               true,
-	"image/png":                true,
-	"application/octet-stream": true,
+	"application/pdf": true,
+	"image/jpeg":      true,
+	"image/png":       true,
+	noType:            true,
 }
 
 // Allowed reports whether mediaType is accepted for evidence.
@@ -146,8 +149,11 @@ func (s *Store) Put(ctx context.Context, r io.Reader, mediaType string, maxSize 
 	if err != nil {
 		return File{}, err
 	}
-	// An older row for the same fingerprint stays (add-only); it must say what this call wrote.
-	if got.Alg != f.Alg || got.Size != f.Size || got.MediaType != f.MediaType || got.Path != f.Path {
+	// An older row for the same fingerprint stays (add-only); it must say what this call wrote. A type of
+	// application/octet-stream on either side states no type: the signing program sends none, and put-back reads
+	// the type from the file. The fingerprint has proved the content.
+	otherType := got.MediaType != f.MediaType && got.MediaType != noType && f.MediaType != noType
+	if got.Alg != f.Alg || got.Size != f.Size || otherType || got.Path != f.Path {
 		return File{}, fmt.Errorf("%w: %s: the stored record differs from the file", ErrMismatch, name)
 	}
 	return got, nil
