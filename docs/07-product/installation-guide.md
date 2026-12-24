@@ -102,6 +102,15 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 - The system also compares the two clocks every minute. A difference of more than 60 seconds is stored as an alert on the Auditor server.
 - The clock of the storage is not measured by the system.
 
+One way is `chrony`, from the distribution's packages (it takes the place of `systemd-timesyncd`). Remove the `pool` and `server` lines of `/etc/chrony/chrony.conf` on each machine, then add:
+
+| Machine | Lines |
+|---|---|
+| Auditor server | `local stratum 10` and `allow <Server 1 address>` (one `allow` line for each machine that takes the time) |
+| Server 1, storage | `server <Auditor server address> iburst` |
+
+Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show the Auditor server with `^*` in front.
+
 ## 3. Network rules
 
 - No server, storage or officer's computer of this system connects to an outside network.
@@ -125,7 +134,19 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 
 - PostgreSQL uses port 5432 unless you change it. The ports of the two programs are set in their configuration files (`listen`).
 - The Auditor opens the Auditor server's pages from a computer on the internal network. The documents do not say which one. Decide this, and allow only that computer to reach the port of the pages.
-- The documents do not say which machine copies files to the second store, or writes the backups. Add those rules when it is decided.
+- The documents do not say which machine copies files to the second store, or writes the backups. In this guide Server 1 does both (sections 10.5 and 13).
+
+**Example rules** are in `firewall/` of the release (`deploy/firewall/` in the source), for `nftables`: `server1.nft` and `auditor.nft`. On each of the two servers:
+1. Copy the file to `/etc/nftables.conf`. Replace the example addresses at the top with the site's own.
+2. Check it, then load it at every start:
+```
+sudo nft -c -f /etc/nftables.conf
+sudo systemctl enable --now nftables
+sudo nft list ruleset
+```
+- They refuse everything that is not in the table, in both directions, on the server itself. The console is how you look after the server. SSH comes only with the gateway (section 15).
+- The port for the storage in the examples is the one of NFS 4. Change it for your storage.
+- The ports of the Auditor server in the examples are those of section 10.2: 8445, 8446 and 8448.
 
 Check: from each machine, try a connection that is not in the table. Expected: refused.
 
@@ -1261,7 +1282,8 @@ Copy `ca.crt` (section 5.1) to `/etc/cms-gateway/ca.crt`.
 sudo sshd -t && sudo sshd -T | grep -E 'allowusers|authorizedkeysfile|passwordauthentication'
 sudo systemctl reload ssh
 ```
-4. Load the firewall rules of the machine (`server1.nft`, `storage.nft`): copy to `/etc/nftables.d/`, add `include "/etc/nftables.d/*.nft"` to `/etc/nftables.conf`, then `sudo systemctl enable --now nftables`.
+4. Load the firewall rules of the machine (`server1.nft`, `storage.nft`): make the folder `/etc/nftables.d/`, copy the file into it, add `include "/etc/nftables.d/*.nft"` at the end of `/etc/nftables.conf`, then `sudo systemctl enable --now nftables` and `sudo systemctl reload nftables`.
+- If the rules of section 3 are loaded, also change them as their own comments say. A connection is taken only when every table allows it: without this, the gateway is refused.
 - `storage.nft` is for a storage that runs Linux. On a storage appliance, limit its management pages and SSH to the gateway's address in its own settings.
 
 ### 15.4 The gateway itself

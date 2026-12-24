@@ -15,7 +15,9 @@ table inet cms {
 		iif "lo" accept
 		ip saddr $server1 tcp dport 8445 accept     # listen: blocks and the database log
 		ip saddr $officers tcp dport 8446 accept    # officers_listen: signing programs
-		ip saddr $auditor_pc tcp dport 8447 accept  # screens_listen: the Auditor's pages
+		ip saddr $auditor_pc tcp dport 8448 accept  # screens_listen: the Auditor's pages
+		# With the access gateway (section 15): take this line into use, with the gateway's address.
+		# ip saddr 192.0.2.20 tcp dport 8447 accept # gateway_listen: the recordings
 		ip saddr { $server1, $storage } udp dport 123 accept    # time
 		reject
 	}

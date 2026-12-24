@@ -7,6 +7,7 @@ define officers = 192.0.2.0/24    # the network of the officers' computers
 define auditor  = 198.51.100.2    # the Auditor server
 define admin    = 192.0.2.10      # the Super Admin's computer
 define storage  = 198.51.100.3    # the evidence storage
+define gateway  = 192.0.2.20      # the access gateway, once section 15 is done
 
 table inet cms {
 	chain input {
@@ -16,7 +17,10 @@ table inet cms {
 		ip saddr $officers tcp dport 8443 accept    # the web application
 		ip saddr $auditor tcp dport 8443 accept     # system blocks
 		ip saddr $auditor tcp dport 5432 accept     # checks, read only
-		ip saddr $admin tcp dport 5432 accept       # health figures
+		ip saddr $admin tcp dport 5432 accept       # health figures, until section 15 is done
+		# With the gateway (section 15), remove the line above and take these two into use. A connection is
+		# taken only when every table that is loaded allows it, so server1.nft of the gateway is not enough.
+		# ip saddr $gateway tcp dport { 22, 5432 } accept
 		reject
 	}
 	chain output {
