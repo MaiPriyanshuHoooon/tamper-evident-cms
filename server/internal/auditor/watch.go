@@ -260,7 +260,12 @@ func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
 //
 // limit: the three hours count from the start of cms-auditor when that is later, so that a start does not alert. A
 // server that is restarted more often than that is not caught here.
+//
+// Inside a maintenance window no full check is written down, and the three hours count from its end.
 func (a *Auditor) fullOverdue(ctx context.Context) error {
+	if _, open, err := a.openWindow(ctx); err != nil || open {
+		return err
+	}
 	var id int64
 	since := a.started
 	var last time.Time
@@ -268,8 +273,14 @@ func (a *Auditor) fullOverdue(ctx context.Context) error {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("auditor: read the last full check: %w", err)
 	}
-	if last.After(since) {
-		since = last
+	ended, err := a.lastWindowEnd(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range []time.Time{last, ended} {
+		if t.After(since) {
+			since = t
+		}
 	}
 	now := a.now()
 	if now.Sub(since) <= fullOverdueAfter {
