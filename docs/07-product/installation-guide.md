@@ -1434,7 +1434,9 @@ Each command asks for a password where one is needed.
 | 7 | Auditor server | Command A without `sslcert` and `sslkey` | Refused: `requires a valid client certificate` |
 | 8 | Auditor server | Command A with `sslmode=disable` | Refused: `no pg_hba.conf entry` |
 | 9 | Super Admin's computer | Command B below | Refused: `no pg_hba.conf entry` |
-| 10 | Super Admin's computer | Command B with `dbname=postgres` | Four health figures |
+| 10 | Super Admin's computer | Command B with `dbname=postgres` | Refused: `no pg_hba.conf entry` |
+| 11 | Super Admin, through the gateway, after section 15 | `ssh -t <name>@<gateway> database`, then `SELECT * FROM public.cms_health();` | Four health figures |
+| 12 | The same session | `\c cms` | Refused: `no pg_hba.conf entry` |
 
 Command A:
 ```
@@ -1446,7 +1448,9 @@ Command B:
 psql "host=<Server 1 address> dbname=cms user=cms_admin_<name> sslmode=verify-full
   sslrootcert=ca.crt" -c "SELECT * FROM public.cms_health()"
 ```
-- Checks 1 to 9 each raise an alert. Check 10 is kept as a notice.
+- The database takes the Super Admin's sign-in from the gateway's address only (section 8.1). So run checks 11 and 12 once section 15 is done.
+- Checks 1, 2, 4 to 10 and 12 each raise an alert. Check 11 is kept as a notice.
+- Run checks 9 and 10 before section 15. After it the firewall of Server 1 refuses these connections, and PostgreSQL sees nothing of them.
 - Do not test with the emergency account. Each use needs two people and raises an alert.
 
 ### 14.4 Log
