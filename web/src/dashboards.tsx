@@ -38,12 +38,17 @@ const alertHeading = (a: { case_ref: string; unknown?: boolean }) =>
     : a.case_ref ? `Integrity alert · Case ${a.case_ref} is on hold`
     : "Integrity alert · The whole ledger is on hold";
 
+/** On the dashboards that show no alerts: while the Auditor server is silent, "not on hold" may be wrong (M5 S5). */
+const HoldsNotKnown = ({ alert }: { alert?: LabManagerDashboard["alert"] }) =>
+  alert?.unknown ? <Banner icon="warning" title={alertHeading(alert)}>{alert.detail}</Banner> : null;
+
 export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?: ReactNode }) {
   return (
     <>
       <PageHead trail="Home" title="Dashboard">
         <a className="btn primary" href={href("new-case")}><Icon name="plus" size={16} />New case</a>
       </PageHead>
+      <HoldsNotKnown alert={data.alert} />
       <Kpis items={[["Open cases", data.open_cases], ["On hold", data.on_hold, true], ["Returned to me", data.returned_to_me], ["Items to collect", data.items_to_collect]]} />
       {waiting}
       <div className="columns">
@@ -209,6 +214,7 @@ export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: 
           <span>Case {data.assign[0].case_ref} · accepted by the Lab Manager on {formatDateTime(data.assign[0].accepted_at)}</span>
         )}
       </PageHead>
+      <HoldsNotKnown alert={data.alert} />
       <Kpis items={[["Cases awaiting assignment", data.awaiting_assignment], ["Cases in examination", data.in_examination], ["Awaiting my review", data.awaiting_review], ["Returned for changes", data.returned]]} />
       {waiting}
       <div className="columns">
@@ -273,6 +279,7 @@ export function AnalystDashboardView({ data, now, waiting }: { data: AnalystDash
       <PageHead trail="Home" title="My queue">
         <span>{formatToday(now)}</span>
       </PageHead>
+      <HoldsNotKnown alert={data.alert} />
       <Kpis items={[["Items with me", data.items_with_me], ["Critical", data.critical], ["On hold", data.on_hold, true], ["Returned by reviewer", data.returned]]} />
       {waiting}
       <div className="columns">

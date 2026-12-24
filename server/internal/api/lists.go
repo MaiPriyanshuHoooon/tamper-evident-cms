@@ -298,8 +298,9 @@ type m = map[string]any
 
 var ist = time.FixedZone("IST", 5*3600+30*60)
 
-// holdAlert is what the Lab Manager's dashboard says while a hold lasts (FR-ALR-01, FR-DASH-03). The Auditor
-// server is asked, before the database is read: it places and ends the holds.
+// holdAlert is what the Lab Manager's dashboard says while a hold lasts (FR-ALR-01, FR-DASH-03), and what every
+// dashboard says while holds are not known. The Auditor server is asked, before the database is read: it places
+// and ends the holds.
 func (l *lists) holdAlert(ctx context.Context) m {
 	incidents, err := l.cfg.Auditor.Incidents(ctx)
 	if err != nil {
@@ -328,27 +329,30 @@ func (l *lists) dashboard(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 		}
 		role = acted
 	}
-	var alert m
-	// Alerts are oversight, which an acting officer does not get.
-	if sess.Role == auth.LabManager {
-		alert = l.holdAlert(r.Context())
+	alert := l.holdAlert(r.Context())
+	// Alerts are oversight, which an acting officer does not get. That holds are not known is told to everybody.
+	if sess.Role != auth.LabManager && alert["unknown"] != true {
+		alert = nil
 	}
-	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
+	of := func(ctx context.Context, tx *sql.Tx) (any, error) {
 		switch role {
 		case auth.IO:
 			return ioDashboard(ctx, tx, sess.UserID)
 		case auth.LabManager:
-			out, err := managerDashboard(ctx, tx)
-			if err == nil && alert != nil {
-				out["alert"] = alert
-			}
-			return out, err
+			return managerDashboard(ctx, tx)
 		case auth.TeamLead:
 			return leadDashboard(ctx, tx, sess.UserID)
 		case auth.Analyst:
 			return analystDashboard(ctx, tx, sess.UserID)
 		}
 		return nil, notAllowed
+	}
+	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
+		out, err := of(ctx, tx)
+		if err == nil && alert != nil {
+			out.(m)["alert"] = alert
+		}
+		return out, err
 	})
 }
 

@@ -326,6 +326,8 @@ export const commitList = (signed: SignedAction) =>
 export type Priority = "critical" | "urgent" | "routine";
 
 export interface IoDashboard {
+  /** Only while the Auditor server is silent. */
+  alert?: LabManagerDashboard["alert"];
   open_cases: number;
   on_hold: number;
   returned_to_me: number;
@@ -361,6 +363,8 @@ export interface Figures {
 }
 
 export interface TeamLeadDashboard {
+  /** Only while the Auditor server is silent. */
+  alert?: LabManagerDashboard["alert"];
   awaiting_assignment: number;
   in_examination: number;
   awaiting_review: number;
@@ -376,6 +380,8 @@ export interface TeamLeadDashboard {
 }
 
 export interface AnalystDashboard {
+  /** Only while the Auditor server is silent. */
+  alert?: LabManagerDashboard["alert"];
   items_with_me: number;
   critical: number;
   on_hold: number;
