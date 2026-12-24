@@ -8,6 +8,10 @@
 `run --draft` allows uncommitted changes, and `run --go ./internal/x` runs only those Go packages. Both make a
 record marked DRAFT. `record` ends with code 1 when a test failed, was skipped or was not run.
 It refuses results of another commit, and result files that changed after the run.
+
+What it does not protect: run.json, which holds the commit, the end codes and the fingerprints of the result files.
+The tool cannot tell whether run.json was changed, or whether it was written without a run. The record prints the
+SHA-256 of run.json, so that the signed paper shows which one it was made from.
 """
 import argparse, collections, datetime, glob, hashlib, html, json, os, platform, re, shutil, subprocess, sys
 
@@ -356,8 +360,11 @@ def record(root, folder, release=None):
         body.append("<p>No release of this commit was found. Write here the SHA-256 of the file SHA256SUMS of "
                     "the release that is installed: ____________________________________________</p>")
 
-    body.append("<h2>9. Result files</h2><p>Keep these files with this record.</p>" +
-                table(["SHA-256", "File"], [[d, n] for n, d in about["files"].items()]))
+    kept = [*about["files"].items(), ("run.json", sha256(os.path.join(folder, "run.json")))]
+    body.append("<h2>9. Result files</h2><p>Keep these files with this record. The tool refuses a result file that "
+                "changed after the run. The tool cannot tell whether run.json was changed, or whether the files were "
+                "made without a run: its fingerprint here shows which run.json this record was made from, and the "
+                "signatures answer for the rest.</p>" + table(["SHA-256", "File"], [[d, n] for n, d in kept]))
 
     body.append("<h2>10. Decision and signatures</h2><p>Decision (tick one):</p>"
                 "<p>[&nbsp;&nbsp;] Approved for casework.<br>[&nbsp;&nbsp;] Approved for casework with the "

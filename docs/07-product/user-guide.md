@@ -336,7 +336,7 @@ Before the system is used for casework, you approve a validation record on paper
 3. Read section 2 (summary), section 3 (what was not checked), section 4 (tests that did not pass), section 6 (known limits) and section 7 (open questions).
 4. In section 5, **Passed** means that every test that names the requirement passed. Any other wording says what is missing.
 5. Mark your decision and sign section 10, after the person who ran the tests and the person who checked the record.
-6. Keep the signed paper together with the result files of the same folder.
+6. Keep the signed paper together with the result files of the same folder, `run.json` among them. Section 9 prints the fingerprint of each. The tool cannot tell whether `run.json` was changed before the record was made; the signatures answer for that.
 7. A new version of the system needs a new record.
 
 ## 4. Team Lead

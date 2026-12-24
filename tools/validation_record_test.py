@@ -151,6 +151,13 @@ class Record(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "not committed"):
             v.run(self.root, os.path.join(self.root, "validation", "new"))
 
+    def test_the_record_prints_the_fingerprint_of_run_json_and_says_what_it_does_not_show_FR_LAB_07(self):
+        self.results()
+        page, _ = self.make()
+        section = page.split("9. Result files")[1].split("10. Decision")[0]
+        self.assertIn(f"<tr><td>{v.sha256(os.path.join(self.folder, 'run.json'))}</td><td>run.json</td></tr>", section)
+        self.assertIn("The tool cannot tell whether run.json was changed", section)
+
     def test_a_draft_is_marked_FR_LAB_07(self):
         self.results(draft=True)
         self.assertIn("DRAFT. Not for signature.", self.make()[0])
