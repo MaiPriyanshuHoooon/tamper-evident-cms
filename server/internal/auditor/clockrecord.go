@@ -89,13 +89,14 @@ func (a *Auditor) PrepareClockRecord(ctx context.Context, r ClockReading, by str
 	return content, nil
 }
 
-// signClockRecord is Sign for a comparison: the Auditor alone. A difference above the limit raises the alert of
-// the clock with the signature.
+// signClockRecord is Sign for a comparison: the Auditor alone, within an hour of the writing. A difference above
+// the limit raises the alert of the clock with the signature.
 func (a *Auditor) signClockRecord(ctx context.Context, p prepared, s ledger.Signature) error {
 	var ms int64
-	var source string
-	if err := a.conn.QueryRowContext(ctx, `SELECT difference_ms, source FROM public.clock_records WHERE id = $1`, p.clock).
-		Scan(&ms, &source); err != nil {
+	var source, month string
+	var written time.Time
+	if err := a.conn.QueryRowContext(ctx, `SELECT difference_ms, source, month, time FROM public.clock_records WHERE id = $1`,
+		p.clock).Scan(&ms, &source, &month, &written); err != nil {
 		return fmt.Errorf("auditor: sign a clock record: %w", err)
 	}
 	tx, err := a.conn.BeginTx(ctx, nil)
@@ -103,7 +104,30 @@ func (a *Auditor) signClockRecord(ctx context.Context, p prepared, s ledger.Sign
 		return fmt.Errorf("auditor: sign a clock record: %w", err)
 	}
 	defer tx.Rollback() // no effect after Commit
-	if err := a.takeSignature(ctx, tx, p, p, s, func() error { return nil }); err != nil {
+	// One signature at a time, so that of two records of one month before only one counts.
+	if err := lock(ctx, tx, lockClock); err != nil {
+		return err
+	}
+	may := func() error {
+		now := a.now()
+		if now.Sub(written) > time.Hour {
+			return refusedf("this text was written more than an hour ago; write the comparison again")
+		}
+		// The month of now may be compared as often as wanted; a month before is made up for once.
+		if month == now.In(india).Format(monthFormat) {
+			return nil
+		}
+		var there bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.clock_records r WHERE r.month = $1 AND `+
+			signedComparison+`)`, month).Scan(&there); err != nil {
+			return fmt.Errorf("auditor: read the clock records: %w", err)
+		}
+		if there {
+			return refusedf("the month %s already has its record; write the comparison again", month)
+		}
+		return nil
+	}
+	if err := a.takeSignature(ctx, tx, p, p, s, may); err != nil {
 		return err
 	}
 	reason := ""

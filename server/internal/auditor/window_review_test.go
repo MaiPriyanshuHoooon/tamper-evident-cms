@@ -362,3 +362,34 @@ func TestW8_TheEmergencyAccountIsAlertedUpToTheStart_FR_ALR_02(t *testing.T) {
 		t.Fatalf("alerts %+v, want none for the command at the start", got)
 	}
 }
+
+// W9: a text of a comparison is signed within an hour, and a month before is made up for only once.
+func TestW9_AnOldTextOrASecondOneForAMonthBeforeIsRefused_FR_AUD_08(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newSite(t)
+	s.clean(t)
+	prepare := func() []byte {
+		t.Helper()
+		content, err := s.aud.PrepareClockRecord(ctx, s.reading(0), audittest.AU.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return content
+	}
+	old := prepare()
+	s.clk.advance(61 * time.Minute)
+	if err := s.sign(old, audittest.AU); !errors.Is(err, auditor.ErrRefused) {
+		t.Fatalf("a text of more than an hour ago: %v, want a refusal", err)
+	}
+	s.at(t, time.January, 2)
+	first, second := prepare(), prepare() // both make up for December
+	s.signed(t, first, audittest.AU)
+	if err := s.sign(second, audittest.AU); !errors.Is(err, auditor.ErrRefused) {
+		t.Fatalf("a second record for December: %v, want a refusal", err)
+	}
+	s.signed(t, prepare(), audittest.AU)
+	if got := s.records(t); len(got) != 2 || got[0].Month != "2027-01" || got[1].Month != "2026-12" {
+		t.Fatalf("records %+v, want one for December and one for January", got)
+	}
+}
