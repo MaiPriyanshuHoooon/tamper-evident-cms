@@ -679,6 +679,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-71 · Sample data of one test completed (M5 audit S4) — 2026-12-24
+- **Question:** may an existing test be touched, when the server now also sends the analyst's user ID?  **Chosen:** the ID was added to the sample data of one test in `web/src/several.test.tsx`; its checks are unchanged.  **Why:** two analysts of one name can only be told apart by the ID.  **Undo cost:** low.
+
 ### [ ] D-70 · An erasure order received too early (M11 review C3, ADR-037) — 2026-12-24
 - **Question:** when the clock of the main server was ahead and the Auditor received an order before the period ended, may a second order be given?  **Chosen:** no; the files stay.  **Why:** keeping files too long can be repaired, removing them cannot.  **Undo cost:** low.
 
@@ -1128,7 +1131,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** C2. The analyst named only for re-sealing no longer gets the right to sign the amended report. See Q26 (b).
 - **Full record:** [`docs/08-reviews/M10-lab-processes.md`](docs/08-reviews/M10-lab-processes.md)
 
-### [ ] M5 Screens (F5.1–F5.9) — code review: all 24 findings fixed; security audit passed, 8 smaller findings being fixed (2026-12-24)
+### [ ] M5 Screens (F5.1–F5.9) — code review: all 24 findings fixed; security audit passed, its 8 smaller findings fixed (2026-12-24)
 - **Blocking:** the device PIN of another draft could be stored (C1); an analyst with more than one item often cannot reveal a PIN (C2); a form changed during signing showed nothing although the earlier text was saved (C3); a Part A certificate could be signed for the wrong item (C4).
 - **Full record:** [`docs/08-reviews/M5-screens.md`](docs/08-reviews/M5-screens.md)
 

@@ -11,7 +11,7 @@ import { shouldRefresh } from "./waiting";
 
 const html = (el: React.ReactElement) => renderToString(el).replaceAll("<!-- -->", "");
 const noop = () => {};
-const item = (mark: string, status: string, analyst: string) => ({ mark, type: "mobile" as const, description: `Phone ${mark}`, status, seal_no: "S", analyst, mine: false });
+const item = (mark: string, status: string, analyst: string) => ({ mark, type: "mobile" as const, description: `Phone ${mark}`, status, seal_no: "S", analyst, analyst_id: "u-an", mine: false });
 const data: CaseRecord = {
   ...submitted, status: "in_examination", registration: { ...submitted.registration, mine: true },
   officers: [{ user_id: "u-lm", name: "Manager Meera" }],

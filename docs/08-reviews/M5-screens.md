@@ -53,15 +53,20 @@ No blocking finding. "Run" means shown in a browser with a stand-in server, or a
 
 | ID | Severity | Where | Finding | How | Fixed in |
 |---|---|---|---|---|---|
-| S1 | Should fix | `web/src/App.tsx`, `pages.tsx` | Two tabs on a shared computer: officer A signs out in one and officer B signs in. The other tab takes B's session and keeps A's open form, with a typed device lock PIN. | Run | open |
-| S2 | Should fix | `web/src/intake.tsx` | "Save draft" with a typed lock PIN makes the later signature fail, with a wrong reason. Nothing wrong is saved. | Run | open |
-| S3 | Minor | `web/src/maintenance.tsx` | The tick "I agree" stays when another window takes the place of the one shown. The signing program shows the right text. | Run | open |
-| S4 | Minor | `dashboards.tsx`, `several.tsx` | Two analysts of one name cannot be told apart. | Read | open |
-| S5 | Minor | `api/lists.go`, `dashboards.tsx` | Only the Lab Manager's dashboard says that holds are not known while the Auditor is silent. | Read | open |
-| S6 | Minor | `api/drafts.go`, `cosign.go` | A zero byte in an address gives an internal error instead of "not found". | Run | open |
-| S7 | Minor | `web/src/labAlerts.tsx` | The Lab Manager's page does not show the cause and the restoration that are signed; only the signing program does. | Read | open |
-| S8 | Minor | Installation guide | Case references stay in the history of the browser on a shared computer. | Read | open |
+| S1 | Should fix | `web/src/App.tsx`, `pages.tsx` | Two tabs on a shared computer: officer A signs out in one and officer B signs in. The other tab takes B's session and keeps A's open form, with a typed device lock PIN. | Run | `fix(web): a page is loaded anew when another officer signs in or signs out, and keeps and sends nothing typed (M5 S1)` |
+| S2 | Should fix | `web/src/intake.tsx` | "Save draft" with a typed lock PIN makes the later signature fail, with a wrong reason. Nothing wrong is saved. | Run | `fix(web): Save draft keeps the name of the stored lock secret, so the signature that follows succeeds (M5 S2)` |
+| S3 | Minor | `web/src/maintenance.tsx` | The tick "I agree" stays when another window takes the place of the one shown. The signing program shows the right text. | Run | `fix(web): the tick for a maintenance window belongs to the text it was set for (M5 S3)` |
+| S4 | Minor | `dashboards.tsx`, `several.tsx` | Two analysts of one name cannot be told apart. | Read | `fix(web): the Team Lead's assignment list shows each analyst's user ID beside the name (M5 S4)`, `fix(web): the change of analyst compares the present analyst by user ID (M5 S4)` |
+| S5 | Minor | `api/lists.go`, `dashboards.tsx` | Only the Lab Manager's dashboard says that holds are not known while the Auditor is silent. | Read | `fix(web): every dashboard says that holds are not known while the Auditor server is silent (M5 S5)` |
+| S6 | Minor | `api/drafts.go`, `cosign.go` | A zero byte in an address gives an internal error instead of "not found". | Run | `fix(api): a zero byte in an ID of any address is not found, not an internal error (M5 S6)` |
+| S7 | Minor | `web/src/labAlerts.tsx` | The Lab Manager's page does not show the cause and the restoration that are signed; only the signing program does. | Read | `fix(web): the Lab Manager's page shows the cause and the restoration that are signed (M5 S7)` |
+| S8 | Minor | Installation guide | Case references stay in the history of the browser on a shared computer. | Read | `docs(install): one account for each officer, or browser history cleared on closing, on a shared computer (M5 S8)` |
 
 **What holds:** another officer's draft and one that does not exist give the same answer; the pages contact only the own server and the signing program; text of a case is never read as markup; the signing program checks who asks and shows every field; lock PINs are never sent back or logged.
 
 **Not checked:** the real server, signing program and browser together, real DSC tokens, Windows, Edge.
+
+### After the fixes of the audit (2026-12-24)
+- S4: the sample data of one earlier test (`web/src/several.test.tsx`) got the analyst's user ID, which the server now sends. What the test checks is unchanged (D-71).
+- S1, a rest: a tab that was never told of the sign-out finds out at its next read of the officer. Until then the server refuses what it sends.
+- Tried in Chromium with stand-ins for the server and the signing program, not with the real ones.

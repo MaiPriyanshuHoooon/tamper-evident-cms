@@ -28,7 +28,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: 2026-12-24, all 24 findings fixed ([record](../../docs/08-reviews/M5-screens.md))
-- Security audit: passed 2026-12-24, no blocking finding; 8 smaller ones being fixed
+- Security audit: passed 2026-12-24, no blocking finding; its 8 smaller ones fixed
 
 ## Notes
 - **F5.5, 2026-12-24:** the released programs were installed from the guide on an empty stand-in: one Linux computer, each machine with its own folders, network and systemd. That meets the row. Real, clean machines are F9.4.
