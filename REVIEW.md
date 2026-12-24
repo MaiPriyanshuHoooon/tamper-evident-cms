@@ -1103,6 +1103,10 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Blocking, fixed:** W1 to W3. After a maintenance window an alert could stay silent, an old check could close the window, and a window could miss its place in the ledger.
 - **Full record:** [`docs/08-reviews/M6-auditor.md`](docs/08-reviews/M6-auditor.md), last part
 
+### [ ] M9 (F9.1, F9.2, F9.4, F9.5) — code review: one blocking finding, being fixed (2026-12-24)
+- **Blocking:** C1, `cms-server put-back` can record a file with size 0 for good although the second store holds it. Do not use `put-back` before the fix unless `second_storage` is in the settings.
+- **Full record:** [`docs/08-reviews/M9-operations.md`](docs/08-reviews/M9-operations.md)
+
 ### [ ] M10 (F10.1–F10.4) — code review: all 9 findings fixed; security audit passed, 8 smaller findings being fixed (2026-12-24)
 - **Blocking:** C1, a genuine court package can fail its check after an appointment of an acting officer was ended early.
 - **Check this:** C2. The analyst named only for re-sealing no longer gets the right to sign the amended report. See Q26 (b).
