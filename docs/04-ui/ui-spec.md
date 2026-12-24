@@ -179,7 +179,7 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 
 | Where | Shows |
 |---|---|
-| Menu "Acting officers" of the Super Admin, Lab Manager and Auditor | "Appointments in force or to come": acting officer, for whom, role, days. The Super Admin also gets "End early" and the form "Appoint an acting officer" (officer who is away, acting officer, first day, last day) |
+| Menu "Acting officers" of the Super Admin, Lab Manager and Auditor | "Appointments in force or to come": acting officer, for whom, role, days. Below it, only when something waits, "Waiting for confirmation": new appointment or early end, acting officer, for whom, role, days. The Super Admin also gets "End early" and the form "Appoint an acting officer" (officer who is away, acting officer, first day, last day) |
 | First page of the officer who confirms | "Acting officer · <name> for <name>" or "End of an appointment", with "Open". The page shows both officers, the role, the days and the proposer, and "Confirm and sign" |
 | Every page of the acting officer, during the dates | "Acting for <name> as <role>, until the end of <day>" |
 | Menu of the acting officer, during the dates | A part "Acting as <role>" with the case pages of that role |
