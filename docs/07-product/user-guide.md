@@ -392,7 +392,7 @@ Before the system is used for casework, you approve a validation record on paper
   - The new analyst checks the seal (or the fingerprint of an uploaded file) again before going on.
 - **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, another active analyst is named for the item, with a reason per item. Only the named analyst can then re-seal it. This does not give that analyst the report: if the case is reopened, the analyst who was assigned signs the amended report.
   - **Team** → **Released cases to be re-sealed** → **Name an analyst for re-sealing**. Tick the items, give each reason, choose the analyst, and sign.
-- **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. Under **Files** you can get a copy of each report and tool log. You cannot review a report you wrote, or a case that you registered or held as IO.
+- **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. Under **Files** you can get a copy of each report and tool log. You cannot review a report you wrote, a case in which you signed a difference on an item, or a case that you registered or held as IO. This also holds when you act as Team Lead.
 
 ## 5. Analyst
 *Your queue, receipt, imaging, the report, re-sealing and revealing a lock PIN are built.*

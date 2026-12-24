@@ -42,7 +42,7 @@ How to maintain this file:
 6. Receipt by the analyst in one signature covering seal condition and, for an uploaded file, the fingerprint check against intake; the person who handed the item over is recorded. For a device, a second signed block records the fingerprint taken when the image was made and the one taken at verification. A mismatch stops the step. <!-- FR-WF-05 | planned -->
 7. Report uploaded for each assigned item, naming the tool and version used, with the tool's own log attached, and signed by the analyst with DSC. <!-- FR-WF-06 | shipped -->
 8. Technical review by the Team Lead and final review by the Lab Manager, each able to approve or return with a recorded reason. Every reason is kept. <!-- FR-WF-07 | shipped -->
-9. A review by the person who wrote the report is refused, and the final review is refused to the person who did the technical review. <!-- FR-WF-11 | planned -->
+9. A review by the person who wrote the report is refused, the technical review is also refused to whoever signed a difference on an item of the case, and the final review is refused to the person who did the technical review. <!-- FR-WF-11 | planned -->
 10. Technical review starts only when every item of the case has a signed report. <!-- FR-WF-12 | planned -->
 11. Release of the report and court package to the Investigating Officer. <!-- FR-WF-08 | planned -->
 12. Re-seal of each item by the analyst, recording the new seal number, condition and photograph. <!-- FR-WF-13 | shipped -->

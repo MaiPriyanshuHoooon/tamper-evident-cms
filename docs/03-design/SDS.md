@@ -851,7 +851,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 6 | `item.mismatch` | DSC | The item's analyst | The seal numbers or fingerprints that differ: seal and file before receipt, image after. Followed by `item.not_examined` |
 | 6 | `item.not_examined` | DSC | Lab Manager | After `item.mismatch`, and not by whoever signed it. The reason; counts as finished for FR-WF-12 |
 | 7 | `report.signed` | DSC | The item's analyst | Tool and version. The report and its log are different files |
-| 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author. Approval: names every item with the fingerprint of its latest report, or "not examined". Return: items and reason |
+| 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author, and not whoever signed an `item.mismatch` in the case. Approval: names every item with the fingerprint of its latest report, or "not examined". Return: items and reason |
 | 9 | `report.released`, `final.returned` | DSC | Lab Manager | Not an author, and not the step 8 reviewer. §5.2 |
 | 10 | `report.downloaded` | session | IO | The download, only through the signing program. It records the fingerprints computed, after the signing program has compared them with the release block (§5.2, FR-AUD-12). From release on, also after the case is closed (D-41). No change of state |
 | 11 | `item.reseal_assigned` | DSC | Team Lead | If the analyst is absent, another analyst re-seals. The reason |
