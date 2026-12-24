@@ -27,7 +27,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 ## Module review
 - Code review (F1.1–F1.5): CHANGES REQUIRED → 1 blocking finding fixed (2026-12-15)
 - Security audit (F1.1–F1.5): FAIL → 1 blocking finding fixed → PASS (2026-12-15)
-- Record: [`docs/08-reviews/M1-ledger.md`](../../docs/08-reviews/M1-ledger.md). F1.6 and F1.7 are built; they are reviewed with M4 (D-6).
+- Record: [`docs/08-reviews/M1-ledger.md`](../../docs/08-reviews/M1-ledger.md). F1.6 and F1.7 were reviewed and audited with M4: PASS (D-6).
 
 ## Notes
 - From the M1 security audit (finding 1): signed content is read only by `readContent`, with exact keys. `project` (F1.6) and every later reader of `data` must also read with exact keys (a map), never Go struct tags, which fold case.
