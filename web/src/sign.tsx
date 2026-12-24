@@ -2,7 +2,7 @@
 // and signs it, the page sends the signature back (commit). The PIN is typed
 // only in the program.
 import { useEffect, useRef } from "react";
-import { ApiError, asApiError, commitActions, getChallenge, prepareAction, reportBytes, request, signIn, type Signer } from "./api";
+import { ApiError, asApiError, commitActions, getChallenge, getMe, prepareAction, reportBytes, request, setCsrfToken, signIn, signOut, type Signer } from "./api";
 import { formatDateTime } from "./format";
 import { ActionButton, type Outcome } from "./motion";
 import { abandon, askReport, endSitting, hasSitting, pair, reportState, sendReport, sign, SignerError, type ReportState } from "./signer";
@@ -153,17 +153,37 @@ export async function signInWithToken(
   const { id, challenge } = await getChallenge();
   const { chain, signature } = await pair(challenge, signal);
   onPaired();
+  // Cancelled while the server checks: the token is locked at once.
+  let locked: Promise<string> | undefined;
+  const cancel = () => (locked = lockToken());
+  signal.addEventListener("abort", cancel, { once: true });
   try {
     await signIn({ id, user_id: c.userId, password: c.password, otp: c.otp, chain, signature });
+    if (signal.aborted) {
+      // The server has opened a session all the same: end it. The new session has its own token against forgery.
+      setCsrfToken((await getMe()).csrf_token ?? "");
+      await signOut();
+      setCsrfToken("");
+    }
   } catch (e) {
     // Not signed in, so lock the token again.
-    try {
-      await endSitting();
-    } catch (end) {
-      throw new SignerError("failed", `${failureText(e)} ${failureText(end)} Remove your DSC token.`);
+    if (!signal.aborted) {
+      try {
+        await endSitting();
+      } catch (end) {
+        throw new SignerError("failed", `${failureText(e)} ${failureText(end)} Remove your DSC token.`);
+      }
+      throw e;
     }
-    throw e;
+    // A refusal after the cancel says nothing; a failed sign-out of an opened session does.
+    if (!(e instanceof ApiError && ["signed_out", "refused", "rejected"].includes(e.kind))) throw e;
+  } finally {
+    signal.removeEventListener("abort", cancel);
   }
+  if (!signal.aborted) return;
+  const warning = await locked;
+  if (warning) throw new SignerError("failed", warning);
+  throw new SignerError("stopped", "Stopped.");
 }
 
 /** A signal that fires when the officer leaves the page or screen, so that polling stops. */
