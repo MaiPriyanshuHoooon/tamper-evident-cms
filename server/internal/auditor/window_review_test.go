@@ -393,3 +393,26 @@ func TestW9_AnOldTextOrASecondOneForAMonthBeforeIsRefused_FR_AUD_08(t *testing.T
 		t.Fatalf("records %+v, want one for December and one for January", got)
 	}
 }
+
+// W10: every month without a comparison since the first block is alerted, in one alert that names them.
+func TestW10_EveryMissingMonthIsNamedInOneAlert_FR_AUD_08(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)              // blocks of December 2026
+	s.at(t, time.April, 10) // the program was off until now
+	s.monthly(t)
+	got := s.monthly(t)
+	if len(got) != 1 {
+		t.Fatalf("alerts %+v, want one", got)
+	}
+	for _, month := range []string{"December 2026", "January 2027", "February 2027", "March 2027"} {
+		if !strings.Contains(got[0].Reason, month) {
+			t.Errorf("%q does not name %s", got[0].Reason, month)
+		}
+	}
+	s.at(t, time.May, 8)
+	got = s.monthly(t)
+	if len(got) != 2 || !strings.Contains(got[1].Reason, "April 2027") || strings.Contains(got[1].Reason, "March 2027") {
+		t.Fatalf("alerts %+v, want a second one for April alone", got)
+	}
+}

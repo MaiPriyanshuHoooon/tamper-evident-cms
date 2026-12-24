@@ -7,6 +7,7 @@ package auditor
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -152,45 +153,56 @@ func (a *Auditor) signClockRecord(ctx context.Context, p prepared, s ledger.Sign
 const signedComparison = `EXISTS (SELECT 1 FROM public.prepared p JOIN public.prepared_signatures s ON s.prepared = p.id
 	WHERE p.clock_record = r.id)`
 
-// monthBefore returns the month before this one when this server held records before this month began and no signed
-// comparison counts for the month before; "" otherwise. day is the day of the month now, in India.
-func (a *Auditor) monthBefore(ctx context.Context) (month string, day int, err error) {
+// firstOfMonth is the start of the month of t in India.
+func firstOfMonth(t time.Time) time.Time {
+	t = t.In(india)
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, india)
+}
+
+// MissingComparison is the month before, from the 1st to the 7th, when this server held records before this month
+// began and no signed comparison counts for the month before; "" otherwise. It is the reminder of the pages.
+func (a *Auditor) MissingComparison(ctx context.Context) (string, error) {
 	now := a.now().In(india)
-	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, india)
-	before := first.AddDate(0, -1, 0).Format(monthFormat)
+	if now.Day() > comparisonDays {
+		return "", nil
+	}
+	first := firstOfMonth(now)
+	month := first.AddDate(0, -1, 0).Format(monthFormat)
 	var missing bool
 	if err := a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.blocks WHERE received_at < $1)
 			AND NOT EXISTS (SELECT 1 FROM public.clock_records r WHERE r.month = $2 AND `+signedComparison+`)`,
-		first, before).Scan(&missing); err != nil {
-		return "", 0, fmt.Errorf("auditor: read the clock records: %w", err)
+		first, month).Scan(&missing); err != nil {
+		return "", fmt.Errorf("auditor: read the clock records: %w", err)
 	}
-	if missing {
-		month = before
-	}
-	return month, now.Day(), nil
-}
-
-// MissingComparison is the month before, from the 1st to the 7th, when its comparison is missing: the reminder of
-// the pages.
-func (a *Auditor) MissingComparison(ctx context.Context) (string, error) {
-	month, day, err := a.monthBefore(ctx)
-	if day > comparisonDays {
+	if !missing {
 		month = ""
 	}
-	return month, err
+	return month, nil
 }
 
-// CheckMonthly raises, from the 8th, one alert for a month before that has no comparison.
+// notCompared begins the reason of the alert of months without a comparison; their names follow.
+const notCompared = "the server clock was not compared with Indian Standard Time for "
+
+// CheckMonthly raises an alert for the months without a comparison, from the month of the first record on. A
+// month before counts from the 8th. One alert names every such month that no earlier alert names.
 func (a *Auditor) CheckMonthly(ctx context.Context) error {
-	month, day, err := a.monthBefore(ctx)
-	if err != nil || month == "" || day <= comparisonDays {
-		return err
+	var received time.Time
+	err := a.conn.QueryRowContext(ctx, `SELECT received_at FROM public.blocks ORDER BY n LIMIT 1`).Scan(&received)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
 	}
-	of, err := time.Parse(monthFormat, month)
 	if err != nil {
-		return fmt.Errorf("auditor: a clock record of no month: %w", err)
+		return fmt.Errorf("auditor: check the monthly comparison: %w", err)
 	}
-	reason := "the server clock was not compared with Indian Standard Time for " + of.Format("January 2006")
+	now := a.now().In(india)
+	end := firstOfMonth(now) // the months before end are due
+	if now.Day() <= comparisonDays {
+		end = end.AddDate(0, -1, 0)
+	}
+	from := firstOfMonth(received)
+	if !from.Before(end) {
+		return nil
+	}
 	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return fmt.Errorf("auditor: check the monthly comparison: %w", err)
@@ -199,11 +211,30 @@ func (a *Auditor) CheckMonthly(ctx context.Context) error {
 	if err := lock(ctx, tx, lockClock); err != nil {
 		return err
 	}
-	var said bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $1 AND reason = $2)`,
-		AlertClock, reason).Scan(&said); err != nil || said {
+	// The months that have their record, and the reasons of the alerts that already name months.
+	var done []string
+	if err := each(ctx, tx, func(rows *sql.Rows) error {
+		var v string
+		err := rows.Scan(&v)
+		done = append(done, v)
 		return err
+	}, `SELECT r.month FROM public.clock_records r WHERE `+signedComparison+`
+		UNION ALL SELECT reason FROM public.alerts WHERE kind = $1 AND starts_with(reason, $2)`,
+		AlertClock, notCompared); err != nil {
+		return fmt.Errorf("auditor: check the monthly comparison: %w", err)
 	}
+	said := strings.Join(done, "\n")
+	var missing []string
+	for m := from; m.Before(end); m = m.AddDate(0, 1, 0) {
+		name := m.Format("January 2006")
+		if !strings.Contains(said, m.Format(monthFormat)) && !strings.Contains(said, name) {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	reason := notCompared + strings.Join(missing, ", ")
 	if _, err := a.raise(ctx, tx, AlertClock, nil, reason); err != nil {
 		return err
 	}
