@@ -3,7 +3,7 @@
 // cards of steps 1 and 2.
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { createDraft, saveDraft, saveLock, type Me } from "./api";
-import { formatDateTime } from "./format";
+import { formatDate, formatDateTime } from "./format";
 import { fileSize, PickFile, RemoveFile } from "./files";
 import { Icon } from "./icons";
 import { markSaved, markTyped } from "./leave";
@@ -12,7 +12,7 @@ import {
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
 import { ActionButton, type Outcome } from "./motion";
-import { incomplete, removeItem, stillToAttach, type Again, type Start } from "./reopen";
+import { documentName, incomplete, removeItem, stillToAttach, type Again, type Start } from "./reopen";
 import { failureText, SignButton, type Signable } from "./sign";
 import { Status } from "./status";
 import { Banner, Card, Choice, Hash, Note, PageHead, Table } from "./ui";
@@ -24,6 +24,11 @@ export interface Doc extends Attached {
 
 const DOC_KINDS = [["request_letter", "Request letter"], ["seizure_list", "Seizure list"], ["seal_impression", "Seal impression"], ["other", "Other document"]] as const;
 const YES_NO: [Answer, string][] = [["yes", "Yes"], ["no", "No"]];
+const PRIORITIES: [DetailsForm["priority_requested"], string][] = [["critical", "Critical"], ["urgent", "Urgent"], ["routine", "Routine"]];
+const POWER: [ItemForm["power"], string][] = [["on", "On"], ["off", "Off"], ["not_applicable", "Not applicable"]];
+const ISOLATION: [ItemForm["isolation"], string][] = [["flight_mode", "Flight mode"], ["shielded_bag", "Shielded bag"], ["none", "None"], ["not_applicable", "Not applicable"]];
+/** The words of a chosen value, as its buttons show them. */
+const chosen = <V extends string>(options: [V, string][], value: V) => options.find((o) => o[0] === value)?.[1] ?? value;
 
 export function draftBody(details: DetailsForm, items: ItemForm[], docs: Doc[]) {
   return {
@@ -112,7 +117,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
             </label>
             <div className="field">
               <Choice legend="Priority requested" name="priority" value={form.priority_requested} onChange={(v) => set({ priority_requested: v })}
-                options={[["critical", "Critical"], ["urgent", "Urgent"], ["routine", "Routine"]]} />
+                options={PRIORITIES} />
               <FieldError message={errors.priority_requested} />
             </div>
             <Field label="Reason" {...field("priority_reason")} required />
@@ -332,9 +337,9 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
         <div>
           <h3>Condition at seizure</h3>
           <div className="form">
-            <Choice legend="Power" name="power" value={item.power} onChange={(v) => set({ power: v })} options={[["on", "On"], ["off", "Off"], ["not_applicable", "Not applicable"]]} />
+            <Choice legend="Power" name="power" value={item.power} onChange={(v) => set({ power: v })} options={POWER} />
             <Choice legend="Flight mode or shielded bag" name="isolation" value={item.isolation} onChange={(v) => set({ isolation: v })}
-              options={[["flight_mode", "Flight mode"], ["shielded_bag", "Shielded bag"], ["none", "None"], ["not_applicable", "Not applicable"]]} />
+              options={ISOLATION} />
             <Field label="Battery level (%)" {...field("battery")} inputMode="numeric" />
             <Field label="Visible damage" {...field("damage")} />
             {item.type === "mobile" && (
@@ -381,18 +386,45 @@ export function ItemsTable({ items, docs, onEdit, onRemove }: {
   );
 }
 
-/** The case details that have a value, each with its name. */
+const given = (...parts: string[]) => parts.filter(Boolean).join(". ");
+const written = (rows: [string, string][]) => rows.filter(([, v]) => v !== "");
+
+/** The case details that have a value, each with its name, in the words of the form. */
 export function detailRows(details: DetailsForm, officer = ""): [string, string][] {
-  const given = (...parts: string[]) => parts.filter(Boolean).join(", ");
-  const rows: [string, string][] = [
-    ["Case reference", details.case_ref], ["Date registered", details.registered_on], ["Unit", details.unit], ["Investigating Officer", officer],
+  const dated = (no: string, date: string) => [no && `No. ${no}`, date && `dated ${formatDate(date)}`].filter(Boolean).join(", ");
+  return written([
+    ["Case reference", details.case_ref], ["Date registered", formatDate(details.registered_on)], ["Unit", details.unit], ["Investigating Officer", officer],
     ["Nature of offence", details.offence], ["Examination required", details.exam_required],
-    ["Priority requested", given(details.priority_requested, details.priority_reason)],
-    ["FIR", given(details.fir_no, details.fir_date)], ["General Diary", given(details.gd_no, details.gd_date)], ["Court order", given(details.order_no, details.order_date)],
+    ["Priority requested", given(chosen(PRIORITIES, details.priority_requested), details.priority_reason)],
+    ["FIR", dated(details.fir_no, details.fir_date)], ["General Diary", dated(details.gd_no, details.gd_date)], ["Court order", dated(details.order_no, details.order_date)],
     ["Police station", details.police_station], ["Sections of law", details.sections], ["Forwarding court", details.court],
-    ["Legal due date", given(details.due_date, details.due_reason)], ["Pending before 1 July 2024", details.pending],
-  ];
-  return rows.filter(([, v]) => v !== "");
+    ["Legal due date", given(formatDate(details.due_date), details.due_reason)], ["Pending before 1 July 2024", chosen(YES_NO, details.pending)],
+  ]);
+}
+
+/** Everything of one item that is signed. Photographs are listed apart, with their fingerprints. */
+export function itemRows(i: ItemForm): [string, string][] {
+  return written([
+    ["Kind of item", ITEM_TYPES.find((t) => t[0] === i.type)?.[1] ?? i.type], ["Make", i.make], ["Model", i.model], ["Colour", i.colour],
+    ["Serial number", i.serial_no], ["IMEI", i.imei], ["MAC address", i.mac], ["UIN", i.uin], ["ICCID", i.iccid], ["Account ID", i.cloud_id],
+    ["Seal number", i.seal_no], ["Seized by", i.seized_by], ["Seized on (IST)", i.seized_at && formatDateTime(`${i.seized_at}:00+05:30`)], ["Place", i.seized_place],
+    ["Power", chosen(POWER, i.power)], ["Flight mode or shielded bag", chosen(ISOLATION, i.isolation)], ["Battery level", i.battery && `${i.battery}%`],
+    ["Visible damage", i.damage], ["SIM card present", chosen(YES_NO, i.sim_present)], ["Memory card present", chosen(YES_NO, i.card_present)],
+    ["Device lock", i.lock_held ? "Held, hidden" : "Not given"],
+  ]);
+}
+
+function Pairs({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="pairs">
+      {rows.map(([name, value]) => (
+        <div className="pair" key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 /** The files of the earlier form that are not attached yet, each to be attached again or left out. */
@@ -430,14 +462,7 @@ export function Review({ details, items, docs, officer, onEdit, action, blocked,
   return (
     <div className="stack">
       <Card title="Check before you sign">
-        <dl className="pairs">
-          {detailRows(details, officer).map(([name, value]) => (
-            <div className="pair" key={name}>
-              <dt>{name}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Pairs rows={detailRows(details, officer)} />
       </Card>
       <Card title="Documents">
         {docs.length === 0 && <p className="empty">No document is attached.</p>}
@@ -445,12 +470,20 @@ export function Review({ details, items, docs, officer, onEdit, action, blocked,
           {docs.map((d) => (
             <li className="row" key={`${d.mark ?? ""} ${d.sha256}`}>
               <span className="tile-icon"><Icon name="file" /></span>
-              <span className="grow">{d.name}<span className="sub">SHA-256 <Hash value={d.sha256} /></span></span>
+              <span className="grow">{documentName(d)}: {d.name}<span className="sub">SHA-256 <Hash value={d.sha256} /></span></span>
             </li>
           ))}
         </ul>
       </Card>
       <ItemsTable items={items} docs={docs} onEdit={onEdit} />
+      {items.map((i) => (
+        <Card key={i.mark} title={`Item ${i.mark} as signed`}>
+          <Pairs rows={itemRows(i)} />
+          <ul>
+            {i.photographs.map((p) => <li className="sub" key={p.sha256}>Photograph: {p.name} · SHA-256 <Hash value={p.sha256} /></li>)}
+          </ul>
+        </Card>
+      ))}
       <section className="card pad">
         <Note icon="usb">One signature covers the case and all its items.</Note>
         {blocked && <p className="field-error">Complete the items and attach or leave out each earlier file before you sign.</p>}

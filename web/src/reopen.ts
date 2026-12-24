@@ -43,12 +43,15 @@ const DOC_NAMES: Record<SignedDocument["kind"], string> = {
   source_part_a: "Part A certificate", other: "Other document",
 };
 
+/** What a document is, and of which item. */
+export function documentName(d: { kind: SignedDocument["kind"]; mark?: string }) {
+  const what = d.kind === "other" && d.mark ? "Uploaded file" : DOC_NAMES[d.kind];
+  return d.mark ? `${what} of item ${d.mark}` : what;
+}
+
 function filesOf(documents: Draft["documents"] = [], items: Draft["items"] = []): Again[] {
   return [
-    ...documents.map((d) => {
-      const what = d.kind === "other" && d.mark ? "Uploaded file" : DOC_NAMES[d.kind];
-      return { mark: d.mark, what: d.mark ? `${what} of item ${d.mark}` : what, name: d.name ?? "", sha256: d.sha256 };
-    }),
+    ...documents.map((d) => ({ mark: d.mark, what: documentName(d), name: d.name ?? "", sha256: d.sha256 })),
     ...items.flatMap((i) => (i.condition_seized?.photographs ?? []).map((p) => ({ mark: i.mark, what: `Photograph of item ${i.mark}`, name: "", sha256: p.sha256 }))),
   ];
 }

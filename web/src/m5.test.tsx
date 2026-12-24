@@ -406,3 +406,31 @@ describe("C16: the case was signed", () => {
     expect(sign!.props.onDone).toBe(onSigned);
   });
 });
+
+describe("C17: the review step shows everything that is signed, in the officer's words", () => {
+  const details = {
+    ...EMPTY_DETAILS, case_ref: "318/2026", registered_on: "2026-12-08", priority_requested: "urgent" as const, priority_reason: "Threat",
+    fir_no: "31", fir_date: "2026-12-01", due_date: "2027-02-05", due_reason: "Court", pending: "no" as const,
+  };
+  const item = {
+    ...newItem("mobile", "A"), make: "Acme", model: "X1", colour: "Black", serial_no: "SN9", imei: "356", seal_no: "S-1", seized_by: "R. Sharma",
+    seized_at: "2026-12-07T16:05", seized_place: "Flat 4", power: "not_applicable" as const, isolation: "shielded_bag" as const,
+    battery: "40", damage: "Cracked", sim_present: "yes" as const, card_present: "no" as const, lock_held: true,
+    photographs: [{ name: "front.jpg", size: 1, sha256: "dd".repeat(32) }],
+  };
+  const out = html(<Review details={details} items={[item]} docs={[letter, partA, { ...upload }]} officer="N" onEdit={noop} />);
+
+  it("has every field of the case and of each item, with dates written out", () => {
+    for (const words of [
+      "Urgent. Threat", "No. 31, dated 01 Dec 2026", "08 Dec 2026", "05 Feb 2027. Court", "Black", "SN9", "356", "R. Sharma", "07 Dec 2026 16:05:00",
+      "Flat 4", "Not applicable", "Shielded bag", "40%", "Cracked", "SIM card present", "Memory card present", "front.jpg", "Held, hidden",
+    ]) expect(out).toContain(words);
+    for (const raw of ["not_applicable", "shielded_bag", "urgent", "2026-12", "2027-02"]) expect(out).not.toContain(raw);
+  });
+
+  it("says the kind and item of each document", () => {
+    expect(out).toContain("Request letter: letter.pdf");
+    expect(out).toContain("Part A certificate of item A: part-a.pdf");
+    expect(out).toContain("Uploaded file of item A: export.zip");
+  });
+});
