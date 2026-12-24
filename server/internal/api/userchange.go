@@ -154,7 +154,7 @@ func (a *actions) changeData(ctx context.Context, tx *sql.Tx, f userChangeForm) 
 			if len(chain) > 0 {
 				cert = sha256.Sum256(chain[0].Raw)
 			}
-			_, err := auth.CurrentList(ctx, a.cfg.DB, chain, a.cfg.Roots, cert, a.now())
+			_, err := (&auth.RevocationLists{DB: a.cfg.DB}).In(tx).CurrentList(ctx, chain, a.cfg.Roots, cert, a.now())
 			if errors.Is(err, auth.ErrSignInRefused) {
 				return nil, userRules
 			}

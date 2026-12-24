@@ -149,12 +149,18 @@ func CheckToken(ctx context.Context, db *sql.DB, a Attempt, registered [32]byte,
 // CheckCertificate, and the newest stored revocation list of its issuer is current and does not revoke it. It
 // returns the SHA-256 of that list. It refuses as "certificate"; any other error is a fault.
 func CurrentList(ctx context.Context, db *sql.DB, chain []*x509.Certificate, roots *x509.CertPool, registered [32]byte, now time.Time) ([32]byte, error) {
+	return (&RevocationLists{DB: db}).CurrentList(ctx, chain, roots, registered, now)
+}
+
+// CurrentList is CurrentList on these lists. A caller that holds a transaction gives lists that read in it (In), so
+// that it does not wait for a second connection.
+func (r *RevocationLists) CurrentList(ctx context.Context, chain []*x509.Certificate, roots *x509.CertPool, registered [32]byte, now time.Time) ([32]byte, error) {
 	path, err := signerPath(chain, roots, registered, now)
 	if err != nil {
 		return [32]byte{}, refuse("certificate")
 	}
 	leaf, issuer := path[0], path[1]
-	hash, crl, err := (&RevocationLists{DB: db}).NewestAt(ctx, issuer, now)
+	hash, crl, err := r.NewestAt(ctx, issuer, now)
 	switch {
 	case errors.Is(err, ErrNoRevocationList):
 		return [32]byte{}, refuse("certificate")
@@ -164,7 +170,7 @@ func CurrentList(ctx context.Context, db *sql.DB, chain []*x509.Certificate, roo
 		CheckNotRevoked(leaf, issuer, crl, now) != nil:
 		return [32]byte{}, refuse("certificate")
 	}
-	switch err := authoritiesStand(ctx, &RevocationLists{DB: db}, path[1:], now); {
+	switch err := authoritiesStand(ctx, r, path[1:], now); {
 	case errors.Is(err, ErrRevoked):
 		return [32]byte{}, refuse("certificate")
 	case err != nil:
