@@ -24,6 +24,9 @@ var (
 	ErrAwaitingReceipt = errors.New("workflow: a record of the case is awaiting the Auditor")
 	// ErrCaseChanged refuses a release when the case gained a record while it was being checked.
 	ErrCaseChanged = errors.New("workflow: the case changed while it was being checked; try again")
+	// ErrFileGone refuses an action that names a file which the storage does not have, for example one that was
+	// erased with another case after it was attached.
+	ErrFileGone = fmt.Errorf("%w: %w", ErrInvalid, storage.ErrNotFound)
 )
 
 // Apply saves one action as Apply does, after the checks the action needs: none on a held case; a release and a download need a case
@@ -135,6 +138,22 @@ func (g Guard) ready(ctx context.Context, caseRef string, released, rows bool) (
 	return c, nil
 }
 
+// NamesStored refuses, before anybody signs, an action that names a file which the storage does not have. content
+// is what is to be signed and has passed Check. The saving looks again, under the ledger lock (stored).
+func (g Guard) NamesStored(content []byte) error {
+	c, err := cases.ReadContent(content)
+	if err != nil || g.Files == nil {
+		return err
+	}
+	log := &cases.Log{}
+	log.Add(cases.Block{Content: c, Envelope: ledger.Envelope{SavedAt: c.Time}})
+	files, err := namedFiles(log)
+	if err != nil {
+		return err
+	}
+	return g.here(files)
+}
+
 // stored refuses, under the ledger lock, a new block that names a file which the storage does not have. A row of
 // the files table stays after an erasure, so the row alone does not show that the file is there.
 func (g Guard) stored(_ context.Context, _ *sql.Tx, next ledger.Block) error {
@@ -142,13 +161,18 @@ func (g Guard) stored(_ context.Context, _ *sql.Tx, next ledger.Block) error {
 	if err != nil {
 		return err
 	}
+	return g.here(files)
+}
+
+// here refuses with ErrFileGone unless the storage has each of the files.
+func (g Guard) here(files [][32]byte) error {
 	for _, sha := range files {
 		here, err := g.Files.Here(sha)
 		if err != nil {
 			return fmt.Errorf("workflow: look for file %x: %w", sha, err)
 		}
 		if !here {
-			return fmt.Errorf("%w: %w: upload file %x again", ErrInvalid, storage.ErrNotFound, sha)
+			return fmt.Errorf("%w: file %x", ErrFileGone, sha)
 		}
 	}
 	return nil

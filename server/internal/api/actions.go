@@ -113,6 +113,10 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 	if err == nil {
 		err = holds.Refuse(f.CaseRef)
 	}
+	// Said now, so that nobody signs an action that names a file which is gone.
+	if err == nil {
+		err = guardFor(a.cfg, a.lists, sess, address(r)).NamesStored(content)
+	}
 	if err == nil {
 		err = a.keep(r.Context(), sess.UserID, id, content, signers)
 	}

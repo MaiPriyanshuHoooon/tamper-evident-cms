@@ -64,6 +64,7 @@ var (
 	listPart       = refusal{http.StatusUnprocessableEntity, "list_part", "The list may be only one part of the list of the authority: it is for another distribution point than the list the system has. Get the full list of the authority."}
 	needsManager   = refusal{http.StatusConflict, "needs_lab_manager", "This list has the Super Admin's signature. A Lab Manager must confirm it."}
 	filesErased    = refusal{http.StatusConflict, "out_of_order", "The files of this case are ordered to be erased, so there is no file to give. The record of the case stays."}
+	fileGone       = refusal{http.StatusUnprocessableEntity, "file", "A file named here is no longer stored, for example because it was erased with another case. Attach the file again."}
 	noList         = refusal{http.StatusUnprocessableEntity, "revocation_list", "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."}
 )
 
@@ -101,6 +102,7 @@ var refusals = []struct {
 	{workflow.ErrUnknownAction, unknownName},
 	{workflow.ErrNotBuilt, unknownName},
 	{workflow.ErrMismatch, mismatch},
+	{workflow.ErrFileGone, fileGone}, // before ErrInvalid, which it wraps
 	{workflow.ErrInvalid, invalidData},
 	{workflow.ErrUnknownItem, invalidData},
 	{cases.ErrInvalid, invalidData},
