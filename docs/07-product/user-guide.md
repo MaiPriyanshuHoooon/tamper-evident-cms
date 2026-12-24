@@ -290,7 +290,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   2. Select **Sign with DSC**.
   - Only items that had a released report can be chosen. A case on hold, or with items partly returned, cannot be reopened.
   - You cannot reopen a case for which you were the IO.
-  - The chosen items go back to the analyst. The other items do not change.
+  - The chosen items go back to the analyst who was assigned to them. An officer named only for re-sealing does not sign the amended report. The other items do not change.
   - The analyst signs a new report file and states **What changed in this version**. The Team Lead and you review it, and you release the case again.
   - Until then no correction, change of analyst or lock code is possible for the case. The IO keeps the last released report.
 
@@ -344,7 +344,7 @@ Before the system is used for casework, you approve a validation record on paper
   - If it has been received, you, the present analyst and the new analyst sign the same record. If the present analyst cannot sign, tick **The present analyst cannot sign** and write the reason; you and the new analyst sign.
   - This stays so for every later change of that item.
   - The new analyst checks the seal (or the fingerprint of an uploaded file) again before going on.
-- **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, another active analyst is named for the item, with a reason per item. Only the named analyst can then re-seal it.
+- **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, another active analyst is named for the item, with a reason per item. Only the named analyst can then re-seal it. This does not give that analyst the report: if the case is reopened, the analyst who was assigned signs the amended report.
   - **Team** → **Released cases to be re-sealed** → **Name an analyst for re-sealing**. Tick the items, give each reason, choose the analyst, and sign.
 - **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. Under **Files** you can get a copy of each report and tool log. You cannot review a report you wrote, or a case that you registered or held as IO.
 

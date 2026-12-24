@@ -52,7 +52,7 @@ func Check(ctx context.Context, tx *sql.Tx, raw []byte, named func([]cases.Docum
 }
 
 // Officers reads from the blocks of one case who has a part in it now: its IO, and the analyst of each item by
-// mark, counting an analyst named only for re-sealing. Both are empty for a case with no block.
+// mark, as assignedAnalysts says. Both are empty for a case with no block.
 func Officers(blocks []ledger.Block) (io string, analysts map[string]string, err error) {
 	_, log, err := readCase(blocks)
 	if err != nil {

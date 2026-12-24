@@ -5,6 +5,7 @@ package workflow
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 )
@@ -32,10 +33,16 @@ func checkAnalyst(actor string, marks []string, prior *cases.Log) error {
 	return nil
 }
 
-// assignedAnalysts maps each item mark to the analyst of its latest items.assigned, item.reassigned or
-// item.reseal_assigned block.
+// A reopening saved from this time on ends a naming for re-sealing. An earlier one is judged by the rule of its
+// time, under which the officer named for re-sealing also signed the amended report: such a block must stay valid
+// on rebuild and at the Auditor (ADR-036).
+var reopeningEndsResealNaming = time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+
+// assignedAnalysts maps each item mark to the analyst who has it now: the one of its latest items.assigned or
+// item.reassigned block, or the one named after it by item.reseal_assigned. A reopening takes the item back from an
+// analyst named only for re-sealing, who never examined it (FR-WF-16, FR-WF-18).
 func assignedAnalysts(prior *cases.Log) (map[string]string, error) {
-	by := map[string]string{}
+	by, examiner := map[string]string{}, map[string]string{}
 	for _, b := range prior.Blocks {
 		var err error
 		switch c := b.Content; c.Action {
@@ -50,13 +57,22 @@ func assignedAnalysts(prior *cases.Log) (map[string]string, error) {
 			var r reassignment
 			r, err = parseReassignment(c.Data)
 			for _, m := range r.marks {
-				by[m] = r.analyst
+				by[m], examiner[m] = r.analyst, r.analyst
 			}
 		case actionAssigned:
 			var as []Assignee
 			as, err = ParseAssignment(c.Data)
 			for _, a := range as {
-				by[a.Mark] = a.Analyst
+				by[a.Mark], examiner[a.Mark] = a.Analyst, a.Analyst
+			}
+		case actionReopened:
+			if b.Envelope.SavedAt.Before(reopeningEndsResealNaming) {
+				break
+			}
+			var marks []string
+			marks, _, err = parseReopen(c.Data)
+			for _, m := range marks {
+				by[m] = examiner[m]
 			}
 		}
 		if err != nil {
