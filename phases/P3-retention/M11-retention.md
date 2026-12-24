@@ -20,8 +20,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | FR-RET-02 | One signature is refused; ledger and fingerprints stay | `feat(cases): files of a case are erased only on an order with two signatures, and only when every case that names them is erased (FR-RET-02)` |
 
 ## Module review
-- Code review: not run
-- Security audit: not run
+- Code review: 2026-12-24, one blocking finding, being fixed ([record](../../docs/08-reviews/M11-retention.md))
+- Security audit: follows the fixes
 
 ## Notes
 - Decisions: D-67, ADR-037. Questions: Q34, Q35.
