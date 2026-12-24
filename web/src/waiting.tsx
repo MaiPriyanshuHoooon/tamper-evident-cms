@@ -3,7 +3,7 @@
 // page shows what is signed and no more.
 import { useEffect, useState } from "react";
 import { commitActions, commitUserChange, ME_CHANGED, prepareConfirmation, refuseAction, request, type UserChange, type Waiting, type WaitingAction } from "./api";
-import { useSigning } from "./busy";
+import { isSigning, useSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { signedRows } from "./labels";
 import { ActionButton, type Outcome } from "./motion";
@@ -246,7 +246,8 @@ export const shouldRefresh = (inView: boolean, unusedMs: number) => inView && un
 
 /** One turn of the refresh: the page is read again, and the frame is told to read the officer's state too. */
 export function refreshTick(inView: boolean, unusedMs: number, read: () => void, tell: () => void) {
-  if (!shouldRefresh(inView, unusedMs)) return;
+  // What a signing was started from stays on the screen until its answer is shown.
+  if (isSigning() || !shouldRefresh(inView, unusedMs)) return;
   tell();
   read();
 }

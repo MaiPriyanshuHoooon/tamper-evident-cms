@@ -93,6 +93,7 @@ function NewComparison({ onChanged }: { onChanged?: () => void }) {
       <ActionButton
         className="primary"
         icon="usb"
+        signs
         disabled={!source.trim() || !readAt || !serverTime}
         resetKey={`${source} ${readAt} ${serverTime}`}
         act={async () => {

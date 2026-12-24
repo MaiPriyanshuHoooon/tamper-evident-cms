@@ -51,7 +51,7 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
 1. The signing program opens its own window and shows you every field that is about to be signed, and each file you picked with its fingerprint.
 2. Check it, then select **Sign**. You are not asked for the PIN again. Each field has a plain name, with the name stored in the record beside it.
 3. If the token was locked, you are asked for the PIN again.
-   - While the signing program has not answered, the web page cannot be changed or left. A line at the foot of the page says so. To stop, select **Cancel** in the signing program's window.
+   - While the signing program has not answered, the web page is locked: nothing can be typed and it cannot be left. A line at the foot of the page says so. To stop, select **Cancel** in the signing program's window.
    - The page does not start a second signing in another tab of the same browser meanwhile.
 4. To add a file, pick it in the signing program's window, not in the web page. If the file changes after you picked it, nothing is signed. Pick it again.
    - **A large file takes long to read**, about an hour for a large disk. The web page and the window show how much is read. Keep the signing program running and the page open. **Cancel reading** stops at once.

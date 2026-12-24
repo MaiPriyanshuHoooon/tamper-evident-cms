@@ -11,6 +11,8 @@ import { fromDraft, type Draft } from "./reopen";
 import { ConditionFields, FilePick } from "./forms";
 import { LabAlertsView } from "./labAlerts";
 import { hasUnsaved, markSaved, markTyped, mayLeave } from "./leave";
+import { ClockRecordsView } from "./clockRecords";
+import { MaintenancePageView, MaintenanceView } from "./maintenance";
 import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
 import { pickedUser, ProposeForm } from "./userChange";
@@ -494,5 +496,35 @@ describe("C20: Refuse", () => {
     expect(buttons()[1]!.props.disabled).toBe(true);
     await signing.answer();
     expect(buttons()[1]!.props.disabled).toBe(false);
+  });
+});
+
+describe("C3: the signing buttons of the maintenance window and the time comparison", () => {
+  const part = (tree: unknown, name: string) => all(tree as never, (e) => (e.type as { name?: string }).name === name)[0]!;
+  const buttons = (draw: () => unknown) => all(drawn(draw as never), (e) => e.type === ActionButton);
+  const inside = (el: ReturnType<typeof part>) => buttons(() => (el.type as (p: unknown) => unknown)(el.props));
+  const open = { from: "2026-12-09T06:00:00Z", until: "2026-12-09T08:00:00Z", what: "", workers: "", versions: "", open: true, ended: "", closing: false, signers: ["a", "b"], content: "c" };
+
+  it("keep the page from being changed while the signing program is open", () => {
+    const found = [
+      ...inside(part(drawn(() => MaintenanceView({ window: open, role: "lab_manager" })), "LabSignature")),
+      ...buttons(() => MaintenancePageView({ window: open, windows: [] })),
+      ...inside(part(drawn(() => MaintenancePageView({ window: null, windows: [] })), "NewWindow")),
+      ...inside(part(drawn(() => ClockRecordsView({ missing: "", records: [] })), "NewComparison")),
+    ];
+    expect(found).toHaveLength(4);
+    expect(found.map((b) => b.props.signs)).toEqual([true, true, true, true]);
+  });
+});
+
+describe("C3: the refresh of a list", () => {
+  it("reads nothing while something is signed, so the card that is signed stays", async () => {
+    const read = vi.fn();
+    const signing = held();
+    refreshTick(true, 0, read, noop);
+    expect(read).not.toHaveBeenCalled();
+    await signing.answer();
+    refreshTick(true, 0, read, noop);
+    expect(read).toHaveBeenCalledOnce();
   });
 });

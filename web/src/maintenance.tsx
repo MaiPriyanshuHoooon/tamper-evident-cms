@@ -89,6 +89,7 @@ function LabSignature({ window: w, onChanged }: { window: WindowNow & { content:
         <ActionButton
           className="primary"
           icon="usb"
+          signs
           once
           disabled={!read}
           resetKey={w.content}
@@ -180,6 +181,7 @@ function NewWindow({ onChanged }: { onChanged?: () => void }) {
       <ActionButton
         className="primary"
         icon="usb"
+        signs
         disabled={!complete}
         resetKey={JSON.stringify(f)}
         act={async () => {
@@ -209,6 +211,7 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
           <Card title="End the window" note="Both sign. Without it the window ends at its planned end.">
             <ActionButton
               icon="usb"
+              signs
               act={async () => {
                 const outcome = await signAtAuditor({ end: true }, leave());
                 if (outcome.ok) onChanged?.();

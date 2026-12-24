@@ -75,7 +75,7 @@ export function Layout({ me, active, onSignOut, children }: { me: Me; active: Pa
         <main id="content" tabIndex={-1} onChange={(ev) => markTyped(ev.target as Element)}>{children}</main>
       </div>
       <div className="signing-bar" role="status">
-        {signing && "Signing: the page cannot be changed until the signing program has answered. To stop, select Cancel in the signing program."}
+        {signing && "Signing: the page is locked until the signing program has answered. To stop, select Cancel in the signing program."}
       </div>
     </>
   );

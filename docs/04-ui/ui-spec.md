@@ -106,7 +106,7 @@ No mockup. Each is a plain page from the cards, tables, fields and buttons of th
 | Propose a change | Super Admin | Users | User, name, role, account, certificate file |
 
 - A required field that is missing has its message at the field when "Sign" is selected. In "Add an item", the messages come with "Save item".
-- While something is signed, the page under it cannot be used or left. A bar at the foot says: "Signing: the page cannot be changed until the signing program has answered. To stop, select Cancel in the signing program."
+- While something is signed, the page under it cannot be used or left. A bar at the foot says: "Signing: the page is locked until the signing program has answered. To stop, select Cancel in the signing program."
 - A page with typed text that is not saved asks "What you typed on this page is not saved and will be lost. Leave the page?" before it is left.
 - A file picked for signing has "Remove".
 - "Review and sign" lists the case in words, with dates written out, the documents by kind and item, and each item under "Item X as signed". After signing it has no "Back" and no "Save draft".
