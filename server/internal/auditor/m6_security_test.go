@@ -439,3 +439,32 @@ func TestWentBack_NoReleaseAfterARestartBeforeTheLostBlocksArrive_M6_A9(t *testi
 		t.Fatalf("Prepare after a restart = %v, want a refusal that says so", err)
 	}
 }
+
+// A11: an officer is answered a limited number of times in an hour; then again after it.
+func TestOfficers_AskingForReleasesIsLimitedForEachOfficer_M6_A11(t *testing.T) {
+	t.Parallel()
+	d := newOfficeDoor(t)
+	c := d.as(t, d.dsc(audittest.IO.Cert))
+	ask := func() int {
+		t.Helper()
+		status, _ := d.releases(t, c, relCase, "n")
+		return status
+	}
+	for i := range 60 {
+		if status := ask(); status != http.StatusOK {
+			t.Fatalf("call %d: %d", i+1, status)
+		}
+	}
+	for range 2 {
+		if status := ask(); status != http.StatusTooManyRequests {
+			t.Fatalf("call 61: %d, want 429", status)
+		}
+	}
+	if status, _ := d.releases(t, d.as(t, d.dsc(audittest.IO2.Cert)), relCase, "n"); status != http.StatusNotFound {
+		t.Errorf("another officer: %d, want 404 as before", status)
+	}
+	d.clock.T = d.clock.T.Add(time.Hour + time.Second)
+	if status := ask(); status != http.StatusOK {
+		t.Fatalf("after an hour: %d", status)
+	}
+}

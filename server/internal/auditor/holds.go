@@ -46,6 +46,10 @@ type querier interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
+type rowQuerier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
 func readHolds(ctx context.Context, q querier) ([]Hold, error) {
 	var out []Hold
 	err := each(ctx, q, func(rows *sql.Rows) error {

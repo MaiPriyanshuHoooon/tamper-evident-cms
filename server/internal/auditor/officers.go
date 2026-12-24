@@ -34,7 +34,9 @@ const AlertReportMismatch = "report_mismatch"
 
 const (
 	// mismatchLimit is how many such alerts one officer raises in an hour.
-	mismatchLimit    = 5
+	mismatchLimit = 5
+	// releaseLimit is how often one officer is given an answer about releases in an hour.
+	releaseLimit     = 60
 	maxMismatchBody  = 4 << 10
 	logWait          = 10 * time.Second // to write an entry of no one call
 	actionRelease    = "report.released"
@@ -123,7 +125,16 @@ func (c *officeCall) send(v any) {
 		return
 	}
 	c.event.Result = "ok"
-	if err := c.a.logCall(c.r.Context(), c.event); err != nil {
+	record := c.a.logCall
+	if c.event.Action == routeReleases {
+		record = c.a.logRelease
+	}
+	err = record(c.r.Context(), c.event)
+	if errors.Is(err, errTooMany) {
+		c.answerError(http.StatusTooManyRequests, "limit", errTooMany.Error())
+		return
+	}
+	if err != nil {
 		log.Printf("auditor: an officer's call was not recorded in the audit log: %v", err)
 		http.Error(c.w, "the call could not be recorded", http.StatusInternalServerError)
 		return
@@ -240,6 +251,16 @@ func (a *Auditor) getRelease(w http.ResponseWriter, r *http.Request) {
 		c.answerError(http.StatusBadRequest, "bad_request", "a number used once is required")
 		return
 	}
+	// Every call counts, also one for no case of the officer's.
+	asked, err := a.asked(r.Context(), a.conn, c.event.UserID)
+	if err != nil {
+		c.fault(err)
+		return
+	}
+	if asked >= releaseLimit {
+		c.answerError(http.StatusTooManyRequests, "limit", errTooMany.Error())
+		return
+	}
 	ref := r.PathValue("case")
 	blocks, ok := a.ownCaseBlocks(c, ref)
 	if !ok {
@@ -318,6 +339,40 @@ func (a *Auditor) receiptOf(ctx context.Context, action, user string) (out recei
 	}
 	out.Receipt, err = storedReceipt(ctx, tx, n)
 	return out, err
+}
+
+// asked counts the officer's calls about releases in the last hour, without those refused for being too many.
+func (a *Auditor) asked(ctx context.Context, q rowQuerier, userID string) (n int, err error) {
+	err = q.QueryRowContext(ctx, `SELECT count(*) FROM public.audit_log
+			WHERE main_no IS NULL AND user_id = $1 AND action = $2 AND result <> 'refused:limit' AND received > $3`,
+		userID, routeReleases, a.now().UTC().Add(-time.Hour)).Scan(&n)
+	return n, err
+}
+
+var errTooMany = errors.New("too many calls from this officer in the last hour")
+
+// logRelease is logCall of a release that is answered. It is errTooMany when the officer has had as many answers
+// as one may: calls made at the same time are counted here one by one.
+func (a *Auditor) logRelease(ctx context.Context, e auditlog.Event) error {
+	tx, err := a.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // no effect after Commit
+	if err := lock(ctx, tx, lockEvents); err != nil {
+		return err
+	}
+	n, err := a.asked(ctx, tx, e.UserID)
+	if err != nil {
+		return err
+	}
+	if n >= releaseLimit {
+		return errTooMany
+	}
+	if err := a.logOwn(ctx, tx, e); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // release picks the last report.released block of the case and the report.signed blocks that hold the reports it

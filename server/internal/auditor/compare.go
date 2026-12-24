@@ -196,9 +196,7 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 
 // unheld is the highest block that the last quick comparison found receipted by this server and not held by it; 0
 // when there is none.
-func unheld(ctx context.Context, q interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}) (n int64, err error) {
+func unheld(ctx context.Context, q rowQuerier) (n int64, err error) {
 	err = q.QueryRowContext(ctx, `SELECT n FROM public.unheld_receipts ORDER BY id DESC LIMIT 1`).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
