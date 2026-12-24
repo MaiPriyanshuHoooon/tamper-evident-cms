@@ -19,7 +19,7 @@ No cheating was found in the tests. "Run" means it was seen to happen.
 | S6 | Should fix | `auditor/watch.go`, `screens.go`, `alerts_http.go` | Alerts older than the newest 200 cannot be opened. | Run | `fix(auditor): the notices are listed on the pages and every alert can be opened, a page at…` |
 | S7 | Should fix | `auditor/auditor.go`, `accounts.go` | Each record received reads all user records again. The time grows with their number. | Run | `fix(auditor): receiving a record does not read every user record again` |
 | S8 | Should fix | `auditor/screens.go`, `web/src/auditor/screens.tsx` | "Last check: Match" of the quick check can hide a failed full check. | Read | `fix(auditor): last full check and last comparison shown apart, clock difference shown,…` |
-| S9 | Should fix | `web/src/auditor/screens.tsx` | The incident record demands an account and a session also when there was none. | Read | open: the two fields are still demanded |
+| S9 | Should fix | `web/src/auditor/screens.tsx` | The incident record demands an account and a session also when there was none. | Read | `fix(auditor): an incident record is saved and signed without an account or a session when there was none` |
 | M1 | Minor | `web/src/ui.tsx` | The bell says "Alerts: 0" when the number is not known. | Read | `fix(web): the bell does not say 0 alerts when the number is not known` |
 | M2 | Minor | `auditor/incident.go`, `applyHoldBlock` | A comparison at the same moment can leave a case released for about 30 seconds. | Read | `fix(auditor): a release waits for a comparison that is finishing` |
 | M3 | Minor | `auditor/incident.go`, `Restored` | A hold of one case could stand in the way of the hold of the whole ledger. | Read | `fix(auditor): a restore holds the whole ledger although one case is already held` |
@@ -38,7 +38,7 @@ Found apart from this review: after a restore of the Auditor from an older backu
 ### Notes of the fixes
 - Time to receive 900 comments of one case: from 187 seconds to 4 seconds.
 - **For the security audit:** whoever takes away every evidence file and the mark file of the store causes an alert but no hold; a store that already held files before this version has no mark. While an alert about a later list stands, every check tells of a mismatch.
-- **Open on the main server:** a list issued before a record was saved, but loaded later, still stops the opening of that case. `cms-verify` also fails such a package (REVIEW.md Q30).
+- **On the main server** a list loaded after a record was saved no longer stops the opening of that case (`fix(workflow): a list of cancelled DSCs loaded after a record was saved no longer stops opening the case, rebuild or export`). `cms-verify` still fails such a package (REVIEW.md Q30).
 
 ## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 993c20f)
 "Run" means it was seen to happen.

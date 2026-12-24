@@ -651,6 +651,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **A signature that became doubtful only through a later list of cancelled DSCs** gives an alert that names the records. It gives no hold (Q23). A signature that was bad when it was made still holds.
 - **A refused record** holds the whole ledger as soon as the comparison finds it. This corrects D-54.
 - **An empty store:** when records name files and the store holds none of them, the store counts as not readable: one alert, no hold of single cases.
+- **Added 2026-12-24:** the main server judges a saved record by the list that the record itself names. A list that comes later, of the issuing authority or of the root, locks nothing there. New signatures are always judged by the newest lists. The Auditor finds and alerts a later withdrawal.
 
 ### [ ] D-61 · Court package page and import of lists (F8.3 to F8.6) — 2026-12-23
 - **Taken:** the Super Admin brings a new list of cancelled DSCs and signs; a Lab Manager confirms with a signature within 10 minutes (ADR-033, Q22). Both are judged by the lists held and by the new list.
