@@ -86,6 +86,7 @@ No mockup. Built from the cards, tables and buttons of the approved screens. To 
 | Incident, Maintenance and Time comparison pages; the maintenance signature card | A "Refresh" button. After a signature, the answer stays until it is selected |
 | Page of one user change | User ID, name, role, certificate fingerprint and whether the account stays open; "Sign". There is no "Refuse": a proposal that nobody confirms changes nothing |
 | Page of one reset of sign-in | What is reset in words, user ID, name, role and fingerprint (unchanged), reason, who proposed it, that the old one stops at once; "Confirm and sign" |
+| User changes (menu of the Lab Manager) | The proposals to confirm, the same list as on the dashboard, and below it "Reset a sign-in" for the Super Admin's account |
 | Reset a sign-in (on Users; on the Lab Manager's User changes) | User (the Lab Manager types the Super Admin's ID), Password / Authenticator device / Both, reason, a note not to write a password; "Sign" |
 
 - The answer says whether the action was saved, with its block number, or whom it waits for and until when.
@@ -212,7 +213,6 @@ None of these has a page. None has a menu entry, unless the table says so.
 | Items to collect (a page of its own) | IO | Not built. The items are listed on the dashboard |
 | Priority queue | Lab Manager | Not built. The dashboard lists the cases by approved priority. The menu of an acting Lab Manager still has the entry, which says that the screen is not built |
 | Analysts' open items (a page of its own) | Lab Manager | Not built. The numbers are on the dashboard |
-| User changes | Lab Manager | Being built with F2.9 |
 | Integrity checks, ledger, maintenance, time comparison and audit log on the main server | Auditor | Not built. These pages are on the Auditor server |
 
 ## 5. Writing rules for screen text
