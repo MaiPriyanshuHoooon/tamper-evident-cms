@@ -127,9 +127,15 @@ export async function signStep(
 
 // ---- the screen
 
+/** Who proposed a record (D-9): the name, where the proposer has a record of their own, and the user ID. */
+function proposedBy(state: OpenState, userId: string) {
+  const known = [...state.users, ...state.proposals].find((r) => r.user_id === userId);
+  return known ? `${known.name} (${userId})` : userId;
+}
+
 function Records({ state }: { state: OpenState }) {
   const rows = [
-    ...state.users.map((r) => ({ ...r, id: "", state: "Confirmed" })),
+    ...state.users.map((r) => ({ ...r, id: "", proposer: "", state: "Confirmed" })),
     ...state.proposals.map((r) => ({ ...r, state: "Proposed, not yet confirmed" })),
   ];
   return (
@@ -149,6 +155,7 @@ function Records({ state }: { state: OpenState }) {
           { head: "Name", cell: (r) => r.name },
           { head: "Certificate fingerprint (SHA-256)", cell: (r) => <span className="mono full-hash">{r.cert_sha256}</span> },
           { head: "One-time ID of the proposal", cell: (r) => (r.id ? <span className="mono full-hash">{r.id}</span> : "—") },
+          { head: "Proposed by", cell: (r) => (r.proposer ? proposedBy(state, r.proposer) : "—") },
           { head: "State", cell: (r) => r.state },
         ]}
       />
@@ -198,7 +205,7 @@ function Step({ state, at, certificateRead, busy, onRead, onSign, onCancel }: Vi
       )}
       {confirmed && (
         <p>
-          You confirm {confirmed.name} ({confirmed.user_id}). The signing program shows the one-time ID of the proposal
+          You confirm {confirmed.name} ({confirmed.user_id}), proposed by {proposedBy(state, confirmed.proposer)}. The signing program shows the one-time ID of the proposal
           (field &quot;proposal&quot;), the name, role and certificate fingerprint. Compare them with the list and with the note
           of the owner.
         </p>
