@@ -1,5 +1,5 @@
 # One command runs every test: make test (CLAUDE.md §3, docs/06-process/tdd.md).
-.PHONY: test test-go test-web test-docs test-gateway build release test-db-stop
+.PHONY: test test-go test-web test-docs test-gateway build release validation-record test-db-stop
 
 test: test-go test-web test-docs
 
@@ -15,6 +15,7 @@ test-gateway:
 test-docs:
 	python3 tools/check_gaps.py
 	python3 tools/check_gaps_test.py
+	python3 tools/validation_record_test.py
 
 test-web: web/node_modules
 	cd web && npm test
@@ -35,6 +36,13 @@ release: web/node_modules
 	cp -r deploy/gateway dist/gateway
 	git describe --tags --always --dirty > dist/VERSION
 	cd dist && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
+
+# The validation record of this system (FR-LAB-07, ADR-039): builds the release, runs every test on this commit
+# and writes validation/<commit>/validation-record.html, which is printed and signed. Ends with an error, after
+# writing the record, when a test did not pass.
+validation-record: release
+	url=$$(tools/test-db.sh start) && CMS_TEST_DB_URL="$$url" python3 tools/validation_record.py run validation/$$(git rev-parse --short=12 HEAD)
+	python3 tools/validation_record.py record validation/$$(git rev-parse --short=12 HEAD)
 
 web/node_modules: web/package-lock.json
 	cd web && npm ci --no-audit --no-fund

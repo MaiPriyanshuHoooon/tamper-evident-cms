@@ -1,0 +1,316 @@
+{
+ "checked": "2026-12-24",
+ "not_validated": [
+  "A real DSC USB token and its driver, and a certificate of a real certifying authority. All tests use software tokens and test certificates.",
+  "A real list of cancelled certificates of the authority.",
+  "Any Windows computer: the signing program and the offline verifier for Windows were never run. The Edge browser was not tried.",
+  "Two or more separate computers, real switches and firewalls. Both servers were run on one computer.",
+  "A real write-once storage that refuses deletion, and a second evidence store on another machine.",
+  "The systemd units and nightly timers on a real system.",
+  "An installation from the installation guide on a clean machine, on the hardware of the installation.",
+  "Load: 50 officers at the same time.",
+  "An outside network test of the installed system.",
+  "The acceptance scenario of the first release (docs/05-delivery/mvp.md) in one run on the installed system.",
+  "A pilot with real cases.",
+  "Printing the certificate on paper, and a matter under section 65B in the browser."
+ ],
+ "limits": [
+  "The system is tamper-evident. It detects a change; it cannot stop a person who has full control of a server from making one.",
+  "Code review and security audit are not finished for every module. The records are in docs/08-reviews/ and the module files in phases/.",
+  "An evidence file that was changed is found at its turn, within 30 days, or when it is needed for a release.",
+  "The legal wording of the certificate for the court is blank.",
+  "A forgotten password or a lost authenticator cannot be replaced yet.",
+  "A person at the console of a server, or with root on the access gateway, is not recorded.",
+  "Nobody is told in the application when a nightly backup or file copy fails.",
+  "The screens \"Verify a case\" and \"Audit reports\" are not built."
+ ],
+ "entries": [
+  {
+   "ids": [
+    "FR-AUTH-01",
+    "FR-ADM-04",
+    "FR-AUD-09"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "Installation on an empty system with the built programs, software tokens and a browser: the first three officers, their passwords and authenticators, and sign-in. Sections 5 to 11.3 of the installation guide were followed on the same computer.",
+   "where": "REVIEW.md, Review queue, M5 F5.6"
+  },
+  {
+   "ids": [
+    "FR-AUTH-05",
+    "FR-SIG-04",
+    "FR-SIG-05"
+   ],
+   "kind": "trial",
+   "date": "2026-12-24",
+   "what": "Receipt shown; warning after 5 minutes without the Auditor; token folder taken away and put back; PIN asked again after 31 minutes idle. Software tokens only.",
+   "where": "REVIEW.md, Review queue, M2 F2.5 and F2.6"
+  },
+  {
+   "ids": [
+    "FR-AUTH-06"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "An acting officer appointed, confirmed, used, shown as acting for, ended early and refused afterwards.",
+   "where": "REVIEW.md, Review queue, M10 F10.1"
+  },
+  {
+   "ids": [
+    "FR-WF-16",
+    "FR-DASH-04"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "A released case reopened and released a second time. The court packages before, during and after passed the verifier.",
+   "where": "REVIEW.md, Review queue, M10 F10.2 and F10.3"
+  },
+  {
+   "ids": [
+    "FR-AUD-12"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "The IO's report download: matching reports saved; a changed report, a changed stored file, a held case and a stopped Auditor each refused. Software tokens on Linux only.",
+   "where": "REVIEW.md, Review queue, M6 F6.15"
+  },
+  {
+   "ids": [
+    "FR-ALR-01",
+    "FR-ALR-03",
+    "FR-ALR-04",
+    "FR-AUD-13"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "A changed row and a changed file each held the case; both officers signed and the hold ended.",
+   "where": "REVIEW.md, Review queue, M6 F6.14, F6.11 and F6.12"
+  },
+  {
+   "ids": [
+    "FR-ALR-02"
+   ],
+   "kind": "trial",
+   "date": "2026-12-22",
+   "what": "Changes made by hand raised an alert within 2 seconds. A stopped log raised one after about 1 minute (62 seconds measured before the limit was made tighter).",
+   "where": "phases/P1-mvp/M6-auditor.md, Notes, F6.6"
+  },
+  {
+   "ids": [
+    "NFR-PERF-02"
+   ],
+   "kind": "trial",
+   "date": "2026-12-22",
+   "what": "A full check of 100,000 blocks took 1 minute 14 seconds on 4 shared processor cores, not on the hardware of the installation.",
+   "where": "phases/P1-mvp/M6-auditor.md, Notes, F6.3 to F6.5"
+  },
+  {
+   "ids": [
+    "FR-ITEM-03"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a test with a 10 GB file. The automated test uses 256 MiB. No run with 10 GB is written down.",
+   "where": "phases/P1-mvp/M3-intake.md, Notes"
+  },
+  {
+   "ids": [
+    "FR-AUD-08"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The monthly comparison with Indian Standard Time is not built.",
+   "where": "docs/07-product/technical-specification.md, FR-AUD-08; REVIEW.md, question Q14"
+  },
+  {
+   "ids": [
+    "FR-ADM-04"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "Loading a later root certificate as a two-person step is not available. One person puts it into the settings of the server.",
+   "where": "docs/07-product/installation-guide.md, section 9"
+  },
+  {
+   "ids": [
+    "FR-ADM-05"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for an inspection of the installed Auditor server (named administrator, no account, encrypted disk and backups). Not yet made.",
+   "where": "docs/07-product/installation-guide.md, section 16"
+  },
+  {
+   "ids": [
+    "FR-ADM-06"
+   ],
+   "kind": "reading",
+   "date": "2026-12-24",
+   "what": "The installation guide asks for the named persons, the sealed master password and the write-once storage.",
+   "where": "docs/07-product/installation-guide.md"
+  },
+  {
+   "ids": [
+    "FR-ADM-06"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for an inspection of the installation. Not yet made. Maintenance windows are not available.",
+   "where": "docs/07-product/installation-guide.md, sections 14 and 16"
+  },
+  {
+   "ids": [
+    "FR-GW-01"
+   ],
+   "kind": "trial",
+   "date": "2026-12-24",
+   "what": "Deployment test (make test-gateway) on one Linux computer with five separate networks: direct ways in refused, sessions recorded and copied to the Auditor.",
+   "where": "walkthrough/P2-court-and-pilot/M9-operations/F9.1-access-gateway.md"
+  },
+  {
+   "ids": [
+    "FR-GW-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "Not tried on separate computers, with a real firewall or with the systemd units.",
+   "where": "phases/P2-court-and-pilot/M9-operations.md, Notes"
+  },
+  {
+   "ids": [
+    "NFR-SEC-02"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a deployment test. The installed network has not been tested.",
+   "where": "docs/07-product/installation-guide.md, section 14"
+  },
+  {
+   "ids": [
+    "NFR-OPS-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a network test. The tests watch the programs on one computer. The installed network has not been tested, and the browser pages are not traced.",
+   "where": "docs/07-product/installation-guide.md, section 14"
+  },
+  {
+   "ids": [
+    "NFR-SEC-01"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "No password, PIN or key was found in the logs or in the browser's storage after an installation trial.",
+   "where": "REVIEW.md, Review queue, M5 F5.6"
+  },
+  {
+   "ids": [
+    "NFR-SEC-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a review as well as a test. Not every module has had its security audit.",
+   "where": "docs/08-reviews/ and the Module review lines in phases/"
+  },
+  {
+   "ids": [
+    "NFR-AVL-01"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "Backups of the database made, encrypted and restored by the restore drill; damaged and wrong files refused. On test data on one computer.",
+   "where": "REVIEW.md, Review queue, M9 and M7 F9.2"
+  },
+  {
+   "ids": [
+    "NFR-AVL-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "No restore drill on the installed servers. The nightly timers have not been run by a real system.",
+   "where": "phases/P2-court-and-pilot/M9-operations.md, Notes"
+  },
+  {
+   "ids": [
+    "FR-VER-01"
+   ],
+   "kind": "trial",
+   "date": "2026-12-23",
+   "what": "A good court package passed and three damaged ones failed, in an empty folder without a network, on the build computer.",
+   "where": "REVIEW.md, Review queue, M8 F8.1, F8.2, F8.7"
+  },
+  {
+   "ids": [
+    "FR-VER-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "Not tried on a clean computer. The Windows program was never run.",
+   "where": "REVIEW.md, Review queue, M8"
+  },
+  {
+   "ids": [
+    "FR-CRT-02"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The approved legal wording of the certificate is not known. The certificate is a draft with marked blanks.",
+   "where": "REVIEW.md, question Q21"
+  },
+  {
+   "ids": [
+    "FR-CRT-04"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a review. The automated check looks for words that claim too much. No review of the court documents by a person is written down.",
+   "where": "tools/check_gaps.py, section 7"
+  },
+  {
+   "ids": [
+    "NFR-PERF-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "No load test has been run. The load test (F9.3) is not built.",
+   "where": "phases/P2-court-and-pilot/M9-operations.md"
+  },
+  {
+   "ids": [
+    "NFR-USE-01"
+   ],
+   "kind": "reading",
+   "date": "2026-12-24",
+   "what": "A web test checks that red is used only for refused, mismatch, on hold and alerts. Its title does not name this requirement.",
+   "where": "web/src/App.test.tsx"
+  },
+  {
+   "ids": [
+    "NFR-USE-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "The SRS asks for a review of the screens. No review of all screen texts is written down, and several screens have no approved picture.",
+   "where": "docs/04-ui/ui-spec.md; REVIEW.md"
+  },
+  {
+   "ids": [
+    "FR-LAB-07"
+   ],
+   "kind": "open",
+   "date": "2026-12-24",
+   "what": "This record is complete only when it has been made from the final version and signed on paper (section 10).",
+   "where": "docs/02-architecture/adr/ADR-039-validation-record.md"
+  },
+  {
+   "ids": [
+    "FR-RET-02"
+   ],
+   "kind": "not_built",
+   "date": "2026-12-24",
+   "what": "Retention and erasure belong to the third phase.",
+   "where": "phases/P3-retention/M11-retention.md"
+  }
+ ]
+}
