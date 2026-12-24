@@ -291,3 +291,55 @@ func TestPages_TheLastFinishedFileCheckIsShown_M6_A3(t *testing.T) {
 		t.Fatalf("last_file_check = %v", state.LastFileCheck)
 	}
 }
+
+// A4: a row of the main database that cannot be read counts as changed: an alert and a hold of the whole ledger,
+// and the comparison still ends. So does a change of the structure of a ledger table.
+func TestCompare_AMainRowOrColumnThatCannotBeReadHoldsTheWholeLedger_M6_A4(t *testing.T) {
+	t.Parallel()
+	receipt := `INSERT INTO receipts (n, alg, code, received_at, sig, late)
+		SELECT n, alg, code, '2026-12-15T09:00:00Z', code, false FROM ledger_blocks WHERE n = 1`
+	loose := func(column string) []string {
+		return []string{`ALTER TABLE receipts DROP CONSTRAINT receipts_pkey; ALTER TABLE receipts ALTER COLUMN ` + column + ` DROP NOT NULL`,
+			receipt, `UPDATE receipts SET ` + column + ` = NULL`}
+	}
+	for name, tamper := range map[string][]string{
+		"a receipt with no time":   loose("received_at"),
+		"a receipt with no late":   loose("late"),
+		"a receipt with no number": loose("n"),
+		"a receipt at no time":     {receipt, `UPDATE receipts SET received_at = 'infinity'`},
+		"a case number as text": {`ALTER TABLE ledger_blocks DROP CONSTRAINT ledger_blocks_case_seq_check;
+			ALTER TABLE ledger_blocks ALTER COLUMN case_seq TYPE text`},
+		"an envelope as text": {`ALTER INDEX ledger_blocks_holds RENAME TO h; DROP INDEX h; ALTER INDEX ledger_blocks_saved
+			RENAME TO v; DROP INDEX v; DROP STATISTICS ledger_blocks_holds_rate;
+			ALTER TABLE ledger_blocks ALTER COLUMN envelope TYPE text USING 'x'`},
+		"a column of another type": {`ALTER TABLE ledger_blocks ALTER COLUMN action_id TYPE varchar(100)`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newSite(t)
+			s.clean(t)
+			for _, q := range tamper {
+				s.tamper(t, q)
+			}
+			if res := s.compare(t); len(res.Differences) == 0 {
+				t.Fatal("no difference")
+			}
+			s.wantHeld(t, "")
+			if got := ofKind(s.alerts(t), auditor.AlertMismatch); len(got) == 0 {
+				t.Fatal("no alert")
+			}
+			s.check(t)
+		})
+	}
+}
+
+// A4: the same for a value of a working row that cannot be read.
+func TestCompare_AWorkingValueThatCannotBeReadHoldsTheWholeLedger_M6_A4(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	s.tamper(t, `ALTER TABLE users ALTER COLUMN name TYPE jsonb USING (repeat('[', 11000) || repeat(']', 11000))::jsonb`)
+	s.compare(t)
+	s.wantHeld(t, "")
+	s.check(t)
+}

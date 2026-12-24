@@ -81,6 +81,16 @@ const (
 )
 
 // workingTables are the tables of the main database that are built from its blocks.
+// ledgerColumns are the columns of the two ledger tables of the main server (db/migrations 0001 and 0014). Their
+// rows are read only when the columns are these: a change of the structure is a difference in itself, and values of
+// another type cannot be read.
+var ledgerColumns = map[string]map[string]string{
+	tableBlocks: {"n": "bigint", "case_ref": "text", "case_seq": "integer", "action_id": "text", "alg": "text",
+		"code": "bytea", "envelope": "bytea"},
+	tableReceipts: {"n": "bigint", "alg": "text", "code": "bytea", "received_at": "timestamp with time zone",
+		"sig": "bytea", "late": "boolean"},
+}
+
 var workingTables = []struct{ name, caseColumn, keyColumn string }{
 	{"cases", "case_ref", ""},
 	{"case_files", "case_ref", "sha256"},
@@ -301,7 +311,7 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 	}
 	v := &mainView{blocks: make([]*mainBlock, n), rows: map[string]*rowSet{}}
 
-	ok, err := v.table(ctx, tx, tableBlocks)
+	ok, err := v.ledgerTable(ctx, tx, tableBlocks)
 	if err != nil {
 		return nil, fmt.Errorf("main database: %w", err)
 	}
@@ -337,14 +347,16 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 		}
 	}
 
-	ok, err = v.table(ctx, tx, tableReceipts)
+	ok, err = v.ledgerTable(ctx, tx, tableReceipts)
 	if err != nil {
 		return nil, fmt.Errorf("main database: %w", err)
 	}
 	if ok {
-		if v.receipts, err = readReceipts(ctx, tx); err != nil {
+		receipts, unread, err := readReceipts(ctx, tx)
+		if err != nil {
 			return nil, err
 		}
+		v.receipts, v.shape = receipts, append(v.shape, unread...)
 	}
 
 	for _, t := range workingTables {
@@ -398,6 +410,20 @@ func (v *mainView) table(ctx context.Context, tx *sql.Tx, name string) (bool, er
 	return false, nil
 }
 
+// ledgerTable is table, and then the columns of a ledger table.
+func (v *mainView) ledgerTable(ctx context.Context, tx *sql.Tx, name string) (bool, error) {
+	if ok, err := v.table(ctx, tx, name); !ok || err != nil {
+		return false, err
+	}
+	got, err := columns(ctx, tx, "public."+name)
+	if err != nil {
+		return false, err
+	}
+	diffs := compareRows(name, &rowSet{columns: ledgerColumns[name]}, &rowSet{columns: got})
+	v.shape = append(v.shape, diffs...)
+	return len(diffs) == 0, nil
+}
+
 // columns gives the columns of a table and their types.
 func columns(ctx context.Context, tx *sql.Tx, table string) (map[string]string, error) {
 	out := map[string]string{}
@@ -426,6 +452,7 @@ type rowSet struct {
 	columns map[string]string
 	rows    map[[2]string]row // by case and key
 	twice   []row             // a second row with the same case and key
+	unread  int               // rows with a value that cannot be read
 }
 
 func readRows(ctx context.Context, tx *sql.Tx, schema, table, caseColumn, keyColumn string) (*rowSet, error) {
@@ -441,7 +468,10 @@ func readRows(ctx context.Context, tx *sql.Tx, schema, table, caseColumn, keyCol
 		}
 		var r row
 		if err := json.Unmarshal(raw, &r.values); err != nil {
-			return err
+			// A value nested deeper than can be read: the row is a difference, not the end of the comparison.
+			log.Printf("cms-auditor: a row of %s.%s cannot be read: %v", schema, table, err)
+			s.unread++
+			return nil
 		}
 		if caseColumn != "" {
 			r.caseRef = text(r.values[caseColumn])
@@ -513,6 +543,9 @@ func compareRows(table string, want, found *rowSet) []Difference {
 	}
 	for _, f := range found.twice {
 		out = append(out, whole(f, whatAdded))
+	}
+	if found.unread > 0 {
+		out = append(out, Difference{Table: table, What: whatChanged, Field: fieldRecord})
 	}
 	return out
 }

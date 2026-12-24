@@ -15,24 +15,32 @@ import (
 
 const tableReceipts = "receipts"
 
-// readReceipts reads the main server's receipts in the snapshot of tx.
-func readReceipts(ctx context.Context, tx *sql.Tx) ([]ledger.Receipt, error) {
-	var out []ledger.Receipt
-	err := each(ctx, tx, func(rows *sql.Rows) error {
-		var r ledger.Receipt
-		var code []byte
-		if err := rows.Scan(&r.N, &r.Alg, &code, &r.Time, &r.Late, &r.Sig); err != nil {
+// readReceipts reads the receipts of the main database. unread names each that has no number, algorithm, time or
+// lateness, or a time that is none: it counts as changed.
+func readReceipts(ctx context.Context, tx *sql.Tx) (out []ledger.Receipt, unread []Difference, err error) {
+	err = each(ctx, tx, func(rows *sql.Rows) error {
+		var n sql.NullInt64
+		var alg sql.NullString
+		var at sql.NullTime
+		var late sql.NullBool
+		var code, sig []byte
+		if err := rows.Scan(&n, &alg, &code, &at, &late, &sig); err != nil {
 			return err
 		}
+		if !n.Valid || !alg.Valid || !at.Valid || !late.Valid {
+			unread = append(unread, Difference{Table: tableReceipts, Block: n.Int64, What: whatChanged, Field: fieldRecord})
+			return nil
+		}
+		r := ledger.Receipt{N: n.Int64, Alg: alg.String, Time: at.Time.UTC(), Late: late.Bool, Sig: sig}
 		copy(r.Code[:], code)
-		r.Time = r.Time.UTC()
 		out = append(out, r)
 		return nil
-	}, `SELECT n, alg, code, received_at, late, sig FROM public.receipts ORDER BY n`)
+	}, `SELECT n, alg, code, CASE WHEN isfinite(received_at) THEN received_at END, late, sig
+		FROM public.receipts ORDER BY n`)
 	if err != nil {
-		return nil, fmt.Errorf("main database: read receipts: %w", err)
+		return nil, nil, fmt.Errorf("main database: read receipts: %w", err)
 	}
-	return out, nil
+	return out, unread, nil
 }
 
 // sameReceipt tells whether r says what the stored receipt s of its number says.
