@@ -2,12 +2,13 @@
 
 Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same change that introduces it.
 
-- **Access gateway** [L 07]: the only route for administrators into servers and the database; records every session and command and copies them to the Auditor.
+- **Access gateway** [L 07]: the only route for administrators into servers and the database; records every session and command and copies them to the Auditor. It is OpenSSH and `sudo` (ADR-038).
 - **Acting officer** [L 50]: a named person who holds a Lab Manager's or Team Lead's case duties for fixed dates. Every action taken in that way shows "acting for".
 - **Appointment** [L 50]: the signed record that makes a person an acting officer. The Super Admin proposes it and a second officer confirms it. It ends by itself.
 - **Add-only table** [L 19]: a table where rows can only be added. No account may change or delete a row, and a trigger refuses it even for the owner.
 - **ADR (architecture decision record)**: a short file recording one design decision, its context and consequences (`docs/02-architecture/adr/`).
 - **Command log** [L 32]: PostgreSQL's own record of every sign-in and command. The main server sends it to the Auditor, which raises the live alert from it.
+- **Recording (of the gateway)** [L 57]: what an administrator typed and saw in one session on the gateway, with its number. The Auditor server keeps a copy that the gateway cannot change.
 - **Audit log**: the read-only record of every action and attempt (who, role, IP, time, result), stored on the Auditor server.
 - **Alert** [L 17]: the Auditor's stored record that something is wrong: a difference, no finished comparison for 60 seconds, a database command that is not expected, a change of case or user data without a ledger record, or a log that stopped. It is never changed or removed.
 - **Auditor server** [L 05]: a separate machine with its own administrator and credentials. It keeps every whole block, answers each with a signed receipt, raises a live alert, checks the ledger every hour, keeps the hold on a case and is the clock for all servers.

@@ -56,3 +56,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 54 | [Is the shelf empty, or is this the wrong shelf?](54-is-the-shelf-empty-or-the-wrong-shelf.md) | FR-AUD-07 |
 | 55 | [A list that covers only part](55-a-list-that-covers-only-part.md) | FR-SIG-03 |
 | 56 | [Asking for your own receipt](56-asking-for-your-own-receipt.md) | FR-SIG-04 |
+| 57 | [Recording a person who has great rights](57-recording-the-administrator.md) | FR-GW-01 |

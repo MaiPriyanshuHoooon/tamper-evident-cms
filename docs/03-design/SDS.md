@@ -7,7 +7,7 @@ Three programs, built from one Go module:
 
 | Program | Runs on | Purpose |
 |---|---|---|
-| `cms-server` | Server 1 | API, web UI, workflow, ledger writer. `cms-server dblog` runs as a second service: the log forwarder (§6). `backup` and `filecopy` are jobs of their own (§2.9, §5.5) |
+| `cms-server` | Server 1 | API, web UI, workflow, ledger writer. `cms-server dblog` runs as a second service: the log forwarder (§6). `cms-server gatewaylog` runs on the access gateway (§6.1). `backup` and `filecopy` are jobs of their own (§2.9, §5.5) |
 | `cms-auditor` | Auditor server | Keeps every whole block, gives receipts, runs the checks, holds, incidents, audit log, its own screens |
 | `cms-verify` | Any PC, offline | Verifies a court package |
 
@@ -133,13 +133,13 @@ open_writes(session, state, write_time)                              -- §6; may
 file_checks(id, time, sha256, alg, result, second) clock_checks(id, time, server, difference_ms)
 secrets(case_ref, mark, ciphertext)                                   -- encrypted lock PIN, no key
 audit_head(time, code, sent_to_main)                                 -- planned: the head sent to the main server hourly
-gateway_sessions(…)                                                  -- P2
+gateway_parts(id, received_at, session, number, file, at, data, alg, sha256, ended)  -- §6.1
 ```
 A case is **on hold** when `holds` has a row without a row in `releases`.
 
 **Accounts of this database:** `cms_owner` owns the tables and cannot sign in; `cms_auditor` is the service account; `cms_auditor_backup` only reads, for the backup (§2.9).
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` (§5.4), `held_block`, `refused` or `restored` (§7), or `receipt_overdue` (§3.6). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks`, `gateway_parts` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` (§5.4), `held_block`, `refused` or `restored` (§7), or `receipt_overdue` (§3.6). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Open transactions (may be rewritten).** `open_writes` holds, for each database session with a transaction that is still open, what the command log has shown of it (§6). It proves nothing; the records are in `db_log`. It is kept so that a restart of the Auditor forgets nothing.
 
@@ -160,7 +160,7 @@ A case is **on hold** when `holds` has a row without a row in `releases`.
 | `cms_auditor_ro` | `cms-auditor` | Auditor server, with its own TLS certificate | read | read | `item_secrets`: the encrypted value only (no key exists in the database) |
 | `cms_auditor` | `cms-auditor`, on **its own database** on the Auditor server, not the main database | Auditor server | — (that database has only `blocks` and `receipts`: read, insert) | — | — |
 | `cms_backup` | Backup job and nightly file copy (§5.5) | Server 1 | read | read | read (already encrypted). No right on `sessions`; the backup leaves it out |
-| `cms_admin_<name>` | Super Admin, one database account each, for health figures | Gateway (P2); a named PC in P1 | **none** | **none** | **none** |
+| `cms_admin_<name>` | Super Admin, one database account each, for health figures | The access gateway only (§6.1) | **none** | **none** | **none** |
 | `cms_health` | Nobody: `NOLOGIN`. The Super Admin accounts are its members | — | **none** | **none** | **none** |
 | `cms_owner` | Nobody: `NOLOGIN` | — | owns all tables | owns | owns |
 | `cms_emergency` | Lab Manager and Auditor together | Server 1 | may act as `cms_owner` | may act as `cms_owner` | may act as `cms_owner` |
@@ -624,6 +624,18 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 `limit:` a command is judged by its first words. What a function does inside a `SELECT` is not seen here; the database rights refuse it, or the comparison finds the change.
 `limit:` a log file removed or emptied before the forwarder has seen it at all leaves no report. The probe and the comparison remain.
 
+### 6.1 Access gateway and its recordings (FR-GW-01, ADR-038)
+- **Files:** `deploy/gateway/`. The gateway's `sshd` runs one forced command; it starts `cms-gateway-connect` under `sudo` as `cms-gwssh` (holds one onward key for each server administrator) or `cms-gwdb` (holds none, runs `psql`). Both targets and both groups of administrators are fixed in `sudoers`.
+- **Refusals:** on the servers `AllowUsers *@<gateway>` with root-owned key files; in `pg_hba.conf` the `cms_admin_` lines name the gateway's address; `nftables` on each machine. The Auditor's `admins` setting names the gateway's address, so a sign-in from elsewhere is also a live alert (§6). `cms-server gateway-check -open … -refused …` tries the direct ways from an administrator's computer.
+- **Recording:** `sudo` I/O logs, `log_input`, `log_output`, `!log_passwords`, `iolog_flush`, `!ignore_iolog_errors`, in `/var/log/cms-gateway/NN/NN/NN/`, `root:cms-gwlog` 0640.
+- **Sender (`cms-server gatewaylog`)**, as `cms-gwlog`, with the gateway's own certificate and a configuration like `dblog`'s. Every second it posts to `POST /gateway`: parts `{session, file, offset, data}`, an end mark when the timing file has lost its write permission, and reports of a file cut or removed before the end. A session is named `<start in seconds>-<number>`. It posts also when there is nothing new.
+- **Auditor:** `gateway_listen` and `gateway_fingerprint`, on a port of its own, both or neither. Parts are stored add-only in `gateway_parts` with their SHA-256. Bytes already held must match, else the first stay and an alert is raised. Alerts are of kind `log`: the reports above, other bytes, bytes not arrived, bytes after the end, a number used again, a number missing for a minute, a session not ended after 24 hours, one minute of silence.
+- `cms-auditor recordings -config <file> <new folder>` writes the recordings out for `sudoreplay`, checking every fingerprint.
+
+`limit:` root of the gateway can record nothing for a session, or change a recording before it is sent. Root of a server, or a person at its console, is not recorded.
+`limit:` the time of the gateway's last message is in the Auditor's memory; after a restart the minute counts from the start.
+`limit:` every session folder on the gateway is looked at every second. Finished ones can be cleared away.
+
 ## 7. Hold, incident and release
 **As built (F6.11, F6.12, F6.16; D-54, ADR-023).**
 
@@ -804,9 +816,10 @@ Each action makes exactly one block. One signature covers everything on the scre
 
 ## 11. Interfaces
 - **Command of `cms-auditor` after its database was restored:** `restored -config <file>` (§7.1).
-- **Commands of `cms-server`:** `bootstrap -db`, `migrate -db`, `check -config`, `serve -config`, `dblog -config` (§6). Exit code 0 is done, 1 is refused. `check` does everything `serve` checks, and neither listens nor writes.
+- **Commands of `cms-server`:** `bootstrap -db`, `migrate -db`, `check -config`, `serve -config`, `dblog -config` (§6), `gatewaylog -config` and `gateway-check -open -refused` (§6.1). Exit code 0 is done, 1 is refused. `check` does everything `serve` checks, and neither listens nor writes.
 - **Configuration:** one JSON file that only its owner can use: `listen`, `origin`, `database`, `tls_cert`, `tls_key`, `root_certs`, `crl_dir`, `totp_key`, `lock_key`, `storage`, `web`, `auditor_url`, `auditor_fingerprint`, `auditor_key`. All are required, others are refused, and no message shows a value of the database password or a key. `cms-auditor` reads its files by the same rules.
-- **Configuration of `dblog`:** `log_dir`, `place`, `auditor_url`, `auditor_fingerprint`, `tls_cert`, `tls_key`. All are required.
+- **Configuration of `dblog` and `gatewaylog`:** `log_dir`, `place`, `auditor_url`, `auditor_fingerprint`, `tls_cert`, `tls_key`. All are required.
+- **Command of `cms-auditor` for the gateway:** `recordings -config <file> <new folder>` (§6.1).
 - **Configuration of `cms-auditor`:** `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint`, `roots`, `main_database`, `crl_dir`, `auditor_address`, `admins`, `storage`. All are required, so that the log is never left unwatched.
 - **Start:** `serve` refuses a database account other than `cms_app`, a database whose migrations are not exactly those of the release, and a stored ledger that fails the chain check.
 - **Web pages:** `cms-server` serves the built pages from the `web` folder. No path or link leaves that folder. Files under `assets/` are cached for a year, everything else is asked again. An address without a file ending gets `index.html`; a missing file gets 404.
@@ -891,6 +904,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `POST /events` | `{"events":[{"no": n, "event": {…}}]}`, audit entries in order (§2.8); 204 once they are stored |
 | Main → Auditor | `GET /clock`, `POST /clock` | The Auditor's time; `{"difference_ms": n}`, how far the main server's clock is off; 204 once stored |
 | Main → Auditor | `POST /dblog` | Database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
+| Gateway → Auditor | `POST /gateway` | Parts of the recordings (JSON, at most 32 MiB; 204 once stored). Its own port and certificate |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked when a page needs them |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release; 204, or 409 |
 | Signing program → Auditor | `GET /receipts/{action_id}` | The block of that action and its receipt, for a block this officer signed; 403 certificate, 404 no such block of yours or no receipt yet |

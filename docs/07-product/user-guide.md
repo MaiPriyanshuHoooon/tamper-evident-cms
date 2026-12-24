@@ -357,9 +357,24 @@ Also built: the program watches the command log of the main database. An alert i
 - **Audit log:** every action and attempt, read-only. You can export a signed copy.
 
 ## 7. Administrators
-*Planned (M2, M7; gateway in P2).*
+*Built (M2, M7, M9).*
 - **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To see the figures, connect to the database `postgres` from your named computer and run `SELECT * FROM public.cms_health();`. You see the size of the database, the sessions now, the most sessions allowed and the running time. To change a user, role or certificate, **propose** the change on **Users** → **Propose a change**: choose the user or **New user**, fill in the name, role and account, attach the certificate file for a new user or certificate, and sign. The Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.
 - Both need a DSC token.
+
+### Working through the access gateway
+Administrators reach the servers and the database only through the gateway. **Everything you type and see is recorded** and copied to the Auditor server.
+1. From your own computer: `ssh -t <your name>@<gateway> server` (or `storage`, or `database`). Server administrators have `server` and `storage`; database administrators have `database`.
+2. In `database` you are asked for your database password. It is not recorded. Type it only after the question appears.
+3. In a session, never type a password unless the screen asks for one. A password typed without a question is recorded.
+4. Type `exit` (or `\q` in the database) to end.
+- A direct connection to a server or the database is refused. To check it, run `cms-server gateway-check` (installation guide, section 15.7).
+- Do not show case data on the screen: it would be in the recording.
+
+### Reading the recordings (the Auditor server's named person)
+1. On the Auditor server: `cms-auditor recordings -config <file> <new folder>`. It lists each session: its name, the administrator and whether it ended.
+2. Replay one: `sudoreplay -d <new folder> <name>`. List them: `sudoreplay -d <new folder> -l`.
+3. Delete the folder afterwards. The Auditor server keeps the recordings.
+- A gateway that stops, a recording that is missing, changed or never ends is an alert on the Auditor's pages.
 
 ### Opening a backup (Lab Manager and Auditor)
 The key that opens the backups is with you. Without it no backup can be opened.

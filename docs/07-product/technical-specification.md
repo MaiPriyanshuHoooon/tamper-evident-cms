@@ -100,7 +100,7 @@ How to maintain this file:
 5. Any change to a user, role or certificate made in two signed steps: the Super Admin proposes and the Lab Manager confirms; the Auditor confirms changes to the Lab Manager's account. Both steps become ledger blocks. <!-- FR-ADM-04 | shipped -->
 6. The Auditor server looked after by one named person from outside the laboratory's IT staff, with no account in the system. Its disk and backups are encrypted. Built: the encrypted nightly backup of the Auditor server. The named person and the disk encryption are steps of the installation guide. <!-- FR-ADM-05 | shipped -->
 7. One named person for the main server, who also carries out database upgrades and restores in a maintenance window and runs the restore drill, and one for the evidence storage; the master password sealed in two halves. Built: the restore drill that this person runs. <!-- FR-ADM-06 | planned -->
-8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. <!-- FR-GW-01 | planned P2 -->
+8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. Built with OpenSSH and sudo of the distribution (ADR-038). Tried on one computer that stood in for the machines. It does not record a person who controls the gateway itself or who works at a server's console. <!-- FR-GW-01 | shipped -->
 
 ## 7. Presentation, Reporting and Court Package
 1. Dashboard for each role as in the user-interface specification. <!-- FR-DASH-01 | planned -->

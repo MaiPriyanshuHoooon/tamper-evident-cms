@@ -32,8 +32,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F2.2 | Sign-in: password (memory-hard hash) + authenticator code + DSC certificate check; no secrets in logs, URLs or errors | [F2.2-sign-in-factors.md](P1-mvp/M2-identity/F2.2-sign-in-factors.md) |
 | ✅ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | [F2.3-deny-by-default-routes.md](P1-mvp/M2-identity/F2.3-deny-by-default-routes.md) |
 | ✅ | F2.4 | Every sign-in, including failures, in the audit log | [F2.4-sign-in-audit.md](P1-mvp/M2-identity/F2.4-sign-in-audit.md) |
-| 🟡 | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | [F2.5-signing-program.md](P1-mvp/M2-identity/F2.5-signing-program.md) |
-| 🟡 | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | [F2.6-idle-lock.md](P1-mvp/M2-identity/F2.6-idle-lock.md) |
+| ✅ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | [F2.5-signing-program.md](P1-mvp/M2-identity/F2.5-signing-program.md) |
+| ✅ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | [F2.6-idle-lock.md](P1-mvp/M2-identity/F2.6-idle-lock.md) |
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | [F2.7-signatures-over-time.md](P1-mvp/M2-identity/F2.7-signatures-over-time.md) |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | [F2.8-two-person-user-changes.md](P1-mvp/M2-identity/F2.8-two-person-user-changes.md) |
 
@@ -146,7 +146,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
-| ⬜ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | not built |
+| ⬜ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | [F9.1-access-gateway.md](P2-court-and-pilot/M9-operations/F9.1-access-gateway.md) |
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | [F9.2-nightly-backup-and-restore-drill.md](P2-court-and-pilot/M9-operations/F9.2-nightly-backup-and-restore-drill.md) |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |

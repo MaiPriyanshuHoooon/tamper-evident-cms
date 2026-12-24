@@ -31,12 +31,14 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - The backup and copy units in `systemd/` were checked with `systemd-analyze verify`. They have **not** been run by systemd.
 - The service file of section 10.3 has **not** been tried.
 - **Not tried:** two real machines, encrypted disks, the write-once storage, firewalls, the time service and the officers' computers.
+- The access gateway of section 15 was tried with `make test-gateway` on one Linux computer: each machine was a separate network, with the shipped files, and the real `sshd`, `sudo`, `nftables` and PostgreSQL. **Not tried:** separate machines, real accounts made with the commands of section 15, the systemd units, a storage appliance, hardware Option 1.
 - This guide has not yet been followed from start to end on clean machines. Sections 2, 3, 7 (by two people), 10.1, 10.5, 13, 14 and the service files were not part of the run above.
 
 ### 0.3 What you need
 | Item | Purpose |
 |---|---|
-| Server 1 | Application, database and ledger. The access gateway is added in Phase 2 |
+| Server 1 | Application, database and ledger |
+| Access gateway | The only way in for administrators (section 15). A small machine of its own is best; in Option 1 it runs on Server 1 |
 | Auditor server | A separate machine. It keeps its own copy of every block and checks the ledger. It is the clock for all servers |
 | Write-once storage (NAS) | Evidence files |
 | Second write-once store | Nightly copy of the evidence files |
@@ -116,7 +118,9 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 | Auditor server | Server 1, PostgreSQL | Checks, as `cms_auditor_ro`, read only |
 | Server 1 | Evidence storage | Writing evidence files once |
 | Auditor server | Evidence storage | Nightly file check, read only |
-| Super Admin's named computer | Server 1, PostgreSQL | Health figures only (Phase 1). From Phase 2, through the access gateway |
+| Administrators' computers | Gateway, SSH | The only way to the servers and the database (section 15) |
+| Gateway | Server 1 and storage, SSH; Server 1, PostgreSQL | Recorded sessions; health figures for the Super Admin |
+| Gateway | Auditor server, port of `gateway_listen` | The recordings of the sessions |
 | Server 1 and storage | Auditor server | Time |
 
 - PostgreSQL uses port 5432 unless you change it. The ports of the two programs are set in their configuration files (`listen`).
@@ -137,6 +141,7 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 | `cms-signer` (for the build computer's system) | Officers' computers |
 | `systemd/` | The units of the nightly jobs, on both servers (section 13) |
 | `cms-verify`, `cms-verify.exe` | Courts and defence experts, with a court package |
+| `gateway/` | The gateway, and the settings it needs on the servers (section 15) |
 | `VERSION`, `SHA256SUMS` | With the files |
 
 - `VERSION` must not end in `-dirty`. That means the copy had changes that are not in the release.
@@ -277,10 +282,11 @@ sudo -u postgres pg_dump "host=/var/run/postgresql dbname=cms" --schema-only --t
 
 **A later software update** that changes the tables is run as `cms_emergency`, by the Lab Manager and the Auditor together (section 7), in a maintenance window:
 ```
-read -rs PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
+read -rsp 'Password: ' PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
 /opt/cms/cms-server migrate -db "host=/var/run/postgresql dbname=cms user=cms_emergency"
 unset PGPASSWORD
 ```
+- Keep the words `Password: ` in the command. In a session through the gateway they stop the password from being recorded (section 15).
 - Stop `cms-server` first and start the new one afterwards. It does not start on a database that is not up to date.
 
 | Account | Used by |
@@ -360,9 +366,9 @@ local     cms        cms_app                                          scram-sha-
 local     cms        cms_backup                                       scram-sha-256
 local     cms        cms_emergency                                    scram-sha-256
 hostssl   cms        cms_auditor_ro     <Auditor server address>/32   scram-sha-256  clientcert=verify-full
-hostssl   postgres   cms_admin_<name>   <Super Admin computer>/32     scram-sha-256
+hostssl   postgres   cms_admin_<name>   <gateway address>/32          scram-sha-256
 ```
-- Add one `cms_admin_` line for each Super Admin.
+- Add one `cms_admin_` line for each Super Admin. `<name>` is also the person's account on the gateway (section 15). The Super Admin's computer itself cannot sign in.
 - There is no line for `postgres` or `cms_owner`. Neither can sign in.
 
 Check the file **before** you load it, from the open session:
@@ -507,7 +513,7 @@ Done by the person for the Auditor server.
   - `storage` is the folder where the evidence storage is mounted on the Auditor server. Mount it read only. The account that runs `cms-auditor` must be able to list the folder and read the files in it: the files are written by `cms-server`, so give that account the matching group on the storage. A folder or file that cannot be read raises an alert.
   - `second_storage` is the folder where the **second** store is mounted on the Auditor server, also read only, with the same rights to read. Without it the Auditor does not watch the copy, and its log warns of this at start.
   - `auditor_address` is the IP address of the Auditor server as Server 1 sees it: the address in the `cms_auditor_ro` line of section 8.1.
-  - `admins` names each Super Admin's database account and the IP address of that person's computer, as in section 8.1. For example: `"admins": {"cms_admin_asha": "<Super Admin computer>"}`. Write `{}` if there is none.
+  - `admins` names each Super Admin's database account and the IP address of the gateway, as in section 8.1. For example: `"admins": {"cms_admin_asha": "<gateway address>"}`. Write `{}` if there is none.
 - The Auditor keeps its own copy of the lists of cancelled DSCs. `crl_dir` is a folder on the Auditor server with the lists: files ending `.crl`, in DER form, as on Server 1 (section 9). Bring each new list on removable media to **both** servers. The two-person step on the pages gives the list to Server 1 only: put the same file into the Auditor's folder as well, best before the Lab Manager signs. If the Auditor's list is out of date, it marks blocks "late".
   - `cms-auditor` reads the folder at start and every few seconds after. A new list is used without a restart. A broken or older file never replaces a good list; the log names it.
   - `cms-auditor serve` does not start when the folder holds no list, or a file that cannot be read.
@@ -1151,9 +1157,128 @@ Expected: `.csv` log files, owner `postgres`, group `cms-dblog`, rights `-rw-r--
 | Release is refused when the Auditor cannot be reached | Built: on a test system, stop `cms-auditor`, then let the officer who releases a report sign the release. It is refused with "The Auditor server cannot be reached", and nothing is saved. Start `cms-auditor` again |
 | Restore drill | Built: section 13.1. A nightly run that fails is seen only with `systemctl --failed` |
 | Pages respond in time under load | **Not available yet (feature F9.3)** |
-| Administrator sessions are recorded | **Not available yet (feature F9.1)** |
+| Administrator sessions are recorded, and no direct way is open | Built: section 15.7 |
 
-## 15. Sign-off
+## 15. Access gateway for administrators
+Administrators reach Server 1, the storage and the database **only** through the gateway. Each session is recorded and copied to the Auditor server (ADR-038). Do this after sections 1 to 14.
+
+**Keep the console of each machine at hand** while you do this. A mistake can lock you out of SSH.
+
+**What is needed:** `openssh-server`, `openssh-client`, `sudo`, `nftables` and PostgreSQL's client programs, all from the distribution. No other package.
+
+**The files** are in `gateway/` of the release (in the source: `deploy/gateway/`). Replace every word in `< >` with your value. Lines that start with `#` explain.
+
+| File | Goes to | Owner and rights |
+|---|---|---|
+| `sshd_config`, `ssh_config`, `pg_service.conf` | Gateway, `/etc/cms-gateway/` | root, 0644 |
+| `cms-gateway-shell`, `cms-gateway-connect` | Gateway, `/etc/cms-gateway/` | root, 0755 |
+| `sudoers` | Gateway, `/etc/sudoers.d/cms-gateway` | root, 0440 |
+| `gateway.nft` | Gateway, loaded by `nftables` | root |
+| `managed/sshd-managed.conf` | Server 1 and storage, `/etc/ssh/sshd_config.d/10-cms-managed.conf` | root, 0644 |
+| `managed/server1.nft`, `managed/storage.nft` | Server 1, storage | root |
+
+### 15.1 Accounts on the gateway
+```
+sudo groupadd cms-server-admins
+sudo groupadd cms-db-admins
+for a in cms-gwssh cms-gwdb cms-gwlog; do sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin $a; done
+```
+For each administrator:
+```
+sudo useradd --no-create-home --home-dir /nonexistent --shell /bin/sh --groups <cms-server-admins or cms-db-admins> <name>
+sudo usermod -p '*' <name>      # no password sign-in; a "locked" account would be refused by SSH too
+```
+- The shell must be `/bin/sh`.
+- Turn off the machine's ordinary SSH service: `sudo systemctl disable --now ssh`. It would give a way in that is not recorded. The gateway itself is looked after at its console.
+- Name one person for the gateway. That person can defeat the recording (15.8).
+
+### 15.2 Keys
+On the gateway:
+```
+sudo install -d -m 0755 /etc/cms-gateway /etc/cms-gateway/admin-keys
+sudo install -d -o cms-gwssh -g cms-gwssh -m 0700 /etc/cms-gateway/keys
+sudo ssh-keygen -q -t ed25519 -N '' -f /etc/cms-gateway/ssh_host_ed25519_key
+```
+For each administrator:
+- The administrator makes a key on their own computer, with a passphrase, and gives the **public** half. Put it in `/etc/cms-gateway/admin-keys/<name>` (root, 0644).
+- For a server administrator, make the key that the gateway uses onwards. The administrator never gets it:
+```
+sudo -u cms-gwssh ssh-keygen -q -t ed25519 -N '' -f /etc/cms-gateway/keys/<name>
+```
+Copy the **public** half (`keys/<name>.pub`) to Server 1 and the storage, as `/etc/ssh/cms-keys/<name>` (root, 0644).
+
+Put the host key of Server 1 and of the storage in `/etc/cms-gateway/known_hosts`, one line each: `<address> ssh-ed25519 <key>`. Read the key from `/etc/ssh/ssh_host_ed25519_key.pub` **at the console** of that machine.
+
+Copy `ca.crt` (section 5.1) to `/etc/cms-gateway/ca.crt`.
+
+### 15.3 Server 1 and the storage
+1. Make an account with the same `<name>` for each server administrator.
+2. Put the files of 15.2 in `/etc/ssh/cms-keys/`.
+3. Install `sshd-managed.conf`. Remove every other `AllowUsers` and `AllowGroups` line. Check, then reload:
+```
+sudo sshd -t && sudo sshd -T | grep -E 'allowusers|authorizedkeysfile|passwordauthentication'
+sudo systemctl reload ssh
+```
+4. Load the firewall rules of the machine (`server1.nft`, `storage.nft`): copy to `/etc/nftables.d/`, add `include "/etc/nftables.d/*.nft"` to `/etc/nftables.conf`, then `sudo systemctl enable --now nftables`.
+- `storage.nft` is for a storage that runs Linux. On a storage appliance, limit its management pages and SSH to the gateway's address in its own settings.
+
+### 15.4 The gateway itself
+1. Copy the files of the table above. Check: `sudo visudo -c` and `sudo sshd -t -f /etc/cms-gateway/sshd_config`.
+2. Load `gateway.nft` as in 15.3.
+3. Copy `systemd/cms-gateway-sshd.service` of the release to `/etc/systemd/system/`, then `sudo systemctl enable --now cms-gateway-sshd`.
+4. Make the folder of the recordings:
+```
+sudo install -d -o root -g cms-gwlog -m 0750 /var/log/cms-gateway
+```
+- Watch its free space. A session that cannot be recorded is ended.
+- A recording that has ended and arrived may be removed from the gateway. The Auditor server keeps it.
+
+### 15.5 The copy to the Auditor server
+1. Make the gateway's own certificate, on the computer of the certificate authority (section 5.1), as `gateway.crt` and `gateway.key`, with `extendedKeyUsage=clientAuth`. **Do not use the main server's certificate.**
+2. On the Auditor server add to the configuration of `cms-auditor`, then start it again:
+```
+  "gateway_listen": "<Auditor server address>:8447",
+  "gateway_fingerprint": "<openssl x509 -in gateway.crt -outform DER | sha256sum>"
+```
+Open this port to the gateway only.
+3. On the gateway, copy `cms-server` to `/opt/cms/`, and write `/etc/cms-gatewaylog/gatewaylog.json`, owner `cms-gwlog`, mode 0600, with its certificate and key beside it (key mode 0600, owner `cms-gwlog`):
+```
+{
+  "log_dir": "/var/log/cms-gateway",
+  "place": "/var/lib/cms-gatewaylog/place",
+  "auditor_url": "https://<Auditor server address>:8447",
+  "auditor_fingerprint": "<64 characters, section 5.1>",
+  "tls_cert": "/etc/cms-gatewaylog/gateway.crt",
+  "tls_key": "/etc/cms-gatewaylog/gateway.key"
+}
+```
+4. Install `systemd/cms-gatewaylog.service` and `sudo systemctl enable --now cms-gatewaylog`.
+
+### 15.6 The gateway on Server 1 (hardware Option 1)
+**Not tried.** The person with root on Server 1 then controls the recording too.
+- The machine's own SSH service listens on `127.0.0.1` only (`ListenAddress 127.0.0.1`), with `sshd-managed.conf` and `AllowUsers *@127.0.0.1`.
+- The gateway's `sshd` listens on the internal address. In `ssh_config`, `HostName` of `server` is `127.0.0.1`.
+- In `server1.nft`, `define gateway` names the **administrators' computers**: port 22 on the network is the gateway. Do not load `gateway.nft`.
+- PostgreSQL sees Server 1's own address: use it in `pg_service.conf` (as `host`), in the `cms_admin_` line of section 8.1 and in the `admins` setting of the Auditor.
+
+### 15.7 Checks
+On each administrator's computer, with all servers running:
+```
+cms-server gateway-check -open <gateway>:22,<Server 1>:8443 -refused <Server 1>:22,<Server 1>:5432,<storage>:22
+```
+Expected: exit code 0, `answers, as it must` for the first list and `refused` for the second. The first list shows that the computer is on the network. Without it a computer that is switched off from the network would pass.
+- [ ] Sign in through the gateway to `server`, `storage` and `database`.
+- [ ] On the Auditor server, `cms-auditor recordings` lists these sessions, and `sudoreplay` shows what you typed.
+- [ ] The database password is not in them: `grep -r <part of the password> <folder>` finds nothing. Then set a new password.
+- [ ] Stop `cms-gatewaylog`. Within two minutes the Auditor's pages show an alert. Start it again.
+
+### 15.8 What the gateway does not do
+- It does not record a person at the console of a server or of the gateway, or through a management board or a virtual machine host. Decide who holds those, and keep them locked.
+- A person with root on the gateway can turn the recording off. The Auditor sees a gateway that stops sending, not a session that was never recorded.
+- A person who has root on a server through a recorded session can open another way in. The commands are in the recording; the content of a script may not be.
+- The Auditor server is not managed through the gateway. Its own person works at its console.
+
+## 16. Sign-off
 
 Software version (commit): ______________________  Date of installation: ______________________
 
@@ -1174,6 +1299,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 13 | Nightly timers of both servers running, and first backups made | [ ] | |
 | 14 | First restore drill of both backups passed (section 13.1) | [ ] | |
 | 15 | Person and day named for the daily look for failed runs (section 13) | [ ] | |
+| 16 | Access gateway in place; checks of section 15.7 passed; holder of each console named | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|
