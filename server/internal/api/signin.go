@@ -257,7 +257,7 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 			return
 		}
 		if c != nil {
-			me["account_change"] = c
+			c.add(me)
 		}
 	}
 	if n, known := s.accounts.Alerts(r.Context(), sess.Role); known {

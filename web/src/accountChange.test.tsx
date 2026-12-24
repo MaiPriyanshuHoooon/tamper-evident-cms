@@ -11,10 +11,13 @@ const me: Me = { user_id: "u-an", role: "analyst", name: "Analyst Rao" };
 const shell = (who: Me) => html(createElement(AppView, { session: { state: "ok", me: who }, hash: "", onSignedIn: () => {}, onSignOut: () => {}, screens: {} }));
 
 describe("a change to the officer's account", () => {
-  const change = { at: "2026-12-09T04:00:00Z", role: "analyst" as const, active: true, proposed_by: "Super Admin Sen", confirmed_by: "Manager Meera" };
+  const change = {
+    account_changed_at: "2026-12-09T04:00:00Z", account_changed_role: "analyst" as const, account_changed_active: "true" as const,
+    account_changed_proposed_by: "Super Admin Sen", account_changed_confirmed_by: "Manager Meera",
+  };
 
   it("is said on the officer's pages with who made it and when, in IST", () => {
-    const out = shell({ ...me, account_change: change });
+    const out = shell({ ...me, ...change });
     for (const words of ["Your account was changed", "09 Dec 2026", "09:30", "Analyst", "Super Admin Sen", "Manager Meera"]) expect(out).toContain(words);
     expect(shell(me)).not.toContain("Your account was changed");
   });

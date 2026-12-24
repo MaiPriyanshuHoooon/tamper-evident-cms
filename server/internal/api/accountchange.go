@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -16,12 +17,16 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
+// accountChange is what /api/me says of the change. Its fields are text, as the other fields of /api/me are.
 type accountChange struct {
-	At          string `json:"at"`
-	Role        string `json:"role"`
-	Active      bool   `json:"active"`
-	ProposedBy  string `json:"proposed_by"`
-	ConfirmedBy string `json:"confirmed_by"`
+	At, Role, ProposedBy, ConfirmedBy string
+	Active                            bool
+}
+
+func (c *accountChange) add(me map[string]any) {
+	me["account_changed_at"], me["account_changed_role"] = c.At, c.Role
+	me["account_changed_active"] = strconv.FormatBool(c.Active)
+	me["account_changed_proposed_by"], me["account_changed_confirmed_by"] = c.ProposedBy, c.ConfirmedBy
 }
 
 // accountChange is the change that put the officer's record in force, if it was saved since the sign-in before this

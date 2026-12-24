@@ -26,20 +26,16 @@ export interface Appointment {
 /** The dashboard of a role: one's own, or that of the role acted in. */
 export const dashboardPath = (me: Me, role: Role) => (me.role === role ? "/api/dashboard" : `/api/dashboard?as=${role}`);
 
-/** A change of the officer's own account since the sign-in before this one (FR-ADM-04). */
-export interface AccountChange {
-  at: string;
-  role: Role;
-  active: boolean;
-  proposed_by: string;
-  confirmed_by: string;
-}
-
 export interface Me {
   user_id: string;
   role: Role;
   acting?: Acting;
-  account_change?: AccountChange;
+  /** Set together when the officer's own account was changed since the sign-in before this one (FR-ADM-04). */
+  account_changed_at?: string;
+  account_changed_role?: Role;
+  account_changed_active?: "true" | "false";
+  account_changed_proposed_by?: string;
+  account_changed_confirmed_by?: string;
   name?: string;
   csrf_token?: string;
   alerts?: number;

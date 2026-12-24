@@ -102,11 +102,11 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
           you do for him or her is recorded and signed with your own DSC.
         </Note>
       )}
-      {session.me.account_change && (
+      {session.me.account_changed_at && (
         <Note icon="userCheck">
-          Your account was changed on {formatDateTime(session.me.account_change.at)} IST: role {ROLE_NAMES[session.me.account_change.role]},{" "}
-          {session.me.account_change.active ? "active" : "deactivated"}. Proposed by {session.me.account_change.proposed_by}, confirmed by{" "}
-          {session.me.account_change.confirmed_by}. If you did not expect this, tell the Auditor.
+          Your account was changed on {formatDateTime(session.me.account_changed_at)} IST: role {ROLE_NAMES[session.me.account_changed_role!]},{" "}
+          {session.me.account_changed_active === "true" ? "active" : "deactivated"}. Proposed by {session.me.account_changed_proposed_by}, confirmed by{" "}
+          {session.me.account_changed_confirmed_by}. If you did not expect this, tell the Auditor.
         </Note>
       )}
       {session.me.list_warning && <Banner icon="warning" title="The list of cancelled certificates is old">{session.me.list_warning}</Banner>}
