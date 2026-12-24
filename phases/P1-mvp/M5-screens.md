@@ -27,8 +27,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | — | A change of IO is made from two computers | `feat(api): each named officer signs in his or her own session and the last signature saves the block` |
 
 ## Module review
-- Code review: not run
-- Security audit: not run
+- Code review: 2026-12-24, four blocking findings, being fixed ([record](../../docs/08-reviews/M5-screens.md))
+- Security audit: follows the fixes
 
 ## Notes
 - **F5.5, 2026-12-24:** the released programs were installed from the guide on an empty stand-in: one Linux computer, each machine with its own folders, network and systemd. That meets the row. Real, clean machines are F9.4.
