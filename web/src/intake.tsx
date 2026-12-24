@@ -554,6 +554,11 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     setSavedAt(formatDateTime(new Date().toISOString()).slice(12, 17));
     return id;
   };
+  // The name of the stored secret goes with the signature: without it the server takes the lock for another form's.
+  const keepLock = async (id: string, mark: string) => {
+    const ref = await saveLock(id, mark, lock.kind, lock.value);
+    setLockIds((all) => ({ ...all, [mark]: ref }));
+  };
   const draftItems = withOpenItem(items, editing, docs, lock);
   const save = async (): Promise<Outcome> => {
     try {
@@ -561,7 +566,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
       const item = editing && lock.value ? { ...editing, lock_held: true } : editing;
       const id = await store(withOpenItem(items, item, docs, lock));
       if (item && lock.value) {
-        await saveLock(id, item.mark, lock.kind, lock.value);
+        await keepLock(id, item.mark);
         setEditing(item);
         setLock(NO_LOCK);
       }
@@ -582,10 +587,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     setSaveError(null);
     try {
       // The lock secret is only kept by the server, so the draft must be saved with it.
-      if (lock.value) {
-        const ref = await saveLock(await store(list), item.mark, lock.kind, lock.value);
-        setLockIds((all) => ({ ...all, [item.mark]: ref }));
-      }
+      if (lock.value) await keepLock(await store(list), item.mark);
     } catch (e) {
       setSaveError({ title: "The item was not saved", text: failureText(e) });
       return;
