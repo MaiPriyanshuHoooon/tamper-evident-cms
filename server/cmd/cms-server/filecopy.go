@@ -61,7 +61,8 @@ func copyFiles(ctx context.Context, configPath string) (err error) {
 	if err != nil {
 		return fmt.Errorf("filecopy did not finish: %w", err)
 	}
-	fmt.Printf("cms-server: filecopy: %d files recorded, %d copied now\n", done.Files, done.New)
+	fmt.Printf("cms-server: filecopy: %d files recorded, %d copied now, %d left out because they were erased\n",
+		done.Files, done.New, done.Erased)
 	if done.Faults > 0 {
 		return fmt.Errorf("filecopy: %d files are not in both stores as recorded; they are named above", done.Faults)
 	}

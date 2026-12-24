@@ -51,6 +51,11 @@ type Copied struct {
 	Files  int // in the table files
 	New    int // copied by this run
 	Faults int // files that are not in both stores as the record says
+	// Erased is the files left out: an erasure set out to remove them, and neither store has them.
+	//
+	// limit: a file that was erased, taken in again for a new case and then lost from both stores is counted here
+	// too. The Auditor's check of the files names it.
+	Erased int
 }
 
 // CopyTo copies to the folder second each file of the table files that it does not have. One bad file does not
@@ -78,6 +83,7 @@ func (s *Store) CopyTo(ctx context.Context, second string, fault func(sha string
 	pace := NewPace(ctx)
 	for _, f := range files {
 		if erased[f.SHA256] && s.gone(f.SHA256, second) {
+			out.Erased++
 			continue
 		}
 		copied, err := s.copyOne(pace, f, second)

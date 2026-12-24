@@ -22,8 +22,9 @@ import (
 
 type eraseSite struct {
 	*courttest.Site
-	files  *site // the keys, certificates and configuration of the command
-	second string
+	files    *site // the keys, certificates and configuration of the command
+	second   string
+	database string // the name of the main database
 }
 
 // newEraseSite has the files of both cases in the storage and in the second store. The orders are the caller's.
@@ -38,8 +39,7 @@ func newEraseSite(t *testing.T) *eraseSite {
 	if err != nil || copied.Faults != 0 {
 		t.Fatalf("copy: %+v, %v", copied, err)
 	}
-	var name string
-	if err := s.Super.QueryRow(`SELECT current_database()`).Scan(&name); err != nil {
+	if err := s.Super.QueryRow(`SELECT current_database()`).Scan(&s.database); err != nil {
 		t.Fatal(err)
 	}
 	server := audittest.NewCert(t, "auditor")
@@ -48,7 +48,7 @@ func newEraseSite(t *testing.T) *eraseSite {
 	f := s.files
 	f.file(t, "crl/dsc.crl", s.PKI.CRL, 0o644)
 	for key, value := range map[string]any{
-		"database":            appURL(t, dbtest.WithDatabase(t, dbtest.AdminURL(t), name), "cms_app"),
+		"database":            appURL(t, dbtest.WithDatabase(t, dbtest.AdminURL(t), s.database), "cms_app"),
 		"root_certs":          f.file(t, "roots.pem", pemBytes("CERTIFICATE", s.PKI.Root()), 0o644),
 		"auditor_url":         ts.URL,
 		"auditor_fingerprint": hex.EncodeToString(server.FP[:]),
@@ -210,4 +210,25 @@ func TestEraseRun_ARunThatStoppedAfterTheSecondStoreIsFinished_FR_RET_02(t *test
 		t.Fatalf("exit code %d:\n%s", code, out)
 	}
 	wantFiles(t, s.Dir, 0, "storage")
+}
+
+// The nightly copy says how many files it left out because they were erased (C9 of the M11 review).
+func TestEraseRun_TheNightlyCopySaysHowManyFilesWereErased_FR_RET_02_NFR_AVL_02(t *testing.T) {
+	s := newEraseSite(t)
+	config := filepath.Join(t.TempDir(), "filecopy.json")
+	writeJSON(t, config, map[string]any{"database": appURL(t, dbtest.WithDatabase(t, dbtest.AdminURL(t), s.database), "cms_backup"),
+		"storage": s.Dir, "second_storage": s.second})
+	copyNow := func(want string) {
+		t.Helper()
+		code, out := runEnv(t, nil, "", "filecopy", "-config", config)
+		if code != 0 || !strings.Contains(out, want) {
+			t.Errorf("filecopy: exit code %d, want 0 and %q:\n%s", code, want, out)
+		}
+	}
+	copyNow(" 0 left out because they were erased")
+	s.orderBoth(t)
+	if code, out := s.erase(t); code != 0 {
+		t.Fatalf("erase: exit code %d:\n%s", code, out)
+	}
+	copyNow(" 7 left out because they were erased")
 }
