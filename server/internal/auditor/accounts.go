@@ -18,7 +18,7 @@ import (
 )
 
 // pageCookie is the session cookie of these pages.
-const pageCookie = "cms_auditor_session"
+const pageCookie = "__Host-cms_auditor_session"
 
 // pageAccounts is api.Accounts on the Auditor server.
 type pageAccounts struct{ a *Auditor }

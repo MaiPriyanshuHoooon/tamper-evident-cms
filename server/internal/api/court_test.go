@@ -329,7 +329,7 @@ func (w *world) fetch(who string, wrap func(http.ResponseWriter) http.ResponseWr
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	req.AddCookie(&http.Cookie{Name: "cms_session", Value: w.as(who).token})
+	req.AddCookie(&http.Cookie{Name: "__Host-cms_session", Value: w.as(who).token})
 	res, err := srv.Client().Do(req)
 	if err != nil {
 		return 0, nil, err

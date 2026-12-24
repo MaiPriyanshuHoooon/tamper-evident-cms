@@ -24,8 +24,9 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
 
-// CookieName is the session cookie.
-const CookieName = "cms_session"
+// CookieName is the session cookie. With __Host- a browser takes it only from this host, over TLS, for all paths
+// and with no Domain, so no other site under the same parent name can set it (M6 A10).
+const CookieName = "__Host-cms_session"
 
 // Route is one endpoint. A route is either Public or lists the roles allowed. A Quiet route changes nothing and
 // shows no case: its use is not in the audit log. A refusal on it is.
