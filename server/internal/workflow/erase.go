@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
@@ -119,6 +120,34 @@ func (g Guard) FilesLeft(ctx context.Context, caseRef string) (int, error) {
 	return left, nil
 }
 
+// periodEnded refuses an order on the ground of the period unless the Auditor received it after the last day kept,
+// in India: the day of saving is that of the main server's clock, which can be ahead. A late receipt is not refused
+// as such. An order refused here stays refused: the day of its receipt does not change.
+func (g Guard) periodEnded(ctx context.Context, c checked) error {
+	for _, b := range c.Blocks {
+		o, err := ReadErasure(b)
+		if err != nil {
+			return err
+		}
+		if o == nil || o.Ground != groundPeriod {
+			continue
+		}
+		r, err := RetentionOf(c.log)
+		if err != nil {
+			return err
+		}
+		at, err := g.Auditor.ReceiptTime(ctx, b)
+		if err != nil {
+			return err
+		}
+		if day := at.In(india).Format(time.DateOnly); r == nil || day <= r.KeepUntil {
+			return fmt.Errorf("%w: the Auditor received the order on %s, which is not after the last day the files "+
+				"are kept (is the clock of this server ahead?)", ErrOutOfOrder, day)
+		}
+	}
+	return nil
+}
+
 // atAuditor asks the Auditor once more, now for the whole ledger, and refuses unless the main ledger holds exactly
 // the newest block that the Auditor names, with a good chain up to it. A main server that lacks records, for example
 // after a restore from an older backup, would otherwise take a file of a live case for one that no case needs.
@@ -190,6 +219,9 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 		c, err := g.ready(ctx, ref, false, true)
 		if err == nil && c.state.Case != CaseErased {
 			err = fmt.Errorf("%w: the case is not erased", ErrOutOfOrder)
+		}
+		if err == nil {
+			err = g.periodEnded(ctx, c)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("case %s: %w", ref, g.refused(ctx, ref, err)))

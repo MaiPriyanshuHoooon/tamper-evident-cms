@@ -73,6 +73,19 @@ func (s *Sender) receipts(ctx context.Context, q querier, where string, args []a
 	return nil
 }
 
+// ReceiptTime is the time that the Auditor signed into its receipt of block b, as stored here. A block without
+// the Auditor's receipt is an error.
+func (s *Sender) ReceiptTime(ctx context.Context, b ledger.Block) (time.Time, error) {
+	r, err := s.heldFor(ctx, b)
+	if err == nil && (r == nil || r.Code != b.Code) {
+		err = errors.New("feed: no receipt of the Auditor for the block")
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return r.Time, nil
+}
+
 // CaseReceipts returns the blocks of the case that wait for a receipt, and those whose row in receipts is not the
 // Auditor's receipt of them. q is the transaction that read the blocks.
 func (s *Sender) CaseReceipts(ctx context.Context, q querier, caseRef string) (awaiting, bad []int64, err error) {
