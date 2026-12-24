@@ -421,20 +421,25 @@ Used for a software update or a planned restore.
 
 After you sign here, on the incident page or under **Time comparison**, the message that it was saved stays on the screen. Select **Refresh** to read the page again.
 
-1. The Auditor opens **Maintenance** on the Auditor server's pages, writes what the work is for, who does it, the versions or migrations (for an update), the planned start and the planned end (at most 4 hours later), and selects **Sign with DSC**.
+1. The Auditor opens **Maintenance** on the Auditor server's pages, writes what the work is for, who does it, the versions or migrations (for an update), the planned start and the planned end (at most 4 hours later), and selects **Sign with DSC**. The Auditor who writes the plan is the one who signs it first.
 2. The Lab Manager, on the main server, reads the strip at the top of the page, ticks that he or she agrees, and selects **Sign with DSC**. This must be done before the planned start.
-3. While the window is open, every page of both servers shows who is working and until when. No case action can be saved. The main server is not compared with the Auditor's copy. Everything else is still checked.
+3. While the window is open, every page of both servers shows who is working and until when. No case action can be saved. A case can still be opened and read. A released report cannot be downloaded, because a download is recorded. The main server is not compared with the Auditor's copy. Everything else is still checked.
 4. To end it early, the Auditor selects **Sign the end of the window with DSC**, then the Lab Manager signs. Otherwise it ends at the planned end.
 5. A full check runs. The list under **Maintenance** shows when it matched. A change made inside the window is then alerted and the case is put on hold.
+- The list also shows what was kept as entries and the commands of the emergency account.
+- If a case is on hold when the planned start comes, the window does not start. The list shows that it ended for that reason. It is closed by a full check that matches.
+- If both signed and the main server has not saved the text in the ledger within an hour, an alert says so.
 
 A window cannot be opened while a case is on hold, while an earlier window is not closed, or for a time that has passed.
 
 ### Monthly comparison of the clock (Auditor)
 1. From the 1st to the 7th, the pages remind you when last month has no record.
 2. Open **Time comparison**. Write where you read the time, and the time read there. At the same moment select **Note the server time now**.
-3. Select **Sign with DSC and record**.
+3. Select **Sign with DSC and record**. Sign within an hour of writing.
 - A difference of more than 60 seconds raises an alert.
 - If no record is made by the 7th, an alert is raised.
+- If the Auditor server was off for some months, one alert names every month that has no record.
+- Last month can be made up for once, from the 1st to the 7th.
 
 ## 7. Administrators
 *Built (M2, M7, M9).*

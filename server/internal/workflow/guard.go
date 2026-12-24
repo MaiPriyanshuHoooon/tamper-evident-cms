@@ -101,7 +101,7 @@ func (g Guard) CheckDownload(ctx context.Context, caseRef string) error {
 // every block, the same count on both servers and every file as recorded. released says that what is asked needs a
 // released report; rows is false when a block is saved next (Guard.check).
 func (g Guard) ready(ctx context.Context, caseRef string, released, rows bool) (checked, error) {
-	c, err := g.check(ctx, caseRef, rows)
+	c, err := g.check(ctx, caseRef, rows, false)
 	if err != nil {
 		return c, err
 	}

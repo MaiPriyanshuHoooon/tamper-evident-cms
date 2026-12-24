@@ -41,7 +41,7 @@ func (g Guard) ReleasedReport(ctx context.Context, caseRef, mark string) ([32]by
 // review step of the officer who asks.
 func (g Guard) ReviewFile(ctx context.Context, caseRef, mark string, log bool, state CaseState) ([32]byte, error) {
 	var none [32]byte
-	c, err := g.check(ctx, caseRef, true)
+	c, err := g.check(ctx, caseRef, true, true)
 	if err == nil {
 		switch {
 		case c.Held:

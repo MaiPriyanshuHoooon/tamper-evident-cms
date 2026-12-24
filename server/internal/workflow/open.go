@@ -74,7 +74,7 @@ func (f failedCheck) Unwrap() []error {
 // Open reads the case at one moment and checks it. A case that fails is an error wrapping ErrCheckFailed: the
 // Auditor is told and the refusal is queued as an audit event. An Auditor that does not answer is no error.
 func (g Guard) Open(ctx context.Context, caseRef string) (Opened, error) {
-	c, err := g.check(ctx, caseRef, true)
+	c, err := g.check(ctx, caseRef, true, true)
 	if err != nil {
 		return Opened{}, g.refused(ctx, caseRef, err)
 	}
@@ -113,8 +113,9 @@ type checked struct {
 // check asks the Auditor, then reads and checks the case in one transaction, which is always rolled back: what it
 // writes are only the expected rows, in temporary tables. No row is ever repaired.
 // Without rows the working rows are not compared: the caller saves a block next, and compares them then, under the
-// ledger lock.
-func (g Guard) check(ctx context.Context, caseRef string, rows bool) (checked, error) {
+// ledger lock. reading says that the caller saves nothing: it is then not refused inside a maintenance window,
+// with the Auditor's answer as without it.
+func (g Guard) check(ctx context.Context, caseRef string, rows, reading bool) (checked, error) {
 	fail := func(err error) (checked, error) { return checked{}, fmt.Errorf("workflow: open: %w", err) }
 	var c checked
 	// The Auditor is asked first, so that a block saved in between is not taken for a removed one.
@@ -131,6 +132,9 @@ func (g Guard) check(ctx context.Context, caseRef string, rows bool) (checked, e
 	var holds HoldSet
 	if c.AuditorReached {
 		holds, err = g.heard(ctx, c.count)
+		if reading && errors.Is(err, ErrWindow) {
+			err = nil
+		}
 	} else {
 		holds, err = StoredHolds(ctx, g.DB, g.Auditor)
 	}

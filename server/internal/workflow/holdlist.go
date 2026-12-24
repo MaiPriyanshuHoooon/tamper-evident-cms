@@ -45,7 +45,7 @@ var ErrWindow = errors.New("workflow: a maintenance window is open")
 // Holds asks the Auditor what is on hold, with the signed count of caseRef ("" for an action of no case), and
 // stores a changed answer. While the Auditor does not answer, the stored list is returned. An answer that the
 // Auditor did not sign is an error wrapping ErrCheckFailed. Every action asks here first, so it is also where
-// one is refused inside a maintenance window: ErrWindow.
+// one is refused inside a maintenance window: ErrWindow. Opening a case saves nothing and is not refused (check).
 //
 // limit: one short call before every action; while the Auditor's computer drops requests without an answer, an
 // action waits the 5 seconds of the call.
@@ -70,7 +70,8 @@ func (g Guard) Holds(ctx context.Context, caseRef string) (HoldSet, error) {
 }
 
 // heard stores the Auditor's answer when its list of holds or its maintenance window is another than the stored
-// one, and returns what the answer holds. It is ErrWindow when the window was open when the Auditor answered.
+// one, and returns what the answer holds. It is ErrWindow, with what is held, when the window was open when the
+// Auditor answered.
 func (g Guard) heard(ctx context.Context, count ledger.CaseCount) (HoldSet, error) {
 	stored, err := storedAnswer(ctx, g.DB, g.Auditor)
 	if err != nil {
@@ -92,7 +93,7 @@ func (g Guard) heard(ctx context.Context, count ledger.CaseCount) (HoldSet, erro
 	}
 	// By the Auditor's clock, which signed the answer: the clock of this server plays no part.
 	if count.InWindow(count.Time) {
-		return nil, ErrWindow
+		return held, ErrWindow
 	}
 	return held, nil
 }
