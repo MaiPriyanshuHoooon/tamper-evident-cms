@@ -10,7 +10,7 @@
 ## Decision
 - **A document outside the ledger.** `make validation-record` writes one page, which is printed and signed on paper: by who ran the tests, who checked, and the Lab Manager who approves the system for casework.
 - **No action, table or screen is built.** The record is not a case record, and no requirement asks for a block.
-- **Made from a real run.** `tools/validation_record.py` runs the tests and writes down the commit. It refuses results of another commit and result files that changed afterwards. A test that failed, was skipped or was not run is never shown as passed.
+- **Made from a real run.** `tools/validation_record.py` runs the tests and writes down the commit. It refuses results of another commit and result files that changed afterwards, and reads no result file that `run.json` does not list. A test that failed, was skipped or was not run is never shown as passed.
 - **What no test shows** is written by hand in `tools/validation_by_hand.json`, with the date and where it is written down. A requirement with an open part is not shown as passed.
 - **The result files are kept with the record.** It prints the SHA-256 of each, and of `run.json`, which lists them. The tool cannot tell whether `run.json` was changed.
 

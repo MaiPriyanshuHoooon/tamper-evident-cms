@@ -158,6 +158,15 @@ class Record(unittest.TestCase):
         self.assertIn(f"<tr><td>{v.sha256(os.path.join(self.folder, 'run.json'))}</td><td>run.json</td></tr>", section)
         self.assertIn("The tool cannot tell whether run.json was changed", section)
 
+    def test_web_results_that_the_run_did_not_list_are_not_believed_FR_LAB_07(self):
+        self.results()
+        about = json.loads(v.read(os.path.join(self.folder, "run.json")))
+        del about["files"]["web.json"]  # the web run wrote none; the file on the disk is from elsewhere
+        self.write("validation/r/run.json", json.dumps(about))
+        page, _ = self.make()
+        self.assertNotIn("page (FR-AAA-01)", page)
+        self.assertIn("<tr><td>not run</td><td>web</td><td>web/src/a.test.ts</td>", page)
+
     def test_a_draft_is_marked_FR_LAB_07(self):
         self.results(draft=True)
         self.assertIn("DRAFT. Not for signature.", self.make()[0])

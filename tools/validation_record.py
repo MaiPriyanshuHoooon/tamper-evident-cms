@@ -163,10 +163,11 @@ def go_tests(root, folder):
     return tests, failed_packages
 
 
-def web_tests(root, folder):
-    """Every web test of the report with its result. A test file that the report lacks is one test, not run."""
+def web_tests(root, folder, files):
+    """Every web test of the report with its result. A test file that the report lacks is one test, not run.
+    files are the result files that run.json lists: a report that is not one of them is not of this run."""
     path = os.path.join(folder, "web.json")
-    report = json.loads(read(path)) if os.path.exists(path) else {"testResults": []}
+    report = json.loads(read(path)) if "web.json" in files else {"testResults": []}
     tests, seen = [], set()
     for suite in report["testResults"]:
         where = os.path.relpath(suite["name"], os.path.abspath(root)).replace(os.sep, "/")
@@ -275,7 +276,7 @@ def record(root, folder, release=None):
     srs = requirements(root)
     hand = by_hand(root, srs)
     go, failed_packages = go_tests(root, folder)
-    tests = go + web_tests(root, folder) + script_tests(folder, about["codes"])
+    tests = go + web_tests(root, folder, about["files"]) + script_tests(folder, about["codes"])
     carrying = collections.defaultdict(list)
     for t in tests:
         for i in t.ids:
