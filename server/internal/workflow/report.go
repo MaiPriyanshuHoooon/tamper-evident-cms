@@ -33,6 +33,7 @@ func checkReport(ctx context.Context, files fileStore, c cases.Content, cur Stat
 	if err := checkAnalyst(c.Actor, marks, prior); err != nil {
 		return err
 	}
+	var earlier map[string]map[[32]byte]bool // read once, and only for a reopened item
 	for _, mark := range marks {
 		_, again := cur.Reopened[mark]
 		if _, said := changes[mark]; said != again {
@@ -41,11 +42,12 @@ func checkReport(ctx context.Context, files fileStore, c cases.Content, cur Stat
 		if !again {
 			continue
 		}
-		earlier, err := reportsBeforeReopening(prior, mark)
-		if err != nil {
-			return err
+		if earlier == nil {
+			if earlier, err = reportsBeforeReopening(prior); err != nil {
+				return err
+			}
 		}
-		if earlier[reports[mark]] {
+		if earlier[mark][reports[mark]] {
 			return fmt.Errorf("%w: item %q: the report file is one of an earlier report", ErrInvalid, mark)
 		}
 	}

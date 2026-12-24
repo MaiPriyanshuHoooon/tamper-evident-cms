@@ -68,6 +68,9 @@ func (cfg Config) reader(ctx context.Context, sess *auth.Session) (*auth.Session
 // the refusal is that of the own role.
 func (cfg Config) takes(ctx context.Context, sess *auth.Session, action, caseRef string, data []byte) (auth.Role, string, error) {
 	mayNot := workflow.CheckRole(action, sess.Role)
+	if !mayStandIn(sess.Role) {
+		return sess.Role, "", mayNot
+	}
 	a, ok, err := cfg.appointment(ctx, sess.UserID)
 	if err != nil {
 		return "", "", err

@@ -81,11 +81,11 @@ func reopenedMarks(prior *cases.Log) (marks []string, err error) {
 	return marks, nil
 }
 
-// reportsBeforeReopening are the report files that were signed for the item before it was last reopened. The
-// amended report is none of them.
-func reportsBeforeReopening(prior *cases.Log, mark string) (map[[32]byte]bool, error) {
-	earlier := map[[32]byte]bool{}
-	var since [][32]byte // signed since the last reopening of the item
+// reportsBeforeReopening are, for each item, the report files that were signed for it before it was last
+// reopened. The amended report is none of them.
+func reportsBeforeReopening(prior *cases.Log) (map[string]map[[32]byte]bool, error) {
+	earlier := map[string]map[[32]byte]bool{}
+	since := map[string][][32]byte{} // signed since the last reopening of the item
 	for _, b := range prior.Blocks {
 		switch b.Content.Action {
 		case actionReport:
@@ -93,19 +93,22 @@ func reportsBeforeReopening(prior *cases.Log, mark string) (map[[32]byte]bool, e
 			if err != nil {
 				return nil, damaged(b.N, err)
 			}
-			if sha, ok := reports[mark]; ok {
-				since = append(since, sha)
+			for mark, sha := range reports {
+				since[mark] = append(since[mark], sha)
 			}
 		case actionReopened:
 			marks, _, err := parseReopen(b.Content.Data)
 			if err != nil {
 				return nil, damaged(b.N, err)
 			}
-			if slices.Contains(marks, mark) {
-				for _, sha := range since {
-					earlier[sha] = true
+			for _, mark := range marks {
+				if earlier[mark] == nil {
+					earlier[mark] = map[[32]byte]bool{}
 				}
-				since = nil
+				for _, sha := range since[mark] {
+					earlier[mark][sha] = true
+				}
+				delete(since, mark)
 			}
 		}
 	}
