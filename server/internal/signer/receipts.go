@@ -77,10 +77,11 @@ func (p *Program) loadList() error {
 	return nil
 }
 
-// saveList writes the list whole, in place of the one before. p.mu is held.
+// saveList writes the list whole, in place of the one before. A list that was not saved is tried again each second
+// (CheckReceipts). p.mu is held.
 func (p *Program) saveList() {
 	err := p.writeList()
-	if err != nil {
+	if err != nil && !p.unsaved { // said once, not at every try
 		slog.Error("signer: the list of signed records was not saved", "err", err)
 	}
 	p.unsaved = err != nil
@@ -123,10 +124,10 @@ func (p *Program) remember(contents []signed, cert *x509.Certificate) {
 	}
 	now := p.cfg.Now()
 	by := sha256.Sum256(cert.Raw)
+	clear(p.received) // the window shows only the newest signature
 	for _, c := range contents {
 		hash := sha256.Sum256(c.raw)
 		p.drop(c.id)
-		delete(p.received, c.id)
 		p.awaiting = append(p.awaiting, &awaited{ID: c.id, Content: hash[:], Cert: by[:], What: c.what(),
 			Several: c.severalSigners(), Signed: now, next: now.Add(2 * time.Second)})
 	}
@@ -157,6 +158,9 @@ func (p *Program) CheckReceipts() {
 	defer p.asking.Unlock()
 
 	p.enter()
+	if p.unsaved {
+		p.saveList()
+	}
 	now := p.cfg.Now()
 	var due []*awaited
 	for _, a := range p.awaiting {
@@ -185,7 +189,9 @@ func (p *Program) CheckReceipts() {
 			now = p.cfg.Now()
 			if problem == "" {
 				p.drop(a.ID)
-				p.received[a.ID] = n
+				if p.signed != nil && slices.ContainsFunc(p.signed.contents, func(c signed) bool { return c.id == a.ID }) {
+					p.received[a.ID] = n
+				}
 				p.saveList()
 			} else {
 				a.problem, a.wrong = problem, wrong

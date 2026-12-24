@@ -19,8 +19,8 @@
 {{if .Problem}}<p class="problem" role="alert">{{template "text" .Problem}}</p>{{end}}
 {{range .Warnings}}<form method="post" action="{{$.Action}}" class="problem" role="alert">
 <p>{{template "text" .Words}}</p>
-<input type="hidden" name="request" value="{{.ID}}">
-<button name="do" value="dismiss">I have read this</button>
+{{if .ID}}<input type="hidden" name="request" value="{{.ID}}">
+<button name="do" value="dismiss">I have read this</button>{{end}}
 </form>{{end}}
 {{if .Unreadable}}<p class="problem" role="alert">The DSC token could not be read for some time, so this sitting has ended. Check that only one token is inserted, then sign in again.</p>{{end}}
 {{if .Unsaved}}<p class="problem" role="alert">The list of what you signed could not be saved on this computer. Keep this program open until each receipt has arrived.</p>{{end}}

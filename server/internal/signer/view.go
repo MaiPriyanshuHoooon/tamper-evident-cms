@@ -2,6 +2,8 @@ package signer
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"crypto/x509"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -282,11 +284,43 @@ func (c signed) what() string {
 	return actionName(c.action) + " · Case " + c.caseRef
 }
 
-// warnings are the records to warn about, oldest first. p.mu is held.
+// viewer is the SHA-256 of the certificate of who is at the computer: that of the sitting, or else of the token
+// that is in; nil if neither can be told. p.mu is held.
+func (p *Program) viewer() []byte {
+	var cert *x509.Certificate
+	if p.sitting != nil {
+		cert = p.sitting.cert
+	} else if chain, err := p.cfg.Token.Chain(); err == nil && len(chain) > 0 {
+		cert = chain[0]
+	}
+	if cert == nil {
+		return nil
+	}
+	sum := sha256.Sum256(cert.Raw)
+	return sum[:]
+}
+
+// canDismiss reports whether the officer who signed a is signed in: only then is its warning put aside. p.mu is
+// held.
+func (p *Program) canDismiss(a *awaited) bool {
+	return p.sitting != nil && bytes.Equal(a.Cert, p.viewer())
+}
+
+// warnings are the records to warn about, oldest first. Of a record that another officer signed, only that it
+// waits is said. p.mu is held.
 func (p *Program) warnings() (out []warning) {
 	now := p.cfg.Now()
+	var viewer []byte
+	var others bool
 	for _, a := range p.awaiting {
 		if !a.warns(now) {
+			continue
+		}
+		if viewer == nil {
+			viewer = p.viewer()
+		}
+		if !bytes.Equal(a.Cert, viewer) {
+			others = true
 			continue
 		}
 		words := "No receipt from the Auditor after 5 minutes: " + a.What + ", signed " + showTime(a.Signed) + ". "
@@ -304,7 +338,14 @@ func (p *Program) warnings() (out []warning) {
 			words += "This record is signed by more than one officer: it is saved, and gets a receipt, only when all have signed. "
 		}
 		words += "If the page said that it was saved, tell the Auditor."
-		out = append(out, warning{a.ID, visible(words)})
+		w := warning{Words: visible(words)}
+		if p.canDismiss(a) {
+			w.ID = a.ID
+		}
+		out = append(out, w)
+	}
+	if others {
+		out = append(out, warning{Words: visible("A record signed by another officer on this computer waits for the Auditor's receipt. That officer must sign in here to see it.")})
 	}
 	return out
 }

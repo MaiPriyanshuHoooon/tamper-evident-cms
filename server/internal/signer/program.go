@@ -282,6 +282,7 @@ func (p *Program) end() error {
 	p.dropReports()
 	p.release(nil)
 	p.sitting, p.requests, p.signed = nil, nil, nil
+	clear(p.received)
 	return p.lock()
 }
 

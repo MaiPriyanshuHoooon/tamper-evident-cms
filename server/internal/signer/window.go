@@ -123,7 +123,7 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 	defer p.mu.Unlock()
 
 	if form.Get("do") == "dismiss" && slices.ContainsFunc(p.awaiting, func(a *awaited) bool {
-		return a.ID == form.Get("request") && a.warns(p.cfg.Now())
+		return a.ID == form.Get("request") && a.warns(p.cfg.Now()) && p.canDismiss(a)
 	}) {
 		p.lastUse = p.cfg.Now()
 		p.drop(form.Get("request"))
