@@ -908,6 +908,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/actions/{id}/reveal` | the same | Saves the signed reveal and answers the secret once |
 | `POST /api/files` | IO, Lab Manager, Analyst | Form with `file` and, after it, an optional `sha256`; a file that does not match is not stored. At most 20 GiB and one hour |
 | `POST /api/drafts`, `PUT /api/drafts/{id}`, `PUT …/items/{mark}/lock` | IO | Own drafts; the lock secret is never sent back |
+| `POST /api/drafts/{id}/delete` | IO | Own draft, removed with its lock secrets. No ledger block; in the audit log |
 | `GET /api/drafts`, `GET /api/drafts/{id}` | IO | Own drafts, to open one again; only the marks whose lock secret is held |
 | `GET /api/dashboard` | IO, Lab Manager, Team Lead, Analyst | The lists of the signed-in role |
 | `GET /api/revocation-lists` | Super Admin, Lab Manager, Auditor | The newest list of each authority, and the imports that wait for the Lab Manager |

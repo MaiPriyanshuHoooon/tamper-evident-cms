@@ -1,7 +1,8 @@
 // The IO's own cases (F5.3): open a saved draft again, correct and send again a
 // returned case, and correct a record. No mockup exists: a plain page from the
 // existing cards.
-import type { IoDashboard, Me } from "./api";
+import { useState } from "react";
+import { deleteDraft, type IoDashboard, type Me } from "./api";
 import { Correction, correctable } from "./correct";
 import { HeldBanner, NothingHere } from "./forms";
 import { formatDateTime } from "./format";
@@ -23,7 +24,35 @@ const AFTER_ACCEPTANCE = ["accepted", "assigned", "in_examination", "tech_review
 const nextStep = (c: Row) =>
   c.on_hold ? null : c.status === "rejected" ? "Correct and send again" : AFTER_ACCEPTANCE.includes(c.status) ? "Correct a record" : null;
 
-export function MyCasesView({ cases, drafts }: { cases: Row[]; drafts: DraftRow[] }) {
+/** Asks first. True when the draft was removed. */
+export async function askAndDelete(d: DraftRow, ask: (question: string) => boolean): Promise<boolean> {
+  if (!ask(`Delete the saved draft of case ${d.case_ref || "with no reference"}, saved ${formatDateTime(d.saved_at)}? What was typed, and any device lock PIN or pattern held with it, cannot be brought back.`)) return false;
+  await deleteDraft(d.id);
+  return true;
+}
+
+function DeleteDraft({ draft, onDeleted }: { draft: DraftRow; onDeleted: () => void }) {
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = () => {
+    setBusy(true);
+    setProblem("");
+    askAndDelete(draft, (q) => window.confirm(q))
+      .then((done) => (done ? onDeleted() : setBusy(false)))
+      .catch((e: unknown) => {
+        setProblem(e instanceof Error ? e.message : String(e));
+        setBusy(false);
+      });
+  };
+  return (
+    <>
+      <button type="button" className="btn" disabled={busy} onClick={run}>Delete<span className="sr-only"> draft {draft.case_ref}</span></button>
+      {problem && <span role="alert"> {problem}</span>}
+    </>
+  );
+}
+
+export function MyCasesView({ cases, drafts, onDeleted = () => {} }: { cases: Row[]; drafts: DraftRow[]; onDeleted?: () => void }) {
   // A draft of a returned case holds what is being sent again: that case is opened from its own row.
   const returned = new Set(cases.filter((c) => c.status === "rejected").map((c) => c.case_ref));
   return (
@@ -40,6 +69,7 @@ export function MyCasesView({ cases, drafts }: { cases: Row[]; drafts: DraftRow[
               { head: "Case reference", cell: (d) => <span className="mono">{d.case_ref || "Not entered"}</span> },
               { head: "Saved (IST)", cell: (d) => formatDateTime(d.saved_at) },
               { head: "Open", cell: (d) => <a href={href("new-case", d.id)}>Open draft<span className="sr-only"> {d.case_ref}</span></a> },
+              { head: "Delete", cell: (d) => <DeleteDraft draft={d} onDeleted={onDeleted} /> },
             ]}
           />
         </Card>
@@ -74,7 +104,7 @@ function List() {
   const [drafts, retryDrafts] = useLoad<{ drafts: DraftRow[] }>("/api/drafts");
   return (
     <Loaded load={cases} retry={retryCases}>
-      {(c) => <Loaded load={drafts} retry={retryDrafts}>{(d) => <MyCasesView cases={c.cases} drafts={d.drafts} />}</Loaded>}
+      {(c) => <Loaded load={drafts} retry={retryDrafts}>{(d) => <MyCasesView cases={c.cases} drafts={d.drafts} onDeleted={retryDrafts} />}</Loaded>}
     </Loaded>
   );
 }

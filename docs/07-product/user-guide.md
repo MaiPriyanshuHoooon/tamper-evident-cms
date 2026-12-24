@@ -195,6 +195,8 @@ The officer who is away keeps all rights and can still act.
 - Attach every document and photograph again, or select **Leave out**. The signing program signs only files you pick in this sitting.
 - **Next: review and sign** can be signed only when nothing is missing.
 
+**Delete a saved draft:** **My cases** → **Saved drafts** → **Delete**, then confirm. What was typed and any device lock PIN or pattern held with the draft are removed and cannot be brought back. Nothing is added to the case record; the activity log keeps the request. You can keep at most 200 drafts.
+
 **Two drafts of one case.** Signing uses only the draft that is open, with its device lock PINs. Another draft of the same case is not used and is kept; the page says so after signing.
 - The message "The device lock PIN or pattern of item … is not held any more" means that the draft was changed or removed in another tab or window. Nothing was saved. Open the item, type the PIN or pattern again, **Save item** and sign again.
 

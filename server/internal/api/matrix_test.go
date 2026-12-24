@@ -164,6 +164,13 @@ func routeTable() []routeRow {
 			own: draftPut(self, made, false), other: draftPut(io2, made, false)},
 		{route: "PUT /api/drafts/{id}/items/{mark}/lock", roles: []auth.Role{auth.IO},
 			own: draftPut(self, made, true), other: draftPut(io2, made, true)},
+		{route: "POST /api/drafts/{id}/delete", roles: []auth.Role{auth.IO},
+			own: func(w *world, who string) shot {
+				return shot{method: "POST", path: "/api/drafts/" + made(w, who) + "/delete"}
+			},
+			other: func(w *world, _ string) shot {
+				return shot{method: "POST", path: "/api/drafts/" + made(w, uIO2) + "/delete"}
+			}},
 	}, append(cosignRouteRows(), append(revocationRouteRows(), courtRouteRows()...)...)...)
 	// Last: the release row puts case A on hold.
 	return append(append(rows, actingRouteRows()...), holdRouteRows()...)

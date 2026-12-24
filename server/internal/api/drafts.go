@@ -169,6 +169,26 @@ func (d *drafts) read(w http.ResponseWriter, r *http.Request, sess *auth.Session
 	writeJSON(w, out)
 }
 
+// remove deletes one of the user's own drafts, with the lock secrets it holds. A draft is not evidence, so no ledger
+// block is made; the audit log has the request.
+func (d *drafts) remove(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	id, ref := r.PathValue("id"), ""
+	err := error(notFound)
+	if utf8NoNUL(id) {
+		err = d.cfg.DB.QueryRowContext(r.Context(), `DELETE FROM drafts WHERE id = $1 AND io = $2 RETURNING case_ref`,
+			id, sess.UserID).Scan(&ref)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		err = notFound
+	}
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	auditlog.About(r.Context(), "", caseNumbers(ref)...)
+	writeJSON(w, m{})
+}
+
 // changedOne is nil when a statement changed a row, and otherwise what to answer.
 func changedOne(res sql.Result, err error, none refusal) error {
 	if err != nil {
