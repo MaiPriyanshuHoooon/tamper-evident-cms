@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"time"
 )
 
 // maxClick is the largest form the window posts: a path and a PIN.
@@ -231,6 +232,10 @@ func (p *Program) confirmPair(q *request, pin []byte) error {
 	p.dropReports()
 	p.sitting = &sitting{bearer: rand.Text(), cert: chain[0]}
 	p.requests, p.signed, p.removed = []*request{q}, nil, false
+	// The questions for receipts are spaced out; an officer who signs in again does not wait for the next one.
+	for _, a := range p.awaiting {
+		a.next = time.Time{}
+	}
 	q.state, q.at = done, p.cfg.Now()
 	q.result = answer{Session: p.sitting.bearer, Chain: der(chain), Signature: sigs[0]}
 	return nil
