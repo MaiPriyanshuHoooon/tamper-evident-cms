@@ -75,6 +75,8 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 | P2 | Acting officer · turnaround time, time at each step, rejections by unit (built, see 4.7, 4.8 and 4.9). The system validation record has no screen (ADR-039) |
 | P3 | Retention and court-ordered erasure |
 
+Two officers on one computer: a sign-out loads every other tab anew at once. A tab that reads the signed-in officer again and finds another user or role is loaded anew too. Neither asks the question about unsaved text.
+
 ### 4.3 Actions waiting for your signature (F5.9)
 No mockup. Built from the cards, tables and buttons of the approved screens. To be approved by the user.
 

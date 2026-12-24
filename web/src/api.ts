@@ -144,12 +144,24 @@ export const onSessionEnded = (listener: () => void) => {
 // Installation and account set-up are done without a sign-in: their 401 is a refused set-up.
 const MAY_BE_SIGNED_OUT = /^\/api\/(sign-in|setup\/|sign-out$|me$)/;
 
+// Set when the page is being loaded anew because the officer changed (tabs.ts). From then on nothing is sent, and an
+// answer to what was already on its way is not used, so that no further step follows it.
+let stopped = false;
+export const stopRequests = () => {
+  stopped = true;
+};
+export const requestsStopped = () => stopped;
+function checkStopped() {
+  if (stopped) throw new ApiError("signed_out", messages.signed_out);
+}
+
 export async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
   const form = body instanceof FormData;
   if (body !== undefined && !form) headers["Content-Type"] = "application/json";
 
+  checkStopped();
   let res: Response;
   try {
     res = await fetch(path, {
@@ -161,6 +173,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   } catch {
     throw new ApiError("unreachable", messages.unreachable);
   }
+  checkStopped();
   if (res.status === 401 && !MAY_BE_SIGNED_OUT.test(path)) sessionEnded();
   if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"), res.headers.get("Cms-Error") ?? "");
   // An answer with no body says at most the name of a stored lock secret.
@@ -178,13 +191,17 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
  */
 export async function reportBytes(caseRef: string, mark: string, signal: AbortSignal): Promise<Blob> {
   const path = `/api/cases/report?case=${encodeURIComponent(caseRef)}&mark=${encodeURIComponent(mark)}`;
+  checkStopped();
   let res: Response;
+  let bytes: Blob | undefined;
   try {
     res = await fetch(path, { credentials: "same-origin", cache: "no-store", signal });
-    if (res.ok) return await res.blob();
+    if (res.ok) bytes = await res.blob();
   } catch {
     throw new ApiError("unreachable", messages.unreachable);
   }
+  checkStopped();
+  if (bytes) return bytes;
   if (res.status === 401) sessionEnded();
   throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"), res.headers.get("Cms-Error") ?? "");
 }

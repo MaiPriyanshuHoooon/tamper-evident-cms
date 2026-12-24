@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { asApiError, getMe, ME_CHANGED, onSessionEnded, RESET_WORDS, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, RESET_WORDS, setCsrfToken, signOut, type ApiError, type Me } from "./api";
 import { isSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
@@ -14,6 +14,7 @@ import { InstallationPage } from "./installation";
 import { lockToken } from "./sign";
 import { SignIn } from "./signin";
 import { SignerError, tokenEnded, type TokenEnd } from "./signer";
+import { loadAnew, onSignedOutElsewhere, readAgain, tellSignedOut } from "./tabs";
 import { Banner, Layout, Note, TopBar } from "./ui";
 
 /** Returns a warning if the token may still be unlocked. The server session is ended in every case. */
@@ -25,6 +26,8 @@ export async function signOutEverywhere(): Promise<string> {
     // The session had already ended, so the officer is signed out.
     if (asApiError(e).kind !== "signed_out") throw e;
   }
+  // Only now: a tab that loads anew must find no session.
+  tellSignedOut();
   return warning;
 }
 
@@ -200,6 +203,8 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
   shown.current = hash;
   const signedIn = useRef(false);
   signedIn.current = session.state === "ok";
+  const latest = useRef(session);
+  latest.current = session;
   const ending = useRef(false);
   const signedOut = useCallback((notice: string) => {
     markSaved();
@@ -222,14 +227,16 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     onSessionEnded(sessionOver);
     return () => onSessionEnded(() => {});
   }, [sessionOver]);
+  // A tab at the sign-in screen has nothing of an officer to clear.
+  useEffect(() => onSignedOutElsewhere(() => void (latest.current.state !== "signed_out" && loadAnew(window))), []);
 
   useEffect(() => {
     load();
     const reread = meReader((me) => {
       // An answer that arrives after the sign-out does not bring the pages back.
-      if (!signedIn.current || ending.current) return;
-      setCsrfToken(me.csrf_token ?? "");
-      setSession({ state: "ok", me });
+      const shownNow = latest.current;
+      if (shownNow.state !== "ok" || ending.current) return;
+      readAgain(shownNow.me, me, window, (next) => setSession({ state: "ok", me: next }));
     }, sessionOver);
     // On a change of page, and when a screen or the refresh of a list asks for it (ME_CHANGED).
     const again = () => void (signedIn.current && reread());
@@ -276,7 +283,8 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
   useEffect(() => {
     // Asks the browser to question a reload or a close.
     const unload = (ev: BeforeUnloadEvent) => {
-      if (isSigning() || hasUnsaved()) ev.preventDefault();
+      // A page that is loaded anew for another officer asks nothing.
+      if (!requestsStopped() && (isSigning() || hasUnsaved())) ev.preventDefault();
     };
     window.addEventListener("beforeunload", unload);
     return () => window.removeEventListener("beforeunload", unload);

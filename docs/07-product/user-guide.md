@@ -64,6 +64,8 @@ If your sign-in ends while you are working, the sign-in screen appears and says 
 
 **Leaving a page with typed text.** The page asks before you lose text that is not saved: at a menu entry, the back button, **Sign out**, and when you load the page again or close it. Select **Cancel** to stay. It cannot ask when the sign-in ends by itself, or when the token is removed: the text is then lost.
 
+**Two officers on one computer.** When you sign out, every other tab of the browser is loaded anew at once and shows the sign-in screen. A tab that finds that another officer, or another role, is now signed in is loaded anew too. Neither asks a question. What was typed in such a tab and not saved is gone, and nothing of it is sent.
+
 Every sign-in, including a failed one, is recorded. After 30 minutes without use of the signing program your token locks. Use means a click in its window, or a request to sign or to pick a file. Work in the web pages alone does not count. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out ends the sign-in and locks your token, also after you loaded the page again or from a second tab. So does removing the token: within a few seconds the page says so and shows the sign-in screen. This needs the signing program to be running and the page to be open. Take your token when you leave your desk.
 
 **If the token cannot be read** (a fault of its driver, or a second token plugged in), the program locks your token and nothing can be signed. If it lasts, the sign-in ends and the page says that the token could not be read. Check that only one token is inserted, then sign in again.
