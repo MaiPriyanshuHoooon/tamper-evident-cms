@@ -12,6 +12,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor/testdata/audittest"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 )
 
 // W1: a probe missed inside a window is one entry of it, and says nothing about the probes after the window.
@@ -234,5 +235,47 @@ func TestW4_AClockPutBackWhileNothingArrives_FR_AUD_10(t *testing.T) {
 		s.check(t)
 		s.aud = auditor.New(s.svc, s.key, s.clk.Now, s.pki.Pool)
 		endedByClock(t, s)
+	})
+}
+
+// W5: an alert of before a window says nothing about a silence after it.
+func TestW5_ANewSilenceAfterAWindowIsAlerted_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	t.Run("no comparison", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		s.clean(t)
+		s.clk.advance(2 * time.Minute)
+		s.overdue(t)
+		s.openWindow(t)
+		s.clk.advance(2 * time.Hour)
+		s.end(t)
+		s.clk.advance(2 * time.Minute)
+		s.overdue(t)
+		s.overdue(t)
+		if got := ofKind(s.alerts(t), auditor.AlertNoComparison); len(got) != 2 {
+			t.Fatalf("alerts %+v, want one before the window and one after it", got)
+		}
+	})
+	t.Run("no full check", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		s.clean(t)
+		gone := dbtest.As(t, s.murl, "cms_auditor_ro")
+		if err := gone.Close(); err != nil { // no check can read the main server
+			t.Fatal(err)
+		}
+		until := watch(t, s, gone)
+		alerted := func(n int) func() bool {
+			return func() bool { return len(ofKind(s.alerts(t), auditor.AlertNoFullCheck)) == n }
+		}
+		settle(until)
+		s.clk.advance(3*time.Hour + time.Minute)
+		until("the alert before the window", alerted(1))
+		s.openWindow(t)
+		s.clk.advance(2 * time.Hour)
+		until("the end of the window", func() bool { return !s.windows(t)[0].Ended.IsZero() })
+		s.clk.advance(3*time.Hour + time.Minute)
+		until("the alert after the window", alerted(2))
 	})
 }

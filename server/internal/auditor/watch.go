@@ -236,12 +236,13 @@ func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
 	if now.Sub(since) <= overdueAfter {
 		return false, nil
 	}
-	// One alert for one silence: none yet since the last comparison. The alert names that comparison, not the
+	// One alert for one silence: none yet since the last comparison, nor since the end of the last window. The alert names that comparison, not the
 	// newest check now stored: one that has finished since it was read would hide the next silence.
 	res, err := a.conn.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
 		SELECT $1::timestamptz, $2::text, '[]', $3::bigint
-		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3::bigint)`,
-		now.UTC(), AlertNoComparison, id)
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3::bigint
+			AND time >= $4::timestamptz)`,
+		now.UTC(), AlertNoComparison, id, ended)
 	if err != nil {
 		return false, fmt.Errorf("auditor: store the alert: %w", err)
 	}
@@ -289,8 +290,9 @@ func (a *Auditor) fullOverdue(ctx context.Context) error {
 	// One alert for one silence, as for a comparison.
 	res, err := a.conn.ExecContext(ctx, `INSERT INTO public.alerts (time, kind, detail, after_check)
 		SELECT $1::timestamptz, $2::text, '[]', $3::bigint
-		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3::bigint)`,
-		now.UTC(), AlertNoFullCheck, id)
+		WHERE NOT EXISTS (SELECT 1 FROM public.alerts WHERE kind = $2::text AND after_check >= $3::bigint
+			AND time >= $4::timestamptz)`,
+		now.UTC(), AlertNoFullCheck, id, ended)
 	if err != nil {
 		return fmt.Errorf("auditor: store the alert: %w", err)
 	}
