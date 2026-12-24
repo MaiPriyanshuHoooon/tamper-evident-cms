@@ -1559,6 +1559,7 @@ Open this port to the gateway only.
 }
 ```
 4. Install `systemd/cms-gatewaylog.service` and `sudo systemctl enable --now cms-gatewaylog`.
+- A recording that `cms-gatewaylog` cannot read is an alert that names it. The other recordings are still sent. The person for the gateway finds the cause in `journalctl -u cms-gatewaylog`.
 
 ### 15.6 The gateway on Server 1 (hardware Option 1)
 **Not tried.** The person with root on Server 1 then controls the recording too.

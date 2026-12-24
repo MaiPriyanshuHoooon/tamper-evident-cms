@@ -44,6 +44,11 @@ type Part struct {
 // The bytes of a file sent in one request.
 const partSize = 1 << 20
 
+// errUnreadable marks a fault in the files of one recording. The other recordings are still sent.
+var errUnreadable = errors.New("dblog: a recording cannot be read")
+
+func unreadable(err error) error { return fmt.Errorf("%w: %w", errUnreadable, err) }
+
 var sessionDir = regexp.MustCompile(`^[0-9A-Z]{2}/[0-9A-Z]{2}/[0-9A-Z]{2}$`)
 
 // Recorder sends one folder of recordings to one Auditor.
@@ -74,7 +79,8 @@ func NewRecorder(ioDir, placeFile, auditorURL string, tlsCfg *tls.Config) (*Reco
 }
 
 // Forward sends everything new, and posts also when there is nothing: the Auditor takes silence as a fault.
-// The place moves only past what the Auditor has stored.
+// The place moves only past what the Auditor has stored. A recording that cannot be read is reported to the
+// Auditor by name and returned as an error, after all the others have been sent.
 func (r *Recorder) Forward(ctx context.Context) error {
 	var dirs []string
 	all, err := filepath.Glob(filepath.Join(r.dir, "??", "??", "??"))
@@ -111,12 +117,23 @@ func (r *Recorder) Forward(ctx context.Context) error {
 		return !there
 	})
 	// limit: every folder is looked at in every pass. Clear finished ones away when they are many.
+	var faults []error
 	for _, dir := range dirs {
-		if err := r.session(ctx, dir); err != nil {
-			return err
+		err := r.session(ctx, dir)
+		if errors.Is(err, errUnreadable) {
+			faults = append(faults, fmt.Errorf("the folder %s: %w", dir, err))
+			name := "in the folder " + dir // its log, which names it, was never read
+			if s := r.sessions[dir]; s != nil {
+				name = s.Name
+			}
+			// The same words in every pass: the Auditor alerts them once.
+			err = r.send(ctx, Recording{Reports: []string{fmt.Sprintf("the recording %s cannot be read", name)}})
+		}
+		if err != nil {
+			return errors.Join(append(faults, err)...)
 		}
 	}
-	return save(r.placeFile, r.sessions)
+	return errors.Join(append(faults, save(r.placeFile, r.sessions))...)
 }
 
 // session sends what is new of one session.
@@ -146,7 +163,7 @@ func (r *Recorder) session(ctx context.Context, dir string) error {
 	timing, err := os.Stat(filepath.Join(path, "timing"))
 	ended := err == nil && timing.Mode().Perm()&0o222 == 0
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("dblog: %w", err)
+		return unreadable(err)
 	}
 	for _, file := range RecordingFiles {
 		if err := r.file(ctx, s, path, file); err != nil {
@@ -171,13 +188,13 @@ func sessionName(path, dir string) (string, error) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("dblog: %w", err)
+		return "", unreadable(err)
 	}
 	defer f.Close()
 	head := make([]byte, 20)
 	n, err := io.ReadFull(f, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("dblog: %w", err)
+		return "", unreadable(err)
 	}
 	stamp, _, found := bytes.Cut(head[:n], []byte(":"))
 	if !found {
@@ -203,12 +220,12 @@ func (r *Recorder) file(ctx context.Context, s *session, path, name string) erro
 			fmt.Sprintf("the file %s of the recording %s was removed before it ended", name, s.Name)}})
 	}
 	if err != nil {
-		return fmt.Errorf("dblog: %w", err)
+		return unreadable(err)
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return fmt.Errorf("dblog: %w", err)
+		return unreadable(err)
 	}
 	size := info.Size()
 	if p == nil {
@@ -220,7 +237,7 @@ func (r *Recorder) file(ctx context.Context, s *session, path, name string) erro
 		if same {
 			sum, err := tail(f, p.Offset)
 			if err != nil {
-				return err
+				return unreadable(err)
 			}
 			same = bytes.Equal(sum, p.Tail)
 		}
@@ -236,14 +253,14 @@ func (r *Recorder) file(ctx context.Context, s *session, path, name string) erro
 	for p.Offset < size {
 		n, err := f.ReadAt(data[:min(partSize, size-p.Offset)], p.Offset)
 		if n == 0 {
-			return fmt.Errorf("dblog: read %s of %s: %w", name, s.Name, err)
+			return unreadable(fmt.Errorf("read %s of %s: %w", name, s.Name, err))
 		}
 		if err := r.send(ctx, Recording{Parts: []Part{{Session: s.Name, File: name, Offset: p.Offset, Data: data[:n]}}}); err != nil {
 			return err
 		}
 		sum, err := tail(f, p.Offset+int64(n))
 		if err != nil {
-			return err
+			return unreadable(err)
 		}
 		*p = place{Offset: p.Offset + int64(n), Tail: sum}
 		if err := save(r.placeFile, r.sessions); err != nil {

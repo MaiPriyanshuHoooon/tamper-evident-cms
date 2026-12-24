@@ -494,7 +494,7 @@ Administrators reach the servers and the database only through the gateway. **Ev
 1. On the Auditor server: `cms-auditor recordings -config <file> <new folder>`. It lists each session: its name, the administrator and whether it ended.
 2. Replay one: `sudoreplay -d <new folder> <name>`. List them: `sudoreplay -d <new folder> -l`.
 3. Delete the folder afterwards. The Auditor server keeps the recordings.
-- A gateway that stops, a recording that is missing, changed or never ends is an alert on the Auditor's pages.
+- A gateway that stops, a recording that is missing, changed, cannot be read or never ends is an alert on the Auditor's pages.
 
 ### Opening a backup (Lab Manager and Auditor)
 The key that opens the backups is with you. Without it no backup can be opened.
