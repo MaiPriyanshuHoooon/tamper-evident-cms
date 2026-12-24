@@ -1494,7 +1494,14 @@ sudo useradd --no-create-home --home-dir /nonexistent --shell /bin/sh --groups <
 sudo usermod -p '*' <name>      # no password sign-in; a "locked" account would be refused by SSH too
 ```
 - The shell must be `/bin/sh`.
-- Turn off the machine's ordinary SSH service: `sudo systemctl disable --now ssh`. It would give a way in that is not recorded. The gateway itself is looked after at its console.
+- Turn off the machine's ordinary SSH service. It would give a way in that is not recorded. The gateway itself is looked after at its console.
+```
+sudo systemctl disable --now ssh.socket ssh.service
+sudo ss -ltn      # expected: no line with :22
+```
+  - On Ubuntu 24.04, `ssh.socket` holds port 22 and starts the SSH service at the first connection. Turning off the service alone leaves this way in open.
+  - This was read in the Ubuntu package (`openssh-server` 9.6p1). It was **not run** on a machine.
+  - On a system without `ssh.socket`, name `ssh.service` only.
 - Name one person for the gateway. That person can defeat the recording (15.8).
 
 ### 15.2 Keys
@@ -1522,8 +1529,12 @@ Copy `ca.crt` (section 5.1) to `/etc/cms-gateway/ca.crt`.
 3. Install `sshd-managed.conf`. Remove every other `AllowUsers` and `AllowGroups` line. Check, then reload:
 ```
 sudo sshd -t && sudo sshd -T | grep -E 'allowusers|authorizedkeysfile|passwordauthentication'
-sudo systemctl reload ssh
+sudo systemctl daemon-reload
+sudo systemctl restart ssh.socket            # only where `systemctl is-enabled ssh.socket` says `enabled`
+sudo systemctl try-reload-or-restart ssh
+sudo ss -ltn                                 # port 22 listens on the address you expect
 ```
+- Where `ssh.socket` is in use (Ubuntu 24.04), it holds the port: a change of the address or the port takes effect only after these two steps. Read in the package, **not run**.
 4. Load the firewall rules of the machine (`server1.nft`, `storage.nft`): make the folder `/etc/nftables.d/`, copy the file into it, add `include "/etc/nftables.d/*.nft"` at the end of `/etc/nftables.conf`, then `sudo systemctl enable --now nftables` and `sudo systemctl reload nftables`.
 - If the rules of section 3 are loaded, also change them as their own comments say. A connection is taken only when every table allows it: without this, the gateway is refused.
 - `storage.nft` is for a storage that runs Linux. On a storage appliance, limit its management pages and SSH to the gateway's address in its own settings.
