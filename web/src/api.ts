@@ -4,7 +4,7 @@
 export type Role = "io" | "lab_manager" | "team_lead" | "analyst" | "auditor" | "super_admin";
 
 /** While an appointment of the officer is in force (FR-AUTH-06): whom he or she acts for, in which role. */
-export interface Acting {
+interface Acting {
   for: string;
   name: string;
   role: Role;
@@ -39,13 +39,11 @@ export interface Me {
   name?: string;
   csrf_token?: string;
   alerts?: number;
-  /** Menu counts, keyed by page id (see nav.ts). */
-  counts?: Record<string, number>;
   /** Told to those who see the lists of cancelled certificates when the newest one is old (FR-SIG-03). */
   list_warning?: string;
 }
 
-export type ErrorKind = "unreachable" | "signed_out" | "refused" | "not_found" | "rejected" | "server";
+type ErrorKind = "unreachable" | "signed_out" | "refused" | "not_found" | "rejected" | "server";
 
 export class ApiError extends Error {
   constructor(
@@ -206,7 +204,7 @@ export interface Prepared {
 /** Action names are those of SDS §10.3. One call makes one block, so one case. */
 export const prepareAction = (action: string, case_ref: string, data: unknown) =>
   request<Prepared>("POST", "/api/actions/prepare", { action, case_ref, data });
-export interface SignedAction {
+interface SignedAction {
   id: string;
   chain: string[];
   signature: string;
@@ -217,7 +215,7 @@ export interface Signer {
   role: Role;
   signed: boolean;
 }
-export interface Saved {
+interface Saved {
   block: number;
   code: string;
 }
@@ -390,7 +388,7 @@ export interface Timeline {
 
 // ---- Intake: files and drafts
 
-export interface Stored {
+interface Stored {
   sha256: string;
   alg: string;
 }

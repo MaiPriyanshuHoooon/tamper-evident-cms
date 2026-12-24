@@ -8,7 +8,7 @@ import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
 import { href, menuFor, ROLE_NAMES, type PageId } from "./nav";
 
-export const SYSTEM_NAME = "Tamper-Evident Case Management System";
+const SYSTEM_NAME = "Tamper-Evident Case Management System";
 
 export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
   const name = me?.name ?? me?.user_id ?? "";
@@ -42,10 +42,7 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
   );
 }
 
-/** The number beside a menu entry. Alerts are counted by the server for the bell and the menu alike. */
-const count = (me: Me, page: PageId) => me.counts?.[page] ?? (page === "alerts" && me.alerts ? me.alerts : undefined);
-
-export function Menu({ me, active }: { me: Me; active: PageId | "" }) {
+function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   const nav = useRef<HTMLElement>(null);
   useSlidingHighlight(nav, active);
   return (
@@ -58,9 +55,8 @@ export function Menu({ me, active }: { me: Me; active: PageId | "" }) {
           <a key={row.page} href={href(row.page)} className={row.page === active ? "on" : undefined} aria-current={row.page === active ? "page" : undefined}>
             <Icon name={row.icon} />
             {row.label}
-            {count(me, row.page) !== undefined && (
-              <span className={row.page === "alerts" && count(me, row.page) ? "count alert-count" : "count"}>{count(me, row.page)}</span>
-            )}
+            {/* The server counts the alerts, for the bell and the menu alike. */}
+            {row.page === "alerts" && me.alerts ? <span className="count alert-count">{me.alerts}</span> : null}
           </a>
         ),
       )}
