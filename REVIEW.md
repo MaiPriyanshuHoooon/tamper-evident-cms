@@ -662,6 +662,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-68 · Author of an amended report (M10 review C2, ADR-036) — 2026-12-24
+- **Question:** when another analyst was named only to re-seal an item, who signs its amended report?  **Chosen:** the analyst who was assigned the item for examination, never the one named for re-sealing.  **Why:** the report is signed by the person who examined.  **Undo cost:** low before the pilot, higher after it. See Q26 (b).
+
 ### [ ] D-67 · Erasure of files (F11.2, ADR-037) — 2026-12-24
 - **Question:** the documents ask for two signatures and NIST SP 800-88, but not who signs, what goes and who carries it out.
 - **Chosen:** Lab Manager, then Team Lead; closed cases only; no acting officer. Neither signer may be an IO of the case or have examined it (FR-WF-11). The Lab Manager who accepted the case may sign, because a laboratory with one Lab Manager could otherwise never erase.
@@ -1089,7 +1092,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Blocking:** W1 to W3. After a maintenance window an alert can stay silent, an old check can close the window, and a window can miss its place in the ledger. Do not use the maintenance window before the fixes.
 - **Full record:** [`docs/08-reviews/M6-auditor.md`](docs/08-reviews/M6-auditor.md), last part
 
-### [ ] M10 (F10.1–F10.4) — code review: one blocking finding, being fixed (2026-12-24)
+### [ ] M10 (F10.1–F10.4) — code review: all 9 findings fixed (2026-12-24); security audit running
 - **Blocking:** C1, a genuine court package can fail its check after an appointment of an acting officer was ended early.
 - **Check this:** C2. The analyst named only for re-sealing no longer gets the right to sign the amended report. See Q26 (b).
 - **Full record:** [`docs/08-reviews/M10-lab-processes.md`](docs/08-reviews/M10-lab-processes.md)

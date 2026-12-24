@@ -23,7 +23,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | — | Pilot running; logged in `REVIEW.md` | — |
 
 ## Module review
-- Code review: 2026-12-24, one blocking finding, being fixed ([record](../../docs/08-reviews/M10-lab-processes.md))
+- Code review: 2026-12-24, all 9 findings fixed ([record](../../docs/08-reviews/M10-lab-processes.md))
 - Security audit: follows the fixes
 
 ## Notes
