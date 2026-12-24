@@ -299,24 +299,61 @@ export function AlertsView({ alerts, incidents = [], onOlder }: {
   );
 }
 
-/** The notices of FR-ALR-02: the database work of an administrator that was expected, listed and not alerted. */
-export function NoticesView({ notices, onOlder }: { notices: Notice[]; onOlder?: () => void }) {
+/** A confirmed change of a user, from the Auditor's own copy (FR-ADM-04). */
+export interface UserChange {
+  block: number;
+  at: string;
+  user_id: string;
+  name: string;
+  role: Role;
+  active: boolean;
+  proposed_by: string;
+  confirmed_by: string;
+}
+
+function UserChanges({ changes }: { changes: UserChange[] }) {
   return (
-    <Card title="Database notices" note="Expected database work of an administrator, the newest first. No alert was raised.">
+    <Card title="Changes to users" note="Every confirmed change of a user, role or certificate, the newest first.">
       <Table
-        label="Database notices"
-        rows={notices}
-        rowKey={(n) => String(n.id)}
-        empty="No notices."
+        label="Changes to users"
+        rows={changes}
+        rowKey={(c) => String(c.block)}
+        empty="No changes."
         columns={[
-          { head: "Time", cell: (n) => <span className="mono">{formatDateTime(n.time)}</span> },
-          { head: "Account", cell: (n) => n.account },
-          { head: "From", cell: (n) => <>{n.address || "on the server itself"}<span className="sub">{n.program}</span></> },
-          { head: "Command", cell: (n) => <code className="command">{n.command}</code> },
+          { head: "Time", cell: (c) => <span className="mono">{formatDateTime(c.at)}</span> },
+          { head: "Block", cell: (c) => <span className="mono">#{c.block}</span> },
+          { head: "User", cell: (c) => <>{c.name}<span className="sub">{c.user_id}</span></> },
+          { head: "Role", cell: (c) => ROLE_NAMES[c.role] },
+          { head: "Account", cell: (c) => (c.active ? "Active" : "Deactivated") },
+          { head: "Proposed by", cell: (c) => c.proposed_by },
+          { head: "Confirmed by", cell: (c) => c.confirmed_by },
         ]}
       />
-      {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older notices</button></div>}
     </Card>
+  );
+}
+
+/** The notices of FR-ALR-02: the database work of an administrator that was expected, listed and not alerted. */
+export function NoticesView({ notices, changes, onOlder }: { notices: Notice[]; changes?: UserChange[]; onOlder?: () => void }) {
+  return (
+    <>
+      {changes && <UserChanges changes={changes} />}
+      <Card title="Database notices" note="Expected database work of an administrator, the newest first. No alert was raised.">
+        <Table
+          label="Database notices"
+          rows={notices}
+          rowKey={(n) => String(n.id)}
+          empty="No notices."
+          columns={[
+            { head: "Time", cell: (n) => <span className="mono">{formatDateTime(n.time)}</span> },
+            { head: "Account", cell: (n) => n.account },
+            { head: "From", cell: (n) => <>{n.address || "on the server itself"}<span className="sub">{n.program}</span></> },
+            { head: "Command", cell: (n) => <code className="command">{n.command}</code> },
+          ]}
+        />
+        {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older notices</button></div>}
+      </Card>
+    </>
   );
 }
 
@@ -641,13 +678,13 @@ const LedgerPage: Screen = () => {
 
 const Notices = () => {
   const [before, setBefore] = useState<number>();
-  const notices = useRefreshed<{ notices: Notice[]; older: boolean }>(
+  const notices = useRefreshed<{ notices: Notice[]; older: boolean; user_changes?: UserChange[] }>(
     `/api/notices${before ? `?before=${before}` : ""}`, EVERY_MS);
   return (
     <>
       <Old failed={notices.failed} />
       <Loaded load={notices.load} retry={notices.again}>
-        {(d) => <NoticesView notices={d.notices} onOlder={d.older ? () => setBefore(d.notices.at(-1)?.id) : undefined} />}
+        {(d) => <NoticesView notices={d.notices} changes={d.user_changes} onOlder={d.older ? () => setBefore(d.notices.at(-1)?.id) : undefined} />}
       </Loaded>
     </>
   );

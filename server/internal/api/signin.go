@@ -249,6 +249,17 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 			me["acting"] = m{"for": a.For, "name": absent.Name, "role": a.Role, "until": a.Until.UTC().Format(stamp)}
 		}
 	}
+	// The Auditor server's accounts are made on that server, not by ledger blocks.
+	if s.cfg.Accounts == nil {
+		c, err := s.accountChange(r.Context(), sess)
+		if err != nil {
+			fail(w, "tell of a change of the account", err)
+			return
+		}
+		if c != nil {
+			me["account_change"] = c
+		}
+	}
 	if n, known := s.accounts.Alerts(r.Context(), sess.Role); known {
 		me["alerts"] = n
 	}

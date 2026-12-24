@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asApiError, getMe, ME_CHANGED, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
-import { lastDay } from "./format";
+import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
 import { withTransition } from "./motion";
 import { ROLE_NAMES, type PageId } from "./nav";
@@ -100,6 +100,13 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
         <Note icon="userCheck">
           Acting for <strong>{session.me.acting.name}</strong> as {ROLE_NAMES[session.me.acting.role]}, until the end of {lastDay(session.me.acting.until)}. What
           you do for him or her is recorded and signed with your own DSC.
+        </Note>
+      )}
+      {session.me.account_change && (
+        <Note icon="userCheck">
+          Your account was changed on {formatDateTime(session.me.account_change.at)} IST: role {ROLE_NAMES[session.me.account_change.role]},{" "}
+          {session.me.account_change.active ? "active" : "deactivated"}. Proposed by {session.me.account_change.proposed_by}, confirmed by{" "}
+          {session.me.account_change.confirmed_by}. If you did not expect this, tell the Auditor.
         </Note>
       )}
       {session.me.list_warning && <Banner icon="warning" title="The list of cancelled certificates is old">{session.me.list_warning}</Banner>}

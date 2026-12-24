@@ -26,6 +26,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
 // ScreensConfig is what the Auditor's pages need.
@@ -451,7 +452,23 @@ type noticeView struct {
 	lineView
 }
 
-// pageNotices lists the notices of the command log (FR-ALR-02), the newest first.
+// userChanges are the newest changes of users, from this server's own copy (FR-ADM-04).
+//
+// limit: every block of no case is read, as for a court package, and only the newest changes are listed.
+func (a *Auditor) userChanges(ctx context.Context) ([]users.Change, error) {
+	blocks, err := a.blocksOf(ctx, `case_ref IS NULL ORDER BY n`)
+	if err != nil {
+		return nil, err
+	}
+	all, err := users.Changes(blocks)
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(all)
+	return append([]users.Change{}, all[:min(len(all), ledgerPage)]...), nil
+}
+
+// pageNotices lists the notices of the command log (FR-ALR-02), the newest first, and the changes of users.
 func (a *Auditor) pageNotices(r *http.Request) (any, error) {
 	before, err := beforeNumber(r)
 	if err != nil {
@@ -468,7 +485,11 @@ func (a *Auditor) pageNotices(r *http.Request) (any, error) {
 		return nil
 	}, `SELECT id, time, account, address, program, command FROM public.db_log WHERE notice AND id < $1
 		ORDER BY id DESC LIMIT $2`, before, ledgerPage+1)
-	return map[string]any{"notices": out[:min(len(out), ledgerPage)], "older": len(out) > ledgerPage}, err
+	if err != nil {
+		return nil, err
+	}
+	changes, err := a.userChanges(r.Context())
+	return map[string]any{"notices": out[:min(len(out), ledgerPage)], "older": len(out) > ledgerPage, "user_changes": changes}, err
 }
 
 // ---- incidents

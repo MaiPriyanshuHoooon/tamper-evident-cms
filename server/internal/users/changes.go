@@ -1,0 +1,74 @@
+package users
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+)
+
+// Change is one confirmed change of a user, told to the officer and to the Auditor (FR-ADM-04).
+type Change struct {
+	Block       int64     `json:"block"`
+	At          time.Time `json:"at"`
+	UserID      string    `json:"user_id"`
+	Name        string    `json:"name"`
+	Role        string    `json:"role"`
+	Active      bool      `json:"active"`
+	ProposedBy  string    `json:"proposed_by"`
+	ConfirmedBy string    `json:"confirmed_by"`
+}
+
+// Changes are the confirmed changes of users among blocks, oldest first. The blocks must hold each proposal before
+// its confirmation and are taken as checked: it applies no rule of its own. An appointment of an acting officer is
+// not a change of an account.
+func Changes(blocks []ledger.Block) ([]Change, error) {
+	type proposal struct {
+		by   string
+		data json.RawMessage
+	}
+	proposals := map[string]proposal{}
+	var out []Change
+	for _, b := range blocks {
+		e, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			return nil, fmt.Errorf("users: read a block: %w", err)
+		}
+		var c struct {
+			Action, Actor, ID string
+			Data              json.RawMessage
+		}
+		if err := json.Unmarshal(e.Content, &c); err != nil {
+			return nil, fmt.Errorf("users: read block %d: %w", e.N, err)
+		}
+		switch c.Action {
+		case actionProposed:
+			proposals[c.ID] = proposal{c.Actor, c.Data}
+		case actionConfirmed:
+			var d struct {
+				Proposal string `json:"proposal"`
+			}
+			if err := json.Unmarshal(c.Data, &d); err != nil {
+				return nil, fmt.Errorf("users: read block %d: %w", e.N, err)
+			}
+			p, ok := proposals[d.Proposal]
+			if !ok {
+				continue // of an appointment
+			}
+			change := Change{Block: e.N, At: e.SavedAt, ProposedBy: p.by, ConfirmedBy: c.Actor}
+			var record struct {
+				UserID string `json:"user_id"`
+				Name   string `json:"name"`
+				Role   string `json:"role"`
+				Active bool   `json:"active"`
+			}
+			if err := json.Unmarshal(p.data, &record); err != nil {
+				return nil, fmt.Errorf("users: read the proposal of block %d: %w", e.N, err)
+			}
+			change.UserID, change.Name, change.Role, change.Active = record.UserID, record.Name, record.Role, record.Active
+			out = append(out, change)
+		}
+	}
+	return out, nil
+}
