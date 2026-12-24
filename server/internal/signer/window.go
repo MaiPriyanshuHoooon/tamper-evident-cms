@@ -237,6 +237,7 @@ func (p *Program) confirmPair(q *request, pin []byte) error {
 	p.release(q)
 	p.sitting = &sitting{bearer: rand.Text(), cert: chain[0]}
 	p.requests, p.signed, p.removed = []*request{q}, nil, false
+	p.faults, p.unreadable = 0, false
 	// The questions for receipts are spaced out; an officer who signs in again does not wait for the next one.
 	for _, a := range p.awaiting {
 		a.next = time.Time{}
@@ -251,8 +252,8 @@ func (p *Program) confirmSign(q *request, pin []byte) error {
 	if p.sitting == nil {
 		return nil
 	}
-	if present, err := p.cfg.Token.Present(); err != nil || !present {
-		return errors.Join(err, p.tokenGone())
+	if there, err := p.tokenThere(); !there {
+		return err
 	}
 	p.lastUse = p.cfg.Now()
 	files, err := p.picksFor(q.contents)

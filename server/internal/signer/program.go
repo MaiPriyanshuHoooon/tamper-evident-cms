@@ -27,6 +27,9 @@ import (
 const (
 	idleLimit     = 30 * time.Minute // SDS 3.7
 	requestExpiry = 10 * time.Minute // as the server's pending action (SDS 3.3)
+	// faultLimit is how many ticks, about a second each, a driver may answer with an error before the sitting ends:
+	// long enough to take a second token out again, short enough that a broken reader is not waited for.
+	faultLimit = 30
 )
 
 // Token is the officer's DSC token; *token.Token is the real one.
@@ -69,10 +72,14 @@ type Program struct {
 	sitting  *sitting // nil when nobody is signed in
 	unlocked bool     // the token was unlocked by us and not locked since
 	removed  bool     // the last sitting ended because its token was taken out
-	lastUse  time.Time
-	requests []*request // oldest first
-	signed   *request   // the last signature, shown in the window
-	report   *request   // the last report asked for, shown in the window
+	// faults counts the ticks in a row on which the driver answered with an error; unreadable says that the last
+	// sitting ended because of it.
+	faults     int
+	unreadable bool
+	lastUse    time.Time
+	requests   []*request // oldest first
+	signed     *request   // the last signature, shown in the window
+	report     *request   // the last report asked for, shown in the window
 
 	awaiting []*awaited       // signed records without a receipt, oldest first
 	received map[string]int64 // one-time ID to the block number of the receipt seen
@@ -194,6 +201,9 @@ func (p *Program) Handler() http.Handler {
 
 // Tick applies what time and the token change: the idle lock, expired requests
 // and the end of the sitting when the token is removed. Call it each second.
+//
+// Only a missing token ends the sitting at once. While the driver answers with another error the token is locked,
+// so nothing is signed; only an error that lasts ends the sitting (FR-AUTH-05).
 func (p *Program) Tick(time.Time) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -202,11 +212,33 @@ func (p *Program) Tick(time.Time) error {
 		return err
 	}
 	present, perr := p.cfg.Token.Present()
-	if perr == nil && present {
-		return err
+	switch {
+	case perr != nil:
+		p.faults++
+		err = errors.Join(err, perr, p.lock())
+		if p.faults >= faultLimit {
+			p.unreadable = true
+			err = errors.Join(err, p.end())
+		}
+	case !present:
+		err = errors.Join(err, p.tokenGone())
+	default:
+		p.faults = 0
 	}
-	// A token that cannot be read ends the sitting too.
-	return errors.Join(err, perr, p.tokenGone())
+	return err
+}
+
+// tokenThere checks the token before it is used. A missing one ends the sitting; while the driver answers with an
+// error the token is locked and nothing may be signed. p.mu is held.
+func (p *Program) tokenThere() (there bool, err error) {
+	present, err := p.cfg.Token.Present()
+	switch {
+	case err != nil:
+		return false, errors.Join(fmt.Errorf("the token cannot be read, so it is locked and nothing is signed: %w", err), p.lock())
+	case !present:
+		return false, p.tokenGone()
+	}
+	return true, nil
 }
 
 // tokenGone ends the sitting because its token is not there any more. p.mu is held.

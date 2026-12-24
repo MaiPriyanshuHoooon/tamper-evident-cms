@@ -65,7 +65,8 @@ type answer struct {
 	Read    int64 `json:"read,omitempty"`
 	Of      int64 `json:"of,omitempty"`
 	// Of the question about the token.
-	Removed *bool `json:"removed,omitempty"`
+	Removed    *bool `json:"removed,omitempty"`
+	Unreadable bool  `json:"unreadable,omitempty"`
 }
 
 // The exact form of a sign-in challenge: its purpose, the server it is for, and
@@ -355,17 +356,21 @@ func (p *Program) cancelRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 // askToken tells a signed-in page whether the token of its sign-in was taken out, which ends the sign-in
-// (FR-AUTH-05). It needs no bearer, which a page loses when it is loaded again. Asking is not use of the program.
+// (FR-AUTH-05), or whether the sitting ended because the token could not be read for some time. It needs no
+// bearer, which a page loses when it is loaded again. Asking is not use of the program.
 func (p *Program) askToken(w http.ResponseWriter, _ *http.Request) {
 	p.enter()
 	defer p.mu.Unlock()
 	present, err := p.cfg.Token.Present()
-	gone := err != nil || !present // as for the sitting: a token that cannot be read is gone
-	if gone && p.sitting != nil {
-		err = errors.Join(err, p.tokenGone())
+	gone := err == nil && !present
+	switch {
+	case err != nil:
+		err = errors.Join(err, p.lock())
+	case gone && p.sitting != nil:
+		err = p.tokenGone()
 	}
 	if err != nil {
 		slog.Warn("signer: check the token", "err", err)
 	}
-	reply(w, answer{Removed: new(gone || p.removed)})
+	reply(w, answer{Removed: new(gone || p.removed), Unreadable: p.unreadable})
 }

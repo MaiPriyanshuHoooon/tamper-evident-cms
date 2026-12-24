@@ -116,8 +116,8 @@ func (p *Program) confirmReport(q *request, pin []byte) error {
 	if p.sitting == nil {
 		return nil
 	}
-	if present, err := p.cfg.Token.Present(); err != nil || !present {
-		return errors.Join(err, p.tokenGone())
+	if there, err := p.tokenThere(); !there {
+		return err
 	}
 	if !p.unlocked {
 		if err := p.unlock(pin); err != nil {

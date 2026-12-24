@@ -222,8 +222,13 @@ export async function sendReport(path: string, mark: string, bytes: Blob, signal
   await call("POST", `${path}/file?mark=${encodeURIComponent(mark)}`, bytes, signal);
 }
 
-/** True when the token of the sign-in was taken out (FR-AUTH-05). */
-export const tokenRemoved = async () => ((await (await call("GET", "/v1/token")).json()) as { removed: boolean }).removed;
+/** Why the sign-in is to end: its token was taken out, or could not be read for some time (FR-AUTH-05). */
+export type TokenEnd = "removed" | "unreadable";
+
+export async function tokenEnded(): Promise<TokenEnd | null> {
+  const a = (await (await call("GET", "/v1/token")).json()) as { removed: boolean; unreadable?: boolean };
+  return a.removed ? "removed" : a.unreadable ? "unreadable" : null;
+}
 
 /**
  * Ends the sitting and locks the token. The program is always told: a page that was loaded again, or a second tab,

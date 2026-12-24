@@ -231,9 +231,10 @@ type view struct {
 	Unsaved  bool // the list of signed records is only in memory
 	Checks   bool // an Auditor server is set, so receipts are checked
 
-	Reading *readingView
-	Report  *reportView
-	Refresh bool // the page is read again every two seconds
+	Reading    *readingView
+	Report     *reportView
+	Refresh    bool // the page is read again every two seconds
+	Unreadable bool // the sitting ended because the token could not be read
 }
 
 func (p *Program) showWindow(w http.ResponseWriter, r *http.Request) {
@@ -313,7 +314,8 @@ func (p *Program) warnings() (out []warning) {
 func (p *Program) look() (v view, pickFrom bool) {
 	p.enter()
 	defer p.mu.Unlock()
-	v = view{Kind: "idle", Key: p.secret, Action: "/?key=" + p.secret, Warnings: p.warnings(), Unsaved: p.unsaved}
+	v = view{Kind: "idle", Key: p.secret, Action: "/?key=" + p.secret, Warnings: p.warnings(), Unsaved: p.unsaved,
+		Unreadable: p.unreadable}
 
 	var q *request
 	for _, o := range slices.Backward(p.requests) {
