@@ -26,4 +26,4 @@
 - The first day is tomorrow at the earliest on the pages. An absence that starts today waits until tomorrow.
 - A record signed by an acting officer can be corrected only by that officer, as any record. After the appointment ends the officer can no longer do so. This is left open.
 - An acting officer can start a correction that needs two signatures, but cannot be the second signer as acting Lab Manager. This is left open.
-- A court package of a case with an acting officer holds the blocks of the appointment, so `cms-verify` can name both. A package without such blocks is as before.
+- A court package of a case with an acting officer holds the blocks of the appointment, and of its early end if it had one, so `cms-verify` can name both and can tell a later appointment from it. A package without such blocks is as before.

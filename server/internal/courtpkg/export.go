@@ -257,7 +257,8 @@ func signerBlocks(ctx context.Context, conn *sql.DB, blocks []ledger.Block) ([]l
 // SignerBlocks returns the user blocks, in order, that register the officers who signed a block of the case, as
 // each was registered at that block, and the history of all users. noCase are the blocks of no case, in order,
 // checked when stored; blocks are the case's. For a block of an acting officer they also hold the
-// appointment and the registration of the officer acted for, without which the block cannot be judged. The export and the Auditor's statement both use it.
+// appointment, its early end if it had one, and the registration of the officer acted for, without which the
+// block cannot be judged. The export and the Auditor's statement both use it.
 func SignerBlocks(noCase, blocks []ledger.Block) ([]ledger.Block, users.History, error) {
 	h, err := users.HistoryOf(noCase)
 	if err != nil {
@@ -284,6 +285,10 @@ func SignerBlocks(noCase, blocks []ledger.Block) ([]ledger.Block, users.History,
 					workflow.ErrCheckFailed, b.N, c.For)
 			}
 			confirmed[a.LastBlock], confirmed[absent.LastBlock] = true, true
+			// Without its early end a later appointment for the same dates could not be told apart from it.
+			if a.EndBlock != 0 {
+				confirmed[a.EndBlock] = true
+			}
 		}
 		for _, s := range e.Signatures {
 			u, ok := h.At(b.N, s.By)

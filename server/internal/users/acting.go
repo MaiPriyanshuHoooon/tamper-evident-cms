@@ -29,6 +29,7 @@ type Appointment struct {
 	From      time.Time
 	Until     time.Time
 	LastBlock int64 // number of the confirming block
+	EndBlock  int64 // number of the block that confirmed its early end; 0 while it was not ended
 }
 
 // Data is what an appointment's blocks hold, as the text they hold it in.
@@ -62,8 +63,7 @@ func confirms(role, actedIn auth.Role) bool {
 
 type appointment struct {
 	Appointment
-	endedAt int64       // number of the block that confirmed its early end; 0 while it was not ended
-	signed  []userBlock // the proposal and the confirmation, for the check of their signatures
+	signed []userBlock // the proposal and the confirmation, for the check of their signatures
 }
 
 // actingProposal waits for user.confirmed. ends is the appointment it ends, or nil for a new one.
@@ -112,13 +112,13 @@ func (s *appointments) confirmed(id string) *appointment {
 
 // free reports whether no appointment that was not ended overlaps a.
 func (s *appointments) free(a Appointment) bool {
-	return !slices.ContainsFunc(s.list, func(o *appointment) bool { return o.endedAt == 0 && o.overlaps(a) })
+	return !slices.ContainsFunc(s.list, func(o *appointment) bool { return o.EndBlock == 0 && o.overlaps(a) })
 }
 
 // acting is the appointment of userID in force at time at, as the blocks before block n give it.
 func (s *appointments) acting(n int64, userID string, at time.Time, recordOf func(string) (User, bool)) (*appointment, bool) {
 	for _, a := range s.list {
-		if a.UserID == userID && a.LastBlock < n && (a.endedAt == 0 || a.endedAt >= n) &&
+		if a.UserID == userID && a.LastBlock < n && (a.EndBlock == 0 || a.EndBlock >= n) &&
 			!at.Before(a.From) && at.Before(a.Until) && personsHold(a.Appointment, recordOf) {
 			return a, true
 		}
@@ -143,7 +143,7 @@ func (s *appointments) readProposal(n int64, data json.RawMessage) (Appointment,
 			return none, nil, err
 		}
 		a := s.confirmed(id)
-		if a == nil || a.endedAt != 0 {
+		if a == nil || a.EndBlock != 0 {
 			return none, nil, refuse(n, "no appointment in force to end")
 		}
 		return a.Appointment, a, nil
@@ -220,7 +220,7 @@ func (s *appointments) confirm(n int64, p *actingProposal, actor string, role au
 		return refuse(n, "the appointment is over")
 	}
 	switch {
-	case p.ends != nil && p.ends.endedAt != 0:
+	case p.ends != nil && p.ends.EndBlock != 0:
 		return refuse(n, "the appointment has ended already")
 	case p.ends == nil && !personsHold(p.rec, lookIn(byID)):
 		return refuse(n, "the two no longer have these roles and active accounts")
@@ -252,7 +252,7 @@ func (p *actingProposal) shows(n int64, data json.RawMessage) error {
 func (s *appointments) take(n int64, p *actingProposal, block *userBlock) {
 	p.confirmed = n
 	if p.ends != nil {
-		p.ends.endedAt = n
+		p.ends.EndBlock = n
 		return
 	}
 	a := &appointment{Appointment: p.rec}
@@ -274,7 +274,7 @@ func (s *appointments) waiting(byID map[string]User) []*actingProposal {
 		switch {
 		case p.confirmed != 0:
 		case p.ends != nil:
-			if p.ends.endedAt == 0 {
+			if p.ends.EndBlock == 0 {
 				out = append(out, p)
 			}
 		case personsHold(p.rec, lookIn(byID)) && s.free(p.rec):
@@ -299,7 +299,7 @@ func (h History) Acting(n int64, userID string, at time.Time) (Appointment, bool
 func (h History) Appointments(now time.Time) []Appointment {
 	out := []Appointment{}
 	for _, a := range h.acting.list {
-		if a.endedAt == 0 && now.Before(a.Until) {
+		if a.EndBlock == 0 && now.Before(a.Until) {
 			out = append(out, a.Appointment)
 		}
 	}
