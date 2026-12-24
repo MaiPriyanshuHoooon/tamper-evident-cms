@@ -13,8 +13,10 @@ import (
 // CaseCount is the Auditor's signed answer for one case (SDS §3.6, the signed count). With no case (CaseRef "")
 // it only says what is on hold.
 type CaseCount struct {
-	CaseRef  string
-	Count    int64    // the blocks of the case that the Auditor holds
+	CaseRef string
+	// Count is the blocks of the case that the Auditor holds; with no case, the number of the newest block of the
+	// whole ledger that it holds.
+	Count    int64
 	LastCode [32]byte // the code of the newest of them; zeros when Count is 0
 	Alg      string
 	Time     time.Time

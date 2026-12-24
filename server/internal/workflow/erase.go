@@ -14,6 +14,7 @@ import (
 	"slices"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
@@ -118,9 +119,53 @@ func (g Guard) FilesLeft(ctx context.Context, caseRef string) (int, error) {
 	return left, nil
 }
 
+// atAuditor asks the Auditor once more, now for the whole ledger, and refuses unless the main ledger holds exactly
+// the newest block that the Auditor names, with a good chain up to it. A main server that lacks records, for example
+// after a restore from an older backup, would otherwise take a file of a live case for one that no case needs.
+// The caller holds the ledger lock, so no block is saved while it looks; a block of the main server above that
+// number has no receipt yet, and the files it names count like any other (readUses).
+//
+// limit: the whole ledger is read and hashed once in each run that removes something.
+func (g Guard) atAuditor(ctx context.Context, tx *sql.Tx) (ledger.CaseCount, error) {
+	fail := func(err error) (ledger.CaseCount, error) {
+		return ledger.CaseCount{}, fmt.Errorf("workflow: erase: nothing is removed: %w", err)
+	}
+	// Read before the Auditor is asked: a receipt that is here now is for a block that the Auditor has to hold.
+	var receipted int64
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(n), 0) FROM receipts`).Scan(&receipted); err != nil {
+		return fail(err)
+	}
+	answer, err := g.Auditor.CaseCount(ctx, "") // it has its own time limit
+	switch {
+	case errors.Is(err, feed.ErrNoAnswer):
+		return fail(fmt.Errorf("%w: %w", ErrNoAuditor, err))
+	case err != nil:
+		return fail(err)
+	case answer.Count == 0:
+		return fail(errors.New("the Auditor names no newest block: is it of the same release as this server?"))
+	case answer.Count < receipted:
+		return fail(fmt.Errorf("this server has a receipt for block %d, and the newest block of the Auditor is %d: "+
+			"was the Auditor restored from a backup?", receipted, answer.Count))
+	}
+	if err := ledger.CheckTable(ctx, tx, "ledger_blocks"); err != nil {
+		return fail(err)
+	}
+	var code []byte
+	err = tx.QueryRowContext(ctx, `SELECT code FROM ledger_blocks WHERE n = $1`, answer.Count).Scan(&code)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fail(err)
+	}
+	if !bytes.Equal(code, answer.LastCode[:]) {
+		return fail(fmt.Errorf("this server does not hold block %d as the Auditor has it: records are missing or "+
+			"changed here (restored from an older backup?)", answer.Count))
+	}
+	return answer, nil
+}
+
 // Erase removes from the storage, and from the folder second when one is given, each file whose every case has an
 // erasure order that counts. An order counts only when the case passes the checks of a release: the Auditor answers,
 // there is no hold, every block has a receipt and nothing of the record is changed. The file of a court order stays.
+// Nothing at all is removed unless this server holds every record that the Auditor holds (atAuditor).
 //
 // The error names each case that does not count and each file that could not be removed; the others are done all
 // the same, and a later run finishes. No block and no row of the record is changed.
@@ -162,6 +207,11 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 	defer tx.Rollback() // it writes nothing
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
 		return nil, fmt.Errorf("workflow: erase: lock: %w", err)
+	}
+	if len(counted) > 0 {
+		if _, err := g.atAuditor(ctx, tx); err != nil {
+			return nil, errors.Join(append(errs, err)...)
+		}
 	}
 	now, err := readUses(ctx, tx)
 	if err != nil {

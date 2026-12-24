@@ -34,8 +34,11 @@ func CheckStored(ctx context.Context, conn *sql.DB) error {
 }
 
 // CheckTable is CheckStored on a table of blocks with the columns of ledger_blocks, as the Auditor's table blocks
-// has them. table is a name from the program, never from input.
-func CheckTable(ctx context.Context, conn *sql.DB, table string) error {
+// has them; conn is a database or a transaction.
+// table is a name from the program, never from input.
+func CheckTable(ctx context.Context, conn interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, table string) error {
 	rows, err := conn.QueryContext(ctx,
 		`SELECT n, case_ref, case_seq, action_id, alg, code, envelope FROM `+table+` ORDER BY n`)
 	if err != nil {

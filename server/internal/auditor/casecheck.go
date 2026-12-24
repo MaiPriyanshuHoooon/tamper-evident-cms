@@ -28,11 +28,15 @@ const (
 // caseCount is the signed count of the case, from the Auditor's own blocks and clock.
 func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.CaseCount, error) {
 	c := ledger.CaseCount{CaseRef: caseRef, Alg: ledger.Alg, Time: a.now().UTC().Truncate(time.Second), Nonce: nonce}
+	// One statement, so that the number and the code are of the same moment. With no case they are of the newest
+	// block of the whole ledger, which the erasure of files compares with the main server's (ADR-037).
+	query, args := `SELECT count(*) OVER (), code FROM blocks WHERE case_ref = $1 ORDER BY case_seq DESC LIMIT 1`,
+		[]any{caseRef}
+	if caseRef == "" {
+		query, args = `SELECT n, code FROM blocks ORDER BY n DESC LIMIT 1`, nil
+	}
 	var code []byte
-	// One statement, so that the count and the code are of the same moment.
-	err := a.conn.QueryRowContext(ctx,
-		`SELECT count(*) OVER (), code FROM blocks WHERE case_ref = $1 ORDER BY case_seq DESC LIMIT 1`, caseRef).
-		Scan(&c.Count, &code)
+	err := a.conn.QueryRowContext(ctx, query, args...).Scan(&c.Count, &code)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)
 	}
