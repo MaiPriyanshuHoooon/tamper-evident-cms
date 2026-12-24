@@ -1108,7 +1108,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** C2. The analyst named only for re-sealing no longer gets the right to sign the amended report. See Q26 (b).
 - **Full record:** [`docs/08-reviews/M10-lab-processes.md`](docs/08-reviews/M10-lab-processes.md)
 
-### [ ] M5 Screens (F5.1–F5.9) — code review: all 24 findings fixed (2026-12-24); security audit running
+### [ ] M5 Screens (F5.1–F5.9) — code review: all 24 findings fixed; security audit passed, 8 smaller findings being fixed (2026-12-24)
 - **Blocking:** the device PIN of another draft could be stored (C1); an analyst with more than one item often cannot reveal a PIN (C2); a form changed during signing showed nothing although the earlier text was saved (C3); a Part A certificate could be signed for the wrong item (C4).
 - **Full record:** [`docs/08-reviews/M5-screens.md`](docs/08-reviews/M5-screens.md)
 

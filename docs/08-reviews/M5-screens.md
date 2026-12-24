@@ -47,3 +47,21 @@ The real server, signing program and browser together; real tokens, Windows, Edg
 - C1: a page of an older version that keeps no draft of the case is saved without a lock code, as before. The present page always names its draft.
 - C6: files of an item left out of a resubmitted case still show in the custody history. This is meant: the history keeps everything.
 - C22: drafts of a returned case are not listed in **My cases**, so they cannot be deleted while the case is returned.
+
+## Security audit (security-auditor, Opus 5.6): PASS (read at 23f8958, 2026-12-24)
+No blocking finding. "Run" means shown in a browser with a stand-in server, or against the real API with the test database.
+
+| ID | Severity | Where | Finding | How | Fixed in |
+|---|---|---|---|---|---|
+| S1 | Should fix | `web/src/App.tsx`, `pages.tsx` | Two tabs on a shared computer: officer A signs out in one and officer B signs in. The other tab takes B's session and keeps A's open form, with a typed device lock PIN. | Run | open |
+| S2 | Should fix | `web/src/intake.tsx` | "Save draft" with a typed lock PIN makes the later signature fail, with a wrong reason. Nothing wrong is saved. | Run | open |
+| S3 | Minor | `web/src/maintenance.tsx` | The tick "I agree" stays when another window takes the place of the one shown. The signing program shows the right text. | Run | open |
+| S4 | Minor | `dashboards.tsx`, `several.tsx` | Two analysts of one name cannot be told apart. | Read | open |
+| S5 | Minor | `api/lists.go`, `dashboards.tsx` | Only the Lab Manager's dashboard says that holds are not known while the Auditor is silent. | Read | open |
+| S6 | Minor | `api/drafts.go`, `cosign.go` | A zero byte in an address gives an internal error instead of "not found". | Run | open |
+| S7 | Minor | `web/src/labAlerts.tsx` | The Lab Manager's page does not show the cause and the restoration that are signed; only the signing program does. | Read | open |
+| S8 | Minor | Installation guide | Case references stay in the history of the browser on a shared computer. | Read | open |
+
+**What holds:** another officer's draft and one that does not exist give the same answer; the pages contact only the own server and the signing program; text of a case is never read as markup; the signing program checks who asks and shows every field; lock PINs are never sent back or logged.
+
+**Not checked:** the real server, signing program and browser together, real DSC tokens, Windows, Edge.
