@@ -273,6 +273,24 @@ func TestSigner_TheListSurvivesARestartAndAWarningCanBeRemoved_FR_SIG_04(t *test
 	third.saysNot(noReceipt)
 }
 
+// The questions are spaced out, but an officer who signs in again is answered at once.
+func TestSigner_ANewSignInAsksForTheReceiptsAtOnce_FR_SIG_04(t *testing.T) {
+	r := newReceiptRig(t)
+	r.a.set(func() { r.a.down = true })
+	content := r.assignment()
+	sig := r.signRecord(content)
+	r.after(6 * time.Minute)
+	r.says(noReceipt)
+	r.a.set(func() { r.a.down = false })
+	r.deliver(content, sig)
+	if w := r.page("POST", "/v1/end", nil); !ok(w) {
+		t.Fatalf("end: %d", w.Code)
+	}
+	r.signIn()
+	r.p.CheckReceipts()
+	r.saysNot(noReceipt)
+}
+
 func TestSigner_AnotherOfficersTokenIsNotUsedToAsk_FR_SIG_04_FR_AUTH_05(t *testing.T) {
 	r := newReceiptRig(t)
 	r.signRecord(r.assignment())
