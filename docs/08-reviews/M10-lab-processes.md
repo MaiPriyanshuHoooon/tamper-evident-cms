@@ -37,3 +37,21 @@ Web tests, a real run of `make validation-record`, and speed on a large ledger.
 - C3: FR-ITEM-04 and FR-ITEM-05 are now open entries in `tools/validation_by_hand.json`.
 - C4: a case closed after its first release without a download still shows nothing left, as an earlier test asks. A re-sealed case, or one closed after an amended release, lists the download.
 - C8: the gap register keeps "Planned" for G-21, G-32 and G-37. By its legend the word means "designed now, built in a later phase".
+
+## Security audit (security-auditor, Opus 5.6): PASS (read at e2a828f, 2026-12-24)
+No blocking finding.
+
+| ID | Severity | Where | Finding | How | Fixed in |
+|---|---|---|---|---|---|
+| S1 | Should fix | `workflow/report.go`, `reopen.go` | A file signed before the reopening passes as the new report: the report of another item, or the old tool log. Three persons sign it and its fingerprint shows the repetition. | Run | open |
+| S2 | Should fix | `workflow/review.go` | An analyst who signed a difference on an item can approve the technical review of that case as acting Team Lead. | Run | open |
+| S3 | Should fix | `courtpkg/certificate.go` | The certificate alone does not say that the case is reopened, or which version of a report is the current one. | Run | open |
+| S4 | Should fix | `tools/validation_record.py` | A result file of the web tests that the run did not make is believed. | Run | open |
+| S5 | Minor | `tools/validation_record.py` | Two tests of one name can hide a skipped one. No such pair exists today. | Run | open |
+| S6 | Minor | `users/acting.go`, ADR-035 | Someone who can add rows to the ledger table and has two valid DSCs can forge an appointment by first forging two users. The Auditor should refuse the rows. The text says that forged rows give no rights. | Read | open |
+| S7 | Minor | `api/figures.go`, `workflow/acting.go` | Slow requests: the figures of 1,000 cases took 8.9 s on a very busy machine, and appointments are looked up several times in one request. | Run and read | open |
+| S8 | Minor | `api/timeline.go`, `api/api.go` | The audit log does not name the role acted in when a case is opened, and does not record the use of the figures. | Read | open |
+
+**What holds:** two persons are always needed for an appointment, and neither can be the one who gains; rights cannot be backdated; administrators cannot act for anyone; an author cannot approve the own report by acting; every released version stays in the court package; the validation record refuses changed results.
+
+**Not checked:** the web pages, a real run of `make validation-record`, speed on a quiet machine.

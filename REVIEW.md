@@ -662,6 +662,9 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-69 · Review by an analyst who found a difference (M10 audit S2) — 2026-12-24
+- **Question:** may an analyst who signed a fingerprint difference in a case approve its technical review as acting Team Lead?  **Chosen:** no, like the author of a report.  **Why:** nobody should review the own work.  **Undo cost:** low.
+
 ### [ ] D-68 · Author of an amended report (M10 review C2, ADR-036) — 2026-12-24
 - **Question:** when another analyst was named only to re-seal an item, who signs its amended report?  **Chosen:** the analyst who was assigned the item for examination, never the one named for re-sealing.  **Why:** the report is signed by the person who examined.  **Undo cost:** low before the pilot, higher after it. See Q26 (b).
 
@@ -1092,7 +1095,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Blocking:** W1 to W3. After a maintenance window an alert can stay silent, an old check can close the window, and a window can miss its place in the ledger. Do not use the maintenance window before the fixes.
 - **Full record:** [`docs/08-reviews/M6-auditor.md`](docs/08-reviews/M6-auditor.md), last part
 
-### [ ] M10 (F10.1–F10.4) — code review: all 9 findings fixed (2026-12-24); security audit running
+### [ ] M10 (F10.1–F10.4) — code review: all 9 findings fixed; security audit passed, 8 smaller findings being fixed (2026-12-24)
 - **Blocking:** C1, a genuine court package can fail its check after an appointment of an acting officer was ended early.
 - **Check this:** C2. The analyst named only for re-sealing no longer gets the right to sign the amended report. See Q26 (b).
 - **Full record:** [`docs/08-reviews/M10-lab-processes.md`](docs/08-reviews/M10-lab-processes.md)
