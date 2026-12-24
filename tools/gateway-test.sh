@@ -308,6 +308,14 @@ expect "the gateway's recording has it while the session is open" within 10 grep
 expect "the Auditor server has it while the session is open" within 10 sh -c \
 	"setpriv --reuid=pgrun --regid=pgrun --clear-groups $pgbin/psql -X -At -h $pg -U pgrun -d auditor -c \
 	\"SELECT position('MARKER-42'::bytea in data) FROM gateway_parts WHERE file = 'ttyout'\" | grep -qv '^0$'"
+# The way the installation guide (section 6.1) has a password typed into a shell on a server.
+secret=$(openssl rand -hex 16)
+printf 'bash -c "read -rsp Password: X; echo TYPED-\$((6*7))"\r' >&7
+expect "the server asks for a password" within 20 grep -q 'Password:' "$work/session.out"
+sleep 1
+printf '%s\r' "$secret" >&7
+expect "the password was taken" within 20 grep -q TYPED-42 "$work/session.out"
+refuse "a password typed at a shell's prompt is not in the recording" grep -r -a -q -- "$secret" $io
 refuse "the administrator cannot read the recording" setpriv --reuid=asha --regid=cms-server-admins --clear-groups cat "$first/ttyout"
 refuse "the administrator cannot remove the recording" setpriv --reuid=asha --regid=cms-server-admins --clear-groups rm -f "$first/ttyout"
 refuse "the sender's account cannot change the recording" setpriv --reuid=cms-gwlog --regid=cms-gwlog --clear-groups \
