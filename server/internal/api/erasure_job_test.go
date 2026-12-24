@@ -75,8 +75,8 @@ func TestErasure_TheJobIsFollowedOnTheCaseAndAnErasedFileIsNotGivenOrNamed_FR_RE
 
 	rec := w.call(uIO, "GET", reportPath(caseA, "M-1"), nil)
 	w.wantError(rec, 409, "out_of_order", "the report of an erased case")
-	if !strings.Contains(rec.Body.String(), "were erased") {
-		t.Errorf("%q, want the words that the files were erased", rec.Body)
+	if !strings.Contains(rec.Body.String(), "ordered to be erased") {
+		t.Errorf("%q, want the words that the files are ordered to be erased", rec.Body)
 	}
 	reopen := map[string]any{"items": []any{"M-1"}, "reason": "A new report."}
 	w.wantError(w.tryPrepare(uLM, "case.reopened", caseA, reopen), 409, "out_of_order", "reopening an erased case")

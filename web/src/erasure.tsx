@@ -75,7 +75,7 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
 export function Erased({ erasure }: { erasure: NonNullable<CaseRecord["erasure"]> }) {
   const left = erasure.files_remaining;
   return (
-    <Card title="The files of this case are erased">
+    <Card title={left === 0 ? "The files of this case are erased" : "The files of this case are ordered to be erased"}>
       <p>
         Ground: {erasure.order_no ? `court order ${erasure.order_no}` : "the retention period is over"}.
         <span className="sub">Reason: {erasure.reason}</span>

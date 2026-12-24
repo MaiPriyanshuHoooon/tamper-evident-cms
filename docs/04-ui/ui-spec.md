@@ -163,8 +163,8 @@ No mockup. Built from the existing cards and fields. To be approved by the user.
 |---|---|
 | Items of a case, Lab Manager, closed and not on hold | Card "Order erasure of the files": the ground, for a court order its number and file, the reason, the method for the media, who does it, the Team Lead, "Sign with DSC". A note that the system deletes files and does not destroy a disk |
 | Waiting for your signature, Team Lead | The order, with "Sign" |
-| Items of an erased case | Card "The files of this case are erased": ground, reason, method and by whom, and how many files are still in the storage |
-| Status of the case | "Erased" |
+| Items of an erased case | Card "The files of this case are ordered to be erased" while files remain, then "The files of this case are erased": ground, reason, method and by whom, and how many files are still in the storage |
+| Status of the case | "Erasure ordered" |
 | Lab Manager dashboard | The link of an erased case reads "Erasure" |
 | Custody history | "Erasure of the files ordered" with the reason |
 

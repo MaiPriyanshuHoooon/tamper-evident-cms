@@ -29,13 +29,13 @@ func erasureGround(ground, orderNo string) string {
 	return "the retention period is over"
 }
 
-// erasureStatement writes into the certificate that the files were erased. It writes nothing for other cases.
+// erasureStatement writes into the certificate that the files are ordered to be erased. It writes nothing for other cases.
 func erasureStatement(out io.Writer, blocks []ledger.Block) error {
 	o, err := erasureOf(blocks)
 	if err != nil || o == nil {
 		return err
 	}
-	fmt.Fprintf(out, "\nThe files of this case are erased\n"+
+	fmt.Fprintf(out, "\nThe files of this case are ordered to be erased\n"+
 		"Two officers ordered that the files of this case be erased. Ground: %s.\n"+
 		"Reason: %s\nMethod ordered for the media: %s, by %s.\n"+
 		"This package holds no file of the case. The record of the case and the fingerprints of the files stay.\n"+

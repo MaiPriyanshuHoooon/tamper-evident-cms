@@ -60,7 +60,7 @@ var (
 	listLimited    = refusal{http.StatusUnprocessableEntity, "list_limited", "The list covers only some of the certificates of the authority, so it cannot be used. Get the full list of the authority."}
 	listPart       = refusal{http.StatusUnprocessableEntity, "list_part", "The list may be only one part of the list of the authority: it is for another distribution point than the list the system has. Get the full list of the authority."}
 	needsManager   = refusal{http.StatusConflict, "needs_lab_manager", "This list has the Super Admin's signature. A Lab Manager must confirm it."}
-	filesErased    = refusal{http.StatusConflict, "out_of_order", "The files of this case were erased, so there is no file to give. The record of the case stays."}
+	filesErased    = refusal{http.StatusConflict, "out_of_order", "The files of this case are ordered to be erased, so there is no file to give. The record of the case stays."}
 	noList         = refusal{http.StatusUnprocessableEntity, "revocation_list", "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."}
 )
 

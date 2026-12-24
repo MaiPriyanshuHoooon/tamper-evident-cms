@@ -302,11 +302,12 @@ You can correct a mistake from the acceptance of the case until its release. The
   3. Give the reason. Choose what is to be done with the media (clear, purge or destroy, after NIST SP 800-88), who does it, and the Team Lead.
   4. Select **Sign with DSC**. The Team Lead finds the order under "Waiting for your signature" and signs.
   - "The retention period is over" is accepted only after the last day kept, in IST.
+  - Nobody who worked on the case signs the order: not its Investigating Officer, not an analyst who received, imaged, reported or re-sealed its items. The Lab Manager must also not be the person who did its technical review.
   - An acting officer cannot order or sign an erasure.
-  - The order cannot be taken back. The case shows **Erased** and cannot be reopened.
+  - The order cannot be taken back. The case shows **Erasure ordered** and cannot be reopened.
   - The files are removed when the administrator runs the erasure command. Until then the case page says how many files are still in the storage. Downloads are refused from the moment of the order.
   - A file that another case also names stays until that case is erased too.
-  - The record of the case, the signatures and the fingerprints stay. A court package can still be made. It holds no file and says that the files were erased.
+  - The record of the case, the signatures and the fingerprints stay. A court package can still be made. It holds no file and says that the files were ordered to be erased.
   - To register one of these files again for a new case, attach the file again.
   - The system does not clear or destroy a disk. The person named in the order does that.
 
@@ -482,14 +483,14 @@ cms-verify -auditor <Auditor's key> -root <root certificate> package.zip
 - That a certificate was not cancelled later from a date before the signature, unless you give that list with `-crl`.
 - The checks of the content of each step, such as whether a named officer held a role, were made by the Auditor when it received the step. The program does not repeat them.
 
-**A case whose files were erased** passes without reports. A `NOTE:` line says that the files were ordered to be erased. The certificate and the timeline give the ground.
+**A case whose files were ordered to be erased** passes without reports. A `NOTE:` line says that the files were ordered to be erased. The certificate and the timeline give the ground.
 
 **Making a package (laboratory).** The Auditor server records each package and printed certificate in its own audit log, with the number of blocks and the newest code of the case that was given out. The package is made for a released case, for the Lab Manager or the case's Investigating Officer. It is refused while the case is on hold, while a check of the case fails, or until the Auditor has checked every block of it (its next full check; a try that is too early asks for one).
 
 ## 9. Status words
 | Shown | Means |
 |---|---|
-| Erased | The files of the case were ordered to be erased. The record stays |
+| Erasure ordered | The files of the case were ordered to be erased. The case page says how many are still stored. The record stays |
 | ✓ Completed / Matches | Done, or the check passed |
 | ◌ Examination / In review | Work in progress |
 | 🕒 Awaiting | Waiting for the next person |
