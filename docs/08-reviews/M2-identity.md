@@ -97,3 +97,31 @@ Not yet: waiting for Priyanshu.
 
 ## Since then (2026-12-22)
 `feat(auth): sign-in endpoints with limits and a permanent sign-in record` addresses N9, S11 and, in S13, the limits and the unknown user. The KeyUsage part of S13 and S4 (revocation lists at sign-in) stay open. The M2 re-audit confirms this.
+
+## Review of the finished module (code-reviewer, Opus 5.6): CHANGES REQUIRED (read at 988e54b, 2026-12-24)
+It covers the signing program, the token layer, and what changed since the first review. "Run" means it was seen to happen.
+
+| # | Severity | Where | Finding | Shown by | Fixed in |
+|---|---|---|---|---|---|
+| C1 | **Blocking** | `signer/program.go`, `web/src/signer.ts`, `api/setup.go` | A file that takes more than 10 minutes to read can be neither picked nor signed. A 500 GB image takes about an hour, so step 6 cannot be finished for an ordinary disk. | Run | open (D-66) |
+| C2 | Should fix | `web/src/signer.ts` | After a page is loaded again, signing out does not end the sitting of the program. The token stays unlocked until 30 minutes idle. | Run | open |
+| C3 | Should fix | `signer/program.go`, `api.go`, `web/src/App.tsx` | One error of the token's driver signs the officer out, with the false message that the token was removed. | Run | open |
+| C4 | Should fix | `signer/window.go` | On a shared computer one officer can put aside the receipt warning of another. | Run | open |
+| C5 | Should fix | Technical specification, FR-ADM-04 | "The officer and the Auditor are told" of a user change is marked shipped but not built. | Read | open |
+| C6 | Minor | `signer/receipts.go` | A list of signed records that could not be saved is not tried again. | Run | open |
+| C7 | Minor | `token/token.go` | A token exchanged between two looks is not seen as removed. Nothing false can be signed. | Run | open |
+| C8 | Minor | `cmd/cms-signer/main.go` | The 30 idle minutes stop while the computer sleeps (Linux). | Read | open |
+| C9 | Minor | `web/src/signin.tsx` | "Cancel and start again" while the sign-in is checked does not cancel it. | Read | open |
+| C10 | Minor | `signer/receipts.go` | A small entry for each signature is kept until the program stops. | Read | open |
+| C11 | Minor | Phase file, this record, SDS §12 | Three statements are out of date. | Read | open |
+
+### The findings left open before
+- **Closed since:** N1, N2, N9, S4, S6, S7, S10, S11, S12, S13, KeyUsage of N11, R3 (at the Auditor).
+- **Open:** N3 (a session look-up that fails is not logged), N7 (`users.Rebuild` on a used system; no program calls it), N11 (a key of zeros is accepted; proposals never expire), S9 (one person with two DSCs), D-10, R2 (the installation page does not show who proposed).
+- **Accepted:** R4, R5 (D-9).
+
+### What is good and must stay
+- The bytes shown are the bytes signed. A click acts only on the request it was shown with, once. The PIN is in no address, answer or log. Receipts are checked against the exact signed bytes. No old test of the signing program was weakened.
+
+### Not checked
+- A real token, real sleep, Windows, `users/acting.go` (it belongs to M10).

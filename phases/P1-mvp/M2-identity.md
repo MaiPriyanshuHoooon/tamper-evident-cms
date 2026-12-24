@@ -26,8 +26,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | FR-ADM-04 | One person alone is refused; both steps are blocks | `feat(users): two-person user changes as ledger blocks; users table rebuilt from blocks` |
 
 ## Module review
-- Code review: first parts passed (`docs/08-reviews/M2-identity.md`); a review of the finished module is being done
-- Security audit: the same
+- Code review: first parts passed (`docs/08-reviews/M2-identity.md`); the finished module: one blocking finding, being fixed
+- Security audit: first parts passed; the finished module follows the fixes
 
 ## Notes
 - Technical specification: FR-SIG-01, FR-SIG-02 and FR-ADM-04 stay *planned* until wired in end to end (code review N10): attaching the chain and list at signing waits for F2.5; the receipt check is wired in M6; telling the officer and the Auditor of a user change comes with notifications.

@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M6; the fixes of the security audit of M7; the review and audit of the finished M2; M11 F11.1 and F11.2; M9 F9.1. Then: the rest of M5 F5.5; M9 F9.3, F9.4; M10 F10.4.
+- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M6; the fixes of the security audit of M7; the fixes of the code review of M2; M11 F11.1 and F11.2; M9 F9.1. Then: the rest of M5 F5.5; M9 F9.3, F9.4; M10 F10.4.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -626,6 +626,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-66 · Large disk images at signing (M2 review, C1) — 2026-12-24
+- **Question:** the signing program reads a file when it is picked and once more at the click on "Sign". Every step had 10 minutes. A 500 GB image needs about an hour for one reading.
+- **Chosen:** the time does not run while a file is read, and the page shows the progress. A file that was read quickly is read again at signing, as before. A file that took long is not read twice: the program keeps it open, and signs only if its size and time of change are the same. The signing window says so.
+- **What it means:** the officer signs "this file had this fingerprint when I read it", which stays true. A change after the reading that also sets back the time of the file would not be seen at signing. It is seen at the next comparison of the fingerprint.
+
 ### [ ] D-65 · Acting officers (F10.1, ADR-035) — 2026-12-23
 - **Who appoints:** the Super Admin proposes. The Lab Manager confirms for a Team Lead, the Auditor confirms for the Lab Manager. The same two end it early.
 - **What it gives:** case work only (Q28). Nobody can do both sides of a step, once as self and once acting.
@@ -1036,7 +1041,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8) — fixed, S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9) — fixed, S3 (photograph fingerprints have no algorithm name; was N6) — fixed. Orchestrator note: in `audit_s3_test.go` the "alg not text" case uses `int64(256)` (the ledger accepts only int64 numbers) and the "alg null" case stops at the ledger, which refuses null content before Register or Project can see it (D-14). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixed in 036eaf9 (S3), a9df249 (S1), 6a58ed0 (S2).
 - **Re-audit:** PASS. New non-blocking: R1 (`Open` reader checks the hash only at EOF; a read by length then Close does not check) — fixed in `fix(storage): closing a file checks the rest of it (M3 re-audit R1)`, R2 (a row with the right path but wrong size or type stays; Register only checks the row exists), R3 (one bad row stops all user changes; see D-15), R4 (Save hashes the whole ledger under the lock; Rebuild checks the chain twice).
 
-### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94)
+### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94); review of the finished module: one blocking finding, being fixed (2026-12-24)
 - **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
 - **Security fixes:** S1, S2, S3, S5, S8 (`fix(identity): close security audit S1-S3, S5, S8`). Re-audit: S1–S3, S5, S8 closed; new blocking R1 (installation window lets two outside DSCs confirm an analyst) fixed in `fix(users): installation proposes only the three first roles and ends only with every participant active`; R2–R4 open (ceremony order, back-dated `saved_at` until M6 receipts, S5 guard only for nil check).
 - **Findings left open:** code review N1–N3, N7, N9, N11; security S4, S6, S7, S9–S13 (brute-force limits, timing, KeyUsage must close before the sign-in endpoint opens).
