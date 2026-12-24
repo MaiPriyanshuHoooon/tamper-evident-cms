@@ -987,7 +987,7 @@ This command shows capital letters with colons. The system shows small letters w
 - When installation has ended, these steps can never be opened again. The sign-in page no longer offers them.
 - The Auditor checks the first blocks before the system is used (**Hash-chained ledger** on the Auditor server's pages, after sections 10.2 and 11.3).
 - If a mistake is made and installation cannot end, throw away the database and start again. Do this only before go-live.
-- Every later user is proposed and confirmed by two people (see the user guide).
+- Every later user is proposed and confirmed by two people (see the user guide). For these, the **DSC certificate file** is chosen on the page, not read from the token. It is one PEM file with the officer's certificate first and then the certificate of the authority that issued it, for example `cat officer.pem issuer.pem > officer-chain.pem`. A file with the officer's certificate alone is refused ("does not lead to an installed root").
 
 ### 11.3 Password and authenticator device
 Each person does this alone. Nobody else looks at the screen. It is the same for every officer added later.
