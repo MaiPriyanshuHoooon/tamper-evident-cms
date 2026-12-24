@@ -119,7 +119,7 @@ func (g Guard) SyncHolds(ctx context.Context) (int, error) {
 		if err != nil {
 			return fail(saved, err)
 		}
-		// A later block of a hold stands on the earlier one; those of other holds do not.
+		// A later block of a hold or of a window stands on the earlier one; the others do not.
 		if stopped[key] {
 			continue
 		}
@@ -138,23 +138,32 @@ func (g Guard) SyncHolds(ctx context.Context) (int, error) {
 	return saved, nil
 }
 
-// holdKey names one hold: the alert it came from and its case, empty for the whole ledger.
+// holdKey names what a later block stands on: a hold, by the alert it came from and its case, empty for the whole
+// ledger; or a maintenance window, whose closing stands on its opening. A text of neither stands alone, by its ID.
 type holdKey struct {
 	alert   int64
 	caseRef string
+	window  int64
+	alone   string
 }
 
 func holdKeyOf(content []byte) (holdKey, error) {
 	var c struct {
 		Case string `json:"case"`
+		ID   string `json:"id"`
 		Data struct {
-			Alert int64 `json:"alert_no"`
+			Alert  int64 `json:"alert_no"`
+			Window int64 `json:"window"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(content, &c); err != nil {
 		return holdKey{}, err
 	}
-	return holdKey{c.Data.Alert, c.Case}, nil
+	key := holdKey{alert: c.Data.Alert, caseRef: c.Case, window: c.Data.Window}
+	if key.alert == 0 && key.window == 0 {
+		key.alone = c.ID
+	}
+	return key, nil
 }
 
 // saveHoldBlock checks and saves one system block. saved is false when it was saved before.
