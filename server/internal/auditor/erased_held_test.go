@@ -45,3 +45,22 @@ func TestCheckFiles_AnOrderHeldWithoutAReceiptExcusesNothing_FR_RET_02_FR_WF_10(
 		}
 	}
 }
+
+func TestCheckFiles_ARunOverAStoreEmptiedByRightIsFinished_FR_RET_02_FR_AUD_07(t *testing.T) {
+	t.Parallel()
+	s := twoReleased(t)
+	s.c.Push(s.c.DSC(audittest.LM, caseB, "item.kept", keptBoth()))
+	s.erase(t, caseA)
+	s.erase(t, caseB)
+	s.removeAll(t, s.dir)
+	s.clk.advance(31 * day)
+	s.run(t)
+	var state string
+	if err := s.admin.QueryRow(`SELECT state FROM file_runs ORDER BY id DESC LIMIT 1`).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	if state != "finished" {
+		t.Errorf("the run is %q, want finished", state)
+	}
+	s.wantAlerts(t)
+}

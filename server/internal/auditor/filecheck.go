@@ -249,7 +249,7 @@ func (a *Auditor) readFiles(ctx context.Context, pace *storage.Pace, dir string,
 			// An erasure can be ordered and the file removed while the run goes on.
 			now, err := a.namedFiles(ctx)
 			if now == nil {
-				return out, err
+				return out, "", err
 			}
 			if now[sha].erased {
 				continue
