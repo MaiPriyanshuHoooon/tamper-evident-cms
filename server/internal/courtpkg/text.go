@@ -198,8 +198,9 @@ func items(out *bytes.Buffer, data json.RawMessage) {
 	}
 }
 
-// amendment writes why a case was reopened, and what an amended report says changed (FR-WF-16). Nothing is
-// written for other blocks, so the text of a package without a reopening is what it always was.
+// amendment writes why a case was reopened and what an amended report says changed (FR-WF-16), and what a
+// retention period or an erasure order says (FR-RET-02). Nothing is written for other blocks, so the text of a
+// package without them is what it always was.
 func amendment(out *bytes.Buffer, action string, data json.RawMessage) {
 	var d struct {
 		Reason    string

@@ -37,7 +37,7 @@ Every point raised about the first pipeline (now replaced by `../reference/CMS-P
 | G-17 | Evidence custodian, vault location and barcodes | Left out | Malkhana integration is excluded on instruction. This covers the custodian role, barcodes, vault location and check-out inside the laboratory. Person-to-person handovers are still signed and recorded, with who handed over | FR-WF-02, FR-WF-14 | — |
 | G-18 | Condition and power state of the device not recorded | Fixed | Recorded at seizure and at arrival, with photographs | FR-ITEM-06 | P1 |
 | G-19 | Workflow stops at report release | Fixed | Step 11: re-seal. Step 12: IO signs for the returned item | FR-WF-13, FR-WF-14 | P1 |
-| G-20 | No retention, disposal or secure erasure | Planned | Retention period for each case; erasure on two signatures, following NIST SP 800-88 | FR-RET-02 | P3 |
+| G-20 | No retention, disposal or secure erasure | Planned | Retention period for each case; erasure on two signatures. The software deletes the files; the order names how the media are to be handled after NIST SP 800-88, and who does it | FR-RET-02 | P3 |
 | G-21 | No acting officer when one is on leave | Planned | Named acting officer for fixed dates; every action shows "acting for" | FR-AUTH-06 | P2 |
 | G-22 | A whole case goes to one analyst | Fixed | Each item is assigned separately; review starts when all items are reported | FR-WF-04, FR-WF-12 | P1 |
 | G-23 | Workload counted by open cases only | Dropped | The Team Lead knows the staff; the assignment screen shows each analyst's open items. Weights for size and difficulty would be guesswork | FR-WF-04 | — |
@@ -75,7 +75,7 @@ Every point raised about the first pipeline (now replaced by `../reference/CMS-P
 | G-43 | Network isolation and shielded bag not recorded | Fixed | Flight mode and shielded bag recorded at seizure and at arrival | FR-ITEM-06 | P1 |
 | G-44 | Arrival photographs not mandatory | Fixed | Required at seizure and at arrival | FR-ITEM-06 | P1 |
 | G-45 | Seal impression at re-sealing | Fixed | New seal number and impression both recorded | FR-WF-13 | P1 |
-| G-46 | Court-ordered erasure | Planned | Files erased after the retention period or on a court order, with two signatures | FR-RET-02 | P3 |
+| G-46 | Court-ordered erasure | Planned | Files of a closed case deleted by a command of the server after the retention period or on a court order, with two signatures; the ledger record and fingerprints stay | FR-RET-02 | P3 |
 | G-47 | One consolidated report for a case with several analysts | Fixed | The reports of all items are released together as one case report | FR-WF-08 | P1 |
 | G-48 | Training and proficiency-test dates; reviewer's competence | Dropped | Same reason as G-28: the laboratory's own records | FR-WF-07 | — |
 | G-49 | Full trail of review comments | Fixed | Every return reason and review comment is a ledger block. Separate review checklists are not built | FR-WF-07 | P1 |

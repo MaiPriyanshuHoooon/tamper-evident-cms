@@ -31,7 +31,8 @@ type Guard struct {
 	DB *sql.DB
 	// Auditor asks the Auditor server and checks its receipts.
 	Auditor *feed.Sender
-	// Files is needed by Apply and CheckDownload only.
+	// Files is for what reads, looks for or removes a stored file: Apply, CheckDownload, NamesStored, FilesLeft
+	// and Erase.
 	Files *storage.Store
 	Roots *x509.CertPool
 	Lists *auth.RevocationLists
