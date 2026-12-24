@@ -2,13 +2,21 @@
 // made here, so what a click decides is tested; the clicks themselves were checked in a browser.
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { changePage } from "./App";
 import { isSigning, whileSigning } from "./busy";
 import { draftBody, leaveItem, withOpenItem, type Doc } from "./intake";
 import { EMPTY_DETAILS, newItem } from "./intakeData";
 import { fromDraft, type Draft } from "./reopen";
-import { settled, shownState, type Outcome } from "./motion";
+import { LabAlertsView } from "./labAlerts";
+import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
+
+vi.mock("./signer", async (actual) => ({
+  ...(await actual<typeof import("./signer")>()),
+  hasSitting: () => true,
+  sign: vi.fn(async (contents: string[]) => ({ chain: ["CERT"], signatures: contents.map(() => "SIG") })),
+}));
 
 const html = (el: React.ReactElement) => renderToString(el).replaceAll("<!-- -->", "");
 const me = { user_id: "u", role: "io" as const, name: "N" };
@@ -22,6 +30,27 @@ function held() {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+/** What a component draws, as elements, so that a test can reach what a click would call. */
+function drawn(draw: () => ReactNode): ReactNode {
+  let out: ReactNode;
+  const Probe = () => ((out = draw()), null);
+  renderToString(<Probe />);
+  return out;
+}
+type Found = ReactElement<Record<string, any>>;
+function all(node: ReactNode, is: (e: Found) => boolean): Found[] {
+  if (Array.isArray(node)) return node.flatMap((n) => all(n, is));
+  if (!isValidElement(node)) return [];
+  const e = node as Found;
+  return [...(is(e) ? [e] : []), ...Object.values(e.props).flatMap((v) => all(v as ReactNode, is))];
+}
+/** Draws the component of this name that is inside `node`. */
+function into(node: ReactNode, name: string): ReactNode {
+  const [e] = all(node, (x) => typeof x.type === "function" && x.type.name === name);
+  if (!e) throw new Error(`${name} is not drawn`);
+  return drawn(() => (e.type as (p: unknown) => ReactNode)(e.props));
+}
 
 describe("C3: while an act runs", () => {
   it("the button stays busy whatever changes in the form", () => {
@@ -132,5 +161,23 @@ describe("C5: the draft holds the open item", () => {
     // A certificate alone, or a typed lock alone, is something.
     expect(withOpenItem([], newItem("sim", "A"), [partA], noLock)).toHaveLength(1);
     expect(withOpenItem([], newItem("mobile", "A"), [], { kind: "pin", value: "1" })).toHaveLength(1);
+  });
+});
+
+describe("C8: a release of a hold is signed", () => {
+  const incident = { alert: 7, case_ref: "318/2026", since: "2026-12-15T09:00:00Z", differences: [], content: "Q09OVEVOVA==" };
+
+  it("shows the answer and reads nothing again by itself, so the button does not come back", async () => {
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
+    const reread = vi.fn();
+    const view = drawn(() => LabAlertsView({ data: { alerts: [], incidents: [incident] }, onChanged: reread }));
+    const [button] = all(into(view, "Incident"), (e) => e.type === ActionButton);
+    expect(button!.props.once).toBe(true);
+    expect(await button!.props.act()).toMatchObject({ ok: true, message: expect.stringContaining("Signed.") });
+    expect(reread).not.toHaveBeenCalled();
+    // The officer reads the page again when the answer has been read.
+    const [refresh] = all(view, (e) => e.type === "button" && e.props.children === "Refresh");
+    refresh!.props.onClick();
+    expect(reread).toHaveBeenCalledOnce();
   });
 });

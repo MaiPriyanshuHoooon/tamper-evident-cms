@@ -43,7 +43,7 @@ export async function signRelease(incident: LabIncident, signal: AbortSignal): P
   }
 }
 
-function Incident({ incident, onChanged }: { incident: LabIncident; onChanged?: () => void }) {
+function Incident({ incident }: { incident: LabIncident }) {
   const [read, setRead] = useState(false);
   const leave = useLeaveSignal();
   const scope = incident.case_ref ? `Case ${incident.case_ref}` : "Whole ledger";
@@ -67,11 +67,8 @@ function Incident({ incident, onChanged }: { incident: LabIncident; onChanged?: 
             once
             disabled={!read}
             resetKey={incident.content}
-            act={async () => {
-              const outcome = await signRelease(incident, leave());
-              if (outcome.ok) onChanged?.();
-              return outcome;
-            }}
+            // Nothing is read again here: the answer stays on the screen until the officer selects "Refresh".
+            act={() => signRelease(incident, leave())}
           >
             Sign with DSC and release the hold
           </ActionButton>
@@ -89,10 +86,12 @@ function Incident({ incident, onChanged }: { incident: LabIncident; onChanged?: 
 export function LabAlertsView({ data, onChanged }: { data: LabAlerts; onChanged?: () => void }) {
   return (
     <>
-      <PageHead trail="Home › Alerts" title="Alerts" />
+      <PageHead trail="Home › Alerts" title="Alerts">
+        {onChanged && <button type="button" className="btn" onClick={onChanged}>Refresh</button>}
+      </PageHead>
       <div className="stack">
         {data.incidents.map((i) => (
-          <Incident key={`${i.alert} ${i.case_ref}`} incident={i} onChanged={onChanged} />
+          <Incident key={`${i.alert} ${i.case_ref}`} incident={i} />
         ))}
         <Card title="Alerts, the newest first">
           <Table
