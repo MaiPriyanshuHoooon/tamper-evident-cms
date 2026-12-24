@@ -780,6 +780,7 @@ Two commands and a file between them. The Auditor server opens no new connection
   3. Only then does the server decrypt and show the value, once, with `Cache-Control: no-store`.
   4. If the value cannot be decrypted, the block stays and the analyst is told that nothing was shown.
 - Only this route writes `secret.revealed`. A rebuild judges such a block from the ledger alone.
+- **Analyst's queue:** `GET /api/dashboard` marks with `reveal` each own item whose reveal the server would take now (the transition table, no hold, a stored secret of the latest registration). `next` is the first item on which the analyst can receive, image, report or re-seal, judged by the same table.
 - Each reveal is a DSC action (one click on "Sign") and makes a new block. Everyone else, including the IO, sees "Held, hidden".
 
 ## 10. Workflow state machine

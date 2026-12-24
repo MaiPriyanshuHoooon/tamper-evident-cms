@@ -65,6 +65,18 @@ export function PinShown({ secret, onHide }: { secret: string; onHide: () => voi
   );
 }
 
+/** A held secret that cannot be revealed now. */
+export function HeldPin() {
+  return (
+    <div className="row">
+      <span className="grow">
+        <strong className="held"><Icon name="lock" size={16} />Held, hidden</strong>
+        <span className="sub">It can be revealed after you receive the item, until your report is signed, and not while the case is on hold.</span>
+      </span>
+    </div>
+  );
+}
+
 export function RevealPin({ caseRef, mark }: { caseRef: string; mark: string }) {
   const [secret, setSecret] = useState("");
   const leave = useLeaveSignal();

@@ -5,7 +5,7 @@ import { formatDate, formatDateTime, formatToday, initials } from "./format";
 import { Icon } from "./icons";
 import { ActionButton } from "./motion";
 import { href, type PageId } from "./nav";
-import { RevealPin } from "./reveal";
+import { HeldPin, RevealPin } from "./reveal";
 import { downloadReport, SignButton, useLeaveSignal, type Signable } from "./sign";
 import { caseStatus, isProblem, itemStatus, Status } from "./status";
 import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
@@ -295,9 +295,14 @@ export function AnalystDashboardView({ data, now, waiting }: { data: AnalystDash
               ]}
             />
           </Card>
-          {next?.lock_held && (
+          {data.items.filter((i) => i.reveal).map((i) => (
+            <Card key={`${i.case_ref} ${i.mark}`} title={`Lock PIN · ${i.case_ref}, item ${i.mark}`}>
+              <RevealPin caseRef={i.case_ref} mark={i.mark} />
+            </Card>
+          ))}
+          {next?.lock_held && !data.items.some((i) => i.reveal && i.case_ref === next.case_ref && i.mark === next.mark) && (
             <Card title={`Lock PIN · ${next.case_ref}, item ${next.mark}`}>
-              <RevealPin key={`${next.case_ref} ${next.mark}`} caseRef={next.case_ref} mark={next.mark} />
+              <HeldPin />
             </Card>
           )}
         </div>

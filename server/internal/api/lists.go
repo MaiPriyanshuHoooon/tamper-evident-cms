@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -566,6 +567,10 @@ func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	shownNow, err := revealable(ctx, tx, list, userID)
+	if err != nil {
+		return nil, err
+	}
 	critical, onHold, back := 0, 0, 0
 	items := []m{}
 	var next, heldNext m
@@ -591,22 +596,98 @@ func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, erro
 			row := m{"case_ref": c.ref, "mark": i.mark, "description": i.description, "priority": c.priority(),
 				"status": i.status, "on_hold": c.onHold}
 			optional(row, "due_date", c.due)
+			if shownNow[itemKey{c.ref, i.mark}] {
+				row["reveal"] = true
+			}
 			items = append(items, row)
+			if !analystCanWork(c, i) {
+				continue
+			}
 			work := m{"case_ref": c.ref, "mark": i.mark, "lock_held": i.lockHeld && c.reopened == nil, "steps": itemSteps(c, i)}
 			if !c.onHold && next == nil {
 				next = work
-			} else if heldNext == nil {
+			} else if c.onHold && heldNext == nil {
 				heldNext = work
 			}
 		}
 	}
 	out := m{"items_with_me": len(items), "critical": critical, "on_hold": onHold, "returned": back, "items": items}
 	if next == nil {
-		next = heldNext // every item is held: show the first
+		next = heldNext // every item with work is held: show the first
 	}
 	if next != nil {
 		out["next"] = next
 	}
+	return out, nil
+}
+
+// accepts reports whether the workflow takes the action on this item now (workflow.Next, the one rule). A hold is
+// judged apart, by onHold.
+func accepts(c *listedCase, i listedItem, action string) bool {
+	s := workflow.State{Case: workflow.CaseState(c.status), Items: map[string]workflow.ItemState{}}
+	for _, o := range c.items {
+		s.Items[o.mark] = workflow.ItemState(o.status)
+	}
+	if c.reopened != nil {
+		s.Reopened = map[string]workflow.ItemState{}
+		for _, mark := range c.reopened {
+			s.Reopened[mark] = s.Items[mark]
+		}
+	}
+	_, err := workflow.Next(s, workflow.Action{Name: action, Items: []string{i.mark}, Upload: i.kind == "digital_files"})
+	return err == nil
+}
+
+// analystCanWork reports whether the analyst of the item has a step to take on it, were its case not held. An
+// uploaded file has no seal, so nothing is re-sealed.
+func analystCanWork(c *listedCase, i listedItem) bool {
+	return accepts(c, i, "items.received") || accepts(c, i, "item.imaged") || accepts(c, i, actionReport) ||
+		i.kind != "digital_files" && accepts(c, i, actionResealed)
+}
+
+type itemKey struct{ ref, mark string }
+
+// revealable are the items of the analyst whose lock secret can be revealed now: the workflow takes the reveal
+// (workflow.Next), the case is not held and a secret is stored under the latest registration (workflow.RevealSecret).
+func revealable(ctx context.Context, tx *sql.Tx, list []*listedCase, userID string) (map[itemKey]bool, error) {
+	out := map[itemKey]bool{}
+	var refs []string
+	for _, c := range list {
+		for _, i := range c.items {
+			if !c.onHold && i.analyst == userID && i.lockHeld && accepts(c, i, actionRevealed) {
+				out[itemKey{c.ref, i.mark}] = true
+				refs = append(refs, c.ref)
+			}
+		}
+	}
+	if len(refs) == 0 {
+		return out, nil
+	}
+	latest, err := lastOf(ctx, tx, refs, actionRegistered)
+	if err != nil {
+		return nil, err
+	}
+	again, err := lastOf(ctx, tx, refs, actionResubmitted)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(latest, again)
+	stored := map[itemKey]bool{}
+	err = rows(ctx, tx, func(r *sql.Rows) error {
+		var k itemKey
+		var registration int64
+		if err := r.Scan(&k.ref, &k.mark, &registration); err != nil {
+			return err
+		}
+		if registration == latest[k.ref].n {
+			stored[k] = true
+		}
+		return nil
+	}, `SELECT case_ref, mark, registration FROM item_secrets WHERE case_ref = ANY($1::text[])`, refs)
+	if err != nil {
+		return nil, err
+	}
+	maps.DeleteFunc(out, func(k itemKey, _ bool) bool { return !stored[k] })
 	return out, nil
 }
 

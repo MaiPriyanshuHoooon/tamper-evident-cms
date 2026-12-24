@@ -353,7 +353,7 @@ export interface AnalystDashboard {
   critical: number;
   on_hold: number;
   returned: number;
-  items: { case_ref: string; mark: string; description: string; priority: Priority; due_date?: string; status: string; on_hold: boolean }[];
+  items: { case_ref: string; mark: string; description: string; priority: Priority; due_date?: string; status: string; on_hold: boolean; /** The lock secret can be revealed now. */ reveal?: boolean }[];
   next?: { case_ref: string; mark: string; lock_held: boolean; steps: { label: string; state: "done" | "current" | "todo"; at?: string; hint?: string }[] };
 }
 
