@@ -52,7 +52,7 @@ func run(ctx context.Context, driver, origin, auditorOrigin string, port int, au
 	defer func() { err = errors.Join(err, tk.Close()) }()
 
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
-	p, err := signer.New(signer.Config{Token: tk, Origin: origin, AuditorOrigin: auditorOrigin, Addr: addr, Now: time.Now, Open: openBrowser, Auditor: link})
+	p, err := signer.New(signer.Config{Token: tk, Origin: origin, AuditorOrigin: auditorOrigin, Addr: addr, Now: wallClock, Open: openBrowser, Auditor: link})
 	if err != nil {
 		return err
 	}
@@ -121,6 +121,10 @@ func run(ctx context.Context, driver, origin, auditorOrigin string, port int, au
 		}
 	}
 }
+
+// wallClock is the computer's clock without Go's monotonic reading, which on Linux stands still while the
+// computer sleeps: the 30 idle minutes (FR-AUTH-05) count the time asleep too.
+func wallClock() time.Time { return time.Now().Round(0) }
 
 // openBrowser shows the window in the officer's browser. Its output is thrown
 // away: it could repeat the address, which holds the window's secret.

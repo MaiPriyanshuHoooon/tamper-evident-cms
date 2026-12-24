@@ -265,7 +265,8 @@ func (p *Program) expire() error {
 	// limit: idle counts only what this program sees (sign and file requests,
 	// clicks in its window), not work in the CMS page, so it can lock a little
 	// earlier than SDS 3.7 says. The page would have to report use.
-	if p.unlocked && now.Sub(p.lastUse) >= idleLimit {
+	// A clock that was set back would otherwise keep the token unlocked for longer; a small correction does not lock.
+	if idle := now.Sub(p.lastUse); p.unlocked && (idle >= idleLimit || idle < -time.Minute) {
 		return p.lock()
 	}
 	return nil
