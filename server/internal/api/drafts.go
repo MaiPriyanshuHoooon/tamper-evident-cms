@@ -2,16 +2,18 @@ package api
 
 // Case drafts (FR-CASE-01, D-35): what an IO has typed of a registration that is not signed yet. A draft is not
 // evidence. A device lock secret goes in on its own, is encrypted at once and never comes back (FR-ITEM-05); when
-// the case is registered it moves to item_secrets in the block's transaction and the draft is deleted.
+// the case is registered it moves to item_secrets in the block's transaction and the signed draft is deleted.
 
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"time"
 
@@ -133,8 +135,8 @@ func (d *drafts) list(w http.ResponseWriter, r *http.Request, sess *auth.Session
 	writeJSON(w, m{"drafts": out})
 }
 
-// read answers with one of the user's own drafts as it was saved, and the marks of the items whose lock secret is
-// held. A secret, sealed or not, is never sent (FR-ITEM-05).
+// read answers with one of the user's own drafts as it was saved, the marks of the items whose lock secret is
+// held and the name of each held secret. A secret, sealed or not, is never sent (FR-ITEM-05).
 func (d *drafts) read(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 	id := r.PathValue("id")
 	var body, locks []byte
@@ -149,9 +151,10 @@ func (d *drafts) read(w http.ResponseWriter, r *http.Request, sess *auth.Session
 	var out struct {
 		ID string `json:"id"`
 		draftForm
-		Locked []string `json:"locked"`
+		Locked []string          `json:"locked"`
+		Refs   map[string]string `json:"lock_ids"`
 	}
-	var sealed map[string]json.RawMessage
+	var sealed map[string]sealedLock
 	if err == nil {
 		err = errors.Join(json.Unmarshal(body, &out.draftForm), json.Unmarshal(locks, &sealed))
 	}
@@ -159,7 +162,10 @@ func (d *drafts) read(w http.ResponseWriter, r *http.Request, sess *auth.Session
 		refuse(w, err)
 		return
 	}
-	out.ID, out.Locked = id, append([]string{}, slices.Sorted(maps.Keys(sealed))...)
+	out.ID, out.Locked, out.Refs = id, append([]string{}, slices.Sorted(maps.Keys(sealed))...), map[string]string{}
+	for mark, l := range sealed {
+		out.Refs[mark] = l.ref()
+	}
 	writeJSON(w, out)
 }
 
@@ -183,6 +189,9 @@ type sealedLock struct {
 	Ciphertext []byte `json:"ciphertext"`
 }
 
+// ref names one stored secret: a secret sent again has another name. It tells nothing about the secret.
+func (l sealedLock) ref() string { return hex.EncodeToString(l.Nonce) }
+
 func (d *drafts) lock(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 	var f struct {
 		Kind  string `json:"kind"`
@@ -196,23 +205,25 @@ func (d *drafts) lock(w http.ResponseWriter, r *http.Request, sess *auth.Session
 		return
 	}
 	id, mark := r.PathValue("id"), r.PathValue("mark")
-	if err := d.seal(r.Context(), sess.UserID, id, mark, f.Kind, []byte(f.Value)); err != nil {
+	ref, err := d.seal(r.Context(), sess.UserID, id, mark, f.Kind, []byte(f.Value))
+	if err != nil {
 		refuse(w, err)
 		return
 	}
+	w.Header().Set("Cms-Lock", ref)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// seal stores the secret, encrypted, for an item that the user's draft lists.
-func (d *drafts) seal(ctx context.Context, userID, id, mark, kind string, secret []byte) error {
+// seal stores the secret, encrypted, for an item that the user's draft lists, and returns its name.
+func (d *drafts) seal(ctx context.Context, userID, id, mark, kind string, secret []byte) (string, error) {
 	defer clear(secret)
 	var body []byte
 	err := d.cfg.DB.QueryRowContext(ctx, `SELECT body FROM drafts WHERE id = $1 AND io = $2`, id, userID).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
-		return notFound
+		return "", notFound
 	}
 	if err != nil {
-		return fmt.Errorf("read a draft: %w", err)
+		return "", fmt.Errorf("read a draft: %w", err)
 	}
 	var form struct {
 		Items []struct {
@@ -226,80 +237,129 @@ func (d *drafts) seal(ctx context.Context, userID, id, mark, kind string, secret
 		}) bool {
 			return i.Mark == mark
 		}) {
-		return notFound
+		return "", notFound
 	}
 	if d.cfg.LockKey.ID == "" {
-		return errors.New("no key for lock secrets is configured")
+		return "", errors.New("no key for lock secrets is configured")
 	}
 	nonce, ct, err := secrets.SealDraft(d.cfg.LockKey, id, mark, secret)
 	if err != nil {
-		return err
+		return "", err
 	}
-	stored, err := json.Marshal(sealedLock{kind, d.cfg.LockKey.ID, nonce, ct})
+	l := sealedLock{kind, d.cfg.LockKey.ID, nonce, ct}
+	stored, err := json.Marshal(l)
 	if err != nil {
-		return err
+		return "", err
 	}
 	res, err := d.cfg.DB.ExecContext(ctx, `UPDATE drafts SET locks = jsonb_set(locks, ARRAY[$3], $4::jsonb), updated_at = $5
 		WHERE id = $1 AND io = $2`, id, userID, mark, string(stored), d.cfg.Now())
-	return changedOne(res, err, notFound)
+	return l.ref(), changedOne(res, err, notFound)
 }
 
-// endDrafts runs in the transaction of a registration block of userID: it stores the lock secrets of that user's
-// drafts of the case under this registration, the newest draft first, and deletes those drafts.
-func (a *actions) endDrafts(userID string, c signedContent, now time.Time) ledger.CheckFunc {
+// signedDraft is what the page says of the draft it signs: its ID, "" when the form was never saved, and the name of
+// the lock secret that the form holds for each item. Neither is part of the signed content.
+type signedDraft struct {
+	ID    string            `json:"id"`
+	Locks map[string]string `json:"locks"`
+}
+
+// lockNotHeld refuses a registration whose lock secret is not the one that goes with what is signed.
+func lockNotHeld(mark string) refusal {
+	return refusal{http.StatusConflict, "draft_lock", "The device lock PIN or pattern of item " + mark +
+		" that belongs to this form is not held any more: the draft was changed or removed, perhaps in another tab or " +
+		"window. Open that item, type the PIN or pattern again and save the item, then sign again."}
+}
+
+var whichDraft = refusal{http.StatusConflict, "draft_lock", "You have more than one saved draft of this case, so it is " +
+	"not known which device lock PIN or pattern is meant. Load the page again, open the right draft from My cases and sign there."}
+
+// endDraft runs in the transaction of a registration block of userID. It stores the lock secrets of the draft that is
+// signed under this registration and deletes that draft, and no other. named is nil for a page of an older version:
+// then the one draft of the case is taken, and its secrets only for items that are exactly as signed. others is set to
+// the number of drafts of the case that are left.
+func (a *actions) endDraft(userID string, c signedContent, named *signedDraft, others *int, now time.Time) ledger.CheckFunc {
 	return func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 		data, err := cases.ParseData(c.Data, now)
 		if err != nil {
 			return err
 		}
-		held := map[string]bool{}
+		var held []string
 		for _, it := range data.Items {
-			held[it.Mark] = it.LockHeld
-		}
-		rows, err := tx.QueryContext(ctx, `DELETE FROM drafts WHERE io = $1 AND case_ref = $2
-			RETURNING id, locks, updated_at`, userID, c.Case)
-		if err != nil {
-			return fmt.Errorf("end the drafts: %w", err)
-		}
-		defer rows.Close()
-		type draft struct {
-			id      string
-			locks   map[string]sealedLock
-			updated time.Time
-		}
-		var ended []draft
-		for rows.Next() {
-			var d draft
-			var raw []byte
-			if err := rows.Scan(&d.id, &raw, &d.updated); err != nil {
-				return fmt.Errorf("end the drafts: %w", err)
+			if it.LockHeld {
+				held = append(held, it.Mark)
 			}
-			if err := json.Unmarshal(raw, &d.locks); err != nil {
-				return fmt.Errorf("end the drafts: %w", err)
+		}
+		var id string
+		switch {
+		case named == nil:
+			var n int
+			err := tx.QueryRowContext(ctx, `SELECT count(*), coalesce(min(id), '') FROM drafts WHERE io = $1 AND case_ref = $2`,
+				userID, c.Case).Scan(&n, &id)
+			if err != nil {
+				return fmt.Errorf("end a draft: %w", err)
 			}
-			ended = append(ended, d)
+			if n > 1 {
+				if len(held) > 0 {
+					return whichDraft
+				}
+				id = ""
+			}
+		case utf8NoNUL(named.ID):
+			id = named.ID
 		}
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("end the drafts: %w", err)
+		var body, raw []byte
+		locks := map[string]sealedLock{}
+		err = tx.QueryRowContext(ctx, `SELECT body, locks FROM drafts WHERE id = $1 AND io = $2 FOR UPDATE`, id, userID).Scan(&body, &raw)
+		if err == nil {
+			err = json.Unmarshal(raw, &locks)
 		}
-		slices.SortFunc(ended, func(x, y draft) int { return y.updated.Compare(x.updated) })
-		for _, d := range ended {
-			for mark, l := range d.locks {
-				if !held[mark] {
-					continue
-				}
-				secret, err := secrets.OpenDraft(a.cfg.LockKey, d.id, mark, l.Nonce, l.Ciphertext)
-				if err != nil {
-					return err
-				}
-				err = secrets.SealNew(ctx, tx, a.cfg.LockKey, c.Case, mark, next.N, secret)
-				clear(secret)
-				if err != nil {
-					return err
-				}
-				delete(held, mark) // one secret for each item
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("end a draft: %w", err)
+		}
+		for _, mark := range held {
+			l, ok := locks[mark]
+			if !ok || named != nil && l.ref() != named.Locks[mark] || named == nil && !sameItem(body, c.Data, mark) {
+				return lockNotHeld(mark)
+			}
+			secret, err := secrets.OpenDraft(a.cfg.LockKey, id, mark, l.Nonce, l.Ciphertext)
+			if err != nil {
+				return err
+			}
+			err = secrets.SealNew(ctx, tx, a.cfg.LockKey, c.Case, mark, next.N, secret)
+			clear(secret)
+			if err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM drafts WHERE id = $1 AND io = $2`, id, userID); err != nil {
+			return fmt.Errorf("end a draft: %w", err)
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM drafts WHERE io = $1 AND case_ref = $2`,
+			userID, c.Case).Scan(others); err != nil {
+			return fmt.Errorf("end a draft: %w", err)
+		}
+		return nil
+	}
+}
+
+// sameItem reports whether the draft body and the signed data describe the item of this mark in the same way. Whether
+// a lock is held is left out: the body may have been saved before the secret was typed.
+func sameItem(body, data []byte, mark string) bool {
+	find := func(raw []byte) map[string]any {
+		var form struct {
+			Items []map[string]any `json:"items"`
+		}
+		if json.Unmarshal(raw, &form) != nil {
+			return nil
+		}
+		for _, it := range form.Items {
+			if it["mark"] == mark {
+				delete(it, "lock_held")
+				return it
 			}
 		}
 		return nil
 	}
+	saved := find(body)
+	return saved != nil && reflect.DeepEqual(saved, find(data))
 }

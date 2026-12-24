@@ -2,7 +2,7 @@
 // and signs it, the page sends the signature back (commit). The PIN is typed
 // only in the program.
 import { useEffect, useRef } from "react";
-import { ApiError, asApiError, commitActions, getChallenge, getMe, prepareAction, reportBytes, request, setCsrfToken, signIn, signOut, type Signer } from "./api";
+import { ApiError, asApiError, commitActions, getChallenge, getMe, prepareAction, reportBytes, request, setCsrfToken, signIn, signOut, type SignedDraft, type Signer } from "./api";
 import { formatDateTime } from "./format";
 import { ActionButton, type Outcome } from "./motion";
 import { abandon, askReport, endSitting, hasSitting, pair, reportState, sendReport, sign, SignerError, type ReportState } from "./signer";
@@ -11,6 +11,8 @@ export interface Signable {
   action: string;
   case_ref: string;
   data: unknown;
+  /** Only of a registration. */
+  draft?: SignedDraft;
 }
 
 /** The words to show for a failure of either the server or the signing program. */
@@ -135,10 +137,12 @@ export async function signActions(actions: Signable[], signal: AbortSignal): Pro
     const { chain, signatures } = await sign(prepared.map((p) => p.content), signal);
     if (signatures.length !== prepared.length) throw new SignerError("failed", "The signing program did not sign every item.");
     sent = true;
-    const { blocks, waiting } = await commitActions(prepared.map((p, i) => ({ id: p.id, chain, signature: signatures[i] ?? "" })));
+    const { blocks, waiting, other_drafts } = await commitActions(
+      prepared.map((p, i) => ({ id: p.id, chain, signature: signatures[i] ?? "" })), actions[0]?.draft);
     if (waiting) return { ok: true, message: waitingWords(waiting) };
     if (blocks.length !== prepared.length) throw new ApiError("server", "The server's answer was not complete.");
-    return { ok: true, message: `Signed and saved as block ${blocks.map((b) => b.block).join(", ")}.` };
+    const left = other_drafts ? " You have another saved draft of this case. It was not signed and is kept: see My cases." : "";
+    return { ok: true, message: `Signed and saved as block ${blocks.map((b) => b.block).join(", ")}.${left}` };
   } catch (e) {
     const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Check the custody history before you sign again." : "Nothing was saved.";
     return { ok: false, message: `${saved} ${failureText(e)}` };

@@ -194,6 +194,9 @@ The officer who is away keeps all rights and can still act.
 - Attach every document and photograph again, or select **Leave out**. The signing program signs only files you pick in this sitting.
 - **Next: review and sign** can be signed only when nothing is missing.
 
+**Two drafts of one case.** Signing uses only the draft that is open, with its device lock PINs. Another draft of the same case is not used and is kept; the page says so after signing.
+- The message "The device lock PIN or pattern of item … is not held any more" means that the draft was changed or removed in another tab or window. Nothing was saved. Open the item, type the PIN or pattern again, **Save item** and sign again.
+
 ### 2.2 Add evidence items
 1. Choose the item type and fill in the seal number, seizure details and device details (make, model, colour, serial number and the identifiers that apply). The mark is given by the page. A seal number may have only letters, digits and `- / . _`, with no spaces. A serial number, UIN, UID, Cloud ID or ICCID may have only plain letters, digits and signs. One case holds at most 500 items.
 2. Record the condition: power on or off, network isolation, battery level, visible damage, SIM and memory card. Attach at least one photograph.

@@ -2,7 +2,7 @@
 // approved design yet: it is a plain list of what is signed, built from the
 // cards of steps 1 and 2.
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
-import { createDraft, saveDraft, saveLock, type Me } from "./api";
+import { createDraft, saveDraft, saveLock, type Me, type SignedDraft } from "./api";
 import { formatDate, formatDateTime } from "./format";
 import { fileSize, PickFile, RemoveFile } from "./files";
 import { Icon } from "./icons";
@@ -462,8 +462,10 @@ export function SaveDraft({ signed, act, resetKey }: { signed: boolean; act: () 
 }
 
 /** Step 3: what the officer signs. The signing program shows the same content before it signs it. */
-export function Review({ details, items, docs, officer, onEdit, action, blocked, onSigned }: {
+export function Review({ details, items, docs, officer, onEdit, action, blocked, onSigned, draft }: {
   onSigned?: () => void;
+  /** The saved draft that the signature is made from, if one is. */
+  draft?: SignedDraft;
   details: DetailsForm; items: ItemForm[]; docs: Doc[]; officer: string; onEdit: (i: ItemForm) => void;
   action?: Start["action"];
   /** Whether something is still missing, so that the form cannot be signed yet. */
@@ -497,7 +499,7 @@ export function Review({ details, items, docs, officer, onEdit, action, blocked,
       <section className="card pad">
         <Note icon="usb">One signature covers the case and all its items.</Note>
         {blocked && <p className="field-error">Complete the items and attach or leave out each earlier file before you sign.</p>}
-        <SignButton wide disabled={blocked} onDone={onSigned} actions={[registration(details, items, docs, action)]} />
+        <SignButton wide disabled={blocked} onDone={onSigned} actions={[{ ...registration(details, items, docs, action), draft }]} />
       </section>
     </div>
   );
@@ -528,6 +530,8 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   // What an opened draft or a returned case still asks for. Removing an item shortens both.
   const [stillAsked, setAsked] = useState(start?.again ?? []);
   const [locks, setLocks] = useState(start?.locksToType ?? []);
+  // The name of the lock secret that the server holds for what this form says of each item.
+  const [lockIds, setLockIds] = useState(start?.lockIds ?? {});
   const [savedAt, setSavedAt] = useState("");
   // The case is in the record: nothing of this form is saved or changed any more.
   const [signed, setSigned] = useState(false);
@@ -578,7 +582,10 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     setSaveError(null);
     try {
       // The lock secret is only kept by the server, so the draft must be saved with it.
-      if (lock.value) await saveLock(await store(list), item.mark, lock.kind, lock.value);
+      if (lock.value) {
+        const ref = await saveLock(await store(list), item.mark, lock.kind, lock.value);
+        setLockIds((all) => ({ ...all, [item.mark]: ref }));
+      }
     } catch (e) {
       setSaveError({ title: "The item was not saved", text: failureText(e) });
       return;
@@ -718,7 +725,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
       )}
       {step === 3 && (
         <Review details={details} items={items} docs={docs} officer={me.name ?? me.user_id} onEdit={edit} action={start?.action}
-          blocked={files.length > 0 || wrong.length > 0} onSigned={() => setSigned(true)} />
+          blocked={files.length > 0 || wrong.length > 0} onSigned={() => setSigned(true)} draft={{ id: draftId, locks: lockIds }} />
       )}
     </div>
   );

@@ -107,7 +107,11 @@ hold_lists(id, time, answer)                                 -- the Auditor's si
 receipt_alerts(n, alerted_at)                               -- blocks alerted as waiting too long; add-only
 ```
 - A file may be named in an action or a draft only by the officer who uploaded it, or in a case whose blocks already name it.
-- A draft keeps each lock secret encrypted and bound to the draft, the case and the mark. In the transaction of the registration it is encrypted again under the block number, stored in `item_secrets`, and the drafts of that case are removed (D-33).
+- A draft keeps each lock secret encrypted and bound to the draft, the case and the mark. In the transaction of the registration it is encrypted again under the block number, stored in `item_secrets`, and that draft is removed (D-33).
+- The commit of a registration or resubmission names the draft that is signed and, for each item, the lock secret that the form holds: `draft: {id, locks: {mark: name}}`, beside the signed actions and not part of the signed content. The name is given when the secret is saved (header `Cms-Lock`, and `lock_ids` in `GET /api/drafts/{id}`); it is the nonce, which tells nothing about the secret.
+  - Only that draft of that IO is read and removed. Other drafts of the case are kept, and the answer says how many (`other_drafts`).
+  - If an item holds a lock and the draft does not hold the secret of that name (replaced or removed in another tab, draft gone, or another IO's draft), nothing is saved (409 `draft_lock`, with the item's mark).
+  - `limit:` a page of an older version names no draft. Then the only draft of the case is taken, and its secrets only for items that are exactly as signed; with several drafts and a held lock it is refused. It cannot see that the same draft was changed in two tabs.
 - A prepared action lasts 10 minutes and one officer has at most 100. One officer has at most 200 drafts.
 - `sign_ins.no` is given by the database and never used again. A session and its `sign_ins` row are written together. The row stays after the session ends, because a session action carries its number (§3.7).
 

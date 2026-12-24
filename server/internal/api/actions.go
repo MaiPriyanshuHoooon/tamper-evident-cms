@@ -300,6 +300,7 @@ type signedForm struct {
 		ID string `json:"id"`
 		signature
 	} `json:"actions"`
+	Draft *signedDraft `json:"draft"` // only with a registration
 }
 
 type savedBlock struct {
@@ -378,7 +379,8 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 			slog.Warn("api: the time limit of a release was not extended", "err", err)
 		}
 	}
-	blocks, err := a.save(ctx, sess, address(r), first, list)
+	var otherDrafts int
+	blocks, err := a.save(ctx, sess, address(r), first, list, f.Draft, &otherDrafts)
 	if err != nil {
 		refuse(w, err)
 		return
@@ -387,7 +389,11 @@ func (a *actions) commit(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 	for i, b := range blocks {
 		out[i] = saved(b)
 	}
-	writeJSON(w, map[string]any{"blocks": out})
+	answer := map[string]any{"blocks": out}
+	if otherDrafts > 0 {
+		answer["other_drafts"] = otherDrafts
+	}
+	writeJSON(w, answer)
 }
 
 // signed makes the block to save from a prepared action: again it is judged whose case it is and whether the
@@ -456,7 +462,8 @@ func (a *actions) dsc(ctx context.Context, userID string, sig signature) (ledger
 }
 
 // save writes the block or blocks with the package that holds the rules of the action.
-func (a *actions) save(ctx context.Context, sess *auth.Session, ip string, first signedContent, list []ledger.Signed) ([]ledger.Block, error) {
+func (a *actions) save(ctx context.Context, sess *auth.Session, ip string, first signedContent, list []ledger.Signed,
+	draft *signedDraft, otherDrafts *int) ([]ledger.Block, error) {
 	now, userID, guard := a.now(), sess.UserID, guardFor(a.cfg, a.lists, sess, ip)
 	// The other actions are asked about by the guard that saves them.
 	if first.Action == actionAssigned || first.Action == actionRegistered || first.Action == actionResubmitted {
@@ -476,10 +483,10 @@ func (a *actions) save(ctx context.Context, sess *auth.Session, ip string, first
 	case actionAssigned:
 		return guard.ApplyAll(ctx, list, now, used)
 	case actionRegistered:
-		b, err := guard.Register(ctx, list[0], now, used, a.endDrafts(userID, first, now))
+		b, err := guard.Register(ctx, list[0], now, used, a.endDraft(userID, first, draft, otherDrafts, now))
 		return []ledger.Block{b}, err
 	case actionResubmitted:
-		b, err := guard.Apply(ctx, list[0], now, used, a.endDrafts(userID, first, now))
+		b, err := guard.Apply(ctx, list[0], now, used, a.endDraft(userID, first, draft, otherDrafts, now))
 		return []ledger.Block{b}, err
 	}
 	b, err := guard.Apply(ctx, list[0], now, used)

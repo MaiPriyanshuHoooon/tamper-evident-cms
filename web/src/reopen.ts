@@ -14,6 +14,8 @@ export interface Draft {
   items?: (Partial<SignedItem> & Pick<SignedItem, "mark" | "type">)[];
   /** The marks whose lock secret the server holds. The secrets are never sent. */
   locked: string[];
+  /** The name of each held secret, by item mark. */
+  lock_ids?: Record<string, string>;
 }
 
 /** A file that was part of the form before and is not yet part of it now. */
@@ -31,6 +33,7 @@ export interface Start {
   items: ItemForm[];
   docs: Doc[];
   draftId: string;
+  lockIds?: Record<string, string>;
   again: Again[];
   /** The marks whose lock secret must be typed before the form is signed. */
   locksToType: string[];
@@ -80,6 +83,7 @@ export function fromDraft(d: Draft): Start {
     items: items.map((i) => ({ ...blankItem(i), lock_held: i.lock_held === true && d.locked.includes(i.mark) })),
     docs: [],
     draftId: d.id,
+    lockIds: d.lock_ids,
     again: filesOf(d.documents, items),
     locksToType: items.filter((i) => i.lock_held && !d.locked.includes(i.mark)).map((i) => i.mark),
     returned: [],

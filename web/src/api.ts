@@ -118,6 +118,8 @@ export function errorFor(status: number, detail = "", retryAfter: string | null 
     : status >= 500 ? "server"
     : "rejected";
   if (known) return new ApiError(kind, known, code);
+  // The server says which item it is.
+  if (code === "draft_lock" && detail.trim()) return new ApiError(kind, detail.trim(), code);
   const text = kind === "rejected" && detail.trim() ? `${messages.rejected} ${detail.trim()}` : messages[kind];
   return new ApiError(kind, text);
 }
@@ -159,7 +161,8 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   }
   if (res.status === 401 && !MAY_BE_SIGNED_OUT.test(path)) sessionEnded();
   if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"), res.headers.get("Cms-Error") ?? "");
-  if (res.status === 204) return undefined as T;
+  // An answer with no body says at most the name of a stored lock secret.
+  if (res.status === 204) return (res.headers.get("Cms-Lock") ?? undefined) as T;
   // A page that is not JSON means the endpoint is not there.
   if (!res.headers.get("Content-Type")?.includes("application/json")) {
     throw new ApiError("not_found", messages.not_found);
@@ -222,8 +225,15 @@ interface Saved {
 }
 /** Saves every action or none (D-19). An action of several signers goes alone; until its last signature the
  * answer has no block and says who has signed (`waiting`). */
-export const commitActions = (actions: SignedAction[]) =>
-  request<{ blocks: Saved[]; waiting?: { id: string; expires_at: string; signers: Signer[] } }>("POST", "/api/actions/commit", { actions });
+export const commitActions = (actions: SignedAction[], draft?: SignedDraft) =>
+  request<{ blocks: Saved[]; waiting?: { id: string; expires_at: string; signers: Signer[] }; /** Drafts of the registered case that are left. */ other_drafts?: number }>(
+    "POST", "/api/actions/commit", { actions, draft });
+/** With a registration: the draft that is signed ("" when none was saved) and the name of each lock secret that the
+ * form holds, by item mark. Not part of what is signed. */
+export interface SignedDraft {
+  id: string;
+  locks: Record<string, string>;
+}
 
 // ---- Several signers and user changes (SDS §3.3, §10)
 
@@ -403,9 +413,10 @@ export function uploadFile(name: string, bytes: Blob, sha256: string) {
 }
 export const createDraft = (draft: unknown) => request<{ id: string }>("POST", "/api/drafts", draft);
 export const saveDraft = (id: string, draft: unknown) => request<void>("PUT", `/api/drafts/${encodeURIComponent(id)}`, draft);
-/** The lock secret goes on its own, is encrypted by the server at once and never comes back (FR-ITEM-05). */
+/** The lock secret goes on its own, is encrypted by the server at once and never comes back (FR-ITEM-05). The
+ * answer is the name of what is now held. */
 export const saveLock = (draft: string, mark: string, kind: string, value: string) =>
-  request<void>("PUT", `/api/drafts/${encodeURIComponent(draft)}/items/${encodeURIComponent(mark)}/lock`, { kind, value });
+  request<string>("PUT", `/api/drafts/${encodeURIComponent(draft)}/items/${encodeURIComponent(mark)}/lock`, { kind, value });
 
 // ---- Receiving (step 6) and return (step 12)
 
