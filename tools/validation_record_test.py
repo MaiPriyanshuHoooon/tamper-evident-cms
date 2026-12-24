@@ -205,6 +205,14 @@ class TheRepository(unittest.TestCase):
             if check == "UI test":
                 self.assertIn(i, named, f"{i} asks for a UI test, and no web test names it")
 
+    def test_every_id_in_the_name_of_a_go_test_is_a_requirement_FR_LAB_07(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        known, unknown = v.requirements(root), []
+        for path in v.tracked(root, r"_test\.go$"):
+            for name in re.findall(r"^func (Test\w+)", v.read(os.path.join(root, path)), re.M):
+                unknown += [f"{path}: {name}: {i}" for i in v.ids_in_name(name) if i not in known]
+        self.assertEqual(unknown, [])
+
 
 if __name__ == "__main__":
     unittest.main()

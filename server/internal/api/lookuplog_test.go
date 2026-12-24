@@ -27,7 +27,7 @@ func (brokenAccounts) Lookup(context.Context, string) (auth.Session, error) {
 	return auth.Session{}, errors.New("the database is away")
 }
 
-func TestRouter_ASessionLookupThatFailsIsLogged_NFR_REL_01(t *testing.T) {
+func TestRouter_ASessionLookupThatFailsIsLogged_NFR_SEC_01(t *testing.T) {
 	h, err := api.Serve([]api.Route{{Method: "GET", Path: "/api/x", Quiet: true, Roles: []auth.Role{auth.IO},
 		Handle: func(http.ResponseWriter, *http.Request, *auth.Session) {}}}, brokenAccounts{})
 	if err != nil {
