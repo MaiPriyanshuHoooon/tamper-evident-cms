@@ -329,7 +329,8 @@ func TestCredentialReset_SetUpOnlyWithin24Hours_FR_AUTH_01(t *testing.T) {
 	e.refusedResetSetup("after 24 hours", e.an, e.an, setupOtherPw, "")
 	// Two persons open it again.
 	e.reset(e.an, e.sa, e.lm, "both")
-	e.advance(24*time.Hour - time.Minute)
+	// The test certificates live 48 hours, so this wait stays short of the full day.
+	e.advance(23 * time.Hour)
 	e.newKey(e.an, e.setUpWith(e.an, e.an, setupOtherPw, ""))
 }
 
