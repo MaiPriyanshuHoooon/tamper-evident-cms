@@ -154,6 +154,10 @@ func (a *actions) changeData(ctx context.Context, tx *sql.Tx, f userChangeForm) 
 			if len(chain) > 0 {
 				cert = sha256.Sum256(chain[0].Raw)
 			}
+			// The server holds the roots only: a file with the officer's certificate alone usually leads nowhere.
+			if auth.NoPathToRoot(auth.CheckCertificate(chain, a.cfg.Roots, cert, a.now())) {
+				return nil, fileNoIssuer
+			}
 			_, err := (&auth.RevocationLists{DB: a.cfg.DB}).In(tx).CurrentList(ctx, chain, a.cfg.Roots, cert, a.now())
 			if errors.Is(err, auth.ErrSignInRefused) {
 				return nil, userRules

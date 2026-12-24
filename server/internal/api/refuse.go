@@ -36,6 +36,7 @@ var (
 	caseExists     = refusal{http.StatusConflict, "case_exists", "A case with this reference is already registered."}
 	signerChanged  = refusal{http.StatusConflict, "signer_changed", "An officer named in this action no longer has that role or an active account. Start it again."}
 	userRules      = refusal{http.StatusUnprocessableEntity, "user_rules", "The rules for changing users do not allow this."}
+	fileNoIssuer   = refusal{http.StatusUnprocessableEntity, "certificate_chain", "The certificate file does not lead to an installed root. Choose a file that holds the officer's certificate and the certificate of the authority that issued it."}
 	useReveal      = refusal{http.StatusConflict, "use_reveal", "A lock PIN is revealed from its own button."}
 	unknownName    = refusal{http.StatusUnprocessableEntity, "unknown_action", "The server does not know this action."}
 	notYourFile    = refusal{http.StatusUnprocessableEntity, "file", "A file named here is not one you uploaded. Upload it again."}

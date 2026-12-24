@@ -80,6 +80,7 @@ const codes: Record<string, string> = {
   case_exists: "A case with this reference is already registered.",
   signer_changed: "An officer named in this action no longer has that role or an active account. Start it again.",
   user_rules: "The rules for changing users do not allow this.",
+  certificate_chain: "The certificate file does not lead to an installed root. Choose a file that holds the officer's certificate and the certificate of the authority that issued it.",
   use_reveal: "A lock PIN is revealed from its own button.",
   unknown_action: "The server does not know this action.",
   invalid: "Something in the record is missing or not in the expected form.",
