@@ -1,0 +1,249 @@
+// The maintenance window (FR-AUD-10, FR-ADM-06): the strip that the pages of
+// both servers show, the Lab Manager's signature on the main server and the
+// Auditor's page. The window and its texts are the Auditor server's
+// (server/internal/auditor/window.go).
+import { useState } from "react";
+import { request, type Role } from "./api";
+import { formatDateTime } from "./format";
+import { ActionButton, type Outcome } from "./motion";
+import type { Screen } from "./pages";
+import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
+import { sign } from "./signer";
+import { Banner, Card, Loaded, Note, PageHead, Table } from "./ui";
+import { useRefreshed } from "./waiting";
+
+export interface WindowNow {
+  what?: string;
+  workers?: string;
+  versions?: string;
+  from: string;
+  until: string;
+  open: boolean;
+  /** Where the pause ended. The window stays until a full check matches. */
+  ended?: string;
+  /** The text that waits for the Lab Manager is the end of the window, not its start. */
+  closing?: boolean;
+  signers?: string[];
+  /** The text to sign. It is there once the Auditor has signed it. */
+  content?: string;
+}
+
+const EVERY_MS = 30_000;
+
+function outcomeOfFailure(e: unknown, sent: boolean): Outcome {
+  const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again." : "Nothing was signed.";
+  return { ok: false, message: `${saved} ${failureText(e)}` };
+}
+
+/** The content goes to the token as the server gave it, and back unchanged. A window has no alert: the number is 0. */
+export async function signWindow(content: string, signal: AbortSignal): Promise<Outcome> {
+  let sent = false;
+  try {
+    await ensureSitting(signal);
+    const { chain, signatures } = await sign([content], signal);
+    sent = true;
+    await request("POST", "/api/incidents/0/release", { content, chain, signature: signatures[0] ?? "" });
+    return { ok: true, message: "Signed." };
+  } catch (e) {
+    return outcomeOfFailure(e, sent);
+  }
+}
+
+export type WindowRequest =
+  | { end: true }
+  | { what: string; workers: string; versions: string; from: string; until: string };
+
+export async function signAtAuditor(body: WindowRequest, signal: AbortSignal): Promise<Outcome> {
+  let sent = false;
+  try {
+    await ensureSitting(signal);
+    const { content } = await request<{ content: string }>("POST", "/api/maintenance/prepare", body);
+    const { chain, signatures } = await sign([content], signal);
+    sent = true;
+    await request("POST", "/api/maintenance/sign", { content, chain, signature: signatures[0] ?? "" });
+    return { ok: true, message: "Signed. The Lab Manager signs next, on the main server." };
+  } catch (e) {
+    return outcomeOfFailure(e, sent);
+  }
+}
+
+function title(w: WindowNow): string {
+  if (w.ended) return "Maintenance window has ended. A full check must match before it is closed.";
+  if (w.open) return "Maintenance window is open";
+  if ((w.signers?.length ?? 2) < 2) return "Maintenance window waits for the Lab Manager's signature";
+  return "Maintenance window is announced";
+}
+
+function LabSignature({ window: w, onChanged }: { window: WindowNow & { content: string }; onChanged?: () => void }) {
+  const [read, setRead] = useState(false);
+  const leave = useLeaveSignal();
+  return (
+    <div className="card-foot receipt">
+      <label className="confirm">
+        <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
+        {w.closing
+          ? "I agree that the maintenance work is finished and the window is closed now."
+          : "I agree to this maintenance window. No case action can be saved inside it."}
+      </label>
+      <ActionButton
+        className="primary"
+        icon="usb"
+        once
+        disabled={!read}
+        resetKey={w.content}
+        act={async () => {
+          const outcome = await signWindow(w.content, leave());
+          if (outcome.ok) onChanged?.();
+          return outcome;
+        }}
+      >
+        Sign with DSC
+      </ActionButton>
+    </div>
+  );
+}
+
+export function MaintenanceView({ window: w, role, onChanged }: { window: WindowNow | null; role: Role; onChanged?: () => void }) {
+  if (!w) return null;
+  return (
+    <>
+      <Banner icon="server" title={title(w)}>
+        From {formatDateTime(w.from)} until {formatDateTime(w.until)} at the latest (IST).
+        {w.workers ? ` Who works: ${w.workers}.` : ""}
+        {w.what ? ` For: ${w.what}.` : ""}
+        {w.versions ? ` Versions or migrations: ${w.versions}.` : ""}
+        {w.open ? " No case action can be saved until it ends." : ""}
+      </Banner>
+      {role === "lab_manager" && w.content && <LabSignature window={{ ...w, content: w.content }} onChanged={onChanged} />}
+    </>
+  );
+}
+
+/** Shown on every signed-in page of both servers. */
+export function MaintenanceStrip({ role }: { role: Role }) {
+  const { load, again, failed } = useRefreshed<{ window: WindowNow | null }>("/api/maintenance", EVERY_MS);
+  if (load.state === "loading") return null;
+  if (load.state === "error" || failed) {
+    return <Note icon="warning">It could not be read whether a maintenance window is announced.</Note>;
+  }
+  return <MaintenanceView window={load.data.window} role={role} onChanged={again} />;
+}
+
+export interface WindowRecord {
+  what: string;
+  workers: string;
+  versions: string;
+  from: string;
+  until: string;
+  ended: string | null;
+  ended_by: "" | "signature" | "time" | "clock";
+  matched: string | null;
+  signers: string[];
+  entries: { time: string; what: string }[];
+}
+
+const ENDED_BY = { "": "", signature: "both signatures", time: "the planned end", clock: "the clock being put back" };
+
+const FIELDS = [
+  ["what", "What the work is for", "text", true],
+  ["workers", "Who does the work", "text", true],
+  ["versions", "Versions or migrations (for an update)", "text", false],
+  ["from", "Planned start (IST)", "datetime-local", true],
+  ["until", "Planned end (IST), at most 4 hours later", "datetime-local", true],
+] as const;
+
+const NOTHING = { what: "", workers: "", versions: "", from: "", until: "" };
+
+/** A `datetime-local` value is a time in IST. */
+const ist = (local: string) => (local ? `${local}:00+05:30` : "");
+
+function NewWindow({ onChanged }: { onChanged?: () => void }) {
+  const [f, setF] = useState(NOTHING);
+  const leave = useLeaveSignal();
+  const complete = FIELDS.every(([name, , , required]) => !required || f[name].trim() !== "");
+  return (
+    <Card title="Open a maintenance window" note="The Auditor signs first, then the Lab Manager, before the planned start">
+      <form className="form one" onSubmit={(e) => e.preventDefault()}>
+        {FIELDS.map(([name, label, type, required]) => (
+          <label key={name} className="field">
+            <span>{label}</span>
+            <input type={type} value={f[name]} required={required} onChange={(e) => setF({ ...f, [name]: e.target.value })} />
+          </label>
+        ))}
+      </form>
+      <Note icon="shield">
+        Inside the window the main server is not compared with the Auditor's copy. Records, receipts, file checks and the
+        audit log go on. At its end a full check runs, and only a match closes the window.
+      </Note>
+      <ActionButton
+        className="primary"
+        icon="usb"
+        disabled={!complete}
+        resetKey={JSON.stringify(f)}
+        act={async () => {
+          const outcome = await signAtAuditor({ ...f, from: ist(f.from), until: ist(f.until) }, leave());
+          if (outcome.ok) onChanged?.();
+          return outcome;
+        }}
+      >
+        Sign with DSC
+      </ActionButton>
+    </Card>
+  );
+}
+
+export function MaintenancePageView({ window: w, windows, onChanged }: {
+  window: WindowNow | null;
+  windows: WindowRecord[];
+  onChanged?: () => void;
+}) {
+  const leave = useLeaveSignal();
+  const agreed = !!w && (w.signers?.length ?? 0) >= 2;
+  return (
+    <>
+      <PageHead trail="Oversight › Maintenance" title="Maintenance window" />
+      <div className="stack">
+        {agreed && !w.ended && (
+          <Card title="End the window" note="Both sign. Without it the window ends at its planned end.">
+            <ActionButton
+              icon="usb"
+              act={async () => {
+                const outcome = await signAtAuditor({ end: true }, leave());
+                if (outcome.ok) onChanged?.();
+                return outcome;
+              }}
+            >
+              Sign the end of the window with DSC
+            </ActionButton>
+          </Card>
+        )}
+        {!agreed && <NewWindow onChanged={onChanged} />}
+        <Card title="Windows, the newest first">
+          <Table
+            label="Maintenance windows"
+            rows={windows}
+            rowKey={(r) => r.from}
+            empty="No maintenance window yet."
+            columns={[
+              { head: "Planned (IST)", cell: (r) => <span className="mono">{formatDateTime(r.from)} – {formatDateTime(r.until)}</span> },
+              { head: "Work", cell: (r) => [r.what, r.versions].filter(Boolean).join(" · ") },
+              { head: "Who works", cell: (r) => r.workers },
+              { head: "Ended", cell: (r) => (r.ended ? `${formatDateTime(r.ended)} by ${ENDED_BY[r.ended_by]}` : "Not ended") },
+              { head: "Full check matched", cell: (r) => (r.matched ? formatDateTime(r.matched) : "Not yet") },
+              { head: "Kept as entries", cell: (r) => r.entries.map((e) => `${formatDateTime(e.time)}: ${e.what}`).join("; ") || "–" },
+            ]}
+          />
+        </Card>
+      </div>
+    </>
+  );
+}
+
+export const MaintenancePage: Screen = () => {
+  const { load, again } = useRefreshed<{ window: WindowNow | null; windows: WindowRecord[] }>("/api/maintenance", EVERY_MS);
+  return (
+    <Loaded load={load} retry={again}>
+      {(d) => <MaintenancePageView window={d.window} windows={d.windows} onChanged={again} />}
+    </Loaded>
+  );
+};

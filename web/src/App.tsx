@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { asApiError, getMe, ME_CHANGED, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
 import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
+import { MaintenanceStrip } from "./maintenance";
 import { withTransition } from "./motion";
 import { ROLE_NAMES, type PageId } from "./nav";
 import { resolve, type Screen } from "./pages";
@@ -102,6 +103,7 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
           you do for him or her is recorded and signed with your own DSC.
         </Note>
       )}
+      <MaintenanceStrip role={session.me.role} />
       {session.me.account_changed_at && (
         <Note icon="userCheck">
           Your account was changed on {formatDateTime(session.me.account_changed_at)} IST: role {ROLE_NAMES[session.me.account_changed_role!]},{" "}

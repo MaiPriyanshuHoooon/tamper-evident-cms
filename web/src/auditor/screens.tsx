@@ -7,6 +7,7 @@ import { asApiError, request, type Role } from "../api";
 import { formatDateTime } from "../format";
 import { Icon } from "../icons";
 import { ActionButton, type Outcome } from "../motion";
+import { MaintenancePage } from "../maintenance";
 import { href, ROLE_NAMES } from "../nav";
 import type { Screen } from "../pages";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "../sign";
@@ -206,6 +207,7 @@ const ACTIONS: Record<string, string> = {
   "secret.revealed": "Lock PIN revealed", "record.corrected": "Correction of a record",
   "user.proposed": "Proposal of a user change", "user.confirmed": "Confirmation of a user change",
   "hold.placed": "Hold placed", "incident.restored": "Original restored", "hold.released": "Hold released",
+  "maintenance.opened": "Maintenance window opened", "maintenance.closed": "Maintenance window closed",
 };
 const actionWords = (action: string) => ACTIONS[action] ?? action.replaceAll(".", " ").replaceAll("_", " ");
 
@@ -773,6 +775,7 @@ export const AUDITOR_SCREENS = {
   checks: ChecksPage,
   ledger: LedgerPage,
   alerts: AlertsPage,
+  maintenance: MaintenancePage,
   incident: IncidentPage,
   "audit-log": AuditLogPage,
 };

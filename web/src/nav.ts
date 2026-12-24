@@ -8,7 +8,7 @@ export type PageId =
   | "incoming" | "priority" | "final-review" | "analyst-items" | "user-changes" | "alerts" | "figures"
   | "assign" | "technical-review" | "team"
   | "examinations" | "reports"
-  | "checks" | "ledger" | "incident" | "audit-log" | "verify" | "audit-reports"
+  | "checks" | "ledger" | "incident" | "maintenance" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
   | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting";
 
@@ -45,7 +45,7 @@ export const MENUS: Record<Role, MenuRow[]> = {
   ],
   auditor: [
     e("checks", "Integrity checks", "shield"), e("ledger", "Hash-chained ledger", "link"), e("alerts", "Alerts", "warning"),
-    e("audit-log", "Audit log", "checklist"), e("verify", "Verify a case", "eye"), e("audit-reports", "Audit reports", "report"),
+    e("maintenance", "Maintenance", "server"), e("audit-log", "Audit log", "checklist"), e("verify", "Verify a case", "eye"), e("audit-reports", "Audit reports", "report"),
     e("acting", "Acting officers", "id"),
   ],
   super_admin: [
