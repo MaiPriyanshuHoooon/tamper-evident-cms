@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M6; the fixes of the security audit of M7; the fixes of the code review of M2; M11 F11.1 and F11.2; M9 F9.1. Then: the rest of M5 F5.5; M9 F9.3, F9.4; M10 F10.4.
+- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M6; the fixes of the security audit of M7; the fixes of the code review of M2; M11 F11.1 and F11.2; the rest of M5 F5.5 (trial installation). Then: M9 F9.3, F9.4; M10 F10.4.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -49,6 +49,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q29 · What a court package shows (M8 audit).** It holds the names and DSC certificates of the officers who signed and all internal comments of the case. May every party see them? *Going on with:* yes, because a record left out would make the package fail. The law officer should confirm.
 - [ ] **Q30 · Court package of a case with a doubtful signature.** When a DSC is withdrawn with a date before a signature, `cms-verify` fails the package of that case, also when the list came only later. Is this right, or must it pass with a clear note? *Going on with:* it fails, because the court must not overlook it.
 - [ ] **Q31 · Lists of the real authority.** Please get one current list of cancelled certificates (CRL) from the authority that issues the officers' DSCs, and one from the root (CCA). *Going on with:* a list marked as covering only some certificates is refused. If the real one is marked so, the rule must be changed before the pilot, or nobody could sign.
+- [ ] **Q32 · Access gateway.** (a) Is it a computer of its own, or part of Server 1? On Server 1 the administrator of Server 1 also controls the recording. (b) Who looks after it, and who may read the recordings? They can show case data. (c) How long are they kept? (d) Is an SSH key enough to sign in to it, or must it be the DSC token? *Going on with:* a computer of its own, only the Auditor reads, kept for ever, SSH keys.
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
 - [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
 - [ ] **Q9 · Lists of cancelled DSCs (D-38).** The certifying authorities publish a new list regularly. The system has no internet, so the IT staff must bring each new list to both servers. If the newest list is out of date, nobody can sign in or sign. Who brings the lists, and how often? *Going on with:* strict, with a warning in the log. *Answer before:* installation.
@@ -69,6 +70,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M9 · F9.1 — `feat(gateway): the gateway's recordings are copied to the Auditor, add-only, and a direct way in is checked`
+- **Built:** administrators reach the servers and the database only through one gateway. It records every session on the screen, and each recording goes to the Auditor within about a second. The Auditor keeps it and alerts when one is changed, missing or unfinished, or when the gateway is silent. A check command fails if a direct way in is open. SRS: FR-GW-01.
+- **No new dependency:** OpenSSH, `sudo`, `nftables` and the PostgreSQL client of the distribution.
+- **Tried** with real `sshd`, `sudo` and firewall rules between five separate networks on one computer: direct ways in are refused, a session is recorded and can be replayed from the copy of the Auditor, changes and silence raise alerts.
+- **Read first:** installation guide section 15, ADR-038, `deploy/gateway/`, `server/internal/auditor/gateway.go`
+- **Check this:** Q32. Who controls the gateway as root, or sits at the console of a server, is not recorded.
+- **Not done / uncertain:** separate computers, a real firewall, the systemd units.
 
 ### [ ] M2 · F2.5 and F2.6, last part — `feat(signer): ask the Auditor for the receipt of each signed record, check it and warn after 5 minutes (FR-SIG-04)`, `fix(signer): a left page leaves nothing to unlock, and token removal ends the web sign-in (FR-AUTH-05)`
 - **Built:** the signing program asks the Auditor itself for the receipt of everything the officer signed, checks it against the exact bytes signed, and warns after 5 minutes without one. Taking the token out signs the officer out of the web page. A PIN window whose page was closed no longer takes the PIN. A token put in while the program runs is seen. SRS: FR-SIG-04, FR-SIG-05, FR-AUTH-05.

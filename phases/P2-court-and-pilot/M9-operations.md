@@ -6,7 +6,7 @@
 Running the system safely on real hardware: recorded admin access, tested backups and restore, and proof of speed under load.
 
 ## Where
-- **Code:** `deploy/` (to be created), gateway configuration
+- **Code:** `deploy/` (`gateway/`, `systemd/`), `server/internal/backup/`, `server/internal/auditor/gateway.go`
 - **Read first:** `docs/02-architecture/architecture.md` §9; ADR-005; `learn/07`, `learn/08`
 - **Exit test:** Restore drill passes; 50 users get pages in under 2 seconds.
 
@@ -16,7 +16,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
-| ⬜ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | FR-GW-01 | Direct admin access is refused | — |
+| ✅ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | FR-GW-01 | Direct admin access is refused | `feat(gateway): the gateway's recordings are copied to the Auditor, add-only, and a direct way in is checked` |
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | NFR-AVL-01 | Restore drill passes | `feat(backup): restore drill of the main server's backup, compared with the running Auditor` |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | NFR-PERF-01 | Pages under 2 s, including the check on open | — |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | — | Followed on a clean machine | — |
@@ -29,3 +29,4 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 - **Fault to fix in F9.2:** `pg_dump` as `cms_backup` stops with "permission denied": no right on `sessions`, nor on the sequences of `audit_queue` and (very likely) `item_secrets`. Found by running it. F9.2 also covers the encrypted backup of the Auditor server.
 - F9.4: the guide is written (`docs/07-product/installation-guide.md`), not yet followed on a clean machine. Check that the write-once storage allows a hard link to a file already made read-only (`storage.Put`).
 - **F9.2, 2026-12-23:** nightly backups, file copy (systemd timers) and the restore drill are built; the earlier fault of `pg_dump` with the table `sessions` is gone. **For the module review:** nobody is told in the application when a nightly run fails; the units were never run by systemd; the drill checks blocks, receipts and case counts, not case rows or evidence files; blocks of no case are not compared with the Auditor; the weekly copy off site is carried by hand.
+- **F9.1, for the module review:** tried with five network namespaces on one computer (`make test-gateway`, needs root and `sshd`; not part of `make test`). Never run: separate computers, a real firewall, the systemd units, the account commands of the guide. A session that root of the gateway does not record is not seen. The backup of the Auditor was not tried with the new table.
