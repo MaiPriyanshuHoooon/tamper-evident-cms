@@ -28,7 +28,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: first parts passed (`docs/08-reviews/M2-identity.md`); the finished module: one blocking finding, fixed; PASS
-- Security audit: first parts passed; the finished module is audited after F2.9
+- Security audit: 2026-12-24, BLOCKED: one blocking finding (S1), not fixed yet ([record](../../docs/08-reviews/M2-identity.md))
 
 ## Notes
 - The officer is told of a change of the own account at the next sign-in, and the Auditor sees every change of a user (FR-ADM-04).

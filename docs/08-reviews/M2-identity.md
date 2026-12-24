@@ -132,3 +132,26 @@ The orchestrator read the changed code, and all tests passed. No existing test w
 - **Tried with a file of 480 GiB:** it was read once in 19 minutes and signed without a second reading. The token and the server were stand-ins, and this was before the last two changes of this work.
 - **For the security audit of the finished M2:** `item.mismatch` carries the fingerprint of a file that the officer holds, but is not in the list of actions whose files the signing program must have read itself (`signer/content.go`, `fileActions`; SDS 11).
 - **Limits:** a file whose reading took long is checked by size and time of change only (D-66). A reading of more than 2 hours ends the web sign-in, and the file must be picked again. A deactivated officer cannot sign in and so is not told of that change. After a DSC is renewed, a receipt warning of the old one cannot be put aside.
+
+## Security audit of the finished module, F2.1 to F2.9 (security-auditor, Opus 5.6): BLOCKED (read at 8e06491, 2026-12-24)
+Work was stopped after this audit at Priyanshu's word. **None of these findings is being fixed yet.**
+
+| ID | Severity | Where | Finding | How | Fixed in |
+|---|---|---|---|---|---|
+| S1 | **Blocking** | `users/project.go`, `auditor/accounts.go` | The Super Admin and the Lab Manager together can become the Auditor, also on the Auditor server: by a new certificate and a reset of the present Auditor, or by adding a second one. No alert is raised. FR-ADM-05 asks for a third person, the administrator of the Auditor server. | Run | open |
+| S2 | Should fix | `users/changes.go`, Auditor's page, `api/accountchange.go` | A replaced certificate is not named as such in the lists and raises no alert. | Run | open |
+| S3 | Should fix | `users/users.go`, `auditor/accounts.go` | An open session goes on after the certificate was replaced, and works again when a deactivated user is activated within its time. | Run | open |
+| S4 | Should fix | `signer/content.go` | The signing program does not compare the files of `item.mismatch` with those picked, and signs actions it does not know. | Run | open |
+| S5 | Should fix | `api/accountchange.go` | The officer is told only of the last change of the account. | Run | open |
+| S6 | Minor | `api/limits.go` | About 200 addresses can fill the store of sign-in challenges and stop all sign-ins. | Read | open |
+| S7 | Minor | `api/setup.go` | The owner of the database with the officer's DSC can open a second first set-up by deleting a row, and no alert follows. | Run | open |
+| S8 | Minor | `signer/view.go` | A blank character (U+2800) looks like a space in the signing window. | Run | open |
+| S9 | Minor | `api/setup.go` | The person who confirms a change does not see the user ID. | Read | open |
+
+**Smallest fix for S1, as proposed:** on the Auditor server, a set-up needs a one-time release for that user and certificate, given by its administrator with a command on that machine, for a first set-up, after a reset and after a new certificate. It is written to that server's audit log. Every change of an Auditor's record raises an alert.
+
+**For S4:** the registered fingerprint in `item.mismatch` matches no picked file by its nature. It is to be shown as "not checked by this program", not refused.
+
+**What holds:** one person alone cannot reset, and neither can the person concerned; the 24 hours hold; old rows are refused; codes and challenges cannot be used twice; every address has a role, a CSRF and an origin check; administrators reach no case record; certificates are checked in full.
+
+**Not checked:** a real DSC token, Windows, the lists of a real authority, a hold released by a taken-over Auditor from end to end, `put-back` together with a reset.
