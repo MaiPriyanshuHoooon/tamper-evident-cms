@@ -30,6 +30,7 @@ const (
 	endedBySignature = "signature"
 	endedByTime      = "time"
 	endedByClock     = "clock"
+	endedByHold      = "hold" // a hold stood when the start came
 )
 
 func isWindowAction(action string) bool {
@@ -173,6 +174,21 @@ func (a *Auditor) clockWentBack(ctx context.Context, w Window, now time.Time) (b
 	return a.seenAt.Sub(now) > clockLimit, nil
 }
 
+// heldAtStart tells whether the planned start of w has come and a hold stood then. The window does not start; a
+// hold placed later does not end it.
+func (a *Auditor) heldAtStart(ctx context.Context, w Window, now time.Time) (bool, error) {
+	if now.Before(w.From) {
+		return false, nil
+	}
+	holds, err := readHolds(ctx, a.conn)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(holds, func(h Hold) bool {
+		return !h.Since.After(w.From) && (h.Released.IsZero() || h.Released.After(w.From))
+	}), nil
+}
+
 // openWindow returns the window in which the comparison pauses now.
 //
 // limit: a clock put back by less than 60 seconds is not told from an honest correction. One put back while the
@@ -186,6 +202,10 @@ func (a *Auditor) openWindow(ctx context.Context) (Window, bool, error) {
 	now := a.now()
 	if !ok || !w.open(now) {
 		return Window{}, false, nil
+	}
+	held, err := a.heldAtStart(ctx, w, now)
+	if err != nil || held {
+		return Window{}, false, err
 	}
 	back, err := a.clockWentBack(ctx, w, now)
 	if err != nil || back {
@@ -203,8 +223,9 @@ func (a *Auditor) endWindow(ctx context.Context, tx *sql.Tx, id int64, at time.T
 	return nil
 }
 
-// EndWindows records that the window has passed its planned end, or that the clock was put back inside it, and
-// asks for a full check at once. An ended window stays ended, whatever the clock shows later.
+// EndWindows records that the window has passed its planned end, that the clock was put back inside it, or that a
+// hold stood when its start came, and asks for a full check at once. An ended window stays ended, whatever the
+// clock shows later.
 func (a *Auditor) EndWindows(ctx context.Context) error {
 	ws, err := readWindows(ctx, a.conn)
 	if err != nil {
@@ -216,7 +237,13 @@ func (a *Auditor) EndWindows(ctx context.Context) error {
 	}
 	now := a.now().UTC()
 	at, by := w.Until, endedByTime
-	if now.Before(w.Until) {
+	held, err := a.heldAtStart(ctx, w, now)
+	switch {
+	case err != nil:
+		return err
+	case held:
+		at, by = w.From, endedByHold
+	case now.Before(w.Until):
 		back, err := a.clockWentBack(ctx, w, now)
 		if err != nil || !back {
 			return err

@@ -279,3 +279,39 @@ func TestW5_ANewSilenceAfterAWindowIsAlerted_FR_AUD_10(t *testing.T) {
 		until("the alert after the window", alerted(2))
 	})
 }
+
+// W6: an agreed window does not start while a hold stands; a hold placed after the start does not end it.
+func TestW6_AHoldThatStandsAtTheStartEndsTheWindow_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	p := s.agreeWindow(t)
+	s.tamper(t, changeSeal, caseA)
+	s.compare(t)
+	s.wantHeld(t, caseA)
+	s.clk.advance(11 * time.Minute)
+	s.tamper(t, `UPDATE items SET seal_no = 'S-7777' WHERE case_ref = $1 AND mark = 'M-1'`, caseA)
+	if res := s.compare(t); len(res.Differences) == 0 {
+		t.Fatal("the comparison paused while a hold stood at the start")
+	}
+	w := s.windows(t)[0]
+	if w.EndedBy != "hold" || !w.Ended.Equal(p.From) {
+		t.Fatalf("window %+v, want ended at its start for the hold", w)
+	}
+}
+
+func TestW6_AHoldPlacedAfterTheStartLeavesTheWindowOpen_FR_AUD_10(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.clean(t)
+	s.openWindow(t)
+	s.changeOwnCopy(t)
+	s.check(t)
+	if len(s.holds(t)) == 0 {
+		t.Fatal("fixture: no hold")
+	}
+	s.end(t)
+	if w := s.windows(t)[0]; !w.Ended.IsZero() {
+		t.Fatalf("window %+v, ended by a hold placed inside it", w)
+	}
+}

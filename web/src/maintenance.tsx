@@ -154,13 +154,13 @@ export interface WindowRecord {
   from: string;
   until: string;
   ended: string | null;
-  ended_by: "" | "signature" | "time" | "clock";
+  ended_by: "" | "signature" | "time" | "clock" | "hold";
   matched: string | null;
   signers: string[];
   entries: { time: string; what: string }[];
 }
 
-const ENDED_BY = { "": "", signature: "both signatures", time: "the planned end", clock: "the clock being put back" };
+const ENDED_BY = { "": "", signature: "both signatures", time: "the planned end", clock: "the clock being put back", hold: "a hold that stood at its start" };
 
 const FIELDS = [
   ["what", "What the work is for", "text", true],
