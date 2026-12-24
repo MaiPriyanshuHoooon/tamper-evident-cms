@@ -720,10 +720,6 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - **Updates that change a ledger table:** the Auditor's program is updated first, then the main server's (installation guide, section 6.4).
 - `limit:` a value changed and changed back between the last comparison and the end of the window is not seen. A clock put back by less than 60 seconds is not noticed.
 
-### 7.6 Not built
-- The comparison of the block count with the checkpoint on removable media after a restore of the Auditor. It is done by hand before the two signatures.
-- **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
-
 ### 7.6 Records lost with a restore of the main server (F9.5, ADR-043)
 Two commands and a file between them. The Auditor server opens no new connection and shares no credentials.
 
@@ -746,6 +742,10 @@ Two commands and a file between them. The Auditor server opens no new connection
 - **Why the order of the rollbacks matters:** the Auditor reads the command log. A rollback to a savepoint after a change would look as if the block record was taken back. So the only savepoint is before the first change.
 - `limit:` the copy is held in memory. One row is updated for each audit number passed over.
 - `limit:` a file that neither store holds gets a row of size 0, which cannot be corrected later (`files` is add-only).
+
+### 7.7 Not built
+- The comparison of the block count with the checkpoint on removable media after a restore of the Auditor. It is done by hand before the two signatures.
+- **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
 
 ## 8. Signatures
 - **What the block keeps** (`auth.SignatureCerts`): the path that verified, signer first, up to the root, with the authorities between. Not what the token sent: a token may hold no root. The servers are given roots only, so the token must hold every authority between; else the signature is refused with words that say so. The signature itself is over the content alone and is not changed.

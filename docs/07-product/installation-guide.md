@@ -25,6 +25,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - The backups of both servers, the restore drill and a restore of the Auditor server (section 13) were tried with the built programs on three PostgreSQL 16 test servers on one machine.
 - On 2026-12-24 the guide was followed again with the released programs, on one Linux computer. Each machine of the guide was a separate set of folders, processes and network, with systemd 255 running its own services, PostgreSQL 16, the shipped units and the example firewall rules. Software tokens stood in for DSC tokens. Followed: sections 2.3, 3 to 11, 13 (backups, nightly jobs, drill, `filerestore`, checkpoint, restore of the main server), 14 and 6.4, a first case up to receipt by the analyst, and restarts after the processes were killed in the middle of work.
 - A maintenance window was tried with the built programs, software tokens and two PostgreSQL 16 servers on one machine: an update with one added migration inside a window, and a seal number changed inside a second window, which the check after it found. Not tried: the steps of section 6.4 with the shipped units, and a restore inside a window.
+- Putting back the records that a restored backup lacks (section 13, steps 6 to 8) was tried with the built programs and software tokens on one computer, with one PostgreSQL 16 server for both databases. Not tried: two machines, the shipped units and the accounts `cms` and `cms-auditor`.
 - **Not tried:** real machines and a real restart, encrypted disks, the write-once storage and its mounting, a restore of the Auditor server and the release of a hold in this run, the time service with a clock being set, and the officers' computers (Windows, a real token, the browser's group policy).
 - The access gateway of section 15 was tried with `make test-gateway` on one Linux computer: each machine was a separate network, with the shipped files, and the real `sshd`, `sudo`, `nftables` and PostgreSQL. **Not tried:** separate machines, real accounts made with the commands of section 15, the systemd units of the gateway, a storage appliance, hardware Option 1.
 - This guide has **not** yet been followed on clean, separate machines. Do that before go-live, with section 16.
@@ -1257,7 +1258,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
    - It changes nothing that is there. It adds the missing blocks with their first signatures and receipts, and then the case, item and user records that they give. All of it is added, or nothing.
    - Run it again if you are not sure. When nothing is missing it says so.
 7. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour.
-8. Release the hold, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released.
+8. Release the hold, if one stands, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released.
 9. After the release, if the output named files of erased cases, or an erasure was ordered after the backup, run `cms-server erase` (user guide, section 3).
 
 **If `put-back` refuses, it changes nothing.** It names the block.
@@ -1289,7 +1290,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 | `erased_files` | Put back from the erasure orders | Run `cms-server erase` if files of an erased case are still there |
 | `revocation_lists`, `hold_lists`, `receipt_alerts` | Read again from the folder of `crl_dir` and from the Auditor server | Nothing. Bring the newest lists as always |
 
-- A restore that is planned while both servers run, and with no hold, is done inside a maintenance window (section 6.4). After a failure of Server 1, or while a hold stands, no window can be opened: the alerts stand, and are written in the incident record.
+- A restore that is planned while both servers run, and with no hold, is done inside a maintenance window (section 6.4). After a failure of Server 1, or while a hold stands, no window can be opened: the alerts stand, and are written in the incident record. Inside a window the steps are the same, `put-back` included and before `cms-server` is started. The main server is not compared until the window is closed, so close it and wait for **Full check matched**.
 - Before a restore is needed, the drill of section 13.1 shows that the backup is good.
 
 **Restoring records after a hold**
