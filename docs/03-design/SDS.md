@@ -98,7 +98,8 @@ pending_signatures(action_id, position, signature, signed_at) -- collected befor
 pending_lists(action_id, list, issuer)                      -- the list of an import that waits (§8.1)
 item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- lock PIN, encrypted (§9)
                                                              -- one for each item and version of the registration
-user_secrets(user_id, password_hash, totp_enc)
+user_secrets(user_id, password_hash, totp_enc, totp_last_step,
+             password_reset, totp_reset)                    -- the reset block each was set under; 0 never (ADR-042)
 sign_ins(no, user_id, at, ip)                               -- one row for each sign-in; add-only
 sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
 audit_queue(id, event, no)                                  -- waiting to be sent to the Auditor; no is the entry's number
@@ -865,7 +866,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | — | `case.retention_set` | DSC | Lab Manager | Retention period of a case, from acceptance on; never shortened |
 | — | `erasure.ordered` | DSC, two signatures | Lab Manager, then a Team Lead | Closed case, not on hold; the case becomes erased (section 10.4) |
 | — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
-| — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms |
+| — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms. With `reset` and `reason` it is a reset of sign-in (FR-ADM-04, ADR-042): the record must be the one in force and active; not during installation |
 | — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7.5 |
 | — | `clock.compared` | DSC | Auditor | The monthly comparison with Indian Standard Time |
 | — | `revocation.imported` | DSC | Super Admin, then a Lab Manager | §8.1 |
@@ -938,6 +939,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/users/changes/prepare` | Super Admin, Lab Manager, Auditor | A proposal, or the confirmation of one: `{id, content}`, kept 10 minutes. Who may do which: the rules of `user.proposed` and `user.confirmed` |
 | `POST /api/users/changes/commit` | the same | `{id, chain, signature}` gives `{block, code}` |
 
+  - A reset of sign-in is prepared with `{action: "user.proposed", reset: {user_id, what, reason}}`; the server fills in the record in force. `GET /api/waiting` gives `reset` and `reason` for it.
+
   - A change of users that the rules do not allow is refused (422 `user_rules`). An action whose signer lost the role or the account is refused (409 `signer_changed`).
   - `limit:` no list is paged. Request bodies of actions and drafts are at most 1 MiB.
 - **Court package** (ADR-028). Two addresses on `cms-server`, for the Lab Manager and the IO who holds the case. Another IO is answered as if the case did not exist (404 `not_found`).
@@ -963,7 +966,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/setup/installation/prepare` | `user.proposed` with the record and its certificate chain, or `user.confirmed` with the proposal | `{id, content}`; the server reads the fingerprint from the certificate |
 | `POST /api/setup/installation/commit` | `{id, chain, signature}` | `{block}`; the server adds the fingerprint of the list of cancelled DSCs |
 | `POST /api/setup/challenge` | | `{id, challenge}`, in the sign-in form, held apart from the sign-in challenges |
-| `POST /api/setup/account` | `{id, user_id, password, chain, signature}` | `{setup_id, secret, otpauth}`; nothing is stored |
+| `POST /api/setup/account` | `{id, user_id, password, chain, signature}`; `otp` after a reset of the password alone | `{setup_id, secret, otpauth}`, nothing stored. After a reset of the password alone: 204, stored at once |
 | `POST /api/setup/account/confirm` | `{setup_id, otp}` | 204; the password hash and the encrypted secret are stored |
 
   - Installation is open while the ledger holds only user blocks and no block has ended it (D-9). This is read from the ledger, never from who is active now. `commit` checks it again under the ledger lock. Both calls answer 409 once it has ended.
@@ -1036,7 +1039,13 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Refusals:** every refused sign-in gets the same answer. An unknown user ID costs the same password check as a wrong password, and is recorded as `unknown`, because people type passwords there. A sign-in that cannot be recorded does not happen.
 - **Sign-in requests:** the address is taken from the connection, never from a header. A request from another web origin, not in JSON, with unknown fields or over 32 KiB is refused.
 - **Sessions:** a session ends 12 hours after sign-in, or after 2 hours without use (D-11).
-- **Change of an account (FR-ADM-04):** `GET /api/me` of the main server gives `account_changed_at`, `_role`, `_active`, `_proposed_by` and `_confirmed_by`, all text, when the record in force was saved since the officer's sign-in before this one, and the pages show it. `GET /api/notices` of the Auditor server gives `user_changes`, the newest 100, from its own copy of the blocks. `limit:` an officer whose account was deactivated cannot sign in and is not told here.
+- **Reset of sign-in (FR-ADM-04, FR-AUTH-01, ADR-042):**
+  - Each server reads the newest reset blocks of a user from its own copy of the blocks of no case. A stored account whose `password_reset` or `totp_reset` differs is refused at sign-in (audit result `refused:reset`).
+  - Confirming removes the user's sessions and moves the stored code step on, so a sign-in under way gets no session. The Auditor server gives no session while its own account waits to be set again.
+  - After a reset the sealed secret is bound to the user ID, both block numbers and the password hash.
+  - Set-up judges: certificate and active user from the ledger; then "reset pending" from the block numbers; refused after 24 hours, or if another reset arrived after the key was shown. The factor that was not reset must be given.
+  - `limit:` all blocks of no case are read at each sign-in.
+- **Change of an account (FR-ADM-04):** `GET /api/me` of the main server gives `account_changed_at`, `_role`, `_active`, `_proposed_by` and `_confirmed_by` (and `_reset` for a reset), all text, when the record in force was saved since the officer's sign-in before this one, and the pages show it. `GET /api/notices` of the Auditor server gives `user_changes`, the newest 100, from its own copy of the blocks. `limit:` an officer whose account was deactivated cannot sign in and is not told here.
 - **Certificate at sign-in:** it may be used for signing (digital signature or non-repudiation; not an authority's certificate), and the newest revocation list of its issuer is current and does not revoke it. The rule is the one a signature has. A withdrawn certificate is not the officer's token for the limits above.
 - **Revocation lists:** `cms-server` reads `*.crl` (DER) from `crl_dir` at start and every 5 seconds, and stores new ones. Newest means newest issue time among lists whose signature checks, so an older or forged file changes nothing. The list of the immediate issuer decides about the officer's certificate. A new signature is also refused when a list of an authority above cancels one in its path; where no such list is held, that is not noticed. `cms-auditor` reads its own `crl_dir` by the same code and stores into its own database; its account may add a list, never change or remove one.
 - **Headers on every answer:** a Content Security Policy that allows the pages' own files only, calls to the server and to `http://127.0.0.1:47615` only, no framing and no plug-ins; `nosniff`; `Referrer-Policy: same-origin`; `Strict-Transport-Security`.
@@ -1048,9 +1057,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Auditor server:** one named administrator from outside the laboratory's IT staff, with no account in the system; encrypted disk and backups. Replacing the Auditor needs the Super Admin, the Lab Manager and this person (FR-ADM-05).
 - **Installation:** six blocks register the Super Admin, the Lab Manager and the Auditor. Each step carries one signature, and each record is proposed by one person and confirmed by another (D-9). A refused `commit` is recorded as `installation`, `refused:…`, user `unknown`, with the fingerprint of the certificate presented.
 - **Account set-up** (F5.6):
-  - Both calls judge the user and the certificate from the ledger with its signatures checked, not from the `users` table alone: active user, this certificate, not on the current list of cancelled DSCs, no password set.
+  - Both calls judge the user and the certificate from the ledger with its signatures checked, not from the `users` table alone: active user, this certificate, not on the current list of cancelled DSCs, no password set, or one of the two reset less than 24 hours ago.
   - A password has at least 12 characters and at most 1024 bytes.
-  - The authenticator secret is 20 random bytes, shown once. It waits in memory for 10 minutes, takes 5 codes, and a new start replaces it. The code used is remembered, so it cannot sign in. A stored password is never replaced.
+  - The authenticator secret is 20 random bytes, shown once. It waits in memory for 10 minutes, takes 5 codes, and a new start replaces it. The code used is remembered, so it cannot sign in. A stored password is replaced only after a reset.
   - Attempts are limited with the same numbers as sign-in. With the DSC token, each start also counts until a code confirms it.
   - Every refusal of a started attempt gets the same answer. Audit action `account.setup`.
 - **Uploads:** size and type limits; stored under the fingerprint only, with no user-supplied path.

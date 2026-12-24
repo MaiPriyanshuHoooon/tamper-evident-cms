@@ -85,6 +85,8 @@ No mockup. Built from the cards, tables and buttons of the approved screens. To 
 | Alerts of the Lab Manager | A "Refresh" button. After a release is signed, the answer stays until it is selected |
 | Incident, Maintenance and Time comparison pages; the maintenance signature card | A "Refresh" button. After a signature, the answer stays until it is selected |
 | Page of one user change | User ID, name, role, certificate fingerprint and whether the account stays open; "Sign". There is no "Refuse": a proposal that nobody confirms changes nothing |
+| Page of one reset of sign-in | What is reset in words, user ID, name, role and fingerprint (unchanged), reason, who proposed it, that the old one stops at once; "Confirm and sign" |
+| Reset a sign-in (on Users; on the Lab Manager's User changes) | User (the Lab Manager types the Super Admin's ID), Password / Authenticator device / Both, reason, a note not to write a password; "Sign" |
 
 - The answer says whether the action was saved, with its block number, or whom it waits for and until when.
 - An action that has ended shows that it is no longer waiting.
@@ -131,7 +133,7 @@ No mockup. Built from the sign-in card, the step list and the table of the appro
 |---|---|---|
 | Sign-in page, additions | — | Link "First sign-in? Set your password and authenticator". On a system with no users, a link to installation (never on the Auditor server's pages) |
 | Installation | Sign-in page | The six steps, the present one marked; beside them the form of that step (user ID and name, or a confirmation; at step 3 first "Read the Auditor's certificate"); below, every record with its whole fingerprint and the one-time ID of its proposal. A refusal in words above the form. After the end: that it is finished and the way to the first password; later only that it has ended |
-| Set your password | Sign-in page; end of installation | User ID, new password twice, the rules and that it cannot be replaced, before anything is sent. "Waiting for your DSC…" with "Cancel and start again" |
+| Set your password | Sign-in page; end of installation | User ID, what is set (first set-up or both; only the password; only the device), new password twice (device only: the present password), a code of the present device when only the password was reset, the rules and that two officers can reset it, before anything is sent. "Waiting for your DSC…" with "Cancel and start again" |
 | Add your authenticator device | Set your password | The key in groups of four, the `otpauth` link, "shown only once", 10 minutes, five wrong codes, the code field, "Confirm", "Start again". No QR code |
 | Set-up is finished | Add your authenticator device | Wait for the next code; "Go to sign-in" |
 

@@ -19,7 +19,6 @@
   "Code review and security audit are not finished for every module. The records are in docs/08-reviews/ and the module files in phases/.",
   "An evidence file that was changed is found at its turn, within 30 days, or when it is needed for a release.",
   "The legal wording of the certificate for the court is blank.",
-  "A forgotten password or a lost authenticator cannot be replaced yet.",
   "A person at the console of a server, or with root on the access gateway, is not recorded.",
   "Nobody is told in the application when a nightly backup or file copy fails.",
   "The screens \"Verify a case\" and \"Audit reports\" are not built."

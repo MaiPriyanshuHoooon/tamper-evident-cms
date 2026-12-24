@@ -746,7 +746,7 @@ Expected: `listening on` the address of `listen`, and the lists `revocation list
 4. The authenticator device now has two entries with the same name, `CMS:<user ID>`. Rename the new one, for example to "CMS Auditor server".
 
 - These pages have no installation.
-- A password that is set cannot be replaced.
+- A password that is set is replaced only after a reset by two persons (user guide, 1.0a).
 
 **The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
 1. Its password and its sign-in line are set in steps 3 and 4 above.
@@ -1012,7 +1012,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 - The code must be confirmed within 10 minutes. Five wrong codes end the attempt. Then select **Start again**: a new key is shown; remove the old entry from the device.
 - If the page is loaded again or left, the key is gone. Start again.
 - A refused set-up does not say why. Check the user ID, the token, and that no password was set before. After 5 tries in 15 minutes there is a wait.
-- A password that is set cannot be replaced. A forgotten password or a lost device has no remedy yet (open question for the owner).
+- A forgotten password or a lost device is reset by two persons (user guide, 1.0a). Nobody can reset when two of the only Super Admin, Lab Manager and Auditor are locked out: give a second person an account for one of these roles.
 
 ## 12. Officers' computers
 

@@ -16,8 +16,41 @@ You can do this once your user record has been proposed and confirmed by two peo
 - You have 10 minutes. After five wrong codes, select **Start again**. A new start shows a new key; remove the old entry from your device.
 - If you load the page again or leave it, the key is gone. Start again.
 - If set-up is refused, the message does not say why. Check your user ID, your token, and that you have not set a password before. After 5 tries in 15 minutes you are asked to wait.
-- You cannot change a password that is set. There is no way yet to replace a forgotten password or a lost device.
+- You cannot change a password by yourself. If you forget it, or lose the device, two officers reset it (section 1.0a).
 - The Auditor does this once more on the Auditor server's own pages, with another password. That makes a second entry on the device.
+
+## 1.0a Forgotten password or lost authenticator device
+Tell your Super Admin. A Super Admin tells the Lab Manager.
+
+| Whose sign-in | Who proposes | Who confirms |
+|---|---|---|
+| Any officer, also the Auditor | Super Admin | Lab Manager |
+| The Lab Manager | Super Admin | Auditor |
+| A Super Admin | Lab Manager | Auditor |
+
+**The one who proposes**
+1. Super Admin: open **Users**, part **Reset a sign-in**. Lab Manager (for a Super Admin): open **User changes** and type the Super Admin's user ID.
+2. Choose the user, and **Password**, **Authenticator device** or **Both**. Enter the reason. It stays in the ledger: never write a password in it.
+3. Select **Sign**. Nothing changes yet.
+
+**The one who confirms**
+1. Open **User changes**, or the list **Waiting for your signature**, and open the item "Reset of sign-in".
+2. Make sure that the officer really asked for it.
+3. Select **Confirm and sign**. The old password or device stops working at once, and the officer is signed out everywhere.
+
+**The officer**, alone, within 24 hours, with the own DSC token:
+1. On the sign-in page select **First sign-in? Set your password and authenticator**.
+2. Under **What do you set?** choose what was reset.
+3. Only the password: enter the new password twice and the code that your device shows. It is saved at once.
+4. Only the device: enter your present password, then add the new key to the device as in section 1.0.
+5. Both: do all the steps of section 1.0.
+
+- After 24 hours a new reset is needed.
+- At your next sign-in your pages say what was reset, when, who proposed it and who confirmed it. If you did not ask for it, tell the Auditor.
+- **A lost DSC token is another matter:** the certificate is replaced by a user change. If the password is lost too, both changes are needed. Then set up with the new token.
+- An Auditor sets the new one twice: on the main system and on the Auditor server's pages.
+- A deactivated account cannot be reset. While the whole ledger is on hold, nothing can be reset.
+- **Nobody can reset when two of these are locked out at the same time:** the only Super Admin, the only Lab Manager, the only Auditor. The system then has no way back. Give a second person an account for one of these roles to prevent it.
 
 ## 1. Signing in
 *Sign-in works on an installed server (F5.5). Set your password and authenticator device once, before your first sign-in (section 1.0).*

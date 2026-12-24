@@ -148,3 +148,4 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Withdrawn by a later list**: a signature that was good when the Auditor received the record, and that a list of cancelled DSCs arriving afterwards makes doubtful. It is alerted and holds nothing.
 - **Maintenance window**: a time of at most 4 hours, signed by the Auditor and the Lab Manager, in which the main server is not compared with the Auditor's copy and no case action is saved.
 - **Time comparison**: the monthly record, signed by the Auditor, of the Auditor server's clock against Indian Standard Time.
+- **Reset of sign-in** [L 63]: two persons let an officer set a new password or authenticator device. It is a change of the user in the ledger. Neither of the two sees or chooses any secret.

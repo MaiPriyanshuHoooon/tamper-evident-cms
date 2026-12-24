@@ -13,4 +13,4 @@
 **In our system:**
 - FR-AUTH-01; SDS §12; code in `server/internal/api/setup.go`.
 - The password is stored as an Argon2id hash, the secret encrypted (NFR-SEC-01).
-- **Limit:** a forgotten password or a lost device has no remedy yet.
+- A forgotten password or a lost device: two persons reset it, and the officer sets it again (learn/63).
