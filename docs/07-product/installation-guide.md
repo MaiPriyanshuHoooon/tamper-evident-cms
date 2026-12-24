@@ -29,6 +29,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - **Not tried:** real machines and a real restart, encrypted disks, the write-once storage and its mounting, a restore of the Auditor server and the release of a hold in this run, the time service with a clock being set, and the officers' computers (Windows, a real token, the browser's group policy).
 - The access gateway of section 15 was tried with `make test-gateway` on one Linux computer: each machine was a separate network, with the shipped files, and the real `sshd`, `sudo`, `nftables` and PostgreSQL. **Not tried:** separate machines, real accounts made with the commands of section 15, the systemd units of the gateway, a storage appliance, hardware Option 1.
 - This guide has **not** yet been followed on clean, separate machines. Do that before go-live, with section 16.
+- The units of the services and of the nightly jobs give each program few rights. They were checked with `systemd-analyze verify` and `systemd-analyze security --offline=true`, **not run** under systemd with these rights. If a unit fails to start, read `journalctl -u <unit>` and report it.
 
 ### 0.3 What you need
 | Item | Purpose |
