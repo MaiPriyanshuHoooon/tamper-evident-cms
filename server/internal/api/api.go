@@ -235,7 +235,8 @@ func serve(a *audited, r *http.Request, table []Route, accounts Accounts) {
 }
 
 // matches reports whether the path of r is the path of a route, and keeps the parts that stand for a {name}.
-// The path is cut before it is unescaped, so that a part may hold a "/" (an item mark may).
+// The path is cut before it is unescaped, so that a part may hold a "/" (an item mark may). A part that the database
+// cannot hold as text (a zero byte, bytes that are no UTF-8) names nothing, for every address with a {name}.
 func matches(path string, r *http.Request) bool {
 	want, got := strings.Split(path, "/"), strings.Split(r.URL.EscapedPath(), "/")
 	if len(want) != len(got) {
@@ -247,7 +248,7 @@ func matches(path string, r *http.Request) bool {
 		if err != nil {
 			return false
 		}
-		if name, ok := strings.CutPrefix(w, "{"); ok && part != "" {
+		if name, ok := strings.CutPrefix(w, "{"); ok && part != "" && utf8NoNUL(part) {
 			values[strings.TrimSuffix(name, "}")] = part
 		} else if part != w {
 			return false

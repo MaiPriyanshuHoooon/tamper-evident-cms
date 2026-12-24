@@ -140,11 +140,8 @@ func (d *drafts) list(w http.ResponseWriter, r *http.Request, sess *auth.Session
 func (d *drafts) read(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 	id := r.PathValue("id")
 	var body, locks []byte
-	err := error(notFound)
-	if utf8NoNUL(id) {
-		err = d.cfg.DB.QueryRowContext(r.Context(), `SELECT body, locks FROM drafts WHERE id = $1 AND io = $2`,
-			id, sess.UserID).Scan(&body, &locks)
-	}
+	err := d.cfg.DB.QueryRowContext(r.Context(), `SELECT body, locks FROM drafts WHERE id = $1 AND io = $2`,
+		id, sess.UserID).Scan(&body, &locks)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = notFound
 	}
@@ -173,11 +170,8 @@ func (d *drafts) read(w http.ResponseWriter, r *http.Request, sess *auth.Session
 // block is made; the audit log has the request.
 func (d *drafts) remove(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 	id, ref := r.PathValue("id"), ""
-	err := error(notFound)
-	if utf8NoNUL(id) {
-		err = d.cfg.DB.QueryRowContext(r.Context(), `DELETE FROM drafts WHERE id = $1 AND io = $2 RETURNING case_ref`,
-			id, sess.UserID).Scan(&ref)
-	}
+	err := d.cfg.DB.QueryRowContext(r.Context(), `DELETE FROM drafts WHERE id = $1 AND io = $2 RETURNING case_ref`,
+		id, sess.UserID).Scan(&ref)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = notFound
 	}
@@ -251,7 +245,7 @@ func (d *drafts) seal(ctx context.Context, userID, id, mark, kind string, secret
 		} `json:"items"`
 	}
 	// An error means the items are not a list of objects with a mark, so the mark is not in them.
-	if json.Unmarshal(body, &form) != nil || mark == "" || !utf8NoNUL(mark) ||
+	if json.Unmarshal(body, &form) != nil || mark == "" ||
 		!slices.ContainsFunc(form.Items, func(i struct {
 			Mark string `json:"mark"`
 		}) bool {
