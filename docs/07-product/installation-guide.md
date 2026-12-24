@@ -391,12 +391,14 @@ sudo -u postgres psql -d cms
 Done in a maintenance window, with the person for the main server, the person for the Auditor server, the Lab Manager and the Auditor. Nobody works in the system meanwhile.
 
 **The maintenance window.** Without it, an update can raise alerts and put the whole ledger on hold.
-- Before step 3, while both servers run: on the Auditor server's pages open **Maintenance**, write what the work is for, who does it, the versions or migrations, the planned start and the planned end (at most 4 hours later), and sign. Then the Lab Manager ticks and signs on the main server, before the planned start. Both pages then show the window.
+- Before step 3, while both servers run: on the Auditor server's pages open **Maintenance**, write what the work is for, who does it, the versions or migrations, the planned start and the planned end (at most 4 hours later), and sign (the Auditor who writes the plan signs it). Then the Lab Manager ticks and signs on the main server, before the planned start. Both pages then show the window.
 - Start step 3 after the planned start. From then on no case action can be saved, and the main server is not compared with the Auditor's copy. Everything else is still checked.
 - Keep this order: **Auditor server first**, then Server 1. If a release changes a table and only Server 1 is updated, no check matches.
 - After step 7, close the window: the Auditor selects **Sign the end of the window with DSC**, then the Lab Manager signs on the main server. Without this it ends by itself at the planned end.
 - A full check then runs at once. The page **Maintenance** shows **Full check matched** with a time. If it does not, a difference is alerted and held as at any other time.
 - `bootstrap` of step 5 is run as the PostgreSQL superuser. It raises command alerts also inside a window.
+- If a case is on hold when the planned start comes, the window does not start. Do not update; settle the hold first.
+- After the window, **Maintenance** shows the commands that the emergency account ran inside it. Read them.
 - A release that first brings the maintenance window cannot use it: update the Auditor server, then open the window, then update Server 1.
 
 1. Build the release (section 4), carry it to the servers and check `SHA256SUMS`. Run the commands below in the folder that holds the copy.

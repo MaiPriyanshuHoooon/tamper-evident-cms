@@ -428,14 +428,14 @@ After you sign here, on the incident page or under **Time comparison**, the mess
 5. A full check runs. The list under **Maintenance** shows when it matched. A change made inside the window is then alerted and the case is put on hold.
 - The list also shows what was kept as entries and the commands of the emergency account.
 - If a case is on hold when the planned start comes, the window does not start. The list shows that it ended for that reason. It is closed by a full check that matches.
-- If both signed and the main server has not saved the text in the ledger within an hour, an alert says so.
+- If both signed and the main server has not saved the text in the ledger after 60 minutes, an alert says so.
 
 A window cannot be opened while a case is on hold, while an earlier window is not closed, or for a time that has passed.
 
 ### Monthly comparison of the clock (Auditor)
 1. From the 1st to the 7th, the pages remind you when last month has no record.
 2. Open **Time comparison**. Write where you read the time, and the time read there. At the same moment select **Note the server time now**.
-3. Select **Sign with DSC and record**. Sign within an hour of writing.
+3. Select **Sign with DSC and record**. Sign no later than 60 minutes after writing.
 - A difference of more than 60 seconds raises an alert.
 - If no record is made by the 7th, an alert is raised.
 - If the Auditor server was off for some months, one alert names every month that has no record.
