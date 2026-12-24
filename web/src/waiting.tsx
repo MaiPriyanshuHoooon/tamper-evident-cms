@@ -31,7 +31,7 @@ interface Content {
   time: string;
   data: unknown;
 }
-const decode = (content: string): Content =>
+export const decode = (content: string): Content =>
   JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content), (c) => c.charCodeAt(0)))) as Content;
 
 /** Signs the bytes the server holds. Nothing is prepared again: every signer signs the same content. */

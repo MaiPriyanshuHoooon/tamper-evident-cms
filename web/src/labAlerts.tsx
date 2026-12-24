@@ -11,6 +11,7 @@ import type { Screen } from "./pages";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
 import { sign } from "./signer";
 import { Card, Loaded, PageHead, Table, useLoad } from "./ui";
+import { decode } from "./waiting";
 
 export interface LabIncident {
   alert: number;
@@ -43,6 +44,27 @@ export async function signRelease(incident: LabIncident, signal: AbortSignal): P
   }
 }
 
+/** The record of the incident, read from the very bytes that the token signs (FR-ALR-04, M5 S7). */
+function SignedRecord({ content }: { content: string }) {
+  let record: Partial<Record<"account" | "session" | "cause" | "restoration", string>> | undefined;
+  try {
+    record = decode(content).data as typeof record;
+  } catch (e) {
+    console.warn("the incident record could not be read", e);
+  }
+  if (!record?.cause || !record.restoration) {
+    return <p className="field-error">The record could not be shown here. Read it in the signing program before you sign.</p>;
+  }
+  return (
+    <dl className="pairs">
+      <dt>Account</dt><dd>{record.account || "None"}</dd>
+      <dt>Session</dt><dd>{record.session || "None"}</dd>
+      <dt>Cause</dt><dd>{record.cause}</dd>
+      <dt>Restored</dt><dd>{record.restoration}</dd>
+    </dl>
+  );
+}
+
 function Incident({ incident }: { incident: LabIncident }) {
   const [read, setRead] = useState(false);
   const leave = useLeaveSignal();
@@ -56,6 +78,7 @@ function Incident({ incident }: { incident: LabIncident }) {
       {incident.content ? (
         <div className="card-foot receipt">
           <p>The Auditor has written the incident record and signed the release. Your token shows the record before it signs.</p>
+          <SignedRecord content={incident.content} />
           <label className="confirm">
             <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
             I agree that the original is restored and that work may continue.

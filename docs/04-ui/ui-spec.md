@@ -77,6 +77,8 @@ Each is drawn in its build phase, in the same style, and approved by the user be
 
 While the Auditor server cannot be asked, the dashboards of the IO, the Team Lead and the analyst show the same note as the Lab Manager's: "Integrity alerts cannot be shown". They show no alert otherwise.
 
+The Lab Manager's page "Alerts" shows, above the tick and "Sign with DSC and release the hold", the account, session, cause and restoration of the text that is signed.
+
 Two officers on one computer: a sign-out loads every other tab anew at once. A tab that reads the signed-in officer again and finds another user or role is loaded anew too. Neither asks the question about unsaved text.
 
 ### 4.3 Actions waiting for your signature (F5.9)
