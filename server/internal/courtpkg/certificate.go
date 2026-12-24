@@ -57,9 +57,11 @@ type certCase struct {
 	labManager    string // who released the reports
 	labManagerFor string // whom that officer acted for, when not the Lab Manager (FR-AUTH-06)
 	released      []releasedReport
-	// versions are the reports of every release; amended says that the case was reopened (FR-WF-16).
+	// versions are the reports of every release. reopenings are the lines that say when the case was reopened
+	// (FR-WF-16), and notReleased that the last one has no amended release yet.
 	versions             []workflow.Version
-	amended              bool
+	reopenings           []string
+	notReleased          bool
 	analystName, lmNames map[string]string
 }
 
@@ -79,6 +81,7 @@ func Certificate(caseRef string, blocks []ledger.Block, h users.History) ([]byte
 		"Draft wording, to be approved by the law officer")
 	fmt.Fprintf(&out, "This is a draft to be completed and signed. It is not a certificate until it is signed.\n"+
 		"What the records of this system do not state is marked \"%s\".\n", personStates)
+	c.reopened(&out)
 	if c.pendingBefore {
 		c.section65B(&out)
 	} else {
@@ -188,6 +191,7 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
 			c.released, c.labManager, c.lmNames[by] = list.Items, by, name
+			c.notReleased = false
 			c.labManagerFor = b.Content.For
 			for mark, signer := range signers {
 				byMark[mark].analyst = signer
@@ -205,10 +209,33 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 				}
 			}
 		case "case.reopened":
-			c.amended = true
+			var d struct{ Items []string }
+			if err := json.Unmarshal(b.Content.Data, &d); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			for i, mark := range d.Items {
+				d.Items[i] = Clean(mark)
+			}
+			c.reopenings = append(c.reopenings, fmt.Sprintf("block %d of the case, %s, item %s.",
+				b.CaseSeq, inIST(b.Envelope.SavedAt), strings.Join(d.Items, ", ")))
+			c.notReleased = true
 		}
 	}
 	return c, nil
+}
+
+// reopened says, only of a case that was reopened, when and for which items.
+func (c *certCase) reopened(out *bytes.Buffer) {
+	if len(c.reopenings) == 0 {
+		return
+	}
+	out.WriteString("\n")
+	for _, r := range c.reopenings {
+		fmt.Fprintf(out, "Reopened for an amended report: %s\n", r)
+	}
+	if c.notReleased {
+		out.WriteString("The amended report is not released. The current version of each item below is the one released last.\n")
+	}
 }
 
 // field is one line of a certificate. A field with no value is what only the person signing can state.
@@ -297,10 +324,18 @@ func (c *certCase) reportFields() []field {
 	add := func(sha, from string) {
 		out = append(out, field{"Hash value", sha}, field{"Hash value recorded from", from})
 	}
-	if c.amended {
+	if len(c.reopenings) > 0 {
+		latest := map[string]int{}
 		for _, v := range c.versions {
-			add(hex.EncodeToString(v.SHA256[:]), fmt.Sprintf("the released report of item %s, version %d, released %s",
-				Clean(v.Mark), v.Number, inIST(v.At)))
+			latest[v.Mark] = v.Number
+		}
+		for _, v := range c.versions {
+			standing := "replaced"
+			if v.Number == latest[v.Mark] {
+				standing = "current"
+			}
+			add(hex.EncodeToString(v.SHA256[:]), fmt.Sprintf("the released report of item %s, version %d, %s, released %s",
+				Clean(v.Mark), v.Number, standing, inIST(v.At)))
 		}
 	} else {
 		for _, r := range c.released {

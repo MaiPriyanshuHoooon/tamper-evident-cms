@@ -15,6 +15,7 @@
 - **The new report file** is in no `report.signed` block of the case before the reopening, as report or log, of any item. A report signed before the reopening is refused as the log too. A tool log may still be named again as the log.
 - **While reopened:** no correction, no change of analyst, no lock code. The IO keeps the last released report.
 - **The court package** holds every released report of every release, with its version. A report signed and not released is not in it.
+- **The certificate** of a reopened case says when it was reopened (block, date, items), whether the amended report is released, and marks each listed version `current` or `replaced`. The text of other cases is unchanged.
 - **The check program** finds a missing earlier version from the case's own blocks.
 
 ## Consequences

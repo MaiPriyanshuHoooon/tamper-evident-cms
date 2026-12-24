@@ -313,6 +313,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - **Export draft** checks the case again and reads every released report again. Then your browser saves one ZIP file. If a check fails, nothing is saved and the page says why.
   - "The Auditor server has not yet checked the newest record of this case": the system has asked it to check now. Wait a few minutes and select **Export draft** again.
   - The certificate is in the ZIP file as `certificate.txt`. **Open the certificate to print it** shows the same text.
+  - If the case was reopened, the certificate says when and for which items, and marks each report version **current** or **replaced**. While the amended report is not released, it says so.
   - The certificate is a draft. Each person who signs fills in every line marked "To be filled in by the person signing", ticks the boxes that are true, and signs on paper. The wording is still to be approved by the law officer.
   - The check program `cms-verify` is not inside the ZIP file. The court or the defence gets it separately (section 8).
   - Every export and every certificate is recorded in the audit log.
