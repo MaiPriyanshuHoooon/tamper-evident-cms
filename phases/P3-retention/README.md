@@ -12,6 +12,6 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | Module | Build step | Features | Exit test |
 |---|---|---|---|---|
-| ⬜ | [M11 Retention](M11-retention.md) | B7 Retention | 2 | Erasure with one signature is refused; the ledger record and fingerprints stay. |
+| 🟡 | [M11 Retention](M11-retention.md) | B7 Retention | 2 | Erasure with one signature is refused; the ledger record and fingerprints stay. |
 
 At the end of each module: code-reviewer, then security-auditor, fixes, and the record in `docs/08-reviews/` and `REVIEW.md` → *Module reviews*.

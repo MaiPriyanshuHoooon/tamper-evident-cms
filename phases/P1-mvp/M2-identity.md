@@ -27,13 +27,13 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | FR-ADM-04, FR-AUTH-01 | One person alone is refused; the old password and code stop working | — |
 
 ## Module review
-- Code review: first parts passed (`docs/08-reviews/M2-identity.md`); the finished module: one blocking finding, being fixed
-- Security audit: first parts passed; the finished module follows the fixes
+- Code review: first parts passed (`docs/08-reviews/M2-identity.md`); the finished module: one blocking finding, fixed; PASS
+- Security audit: first parts passed; the finished module is audited after F2.9
 
 ## Notes
-- Technical specification: FR-SIG-01, FR-SIG-02 and FR-ADM-04 stay *planned* until wired in end to end (code review N10): attaching the chain and list at signing waits for F2.5; the receipt check is wired in M6; telling the officer and the Auditor of a user change comes with notifications.
+- The officer is told of a change of the own account at the next sign-in, and the Auditor sees every change of a user (FR-ADM-04).
 - **ADR-017 was accepted on 2026-12-22** (D-8, Q1). F2.5 is built in parts: the token layer (`server/internal/token`) and the program (`server/internal/signer`, `cmd/cms-signer`) are done. The sign-in endpoints are built (`feat(auth): sign-in endpoints with limits and a permanent sign-in record`), and the real program signed in to them with a software token. The step 10 check came with F6.15. Receipts, the 5-minute warning and the end of the sign-in when the token is removed came on 2026-12-24. **Never tried with a real token:** how its driver tells of removal and insertion.
-- F2.4: sign-ins go to `audit_queue` (sending to the Auditor's `audit_log` is M6). Open: a sign-out is not recorded yet (with F5.7); loading the TOTP key file at start (F5.5); the newest revocation list is not checked at sign-in (S4, with F5.5).
+- F2.4: sign-ins go to `audit_queue` (sending to the Auditor's `audit_log` is M6). The three parts left open then are built: a sign-out is recorded, the key file is loaded at start, and the newest revocation list is checked at sign-in.
 - F2.3 built the route table, role check, sessions and CSRF check. "IO sees own cases, analyst own items" is checked per case and item, so it comes with the case and item endpoints (M3, M4), each with a test. Sessions end after 2 hours idle or 12 hours in all (D-11, Q7).
 - F2.2 built the factor checks as pure functions (`auth.SignIn`). The endpoint, the limits and the permanent sign-in number came on 2026-12-22 (D-35).
 - Build M1 F1.6 (`project(blocks) → rows`, drop and rebuild gives identical tables) together with F2.8: the user blocks are the first actions it projects (D-6).

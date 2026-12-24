@@ -98,22 +98,22 @@ Not yet: waiting for Priyanshu.
 ## Since then (2026-12-22)
 `feat(auth): sign-in endpoints with limits and a permanent sign-in record` addresses N9, S11 and, in S13, the limits and the unknown user. The KeyUsage part of S13 and S4 (revocation lists at sign-in) stay open. The M2 re-audit confirms this.
 
-## Review of the finished module (code-reviewer, Opus 5.6): CHANGES REQUIRED (read at 988e54b, 2026-12-24)
+## Review of the finished module (code-reviewer, Opus 5.6): CHANGES REQUIRED (read at 988e54b, 2026-12-24); all eleven findings fixed, PASS after the fixes
 It covers the signing program, the token layer, and what changed since the first review. "Run" means it was seen to happen.
 
 | # | Severity | Where | Finding | Shown by | Fixed in |
 |---|---|---|---|---|---|
-| C1 | **Blocking** | `signer/program.go`, `web/src/signer.ts`, `api/setup.go` | A file that takes more than 10 minutes to read can be neither picked nor signed. A 500 GB image takes about an hour, so step 6 cannot be finished for an ordinary disk. | Run | open (D-66) |
-| C2 | Should fix | `web/src/signer.ts` | After a page is loaded again, signing out does not end the sitting of the program. The token stays unlocked until 30 minutes idle. | Run | open |
-| C3 | Should fix | `signer/program.go`, `api.go`, `web/src/App.tsx` | One error of the token's driver signs the officer out, with the false message that the token was removed. | Run | open |
-| C4 | Should fix | `signer/window.go` | On a shared computer one officer can put aside the receipt warning of another. | Run | open |
-| C5 | Should fix | Technical specification, FR-ADM-04 | "The officer and the Auditor are told" of a user change is marked shipped but not built. | Read | open |
-| C6 | Minor | `signer/receipts.go` | A list of signed records that could not be saved is not tried again. | Run | open |
-| C7 | Minor | `token/token.go` | A token exchanged between two looks is not seen as removed. Nothing false can be signed. | Run | open |
-| C8 | Minor | `cmd/cms-signer/main.go` | The 30 idle minutes stop while the computer sleeps (Linux). | Read | open |
-| C9 | Minor | `web/src/signin.tsx` | "Cancel and start again" while the sign-in is checked does not cancel it. | Read | open |
-| C10 | Minor | `signer/receipts.go` | A small entry for each signature is kept until the program stops. | Read | open |
-| C11 | Minor | Phase file, this record, SDS §12 | Three statements are out of date. | Read | open |
+| C1 | **Blocking** | `signer/program.go`, `web/src/signer.ts`, `api/setup.go` | A file that takes more than 10 minutes to read can be neither picked nor signed. A 500 GB image takes about an hour, so step 6 cannot be finished for an ordinary disk. | Run | `fix(signer): a large file can be picked and signed: no expiry while it is read, one reading…` |
+| C2 | Should fix | `web/src/signer.ts` | After a page is loaded again, signing out does not end the sitting of the program. The token stays unlocked until 30 minutes idle. | Run | `fix(signer): signing out tells the program also after a reload and from a second tab (M2 C2)` |
+| C3 | Should fix | `signer/program.go`, `api.go`, `web/src/App.tsx` | One error of the token's driver signs the officer out, with the false message that the token was removed. | Run | `fix(signer): a driver error locks the token and ends the sign-in only if it lasts, in its…` |
+| C4 | Should fix | `signer/window.go` | On a shared computer one officer can put aside the receipt warning of another. | Run | `fix(signer): only the signer puts a receipt warning aside, a list not saved is tried again,…` |
+| C5 | Should fix | Technical specification, FR-ADM-04 | "The officer and the Auditor are told" of a user change is marked shipped but not built. | Read | `feat(users): the officer is told of a change to the account at the next sign-in, the…` |
+| C6 | Minor | `signer/receipts.go` | A list of signed records that could not be saved is not tried again. | Run | `fix(signer): only the signer puts a receipt warning aside, a list not saved is tried again,…` |
+| C7 | Minor | `token/token.go` | A token exchanged between two looks is not seen as removed. Nothing false can be signed. | Run | `fix(token): another token put in between two looks counts as removal (M2 C7)` |
+| C8 | Minor | `cmd/cms-signer/main.go` | The 30 idle minutes stop while the computer sleeps (Linux). | Read | `fix(signer): the idle minutes count the time the computer sleeps, and a clock set back…` |
+| C9 | Minor | `web/src/signin.tsx` | "Cancel and start again" while the sign-in is checked does not cancel it. | Read | `fix(web): cancelling a sign-in while the server checks it locks the token and ends the…` |
+| C10 | Minor | `signer/receipts.go` | A small entry for each signature is kept until the program stops. | Read | `fix(signer): only the signer puts a receipt warning aside, a list not saved is tried again,…` |
+| C11 | Minor | Phase file, this record, SDS §12 | Three statements are out of date. | Read | `docs(signer): large files, sign-out, token faults, account change notice and the SDS…` |
 
 ### The findings left open before
 - **Closed since:** N1, N2, N9, S4, S6, S7, S10, S11, S12, S13, KeyUsage of N11, R3 (at the Auditor).
@@ -125,3 +125,10 @@ It covers the signing program, the token layer, and what changed since the first
 
 ### Not checked
 - A real token, real sleep, Windows, `users/acting.go` (it belongs to M10).
+
+### After the fixes
+The orchestrator read the changed code, and all tests passed. No existing test was changed. The code reviewer did not run a second time.
+- **Also fixed:** N3 and the key of zeros of N11, and R2 (the installation page names the proposer).
+- **Tried with a file of 480 GiB:** it was read once in 19 minutes and signed without a second reading. The token and the server were stand-ins, and this was before the last two changes of this work.
+- **For the security audit of the finished M2:** `item.mismatch` carries the fingerprint of a file that the officer holds, but is not in the list of actions whose files the signing program must have read itself (`signer/content.go`, `fileActions`; SDS 11).
+- **Limits:** a file whose reading took long is checked by size and time of change only (D-66). A reading of more than 2 hours ends the web sign-in, and the file must be picked again. A deactivated officer cannot sign in and so is not told of that change. After a DSC is renewed, a receipt warning of the old one cannot be put aside.

@@ -16,12 +16,13 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | ID | Feature | SRS | Done when | Commit |
 |---|---|---|---|---|---|
-| ⬜ | F11.1 | Retention period kept for each case | FR-RET-02 | Period shown and in the block | — |
-| ⬜ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | FR-RET-02 | One signature is refused; ledger and fingerprints stay | — |
+| ✅ | F11.1 | Retention period kept for each case | FR-RET-02 | Period shown and in the block | `feat(cases): the Lab Manager signs the retention period of a case, which is never shortened (FR-RET-02)` |
+| ✅ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | FR-RET-02 | One signature is refused; ledger and fingerprints stay | `feat(cases): files of a case are erased only on an order with two signatures, and only when every case that names them is erased (FR-RET-02)` |
 
 ## Module review
 - Code review: not run
 - Security audit: not run
 
 ## Notes
-_None yet._
+- Decisions: D-67, ADR-037. Questions: Q34, Q35.
+- For the audit: the order of the checks and the removal under the ledger lock; what the Auditor excuses; the mark file and the lock with the nightly copy.

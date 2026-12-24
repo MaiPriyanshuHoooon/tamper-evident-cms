@@ -307,9 +307,9 @@
    "ids": [
     "FR-RET-02"
    ],
-   "kind": "not_built",
+   "kind": "open",
    "date": "2026-12-24",
-   "what": "Retention and erasure belong to the third phase.",
+   "what": "The software deletes the files. The clearing or destruction of the media, and deletion on real write-once storage, were not tried.",
    "where": "phases/P3-retention/M11-retention.md"
   }
  ]

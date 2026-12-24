@@ -11,13 +11,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
-- **Last feature done:** M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M7; the fixes of the code review of M2; M11 F11.1 and F11.2; the rest of M5 F5.5 (trial installation). Then: M9 F9.3, F9.4; M10 F10.4 (the record itself); new rows F2.9, F6.17, F6.18.
+- **Last feature done:** M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Next feature:** being worked on, each in its own worktree: the fixes of the security audit of M7; M6 F6.17 and F6.18; the rest of M5 F5.5 (trial installation). Then: M9 F9.3, F9.4; M10 F10.4 (the record itself); new row F2.9; the reviews and audits of M2, M5, M9, M10 and M11.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
-- **Last updated:** 2026-12-23
+- **Last updated:** 2026-12-24
 
 ---
 
@@ -50,6 +50,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - [ ] **Q30 · Court package of a case with a doubtful signature.** When a DSC is withdrawn with a date before a signature, `cms-verify` fails the package of that case, also when the list came only later. Is this right, or must it pass with a clear note? *Going on with:* it fails, because the court must not overlook it.
 - [ ] **Q31 · Lists of the real authority.** Please get one current list of cancelled certificates (CRL) from the authority that issues the officers' DSCs, and one from the root (CCA). *Going on with:* a list marked as covering only some certificates is refused. If the real one is marked so, the rule must be changed before the pilot, or nobody could sign.
 - [ ] **Q32 · Access gateway.** (a) Is it a computer of its own, or part of Server 1? On Server 1 the administrator of Server 1 also controls the recording. (b) Who looks after it, and who may read the recordings? They can show case data. (c) How long are they kept? (d) Is an SSH key enough to sign in to it, or must it be the DSC token? *Going on with:* a computer of its own, only the Auditor reads, kept for ever, SSH keys.
+- [ ] **Q34 · Keeping and erasing files (F11.1, F11.2), for the laboratory and the law officer.** (a) How long are files kept for each kind of case, and from which day does the period run? (b) Are the Lab Manager and then a Team Lead the right two signers? (c) Must signed reports be kept longer than the evidence files? (d) A court orders erasure while the case is still open: today that cannot be done. (e) The sealed lock code of a device, the backups and copies already handed out are not erased: who deals with them? (f) What if a wrong day, far in the future, was signed? It cannot be moved back. (g) Write-once storage cannot delete a file before its own lock ends: how long is that lock? *Going on with:* no period unless the Lab Manager signs one, and no erasure without a period that is over or a court order. *Answer before:* the first erasure.
+- [ ] **Q35 · One exception in CLAUDE.md §6.** The rule says that evidence files are never changed. Erasure after a signed order is an exception. Proposed line: "One exception: after an erasure order signed by two officers (FR-RET-02), `cms-server erase` deletes the files of the case; the ledger, the receipts and the fingerprints stay (ADR-037)." *Now:* CLAUDE.md is not changed; only you change it.
 - [ ] **Q33 · Validation record (F10.4, ADR-039).** Who in the laboratory signs it before the first real case, and is a signature on paper enough? *Going on with:* paper: who ran the tests, who checked them, and the Lab Manager who approves.
 - [ ] **Q11 · A Team Lead who was the analyst before.** Someone who examined an item and then became Team Lead can hand that item to a new analyst and later approve that analyst's report. The rule bars only the author of the report. Should it also bar the earlier analyst? *Going on with:* allowed, as FR-WF-11 says. *Answer before:* pilot.
 - [ ] **Q10 · Corrections after the technical review (D-43).** Between the Team Lead's approval and the release, the IO can still correct, for example, the exam required, or an IMEI with the Lab Manager's signature. Should such a correction send the case back to the Team Lead? *Going on with:* allowed without a new review, as SDS §3.5 says; the screens will show the old and the new value. *Answer before:* pilot.
@@ -71,6 +73,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M11 · F11.1 and F11.2 — `feat(cases): files of a case are erased only on an order with two signatures, and only when every case that names them is erased (FR-RET-02)`
+- **Built:** the Lab Manager signs until which day the files of a case are kept; the day can only be moved later. After that day, or on a court order, the Lab Manager and then a Team Lead sign the erasure of a closed case. A command on the main server then removes the files from both stores. The ledger, the receipts and the fingerprints stay.
+- **What it does not remove:** a file that another case still names, and the court order itself.
+- **Read first:** ADR-037, `server/internal/workflow/erasure.go`, `erase.go`, `server/internal/auditor/filecheck.go`, `learn/59`
+- **Tried** with the built programs: refused before the day, with one signature and with a shorter period; then 6 files removed and 5 kept that a second case names. A file removed by hand raised one alert. The real run came before the last three fixes.
+- **Tests:** all pass. Two expectations of the new tests were corrected: the code of a refusal is `not_allowed`, and the timeline shows plain words (`test(cases): a refusal of the role is not_allowed…`).
+- **Check this:** Q34, Q35, D-67. The two new cards have no mockup.
 
 ### [ ] M9 · F9.1 — `feat(gateway): the gateway's recordings are copied to the Auditor, add-only, and a direct way in is checked`
 - **Built:** administrators reach the servers and the database only through one gateway. It records every session on the screen, and each recording goes to the Auditor within about a second. The Auditor keeps it and alerts when one is changed, missing or unfinished, or when the gateway is silent. A check command fails if a direct way in is open. SRS: FR-GW-01.
@@ -636,6 +646,12 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-67 · Erasure of files (F11.2, ADR-037) — 2026-12-24
+- **Question:** the documents ask for two signatures and NIST SP 800-88, but not who signs, what goes and who carries it out.
+- **Chosen:** Lab Manager, then Team Lead; closed cases only; no acting officer. Neither signer may be an IO of the case or have examined it (FR-WF-11). The Lab Manager who accepted the case may sign, because a laboratory with one Lab Manager could otherwise never erase.
+- **Chosen:** signing removes nothing. The command is run by hand, asks the Auditor first, and can be run again until nothing is left. During a hold it removes nothing.
+- **What it means:** the software deletes files. Clearing or destroying a disk is done by the person whom the order names.
+
 ### [ ] D-66 · Large disk images at signing (M2 review, C1) — 2026-12-24
 - **Question:** the signing program reads a file when it is picked and once more at the click on "Sign". Every step had 10 minutes. A 500 GB image needs about an hour for one reading.
 - **Chosen:** the time does not run while a file is read, and the page shows the progress. A file that was read quickly is read again at signing, as before. A file that took long is not read twice: the program keeps it open, and signs only if its size and time of change are the same. The signing window says so.
@@ -1052,7 +1068,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8) — fixed, S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9) — fixed, S3 (photograph fingerprints have no algorithm name; was N6) — fixed. Orchestrator note: in `audit_s3_test.go` the "alg not text" case uses `int64(256)` (the ledger accepts only int64 numbers) and the "alg null" case stops at the ledger, which refuses null content before Register or Project can see it (D-14). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixed in 036eaf9 (S3), a9df249 (S1), 6a58ed0 (S2).
 - **Re-audit:** PASS. New non-blocking: R1 (`Open` reader checks the hash only at EOF; a read by length then Close does not check) — fixed in `fix(storage): closing a file checks the rest of it (M3 re-audit R1)`, R2 (a row with the right path but wrong size or type stays; Register only checks the row exists), R3 (one bad row stops all user changes; see D-15), R4 (Save hashes the whole ledger under the lock; Rebuild checks the chain twice).
 
-### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94); review of the finished module: one blocking finding, being fixed (2026-12-24)
+### [ ] M2 Identity (F2.1–F2.4, F2.7, F2.8, M1 F1.6) — code review: FAIL → fixed, security audit: FAIL → fixed → PASS (second re-audit of 7a53c94); review of the finished module: one blocking finding, fixed; its security audit follows F2.9 (2026-12-24)
 - **Findings fixed (commit):** sign-in challenge replay, decoy issuer, old revocation list (`fix(auth): bind sign-in to the server challenge…`); user changes bound to verified signatures, case-carrying user blocks (`fix(users): bind user changes to verified DSC signatures…`).
 - **Security fixes:** S1, S2, S3, S5, S8 (`fix(identity): close security audit S1-S3, S5, S8`). Re-audit: S1–S3, S5, S8 closed; new blocking R1 (installation window lets two outside DSCs confirm an analyst) fixed in `fix(users): installation proposes only the three first roles and ends only with every participant active`; R2–R4 open (ceremony order, back-dated `saved_at` until M6 receipts, S5 guard only for nil check).
 - **Findings left open:** code review N1–N3, N7, N9, N11; security S4, S6, S7, S9–S13 (brute-force limits, timing, KeyUsage must close before the sign-in endpoint opens).
