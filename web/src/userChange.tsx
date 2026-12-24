@@ -1,7 +1,7 @@
 // The Super Admin proposes a change of a user (FR-ADM-04, F5.3): a new user, a
 // new role or certificate, or closing an account. A second officer confirms it.
 import { useState } from "react";
-import { commitUserChange, prepareProposal, type Prepared, type Role, type UsersPage } from "./api";
+import { commitUserChange, prepareProposal, prepareReset, type Prepared, type ResetWhat, type Role, type UsersPage } from "./api";
 import type { Errors } from "./forms";
 import { Field, FieldError } from "./intake";
 import { ActionButton, type Outcome } from "./motion";
@@ -126,7 +126,56 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
   );
 }
 
+/** A forgotten password or a lost authenticator device (FR-ADM-04). Without `users` the ID is typed: the Lab
+ * Manager, who proposes it for a Super Admin, has no list of accounts. */
+export function ResetForm({ users }: { users?: UsersPage["users"] }) {
+  const leave = useLeaveSignal();
+  const [form, set] = useState<{ user_id: string; what: ResetWhat | ""; reason: string }>({ user_id: "", what: "", reason: "" });
+  const [shown, setShown] = useState(false);
+  const { what } = form;
+  const errors: Errors = {};
+  if (!form.user_id.trim()) errors.user_id = users ? "Choose the user." : "Enter the user ID.";
+  if (!what) errors.what = "Choose what is reset.";
+  if (!form.reason.trim()) errors.reason = "Enter the reason.";
+  const see: Errors = shown ? errors : {};
+  return (
+    <Card title="Reset a sign-in" note="A second officer confirms it">
+      <div className="form">
+        {users ? (
+          <label className="field">
+            User
+            <select value={form.user_id} onChange={(ev) => set({ ...form, user_id: ev.target.value })} aria-invalid={see.user_id ? true : undefined}>
+              <option value="">Choose the user</option>
+              {users.filter((u) => u.active && u.role !== "super_admin").map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({u.user_id})</option>)}
+            </select>
+            <FieldError message={see.user_id} />
+          </label>
+        ) : (
+          <Field label="User ID of the Super Admin" value={form.user_id} set={(user_id) => set({ ...form, user_id })} error={see.user_id} />
+        )}
+        <Choice legend="What is reset" name="reset" value={what} onChange={(v) => set({ ...form, what: v })}
+          options={[["password", "Password"], ["authenticator", "Authenticator device"], ["both", "Both"]]} />
+        <FieldError message={see.what} />
+        <Field label="Reason" value={form.reason} set={(reason) => set({ ...form, reason })} maxLength={500} error={see.reason} />
+      </div>
+      <Note>
+        For a forgotten password or a lost device. After the second officer confirms, the old one stops working and the
+        officer sets a new one with the own DSC within 24 hours. The reason is kept in the ledger: do not write a password
+        in it. A lost DSC token is another change: the certificate file, above.
+      </Note>
+      <div className="card-foot">
+        {Object.keys(errors).length || !what ? (
+          <button type="button" className="btn primary" onClick={() => setShown(true)}>Sign</button>
+        ) : (
+          <ActionButton className="primary" icon="usb" signs once resetKey={JSON.stringify(form)}
+            act={() => signProposal(() => prepareReset({ user_id: form.user_id.trim(), what, reason: form.reason.trim() }), leave())}>Sign</ActionButton>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export function ProposeUser() {
   const [load, retry] = useLoad<UsersPage>("/api/users");
-  return <Loaded load={load} retry={retry}>{(d) => <ProposeForm users={d.users} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <><ProposeForm users={d.users} /><ResetForm users={d.users} /></>}</Loaded>;
 }

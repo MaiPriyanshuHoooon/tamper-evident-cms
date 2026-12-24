@@ -15,7 +15,7 @@ import { FiguresScreen } from "./figures";
 import { ReviewScreen } from "./review";
 import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
-import { ProposeUser } from "./userChange";
+import { ProposeUser, ResetForm } from "./userChange";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
 import { PageHead } from "./ui";
@@ -53,7 +53,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   custody: ({ loc }) => <CustodyScreen caseRef={loc.ref} />,
   "court-packages": ({ loc }) => <CourtPackageScreen caseRef={loc.ref} />,
   cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
-  "user-changes": () => <><PageHead trail="Home" title="User changes" /><WaitingPanel only={userChangesOnly} /></>,
+  "user-changes": () => <><PageHead trail="Home" title="User changes" /><WaitingPanel only={userChangesOnly} /><ResetForm /></>,
   // The Auditor has no dashboard yet and confirms some user changes, so the list is on the first page.
   checks: () => <><NotBuilt title="Integrity checks" /><WaitingPanel /></>,
 };

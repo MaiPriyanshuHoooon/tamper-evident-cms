@@ -36,6 +36,8 @@ export interface Me {
   account_changed_active?: "true" | "false";
   account_changed_proposed_by?: string;
   account_changed_confirmed_by?: string;
+  /** Set when that change was a reset of sign-in. */
+  account_changed_reset?: ResetWhat;
   name?: string;
   csrf_token?: string;
   alerts?: number;
@@ -257,6 +259,9 @@ export interface UserChange {
   cert_sha256: string;
   active: boolean;
   proposed_by: string;
+  /** Set for a reset of sign-in: the record itself does not change. */
+  reset?: ResetWhat;
+  reason?: string;
 }
 export interface Waiting {
   to_sign: WaitingAction[];
@@ -267,6 +272,11 @@ export interface Waiting {
 export const refuseAction = (id: string) => request<object>("POST", `/api/actions/${encodeURIComponent(id)}/refuse`);
 export const prepareConfirmation = (proposal: string) =>
   request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.confirmed", proposal });
+export type ResetWhat = "password" | "authenticator" | "both";
+export const RESET_WORDS: Record<ResetWhat, string> = { password: "password", authenticator: "authenticator", both: "password and authenticator" };
+/** The first step of a reset of a forgotten password or a lost authenticator (FR-ADM-04). */
+export const prepareReset = (reset: { user_id: string; what: ResetWhat; reason: string }) =>
+  request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.proposed", reset });
 /** The Super Admin's proposal of a user record. `chain` (base64 DER) is left out when the certificate stays. */
 export const prepareProposal = (record: { user_id: string; name: string; role: Role; active: boolean; chain?: string[] }) =>
   request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.proposed", record });

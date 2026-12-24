@@ -2,7 +2,7 @@
 // another officer, and the confirmation of a user change. Being asked to sign gives no access to the case, so the
 // page shows what is signed and no more.
 import { useEffect, useState } from "react";
-import { commitActions, commitUserChange, ME_CHANGED, prepareConfirmation, refuseAction, request, type UserChange, type Waiting, type WaitingAction } from "./api";
+import { commitActions, commitUserChange, ME_CHANGED, prepareConfirmation, refuseAction, request, type ResetWhat, type UserChange, type Waiting, type WaitingAction } from "./api";
 import { isSigning, useSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { signedRows } from "./labels";
@@ -103,7 +103,7 @@ export function WaitingView({ data, onRefresh }: { data: Waiting; onRefresh?: ()
               <span className="grow">
                 {c.acting
                   ? `${c.acting.ends ? "End of an appointment" : "Acting officer"} · ${c.name} for ${c.acting.for_name}`
-                  : `User change · ${c.name} · ${ROLE_NAMES[c.role] ?? c.role}`}
+                  : `${c.reset ? "Reset of sign-in" : "User change"} · ${c.name} · ${ROLE_NAMES[c.role] ?? c.role}`}
                 <span className="sub">Proposed by {c.proposed_by}{c.active ? "" : " · the account is to be closed"}</span>
               </span>
               <a className="btn primary" href={href("cosign", c.proposal)}>Open</a>
@@ -212,9 +212,42 @@ function AppointmentView({ change, acting }: { change: UserChange; acting: NonNu
   );
 }
 
+const RESETS: Record<ResetWhat, string> = {
+  password: "Reset the password", authenticator: "Reset the authenticator device", both: "Reset the password and the authenticator device",
+};
+
+function ResetView({ change, reset }: { change: UserChange; reset: ResetWhat }) {
+  const leave = useLeaveSignal();
+  return (
+    <>
+      <PageHead trail="Home › Waiting for your signature" title="Confirm a reset of sign-in">
+        <span>Proposed by {change.proposed_by}</span>
+      </PageHead>
+      <Card title={RESETS[reset]} note="Your signing program shows the same">
+        <dl className="pairs">
+          <dt>Name</dt><dd><strong>{change.name}</strong></dd>
+          <dt>User ID</dt><dd className="mono">{change.user_id}</dd>
+          <dt>Role (unchanged)</dt><dd>{ROLE_NAMES[change.role] ?? change.role}</dd>
+          <dt>Certificate fingerprint (SHA-256, unchanged)</dt><dd className="mono">{change.cert_sha256}</dd>
+          <dt>Reason</dt><dd>{change.reason}</dd>
+          <dt>Proposed by</dt><dd>{change.proposed_by}</dd>
+        </dl>
+        <Note>
+          Make sure that this officer asked for it. After you sign, the old one stops working at once and the officer is
+          signed out. The officer sets a new one with the own DSC within 24 hours.
+        </Note>
+        <div className="card-foot">
+          <ActionButton className="primary" icon="usb" signs once act={() => signConfirmation(change.proposal, leave())}>Confirm and sign</ActionButton>
+        </div>
+      </Card>
+    </>
+  );
+}
+
 export function UserChangeView({ change }: { change: UserChange }) {
   const leave = useLeaveSignal();
   if (change.acting) return <AppointmentView change={change} acting={change.acting} />;
+  if (change.reset) return <ResetView change={change} reset={change.reset} />;
   return (
     <>
       <PageHead trail="Home › Waiting for your signature" title="Confirm a user change">

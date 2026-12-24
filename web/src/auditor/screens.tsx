@@ -3,7 +3,7 @@
 // only draws what the server answered (server/internal/auditor/screens.go).
 import { useState, type FormEvent } from "react";
 import { alertTitle, caseName, DifferenceTable, type Difference } from "../alerts";
-import { asApiError, request, type Role } from "../api";
+import { asApiError, request, RESET_WORDS, type ResetWhat, type Role } from "../api";
 import { ClockRecordsPage, ComparisonReminder } from "../clockRecords";
 import { formatDateTime } from "../format";
 import { Icon } from "../icons";
@@ -317,11 +317,14 @@ export interface UserChange {
   active: boolean;
   proposed_by: string;
   confirmed_by: string;
+  /** Set for a reset of sign-in. */
+  reset?: ResetWhat;
+  reason?: string;
 }
 
 function UserChanges({ changes }: { changes: UserChange[] }) {
   return (
-    <Card title="Changes to users" note="Every confirmed change of a user, role or certificate, the newest first.">
+    <Card title="Changes to users" note="Every confirmed change of a user, role or certificate, and every reset of a sign-in, the newest first.">
       <Table
         label="Changes to users"
         rows={changes}
@@ -333,6 +336,7 @@ function UserChanges({ changes }: { changes: UserChange[] }) {
           { head: "User", cell: (c) => <>{c.name}<span className="sub">{c.user_id}</span></> },
           { head: "Role", cell: (c) => ROLE_NAMES[c.role] },
           { head: "Account", cell: (c) => (c.active ? "Active" : "Deactivated") },
+          { head: "Reset of sign-in", cell: (c) => c.reset && <>Reset of {RESET_WORDS[c.reset]}<span className="sub">{c.reason}</span></> },
           { head: "Proposed by", cell: (c) => c.proposed_by },
           { head: "Confirmed by", cell: (c) => c.confirmed_by },
         ]}

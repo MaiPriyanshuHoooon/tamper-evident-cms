@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { asApiError, getMe, ME_CHANGED, onSessionEnded, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { asApiError, getMe, ME_CHANGED, onSessionEnded, RESET_WORDS, setCsrfToken, signOut, type ApiError, type Me } from "./api";
 import { isSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
@@ -112,8 +112,11 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
       <MaintenanceStrip role={session.me.role} />
       {session.me.account_changed_at && (
         <Note icon="userCheck">
-          Your account was changed on {formatDateTime(session.me.account_changed_at)} IST: role {ROLE_NAMES[session.me.account_changed_role!]},{" "}
-          {session.me.account_changed_active === "true" ? "active" : "deactivated"}. Proposed by {session.me.account_changed_proposed_by}, confirmed by{" "}
+          {session.me.account_changed_reset
+            ? `Your ${RESET_WORDS[session.me.account_changed_reset]} was reset on ${formatDateTime(session.me.account_changed_at)} IST.`
+            : `Your account was changed on ${formatDateTime(session.me.account_changed_at)} IST: role ${ROLE_NAMES[session.me.account_changed_role!]}, ${
+                session.me.account_changed_active === "true" ? "active" : "deactivated"}.`}{" "}
+          Proposed by {session.me.account_changed_proposed_by}, confirmed by{" "}
           {session.me.account_changed_confirmed_by}. If you did not expect this, tell the Auditor.
         </Note>
       )}
