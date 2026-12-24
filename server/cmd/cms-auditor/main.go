@@ -8,6 +8,7 @@
 //	cms-auditor install -db <superuser database URL>
 //	cms-auditor serve -config <file>
 //	cms-auditor checkpoint -config <file> [-compare] <file>
+//	cms-auditor recordings -config <file> <new folder>
 //	cms-auditor backup -config <file>
 //	cms-auditor restore-drill -config <file> -key <private key> -in <backup> -report <file>
 package main
@@ -48,6 +49,8 @@ const usage = `usage:
                                    write the newest checkpoint, for the removable media
   cms-auditor checkpoint -config <file> -compare <file>
                                    check such a file against the records here
+  cms-auditor recordings -config <file> <new folder>
+                                   write the access gateway's recordings into a new folder, for sudoreplay
   cms-auditor backup -config <file>
                                    make one encrypted backup of the Auditor's database
   cms-auditor restore-drill -config <file> -key <file> -in <backup> -report <file>
@@ -86,6 +89,12 @@ func run(args []string) error {
 		return restored(context.Background(), *path)
 	case "checkpoint":
 		return checkpointCommand(context.Background(), flags, args[1:])
+	case "recordings":
+		path := flags.String("config", "", "configuration file (JSON)")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		return recordings(context.Background(), *path, flags.Args())
 	case "backup", "restore-drill":
 		return backupCommand(flags, args[1:])
 	}
@@ -138,15 +147,19 @@ type config struct {
 	Listen string `json:"listen"`
 	// The address for the officers' signing programs (F6.15), on a port of its own. Empty: reports cannot be
 	// collected, and the log warns of it.
-	OfficersListen  string `json:"officers_listen"`
-	Database        string `json:"database"`         // signs in as cms_auditor
-	SigningKey      string `json:"signing_key"`      // PKCS#8 PEM, ECDSA P-256
-	TLSCert         string `json:"tls_cert"`         // PEM
-	TLSKey          string `json:"tls_key"`          // PEM
-	MainFingerprint string `json:"main_fingerprint"` // SHA-256 of the main server's certificate (DER), hex
-	Roots           string `json:"roots"`            // PEM, the root certificates of officers' DSCs
-	MainDatabase    string `json:"main_database"`    // URL of the main database, as cms_auditor_ro
-	CRLDir          string `json:"crl_dir"`          // folder of revocation lists, DER, *.crl
+	OfficersListen string `json:"officers_listen"`
+	// The address for the access gateway's recordings, on a port of its own, and the SHA-256 of the gateway's
+	// certificate (FR-GW-01). Both or neither.
+	GatewayListen      string `json:"gateway_listen"`
+	GatewayFingerprint string `json:"gateway_fingerprint"`
+	Database           string `json:"database"`         // signs in as cms_auditor
+	SigningKey         string `json:"signing_key"`      // PKCS#8 PEM, ECDSA P-256
+	TLSCert            string `json:"tls_cert"`         // PEM
+	TLSKey             string `json:"tls_key"`          // PEM
+	MainFingerprint    string `json:"main_fingerprint"` // SHA-256 of the main server's certificate (DER), hex
+	Roots              string `json:"roots"`            // PEM, the root certificates of officers' DSCs
+	MainDatabase       string `json:"main_database"`    // URL of the main database, as cms_auditor_ro
+	CRLDir             string `json:"crl_dir"`          // folder of revocation lists, DER, *.crl
 	// What the live alert expects (SDS §6): this server's address as the main server sees it, and
 	// each Super Admin's database account with the address of its computer.
 	AuditorAddress string            `json:"auditor_address"`
@@ -175,6 +188,9 @@ func readConfig(path string) (config, error) {
 		return c, fmt.Errorf("configuration %s: second_storage must be another folder than storage", path)
 	}
 	if err := checkOfficersListen(c.OfficersListen, c.Listen, c.ScreensListen); err != nil {
+		return c, fmt.Errorf("configuration %s: %w", path, err)
+	}
+	if err := checkGateway(c); err != nil {
 		return c, fmt.Errorf("configuration %s: %w", path, err)
 	}
 	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
@@ -270,6 +286,7 @@ func newAuditor(c config, conn *sql.DB, key *auditor.Key, roots *x509.CertPool) 
 	aud.LogRules = auditor.LogRules{AuditorAddress: c.AuditorAddress, Admins: c.Admins}
 	aud.FilesDir = c.Storage
 	aud.SecondDir = c.SecondStorage
+	aud.ExpectGateway = c.GatewayListen != ""
 	return aud
 }
 
@@ -368,13 +385,20 @@ func serve(ctx context.Context, path string) error {
 	if err != nil {
 		return fmt.Errorf("configuration: listen: %w", err)
 	}
-	served := make(chan error, 3)
+	served := make(chan error, 4)
 	officers, err := serveOfficers(c.OfficersListen, aud, cert, served)
 	if err != nil {
 		return errors.Join(err, link.Close())
 	}
 	if officers != nil {
 		defer officers.Close()
+	}
+	gateway, err := serveGateway(c, aud, cert, served)
+	if err != nil {
+		return errors.Join(err, link.Close())
+	}
+	if gateway != nil {
+		defer gateway.Close()
 	}
 	if screens != nil {
 		defer func() {

@@ -49,33 +49,48 @@ type place struct {
 // New returns a Forwarder for the *.csv files of logDir. placeFile remembers the
 // reading place across restarts. tlsCfg comes from feed.ClientTLS.
 func New(logDir, placeFile, auditorURL string, tlsCfg *tls.Config) (*Forwarder, error) {
-	u, err := url.Parse(auditorURL)
-	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return nil, errors.New("dblog: the Auditor address must be https://host:port")
-	}
-	if tlsCfg == nil {
-		return nil, errors.New("dblog: the TLS set-up is required")
-	}
-	f := &Forwarder{
-		dir: logDir, placeFile: placeFile, url: u.JoinPath("dblog").String(), files: map[string]*place{},
-		client: &http.Client{
-			Timeout: timeout,
-			// No Proxy: a proxy named in the environment must not see the log.
-			Transport:     &http.Transport{TLSClientConfig: tlsCfg},
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
-	}
-	raw, err := os.ReadFile(placeFile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return f, nil // everything is read from the start; the Auditor keeps each record once
-	}
-	if err == nil {
-		err = json.Unmarshal(raw, &f.files)
-	}
+	client, address, err := toAuditor(auditorURL, "dblog", tlsCfg)
 	if err != nil {
-		return nil, fmt.Errorf("dblog: the reading place: %w", err)
+		return nil, err
+	}
+	f := &Forwarder{dir: logDir, placeFile: placeFile, url: address, client: client, files: map[string]*place{}}
+	// Without a stored place everything is read from the start; the Auditor keeps each record once.
+	if err := load(placeFile, &f.files); err != nil {
+		return nil, err
 	}
 	return f, nil
+}
+
+// toAuditor is the client that posts to one path of the Auditor, and that address.
+func toAuditor(auditorURL, path string, tlsCfg *tls.Config) (*http.Client, string, error) {
+	u, err := url.Parse(auditorURL)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return nil, "", errors.New("dblog: the Auditor address must be https://host:port")
+	}
+	if tlsCfg == nil {
+		return nil, "", errors.New("dblog: the TLS set-up is required")
+	}
+	return &http.Client{
+		Timeout: timeout,
+		// No Proxy: a proxy named in the environment must not see what is sent.
+		Transport:     &http.Transport{TLSClientConfig: tlsCfg},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}, u.JoinPath(path).String(), nil
+}
+
+// load reads the reading place. A missing file is an empty place.
+func load(placeFile string, into any) error {
+	raw, err := os.ReadFile(placeFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, into)
+	}
+	if err != nil {
+		return fmt.Errorf("dblog: the reading place: %w", err)
+	}
+	return nil
 }
 
 // Forward sends every complete new record. It returns nil when the Auditor has
@@ -240,12 +255,21 @@ func (f *Forwarder) send(ctx context.Context, b *bytes.Buffer) error {
 	if b.Len() == 0 {
 		return nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.url, bytes.NewReader(b.Bytes()))
+	if err := post(ctx, f.client, f.url, "text/csv", b.Bytes()); err != nil {
+		return err
+	}
+	b.Reset()
+	return nil
+}
+
+// post sends one request and returns nil when the Auditor has stored it.
+func post(ctx context.Context, client *http.Client, url, contentType string, body []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("dblog: %w", err)
 	}
-	req.Header.Set("Content-Type", "text/csv")
-	res, err := f.client.Do(req)
+	req.Header.Set("Content-Type", contentType)
+	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("dblog: the Auditor: %w", err)
 	}
@@ -253,17 +277,18 @@ func (f *Forwarder) send(ctx context.Context, b *bytes.Buffer) error {
 	if res.StatusCode/100 != 2 {
 		return fmt.Errorf("dblog: the Auditor answered %s", res.Status)
 	}
-	b.Reset()
 	return nil
 }
 
 // save writes the reading place in one step: a crash leaves the old or the new one.
-func (f *Forwarder) save() (err error) {
-	raw, err := json.Marshal(f.files)
+func (f *Forwarder) save() error { return save(f.placeFile, f.files) }
+
+func save(placeFile string, v any) (err error) {
+	raw, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("dblog: the reading place: %w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(f.placeFile), ".place-*")
+	tmp, err := os.CreateTemp(filepath.Dir(placeFile), ".place-*")
 	if err != nil {
 		return fmt.Errorf("dblog: the reading place: %w", err)
 	}
@@ -279,5 +304,5 @@ func (f *Forwarder) save() (err error) {
 	if err = errors.Join(err, tmp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), f.placeFile)
+	return os.Rename(tmp.Name(), placeFile)
 }

@@ -82,6 +82,10 @@ type Auditor struct {
 	limit *auditlog.Limit
 	// started is when New ran: the 60 seconds without a comparison count from it until one has finished.
 	started time.Time
+	// ExpectGateway: an access gateway is installed, so its silence is a fault (gateway.go). gatewaySeen, when
+	// it last sent, is guarded by mu.
+	ExpectGateway bool
+	gatewaySeen   time.Time
 }
 
 // New returns an Auditor. conn is signed in as cms_auditor; now is its clock;

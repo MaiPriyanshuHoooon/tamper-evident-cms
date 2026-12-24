@@ -325,6 +325,11 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 					log.Printf("cms-auditor: %v", err)
 				}
 			}
+			if a.ExpectGateway {
+				if err := a.CheckGateway(ctx); err != nil && ctx.Err() == nil {
+					log.Printf("cms-auditor: %v", err)
+				}
+			}
 			if a.FilesDir != "" && !filing && fileRunDue(now, lastFiles) {
 				filing, lastFiles = true, now
 				go func() {

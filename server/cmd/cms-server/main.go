@@ -6,6 +6,8 @@
 //	cms-server check -config <file>
 //	cms-server serve -config <file>
 //	cms-server dblog -config <file>
+//	cms-server gatewaylog -config <file>
+//	cms-server gateway-check -open <addresses> -refused <addresses>
 //	cms-server backup -config <file>
 //	cms-server backup-open -key <private key> -in <backup> -out <dump>
 //	cms-server restore-drill -config <file> -key <private key> -in <backup> -report <file>
@@ -33,6 +35,10 @@ const usage = `usage:
   cms-server check -config <file>   check everything serve checks; do not listen or write
   cms-server serve -config <file>   run the server
   cms-server dblog -config <file>   send the database's command log to the Auditor, as its own service
+  cms-server gatewaylog -config <file>
+                                    on the gateway: send the session recordings to the Auditor, as its own service
+  cms-server gateway-check -open <host:port,...> -refused <host:port,...>
+                                    on an administrator's computer: fail when a direct way in is open
   cms-server backup -config <file>  make one encrypted backup of the database
   cms-server backup-open -key <file> -in <backup> -out <dump>
                                     open a backup with the private key, for pg_restore
@@ -57,18 +63,21 @@ func main() {
 var flagsOf = map[string][]string{
 	"bootstrap": {"db"}, "migrate": {"db"},
 	"check": {"config"}, "serve": {"config"}, "dblog": {"config"},
+	"gatewaylog": {"config"}, "gateway-check": {"open", "refused"},
 	"backup": {"config"}, "backup-open": {"key", "in", "out"}, "restore-drill": {"config", "key", "in", "report"},
 	"filecopy": {"config"}, "filerestore": {"config", "sha256"},
 }
 
 var flagHelp = map[string]string{
-	"db":     "database URL; give the password in PGPASSWORD or .pgpass",
-	"config": "configuration file (JSON)",
-	"key":    "private key of the backups (PEM)",
-	"in":     "the backup file",
-	"out":    "the dump to write; it must not exist",
-	"report": "the report to write; it must not exist",
-	"sha256": "fingerprint of the file, 64 hexadecimal characters",
+	"db":      "database URL; give the password in PGPASSWORD or .pgpass",
+	"config":  "configuration file (JSON)",
+	"open":    "addresses that must answer, host:port separated by commas",
+	"refused": "addresses that must not answer, host:port separated by commas",
+	"key":     "private key of the backups (PEM)",
+	"in":      "the backup file",
+	"out":     "the dump to write; it must not exist",
+	"report":  "the report to write; it must not exist",
+	"sha256":  "fingerprint of the file, 64 hexadecimal characters",
 }
 
 func run(ctx context.Context, args []string) error {
@@ -101,6 +110,10 @@ func run(ctx context.Context, args []string) error {
 		})
 	case "dblog":
 		return forwardLog(ctx, *values["config"])
+	case "gatewaylog":
+		return forwardRecordings(ctx, *values["config"])
+	case "gateway-check":
+		return gatewayCheck(ctx, *values["open"], *values["refused"])
 	case "backup":
 		return makeBackup(ctx, *values["config"])
 	case "backup-open":
