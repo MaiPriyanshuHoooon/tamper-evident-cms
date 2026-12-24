@@ -79,3 +79,25 @@ The orchestrator read the changed code, and all tests passed. The auditor did no
 - **A3:** a check of the files ends after 12 hours and the next goes on. A disk that never answers can stop each check at the same file; the alert after 48 hours still comes.
 - **A6:** both servers and every signing program must be updated together.
 - **Tests changed:** three hold the new text of the challenge (`api/signin_test.go`, `signer/harness_test.go`, `signer/access_test.go`), and one holds the new name of the cookie (`api/court_test.go`). What they check is the same.
+
+## Review and audit of F6.17 and F6.18 (security-auditor, Opus 5.6): BLOCKED (read at 5958d13, 2026-12-24)
+The two features came after the audit of the module. "Run" means shown with a small test. "Read" means read in the code.
+
+| ID | Severity | Where | Finding | How | Fixed in |
+|---|---|---|---|---|---|
+| W1 | **Blocking** | `commandlog.go` | After a probe of the command log was missed inside a window, later missing probes raise no alert until the program is started again. | Run | open |
+| W2 | **Blocking** | `fullcheck.go`, `window.go` | A full check that read the main server before the window can close the window as "matched". The next comparison still finds the change. | Run | open |
+| W3 | **Blocking** | `incident.go`, `workflow/holdblocks.go` | A window prepared by one Auditor and signed by another is in force but never becomes a block, and it stops all later window and clock blocks. | Run | open |
+| W4 | Should fix | `window.go` | A clock put back while nothing arrives makes the window longer and is never noticed. Needs administrator rights on the Auditor server. | Run | open |
+| W5 | Should fix | `watch.go` | No new alert of a missing comparison after a window when one was raised before it. | Run | open |
+| W6 | Should fix | `window.go` | An agreed window starts even when a hold was placed after the signing. | Run | open |
+| W7 | Should fix | `commandlog.go`, `maintenance.tsx` | The commands of the emergency account are not shown with the window, as ADR-041 says. | Read | open |
+| W8 | Minor | `window.go` | Emergency commands of the last 60 seconds before the start raise no alert. | Read | open |
+| W9 | Minor | `clockrecord.go` | Two clock records can count for one month, or one for the wrong month. | Run and read | open |
+| W10 | Minor | `clockrecord.go` | A missing month is not alerted when the Auditor program was off for over a month. | Read | open |
+| W11 | Minor | `workflow/open.go` | Opening a case inside a window is refused or allowed depending on whether the Auditor answers. | Run and read | open |
+| W12 | Minor | `clockrecord.go`, migration 0231 | Wrong requirement number in a comment. | Read | open |
+
+**What holds:** one signature or a wrong role opens nothing; an ended window does not open again; a change that is still there at the end is found and held; no other account's commands are excused; the main server saves no case action inside a window.
+
+**Not checked:** a real update or restore on real servers, a real command log with changed settings, the pages in a browser.
