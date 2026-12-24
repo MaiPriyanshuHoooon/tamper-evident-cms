@@ -237,7 +237,8 @@ func (a *Auditor) pageClockRecords(r *http.Request) (any, error) {
 	for i, v := range records {
 		out[i] = clockRecordView{v.Month, v.Source, v.ReadAt, v.ServerTime, v.Difference.Milliseconds(), v.By, v.Time}
 	}
-	return map[string]any{"missing": missing, "records": out}, nil
+	// now is what the page puts down as the time of the server at the moment of reading.
+	return map[string]any{"missing": missing, "records": out, "now": a.now().UTC().Truncate(time.Second)}, nil
 }
 
 func (a *Auditor) postClockRecord(w http.ResponseWriter, r *http.Request, sess *auth.Session) {

@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import { alertTitle, caseName, DifferenceTable, type Difference } from "../alerts";
 import { asApiError, request, type Role } from "../api";
+import { ClockRecordsPage, ComparisonReminder } from "../clockRecords";
 import { formatDateTime } from "../format";
 import { Icon } from "../icons";
 import { ActionButton, type Outcome } from "../motion";
@@ -33,6 +34,8 @@ interface State {
   blocks_without_receipt: number;
   open_incidents: number;
   clock: { time: string; difference_ms: number } | null;
+  /** The month whose comparison with Indian Standard Time is asked for, from the 1st to the 7th. */
+  clock_missing?: string;
 }
 
 export interface Check {
@@ -142,6 +145,7 @@ export function ChecksView({ state, checks, onRun }: { state: State; checks: Che
         <span>Records compared every 30 seconds · full check every hour · this page is read again every 30 seconds</span>
         <ActionButton icon="progress" act={onRun ?? runCheck}>Run check now</ActionButton>
       </PageHead>
+      <ComparisonReminder month={state.clock_missing ?? ""} />
       {!state.connected && (
         <Banner icon="warning" title="The main server is not answering">
           No record can be compared with it. Last comparison: {when(state.last_comparison)}. The pages show the
@@ -208,6 +212,7 @@ const ACTIONS: Record<string, string> = {
   "user.proposed": "Proposal of a user change", "user.confirmed": "Confirmation of a user change",
   "hold.placed": "Hold placed", "incident.restored": "Original restored", "hold.released": "Hold released",
   "maintenance.opened": "Maintenance window opened", "maintenance.closed": "Maintenance window closed",
+  "clock.compared": "Clock compared with Indian Standard Time",
 };
 const actionWords = (action: string) => ACTIONS[action] ?? action.replaceAll(".", " ").replaceAll("_", " ");
 
@@ -776,6 +781,7 @@ export const AUDITOR_SCREENS = {
   ledger: LedgerPage,
   alerts: AlertsPage,
   maintenance: MaintenancePage,
+  "time-comparison": ClockRecordsPage,
   incident: IncidentPage,
   "audit-log": AuditLogPage,
 };
