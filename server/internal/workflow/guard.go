@@ -237,14 +237,19 @@ func (g Guard) checkUploads(ctx context.Context, c cases.Content) error {
 	if err != nil {
 		return err
 	}
+	// Read and given back before the files are: each is looked up in the database, and no connection is held
+	// while it is read.
+	var blocks []ledger.Block
 	tx, err := g.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err == nil {
+		blocks, err = ledger.CaseBlocks(ctx, tx, c.Case)
+		err = errors.Join(err, tx.Rollback()) // read only
+	}
 	if err != nil {
 		return fmt.Errorf("workflow: receipt: %w", err)
 	}
-	defer tx.Rollback() // read only
-	blocks, err := ledger.CaseBlocks(ctx, tx, c.Case)
-	if err != nil || len(blocks) == 0 {
-		return err
+	if len(blocks) == 0 {
+		return nil
 	}
 	_, prior, err := readCase(blocks)
 	if err != nil {
