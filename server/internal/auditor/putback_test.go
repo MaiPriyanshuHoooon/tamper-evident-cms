@@ -36,6 +36,8 @@ type restoredSite struct {
 	db    *sql.DB // superuser
 	app   *sql.DB // cms_app, which puts the records back
 	files string
+	// second is the folder of the second store; empty when there is none.
+	second string
 }
 
 // The blocks that the backup holds: the installation and the staff, case A registered and accepted.
@@ -133,7 +135,7 @@ func (r *restoredSite) putBack(file []byte) (workflow.PutBackReport, error) {
 		return workflow.PutBackReport{}, err
 	}
 	return workflow.PutBack(context.Background(), r.app, c, workflow.PutBackOptions{Roots: r.pki.Pool,
-		AuditorKey: r.key.Public(), Files: &storage.Store{Dir: r.files, DB: r.app}, Now: r.clk.Now})
+		AuditorKey: r.key.Public(), Files: &storage.Store{Dir: r.files, DB: r.app}, Second: r.second, Now: r.clk.Now})
 }
 
 func (r *restoredSite) mustPutBack(t *testing.T, file []byte) workflow.PutBackReport {
@@ -253,6 +255,27 @@ func TestPutBack_AFileNamedByARecordAndNotStoredIsNamed_NFR_AVL_01(t *testing.T)
 		t.Fatalf("files named as missing: %q, want the one of the report", done.MissingFiles)
 	}
 	wantSame(t, tableRows(t, r.db, recordTables...), tableRows(t, s.main, recordTables...))
+}
+
+// The row of a file that only the second store still holds takes its size from there, so that filerestore can put
+// the file back.
+func TestPutBack_TheSizeOfALostFileComesFromTheSecondStore_NFR_AVL_02(t *testing.T) {
+	t.Parallel()
+	s := neverLost(t)
+	r := s.restoreTo(t, backupAt)
+	r.second = t.TempDir()
+	if err := os.Rename(filepath.Join(r.files, audittest.RepSHA1), filepath.Join(r.second, audittest.RepSHA1)); err != nil {
+		t.Fatal(err)
+	}
+	done := r.mustPutBack(t, s.copyOut(t))
+	if len(done.MissingFiles) != 1 || !strings.Contains(done.MissingFiles[0], audittest.RepSHA1) {
+		t.Fatalf("files named as missing: %q, want the one of the report", done.MissingFiles)
+	}
+	var size int64
+	sha, _ := hex.DecodeString(audittest.RepSHA1)
+	if err := r.db.QueryRow(`SELECT size FROM files WHERE sha256 = $1`, sha).Scan(&size); err != nil || size != int64(len(released[audittest.RepSHA1])) {
+		t.Errorf("the row of the lost file: size %d, %v", size, err)
+	}
 }
 
 // Every refusal leaves the database as it was.

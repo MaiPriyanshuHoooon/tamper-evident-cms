@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -27,6 +29,13 @@ func putBack(ctx context.Context, configPath, in string) error {
 	if err := notServing(ctx, s.Listen); err != nil {
 		return fmt.Errorf("put-back: %w", err)
 	}
+	// Files are only added to the record with what the store holds of them, and a row cannot be corrected later: a
+	// disk that is not mounted must not look like lost files.
+	if _, err := os.Lstat(filepath.Join(s.Storage, storage.MarkName)); errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("put-back: %s does not hold the mark of the store: is the disk mounted?", s.Storage)
+	} else if err != nil {
+		return fmt.Errorf("put-back: %w", err)
+	}
 	f, err := os.Open(in)
 	if err != nil {
 		return fmt.Errorf("put-back: %w", err)
@@ -36,11 +45,6 @@ func putBack(ctx context.Context, configPath, in string) error {
 	if err != nil {
 		return fmt.Errorf("put-back: %s: %w", in, err)
 	}
-	release, err := lockStore(s.Storage, true)
-	if err != nil {
-		return fmt.Errorf("put-back: %w", err)
-	}
-	defer release()
 	// The lists of cancelled DSCs of the folder, as serve reads them when it starts.
 	s.lists.Load(ctx, &auth.RevocationLists{DB: s.db}, time.Now())
 	done, err := workflow.PutBack(ctx, s.db, copied, workflow.PutBackOptions{Roots: s.roots, AuditorKey: s.auditorKey,
@@ -91,7 +95,7 @@ func report(copied ledger.Copy, done workflow.PutBackReport) {
 		}
 	}
 	list("WARNING: a record names these files and the storage does not hold them. Put each one back with "+
-		"cms-server filerestore:", done.MissingFiles)
+		"cms-server filerestore from the second store:", done.MissingFiles)
 	list("WARNING: the lock code of these items was stored after the backup and is lost. The officer who holds the "+
 		"device has to give the code again:", done.LockCodes)
 	list("WARNING: these officers set a password and an authenticator after the backup. This database has the older "+

@@ -27,3 +27,12 @@ func TestPutBack_RefusedWhileTheServerRuns_NFR_AVL_01(t *testing.T) {
 		t.Errorf("exit code %d, want a refusal that says to stop cms-server:\n%s", code, out)
 	}
 }
+
+// A row of a file cannot be corrected later, so a disk that is not mounted must not look like lost files.
+func TestPutBack_RefusedWithoutTheMarkOfTheStore_NFR_AVL_01(t *testing.T) {
+	s := newSite(t)
+	code, out := run(t, "put-back", "-config", s.write(t), "-in", filepath.Join(t.TempDir(), "none"))
+	if code == 0 || !strings.Contains(out, "is the disk mounted") {
+		t.Errorf("exit code %d, want a refusal that asks about the disk:\n%s", code, out)
+	}
+}
