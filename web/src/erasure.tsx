@@ -47,7 +47,8 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
               <input type="text" value={form.orderNo} onChange={(ev) => set({ orderNo: ev.target.value })} />
             </label>
             <FilePick label="Attach the court order" files={file ? [file] : []}
-              onPicked={(f) => { setFile(f); set({ order: f }); }} />
+              onPicked={(f) => { setFile(f); set({ order: f }); }}
+              onRemove={() => { setFile(undefined); set({ order: null }); }} />
           </>
         )}
         <Area label="Reason for the erasure" value={form.reason} set={(reason) => set({ reason })} />

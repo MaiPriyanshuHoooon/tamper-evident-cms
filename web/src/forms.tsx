@@ -2,7 +2,7 @@
 // condition of an item, and the Sign button of a form that is not complete yet.
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import type { Priority } from "./api";
-import { fileSize, PickFile } from "./files";
+import { fileSize, PickFile, RemoveFile } from "./files";
 import { Field, FieldError } from "./intake";
 import type { Answer, ConditionForm, ItemType } from "./intakeData";
 import { href, type PageId } from "./nav";
@@ -68,10 +68,11 @@ export function SignForm({ errors, actions, onShow }: { errors: Errors; actions:
   );
 }
 
-export function FilePick({ label, files, onPicked, error, read }: {
+export function FilePick({ label, files, onPicked, onRemove, error, read }: {
   label: string;
   files: { name: string; size: number; sha256: string }[];
   onPicked: (f: { name: string; size: number; sha256: string }) => void;
+  onRemove: (sha256: string) => void;
   error?: string;
   read?: ComponentProps<typeof PickFile>["read"];
 }) {
@@ -79,7 +80,9 @@ export function FilePick({ label, files, onPicked, error, read }: {
     <div className="pick-field wide">
       <ul>
         {files.map((f) => (
-          <li className="sub" key={f.sha256}>{f.name}{f.size > 0 && ` · ${fileSize(f.size)}`} · SHA-256 <Hash value={f.sha256} /></li>
+          <li className="sub" key={f.sha256}>
+            {f.name}{f.size > 0 && ` · ${fileSize(f.size)}`} · SHA-256 <Hash value={f.sha256} /> <RemoveFile name={f.name} onRemove={() => onRemove(f.sha256)} />
+          </li>
         ))}
       </ul>
       <PickFile label={label} read={read} onPicked={onPicked} />
@@ -120,7 +123,8 @@ export function ConditionFields({ value, set, errors, at, type, mark }: {
         </>
       )}
       <FilePick label={`Attach photograph of item ${mark}`} files={value.photographs} error={error("photographs")}
-        onPicked={(f) => change({ photographs: [...value.photographs.filter((p) => p.sha256 !== f.sha256), f] })} />
+        onPicked={(f) => change({ photographs: [...value.photographs.filter((p) => p.sha256 !== f.sha256), f] })}
+        onRemove={(sha256) => change({ photographs: value.photographs.filter((p) => p.sha256 !== sha256) })} />
     </div>
   );
 }

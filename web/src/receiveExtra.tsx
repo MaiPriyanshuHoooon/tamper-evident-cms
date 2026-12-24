@@ -66,7 +66,7 @@ export function UploadCard({ data, item, seen, computed, onSeen, onPicked }: {
   seen: Seen;
   computed?: Attached;
   onSeen: (s: Seen) => void;
-  onPicked: (f: Attached) => void;
+  onPicked: (f?: Attached) => void;
 }) {
   const step = uploadStep(data, item, seen, computed);
   const differs = computed && item.sha256 !== computed.sha256;
@@ -79,7 +79,7 @@ export function UploadCard({ data, item, seen, computed, onSeen, onPicked }: {
           <p className="sub">Registered seal <span className="mono">{item.seal_no}</span>. Registered fingerprint <Hash value={item.sha256} /></p>
           <Field label={`Seal number on item ${item.mark}`} value={seen.seal} set={(seal) => onSeen({ ...seen, seal: seal.trim() })} className="mono" />
           <Choice legend={`Seal of item ${item.mark}`} name={`upload-seal-${item.mark}`} value={seen.intact} onChange={(intact) => onSeen({ ...seen, intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
-          <FilePick label={`Read your copy of the file of item ${item.mark}`} read={readFingerprint} files={computed ? [computed] : []} onPicked={onPicked} />
+          <FilePick label={`Read your copy of the file of item ${item.mark}`} read={readFingerprint} files={computed ? [computed] : []} onPicked={onPicked} onRemove={() => onPicked(undefined)} />
           {seenDiffers(item.seal_no, seen) && <Status kind="mismatch" label="The seal does not match or is not intact. Do not receive this item. Tell the Lab Manager." />}
           {differs && <Status kind="mismatch" label="The file does not match the registered fingerprint. Do not receive this item. Tell the Lab Manager." />}
           <div className="card-foot">
@@ -93,7 +93,7 @@ export function UploadCard({ data, item, seen, computed, onSeen, onPicked }: {
 }
 
 export function Uploads({ data, seen, onSeen }: { data: Receiving; seen: SeenByMark; onSeen: (mark: string, s: Seen) => void }) {
-  const [computed, setComputed] = useState<Record<string, Attached>>({});
+  const [computed, setComputed] = useState<Record<string, Attached | undefined>>({});
   const uploads = data.items.filter((i) => i.upload);
   if (uploads.length === 0) return null;
   return (

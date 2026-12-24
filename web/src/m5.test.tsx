@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { changePage, endedSession, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
-import { draftBody, leaveItem, withOpenItem, type Doc } from "./intake";
-import { EMPTY_DETAILS, newItem } from "./intakeData";
+import { CaseDetails, draftBody, ItemEditor, leaveItem, withOpenItem, type Doc } from "./intake";
+import { EMPTY_DETAILS, newItem, NO_CONDITION } from "./intakeData";
 import { fromDraft, type Draft } from "./reopen";
+import { ConditionFields, FilePick } from "./forms";
 import { LabAlertsView } from "./labAlerts";
 import { hasUnsaved, markSaved, markTyped, mayLeave } from "./leave";
 import { ActionButton, settled, shownState, type Outcome } from "./motion";
@@ -289,5 +290,50 @@ describe("C12: leaving a form with typed text", () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
     expect(await endedSession(false, true)).toContain("What you typed on this page and had not saved is lost.");
     expect(await endedSession(false, false)).not.toContain("lost");
+  });
+});
+
+/** The button that takes out the file of this name, wherever it is inside `node`. */
+function takeOut(node: ReactNode, file: string): () => void {
+  const [button] = all(drawn(() => node), (e) => typeof e.type === "function" && e.type.name === "RemoveFile" && e.props.name === file);
+  if (!button) throw new Error(`no "Remove" at ${file}`);
+  return button.props.onRemove;
+}
+
+describe("C13: a wrong file is taken out before signing", () => {
+  const photo = { name: "front.jpg", size: 1, sha256: "dd".repeat(32) };
+
+  it("at a picked file of any form", () => {
+    const onRemove = vi.fn();
+    const view = drawn(() => FilePick({ label: "Attach the report", files: [photo], onPicked: noop, onRemove }));
+    takeOut(view, photo.name)();
+    expect(onRemove).toHaveBeenCalledWith(photo.sha256);
+    expect(html(<FilePick label="l" files={[photo]} onPicked={noop} onRemove={noop} />)).toContain('aria-label="Remove front.jpg"');
+  });
+
+  it("at a photograph of the condition of an item", () => {
+    const set = vi.fn();
+    const value = { ...NO_CONDITION, photographs: [photo] };
+    const view = drawn(() => ConditionFields({ value, set, errors: {}, at: "A", type: "sim", mark: "A" }));
+    const [pick] = all(view, (e) => e.type === FilePick);
+    pick!.props.onRemove(photo.sha256);
+    expect(set).toHaveBeenCalledWith(value && { ...value, photographs: [] });
+  });
+
+  it("at a document, a certificate, an upload and a photograph of New case", () => {
+    const removeDoc = vi.fn();
+    const details = drawn(() => CaseDetails({ form: EMPTY_DETAILS, set: noop, officer: "N", docs: [letter], addDoc: noop, removeDoc }));
+    takeOut(details, letter.name)();
+    const set = vi.fn();
+    const editor = drawn(() =>
+      ItemEditor({
+        item: { ...newItem("digital_files", "A"), photographs: [photo] }, lock: noLock, set, setLock: noop, addPartA: noop,
+        addUpload: noop, onSave: noop, problems: [], partA: [partA], uploaded: [upload], removeDoc,
+      }));
+    takeOut(editor, partA.name)();
+    takeOut(editor, upload.name)();
+    takeOut(editor, photo.name)();
+    expect(removeDoc.mock.calls.map(([d]) => d)).toEqual([letter, partA, upload]);
+    expect(set).toHaveBeenCalledWith({ photographs: [] });
   });
 });

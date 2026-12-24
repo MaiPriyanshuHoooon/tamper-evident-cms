@@ -105,10 +105,11 @@ function Imaging({ data, item, form, set }: Step) {
   const action = imagingAction(data.case_ref, item.mark, images);
   const pick = (key: keyof Images) => (f: Attached) => set({ ...form, images: { ...form.images, [item.mark]: { ...images, [key]: f } } });
   const differ = action?.action === "item.mismatch";
+  const drop = (key: keyof Images) => () => set({ ...form, images: { ...form.images, [item.mark]: { ...images, [key]: undefined } } });
   return (
     <div className="form one">
-      <FilePick label={`Read the image of item ${item.mark}`} read={readFingerprint} files={images.image ? [images.image] : []} onPicked={pick("image")} />
-      <FilePick label={`Read the image of item ${item.mark} again, after verification`} read={readFingerprint} files={images.verified ? [images.verified] : []} onPicked={pick("verified")} />
+      <FilePick label={`Read the image of item ${item.mark}`} read={readFingerprint} files={images.image ? [images.image] : []} onPicked={pick("image")} onRemove={drop("image")} />
+      <FilePick label={`Read the image of item ${item.mark} again, after verification`} read={readFingerprint} files={images.verified ? [images.verified] : []} onPicked={pick("verified")} onRemove={drop("verified")} />
       <Note>The signing program fingerprints each file on this computer. The images are not sent to the server.</Note>
       {action && (
         <dl className="pairs">
@@ -132,8 +133,8 @@ function Report({ data, item, form, set, shown, onShow }: Step) {
   const see = (key: string) => (shown ? errors[`${item.mark}.${key}`] : undefined);
   return (
     <div className="form one" data-form>
-      <FilePick label={`Attach the report of item ${item.mark}`} files={report.report ? [report.report] : []} error={see("report")} onPicked={(f) => change({ report: f })} />
-      <FilePick label={`Attach the tool's log for item ${item.mark}`} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} />
+      <FilePick label={`Attach the report of item ${item.mark}`} files={report.report ? [report.report] : []} error={see("report")} onPicked={(f) => change({ report: f })} onRemove={() => change({ report: undefined })} />
+      <FilePick label={`Attach the tool's log for item ${item.mark}`} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} onRemove={() => change({ log: undefined })} />
       <Field label="Tool used" value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
       <Field label="Version of the tool" value={report.version} set={(version) => change({ version })} error={see("version")} />
       {item.reopened && (
@@ -156,7 +157,7 @@ function Reseal({ data, item, form, set, shown, onShow }: Step) {
     <div className="form one" data-form>
       <Field label="New seal number" value={reseal.seal} set={(seal) => change({ seal })} className="mono" error={see[`${item.mark}.seal`]} />
       <FilePick label={`Attach the impression of the new seal of item ${item.mark}`} files={reseal.impression ? [reseal.impression] : []}
-        error={see[`${item.mark}.impression`]} onPicked={(impression) => change({ impression })} />
+        error={see[`${item.mark}.impression`]} onPicked={(impression) => change({ impression })} onRemove={() => change({ impression: undefined })} />
       <h3>Condition at re-sealing</h3>
       <ConditionFields at={item.mark} mark={item.mark} type={item.type} value={reseal.condition} set={(condition) => change({ condition })} errors={see} />
       <div className="card-foot">

@@ -4,7 +4,7 @@
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { createDraft, saveDraft, saveLock, type Me } from "./api";
 import { formatDateTime } from "./format";
-import { fileSize, PickFile } from "./files";
+import { fileSize, PickFile, RemoveFile } from "./files";
 import { Icon } from "./icons";
 import { markSaved, markTyped } from "./leave";
 import {
@@ -83,7 +83,7 @@ export function Problems({ list }: { list: string[] }) {
   );
 }
 
-export function CaseDetails({ form, set, officer, docs, addDoc, errors = {}, fixedRef }: {
+export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, errors = {}, fixedRef }: {
   /** The reference of a case that exists already cannot be changed. */
   fixedRef?: boolean;
   errors?: ReturnType<typeof detailsFieldProblems>;
@@ -92,6 +92,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, errors = {}, fix
   officer: string;
   docs: Doc[];
   addDoc: (d: Doc) => void;
+  removeDoc?: (d: Doc) => void;
 }) {
   const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }), error: errors[key] });
   return (
@@ -155,6 +156,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, errors = {}, fix
                   {docs.filter((d) => d.kind === kind && !d.mark).map((d) => (
                     <span className="sub" key={d.sha256}>
                       {d.name} · {fileSize(d.size)} · SHA-256 <Hash value={d.sha256} />
+                      {removeDoc && <> <RemoveFile name={d.name} onRemove={() => removeDoc(d)} /></>}
                     </span>
                   ))}
                 </span>
@@ -256,7 +258,8 @@ export function leaveItem({ item, lock, filed }: OpenItem, items: ItemForm[], do
   return changed ? [...docs.filter((d) => d.mark !== item.mark), ...filed] : docs;
 }
 
-export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, addPartA, addUpload, onSave, problems, lockError }: {
+export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, addPartA, addUpload, removeDoc, onSave, problems, lockError }: {
+  removeDoc?: (d: Doc) => void;
   lockError?: string;
   item: ItemForm;
   lock: Lock;
@@ -274,6 +277,7 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
     set: (v: string) => set({ [key]: v }),
   });
   const name = ITEM_TYPES.find((t) => t[0] === item.type)?.[1] ?? item.type;
+  const out = (d: Doc) => removeDoc && <> <RemoveFile name={d.name} onRemove={() => removeDoc(d)} /></>;
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     onSave();
@@ -305,7 +309,7 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
           {item.type === "digital_files" && addUpload && (
             <>
               <h3>The uploaded file</h3>
-              {uploaded.map((d) => <p className="sub" key={d.sha256}>{d.name} · {fileSize(d.size)} · SHA-256 <Hash value={d.sha256} /></p>)}
+              {uploaded.map((d) => <p className="sub" key={d.sha256}>{d.name} · {fileSize(d.size)} · SHA-256 <Hash value={d.sha256} />{out(d)}</p>)}
               <PickFile label="Attach the uploaded file" onPicked={addUpload} />
               <p className="sub">The analyst checks the file against this fingerprint when receiving it.</p>
             </>
@@ -316,12 +320,13 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
               <li className="row" key={p.sha256}>
                 <Icon name="image" />
                 <span className="grow">{p.name} · {fileSize(p.size)} · SHA-256 <Hash value={p.sha256} /></span>
+                <RemoveFile name={p.name} onRemove={() => set({ photographs: item.photographs.filter((o) => o.sha256 !== p.sha256) })} />
               </li>
             ))}
           </ul>
           <PickFile label="Attach photograph" onPicked={(f) => set({ photographs: [...item.photographs.filter((p) => p.sha256 !== f.sha256), f] })} />
           <h3>Part A certificate from the source, if any</h3>
-          {partA.map((d) => <p className="sub" key={d.sha256}>{d.name} · SHA-256 <Hash value={d.sha256} /></p>)}
+          {partA.map((d) => <p className="sub" key={d.sha256}>{d.name} · SHA-256 <Hash value={d.sha256} />{out(d)}</p>)}
           <PickFile label="Attach Part A certificate" onPicked={addPartA} />
         </div>
         <div>
@@ -554,6 +559,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     }
   };
 
+  const removeDoc = (d: Doc) => setDocs((all) => all.filter((o) => o !== d));
   const files = start ? stillToAttach(stillAsked, docs, items, leftOut) : [];
   const wrong = start ? items.flatMap((i) => incomplete(i, docs, locks).map((m) => `Item ${i.mark}: ${m}`)) : [];
   const resent = start?.action === "case.resubmitted";
@@ -618,7 +624,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
           <Problems list={Object.keys(errors).length > 0 ? ["Correct the fields marked below."] : []} />
           <div className="stack">
             {again}
-            <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} errors={errors} fixedRef={resent} />
+            <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} removeDoc={removeDoc} errors={errors} fixedRef={resent} />
           </div>
         </>
       )}
@@ -650,6 +656,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
               set={(p) => setEditing((i) => i && { ...i, ...p })}
               setLock={setLock}
               addPartA={(f) => addDoc({ ...f, kind: "source_part_a", mark: editing.mark })}
+              removeDoc={removeDoc}
               onSave={saveItem}
               problems={problems}
               lockError={locks.includes(editing.mark) && !editing.lock_held && !lock.value ? "Type the device lock PIN or pattern again." : undefined}

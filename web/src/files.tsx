@@ -39,6 +39,15 @@ export const fileSize = (bytes: number) =>
   : bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
   : `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
+/** Takes a picked file out of the form again, before anything is signed. */
+export function RemoveFile({ name, onRemove }: { name: string; onRemove: () => void }) {
+  return (
+    <button type="button" className="link" aria-label={`Remove ${name}`} onClick={onRemove}>
+      Remove
+    </button>
+  );
+}
+
 /** What stands beside the button while a file is picked and read. */
 export const readingWords = (p: Progress | null) =>
   p ? `Reading the file: ${fileSize(p.read)} of ${fileSize(p.of)}.` : "Pick the file in the signing program's window.";
