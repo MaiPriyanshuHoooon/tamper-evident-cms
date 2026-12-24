@@ -23,8 +23,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | — | Pilot running; logged in `REVIEW.md` | — |
 
 ## Module review
-- Code review: not run
-- Security audit: not run
+- Code review: 2026-12-24, one blocking finding, being fixed ([record](../../docs/08-reviews/M10-lab-processes.md))
+- Security audit: follows the fixes
 
 ## Notes
 - **F10.2 and F10.3, 2026-12-23:** tried with the built programs, software tokens and a browser: release, reopening, amended report, new release, and a court package with both versions that `cms-verify` passed. With the first report taken out it failed.
