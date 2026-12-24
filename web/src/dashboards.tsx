@@ -219,7 +219,7 @@ export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: 
             rows={data.analysts}
             rowKey={(a) => a.user_id}
             columns={[
-              { head: "Analyst", cell: (a) => a.name },
+              { head: "Analyst", cell: (a) => `${a.name} (${a.user_id})` },
               { head: "Open items", cell: (a) => <><span className="mono">{a.open_items}</span> <OpenBar value={a.open_items} max={max} /></> },
               { head: "Selected for", cell: (a) => <strong>{selected(a.user_id).join(", ")}</strong> },
             ]}
@@ -245,7 +245,7 @@ export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: 
                       </span>
                       <select aria-label={`Analyst for item ${i.mark} of case ${c.case_ref}`} value={picks[key] ?? ""} onChange={(ev) => onPick(key, ev.target.value)}>
                         <option value="">Choose analyst</option>
-                        {data.analysts.map((a) => <option key={a.user_id} value={a.user_id}>{a.name}</option>)}
+                        {data.analysts.map((a) => <option key={a.user_id} value={a.user_id}>{a.name} ({a.user_id})</option>)}
                       </select>
                     </li>
                   );
