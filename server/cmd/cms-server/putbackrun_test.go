@@ -169,3 +169,31 @@ func TestPutBack_RefusesALostFileWithoutTheSecondStore_NFR_AVL_02(t *testing.T) 
 }
 
 func revocationLists(conn *sql.DB) *auth.RevocationLists { return &auth.RevocationLists{DB: conn} }
+
+// The command to its end: the records are put back, and it names what a person has to do.
+func TestPutBack_PutsTheRecordsBackAndNamesWhatIsLost_NFR_AVL_01(t *testing.T) {
+	r := newRestored(t)
+	r.config["second_storage"] = r.second
+	r.lose(t, audittest.PhotoABCDBC)
+	code, out := r.putBack(t)
+	if code != 0 {
+		t.Fatalf("exit code %d:\n%s", code, out)
+	}
+	for _, n := range []string{
+		"1 blocks put back, from block 9 to block 9", "receipts put back",
+		"the storage does not hold them", audittest.PhotoABCDBC,
+		"the lock code of these items", "item M-1 of case 7/2026",
+		"next: start cms-server",
+	} {
+		if !strings.Contains(out, n) {
+			t.Errorf("the output does not say %q:\n%s", n, out)
+		}
+	}
+	r.noSecrets(t, out)
+	if blocks, cases := r.count(t, `SELECT count(*) FROM ledger_blocks`), r.count(t, `SELECT count(*) FROM cases`); blocks != r.all || cases != 1 {
+		t.Errorf("%d blocks and %d cases, want %d and 1", blocks, cases, r.all)
+	}
+	if code, out = r.putBack(t); code != 0 || !strings.Contains(out, "no block is missing") {
+		t.Errorf("a second run: exit code %d:\n%s", code, out)
+	}
+}
