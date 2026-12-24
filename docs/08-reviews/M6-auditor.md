@@ -85,19 +85,24 @@ The two features came after the audit of the module. "Run" means shown with a sm
 
 | ID | Severity | Where | Finding | How | Fixed in |
 |---|---|---|---|---|---|
-| W1 | **Blocking** | `commandlog.go` | After a probe of the command log was missed inside a window, later missing probes raise no alert until the program is started again. | Run | open |
-| W2 | **Blocking** | `fullcheck.go`, `window.go` | A full check that read the main server before the window can close the window as "matched". The next comparison still finds the change. | Run | open |
-| W3 | **Blocking** | `incident.go`, `workflow/holdblocks.go` | A window prepared by one Auditor and signed by another is in force but never becomes a block, and it stops all later window and clock blocks. | Run | open |
-| W4 | Should fix | `window.go` | A clock put back while nothing arrives makes the window longer and is never noticed. Needs administrator rights on the Auditor server. | Run | open |
-| W5 | Should fix | `watch.go` | No new alert of a missing comparison after a window when one was raised before it. | Run | open |
-| W6 | Should fix | `window.go` | An agreed window starts even when a hold was placed after the signing. | Run | open |
-| W7 | Should fix | `commandlog.go`, `maintenance.tsx` | The commands of the emergency account are not shown with the window, as ADR-041 says. | Read | open |
-| W8 | Minor | `window.go` | Emergency commands of the last 60 seconds before the start raise no alert. | Read | open |
-| W9 | Minor | `clockrecord.go` | Two clock records can count for one month, or one for the wrong month. | Run and read | open |
-| W10 | Minor | `clockrecord.go` | A missing month is not alerted when the Auditor program was off for over a month. | Read | open |
-| W11 | Minor | `workflow/open.go` | Opening a case inside a window is refused or allowed depending on whether the Auditor answers. | Run and read | open |
-| W12 | Minor | `clockrecord.go`, migration 0231 | Wrong requirement number in a comment. | Read | open |
+| W1 | **Blocking** | `commandlog.go` | After a probe of the command log was missed inside a window, later missing probes raise no alert until the program is started again. | Run | `fix(auditor): a probe missed inside a maintenance window does not silence later ones (F6.17 W1)` |
+| W2 | **Blocking** | `fullcheck.go`, `window.go` | A full check that read the main server before the window can close the window as "matched". The next comparison still finds the change. | Run | `fix(auditor): a full check that read before a maintenance window does not close it (F6.17 W2)` |
+| W3 | **Blocking** | `incident.go`, `workflow/holdblocks.go` | A window prepared by one Auditor and signed by another is in force but never becomes a block, and it stops all later window and clock blocks. | Run | `fix(auditor): the first signature of a prepared text is that of the officer who prepared it (F6.17 W3)`, `fix(workflow): a signed text that cannot be saved stops only its own window or hold (F6.17 W3)`, `fix(auditor): a signed text that never becomes a ledger block is alerted (F6.17 W3)` |
+| W4 | Should fix | `window.go` | A clock put back while nothing arrives makes the window longer and is never noticed. Needs administrator rights on the Auditor server. | Run | `fix(auditor): a clock put back while nothing arrives still ends the maintenance window (F6.17 W4)` |
+| W5 | Should fix | `watch.go` | No new alert of a missing comparison after a window when one was raised before it. | Run | `fix(auditor): a silence after a maintenance window is alerted again (F6.17 W5)` |
+| W6 | Should fix | `window.go` | An agreed window starts even when a hold was placed after the signing. | Run | `fix(auditor): an agreed window does not start while a hold stands (F6.17 W6)` |
+| W7 | Should fix | `commandlog.go`, `maintenance.tsx` | The commands of the emergency account are not shown with the window, as ADR-041 says. | Read | `fix(auditor): the window's record shows the emergency account's commands (F6.17 W7)` |
+| W8 | Minor | `window.go` | Emergency commands of the last 60 seconds before the start raise no alert. | Read | `fix(auditor): emergency commands written before a window starts are alerted (F6.17 W8)` |
+| W9 | Minor | `clockrecord.go` | Two clock records can count for one month, or one for the wrong month. | Run and read | `fix(auditor): an old clock text, or a second record for a month before, is not signed (F6.18 W9)` |
+| W10 | Minor | `clockrecord.go` | A missing month is not alerted when the Auditor program was off for over a month. | Read | `fix(auditor): every month without a clock comparison is named in one alert (F6.18 W10)` |
+| W11 | Minor | `workflow/open.go` | Opening a case inside a window is refused or allowed depending on whether the Auditor answers. | Run and read | `fix(workflow): opening a case in a maintenance window is allowed with and without the Auditor (F6.17 W11)` |
+| W12 | Minor | `clockrecord.go`, migration 0231 | Wrong requirement number in a comment. | Read | `docs(auditor): the monthly clock comparison is FR-AUD-08 (F6.18 W12)` |
 
 **What holds:** one signature or a wrong role opens nothing; an ended window does not open again; a change that is still there at the end is found and held; no other account's commands are excused; the main server saves no case action inside a window.
 
 **Not checked:** a real update or restore on real servers, a real command log with changed settings, the pages in a browser.
+
+**After the fixes (2026-12-24):** all twelve are fixed. Limits that stay:
+- W4: a clock put back while the Auditor program is stopped is noticed only if a later time was stored.
+- W9: the present month can be compared as often as wanted; a month before is made up for once.
+- W12: the comment in migration 0231 keeps the wrong number, because applied migrations are compared by their SHA-256.

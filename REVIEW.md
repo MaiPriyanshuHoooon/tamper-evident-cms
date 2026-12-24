@@ -1099,8 +1099,8 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Security audit:** FAIL. Blocking: S1 (a `files` row added first can point a fingerprint at another file; `Open` never re-hashes; includes N8) — fixed, S2 (Rebuild has no chain check: `n`, `prev`, `code`, `action_id` are not checked; includes N9) — fixed, S3 (photograph fingerprints have no algorithm name; was N6) — fixed. Orchestrator note: in `audit_s3_test.go` the "alg not text" case uses `int64(256)` (the ledger accepts only int64 numbers) and the "alg null" case stops at the ledger, which refuses null content before Register or Project can see it (D-14). Non-blocking: S4 (Reveal must run inside AppendChecked in M4), S5–S10. Fixed in 036eaf9 (S3), a9df249 (S1), 6a58ed0 (S2).
 - **Re-audit:** PASS. New non-blocking: R1 (`Open` reader checks the hash only at EOF; a read by length then Close does not check) — fixed in `fix(storage): closing a file checks the rest of it (M3 re-audit R1)`, R2 (a row with the right path but wrong size or type stays; Register only checks the row exists), R3 (one bad row stops all user changes; see D-15), R4 (Save hashes the whole ledger under the lock; Rebuild checks the chain twice).
 
-### [ ] M6 (F6.17, F6.18) — review and audit: three blocking findings, being fixed (2026-12-24)
-- **Blocking:** W1 to W3. After a maintenance window an alert can stay silent, an old check can close the window, and a window can miss its place in the ledger. Do not use the maintenance window before the fixes.
+### [ ] M6 (F6.17, F6.18) — review and audit: all 12 findings fixed; M6 is closed (2026-12-24)
+- **Blocking, fixed:** W1 to W3. After a maintenance window an alert could stay silent, an old check could close the window, and a window could miss its place in the ledger.
 - **Full record:** [`docs/08-reviews/M6-auditor.md`](docs/08-reviews/M6-auditor.md), last part
 
 ### [ ] M10 (F10.1–F10.4) — code review: all 9 findings fixed; security audit passed, 8 smaller findings being fixed (2026-12-24)
