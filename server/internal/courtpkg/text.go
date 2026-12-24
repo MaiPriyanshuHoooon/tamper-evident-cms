@@ -111,6 +111,7 @@ var actionWords = map[string]string{
 	"case.reopened":      "The released case was reopened for an amended report",
 	"case.retention_set": "A retention period was set for the case",
 	"erasure.ordered":    "The files of the case were ordered to be erased",
+	"maintenance.opened": "A maintenance window was opened", "maintenance.closed": "A maintenance window was closed",
 }
 
 var roleWords = map[string]string{"io": "Investigating Officer", "lab_manager": "Lab Manager",

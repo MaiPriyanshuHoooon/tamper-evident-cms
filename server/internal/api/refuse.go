@@ -33,6 +33,7 @@ var (
 	tooManyWaiting = refusal{http.StatusTooManyRequests, "too_many", "Too many actions are waiting for your signature. Try again in a few minutes."}
 	outOfOrder     = refusal{http.StatusConflict, "out_of_order", "The case is not in a state for this action. Open the page again."}
 	caseOnHold     = refusal{http.StatusConflict, "held", "The case is on hold. No action can be taken on it."}
+	inMaintenance  = refusal{http.StatusConflict, "maintenance", "A maintenance window is open. No action can be saved until it ends."}
 	caseExists     = refusal{http.StatusConflict, "case_exists", "A case with this reference is already registered."}
 	signerChanged  = refusal{http.StatusConflict, "signer_changed", "An officer named in this action no longer has that role or an active account. Start it again."}
 	userRules      = refusal{http.StatusUnprocessableEntity, "user_rules", "The rules for changing users do not allow this."}
@@ -73,6 +74,7 @@ var refusals = []struct {
 }{
 	{workflow.ErrCheckFailed, checkFailed},
 	{workflow.ErrHeld, caseOnHold},
+	{workflow.ErrWindow, inMaintenance},
 	{workflow.ErrNoAuditor, noAuditor},
 	{workflow.ErrAwaitingReceipt, awaitingRecord},
 	{workflow.ErrCaseChanged, caseChanged},

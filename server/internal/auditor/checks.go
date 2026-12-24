@@ -28,8 +28,9 @@ import (
 func (a *Auditor) judge(ctx context.Context, q reader, noCase []ledger.Block, h users.History,
 	prior func() (*workflow.CaseSoFar, error), b ledger.Block, e ledger.Envelope,
 	lists *auth.RevocationLists) (late bool, err error) {
-	// A hold block is judged by whether it was made here; the rules of the officers' actions are not its rules.
-	if isHoldAction(actionName(e.Content)) {
+	// A block of this server's making is judged by whether it was made here; the rules of the officers' actions
+	// are not its rules.
+	if isSystemAction(actionName(e.Content)) {
 		return false, a.holdBlock(ctx, q, noCase, b, e, lists)
 	}
 	if b.CaseRef == "" {
@@ -113,7 +114,7 @@ func (a *Auditor) untimely(ctx context.Context, tx *sql.Tx, e ledger.Envelope, l
 func caseSoFar(prior []ledger.Block) (*workflow.CaseSoFar, error) {
 	return workflow.ReadCaseSoFar(slices.DeleteFunc(slices.Clone(prior), func(p ledger.Block) bool {
 		x, err := ledger.ParseEnvelope(p.Envelope)
-		return err == nil && isHoldAction(actionName(x.Content))
+		return err == nil && isSystemAction(actionName(x.Content))
 	}))
 }
 

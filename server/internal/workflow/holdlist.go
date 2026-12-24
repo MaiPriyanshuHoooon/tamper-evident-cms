@@ -38,9 +38,13 @@ func (h HoldSet) Refuse(caseRefs ...string) error {
 	return nil
 }
 
+// ErrWindow means that a maintenance window is open: no case action is saved (ADR-013 #7, ADR-041).
+var ErrWindow = errors.New("workflow: a maintenance window is open")
+
 // Holds asks the Auditor what is on hold, with the signed count of caseRef ("" for an action of no case), and
 // stores a changed answer. While the Auditor does not answer, the stored list is returned. An answer that the
-// Auditor did not sign is an error wrapping ErrCheckFailed.
+// Auditor did not sign is an error wrapping ErrCheckFailed. Every action asks here first, so it is also where
+// one is refused inside a maintenance window: ErrWindow.
 //
 // limit: one short call before every action; while the Auditor's computer drops requests without an answer, an
 // action waits the 5 seconds of the call.
@@ -50,21 +54,29 @@ func (g Guard) Holds(ctx context.Context, caseRef string) (HoldSet, error) {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
 	case errors.Is(err, feed.ErrNoAnswer):
-		return StoredHolds(ctx, g.DB, g.Auditor)
+		stored, err := storedAnswer(ctx, g.DB, g.Auditor)
+		if err == nil && stored.InWindow(g.Now()) {
+			err = ErrWindow
+		}
+		if err != nil {
+			return nil, err
+		}
+		return stored.Holds, nil
 	case err != nil:
 		return nil, fmt.Errorf("%w: %w", ErrCheckFailed, err)
 	}
 	return g.heard(ctx, count)
 }
 
-// heard stores the Auditor's answer when its list of holds is another than the stored one, and returns what the
-// answer holds.
+// heard stores the Auditor's answer when its list of holds or its maintenance window is another than the stored
+// one, and returns what the answer holds. It is ErrWindow when the window was open when the Auditor answered.
 func (g Guard) heard(ctx context.Context, count ledger.CaseCount) (HoldSet, error) {
-	stored, err := StoredHolds(ctx, g.DB, g.Auditor)
+	stored, err := storedAnswer(ctx, g.DB, g.Auditor)
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Equal(stored, HoldSet(count.Holds)) {
+	if !slices.Equal(stored.Holds, count.Holds) || !stored.WindowUntil.Equal(count.WindowUntil) ||
+		!stored.WindowFrom.Equal(count.WindowFrom) {
 		answer, err := json.Marshal(count)
 		if err != nil {
 			return nil, fmt.Errorf("workflow: holds: %w", err)
@@ -76,6 +88,10 @@ func (g Guard) heard(ctx context.Context, count ledger.CaseCount) (HoldSet, erro
 	held := HoldSet(count.Holds)
 	if count.Held && !held.Has(count.CaseRef) {
 		held = append(slices.Clone(held), count.CaseRef)
+	}
+	// By the Auditor's clock, which signed the answer: the clock of this server plays no part.
+	if count.InWindow(count.Time) {
+		return nil, ErrWindow
 	}
 	return held, nil
 }
@@ -89,16 +105,25 @@ func (g Guard) heard(ctx context.Context, count ledger.CaseCount) (HoldSet, erro
 func StoredHolds(ctx context.Context, q interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, auditor *feed.Sender) (HoldSet, error) {
+	count, err := storedAnswer(ctx, q, auditor)
+	return count.Holds, err
+}
+
+// storedAnswer is the newest stored answer that the Auditor signed; a zero one when none is stored.
+func storedAnswer(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, auditor *feed.Sender) (ledger.CaseCount, error) {
+	var none ledger.CaseCount
 	rows, err := q.QueryContext(ctx, `SELECT time, answer FROM hold_lists ORDER BY time DESC, id DESC`)
 	if err != nil {
-		return nil, fmt.Errorf("workflow: stored holds: %w", err)
+		return none, fmt.Errorf("workflow: stored holds: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var at sql.NullTime
 		var answer []byte
 		if err := rows.Scan(&at, &answer); err != nil {
-			return nil, fmt.Errorf("workflow: stored holds: %w", err)
+			return none, fmt.Errorf("workflow: stored holds: %w", err)
 		}
 		count, err := auditor.VerifyAnswer(answer)
 		// The column orders the rows, so it must be the time that was signed: an old answer cannot be put on top.
@@ -106,12 +131,12 @@ func StoredHolds(ctx context.Context, q interface {
 			slog.Error("workflow: a stored list of holds is not the Auditor's", "err", err)
 			continue
 		}
-		return count.Holds, nil
+		return count, nil
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("workflow: stored holds: %w", err)
+		return none, fmt.Errorf("workflow: stored holds: %w", err)
 	}
-	return nil, nil
+	return none, nil
 }
 
 // NotHeld refuses with ErrHeld when the Auditor holds one of the cases or the whole ledger.

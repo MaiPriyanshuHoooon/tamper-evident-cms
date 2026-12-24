@@ -57,6 +57,8 @@ const (
 	actionHoldPlaced      = "hold.placed"
 	actionIncidentRestore = "incident.restored"
 	actionHoldReleased    = "hold.released"
+	actionWindowOpened    = "maintenance.opened"
+	actionWindowClosed    = "maintenance.closed"
 )
 
 // holdStep reads one of the three hold blocks (FR-WF-10, SDS 7). It returns the new state and true

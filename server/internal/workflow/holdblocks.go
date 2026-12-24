@@ -1,6 +1,7 @@
 package workflow
 
-// The three hold blocks on the main server (FR-ALR-04, SDS §7). The Auditor makes them; the main server checks
+// The blocks that the Auditor makes, on the main server: those of a hold (FR-ALR-04, SDS §7) and of a
+// maintenance window (FR-AUD-10, SDS §5.5). The Auditor makes them; the main server checks
 // them, saves them as its next blocks and sends them back with the others.
 
 import (
@@ -33,7 +34,7 @@ func checkHold(ctx context.Context, action, actor string, e ledger.Envelope, h u
 		return nil
 	case actionIncidentRestore:
 		roles = []auth.Role{auth.Auditor}
-	case actionHoldReleased:
+	case actionHoldReleased, actionWindowOpened, actionWindowClosed:
 		roles = []auth.Role{auth.Auditor, auth.LabManager}
 	default:
 		return fmt.Errorf("%w: %q is not a hold action", ErrWrongKind, action)
@@ -84,7 +85,7 @@ func checkWholeHold(ctx context.Context, b ledger.Block, h users.History, roots 
 		return err
 	}
 	switch c.Action {
-	case actionHoldPlaced, actionIncidentRestore, actionHoldReleased:
+	case actionHoldPlaced, actionIncidentRestore, actionHoldReleased, actionWindowOpened, actionWindowClosed:
 		return checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
 	}
 	return nil
@@ -95,7 +96,8 @@ func checkWholeHold(ctx context.Context, b ledger.Block, h users.History, roots 
 // cms-server calls it regularly; it sends nothing.
 func (g Guard) SyncHolds(ctx context.Context) (int, error) {
 	fail := func(saved int, err error) (int, error) { return saved, fmt.Errorf("workflow: holds: %w", err) }
-	if _, err := g.Holds(ctx, ""); err != nil {
+	// The texts of a maintenance window are saved inside it: they are not actions on a case.
+	if _, err := g.Holds(ctx, ""); err != nil && !errors.Is(err, ErrWindow) {
 		return fail(0, err)
 	}
 	blocks, err := g.Auditor.SystemBlocks(ctx)

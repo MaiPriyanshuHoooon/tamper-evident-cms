@@ -21,7 +21,14 @@ type CaseCount struct {
 	Nonce    string   // the one the request sent, so that an old answer cannot be given again
 	Held     bool     // the case, or the whole ledger, is on hold (FR-ALR-01)
 	Holds    []string // every case on hold now, "" for the whole ledger; signed when not empty
-	Sig      []byte   // ECDSA P-256 over SHA-256 of Bytes, ASN.1
+	// The maintenance window that is agreed or open; zero times when there is none. Signed when not zero.
+	WindowFrom, WindowUntil time.Time
+	Sig                     []byte // ECDSA P-256 over SHA-256 of Bytes, ASN.1
+}
+
+// InWindow tells whether a maintenance window is open at t.
+func (c CaseCount) InWindow(t time.Time) bool {
+	return !c.WindowUntil.IsZero() && !t.Before(c.WindowFrom) && t.Before(c.WindowUntil)
 }
 
 // Bytes returns the canonical JSON that the Auditor signs: every field except the signature.
@@ -34,6 +41,17 @@ func (c CaseCount) Bytes() ([]byte, error) {
 		"count": c.Count, "held": c.Held, "nonce": c.Nonce, "time": t}
 	if len(c.Holds) > 0 {
 		m["holds"] = c.Holds
+	}
+	if !c.WindowUntil.IsZero() {
+		from, err := formatTime(c.WindowFrom)
+		if err != nil {
+			return nil, fmt.Errorf("ledger: case count window: %w", err)
+		}
+		until, err := formatTime(c.WindowUntil)
+		if err != nil {
+			return nil, fmt.Errorf("ledger: case count window: %w", err)
+		}
+		m["window_from"], m["window_until"] = from, until
 	}
 	raw, err := json.Marshal(m)
 	if err != nil {

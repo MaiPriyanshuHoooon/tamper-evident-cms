@@ -174,7 +174,8 @@ func title(c signed) string {
 
 // period gives the two times of an appointment in IST beside the data, which holds them in UTC.
 func period(data map[string]any) (out []row) {
-	for _, f := range []struct{ key, name string }{{"from", "Acting from (IST)"}, {"until", "Acting until, not including (IST)"}} {
+	for _, f := range []struct{ key, name string }{{"from", "Acting from (IST)"}, {"until", "Acting until, not including (IST)"},
+		{"planned_start", "Window starts (IST)"}, {"planned_end", "Window ends at the latest (IST)"}} {
 		text, _ := data[f.key].(string)
 		if t, err := time.Parse(time.RFC3339, text); err == nil {
 			out = append(out, plain(f.name, showTime(t)))

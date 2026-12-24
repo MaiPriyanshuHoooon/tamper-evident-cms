@@ -262,7 +262,7 @@ func onHold(ctx context.Context, tx *sql.Tx, noCase []ledger.Block, b ledger.Blo
 	if !whole && (b.CaseRef == "" || !slices.Contains(held, b.CaseRef)) {
 		return false, nil
 	}
-	if isHoldAction(actionName(e.Content)) {
+	if isSystemAction(actionName(e.Content)) {
 		return false, nil
 	}
 	if b.CaseRef == "" {
@@ -282,8 +282,9 @@ func actionName(content []byte) string {
 	return c.Action
 }
 
-func isHoldAction(action string) bool {
-	return action == actionHoldPlaced || action == actionRestored || action == actionReleased
+// isSystemAction tells the blocks that this server makes itself: those of a hold and of a maintenance window.
+func isSystemAction(action string) bool {
+	return action == actionHoldPlaced || action == actionRestored || action == actionReleased || isWindowAction(action)
 }
 
 const (

@@ -213,11 +213,24 @@ func (a *Auditor) CheckOverdue(ctx context.Context) error {
 
 // overdue is CheckOverdue; raised is true when it stored a new alert.
 func (a *Auditor) overdue(ctx context.Context) (raised bool, err error) {
+	if err := a.EndWindows(ctx); err != nil {
+		return false, err
+	}
+	if _, open, err := a.openWindow(ctx); err != nil || open {
+		return false, err
+	}
 	var id int64
 	since := a.started
 	err = a.conn.QueryRowContext(ctx, `SELECT id, time FROM public.checks WHERE kind = 'quick' ORDER BY id DESC LIMIT 1`).Scan(&id, &since)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return false, fmt.Errorf("auditor: read the last comparison: %w", err)
+	}
+	ended, err := a.lastWindowEnd(ctx)
+	if err != nil {
+		return false, err
+	}
+	if ended.After(since) {
+		since = ended
 	}
 	now := a.now()
 	if now.Sub(since) <= overdueAfter {

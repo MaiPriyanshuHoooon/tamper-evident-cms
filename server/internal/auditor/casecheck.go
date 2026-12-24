@@ -43,6 +43,14 @@ func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.
 	}
 	c.Held = slices.Contains(held, caseRef) || slices.Contains(held, wholeLedger)
 	c.Holds = held
+	ws, err := readWindows(ctx, a.conn)
+	if err != nil {
+		return c, err
+	}
+	// The window that is agreed or open: the main server saves no case action inside it.
+	if w, ok := unfinished(ws); ok && w.Ended.IsZero() && a.now().Before(w.Until) {
+		c.WindowFrom, c.WindowUntil = w.From, w.Until
+	}
 	// The answer stays within what the main server reads. This many holds are told as one of everything.
 	if len(held) > maxListedHolds {
 		c.Holds = []string{wholeLedger}

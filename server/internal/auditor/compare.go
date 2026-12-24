@@ -39,6 +39,9 @@ type Difference struct {
 	Block int64  `json:"block"` // 0 for a working row
 }
 
+// errPaused means that a maintenance window is open: the main database is not read (window.go).
+var errPaused = errors.New("auditor: a maintenance window is open")
+
 // Result is what a finished check found.
 type Result struct {
 	Blocks      int64 // the Auditor's own last block number
@@ -121,6 +124,9 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	fail := func(err error) (Result, bool, error) {
 		return Result{}, false, fmt.Errorf("auditor: comparison: %w", err)
 	}
+	if err := a.EndWindows(ctx); err != nil {
+		return fail(err)
+	}
 	tx, err := a.conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fail(err)
@@ -139,6 +145,9 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 		return fail(err)
 	}
 	view, err := a.readMain(ctx, main, n, false)
+	if errors.Is(err, errPaused) {
+		return Result{}, false, nil // nothing is compared and nothing is written down as compared
+	}
 	if err != nil {
 		return fail(err)
 	}
@@ -321,6 +330,12 @@ func (v *mainView) leaves() [][]byte {
 // The search path and the settings that change how a value is written are fixed here, so that nothing set on the
 // main database can show the Auditor something else.
 func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere bool) (*mainView, error) {
+	// Asked just before the snapshot is taken: a check that began before a window opened does not read the update.
+	if _, open, err := a.openWindow(ctx); err != nil {
+		return nil, err
+	} else if open {
+		return nil, errPaused
+	}
 	tx, err := main.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, fmt.Errorf("main database: %w", err)

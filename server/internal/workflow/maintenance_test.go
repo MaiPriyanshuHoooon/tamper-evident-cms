@@ -10,6 +10,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
@@ -64,7 +65,17 @@ func TestGuard_NoCaseActionIsSavedInAMaintenanceWindow_FR_AUD_10(t *testing.T) {
 	}
 	w.network(false)
 	w.forward(time.Hour)
-	if err := w.comment(recvA, "after"); err != nil {
+	// Signed now: an hour has passed since the other contents of this test.
+	id, err := ledger.NewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, err := ledger.Content{Action: "comment.added", Actor: io.ID, Case: recvA, Data: comment("after"), ID: id,
+		Role: string(io.Role), Time: w.at.Truncate(time.Second)}.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.g.Apply(w.ctx, w.signedIn(ledger.Signed{Content: later, Session: sessPlaceholder}, *w.at), *w.at); err != nil {
 		t.Fatalf("after the window: %v", err)
 	}
 }

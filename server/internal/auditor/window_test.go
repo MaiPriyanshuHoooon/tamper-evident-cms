@@ -352,7 +352,7 @@ func TestWindow_IsRecordedInTheLedger_FR_AUD_10(t *testing.T) {
 
 	// A block of the main server's own making is refused.
 	s.c.At = s.clk.Now()
-	forged := s.c.Make(s.c.DSC(audittest.AU, "", "maintenance.opened", map[string]any{"window": 99}, audittest.LM))
+	forged := s.c.Make(s.c.DSC(audittest.AU, "", "maintenance.opened", map[string]any{"window": int64(99)}, audittest.LM))
 	if err := s.send(t, forged); !errors.Is(err, auditor.ErrRefused) {
 		t.Fatalf("a window made by the main server: %v", err)
 	}
@@ -418,13 +418,12 @@ func TestWindow_TheEmergencyAccountAndTheStoppedLogAreEntries_FR_AUD_10(t *testi
 func TestWindow_TheRunningAuditorChecksAtTheEnd_FR_AUD_10(t *testing.T) {
 	t.Parallel()
 	s, until := watching(t)
-	s.aud.LogRules = auditor.LogRules{}
 	s.openWindow(t)
 	s.tamper(t, changeSeal, caseA)
 	settle(until)
 	s.wantNoAlert(t)
 	full := s.countRows(t, fullChecks)
-	s.clk.advance(50 * time.Minute)
+	s.clk.advance(time.Hour)
 	until("the check at the end and what it found", func() bool {
 		return s.countRows(t, fullChecks) > full && len(ofKind(s.alerts(t), auditor.AlertMismatch)) == 1
 	})

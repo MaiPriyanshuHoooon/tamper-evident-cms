@@ -114,6 +114,10 @@ func logRecord(f []string) (l logged, err error) {
 // takeLog stores the rows of one request and their alerts in one transaction: a row counts as taken
 // only with its alert.
 func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
+	window, inWindow, err := a.openWindow(ctx)
+	if err != nil {
+		return fmt.Errorf("auditor: take the log: %w", err)
+	}
 	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return fmt.Errorf("auditor: take the log: %w", err)
@@ -152,6 +156,10 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		command := shape(l.statement)
 		l.Command = clean(command, maxCommand)
 		alert, notice := a.LogRules.judge(l.LogLine, l.statement, command, len(f) > dblog.Columns)
+		// The update inside an announced window is kept as a notice, not alerted.
+		if alert && inWindow && expectedInWindow(window, l.LogLine) {
+			alert, notice = false, true
+		}
 		var id int64
 		err = tx.QueryRowContext(ctx, `INSERT INTO public.db_log
 			(received_at, time, account, address, session, line, program, result, command, notice)
@@ -322,7 +330,22 @@ func (a *Auditor) CheckLog(ctx context.Context) (err error) {
 	if received.Before(a.started) { // time to send after a restart
 		received = a.started
 	}
+	ended, err := a.lastWindowEnd(ctx)
+	if err != nil {
+		return err
+	}
+	if ended.After(received) { // and after a maintenance window
+		received = ended
+	}
+	window, inWindow, err := a.openWindow(ctx)
+	if err != nil {
+		return err
+	}
 	say := func(reason string) error {
+		// The announced restart of the main server stops its log: kept with the window.
+		if inWindow {
+			return a.windowEntry(ctx, window, reason)
+		}
 		fresh, err := a.logAlert(ctx, a.conn, reason)
 		if fresh {
 			a.alerted([]string{reason})

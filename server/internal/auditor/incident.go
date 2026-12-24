@@ -344,7 +344,8 @@ func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) (
 		}
 		data["blocks"], data["root"] = size, hex.EncodeToString(root)
 	}
-	_, content, err := a.prepare(ctx, a.conn, h, action, string(u.UserID), string(u.Role), data, record)
+	_, content, err := a.prepare(ctx, a.conn, subject{alert: h.Alert, caseRef: h.CaseRef, record: record}, action,
+		string(u.UserID), string(u.Role), data)
 	return content, err
 }
 
@@ -388,21 +389,32 @@ type reader interface {
 	execer
 }
 
-// prepare builds the content of a hold block and stores it.
-func (a *Auditor) prepare(ctx context.Context, q execer, h Hold, action, actor, role string, data map[string]any,
-	record int64) (id int64, content []byte, err error) {
+// subject is what a prepared content is about: the hold of an alert, or a maintenance window. record is the
+// incident record a release was made from.
+type subject struct {
+	alert   int64
+	caseRef string
+	window  int64
+	record  int64
+}
+
+func orNull(n int64) sql.NullInt64 { return sql.NullInt64{Int64: n, Valid: n != 0} }
+
+// prepare builds the content of a block of this server's own making and stores it.
+func (a *Auditor) prepare(ctx context.Context, q execer, of subject, action, actor, role string,
+	data map[string]any) (id int64, content []byte, err error) {
 	actionID, err := ledger.NewID()
 	if err != nil {
 		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
 	}
-	content, err = ledger.Content{Action: action, Actor: actor, Case: h.CaseRef, Data: data, ID: actionID, Role: role,
+	content, err = ledger.Content{Action: action, Actor: actor, Case: of.caseRef, Data: data, ID: actionID, Role: role,
 		Time: a.now().UTC().Truncate(time.Second)}.Bytes()
 	if err != nil {
 		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
 	}
-	err = q.QueryRowContext(ctx, `INSERT INTO public.prepared (alert_no, case_ref, action, action_id, content, record, time)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		h.Alert, h.CaseRef, action, actionID, content, sql.NullInt64{Int64: record, Valid: record != 0}, a.now().UTC()).Scan(&id)
+	err = q.QueryRowContext(ctx, `INSERT INTO public.prepared (alert_no, case_ref, action, action_id, content, record, window_id, time)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+		orNull(of.alert), of.caseRef, action, actionID, content, orNull(of.record), orNull(of.window), a.now().UTC()).Scan(&id)
 	if err != nil {
 		return 0, nil, fmt.Errorf("auditor: prepare %s: %w", action, err)
 	}
@@ -418,12 +430,13 @@ type prepared struct {
 	actionID   string
 	content    []byte
 	record     int64
+	window     int64
 	signatures []ledger.Signature
 }
 
 // complete tells whether the block has every signature it needs.
 func (p prepared) complete() bool {
-	if p.action == actionReleased {
+	if p.action == actionReleased || isWindowAction(p.action) {
 		return len(p.signatures) == 2
 	}
 	return len(p.signatures) == 1
@@ -433,8 +446,9 @@ func (p prepared) complete() bool {
 func (a *Auditor) readPrepared(ctx context.Context, q reader, where string, args ...any) (prepared, bool, error) {
 	var p prepared
 	var record sql.NullInt64
-	err := q.QueryRowContext(ctx, `SELECT id, alert_no, case_ref, action, action_id, content, record FROM public.prepared
-		WHERE `+where+` ORDER BY id DESC LIMIT 1`, args...).Scan(&p.id, &p.alert, &p.caseRef, &p.action, &p.actionID, &p.content, &record)
+	err := q.QueryRowContext(ctx, `SELECT id, coalesce(alert_no, 0), case_ref, action, action_id, content, record,
+		coalesce(window_id, 0) FROM public.prepared WHERE `+where+` ORDER BY id DESC LIMIT 1`, args...).
+		Scan(&p.id, &p.alert, &p.caseRef, &p.action, &p.actionID, &p.content, &record, &p.window)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, false, nil
 	}
@@ -494,13 +508,13 @@ func (a *Auditor) signersStand(ctx context.Context, q reader, p prepared) error 
 	return nil
 }
 
-func (a *Auditor) storeSignature(ctx context.Context, p int64, position int, s ledger.Signature) error {
+func (a *Auditor) storeSignature(ctx context.Context, q writer, p int64, position int, s ledger.Signature) error {
 	raw, err := json.Marshal(s)
 	if err != nil {
 		return fmt.Errorf("auditor: signature: %w", err)
 	}
 	// The key (prepared, position) lets one of two signatures that arrive together in.
-	if _, err := a.conn.ExecContext(ctx, `INSERT INTO public.prepared_signatures (prepared, position, signature, time)
+	if _, err := q.ExecContext(ctx, `INSERT INTO public.prepared_signatures (prepared, position, signature, time)
 		VALUES ($1, $2, $3, $4)`, p, position, string(raw), a.now().UTC()); err != nil {
 		return fmt.Errorf("auditor: store the signature: %w", err)
 	}
@@ -511,9 +525,10 @@ func sameSignature(a, b ledger.Signature) bool {
 	return a.By == b.By && a.Sig == b.Sig && slices.Equal(a.Certs, b.Certs) && slices.Equal(a.CRLs, b.CRLs)
 }
 
-// Sign takes one signature over prepared content. A release is signed by an Auditor first and then by the Lab
-// Manager; incident.restored by the Auditor alone. The second signature may come days later. A signature that
-// is already stored is taken as done. A refusal wraps ErrRefused.
+// Sign takes one signature over prepared content. A release and the two texts of a maintenance window are
+// signed by an Auditor first and then by the Lab Manager; incident.restored by the Auditor alone. The second
+// signature of a release may come days later. A signature that is already stored is taken as done. A refusal
+// wraps ErrRefused.
 func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) error {
 	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action <> 'hold.placed'`, content)
 	if err != nil {
@@ -522,6 +537,12 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	if !known {
 		return refusedf("this content was not prepared here")
 	}
+	if slices.ContainsFunc(p.signatures, func(x ledger.Signature) bool { return sameSignature(x, s) }) {
+		return nil
+	}
+	if isWindowAction(p.action) {
+		return a.signWindow(ctx, p, s)
+	}
 	h, err := holdOf(ctx, a.conn, p.alert, p.caseRef)
 	if err != nil {
 		return err
@@ -529,19 +550,28 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	if !h.Released.IsZero() {
 		return refusedf("the hold of alert %d has ended", p.alert)
 	}
-	if slices.ContainsFunc(p.signatures, func(x ledger.Signature) bool { return sameSignature(x, s) }) {
-		return nil
-	}
 	newest, _, err := a.newestPrepared(ctx, h, p.action)
 	if err != nil {
 		return err
 	}
-	if err := a.signersStand(ctx, a.conn, p); errors.Is(err, ErrRefused) {
+	return a.takeSignature(ctx, a.conn, p, newest, s, func() error { return a.restored(ctx, a.conn, h) })
+}
+
+// writer reads and stores: the pool, or the transaction the caller holds.
+type writer interface {
+	reader
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+// takeSignature checks and stores the next signature of p through q. newest is the newest content of the same
+// action and subject, and may is the rule of the subject, asked once the signer is known to be the officer due.
+func (a *Auditor) takeSignature(ctx context.Context, q writer, p, newest prepared, s ledger.Signature, may func() error) error {
+	if err := a.signersStand(ctx, q, p); errors.Is(err, ErrRefused) {
 		return refusedf("an officer who signed this content is no longer active (%v); prepare it again", err)
 	} else if err != nil {
 		return err
 	}
-	current, err := a.current(ctx, a.conn, p)
+	current, err := a.current(ctx, q, p)
 	if err != nil {
 		return err
 	}
@@ -555,20 +585,24 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	if len(p.signatures) == 1 {
 		role = auth.LabManager
 	}
-	u, err := a.officer(ctx, a.conn, s.By, role)
+	u, err := a.officer(ctx, q, s.By, role)
 	if err != nil {
 		return err
 	}
-	if err := a.restored(ctx, a.conn, h); err != nil {
+	if err := may(); err != nil {
 		return err
 	}
-	if err := auth.CheckSignature(ctx, a.lists, s, content, a.roots, u.CertSHA256, a.now().UTC()); err != nil {
+	lists := a.lists
+	if tx, held := q.(*sql.Tx); held {
+		lists = lists.In(tx)
+	}
+	if err := auth.CheckSignature(ctx, lists, s, p.content, a.roots, u.CertSHA256, a.now().UTC()); err != nil {
 		if errors.Is(err, auth.ErrListStore) {
 			return err
 		}
 		return fmt.Errorf("%w: %w", ErrRefused, err)
 	}
-	return a.storeSignature(ctx, p.id, len(p.signatures)+1, s)
+	return a.storeSignature(ctx, q, p.id, len(p.signatures)+1, s)
 }
 
 // placed returns the hold.placed block of h, making and signing it once: its one-time ID stays the same however
@@ -580,8 +614,8 @@ func (a *Auditor) placed(ctx context.Context, h Hold) (prepared, error) {
 	}
 	if !known {
 		p.alert, p.caseRef, p.action = h.Alert, h.CaseRef, actionHoldPlaced
-		p.id, p.content, err = a.prepare(ctx, a.conn, h, actionHoldPlaced, serverName, serverRole,
-			map[string]any{"alert_no": h.Alert, "since": h.Since.Format(time.RFC3339)}, 0)
+		p.id, p.content, err = a.prepare(ctx, a.conn, subject{alert: h.Alert, caseRef: h.CaseRef}, actionHoldPlaced,
+			serverName, serverRole, map[string]any{"alert_no": h.Alert, "since": h.Since.Format(time.RFC3339)})
 		if err != nil {
 			return p, err
 		}
@@ -594,7 +628,7 @@ func (a *Auditor) placed(ctx context.Context, h Hold) (prepared, error) {
 		return p, fmt.Errorf("auditor: sign hold.placed: %w", err)
 	}
 	s := ledger.Signature{By: serverName, Certs: []string{}, CRLs: []string{}, Sig: base64.StdEncoding.EncodeToString(sig)}
-	if err := a.storeSignature(ctx, p.id, 1, s); err != nil {
+	if err := a.storeSignature(ctx, a.conn, p.id, 1, s); err != nil {
 		return p, err
 	}
 	p.signatures = []ledger.Signature{s}
@@ -612,8 +646,8 @@ func (a *Auditor) signedByServer(e ledger.Envelope) bool {
 }
 
 // SystemBlocks returns the blocks that the main server must add to the ledger and that this server does not yet
-// hold, for each hold that lasts and whose difference is gone: hold.placed, then incident.restored and
-// hold.released once signed.
+// hold: for each hold that lasts and whose difference is gone, hold.placed, then incident.restored and
+// hold.released once signed; and the signed texts of the maintenance windows.
 func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 	holds, err := a.Holds(ctx)
 	if err != nil {
@@ -661,6 +695,41 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 			}
 		}
 	}
+	own, err := a.ownSystemBlocks(ctx)
+	return append(out, own...), err
+}
+
+// ownSystemBlocks are the fully signed texts that belong to no hold and have not arrived as blocks.
+//
+// limit: one whose signer was switched off before the main server saved it is never a block; the window and its
+// signatures stay on this server.
+func (a *Auditor) ownSystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
+	var ids []int64
+	if err := each(ctx, a.conn, func(rows *sql.Rows) error {
+		var id int64
+		err := rows.Scan(&id)
+		ids = append(ids, id)
+		return err
+	}, `SELECT p.id FROM public.prepared p WHERE p.alert_no IS NULL
+		AND NOT EXISTS (SELECT 1 FROM public.blocks b WHERE b.action_id = p.action_id) ORDER BY p.id`); err != nil {
+		return nil, fmt.Errorf("auditor: system blocks: %w", err)
+	}
+	var out []ledger.Signed
+	for _, id := range ids {
+		p, _, err := a.readPrepared(ctx, a.conn, `id = $1`, id)
+		if err != nil {
+			return nil, err
+		}
+		if !p.complete() {
+			continue
+		}
+		if err := a.signersStand(ctx, a.conn, p); errors.Is(err, ErrRefused) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		out = append(out, ledger.Signed{Content: p.content, Signatures: p.signatures})
+	}
 	return out, nil
 }
 
@@ -684,7 +753,7 @@ func (a *Auditor) madeHere(ctx context.Context, q reader, e ledger.Envelope) (pr
 // for good.
 func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block, e ledger.Envelope) error {
 	action := actionName(e.Content)
-	if !isHoldAction(action) {
+	if !isSystemAction(action) {
 		return nil
 	}
 	p, err := a.madeHere(ctx, tx, e)
@@ -750,7 +819,7 @@ func (a *Auditor) holdBlock(ctx context.Context, q reader, noCase []ledger.Block
 		return err
 	}
 	roles := []auth.Role{auth.Auditor}
-	if actionName(e.Content) == actionReleased {
+	if a := actionName(e.Content); a == actionReleased || isWindowAction(a) {
 		roles = append(roles, auth.LabManager)
 	}
 	if len(e.Signatures) != len(roles) {

@@ -99,6 +99,9 @@ func (a *Auditor) Checkpoints(ctx context.Context) ([]Checkpoint, error) {
 // compared with it, and the differences have the table "auditor_copy".
 func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	fail := func(err error) (Result, error) { return Result{}, fmt.Errorf("auditor: full check: %w", err) }
+	if err := a.EndWindows(ctx); err != nil {
+		return fail(err)
+	}
 	tx, err := a.conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fail(err)
@@ -132,6 +135,8 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 
 	res := Result{Blocks: n}
 	var view mainView
+	// In a maintenance window the main server is not compared; the copy and the audit log still are checked.
+	paused := false
 	if len(copyDiffs) > 0 {
 		sortDifferences(copyDiffs)
 		res.Differences = copyDiffs
@@ -142,24 +147,28 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 			return fail(err)
 		}
 		v, err := a.readMain(ctx, main, n, true)
-		if err != nil {
+		if paused = errors.Is(err, errPaused); paused {
+			res.Differences = signatures
+			sortDifferences(res.Differences)
+		} else if err != nil {
 			return fail(err)
+		} else {
+			view = *v
+			if err := clearRows(ctx, tx, rebuilt); err != nil {
+				return fail(err)
+			}
+			unworked, err := a.writeRows(ctx, tx, rebuilt, 0, n, nil)
+			if err != nil {
+				return fail(err)
+			}
+			diffs, err := a.against(ctx, tx, rebuilt, own, &view)
+			if err != nil {
+				return fail(err)
+			}
+			res.Waiting = int64(len(view.waiting))
+			res.Differences = append(append(diffs, signatures...), unworkable(unworked, n)...)
+			sortDifferences(res.Differences)
 		}
-		view = *v
-		if err := clearRows(ctx, tx, rebuilt); err != nil {
-			return fail(err)
-		}
-		unworked, err := a.writeRows(ctx, tx, rebuilt, 0, n, nil)
-		if err != nil {
-			return fail(err)
-		}
-		diffs, err := a.against(ctx, tx, rebuilt, own, &view)
-		if err != nil {
-			return fail(err)
-		}
-		res.Waiting = int64(len(view.waiting))
-		res.Differences = append(append(diffs, signatures...), unworkable(unworked, n)...)
-		sortDifferences(res.Differences)
 	}
 
 	logDiffs, err := a.checkAuditLog(ctx)
@@ -172,7 +181,7 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	if err := lock(ctx, tx, lockRows); err != nil {
 		return fail(err)
 	}
-	if len(copyDiffs) == 0 {
+	if len(copyDiffs) == 0 && !paused {
 		// The rows built now take the place of the kept ones: a kept row is not trusted for ever.
 		if err := clearRows(ctx, tx, kept); err != nil {
 			return fail(err)
@@ -192,15 +201,15 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	rootMain, rootAuditor := view.roots(own)
 	// A fault of the own copy stops every release anyway, and the main server is then not compared.
 	late := false
-	if len(copyDiffs) == 0 {
+	if len(copyDiffs) == 0 && !paused {
 		if late, err = overtaken(ctx, tx, began, res.Differences); err != nil {
 			return fail(err)
 		}
 	}
-	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences, late); err != nil {
+	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences, late || paused); err != nil {
 		return fail(err)
 	}
-	if len(res.Differences) == 0 {
+	if len(res.Differences) == 0 && !paused {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO public.signature_checks (blocks, lists) VALUES ($1, $2)`, n, lists); err != nil {
 			return fail(err)
 		}
