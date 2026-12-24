@@ -122,6 +122,11 @@ func (p projection) open() bool { return p.installing && !p.other }
 type History struct {
 	records []User // in block order; LastBlock is the confirming block
 	acting  appointments
+	checked []userBlock // for CheckAppointment; nil in a court package
+}
+
+func (p projection) asHistory() History {
+	return History{records: p.history, acting: p.acting, checked: p.checked}
 }
 
 // At returns the record of user actor as of just before block n: the last
@@ -143,14 +148,14 @@ func (h History) At(n int64, actor string) (User, bool) {
 // database.
 func VerifiedHistory(ctx context.Context, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists) (History, error) {
 	p, err := verified(ctx, blocks, roots, lists)
-	return History{records: p.history, acting: p.acting}, err
+	return p.asHistory(), err
 }
 
 // HistoryOf builds the history from blocks whose rules and signatures were checked when they were stored: the
 // Auditor's own blocks of no case. It checks no chain and no signature.
 func HistoryOf(blocks []ledger.Block) (History, error) {
 	p, err := project(blocks)
-	return History{records: p.history, acting: p.acting}, err
+	return p.asHistory(), err
 }
 
 // Registered is HistoryOf, and also returns for each user block its number and the certificate registered for its
@@ -164,7 +169,7 @@ func Registered(blocks []ledger.Block) (History, map[int64][32]byte, error) {
 			certs[b.n] = b.registered[0]
 		}
 	}
-	return History{records: p.history, acting: p.acting}, certs, err
+	return p.asHistory(), certs, err
 }
 
 // CheckNext judges the user block next against earlier, the blocks of no case before it, which were checked when

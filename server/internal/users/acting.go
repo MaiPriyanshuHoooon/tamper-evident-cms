@@ -307,16 +307,22 @@ func (h History) Appointments(now time.Time) []Appointment {
 	return out
 }
 
-// CheckAppointment checks the signatures of the two blocks that made the appointment, as VerifiedHistory checks
-// them. A server that reads stored blocks as checked uses it before it gives anyone rights, so that two rows put
-// into the database give none.
+// CheckAppointment checks the signatures of the two blocks that made the appointment and of every user block
+// before them, as VerifiedHistory checks them. A server that reads stored blocks as checked uses it before it gives
+// anyone rights: rows put into the database then give none, also not rows that first make the users who sign the
+// appointment.
+//
+// limit: each call checks every user block again. The upgrade path is to remember, by block code, what was checked.
 func (h History) CheckAppointment(ctx context.Context, proposal string, roots *x509.CertPool, lists *auth.RevocationLists) error {
 	a := h.acting.confirmed(proposal)
 	if a == nil || len(a.signed) != 2 {
 		return fmt.Errorf("%w: no signed appointment %s", ErrRefused, proposal)
 	}
 	// The signatures were accepted when the blocks were stored, so a list that is out of date by now does not count.
-	for _, b := range a.signed {
+	for _, b := range h.checked {
+		if b.n > a.LastBlock {
+			break
+		}
 		for i, sig := range b.env.Signatures {
 			if err := auth.CheckStoredSignature(ctx, lists, sig, b.env.Content, roots, b.registered[i], b.env.SavedAt); err != nil {
 				return fmt.Errorf("users: block %d: %w", b.n, err)

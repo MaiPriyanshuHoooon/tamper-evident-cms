@@ -17,10 +17,11 @@
 - **The block of an acting officer** names the role acted in, and the person acted for under `for`. It is signed with the officer's own DSC. `for` is written only when the own role may not take the action.
 - **Both sides:** an acting officer does not name himself or herself as analyst, second signer or new officer of an action taken for another. The rules on self-review apply as to anyone (FR-WF-11).
 - **The officer who is away keeps all rights.** Nothing is taken from him or her.
-- **No new table.** Appointments are read from the user blocks. The server checks the two signatures of an appointment before it gives rights.
+- **No new table.** Appointments are read from the user blocks. Before the server gives rights, it checks the two signatures of an appointment and those of every user block before it.
 
 ## Consequences
-- An appointment written straight into the database gives no rights. The server logs it. That the Auditor reports such a block was not tried. The list on the "Acting officers" page may still show it, because that list does not check signatures.
+- An appointment written straight into the database gives no rights, also not one signed by users that were written into it first. The server logs it. Only rows that carry the signatures of real officers give rights. That the Auditor reports forged blocks was not tried. The list on the "Acting officers" page may still show it, because that list does not check signatures.
+- The check reads and verifies every user block again for each request that uses an appointment.
 - A change of the role or account of either person stops the appointment for as long as the change holds.
 - Once one appointment was ever proposed, a request that may need it reads all user blocks. Until then one query answers.
 - The first day is tomorrow at the earliest on the pages. An absence that starts today waits until tomorrow.

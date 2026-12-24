@@ -39,7 +39,8 @@ func liveActing(tx *sql.Tx, roots *x509.CertPool, lists *auth.RevocationLists) a
 }
 
 // ActingAt returns the appointment of userID in force at time at, from the ledger as tx sees it. The two blocks
-// that made it must carry signatures that hold: one that somebody put into the database gives no rights.
+// that made it, and every user block before them, must carry signatures that hold: an appointment that somebody
+// put into the database gives no rights, also not one signed by users put into it first.
 //
 // limit: once an appointment was ever proposed, every block of no case is read, as when a case is opened. Until
 // then one query that looks for such a block answers.
@@ -64,7 +65,7 @@ func ActingAt(ctx context.Context, tx *sql.Tx, userID string, at time.Time, root
 	err = h.CheckAppointment(ctx, a.Proposal, roots, lists.ForSavedBlocks())
 	if errors.Is(err, auth.ErrSigner) {
 		// Somebody wrote it into the database: it gives nothing, and the officer keeps the own role.
-		slog.Error("workflow: an appointment with a signature that does not hold", "proposal", a.Proposal, "err", err)
+		slog.Error("workflow: an appointment that rests on a signature that does not hold", "proposal", a.Proposal, "err", err)
 		return users.Appointment{}, false, nil
 	}
 	if err != nil {
