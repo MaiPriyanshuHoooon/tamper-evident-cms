@@ -117,9 +117,9 @@ export function errorFor(status: number, detail = "", retryAfter: string | null 
     : status === 404 ? "not_found"
     : status >= 500 ? "server"
     : "rejected";
+  // The server says which field or item it is.
+  if ((code === "draft_lock" || code === "invalid") && detail.trim()) return new ApiError(kind, detail.trim(), code);
   if (known) return new ApiError(kind, known, code);
-  // The server says which item it is.
-  if (code === "draft_lock" && detail.trim()) return new ApiError(kind, detail.trim(), code);
   const text = kind === "rejected" && detail.trim() ? `${messages.rejected} ${detail.trim()}` : messages[kind];
   return new ApiError(kind, text);
 }

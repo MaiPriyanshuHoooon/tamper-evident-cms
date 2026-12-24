@@ -188,6 +188,7 @@ The officer who is away keeps all rights and can still act.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
 4. Attach the request letter, seizure list and seal impression. You pick each file in the window of the signing program. Only PDF, JPEG, PNG and raw image files are taken.
 5. **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case, with the item you are still typing.
+   - If the server does not accept a value, the message names the field and the item, for example `Check "IMEI" of item A`. Nothing was saved. Correct the field and sign again.
 
 **Open a saved draft again:** **My cases** → **Saved drafts** → **Open draft**.
 - What you typed is there. A device lock that was saved shows "Held, hidden".

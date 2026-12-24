@@ -32,15 +32,15 @@ var caseRefPattern = regexp.MustCompile(`^[1-9][0-9]{0,5}/([0-9]{4})$`)
 // firstCaseYear is the year of the Information Technology Act: no case of the laboratory is older.
 const firstCaseYear = 2000
 
-// checkCaseRef refuses a case reference of another form, or of a year before firstCaseYear or after the year of
+// CheckRef refuses a case reference of another form, or of a year before firstCaseYear or after the year of
 // saving in India.
-func checkCaseRef(ref string, savedAt time.Time) error {
+func CheckRef(ref string, savedAt time.Time) error {
 	if m := caseRefPattern.FindStringSubmatch(ref); m != nil {
 		if year, _ := strconv.Atoi(m[1]); year >= firstCaseYear && year <= savedAt.In(ist).Year() {
 			return nil
 		}
 	}
-	return fmt.Errorf("case reference %q must look like 311/2026: no leading zero, and a year from %d to this year", ref, firstCaseYear)
+	return invalid("case_ref", "%q must look like 311/2026: no leading zero, and a year from %d to this year", ref, firstCaseYear)
 }
 
 // ValidRef reports whether s has the form of a case reference, such as 311/2026 (D-13).

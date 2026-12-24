@@ -218,8 +218,8 @@ func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session
 }
 
 func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm) error {
-	if !cases.ValidRef(f.CaseRef) {
-		return invalidData
+	if err := cases.CheckRef(f.CaseRef, a.now()); err != nil {
+		return err
 	}
 	blocks, err := ledger.CaseBlocks(ctx, tx, f.CaseRef)
 	if err != nil {

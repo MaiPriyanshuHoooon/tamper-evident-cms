@@ -77,11 +77,12 @@ func ParseItems(raw json.RawMessage, now time.Time) ([]Item, error) {
 		name := fmt.Sprintf("items[%d]", i)
 		it, err := parseItem(el, name, now)
 		if err != nil {
-			return nil, wrapKey(err, name)
+			return nil, inItem(el, wrapKey(err, name))
 		}
 		lower := strings.ToLower(it.Mark)
 		if marks[lower] {
-			return nil, invalid(name, "mark %q is already used in this case (marks are compared ignoring case)", it.Mark)
+			err := invalid("mark", "%q is already used in this case (marks are compared ignoring case)", it.Mark)
+			return nil, inItem(el, fmt.Errorf("%w (in %s)", err, name))
 		}
 		marks[lower] = true
 		items = append(items, it)

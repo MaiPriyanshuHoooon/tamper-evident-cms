@@ -152,12 +152,27 @@ const REQUIRED: [keyof DetailsForm, string][] = [
 ];
 const REFS = [["fir_no", "fir_date"], ["gd_no", "gd_date"], ["order_no", "order_date"]] as const;
 
-/** What the server (cases.ParseDetails) would refuse as missing, by the field to show it at. Checked before step 2. */
+// Rules of the server that are checked here too, so that nothing is signed that it would refuse. The values of
+// server/internal/cases/testdata/rules.json are tried on both sides.
+const sealForm = /^[A-Za-z0-9/._-]+$/; // cases.SealNumber
+const plain = /^[\x00-\x7f]*$/; // numbers and identifiers: no look-alike characters
+const thisYear = () => new Date(Date.now() + 5.5 * 3600_000).getUTCFullYear(); // in India
+
+/** A case reference as the server takes it (D-13). */
+function caseRefTaken(ref: string) {
+  const year = Number(/^[1-9][0-9]{0,5}\/([0-9]{4})$/.exec(ref)?.[1]);
+  return year >= 2000 && year <= thisYear();
+}
+
+/** 15 digits whose last digit passes the Luhn check. */
+const imeiTaken = (s: string) =>
+  /^[0-9]{15}$/.test(s) && [...s].reverse().reduce((sum, d, i) => sum + (i % 2 ? (Number(d) * 2) % 9 || (d === "9" ? 9 : 0) : Number(d)), 0) % 10 === 0;
+
+/** What the server (cases.ParseDetails) would refuse, by the field to show it at. Checked before step 2. */
 export function detailsFieldProblems(f: DetailsForm): Partial<Record<keyof DetailsForm, string>> {
   const out: Partial<Record<keyof DetailsForm, string>> = {};
   const blank = (key: keyof DetailsForm) => !f[key].trim();
-  // The server's form of a case reference (D-13).
-  if (!/^[0-9]{1,6}\/[0-9]{4}$/.test(f.case_ref)) out.case_ref = "Enter the case reference as number/year, for example 311/2026.";
+  if (!caseRefTaken(f.case_ref)) out.case_ref = "Enter the case reference as number/year, for example 311/2026: no leading zero, and a year from 2000 to this year.";
   for (const [key, message] of REQUIRED) if (blank(key)) out[key] = message;
   if (!f.sections.split(";").some((s) => s.trim())) out.sections = "Enter at least one section of law.";
   if (REFS.every(([no, date]) => blank(no) && blank(date))) out.fir_no = "Give the number and date of the FIR, the General Diary entry or the court order.";
@@ -178,6 +193,9 @@ export function itemFieldProblems(i: ItemForm): Partial<Record<keyof ItemForm, s
   need(["seal_no", "seized_by", "seized_at", "seized_place"], "Give the seal number, who seized the item, when and where.");
   if (isDevice(i.type)) need(["make", "model"], "Give the make and model.");
   need(["power", "isolation"], "Give the power state and how the item was isolated.");
+  if (i.seal_no && !sealForm.test(i.seal_no)) out.seal_no = "A seal number may have only letters, digits and - / . _ with no spaces.";
+  for (const k of ["serial_no", "uin", "cloud_id", "iccid"] as const) if (!plain.test(i[k])) out[k] = "A serial number, UIN, account ID or ICCID may have only plain letters, digits and signs.";
+  if (i.imei && !imeiTaken(i.imei)) out.imei = "The IMEI is 15 digits, and the last one is a check digit that must be right.";
   if (i.battery && !/^(100|[1-9]?[0-9])$/.test(i.battery)) out.battery = "Battery level is a whole number from 0 to 100.";
   if (i.photographs.length === 0) out.photographs = "Attach at least one photograph.";
   return out;

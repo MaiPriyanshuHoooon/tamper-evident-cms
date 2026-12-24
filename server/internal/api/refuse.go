@@ -5,6 +5,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -106,6 +107,50 @@ var refusals = []struct {
 	{cases.ErrRefused, invalidData},
 }
 
+// fieldNames are the fields of the forms, by the name each value has in the data, as the pages call them. A value
+// with no entry here is not named.
+var fieldNames = map[string]string{
+	"case_ref": "Case reference", "registered_on": "Date registered", "unit": "Unit", "offence": "Nature of offence",
+	"exam_required": "Examination required", "police_station": "Police station", "sections": "Sections of law",
+	"court": "Forwarding court", "pending_before_2024_07_01": "Was this matter pending before 1 July 2024?",
+	"priority_requested": "Priority requested", "priority_reason": "Reason", "due_date": "Legal due date",
+	"due_reason": "Reason for this date", "fir": "FIR number", "fir.no": "FIR number", "fir.date": "FIR date",
+	"gd": "General Diary number", "gd.no": "General Diary number", "gd.date": "General Diary date",
+	"order": "Court order number", "order.no": "Court order number", "order.date": "Court order date",
+	"mark": "Mark", "seal_no": "Seal number", "seized_at": "Seized on (IST)", "seized_place": "Place",
+	"seized_by": "Seized by", "make": "Make", "model": "Model", "colour": "Colour", "serial_no": "Serial number",
+	"imei": "IMEI", "mac": "MAC address", "uin": "UIN", "uid": "UID", "cloud_id": "Account ID", "iccid": "ICCID",
+	"power": "Power", "isolation": "Flight mode or shielded bag", "battery": "Battery level (%)",
+	"damage": "Visible damage", "sim_present": "SIM card present", "card_present": "Memory card present",
+	"photographs": "Photographs",
+}
+
+const plainOnly = "It may have only plain letters, digits and signs."
+
+// fieldRules says more of a field with a rule of its own.
+var fieldRules = map[string]string{
+	"case_ref":  "It looks like 311/2026: no leading zero, and a year from 2000 to this year.",
+	"seal_no":   "It may have only letters, digits and - / . _ with no spaces.",
+	"imei":      "It is 15 digits, and the last one is a check digit that must be right.",
+	"mac":       "It is six pairs of 0 to 9 and A to F, separated by colons.",
+	"serial_no": plainOnly, "uin": plainOnly, "uid": plainOnly, "cloud_id": plainOnly, "iccid": plainOnly,
+}
+
+// fieldRefusal is invalidData with the field and the item, when the error names one that the forms have.
+func fieldRefusal(err error) refusal {
+	var field *cases.FieldError
+	if !errors.As(err, &field) || fieldNames[field.Key] == "" {
+		return invalidData
+	}
+	where := ""
+	var item *cases.ItemError
+	if errors.As(err, &item) && item.Mark != "" {
+		where = " of item " + item.Mark
+	}
+	words := fmt.Sprintf("Check %q%s: it is missing or not in the expected form. %s", fieldNames[field.Key], where, fieldRules[field.Key])
+	return refusal{invalidData.status, invalidData.code, strings.TrimSpace(words)}
+}
+
 // refuse answers with the refusal that err stands for. An error that is none of them is a fault of the server:
 // its cause goes to the log only.
 func refuse(w http.ResponseWriter, err error) {
@@ -121,6 +166,9 @@ func refuse(w http.ResponseWriter, err error) {
 		if !found {
 			fail(w, "request", err)
 			return
+		}
+		if r == invalidData {
+			r = fieldRefusal(err)
 		}
 	}
 	w.Header().Set("Cms-Error", r.code)

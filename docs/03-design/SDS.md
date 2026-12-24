@@ -921,6 +921,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 
   - **Own case:** the Lab Manager and the Team Lead see every case, an IO the cases he or she holds now, an analyst those with an item assigned to him or her. An unknown case and another officer's case give the same answer (404 `not_found`).
   - **Refusals** carry a fixed code in the header `Cms-Error` and plain words. Nothing from inside the server is sent.
+  - A refusal `invalid` of a value that a form has names the field as the page calls it, and the item's mark. It never repeats the value. The case reference is judged at `prepare` as it is when saved, year included.
+  - The page checks four of the rules itself (case reference, seal number, plain identifiers, IMEI). Server and page are tested with one file of values, `server/internal/cases/testdata/rules.json`.
   - A release and a download are saved by `commit` after the checks of §5.2.
   - For an action with several signers, `prepare` also answers `signers`, in order. `commit` by any signer but the last answers `{blocks: [], waiting: {id, name}}`. It goes alone, not with other actions.
 - **Endpoints for several signers and user changes** (F5.9). Same rules for sign-in and `Origin`.

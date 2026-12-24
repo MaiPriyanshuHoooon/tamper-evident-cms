@@ -44,10 +44,6 @@ const (
 // ist is India Standard Time, fixed at +05:30 so no time zone database is needed.
 var ist = time.FixedZone("IST", 5*3600+30*60)
 
-func invalid(key, format string, args ...any) error {
-	return fmt.Errorf("%w: %s: %s", ErrInvalid, key, fmt.Sprintf(format, args...))
-}
-
 var (
 	detailKeys = []string{"registered_on", "unit", "offence", "exam_required",
 		"police_station", "sections", "court", "pending_before_2024_07_01", "priority_requested", "priority_reason"}

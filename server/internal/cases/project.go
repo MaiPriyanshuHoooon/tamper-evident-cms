@@ -102,7 +102,7 @@ func parseRegistration(b ledger.Block, resubmissions bool) (*registration, error
 	if c.Role != string(auth.IO) {
 		return nil, refuse(b.N, "only an io registers a case, not %q", c.Role)
 	}
-	if err := checkCaseRef(c.Case, e.SavedAt); err != nil {
+	if err := CheckRef(c.Case, e.SavedAt); err != nil {
 		return nil, refuse(b.N, "%w", err)
 	}
 	if !again && e.CaseSeq != 1 {
