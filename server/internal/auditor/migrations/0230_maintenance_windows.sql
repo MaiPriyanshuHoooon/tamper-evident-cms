@@ -1,4 +1,4 @@
--- The maintenance window (FR-AUD-10, FR-ADM-06; SDS 5.5, ADR-041). All add-only.
+-- The maintenance window (FR-AUD-10, FR-ADM-06; SDS 7.5, ADR-041). All add-only.
 
 -- One proposal of a window. It is a window only when both have signed its text "maintenance.opened".
 CREATE TABLE windows (

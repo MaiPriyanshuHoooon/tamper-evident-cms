@@ -61,3 +61,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 59 | [Erasing a file without forgetting it](59-erasing-without-forgetting.md) | FR-RET-02 |
 | 60 | [A signature that says where it is for](60-a-signature-that-says-where-it-is-for.md) | FR-AUTH-01 |
 | 61 | [Read once, and keep the file open](61-read-once-and-keep-it-open.md) | FR-SIG-04 |
+| 62 | [Pausing a check without hiding a change](62-pausing-a-check-without-hiding-a-change.md) | FR-AUD-10 |

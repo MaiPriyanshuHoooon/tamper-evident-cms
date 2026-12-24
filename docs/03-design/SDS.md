@@ -537,7 +537,7 @@ Time measured on a shared 4-core machine, with test blocks most of which are com
 - `POST /checks/full` asks for one. It answers 202 before the check runs.
 - While a check runs, any number of further alerts and requests give one more check after it, because the running one may have read before the change.
 
-`limit:` not yet built: the maintenance window that pauses the comparison (F6.12). An alert is stored on the Auditor server, written to the program's log, and shown on the pages of §11.
+In a maintenance window the comparison with the main server pauses (§7.5). The check of the Auditor's own copy and of the audit log goes on. The 3 hours of `no_full_check` and the 60 seconds of `no comparison` count from the end of the window. An alert is stored on the Auditor server, written to the program's log, and shown on the pages of §11.
 
 `limit:` a row changed and changed back between two comparisons is not seen. The command log (§6, F6.6) is the control for that. The same applies to a setting that shows the application, but not the Auditor, another table (for example a search path set for `cms_app`).
 
@@ -707,8 +707,19 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - `limit:` without the receipt (a person with full control of Server 1 removed it) a block is judged as a new one. The comparison of receipts (§5.3) and the checkpoint on removable media are then what shows a change.
 - `limit:` the audit log entries sent after the backup cannot be sent again: the main server removes them from its queue once the Auditor has stored them. The Auditor raises an `audit_log` alert for the missing numbers.
 
-### 7.5 Not built
-- Maintenance windows.
+### 7.5 Maintenance window (FR-AUD-10, FR-ADM-06, ADR-041)
+- **Opening.** The Auditor writes what the work is for, who does it, the versions or migrations (may be empty), and the planned start and end (at most 4 hours). The Auditor signs the text, then the Lab Manager, by the steps of a release (§7.4). Acting officers are treated as for a release. A newer proposal takes the place of one that has one signature.
+- **Refused:** a start in the past, or signed after the planned start; longer than 4 hours; while a hold stands; while another window is not closed.
+- **Tables** (Auditor database, add-only): `windows`, `window_ends`, `window_entries`. The texts are in `prepared` and become the blocks `maintenance.opened` and `maintenance.closed`.
+- **Inside it:** the main database is not compared, and nothing else stops. Commands of `cms_emergency` from Server 1 itself that were not refused, and a stopped log, are kept as entries. Every other command and failed sign-in alerts as before.
+- **The main server** learns of the window from the signed count (§3.6) and keeps it with the list of holds. It refuses every case action (`maintenance`). If the Auditor cannot be reached, it goes by the stored answer until the planned end.
+- **End:** a second text signed by both, or the planned end. A full check is asked at once. The window is closed by the first full check after its end that matches. A difference is alerted and held as always.
+- **Clock:** all times are the Auditor server's. If its clock is found more than 60 seconds behind the newest line, block or clock report that it holds, an open window ends and a `clock` alert is raised.
+- **Restart** of `cms-auditor` keeps the window: it is read from the tables.
+- **Updates that change a ledger table:** the Auditor's program is updated first, then the main server's (installation guide, section 6.4).
+- `limit:` a value changed and changed back between the last comparison and the end of the window is not seen. A clock put back by less than 60 seconds is not noticed.
+
+### 7.6 Not built
 - The comparison of the block count with the checkpoint on removable media after a restore of the Auditor. It is done by hand before the two signatures.
 - **Blocks queued behind a refused block:** after the incident, they are to be saved again from their signed content. Not built.
 
@@ -823,7 +834,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 | — | `erasure.ordered` | DSC, two signatures | Lab Manager, then a Team Lead | Closed case, not on hold; the case becomes erased (section 10.4) |
 | — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
 | — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms |
-| — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7 |
+| — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7.5 |
+| — | `clock.compared` | DSC | Auditor | The monthly comparison with Indian Standard Time |
 | — | `revocation.imported` | DSC | Super Admin, then a Lab Manager | §8.1 |
 
 - An IO acts only on their own cases, and an analyst only on their own items (FR-AUTH-03).
@@ -1008,7 +1020,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 - **Uploads:** size and type limits; stored under the fingerprint only, with no user-supplied path.
 - **Secrets on disk:** files with 0600 permissions, a key file of 32 zeros is refused, never in git. The Auditor's signing key exists only on the Auditor server. The servers share no credentials.
 - **Signing programs and the Auditor:** a signing program reaches the Auditor only through the three calls in §11, over TLS with the officer's DSC certificate as its client certificate (the token is unlocked for the sitting). The Auditor checks the certificate against its own user blocks and applies the same rule as FR-AUTH-03: an officer gets receipts only for blocks they signed, and release blocks only for their own cases. Every call is in the Auditor's audit log. Mismatch alerts are limited per officer, and each names the officer who sent it.
-- **Clock:** the Auditor server gives the time to all servers through the operating system's time service (FR-AUD-08). `cms-server` compares its clock with the Auditor's at start and every minute, with the delay of the line taken out, and reports the difference. The Auditor stores it in `clock_checks`. A difference of more than 60 seconds raises one alert of kind `clock`, and a new one after the clock has been right again. `limit:` the figure is what the main server reports. The monthly comparison with Indian Standard Time is not built. The storage's clock is not measured.
+- **Clock:** the Auditor server gives the time to all servers through the operating system's time service (FR-AUD-08). `cms-server` compares its clock with the Auditor's at start and every minute, with the delay of the line taken out, and reports the difference. The Auditor stores it in `clock_checks`. A difference of more than 60 seconds raises one alert of kind `clock`, and a new one after the clock has been right again. `limit:` the figure is what the main server reports. The storage's clock is not measured.
+- **Monthly comparison with Indian Standard Time (FR-AUD-08, ADR-041):** the Auditor writes the source and the time read there; the time of the Auditor server is taken from the server, within the last hour. The Auditor signs the text with the DSC; it becomes the block `clock.compared` and counts once signed. Table `clock_records`. A difference above 60 seconds raises a `clock` alert with the signature. A record made from the 1st to the 7th counts for the month before when that month has none; the pages remind in those days. From the 8th a missing month raises one `clock` alert. No month is missing before the system held records.
 - **Audit:** every request writes one audit entry, kept on the Auditor (§2.8, FR-LOG-01). If the Auditor is away, entries wait in `audit_queue`.
 
 ## 13. Decided later

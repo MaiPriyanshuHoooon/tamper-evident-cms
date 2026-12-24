@@ -24,6 +24,7 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - The Auditor's pages and the release of a hold (section 10.2) were tried with the built programs, software tokens and test certificates on one machine. Not tried: a real token, two machines.
 - The backups of both servers, the restore drill and a restore of the Auditor server (section 13) were tried with the built programs on three PostgreSQL 16 test servers on one machine.
 - On 2026-12-24 the guide was followed again with the released programs, on one Linux computer. Each machine of the guide was a separate set of folders, processes and network, with systemd 255 running its own services, PostgreSQL 16, the shipped units and the example firewall rules. Software tokens stood in for DSC tokens. Followed: sections 2.3, 3 to 11, 13 (backups, nightly jobs, drill, `filerestore`, checkpoint, restore of the main server), 14 and 6.4, a first case up to receipt by the analyst, and restarts after the processes were killed in the middle of work.
+- A maintenance window was tried with the built programs, software tokens and two PostgreSQL 16 servers on one machine: an update with one added migration inside a window, and a seal number changed inside a second window, which the check after it found. Not tried: the steps of section 6.4 with the shipped units, and a restore inside a window.
 - **Not tried:** real machines and a real restart, encrypted disks, the write-once storage and its mounting, a restore of the Auditor server and the release of a hold in this run, the time service with a clock being set, and the officers' computers (Windows, a real token, the browser's group policy).
 - The access gateway of section 15 was tried with `make test-gateway` on one Linux computer: each machine was a separate network, with the shipped files, and the real `sshd`, `sudo`, `nftables` and PostgreSQL. **Not tried:** separate machines, real accounts made with the commands of section 15, the systemd units of the gateway, a storage appliance, hardware Option 1.
 - This guide has **not** yet been followed on clean, separate machines. Do that before go-live, with section 16.
@@ -92,7 +93,10 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 ### 2.3 Time
 - The Auditor server gives the time to all other servers, through the operating system's time service.
 - Set the Auditor server as the only time source of Server 1 and the storage.
-- Every month, compare the Auditor server's clock with Indian Standard Time. Record the result.
+- Every month, from the 1st to the 7th, the Auditor compares the Auditor server's clock with Indian Standard Time and records it. On the Auditor server's pages, open **Time comparison**:
+  1. Write where the time was read, for example the name of the time signal that the laboratory uses. The system does not prescribe a source. The system has no outside connection, so a person reads it.
+  2. Write the time read there, and at the same moment select **Note the server time now**.
+  3. Select **Sign with DSC and record**. A difference of more than 60 seconds raises an alert. If no record is made by the 7th, an alert is raised.
 - The system also compares the two clocks every minute. A difference of more than 60 seconds is stored as an alert on the Auditor server.
 - The clock of the storage is not measured by the system.
 
@@ -384,6 +388,15 @@ sudo -u postgres psql -d cms
 
 ### 6.4 Updating to a new release
 Done in a maintenance window, with the person for the main server, the person for the Auditor server, the Lab Manager and the Auditor. Nobody works in the system meanwhile.
+
+**The maintenance window.** Without it, an update can raise alerts and put the whole ledger on hold.
+- Before step 3, while both servers run: on the Auditor server's pages open **Maintenance**, write what the work is for, who does it, the versions or migrations, the planned start and the planned end (at most 4 hours later), and sign. Then the Lab Manager ticks and signs on the main server, before the planned start. Both pages then show the window.
+- Start step 3 after the planned start. From then on no case action can be saved, and the main server is not compared with the Auditor's copy. Everything else is still checked.
+- Keep this order: **Auditor server first**, then Server 1. If a release changes a table and only Server 1 is updated, no check matches.
+- After step 7, close the window: the Auditor selects **Sign the end of the window with DSC**, then the Lab Manager signs on the main server. Without this it ends by itself at the planned end.
+- A full check then runs at once. The page **Maintenance** shows **Full check matched** with a time. If it does not, a difference is alerted and held as at any other time.
+- `bootstrap` of step 5 is run as the PostgreSQL superuser. It raises command alerts also inside a window.
+- A release that first brings the maintenance window cannot use it: update the Auditor server, then open the window, then update Server 1.
 
 1. Build the release (section 4), carry it to the servers and check `SHA256SUMS`. Run the commands below in the folder that holds the copy.
 2. **Back up both servers** (section 13): `sudo systemctl start cms-filecopy cms-backup` on Server 1, `sudo systemctl start cms-auditor-backup` on the Auditor server. See that no unit failed.
@@ -699,7 +712,7 @@ Expected: `listening on` the address of `listen`, and the lists `revocation list
   - a Super Admin's sign-in and health queries from the named computer are kept as notices, not alerts.
 - The Auditor's database keeps one row for every database command, with all values removed. Watch its disk space.
 - An alert is stored in the table `alerts` of the Auditor's database and written to the program's log. The Auditor sees it on the Auditor server's pages, and the Lab Manager on Server 1.
-- After a software update, run `cms-auditor install -db <URL>` again before `serve`. It adds the new tables.
+- After a software update, run `cms-auditor install -db <URL>` again before `serve`. It adds the new tables. Section 6.4 gives the order of an update.
 - A new certificate on either server must be entered on the other one before it is used (ADR-019).
 - After its database was restored from a backup, run `cms-auditor restored -config <file>` before `serve` (section 13).
 - A case or the whole ledger is put on hold when a check finds a difference. The log names the alert number.
@@ -1229,7 +1242,7 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 5. Restore the key files, and the evidence files if they are lost (section 10.5).
 6. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour.
 
-- Maintenance windows: **Not available yet.**
+- A restore that is planned while both servers run, and with no hold, is done inside a maintenance window (section 6.4). After a failure of Server 1, or while a hold stands, no window can be opened: the alerts stand, and are written in the incident record.
 - Before a restore is needed, the drill of section 13.1 shows that the backup is good.
 
 **Restoring records after a hold**

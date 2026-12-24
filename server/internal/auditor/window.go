@@ -1,6 +1,6 @@
 package auditor
 
-// The maintenance window (FR-AUD-10, FR-ADM-06; SDS 5.5, ADR-041). The Auditor and then the Lab Manager sign a
+// The maintenance window (FR-AUD-10, FR-ADM-06; SDS 7.5, ADR-041). The Auditor and then the Lab Manager sign a
 // text made here, by the same steps as the release of a hold (incident.go). While the window is open the main
 // database is not compared with this server's copy, and nothing else stops. It ends by a second text of both, or
 // by itself at the planned end, and is closed only by a full check that matches after that. Every time here is

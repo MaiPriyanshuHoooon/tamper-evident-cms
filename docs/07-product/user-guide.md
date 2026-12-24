@@ -399,6 +399,23 @@ Also built: the program watches the command log of the main database. An alert i
 - **Incidents:** the record of what changed and how it was restored. You write the database account, session, cause and how it was restored. Sign first; the Lab Manager signs after you.
 - **Audit log:** every action and attempt, read-only. You can export a signed copy.
 
+### Maintenance window (Auditor and Lab Manager)
+Used for a software update or a planned restore.
+1. The Auditor opens **Maintenance** on the Auditor server's pages, writes what the work is for, who does it, the versions or migrations (for an update), the planned start and the planned end (at most 4 hours later), and selects **Sign with DSC**.
+2. The Lab Manager, on the main server, reads the strip at the top of the page, ticks that he or she agrees, and selects **Sign with DSC**. This must be done before the planned start.
+3. While the window is open, every page of both servers shows who is working and until when. No case action can be saved. The main server is not compared with the Auditor's copy. Everything else is still checked.
+4. To end it early, the Auditor selects **Sign the end of the window with DSC**, then the Lab Manager signs. Otherwise it ends at the planned end.
+5. A full check runs. The list under **Maintenance** shows when it matched. A change made inside the window is then alerted and the case is put on hold.
+
+A window cannot be opened while a case is on hold, while an earlier window is not closed, or for a time that has passed.
+
+### Monthly comparison of the clock (Auditor)
+1. From the 1st to the 7th, the pages remind you when last month has no record.
+2. Open **Time comparison**. Write where you read the time, and the time read there. At the same moment select **Note the server time now**.
+3. Select **Sign with DSC and record**.
+- A difference of more than 60 seconds raises an alert.
+- If no record is made by the 7th, an alert is raised.
+
 ## 7. Administrators
 *Built (M2, M7, M9).*
 - **Super Admin:** manages users, roles, system and database health, and backup status. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To see the figures, connect to the database `postgres` from your named computer and run `SELECT * FROM public.cms_health();`. You see the size of the database, the sessions now, the most sessions allowed and the running time. To change a user, role or certificate, **propose** the change on **Users** → **Propose a change**: choose the user or **New user**, fill in the name, role and account, attach the certificate file for a new user or certificate, and sign. The file is a PEM file that holds the officer's certificate **and** the certificate of the authority that issued it (the officer's first). A file with the officer's certificate alone is refused. The Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.

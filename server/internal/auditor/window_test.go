@@ -1,6 +1,6 @@
 package auditor_test
 
-// F6.17: the maintenance window (FR-AUD-10, FR-ADM-06; SDS 5.5, ADR-041).
+// F6.17: the maintenance window (FR-AUD-10, FR-ADM-06; SDS 7.5, ADR-041).
 //
 // THE INTERFACE UNDER TEST
 //

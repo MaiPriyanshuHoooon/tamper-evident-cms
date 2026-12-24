@@ -144,3 +144,5 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Time at a step** [L 51]: one stay of a case in a state, from the record that moved it in to the record that moved it out.
 - **Mark of the store**: the file `.cms-evidence-store` in a folder of evidence files. It shows that an empty folder is the store and not a disk that is not mounted.
 - **Withdrawn by a later list**: a signature that was good when the Auditor received the record, and that a list of cancelled DSCs arriving afterwards makes doubtful. It is alerted and holds nothing.
+- **Maintenance window**: a time of at most 4 hours, signed by the Auditor and the Lab Manager, in which the main server is not compared with the Auditor's copy and no case action is saved.
+- **Time comparison**: the monthly record, signed by the Auditor, of the Auditor server's clock against Indian Standard Time.

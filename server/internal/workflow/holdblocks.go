@@ -1,7 +1,7 @@
 package workflow
 
 // The blocks that the Auditor makes, on the main server: those of a hold (FR-ALR-04, SDS §7) and of a
-// maintenance window (FR-AUD-10, SDS §5.5). The Auditor makes them; the main server checks
+// maintenance window (FR-AUD-10, SDS §7.5). The Auditor makes them; the main server checks
 // them, saves them as its next blocks and sends them back with the others.
 
 import (

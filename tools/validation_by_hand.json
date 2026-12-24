@@ -116,15 +116,6 @@
   },
   {
    "ids": [
-    "FR-AUD-08"
-   ],
-   "kind": "open",
-   "date": "2026-12-24",
-   "what": "The monthly comparison with Indian Standard Time is not built.",
-   "where": "docs/07-product/technical-specification.md, FR-AUD-08; REVIEW.md, question Q14"
-  },
-  {
-   "ids": [
     "FR-ADM-04"
    ],
    "kind": "open",
@@ -156,7 +147,7 @@
    ],
    "kind": "open",
    "date": "2026-12-24",
-   "what": "The SRS asks for an inspection of the installation. Not yet made. Maintenance windows are not available.",
+   "what": "The SRS asks for an inspection of the installation. Not yet made.",
    "where": "docs/07-product/installation-guide.md, sections 14 and 16"
   },
   {
