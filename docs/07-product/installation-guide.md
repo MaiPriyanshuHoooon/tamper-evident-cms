@@ -1193,7 +1193,9 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 - Tried on test data of 232 MB (Server 1) and 334 MB (Auditor): the backups took 3 and 7 seconds, each drill under 5 seconds. Real data will differ. **Not tried:** two real machines.
 
 **Restoring the main server**
-1. Done by the person for the main server.
+**Use the newest backup, and know what it lacks.** A record made after the backup was made is not in it. The Auditor server still has its block, names it as missing and holds the **whole ledger**. There is no command that brings such a record back from the Auditor server (only the restore of the Auditor server has one, below). Treat it as an incident and do not release the hold.
+
+1. Done by the person for the main server. Stop the programs: `sudo systemctl stop cms-server cms-dblog cms-filecopy.timer cms-backup.timer`.
 2. The emergency account is opened by the Lab Manager and the Auditor together.
 3. Compare the SHA-256 of the backup file with the one that was kept when it was made (above). If it differs, stop. Then open the backup on a computer with `cms-server` and the private key. Do this on an encrypted disk: the opened dump holds case data.
 ```
@@ -1201,7 +1203,17 @@ cms-server backup-open -key backup.key -in cms-<UTC time>.dump.enc -out cms.dump
 ```
 It writes `cms.dump` only when the whole backup was accepted. A refusal means the file was changed or cut, was renamed, or the key is another one.
 
-4. Restore into an empty database. **On a new server,** the accounts must exist first: make them with `bootstrap` on a spare database, then remove it.
+4. Restore into an empty database.
+   - **On a server that is already closed** (section 8), open the superuser for this work and close it again after it, with the two `sed` lines of section 6.4, step 5.
+   - **On a server whose database is still there,** keep it for the examination. Rename it first. The Auditor server's connection must be shut out:
+```
+sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER DATABASE cms WITH ALLOW_CONNECTIONS false" \
+  -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'cms'" \
+  -c "ALTER DATABASE cms RENAME TO cms_damaged"
+```
+   - **On a new server,** the accounts must exist first: make them with `bootstrap` on a spare database, then remove it.
+
+Then:
 ```
 sudo -u postgres psql -c "CREATE DATABASE cms_setup"
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms_setup"
@@ -1213,13 +1225,14 @@ sudo -u postgres psql -d cms -v ON_ERROR_STOP=1 -f sessions.sql
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms"
 ```
 - Put `cms.dump` and `sessions.sql` where the account `postgres` can read them (`sudo chown postgres cms.dump`).
+- Stop at the first error: a command after a failed one can seem to succeed on the old database.
 - The last command gives the database its access rules and its health figures again. `sessions.sql` is the file of section 6.1.
-- Then set the passwords (section 6.3), make the Super Admin accounts (section 6.2) and apply section 8.
-- Tried on PostgreSQL 16 as the superuser, on a new test server. **Not tried:** with the emergency account on a server that is already closed, and a restore of a working server.
+- On a new server, then set the passwords (section 6.3), make the Super Admin accounts (section 6.2) and apply section 8. On the same server they are still there.
+- Tried on PostgreSQL 16 as the superuser, on a new test server and on a closed server with its database renamed. **Not tried:** with the emergency account.
 - Delete `cms.dump` after the restore.
 
 5. Restore the key files, and the evidence files if they are lost (section 10.5).
-6. A full check must match the Auditor's copy before work starts again.
+6. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour.
 
 - Maintenance windows: **Not available yet.**
 - Before a restore is needed, the drill of section 13.1 shows that the backup is good.
