@@ -118,6 +118,36 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
   );
 }
 
+/**
+ * Reads GET /api/me again without touching what is on the screen: the alerts, the warning of an old list and the
+ * acting appointment. One request at a time; asked meanwhile, it reads once more after it.
+ */
+export function meReader(apply: (me: Me) => void, ended: () => void) {
+  let busy = false;
+  let again = false;
+  return async function read(): Promise<void> {
+    // What the page shows does not change under a signing.
+    if (isSigning()) return;
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    try {
+      apply(await getMe());
+    } catch (e) {
+      if (asApiError(e).kind === "signed_out") ended();
+      // What is shown stays; the next change of page asks again.
+      else console.warn("the officer's state could not be read again", e);
+    } finally {
+      busy = false;
+    }
+    if (!again) return;
+    again = false;
+    await read();
+  };
+}
+
 type Page = { location: { hash: string }; history: { pushState: (data: null, unused: string, url: string) => void } };
 
 /** Called when the address changed from `shown`: shows the new page, or puts the address back. */
@@ -159,31 +189,43 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     window.location.hash = "";
     setSession({ state: "signed_out", notice });
   }, []);
-  useEffect(() => {
-    onSessionEnded(() => {
-      // Several requests may be refused together; the page leaves once.
-      if (!signedIn.current || ending.current) return;
-      ending.current = true;
-      // Read now, while the screen that holds the typed text is still open.
-      endedSession(newCaseTyped()).then((notice) => {
-        ending.current = false;
-        signedOut(notice);
-      });
+  const sessionOver = useCallback(() => {
+    // Several requests may be refused together; the page leaves once.
+    if (!signedIn.current || ending.current) return;
+    ending.current = true;
+    // Read now, while the screen that holds the typed text is still open.
+    endedSession(newCaseTyped()).then((notice) => {
+      ending.current = false;
+      signedOut(notice);
     });
-    return () => onSessionEnded(() => {});
   }, [signedOut]);
+  useEffect(() => {
+    onSessionEnded(sessionOver);
+    return () => onSessionEnded(() => {});
+  }, [sessionOver]);
 
   useEffect(() => {
     load();
-    const changed = () => changePage(shown.current, window, (next) => withTransition(() => setHash(next)));
+    const reread = meReader((me) => {
+      // An answer that arrives after the sign-out does not bring the pages back.
+      if (!signedIn.current || ending.current) return;
+      setCsrfToken(me.csrf_token ?? "");
+      setSession({ state: "ok", me });
+    }, sessionOver);
+    // On a change of page, and when a screen or the refresh of a list asks for it (ME_CHANGED).
+    const again = () => void (signedIn.current && reread());
+    const changed = () =>
+      changePage(shown.current, window, (next) => {
+        withTransition(() => setHash(next));
+        again();
+      });
     window.addEventListener("hashchange", changed);
-    // A screen that changed what GET /api/me answers, the warning of an old list, asks for it again.
-    window.addEventListener(ME_CHANGED, load);
+    window.addEventListener(ME_CHANGED, again);
     return () => {
       window.removeEventListener("hashchange", changed);
-      window.removeEventListener(ME_CHANGED, load);
+      window.removeEventListener(ME_CHANGED, again);
     };
-  }, [load]);
+  }, [load, sessionOver]);
 
   const signedInNow = session.state === "ok";
   useEffect(() => {

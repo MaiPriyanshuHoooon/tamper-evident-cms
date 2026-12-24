@@ -2,7 +2,7 @@
 // another officer, and the confirmation of a user change. Being asked to sign gives no access to the case, so the
 // page shows what is signed and no more.
 import { useEffect, useState } from "react";
-import { commitActions, commitUserChange, prepareConfirmation, refuseAction, request, type UserChange, type Waiting, type WaitingAction } from "./api";
+import { commitActions, commitUserChange, ME_CHANGED, prepareConfirmation, refuseAction, request, type UserChange, type Waiting, type WaitingAction } from "./api";
 import { formatDateTime, lastDay } from "./format";
 import { signedRows } from "./labels";
 import { ActionButton, type Outcome } from "./motion";
@@ -239,6 +239,13 @@ const IN_USE_MS = 5 * 60_000;
  * unattended sign-in must still end. */
 export const shouldRefresh = (inView: boolean, unusedMs: number) => inView && unusedMs < IN_USE_MS;
 
+/** One turn of the refresh: the page is read again, and the frame is told to read the officer's state too. */
+export function refreshTick(inView: boolean, unusedMs: number, read: () => void, tell: () => void) {
+  if (!shouldRefresh(inView, unusedMs)) return;
+  tell();
+  read();
+}
+
 /** Reads a page and then, while somebody is at it, reads it again: the parts change in place, so typed text and the
  * focus stay. `failed` tells that the last reading did not succeed, so what is shown may be old. */
 export function useRefreshed<T>(path: string, everyMs: number) {
@@ -255,13 +262,13 @@ export function useRefreshed<T>(path: string, everyMs: number) {
     };
     const events = ["pointermove", "pointerdown", "keydown", "scroll"] as const;
     events.forEach((e) => window.addEventListener(e, note, { passive: true }));
-    const timer = setInterval(() => {
-      if (!shouldRefresh(document.visibilityState === "visible", Date.now() - used)) return;
-      request<T>("GET", path).then(
+    const read = () =>
+      void request<T>("GET", path).then(
         (data) => open && (setFresh({ path, data }), setFailed(false)),
         () => open && setFailed(true),
       );
-    }, everyMs);
+    const tell = () => window.dispatchEvent(new Event(ME_CHANGED));
+    const timer = setInterval(() => refreshTick(document.visibilityState === "visible", Date.now() - used, read, tell), everyMs);
     return () => {
       open = false;
       clearInterval(timer);

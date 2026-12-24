@@ -3,7 +3,7 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import { changePage } from "./App";
+import { changePage, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
 import { draftBody, leaveItem, withOpenItem, type Doc } from "./intake";
 import { EMPTY_DETAILS, newItem } from "./intakeData";
@@ -11,6 +11,7 @@ import { fromDraft, type Draft } from "./reopen";
 import { LabAlertsView } from "./labAlerts";
 import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
+import { refreshTick } from "./waiting";
 
 vi.mock("./signer", async (actual) => ({
   ...(await actual<typeof import("./signer")>()),
@@ -179,5 +180,49 @@ describe("C8: a release of a hold is signed", () => {
     const [refresh] = all(view, (e) => e.type === "button" && e.props.children === "Refresh");
     refresh!.props.onClick();
     expect(reread).toHaveBeenCalledOnce();
+  });
+});
+
+describe("C9: the officer's alerts, old lists and acting are read again", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  it("with one request at a time, and once more when asked while one was running", async () => {
+    const answers: ((r: Response) => void)[] = [];
+    vi.stubGlobal("fetch", () => new Promise<Response>((r) => answers.push(r)));
+    const apply = vi.fn();
+    const read = meReader(apply, noop);
+    const first = read();
+    void read();
+    void read();
+    expect(answers).toHaveLength(1);
+    answers[0]!(json(200, { ...me, alerts: 1 }));
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!(json(200, { ...me, alerts: 2 }));
+    await first;
+    expect(apply.mock.calls.map(([m]) => m.alerts)).toEqual([1, 2]);
+    expect(answers).toHaveLength(2);
+  });
+
+  it("ends the page when the sign-in has ended, and waits while something is signed", async () => {
+    const fetch = vi.fn(async () => json(401, {}));
+    vi.stubGlobal("fetch", fetch);
+    const ended = vi.fn();
+    const signing = held();
+    await meReader(noop, ended)();
+    expect(fetch).not.toHaveBeenCalled();
+    await signing.answer();
+    await meReader(noop, ended)();
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("with the refresh of the lists, only while somebody is at the page", () => {
+    const read = vi.fn();
+    const tell = vi.fn();
+    refreshTick(true, 6 * 60_000, read, tell);
+    refreshTick(false, 0, read, tell);
+    expect(tell).not.toHaveBeenCalled();
+    refreshTick(true, 0, read, tell);
+    expect(read).toHaveBeenCalledOnce();
+    expect(tell).toHaveBeenCalledOnce();
   });
 });
