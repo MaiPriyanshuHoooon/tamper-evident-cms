@@ -15,7 +15,7 @@ import { ActionButton, settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
 import { pickedUser, ProposeForm } from "./userChange";
 import { SignButton } from "./sign";
-import { refreshTick } from "./waiting";
+import { CosignView, refreshTick } from "./waiting";
 import { AUDITOR_SCREENS } from "./auditor/screens";
 import type { Role } from "./api";
 import { entries, href, MENUS } from "./nav";
@@ -468,5 +468,31 @@ describe("C19: what is missing in an item", () => {
     expect(page).toMatch(/Seal number<input[^>]*aria-invalid="true"[^>]*\/><span class="field-error">/);
     expect(page).toMatch(/Make<input[^>]*aria-invalid="true"/);
     expect(page.match(/class="field-error"/g)).toHaveLength(9);
+  });
+});
+
+describe("C20: Refuse", () => {
+  const content = btoa(JSON.stringify({ actor: "a", role: "io", id: "1", time: "2026-12-09T06:00:00Z", data: {} }));
+  const item = { id: "w1", action: "record.corrected", case_ref: "318/2026", content, started_by: "A", expires_at: "2026-12-10T06:00:00Z", signers: [] };
+  const buttons = () => all(drawn(() => CosignView({ item })), (e) => e.type === ActionButton);
+
+  it("acts only after a question", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { headers: { "Content-Type": "application/json" } }));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { confirm });
+    expect(await buttons()[1]!.props.act()).toMatchObject({ ok: false, message: "" });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    expect(await buttons()[1]!.props.act()).toMatchObject({ ok: true });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("cannot be selected while Sign is waiting", async () => {
+    const signing = held();
+    expect(buttons()[1]!.props.disabled).toBe(true);
+    await signing.answer();
+    expect(buttons()[1]!.props.disabled).toBe(false);
   });
 });

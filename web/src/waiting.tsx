@@ -3,6 +3,7 @@
 // page shows what is signed and no more.
 import { useEffect, useState } from "react";
 import { commitActions, commitUserChange, ME_CHANGED, prepareConfirmation, refuseAction, request, type UserChange, type Waiting, type WaitingAction } from "./api";
+import { useSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { signedRows } from "./labels";
 import { ActionButton, type Outcome } from "./motion";
@@ -135,6 +136,10 @@ export function CosignView({ item }: { item: WaitingAction }) {
   const names = Object.fromEntries(item.signers.map((s) => [s.user_id, s.name]));
   // Signed or refused: there is nothing more for this officer to do here.
   const [done, setDone] = useState(false);
+  const signing = useSigning();
+  // A refusal ends the action for everybody, so it is asked about.
+  const refuse = async (): Promise<Outcome> =>
+    window.confirm("Refuse to sign? The action ends for every officer and nothing is saved.") ? drop(item.id, "Refused.") : { ok: false, message: "" };
   const once = async (act: Promise<Outcome>) => {
     const outcome = await act;
     if (outcome.ok) setDone(true);
@@ -174,7 +179,7 @@ export function CosignView({ item }: { item: WaitingAction }) {
           <Note>Nothing is saved until every officer has signed. Signing gives you no access to the case.</Note>
           <div className="card-foot">
             <ActionButton className="primary" icon="usb" signs disabled={done} act={() => once(signWaiting(item, leave()))}>Sign</ActionButton>
-            <ActionButton disabled={done} act={() => once(drop(item.id, "Refused."))}>Refuse</ActionButton>
+            <ActionButton disabled={done || signing} act={() => once(refuse())}>Refuse</ActionButton>
           </div>
         </Card>
       </div>
