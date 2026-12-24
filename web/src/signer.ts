@@ -225,14 +225,28 @@ export async function sendReport(path: string, mark: string, bytes: Blob, signal
 /** True when the token of the sign-in was taken out (FR-AUTH-05). */
 export const tokenRemoved = async () => ((await (await call("GET", "/v1/token")).json()) as { removed: boolean }).removed;
 
-/** Ends the sitting and locks the token. Without a sitting there is nothing to end. */
+/**
+ * Ends the sitting and locks the token. The program is always told: a page that was loaded again, or a second tab,
+ * holds no bearer or an old one.
+ */
 export async function endSitting(): Promise<void> {
-  if (!bearer) return;
+  const held = bearer !== "";
   try {
     // keepalive: the request still arrives when the page is being closed or reloaded.
-    await call("POST", "/v1/end", undefined, undefined, true);
-  } catch (e) {
-    if (!(e instanceof SignerError && e.kind === "no_sitting")) throw e;
+    if (held) {
+      try {
+        await call("POST", "/v1/end", undefined, undefined, true);
+        return;
+      } catch (e) {
+        if (!(e instanceof SignerError && e.kind === "no_sitting")) throw e;
+      }
+    }
+    try {
+      await call("POST", "/v1/signout", undefined, undefined, true);
+    } catch (e) {
+      // A program that is not running holds no unlocked token. A page that had no sitting has nothing to warn of.
+      if (held || !(e instanceof SignerError && e.kind === "unreachable")) throw e;
+    }
   } finally {
     bearer = "";
   }

@@ -296,7 +296,26 @@ func (p *Program) endSitting(w http.ResponseWriter, r *http.Request) {
 	if !p.signedIn(w, r) {
 		return
 	}
-	if err := p.end(); err != nil {
+	p.ended(w, p.end())
+}
+
+// signOut ends the sitting for a page that does not hold its bearer: one that was loaded again, or a second tab
+// (FR-AUTH-05). It needs none, because all it can do is lock the token and end the sitting, and only the pages of
+// the configured addresses reach it. Without a sitting it locks only, so that a pairing that has just been asked
+// for in another tab goes on.
+func (p *Program) signOut(w http.ResponseWriter, _ *http.Request) {
+	p.enter()
+	defer p.mu.Unlock()
+	end := p.lock
+	if p.sitting != nil {
+		end = p.end
+	}
+	p.ended(w, end())
+}
+
+// ended answers a request to end the sitting.
+func (p *Program) ended(w http.ResponseWriter, err error) {
+	if err != nil {
 		slog.Error("signer: lock at sign-out", "err", err)
 		http.Error(w, "the token could not be locked: remove it", http.StatusInternalServerError)
 		return

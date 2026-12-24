@@ -140,6 +140,7 @@ func (p *Program) Handler() http.Handler {
 	api.HandleFunc("GET /v1/reports/{id}", p.pollReport)
 	api.HandleFunc("POST /v1/reports/{id}/file", p.receiveReport)
 	api.HandleFunc("POST /v1/end", p.endSitting)
+	api.HandleFunc("POST /v1/signout", p.signOut)
 	api.HandleFunc("POST /v1/cancel/{id}", p.cancelRequest)
 	api.HandleFunc("GET /v1/token", p.askToken)
 
