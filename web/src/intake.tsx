@@ -215,6 +215,32 @@ export const uploadProblems = (item: ItemForm, docs: Doc[]) =>
 /** One uploaded file for each item: a new one takes the place of the earlier one. */
 export const withUpload = (docs: Doc[], file: Doc) => [...docs.filter((d) => !(d.kind === "other" && d.mark === file.mark)), file];
 
+/** The item in the form, the lock typed for it and the files it had when it was opened. */
+export interface OpenItem {
+  item: ItemForm;
+  lock: Lock;
+  filed: Doc[];
+}
+
+const filesOfItem = (docs: Doc[], mark: string) => docs.filter((d) => d.mark === mark);
+
+/**
+ * What happens to the attached files when the open item is dropped for another one: null when the officer keeps it.
+ * The files and certificates of its mark go with what is dropped, so a mark never carries a file to another item.
+ */
+export function leaveItem({ item, lock, filed }: OpenItem, items: ItemForm[], docs: Doc[], ask: (question: string) => boolean): Doc[] | null {
+  const saved = items.find((i) => i.mark === item.mark);
+  const changed =
+    lock.value !== "" ||
+    JSON.stringify(item) !== JSON.stringify(saved ?? newItem(item.type, item.mark)) ||
+    JSON.stringify(filesOfItem(docs, item.mark)) !== JSON.stringify(filed);
+  const question = saved
+    ? `Discard the changes to item ${item.mark} that are not saved?`
+    : `Item ${item.mark} is not saved. Discard what is typed in it and the files attached to it?`;
+  if (changed && !ask(question)) return null;
+  return changed ? [...docs.filter((d) => d.mark !== item.mark), ...filed] : docs;
+}
+
 export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, addPartA, addUpload, onSave, problems, lockError }: {
   lockError?: string;
   item: ItemForm;
@@ -423,6 +449,9 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const [editing, setEditing] = useState<ItemForm | null>(null);
   const [lock, setLock] = useState<Lock>(NO_LOCK);
+  // The files of the open item as they were when it was opened, and how many times an item was opened: each
+  // opening is a new form, so a file still being read for the one before never lands in this one.
+  const [opened, setOpened] = useState<{ n: number; filed: Doc[] }>({ n: 0, filed: [] });
   const [problems, setProblems] = useState<string[]>([]);
   // Set by "Next": the messages at the fields then follow what is typed.
   const [checked, setChecked] = useState(false);
@@ -514,8 +543,18 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
       setStep(2);
     }
   };
-  const edit = (item: ItemForm) => {
+  const edit = async (item: ItemForm) => {
     setStep(2);
+    // The same item stays open, with what is typed in it.
+    if (editing && editing.mark === item.mark && editing.type === item.type) return;
+    let kept = docs;
+    if (editing) {
+      const after = leaveItem({ item: editing, lock, filed: opened.filed }, items, docs, window.confirm.bind(window));
+      if (!after) return;
+      kept = after;
+      setDocs(kept);
+    }
+    setOpened(({ n }) => ({ n: n + 1, filed: filesOfItem(kept, item.mark) }));
     setEditing(item);
     setLock(NO_LOCK);
     setProblems([]);
@@ -569,7 +608,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
           {saveError && <Banner icon="warning" title={saveError.title}>{saveError.text}</Banner>}
           {editing && (
             <ItemEditor
-              key={editing.mark}
+              key={opened.n}
               item={editing}
               lock={lock}
               partA={docs.filter((d) => d.kind === "source_part_a" && d.mark === editing.mark)}

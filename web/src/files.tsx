@@ -65,6 +65,8 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
     left.addEventListener("abort", () => controller.abort(), { once: true });
     read(controller.signal, setProgress).then(
       (f) => {
+        // The form that asked for the file is gone, so the file is not put anywhere.
+        if (left.aborted) return;
         setBusy(false);
         onPicked(f);
       },

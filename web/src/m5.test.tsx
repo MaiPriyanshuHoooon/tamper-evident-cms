@@ -4,6 +4,8 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { changePage } from "./App";
 import { isSigning, whileSigning } from "./busy";
+import { leaveItem, type Doc } from "./intake";
+import { newItem } from "./intakeData";
 import { settled, shownState, type Outcome } from "./motion";
 import { Layout } from "./ui";
 
@@ -68,5 +70,46 @@ describe("C3: while an act runs", () => {
     await signing.answer();
     changePage("#/new-case", win, show);
     expect(show).toHaveBeenCalledWith("#/dashboard");
+  });
+});
+
+const partA: Doc = { kind: "source_part_a", mark: "A", name: "part-a.pdf", size: 1, sha256: "aa".repeat(32) };
+const upload: Doc = { kind: "other", mark: "A", name: "export.zip", size: 1, sha256: "bb".repeat(32) };
+const letter: Doc = { kind: "request_letter", name: "letter.pdf", size: 1, sha256: "cc".repeat(32) };
+const noLock = { kind: "pin" as const, value: "" };
+
+describe("C4: the open item is dropped for another one", () => {
+  const open = { item: newItem("digital_files", "A"), lock: noLock, filed: [] as Doc[] };
+
+  it("asks first when it holds something, and keeps it when the officer says no", () => {
+    for (const held of [
+      { ...open, item: { ...open.item, seal_no: "S-1" } },
+      { ...open, lock: { kind: "pin" as const, value: "12" } },
+    ]) {
+      const ask = vi.fn((_question: string) => false);
+      expect(leaveItem(held, [], [letter], ask)).toBeNull();
+      expect(ask).toHaveBeenCalledOnce();
+    }
+    const ask = vi.fn(() => false);
+    expect(leaveItem(open, [], [letter, partA], ask)).toBeNull();
+    expect(ask).toHaveBeenCalledOnce();
+  });
+
+  it("takes its certificate and uploaded file with it, so the next item of that mark has none", () => {
+    expect(leaveItem(open, [], [letter, partA, upload], () => true)).toEqual([letter]);
+  });
+
+  it("asks nothing for an item with nothing in it, or a saved item that was not changed", () => {
+    const ask = vi.fn(() => false);
+    expect(leaveItem(open, [], [letter], ask)).toEqual([letter]);
+    const saved = newItem("sim", "A");
+    expect(leaveItem({ item: saved, lock: noLock, filed: [partA] }, [saved], [letter, partA], ask)).toEqual([letter, partA]);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("gives a saved item back the files it had, when the changes to it are dropped", () => {
+    const saved = newItem("sim", "A");
+    const changed = { item: { ...saved, seal_no: "S-2" }, lock: noLock, filed: [] as Doc[] };
+    expect(leaveItem(changed, [saved], [letter, partA], () => true)).toEqual([letter]);
   });
 });
