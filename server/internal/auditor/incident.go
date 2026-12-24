@@ -194,7 +194,7 @@ func (a *Auditor) restored(ctx context.Context, h Hold) error {
 			return err
 		}
 		if slices.ContainsFunc(diffs, func(d Difference) bool {
-			if d.What == whatWithdrawn {
+			if forGood(d) {
 				return false // it can never be put right, so it stops no release (D-62)
 			}
 			return h.CaseRef == wholeLedger || d.Case == h.CaseRef || d.Table == tableCopy

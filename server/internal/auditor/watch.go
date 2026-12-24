@@ -90,14 +90,36 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, n
 	if len(diffs) > 0 {
 		result = "mismatch"
 	}
-	// What only a later list makes doubtful has alerts of its own, which hold nothing (D-62).
-	withdrawn := slices.DeleteFunc(slices.Clone(diffs), func(d Difference) bool { return d.What != whatWithdrawn })
-	diffs = slices.DeleteFunc(slices.Clone(diffs), func(d Difference) bool { return d.What == whatWithdrawn })
-	if len(withdrawn) > 0 {
-		if alert, fresh, err = a.recordWithdrawn(ctx, tx, withdrawn); err != nil {
+	// What can never be put right has alerts of its own, one for each record (lasting). Only one of a record that
+	// cannot be worked out holds anything: the whole ledger, once (D-62, M6 A1).
+	var restOf []Difference
+	for _, what := range []string{whatWithdrawn, whatUnworkable} {
+		var those []Difference
+		for _, d := range diffs {
+			if d.What == what {
+				those = append(those, d)
+			}
+		}
+		if len(those) == 0 {
+			continue
+		}
+		no, stored, err := a.recordLasting(ctx, tx, what, those)
+		if err != nil {
 			return false, fmt.Errorf("store the alert: %w", err)
 		}
+		alert, fresh = no, fresh || stored
+		if stored && what == whatUnworkable {
+			if err := a.place(ctx, tx, those, no.Int64, newest); err != nil {
+				return false, err
+			}
+		}
 	}
+	for _, d := range diffs {
+		if !forGood(d) {
+			restOf = append(restOf, d)
+		}
+	}
+	diffs = restOf
 	if len(diffs) > 0 {
 		detail, err := json.Marshal(diffs)
 		if err != nil {
@@ -130,18 +152,21 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, n
 	return fresh, nil
 }
 
-// matched is the condition on a row of checks that found nothing to put right: a match, or a mismatch of nothing
-// but what a later list makes doubtful, which can never match again.
-const matched = `(result = 'match' OR alert_no IN (SELECT alert_no FROM public.alerts
-	WHERE kind = 'mismatch' AND detail::jsonb -> 0 ->> 'what' = '` + whatWithdrawn + `'))`
+// forGood tells whether a difference is one that can never be put right: it stops no release.
+func forGood(d Difference) bool { return d.What == whatWithdrawn || d.What == whatUnworkable }
 
-// recordWithdrawn stores the alert that names the records that no earlier alert of this sort names, and gives
+// matched is the condition on a row of checks that found nothing to put right: a match, or a mismatch of nothing
+// but what can never match again (forGood).
+const matched = `(result = 'match' OR alert_no IN (SELECT alert_no FROM public.alerts
+	WHERE kind = 'mismatch' AND detail::jsonb -> 0 ->> 'what' IN ('` + whatWithdrawn + `', '` + whatUnworkable + `')))`
+
+// recordLasting stores the alert that names the records of this sort (what) that no earlier alert names, and gives
 // its number; when there is no such record, the number of the last alert of this sort.
-func (a *Auditor) recordWithdrawn(ctx context.Context, tx *sql.Tx, diffs []Difference) (alert sql.NullInt64, fresh bool,
-	err error) {
+func (a *Auditor) recordLasting(ctx context.Context, tx *sql.Tx, what string, diffs []Difference) (alert sql.NullInt64,
+	fresh bool, err error) {
 	rows, err := tx.QueryContext(ctx, `SELECT alert_no, (d ->> 'block')::bigint FROM public.alerts,
 		jsonb_array_elements(detail::jsonb) d WHERE kind = $1 AND d ->> 'what' = $2 ORDER BY alert_no`,
-		AlertMismatch, whatWithdrawn)
+		AlertMismatch, what)
 	if err != nil {
 		return alert, false, err
 	}

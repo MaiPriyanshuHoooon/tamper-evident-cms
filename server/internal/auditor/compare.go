@@ -13,9 +13,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
@@ -29,7 +32,7 @@ type Difference struct {
 	Case  string `json:"case"`  // the case it belongs to; empty for a user row or a block of no case
 	Key   string `json:"key"`   // items: the mark; case_files and files: the fingerprint; users: the user ID
 	Field string `json:"field"` // the column; "envelope" for the stored bytes of a block
-	What  string `json:"what"`  // changed, missing or added; files: changed, missing or unreadable
+	What  string `json:"what"`  // changed, missing, added or unworkable; files: changed, missing or unreadable
 	Right string `json:"right"` // the value the Auditor's blocks give
 	Found string `json:"found"` // the value found
 	Block int64  `json:"block"` // 0 for a working row
@@ -49,6 +52,11 @@ const (
 	whatChanged = "changed"
 	whatMissing = "missing"
 	whatAdded   = "added"
+	// whatUnworkable is a record in the Auditor's own copy whose rows cannot be worked out or stored. It was taken
+	// and nothing can restore it, so it is alerted and holds the whole ledger once (recordLasting).
+	whatUnworkable = "unworkable"
+	// fieldRecord marks a difference of a record whose rows cannot be worked out: it holds the whole ledger.
+	fieldRecord = "record"
 
 	noValue  = "(no value)"
 	noColumn = "(no column)"
@@ -135,7 +143,8 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 		}
 		built = 0
 	}
-	if err := a.writeRows(ctx, tx, kept, built, n, nil); err != nil {
+	unworked, err := a.writeRows(ctx, tx, kept, built, n, nil)
+	if err != nil {
 		return fail(err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE expected.built SET n = $1`, n); err != nil {
@@ -146,6 +155,8 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	if err != nil {
 		return fail(err)
 	}
+	diffs = append(diffs, unworkable(unworked, n)...)
+	sortDifferences(diffs)
 	res = Result{Blocks: n, Waiting: int64(len(view.waiting)), Differences: diffs}
 	rootMain, rootAuditor := view.roots(own)
 	if fresh, err = a.record(ctx, tx, kindQuick, n, view.newest(n), rootMain, rootAuditor, diffs, false); err != nil {
@@ -544,9 +555,14 @@ func (a *Auditor) against(ctx context.Context, tx *sql.Tx, schema string, own []
 		return nil, err
 	}
 	if len(good) > 0 {
-		if err := a.writeRows(ctx, tx, schema, int64(len(own)), int64(len(own)), good); err != nil {
+		n := int64(len(own))
+		bad, err := a.writeRows(ctx, tx, schema, n, n, good)
+		if err != nil {
 			return nil, err
 		}
+		// A block of the Auditor's own copy is named by whoever wrote the rows of that copy.
+		bad = slices.DeleteFunc(bad, func(b ledger.Block) bool { return b.N <= n })
+		diffs = append(diffs, unworkable(bad, n)...)
 	}
 	if err := fixSettings(ctx, tx); err != nil {
 		return nil, err
@@ -673,10 +689,8 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 	if err != nil {
 		return nil, nil, err
 	}
-	h, err := users.HistoryOf(noCase)
-	if err != nil {
-		return nil, nil, fmt.Errorf("stored user blocks: %w", err)
-	}
+	// A stored record that cannot be worked out must not end the comparison (M6 A1).
+	noCase, h := usable(noCase)
 	prior := map[string][]ledger.Block{}
 	used := map[string]bool{} // one-time IDs of the waiting blocks
 	refused := false
@@ -723,9 +737,7 @@ func (a *Auditor) judgeWaiting(ctx context.Context, own []head, waiting []*mainB
 		n, last, used[b.ActionID] = b.N, b.Code, true
 		if b.CaseRef == "" {
 			noCase = append(noCase, b)
-			if h, err = users.HistoryOf(noCase); err != nil {
-				return nil, nil, fmt.Errorf("stored user blocks: %w", err)
-			}
+			noCase, h = usable(noCase)
 		} else {
 			prior[b.CaseRef] = append(prior[b.CaseRef], b)
 		}
@@ -751,10 +763,12 @@ func (a *Auditor) blocksOf(ctx context.Context, where string, args ...any) ([]le
 }
 
 // writeRows brings the rows in schema from block from to block to of the Auditor's own blocks, followed by
-// waiting. Only the cases with a new block are read, one case at a time.
-func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from, to int64, waiting []ledger.Block) error {
+// waiting. Only the cases with a new block are read, one case at a time. bad are the blocks whose rows cannot be
+// worked out or stored (attempt): the rows of all the others are written.
+func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from, to int64,
+	waiting []ledger.Block) (bad []ledger.Block, err error) {
 	if _, err := tx.ExecContext(ctx, `SELECT set_config('search_path', $1, true)`, schema); err != nil {
-		return err
+		return nil, err
 	}
 	moreOf := map[string][]ledger.Block{}
 	var moreCases []string
@@ -773,15 +787,15 @@ func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from
 	var newUsers bool
 	if err := a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.blocks WHERE case_ref IS NULL AND n > $1 AND n <= $2)`,
 		from, to).Scan(&newUsers); err != nil {
-		return err
+		return nil, err
 	}
 	if newUsers || len(moreUsers) > 0 {
 		noCase, err := a.blocksOf(ctx, `case_ref IS NULL AND n <= $1 ORDER BY n`, to)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if err := users.WriteRows(ctx, tx, append(noCase, moreUsers...)); err != nil {
-			return err
+		if bad, err = writeUsers(ctx, tx, append(noCase, moreUsers...)); err != nil {
+			return nil, fmt.Errorf("expected rows: %w", err)
 		}
 	}
 
@@ -793,11 +807,12 @@ func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from
 		ref := one[0].CaseRef
 		one = append(one, moreOf[ref]...)
 		delete(moreOf, ref)
-		err := workflow.WriteRows(ctx, tx, one, from)
+		first, err := writeCase(ctx, tx, one, from)
+		bad = append(bad, first...)
 		one = one[:0]
 		return err
 	}
-	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+	err = each(ctx, a.conn, func(rows *sql.Rows) error {
 		var b ledger.Block
 		if err := rows.Scan(&b.N, &b.CaseRef, &b.Envelope); err != nil {
 			return err
@@ -816,16 +831,122 @@ func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from
 		err = write()
 	}
 	if err != nil {
-		return fmt.Errorf("expected rows: %w", err)
+		return nil, fmt.Errorf("expected rows: %w", err)
 	}
 	for _, ref := range moreCases { // cases the Auditor holds no block of yet
 		if blocks := moreOf[ref]; blocks != nil {
-			if err := workflow.WriteRows(ctx, tx, blocks, from); err != nil {
-				return fmt.Errorf("expected rows: %w", err)
+			first, err := writeCase(ctx, tx, blocks, from)
+			if err != nil {
+				return nil, fmt.Errorf("expected rows: %w", err)
 			}
+			bad = append(bad, first...)
 		}
 	}
-	return nil
+	return bad, nil
+}
+
+// writeUsers writes the users of the blocks of no case. When that fails, the blocks are taken one by one and those
+// that cannot be taken are left out and returned.
+//
+// limit: then the users are worked out again for each block.
+func writeUsers(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) (bad []ledger.Block, err error) {
+	why, err := attempt(ctx, tx, func() error { return users.WriteRows(ctx, tx, blocks) })
+	if err != nil || why == nil {
+		return nil, err
+	}
+	var good []ledger.Block
+	for _, b := range blocks {
+		next := append(slices.Clip(good), b)
+		why, err := attempt(ctx, tx, func() error { return users.WriteRows(ctx, tx, next) })
+		if err != nil {
+			return nil, err
+		}
+		if why != nil {
+			log.Printf("cms-auditor: the rows of record %d cannot be worked out: %v", b.N, why)
+			bad = append(bad, b)
+			continue
+		}
+		good = next
+	}
+	return bad, nil
+}
+
+// writeCase writes the rows of the blocks of one case above from. When that fails, the rows are written block by
+// block as far as they can be, and the first block that cannot be taken is returned: the later ones rest on it.
+func writeCase(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, from int64) ([]ledger.Block, error) {
+	why, err := attempt(ctx, tx, func() error { return workflow.WriteRows(ctx, tx, blocks, from) })
+	if err != nil || why == nil {
+		return nil, err
+	}
+	done := from
+	for i, b := range blocks {
+		why, err := attempt(ctx, tx, func() error { return workflow.WriteRows(ctx, tx, blocks[:i+1], done) })
+		if err != nil {
+			return nil, err
+		}
+		if why != nil {
+			log.Printf("cms-auditor: the rows of record %d cannot be worked out: %v", b.N, why)
+			return blocks[i : i+1], nil
+		}
+		done = max(done, b.N)
+	}
+	return nil, nil
+}
+
+// attempt runs do under a savepoint. why is not nil when what do works on cannot be worked out or stored: what do
+// wrote is then taken back and tx goes on. err is a fault of the run itself (the connection, the time limit).
+func attempt(ctx context.Context, tx *sql.Tx, do func() error) (why, err error) {
+	if _, err := tx.ExecContext(ctx, `SAVEPOINT record`); err != nil {
+		return nil, err
+	}
+	why = do()
+	if why == nil {
+		_, err = tx.ExecContext(ctx, `RELEASE SAVEPOINT record`)
+		return nil, err
+	}
+	// A database error other than of the values (22), a constraint (23) or a limit (54) is a fault.
+	var pg *pgconn.PgError
+	if ctx.Err() != nil || errors.As(why, &pg) && !slices.Contains([]string{"22", "23", "54"}, pg.Code[:2]) {
+		return nil, why
+	}
+	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT record; RELEASE SAVEPOINT record`); err != nil {
+		return nil, errors.Join(why, err)
+	}
+	return why, nil
+}
+
+// unworkable names the blocks whose rows cannot be worked out. One of the Auditor's own, up to n, is in its copy
+// for good. One above n waits on the main server and counts as added.
+func unworkable(blocks []ledger.Block, n int64) []Difference {
+	var out []Difference
+	for _, b := range blocks {
+		d := Difference{Table: tableBlocks, Block: b.N, Case: b.CaseRef, What: whatUnworkable, Field: fieldRecord}
+		if b.N > n {
+			d.What = whatAdded
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// usable gives the history of the blocks of no case, and the blocks it rests on: one that cannot be worked out is
+// left out.
+func usable(blocks []ledger.Block) ([]ledger.Block, users.History) {
+	h, err := users.HistoryOf(blocks)
+	if err == nil {
+		return blocks, h
+	}
+	var good []ledger.Block
+	h = users.History{}
+	for _, b := range blocks {
+		next := append(slices.Clip(good), b)
+		if got, err := users.HistoryOf(next); err == nil {
+			good, h = next, got
+		} else {
+			log.Printf("cms-auditor: record %d cannot be worked out: %v", b.N, err)
+		}
+	}
+	return good, h
 }
 
 func clearRows(ctx context.Context, tx *sql.Tx, schema string) error {

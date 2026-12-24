@@ -88,10 +88,10 @@ func heldScopes(ctx context.Context, q querier) ([]string, error) {
 }
 
 // scope is what a difference holds (SDS §7, D-54): a changed case row or an older record holds its case. A
-// changed user, the newest record of the ledger (number newest) and a fault of the Auditor's own copy hold
-// everything.
+// changed user, the newest record of the ledger (number newest), a record whose rows cannot be worked out and a
+// fault of the Auditor's own copy hold everything.
 func scope(d Difference, newest int64) string {
-	if d.Table == tableCopy || d.Table == tableBlocks && d.Field != fieldSignature && d.Block >= newest {
+	if d.Table == tableCopy || d.Field == fieldRecord || d.Table == tableBlocks && d.Field != fieldSignature && d.Block >= newest {
 		return wholeLedger
 	}
 	return d.Case

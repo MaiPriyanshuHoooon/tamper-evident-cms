@@ -9,8 +9,9 @@ import (
 	"io"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 // ErrInvalid wraps every refusal of case details.
@@ -37,7 +38,6 @@ type Details struct {
 }
 
 const (
-	maxText    = 500
 	dateLayout = "2006-01-02"
 )
 
@@ -253,47 +253,16 @@ func JSONString(raw json.RawMessage, key string) (string, error) {
 	return s, nil
 }
 
-// Text reads a JSON string of at most 500 characters with at least one visible letter or digit, and no control
-// character, character that changes the reading order or character that nobody can see (hidden). The joiners that
-// Hindi needs are allowed in a text that has Hindi letters.
+// Text reads a JSON string that follows the rule for the texts of a record (ledger.CheckText).
 func Text(raw json.RawMessage, key string) (string, error) {
 	s, err := JSONString(raw, key)
 	if err != nil {
 		return "", err
 	}
-	// Some characters that Unicode counts as letters show nothing (the Hangul fillers).
-	if !strings.ContainsFunc(s, func(r rune) bool {
-		return (unicode.IsLetter(r) || unicode.IsDigit(r)) && !unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r)
-	}) {
-		return "", invalid(key, "needs at least one letter or digit")
-	}
-	if utf8.RuneCountInString(s) > maxText {
-		return "", invalid(key, "is longer than %d characters", maxText)
-	}
-	hindi := strings.ContainsFunc(s, func(r rune) bool { return unicode.IsLetter(r) && unicode.Is(unicode.Devanagari, r) })
-	for _, r := range s {
-		if unicode.IsControl(r) {
-			return "", invalid(key, "has a control character")
-		}
-		if unicode.Is(unicode.Bidi_Control, r) {
-			return "", invalid(key, "has a hidden character that changes the reading order")
-		}
-		if hidden(r, hindi) {
-			return "", invalid(key, "has a hidden character")
-		}
+	if err := ledger.CheckText(s); err != nil {
+		return "", invalid(key, "%v", err)
 	}
 	return s, nil
-}
-
-// hidden tells whether r shows nothing of its own: a format character, a line or paragraph separator, or one that
-// Unicode says to leave out of the picture. The signs written before a number (in Arabic script, for one) are
-// format characters that do show. hindi says that the text has Hindi letters, which need the two joiners.
-func hidden(r rune, hindi bool) bool {
-	if r == '\u200c' || r == '\u200d' {
-		return !hindi
-	}
-	return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point,
-		unicode.Variation_Selector) && !unicode.Is(unicode.Prepended_Concatenation_Mark, r)
 }
 
 // date reads YYYY-MM-DD exactly, as UTC midnight.

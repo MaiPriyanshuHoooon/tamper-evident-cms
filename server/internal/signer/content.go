@@ -85,6 +85,10 @@ func readSigned(raw []byte) (signed, error) {
 	if err := dec.Decode(&c); err != nil {
 		return signed{}, fmt.Errorf("read the content: %w", err)
 	}
+	// A confirmation that names the proposal alone would be signed without seeing what it confirms (D-46, M6 A1).
+	if _, ok := c.Data["proposal"]; c.Action == "user.confirmed" && ok && len(c.Data) == 1 {
+		return signed{}, errors.New("this confirmation does not show what it confirms, so it is not signed")
+	}
 	when, err := time.Parse(time.RFC3339, c.Time)
 	if err != nil {
 		return signed{}, fmt.Errorf("read the content time: %w", err)

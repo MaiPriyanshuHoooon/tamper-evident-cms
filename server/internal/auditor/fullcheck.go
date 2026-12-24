@@ -125,7 +125,8 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		if err := clearRows(ctx, tx, rebuilt); err != nil {
 			return fail(err)
 		}
-		if err := a.writeRows(ctx, tx, rebuilt, 0, n, nil); err != nil {
+		unworked, err := a.writeRows(ctx, tx, rebuilt, 0, n, nil)
+		if err != nil {
 			return fail(err)
 		}
 		diffs, err := a.against(ctx, tx, rebuilt, own, &view)
@@ -133,7 +134,7 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 			return fail(err)
 		}
 		res.Waiting = int64(len(view.waiting))
-		res.Differences = append(diffs, signatures...)
+		res.Differences = append(append(diffs, signatures...), unworkable(unworked, n)...)
 		sortDifferences(res.Differences)
 	}
 
