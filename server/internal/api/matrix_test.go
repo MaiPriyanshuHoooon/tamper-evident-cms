@@ -178,6 +178,10 @@ func holdRouteRows() []routeRow {
 			w.oneAuditor()
 			return get("/api/alerts")
 		}},
+		{route: "GET /api/maintenance", roles: auth.Roles(), own: func(w *world, _ string) shot {
+			w.oneAuditor()
+			return get("/api/maintenance")
+		}},
 		{route: "POST /api/incidents/{alert}/release", roles: manager, own: func(w *world, who string) shot {
 			a := w.oneAuditor()
 			a.deliver()
