@@ -273,6 +273,14 @@ log_timezone = 'UTC'
 lc_messages = 'C'
 ```
 
+**Start after the network.** PostgreSQL now listens on the server's own address. If it starts before that address is set, it stops with `could not create any TCP/IP sockets`, and everything waits. Make it wait for the network:
+```
+sudo mkdir -p /etc/systemd/system/postgresql@.service.d
+printf '[Unit]\nWants=network-online.target\nAfter=network-online.target\n' | sudo tee /etc/systemd/system/postgresql@.service.d/cms.conf
+sudo systemctl daemon-reload
+```
+This is for the Debian and Ubuntu packages. Check it with a restart of the machine before go-live.
+
 **Before the restart**, make the account that sends the log, and the log folder:
 ```
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms-dblog
@@ -324,7 +332,7 @@ sudo -u postgres /opt/cms/cms-server migrate   -db "host=/var/run/postgresql dbn
 ```
 - Expected: each command ends without a message. Exit code 1 and a message means nothing is to be trusted until it is solved.
 - Both are safe to run again.
-- `bootstrap` also lets `cms_app` make temporary tables, which the check of a case needs. After a software update, run `bootstrap` again.
+- `bootstrap` also lets `cms_app` make temporary tables, which the check of a case needs. It is run again at each software update (section 6.4).
 - The path `/var/run/postgresql` is the one of PostgreSQL's packages on many systems. Check it with `SHOW unix_socket_directories;`.
 
 **Make the file that restores the table of open sign-ins** (section 13). Keep it with the backups:
@@ -333,14 +341,7 @@ sudo -u postgres pg_dump "host=/var/run/postgresql dbname=cms" --schema-only --t
 ```
 - Make it again after each software update that changes this table, as `cms_emergency` with `--role=cms_owner`.
 
-**A later software update** that changes the tables is run as `cms_emergency`, by the Lab Manager and the Auditor together (section 7), in a maintenance window:
-```
-read -rsp 'Password: ' PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
-/opt/cms/cms-server migrate -db "host=/var/run/postgresql dbname=cms user=cms_emergency"
-unset PGPASSWORD
-```
-- Keep the words `Password: ` in the command. In a session through the gateway they stop the password from being recorded (section 15).
-- Stop `cms-server` first and start the new one afterwards. It does not start on a database that is not up to date.
+**A later software update** is described in section 6.4.
 
 | Account | Used by |
 |---|---|
@@ -386,6 +387,63 @@ sudo -u postgres psql -d cms
 ```
 - Each password is typed by the person who will hold it.
 - The plain password does not go into the database log. Its scrambled form does, and the log is later sent to the Auditor.
+
+### 6.4 Updating to a new release
+Done in a maintenance window, with the person for the main server, the person for the Auditor server, the Lab Manager and the Auditor. Nobody works in the system meanwhile.
+
+1. Build the release (section 4), carry it to the servers and check `SHA256SUMS`. Run the commands below in the folder that holds the copy.
+2. **Back up both servers** (section 13): `sudo systemctl start cms-filecopy cms-backup` on Server 1, `sudo systemctl start cms-auditor-backup` on the Auditor server. See that no unit failed.
+3. **Auditor server first.** Stop, put the new program in place, prepare its database, start:
+```
+sudo systemctl stop cms-auditor cms-auditor-backup.timer
+sudo install -m 0755 cms-auditor /opt/cms/
+sudo rm -r /opt/cms/web-auditor && sudo cp -r web-auditor /opt/cms/
+sudo install -m 0644 VERSION /opt/cms/ && sudo chmod -R a+rX /opt/cms
+sudo cp systemd/cms-auditor.service systemd/cms-auditor-backup.service systemd/cms-auditor-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo -u postgres /opt/cms/cms-auditor install -db "host=/var/run/postgresql dbname=cms_auditor"
+sudo systemctl start cms-auditor cms-auditor-backup.timer
+journalctl -u cms-auditor -n 20
+```
+4. **Server 1.** Stop and put the new programs in place:
+```
+sudo systemctl stop cms-server cms-dblog cms-filecopy.timer cms-backup.timer
+sudo install -m 0755 cms-server /opt/cms/
+sudo rm -r /opt/cms/web && sudo cp -r web /opt/cms/
+sudo install -m 0644 VERSION /opt/cms/ && sudo chmod -R a+rX /opt/cms
+sudo cp systemd/cms-server.service systemd/cms-dblog.service systemd/cms-filecopy.service systemd/cms-filecopy.timer systemd/cms-backup.service systemd/cms-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+Your drop-ins stay.
+
+5. **Run `bootstrap` again.** It needs the PostgreSQL superuser, which section 8 closed. Open it for this one command, at the console, and close it again:
+```
+H=$(sudo sh -c 'ls /etc/postgresql/*/main/pg_hba.conf')     # the file of `SHOW hba_file;`
+sudo sed -i '1i local all postgres peer' "$H" && sudo systemctl reload postgresql
+sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms"
+sudo sed -i '1d' "$H" && sudo systemctl reload postgresql
+sudo -u postgres psql -d cms -c "SELECT 1"      # must be refused again
+```
+This raises alerts on the Auditor server. Note the time and the names of those present.
+
+6. **Change the tables**, as `cms_emergency` (section 7), and make the file of the open sign-ins again:
+```
+read -rs PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
+/opt/cms/cms-server migrate -db "host=/var/run/postgresql dbname=cms user=cms_emergency"
+pg_dump "host=/var/run/postgresql dbname=cms user=cms_emergency" --role=cms_owner --schema-only --table=public.sessions > sessions.sql
+unset PGPASSWORD
+```
+7. Check, then start:
+```
+sudo -u cms /opt/cms/cms-server check -config /etc/cms/cms-server.json
+sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer
+journalctl -u cms-server -u cms-dblog -n 20
+```
+8. Set a new password for the emergency account and seal it again (section 7).
+9. Put the new `cms-signer` on each officer's computer.
+
+- `cms-server` does not start on a database that is not up to date. A release may add entries to a configuration file: the program names a missing entry.
+- There is no step back to the release before. If an update fails, restore the backups of step 2 (section 13).
 
 ## 7. The emergency account, sealed in two halves
 
@@ -1312,6 +1370,19 @@ Expected: `.csv` log files, owner `postgres`, group `cms-dblog`, rights `-rw-r--
 | Restore drill | Built: section 13.1. A nightly run that fails is seen only with `systemctl --failed` |
 | Pages respond in time under load | **Not available yet (feature F9.3)** |
 | Administrator sessions are recorded, and no direct way is open | Built: section 15.7 |
+
+### 14.6 Starting again after a restart or a power cut
+The services and timers start by themselves. Nothing is typed, except the disk passphrase if the site has chosen that (section 2.1). Start the Auditor server first when both are off.
+
+1. On each server: `systemctl --failed` shows nothing, and `systemctl is-active` shows `active` for PostgreSQL (`postgresql@16-main`), `nftables`, and `cms-server` and `cms-dblog` or `cms-auditor`.
+2. On Server 1: `sudo -u cms /opt/cms/cms-server check -config /etc/cms/cms-server.json`, and `journalctl -u cms-server -b`.
+3. The storage and the second store are mounted: `findmnt <folder>`.
+4. Officers sign in again. The signing program is started again on each computer (section 12).
+5. A record that was being signed when the server stopped: open the custody history of the case. If the record is there, do not sign it again.
+
+- Blocks that could not reach the Auditor server are sent by themselves. No command is needed.
+- Expected alerts: the group of refused `postgres` sign-ins (section 8.2), and `no_comparison` for the time one server was away. A hold on a case or on the ledger is **not** expected: treat it as an incident.
+- If `postgresql@16-main` stays at `activating`, look at its newest log in `/var/log/cms-postgresql`, then `sudo systemctl restart postgresql@16-main`.
 
 ## 15. Access gateway for administrators
 Administrators reach Server 1, the storage and the database **only** through the gateway. Each session is recorded and copied to the Auditor server (ADR-038). Do this after sections 1 to 14.
