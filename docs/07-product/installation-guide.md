@@ -1574,10 +1574,43 @@ Open this port to the gateway only.
 
 ### 15.6 The gateway on Server 1 (hardware Option 1)
 **Not tried.** The person with root on Server 1 then controls the recording too.
-- The machine's own SSH service listens on `127.0.0.1` only (`ListenAddress 127.0.0.1`), with `sshd-managed.conf` and `AllowUsers *@127.0.0.1`.
-- The gateway's `sshd` listens on the internal address. In `ssh_config`, `HostName` of `server` is `127.0.0.1`.
-- In `server1.nft`, `define gateway` names the **administrators' computers**: port 22 on the network is the gateway. Do not load `gateway.nft`.
-- PostgreSQL sees Server 1's own address: use it in `pg_service.conf` (as `host`), in the `cms_admin_` line of section 8.1 and in the `admins` setting of the Auditor.
+
+Do sections 15.1 to 15.5 on Server 1, with these differences.
+
+| Where | Difference |
+|---|---|
+| 15.1, accounts | Make each administrator's account once, as in 15.1. The same account signs in to the gateway and, onwards, to Server 1 |
+| 15.1, ordinary SSH | **Do not turn it off.** The gateway connects onwards to it. Let it listen on `127.0.0.1` only: add `ListenAddress 127.0.0.1` to `10-cms-managed.conf` and write `AllowUsers *@127.0.0.1` there. Then run the commands of 15.3, step 3, **before** you start `cms-gateway-sshd` |
+| 15.2, `known_hosts` | The line of Server 1 begins with `127.0.0.1` |
+| `ssh_config` | `HostName` of `server` is `127.0.0.1` |
+| `sshd_config` of the gateway | `ListenAddress` is Server 1's address on the internal network |
+| Storage | `AllowUsers *@<Server 1 address>`; in `storage.nft`, `gateway` is Server 1's address |
+| Database | `host` in `pg_service.conf`, the `cms_admin_` line of section 8.1 and `admins` of the Auditor are **Server 1's own address** |
+| Auditor's firewall | The line for `gateway_listen` names Server 1's address |
+
+**Firewall.** Load **neither** `gateway.nft` **nor** `managed/server1.nft`. Change only `/etc/nftables.conf` of section 3, so that SSH is open to the administrators' computers and PostgreSQL is not:
+1. At the top: `define admin = { <administrators' computers> }`.
+2. In `chain input`, **replace** the line `ip saddr $admin tcp dport 5432 accept` with:
+```
+		ip saddr $admin tcp dport 22 accept         # the gateway
+```
+Do not add a line for `$gateway`. Sessions to the server and to the database stay inside Server 1.
+
+3. In `chain output`, add two lines above `reject`:
+```
+		ip daddr $auditor tcp dport 8447 accept     # the recordings
+		ip daddr $storage tcp dport 22 accept       # sessions on the storage
+```
+4. Check and load: `sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables`.
+- `gateway.nft` also limits what each recording account may reach. Without it those accounts can reach whatever Server 1 can reach.
+
+**Checks.** Use these in place of the command of 15.7:
+```
+cms-server gateway-check -open <Server 1>:22,<Server 1>:8443 -refused <Server 1>:5432,<storage>:22
+```
+- [ ] From an administrator's computer, `ssh <name>@<Server 1>` answers `Give one of: server, storage, database`. So port 22 on the network is the gateway.
+- [ ] On Server 1, `sudo ss -ltn` shows port 22 on `127.0.0.1` and on the internal address, and on no other address.
+- The other checks of 15.7 are the same.
 
 ### 15.7 Checks
 On each administrator's computer, with all servers running:
