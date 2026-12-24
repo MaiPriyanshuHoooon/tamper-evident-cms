@@ -58,7 +58,7 @@ export async function signComparison(reading: Reading, signal: AbortSignal): Pro
   }
 }
 
-function NewComparison({ onChanged }: { onChanged?: () => void }) {
+function NewComparison() {
   const [source, setSource] = useState("");
   const [readAt, setReadAt] = useState("");
   const [serverTime, setServerTime] = useState("");
@@ -94,15 +94,12 @@ function NewComparison({ onChanged }: { onChanged?: () => void }) {
         className="primary"
         icon="usb"
         signs
+        once
         disabled={!source.trim() || !readAt || !serverTime}
         resetKey={`${source} ${readAt} ${serverTime}`}
-        act={async () => {
-          // A datetime-local value leaves the seconds out when they are zero.
-          const read_at = `${readAt.length === 16 ? `${readAt}:00` : readAt}+05:30`;
-          const outcome = await signComparison({ source, read_at, server_time: serverTime }, leave());
-          if (outcome.ok) onChanged?.();
-          return outcome;
-        }}
+        // Nothing is read again here: the answer stays on the screen until the person selects "Refresh".
+        // A datetime-local value leaves the seconds out when they are zero.
+        act={() => signComparison({ source, read_at: `${readAt.length === 16 ? `${readAt}:00` : readAt}+05:30`, server_time: serverTime }, leave())}
       >
         Sign with DSC and record
       </ActionButton>
@@ -113,10 +110,12 @@ function NewComparison({ onChanged }: { onChanged?: () => void }) {
 export function ClockRecordsView({ missing, records, onChanged }: { missing: string; records: ClockRecord[]; onChanged?: () => void }) {
   return (
     <>
-      <PageHead trail="Oversight › Time comparison" title="Comparison with Indian Standard Time" />
+      <PageHead trail="Oversight › Time comparison" title="Comparison with Indian Standard Time">
+        {onChanged && <button type="button" className="btn" onClick={onChanged}>Refresh</button>}
+      </PageHead>
       <div className="stack">
         <ComparisonReminder month={missing} />
-        <NewComparison onChanged={onChanged} />
+        <NewComparison />
         <Card title="Comparisons, the newest first">
           <Table
             label="Comparisons of the server clock"

@@ -475,6 +475,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
           <Icon name={incident.released ? "check" : "warning"} size={16} />
           {incident.released ? `The hold of ${scope} was released` : `${caseName(incident.case_ref)} is on hold`}
         </span>
+        {onChanged && <button type="button" className="btn" onClick={onChanged}>Refresh</button>}
       </PageHead>
       <div className="columns">
         <div className="stack">
@@ -531,11 +532,8 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
                   signs
                   once
                   disabled={!read}
-                  act={async () => {
-                    const outcome = await signIncident(incident.alert, "hold.released", leave());
-                    if (outcome.ok) onChanged?.();
-                    return outcome;
-                  }}
+                  // Nothing is read again here: the answer stays on the screen until the Auditor selects "Refresh".
+                  act={() => signIncident(incident.alert, "hold.released", leave())}
                 >
                   Sign with DSC and release the hold
                 </ActionButton>

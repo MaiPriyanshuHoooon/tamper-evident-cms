@@ -416,6 +416,8 @@ Also built: the program watches the command log of the main database. An alert i
 - **Audit log:** every action and attempt, read-only. You can export a signed copy.
 
 ### Maintenance window (Auditor and Lab Manager)
+
+After you sign here, on the incident page or under **Time comparison**, the message that it was saved stays on the screen. Select **Refresh** to read the page again.
 Used for a software update or a planned restore.
 1. The Auditor opens **Maintenance** on the Auditor server's pages, writes what the work is for, who does it, the versions or migrations (for an update), the planned start and the planned end (at most 4 hours later), and selects **Sign with DSC**.
 2. The Lab Manager, on the main server, reads the strip at the top of the page, ticks that he or she agrees, and selects **Sign with DSC**. This must be done before the planned start.

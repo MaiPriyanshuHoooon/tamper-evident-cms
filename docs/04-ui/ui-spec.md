@@ -83,6 +83,7 @@ No mockup. Built from the cards, tables and buttons of the approved screens. To 
 | Dashboard of each role that signs; "Integrity checks" for the Auditor | "Waiting for your signature": the action, the case, who started it, the time it ends (IST) and a link "Open". "Started by you": the officer who signs next and a "Withdraw" button. "User changes to confirm". A "Refresh" button. Nothing is shown when nothing waits |
 | Page of one action | Every field that will be signed, the same as in the signing program's window; the signers in order, each "Signed" or "Awaiting"; "Sign" and "Refuse". "Refuse" asks first and is off while "Sign" is waiting. After either, both buttons are off |
 | Alerts of the Lab Manager | A "Refresh" button. After a release is signed, the answer stays until it is selected |
+| Incident, Maintenance and Time comparison pages; the maintenance signature card | A "Refresh" button. After a signature, the answer stays until it is selected |
 | Page of one user change | User ID, name, role, certificate fingerprint and whether the account stays open; "Sign". There is no "Refuse": a proposal that nobody confirms changes nothing |
 
 - The answer says whether the action was saved, with its block number, or whom it waits for and until when.

@@ -74,7 +74,13 @@ function title(w: WindowNow): string {
   return "Maintenance window is announced";
 }
 
-function LabSignature({ window: w, onChanged }: { window: WindowNow & { content: string }; onChanged?: () => void }) {
+type ToSign = WindowNow & { content: string };
+
+/** The window whose text the card shows: the one that waits, or else the one just signed, so that the answer stays. */
+export const cardToSign = (w: WindowNow | null, signed: ToSign | undefined): ToSign | undefined =>
+  w?.content ? { ...w, content: w.content } : signed;
+
+function LabSignature({ window: w, onSigned, onRefresh }: { window: ToSign; onSigned: () => void; onRefresh?: () => void }) {
   const [read, setRead] = useState(false);
   const leave = useLeaveSignal();
   return (
@@ -93,31 +99,40 @@ function LabSignature({ window: w, onChanged }: { window: WindowNow & { content:
           once
           disabled={!read}
           resetKey={w.content}
+          // Nothing is read again here: the answer stays on the screen until the officer selects "Refresh".
           act={async () => {
             const outcome = await signWindow(w.content, leave());
-            if (outcome.ok) onChanged?.();
+            if (outcome.ok) onSigned();
             return outcome;
           }}
         >
           Sign with DSC
         </ActionButton>
+        {onRefresh && <button type="button" className="btn" onClick={onRefresh}>Refresh</button>}
       </div>
     </section>
   );
 }
 
 export function MaintenanceView({ window: w, role, onChanged }: { window: WindowNow | null; role: Role; onChanged?: () => void }) {
-  if (!w) return null;
+  const [signed, setSigned] = useState<ToSign>();
+  const toSign = cardToSign(w, signed);
+  if (!w && !toSign) return null;
   return (
     <>
-      <Banner icon="server" title={title(w)}>
-        From {formatDateTime(w.from)} until {formatDateTime(w.until)} at the latest (IST).
-        {w.workers ? ` Who works: ${w.workers}.` : ""}
-        {w.what ? ` For: ${w.what}.` : ""}
-        {w.versions ? ` Versions or migrations: ${w.versions}.` : ""}
-        {w.open ? " No case action can be saved until it ends." : ""}
-      </Banner>
-      {role === "lab_manager" && w.content && <LabSignature window={{ ...w, content: w.content }} onChanged={onChanged} />}
+      {w && (
+        <Banner icon="server" title={title(w)}>
+          From {formatDateTime(w.from)} until {formatDateTime(w.until)} at the latest (IST).
+          {w.workers ? ` Who works: ${w.workers}.` : ""}
+          {w.what ? ` For: ${w.what}.` : ""}
+          {w.versions ? ` Versions or migrations: ${w.versions}.` : ""}
+          {w.open ? " No case action can be saved until it ends." : ""}
+        </Banner>
+      )}
+      {role === "lab_manager" && toSign && (
+        <LabSignature window={toSign} onSigned={() => setSigned(toSign)}
+          onRefresh={onChanged && (() => { setSigned(undefined); onChanged(); })} />
+      )}
     </>
   );
 }
@@ -160,7 +175,7 @@ const NOTHING = { what: "", workers: "", versions: "", from: "", until: "" };
 /** A `datetime-local` value is a time in IST. */
 const ist = (local: string) => (local ? `${local}:00+05:30` : "");
 
-function NewWindow({ onChanged }: { onChanged?: () => void }) {
+function NewWindow() {
   const [f, setF] = useState(NOTHING);
   const leave = useLeaveSignal();
   const complete = FIELDS.every(([name, , , required]) => !required || f[name].trim() !== "");
@@ -182,13 +197,10 @@ function NewWindow({ onChanged }: { onChanged?: () => void }) {
         className="primary"
         icon="usb"
         signs
+        once
         disabled={!complete}
         resetKey={JSON.stringify(f)}
-        act={async () => {
-          const outcome = await signAtAuditor({ ...f, from: ist(f.from), until: ist(f.until) }, leave());
-          if (outcome.ok) onChanged?.();
-          return outcome;
-        }}
+        act={() => signAtAuditor({ ...f, from: ist(f.from), until: ist(f.until) }, leave())}
       >
         Sign with DSC
       </ActionButton>
@@ -203,18 +215,23 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
 }) {
   const leave = useLeaveSignal();
   const agreed = !!w && (w.signers?.length ?? 0) >= 2;
+  // The end has been signed here: its card stays, with the answer, until "Refresh".
+  const [ending, setEnding] = useState(false);
   return (
     <>
-      <PageHead trail="Oversight › Maintenance" title="Maintenance window" />
+      <PageHead trail="Oversight › Maintenance" title="Maintenance window">
+        {onChanged && <button type="button" className="btn" onClick={() => { setEnding(false); onChanged(); }}>Refresh</button>}
+      </PageHead>
       <div className="stack">
-        {agreed && !w.ended && (
+        {((agreed && !w.ended) || ending) && (
           <Card title="End the window" note="Both sign. Without it the window ends at its planned end.">
             <ActionButton
               icon="usb"
               signs
+              once
               act={async () => {
                 const outcome = await signAtAuditor({ end: true }, leave());
-                if (outcome.ok) onChanged?.();
+                if (outcome.ok) setEnding(true);
                 return outcome;
               }}
             >
@@ -228,7 +245,7 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
             A new proposal takes its place.
           </Note>
         )}
-        {!agreed && <NewWindow onChanged={onChanged} />}
+        {!agreed && <NewWindow />}
         <Card title="Windows, the newest first">
           <Table
             label="Maintenance windows"
