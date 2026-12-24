@@ -133,6 +133,7 @@ def go_tests(root, folder):
     """Every Go test of the source with its result, and the packages that failed."""
     module = re.search(r"^module (\S+)", read(os.path.join(root, "server/go.mod")), re.M).group(1)
     results, skipped_parts, failed_packages = {}, set(), []
+    worst = ["passed", "skipped", "failed"].index
     with open(os.path.join(folder, "go.jsonl"), encoding="utf-8") as f:
         for line in f:
             if not line.startswith("{"):
@@ -147,8 +148,9 @@ def go_tests(root, folder):
             elif "/" in test:
                 if action == "skip":
                     skipped_parts.add((package, test.split("/")[0]))
-            else:
-                results[package, test] = {"pass": "passed", "fail": "failed", "skip": "skipped"}[action]
+            else:  # one name can be that of two tests: one of the package and one of its _test package
+                result = {"pass": "passed", "fail": "failed", "skip": "skipped"}[action]
+                results[package, test] = max(result, results.get((package, test), "passed"), key=worst)
     tests = []
     for path in tracked(root, r"^server/.*_test\.go$"):
         if "/testdata/" in path:

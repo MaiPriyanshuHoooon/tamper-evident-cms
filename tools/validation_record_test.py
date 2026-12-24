@@ -167,6 +167,17 @@ class Record(unittest.TestCase):
         self.assertNotIn("page (FR-AAA-01)", page)
         self.assertIn("<tr><td>not run</td><td>web</td><td>web/src/a.test.ts</td>", page)
 
+    def test_the_worst_result_of_tests_with_one_name_counts_FR_LAB_07(self):
+        # A package and its _test package may each have a test of one name.
+        self.write("server/a/x_test.go", "package a_test\nfunc TestOne_FR_AAA_01(t *testing.T) {}\n")
+        self.commit("the same name twice")
+        for first, second, worst in (("skip", "pass", "skipped"), ("fail", "pass", "failed"),
+                                     ("fail", "skip", "failed"), ("pass", "skip", "skipped")):
+            shutil.rmtree(self.folder, ignore_errors=True)
+            self.results(go=[event(first, "TestOne_FR_AAA_01"), event(second, "TestOne_FR_AAA_01")])
+            tests, _ = v.go_tests(self.root, self.folder)
+            self.assertEqual({t.result for t in tests if t.name == "TestOne_FR_AAA_01"}, {worst}, (first, second))
+
     def test_a_draft_is_marked_FR_LAB_07(self):
         self.results(draft=True)
         self.assertIn("DRAFT. Not for signature.", self.make()[0])
