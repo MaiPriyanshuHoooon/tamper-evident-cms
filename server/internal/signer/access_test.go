@@ -284,15 +284,15 @@ func TestSigner_PairRefusesAChallengeThatCouldBeContent_FR_SIG_04(t *testing.T) 
 		"starts with a brace":    []byte("{" + good),
 		"empty":                  {},
 		"random bytes":           bytes.Repeat([]byte{7}, 32),
-		"no prefix":              []byte(strings.TrimPrefix(good, "cms-sign-in:v1:")),
-		"other prefix":           []byte("cms-release:v1:" + strings.TrimPrefix(good, "cms-sign-in:v1:")),
+		"no prefix":              []byte(strings.TrimPrefix(good, "cms-sign-in:v2:sign-in:"+cmsOrigin+":")),
+		"other prefix":           []byte("cms-release:v1:" + strings.TrimPrefix(good, "cms-sign-in:v2:sign-in:"+cmsOrigin+":")),
 		"too short":              []byte(good[:len(good)-2]),
 		"too long":               []byte(good + "00"),
 		"content after":          []byte(good + string(comment(t))),
-		"upper case hex":         []byte("cms-sign-in:v1:" + strings.Repeat("AB", 32)),
-		"not hex":                []byte("cms-sign-in:v1:" + strings.Repeat("zz", 32)),
+		"upper case hex":         []byte("cms-sign-in:v2:sign-in:" + cmsOrigin + ":" + strings.Repeat("AB", 32)),
+		"not hex":                []byte("cms-sign-in:v2:sign-in:" + cmsOrigin + ":" + strings.Repeat("zz", 32)),
 		"newline after the hex":  []byte(good + "\n"),
-		"prefix only, no random": []byte("cms-sign-in:v1:"),
+		"prefix only, no random": []byte("cms-sign-in:v2:sign-in:" + cmsOrigin + ":"),
 	} {
 		w := r.page("POST", "/v1/pair", map[string]any{"challenge": c})
 		if !refused(w) {

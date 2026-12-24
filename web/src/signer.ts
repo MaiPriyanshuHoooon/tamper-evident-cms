@@ -133,7 +133,15 @@ export interface Signed {
 /** Opens a sitting: the officer types the PIN in the program, which signs the challenge. */
 export async function pair(challenge: string, signal: AbortSignal): Promise<Signed> {
   bearer = "";
-  const path = await ask("/v1/pair", { challenge }, signal);
+  let path: string;
+  try {
+    path = await ask("/v1/pair", { challenge }, signal);
+  } catch (e) {
+    // A program of before the challenge named its server says only this to the current form.
+    if (e instanceof SignerError && e.message.endsWith("this is not a sign-in challenge"))
+      throw new SignerError("refused", "The signing program on this computer is too old for this server. Install its current version, then try again.");
+    throw e;
+  }
   const a = await answerTo<Answer & Signed & { session: string }>(path, signal);
   bearer = a.session;
   return { chain: a.chain, signature: a.signature };

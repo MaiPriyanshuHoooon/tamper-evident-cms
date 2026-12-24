@@ -315,7 +315,7 @@ func TestRoutes_OnlyTheTwoSignInRoutesArePublic_FR_AUTH_03(t *testing.T) {
 
 func TestChallenge_FixedFormAndFreshEachTime_FR_AUTH_01(t *testing.T) {
 	e := newSignInEnv(t)
-	form := regexp.MustCompile(`^cms-sign-in:v1:[0-9a-f]{64}$`)
+	form := regexp.MustCompile(`^cms-sign-in:v2:sign-in:https://cms\.test:[0-9a-f]{64}$`)
 	seenID, seen := map[string]bool{}, map[string]bool{}
 	for i := 0; i < 20; i++ {
 		c := e.challenge(addrA)

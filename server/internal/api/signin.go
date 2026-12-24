@@ -80,7 +80,7 @@ func giveChallenge(w http.ResponseWriter, r *http.Request, cfg Config, store *ch
 	if !ownPage(w, r, cfg.Origin) {
 		return
 	}
-	id, raw, ok := store.issue(address(r), cfg.Now())
+	id, raw, ok := store.issue(address(r), cfg.Origin, cfg.Now())
 	if !ok {
 		tooMany(w, 0)
 		return

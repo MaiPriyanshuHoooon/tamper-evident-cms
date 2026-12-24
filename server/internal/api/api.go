@@ -118,7 +118,7 @@ func Routes(cfg Config) []Route {
 
 // signInRoutes are sign-in, sign-out and "who am I", for the roles that may use these pages.
 func signInRoutes(cfg Config, roles []auth.Role) []Route {
-	s := &signIns{cfg: cfg, accounts: cfg.accounts(), challenges: newChallenges(), failures: newLimiter()}
+	s := &signIns{cfg: cfg, accounts: cfg.accounts(), challenges: newChallenges(forSignIn), failures: newLimiter()}
 	return []Route{
 		{Method: "POST", Path: "/api/sign-in/challenge", Public: true, Quiet: true, Handle: s.challenge},
 		{Method: "POST", Path: "/api/sign-in", Public: true, Handle: s.signIn},

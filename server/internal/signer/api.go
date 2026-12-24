@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -62,9 +63,13 @@ type answer struct {
 	Removed *bool `json:"removed,omitempty"`
 }
 
-// The exact form of a sign-in challenge. It can never be read as ledger content,
-// which starts with "{", so sign-in cannot be used to sign a record.
-var challengeForm = regexp.MustCompile(`^cms-sign-in:v1:[0-9a-f]{64}$`)
+// The exact form of a sign-in challenge: its purpose, the server it is for, and
+// random characters. It can never be read as ledger content, which starts with
+// "{", so sign-in cannot be used to sign a record.
+var challengeForm = regexp.MustCompile(`^cms-sign-in:v2:(sign-in|set-up):(https://[^/ ]+):[0-9a-f]{64}$`)
+
+// oldChallengeForm is the form that named no server.
+var oldChallengeForm = regexp.MustCompile(`^cms-sign-in:v1:[0-9a-f]{64}$`)
 
 func reply(w http.ResponseWriter, a answer) {
 	w.Header().Set("Content-Type", "application/json")
@@ -159,8 +164,20 @@ func (p *Program) askPair(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, 4<<10, &in) {
 		return
 	}
-	if !challengeForm.Match(in.Challenge) {
-		http.Error(w, "this is not a sign-in challenge", http.StatusUnprocessableEntity)
+	m := challengeForm.FindSubmatch(in.Challenge)
+	refusal := ""
+	switch {
+	case oldChallengeForm.Match(in.Challenge):
+		refusal = "the server asks in an old form that does not name it: the server must be updated"
+	case m == nil:
+		refusal = "this is not a sign-in challenge"
+	// The server that the challenge names must be the one whose page asks, or a server could pass on the
+	// challenge of another and take the signature (M6 A6).
+	case string(m[2]) != r.Header.Get("Origin"):
+		refusal = fmt.Sprintf("this sign-in is for another server (%q), not for the page that asks", m[2])
+	}
+	if refusal != "" {
+		http.Error(w, refusal, http.StatusUnprocessableEntity)
 		return
 	}
 	p.enter()

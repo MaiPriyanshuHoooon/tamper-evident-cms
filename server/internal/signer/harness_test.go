@@ -366,7 +366,7 @@ func (r *rig) notDone(kind, id string) {
 func challenge() []byte {
 	var b [32]byte
 	rand.Read(b[:])
-	return []byte(fmt.Sprintf("cms-sign-in:v1:%x", b))
+	return []byte(fmt.Sprintf("cms-sign-in:v2:sign-in:%s:%x", cmsOrigin, b))
 }
 
 func (r *rig) askPair(c []byte) string {

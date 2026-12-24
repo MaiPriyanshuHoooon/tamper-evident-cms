@@ -71,7 +71,7 @@ func SetupRoutes(cfg Config) []Route {
 func newSetup(cfg Config) *setup {
 	return &setup{cfg: cfg, accounts: cfg.accounts(), lists: &auth.RevocationLists{DB: cfg.DB},
 		prepared:   newHeld[preparedStep](preparedLife, preparedPerAddress, preparedAtOnce),
-		challenges: newChallenges(), failures: newLimiter(),
+		challenges: newChallenges(forSetUp), failures: newLimiter(),
 		pending: pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}}}
 }
 

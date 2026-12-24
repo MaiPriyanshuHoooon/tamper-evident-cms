@@ -100,17 +100,28 @@ func (h *held[T]) take(id string, now time.Time) (value T, ok bool) {
 	return o.value, true
 }
 
-type challenges struct{ *held[[]byte] }
+// The purposes of a challenge, as its text names them.
+const (
+	forSignIn = "sign-in"
+	forSetUp  = "set-up"
+)
 
-func newChallenges() *challenges {
-	return &challenges{newHeld[[]byte](challengeLife, challengesPerIP, challengesAtOnce)}
+type challenges struct {
+	*held[[]byte]
+	purpose string
 }
 
-// issue makes a challenge in the form the signing program signs. It refuses
-// when the address or the whole store is full.
-func (c *challenges) issue(address string, now time.Time) (id string, raw []byte, ok bool) {
+func newChallenges(purpose string) *challenges {
+	return &challenges{newHeld[[]byte](challengeLife, challengesPerIP, challengesAtOnce), purpose}
+}
+
+// issue makes a challenge in the form the signing program signs. It names its
+// purpose and server, the address of the pages that may ask for its signature,
+// so that a signature made for one server is no use at another (M6 A6). It
+// refuses when the address or the whole store is full.
+func (c *challenges) issue(address, server string, now time.Time) (id string, raw []byte, ok bool) {
 	id = hex.EncodeToString(random32())
-	raw = []byte("cms-sign-in:v1:" + hex.EncodeToString(random32()))
+	raw = []byte("cms-sign-in:v2:" + c.purpose + ":" + server + ":" + hex.EncodeToString(random32()))
 	if !c.put(id, raw, address, now) {
 		return "", nil, false
 	}

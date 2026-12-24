@@ -205,6 +205,9 @@ type view struct {
 	Holder  []part
 	Cert    []part
 	Asked   string
+	// Of the sign-in: what the challenge is for, and of which server.
+	Purpose string
+	Server  string
 
 	Contents []shown
 	Files    []fileRow
@@ -335,6 +338,9 @@ func (p *Program) look() (v view, pickFrom bool) {
 	switch q.kind {
 	case kindPair:
 		v.Kind, v.NeedPIN, v.Asked = "pair", true, showTime(q.at)
+		if m := challengeForm.FindSubmatch(q.challenge); m != nil { // askPair took no other form
+			v.Purpose, v.Server = string(m[1]), string(m[2])
+		}
 		p.holder(&v)
 	case kindSign:
 		v.Kind, v.NeedPIN = "sign", !p.unlocked

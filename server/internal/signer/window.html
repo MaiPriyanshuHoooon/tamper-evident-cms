@@ -27,7 +27,7 @@
 <h1>Unlock your DSC token</h1>
 <p class="muted">Asked when you sign in or set up your account, and again after the token has locked.</p>
 {{template "holder" .}}
-<div class="line"><div class="mark" aria-hidden="true">IN</div><div><p>Requested by: sign-in or set-up on the Case Management System</p><p class="muted">{{.Asked}}</p></div></div>
+<div class="line"><div class="mark" aria-hidden="true">IN</div><div><p>Requested by: {{.Purpose}} on <b>{{.Server}}</b></p><p class="muted">{{.Asked}}</p></div></div>
 <form method="post" action="{{.Action}}">
 <input type="hidden" name="request" value="{{.Request}}">
 {{template "pin"}}
