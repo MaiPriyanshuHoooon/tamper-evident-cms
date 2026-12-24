@@ -23,7 +23,7 @@ You can do this once your user record has been proposed and confirmed by two peo
 *Sign-in works on an installed server (F5.5). Set your password and authenticator device once, before your first sign-in (section 1.0).*
 1. Insert your DSC token and start the CMS Signing Program.
 2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
-3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it. You can put the token in after the program has started.
+3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it. You can put the token in after the program has started. The window shows what the PIN is asked for (sign-in or set-up) and the address of the server. Check that it is the address of the page you are using. A signing program of an older version is refused with a message: ask your administrator to install the current one.
 4. The page shows "Waiting for your DSC…", then "Checking…". To stop, select **Cancel and start again**. The program's window then asks for nothing more. The same happens when you leave the screen, close the page or load it again: a PIN typed in the old window is not used.
 5. If sign-in is refused, check your details and try again. The message is the same whichever detail was wrong. After too many tries you are asked to wait.
 
@@ -116,7 +116,7 @@ The screens show the records of the system. No list is split into pages by the s
 - A case returned to you is shown as "Returned to the unit". It is always listed, also in a long table.
 - Select a case number to open its custody history.
 - A dash (—) means nothing is recorded.
-- A released report is collected under **Reports ready**, through the signing program (2.4).
+- A released report is collected under **Reports ready**, through the signing program (2.4). The Auditor server answers one officer at most 60 times an hour for this.
 
 **Custody history.** Enter the case reference and select **Open**.
 - **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
@@ -346,11 +346,11 @@ You sign in on the Auditor server, at its own address, with your user ID, a pass
 
 Also built: every 30 seconds the program compares the main database with the Auditor's copy, and every hour it checks everything and signs a checkpoint. A difference, or no finished comparison for 60 seconds, is stored as an alert on the Auditor server. The alert names the block, or the record and field, with the right value and the value found. When a new list of cancelled DSCs is loaded, the next hourly check looks at every stored signature again. A certificate that was cancelled before a record was saved is named, even if the list came later. Such a list that arrived after the record was receipted puts nothing on hold; the alert says **withdrawn by a later list** and names the records, so that the officers can decide what to do. The case still opens, work on it goes on and its court package can still be made. An officer whose DSC is cancelled can sign nothing new.
 
-**Holds.** When a check finds a difference, the program puts the case on hold at once. A difference that belongs to no single case puts the whole ledger on hold. The main server then refuses every step. The hold ends only when the records are right again, an incident record is written, and the Auditor and then the Lab Manager have signed the release. An evidence file that is changed, missing or cannot be read also puts on hold every case that names it. If the storage holds none of the files at all and not its mark, the alert says that the storage cannot be read, and nothing is put on hold: check that the disk is mounted. When an alert about the database log, or about a case that failed its check, is stored, the full check starts at once, without waiting for the hour.
+**Holds.** When a check finds a difference, the program puts the case on hold at once. A difference that belongs to no single case puts the whole ledger on hold. So does a difference that names a case the Auditor does not know, differences in more than 50 cases at once, and a record, value or table of the main database that cannot be read. The main server then refuses every step. The hold ends only when the records are right again, an incident record is written, and the Auditor and then the Lab Manager have signed the release. An evidence file that is changed, missing or cannot be read also puts on hold every case that names it. If the storage holds none of the files at all and not its mark, the alert says that the storage cannot be read, and nothing is put on hold: check that the disk is mounted. When an alert about the database log, or about a case that failed its check, is stored, the full check starts at once, without waiting for the hour.
 
 Also built:
 - **Audit log.** Every action and every refused attempt is recorded with the user, role, computer, time and result, and kept on the Auditor server. An entry that is missing, or that has waited more than 5 minutes, is an alert. So is a record that waited more than 5 minutes for the Auditor's receipt, once for one outage.
-- **Stored files.** Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. A changed, missing or unreadable file is an alert and a hold. The files of a case on hold are read every night.
+- **Stored files.** Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. A changed, missing or unreadable file is an alert and a hold. The files of a case on hold are read every night. If no check of the files has finished for 48 hours, that is an alert too. **Integrity checks** shows when the last one finished.
 - **Second copy of the files.** Server 1 copies new files every night to a second store. The Auditor server reads that store too. A copy that is missing after 36 hours, changed or unreadable is an alert.
 - **Clocks.** A difference of more than 60 seconds between the two servers is an alert.
 

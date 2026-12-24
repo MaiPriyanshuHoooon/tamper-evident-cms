@@ -88,7 +88,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **RFC 6962**: the Certificate Transparency standard whose Merkle tree hashing we follow (leaf prefix 0x00, node prefix 0x01).
 - **Roles**: Investigating Officer, Lab Manager, Team Lead, Analyst, Auditor, Super Admin. Each user has exactly one. The Super Admin sees no case content; its database account may only view health figures.
 - **Session action** [L 16]: a recorded action that changes no record, custody or decision: the report download at step 10, and comments. It is a ledger block with the number of the sign-in record in place of a DSC signature, marked "session". The Auditor receipts it, checks the role, case, state and time, and refuses a session block for any action that needs the DSC.
-- **Sign-in challenge** [L 02]: a line of random text the server makes for one sign-in. The officer's DSC token signs it, which shows that the token is there now. It works once, for 10 minutes.
+- **Sign-in challenge** [L 02]: a line of text the server makes for one sign-in or set-up. It names that purpose and the server, and ends in random characters. The officer's DSC token signs it, which shows that the token is there now. It works once, for 10 minutes.
+- **Unworkable record**: a record that the Auditor holds and cannot turn into table rows, for example one with a character the database cannot store. It is alerted and puts the whole ledger on hold once.
 - **Sign-in limit** [L 26]: after several wrong tries in 15 minutes, further tries are refused for a while.
 - **Sign-in record**: the permanent row made for every successful sign-in, with its number, the user, the time and the address. It is never changed or removed.
 - **SDS / SRS**: Software Design Specification (how it works inside) / Software Requirements Specification (what it shall do).

@@ -38,5 +38,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [036](ADR-036-reopening-a-released-case.md) | A released case is reopened by one signed block, and nothing earlier changes | Proposed 2026-12-23 |
 | [038](ADR-038-access-gateway-openssh-sudo.md) | The access gateway is OpenSSH and sudo, and the Auditor server keeps the recordings | Proposed 2026-12-24 |
 | [039](ADR-039-validation-record.md) | The validation record is a printed document that people sign, not an action in the system | Proposed 2026-12-24 |
+| [039](ADR-039-challenge-of-one-server-and-unreadable-records.md) | A sign-in names its server, and what cannot be read holds the ledger | Proposed 2026-12-24 |
 
 Template: copy any ADR and keep the four headings.
