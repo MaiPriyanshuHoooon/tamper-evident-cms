@@ -78,28 +78,30 @@ function LabSignature({ window: w, onChanged }: { window: WindowNow & { content:
   const [read, setRead] = useState(false);
   const leave = useLeaveSignal();
   return (
-    <div className="card-foot receipt">
-      <label className="confirm">
-        <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
-        {w.closing
-          ? "I agree that the maintenance work is finished and the window is closed now."
-          : "I agree to this maintenance window. No case action can be saved inside it."}
-      </label>
-      <ActionButton
-        className="primary"
-        icon="usb"
-        once
-        disabled={!read}
-        resetKey={w.content}
-        act={async () => {
-          const outcome = await signWindow(w.content, leave());
-          if (outcome.ok) onChanged?.();
-          return outcome;
-        }}
-      >
-        Sign with DSC
-      </ActionButton>
-    </div>
+    <section className="card">
+      <div className="card-foot receipt">
+        <label className="confirm">
+          <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
+          {w.closing
+            ? "I agree that the maintenance work is finished and the window is closed now."
+            : "I agree to this maintenance window. No case action can be saved inside it."}
+        </label>
+        <ActionButton
+          className="primary"
+          icon="usb"
+          once
+          disabled={!read}
+          resetKey={w.content}
+          act={async () => {
+            const outcome = await signWindow(w.content, leave());
+            if (outcome.ok) onChanged?.();
+            return outcome;
+          }}
+        >
+          Sign with DSC
+        </ActionButton>
+      </div>
+    </section>
   );
 }
 
@@ -216,6 +218,12 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
               Sign the end of the window with DSC
             </ActionButton>
           </Card>
+        )}
+        {w && !agreed && (
+          <Note icon="clock">
+            A window from {formatDateTime(w.from)} is signed by the Auditor and waits for the Lab Manager, on the main server.
+            A new proposal takes its place.
+          </Note>
         )}
         {!agreed && <NewWindow onChanged={onChanged} />}
         <Card title="Windows, the newest first">
