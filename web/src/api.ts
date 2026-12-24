@@ -95,6 +95,7 @@ const codes: Record<string, string> = {
   not_released: "The reports of this case are not released, so no court package or certificate can be made.",
   not_checked: "The Auditor server has not yet checked the newest record of this case. A check has been asked for. Try again in a few minutes.",
   awaiting_auditor: "A record of this case has not reached the Auditor server yet. Try again in a few minutes.",
+  record_damaged: "A stored record of a case cannot be read, so the figures cannot be worked out; tell the Auditor.",
   case_changed: "A record was added while the case was being checked. Open the page again.",
   list_unreadable: "This file is not a list of cancelled certificates that the system can use.",
   list_issuer: "The list is not signed by the authority whose certificate was given, or the system does not trust that authority.",

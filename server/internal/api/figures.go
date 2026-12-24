@@ -6,6 +6,8 @@ package api
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -15,6 +17,9 @@ import (
 )
 
 const monthLayout = "2006-01"
+
+var figuresDamaged = refusal{http.StatusConflict, "record_damaged",
+	"A stored record of a case cannot be read, so the figures cannot be worked out; tell the Auditor."}
 
 // monthBlocks reads every block of each case that has a block saved from $1 up to $2. The expression is that of
 // the index ledger_blocks_saved.
@@ -56,6 +61,12 @@ func (l *lists) figures(w http.ResponseWriter, r *http.Request, _ *auth.Session)
 			return nil, err
 		}
 		figures, err := workflow.MonthFigures(blocks, from, to)
+		// One record that cannot be read stops all the figures: a part of them would be wrong. The page says why;
+		// which record it is goes to the server's log.
+		if errors.Is(err, ledger.ErrDamagedBlock) {
+			slog.Error("api: figures", "err", err)
+			return nil, figuresDamaged
+		}
 		if err != nil {
 			return nil, err
 		}
