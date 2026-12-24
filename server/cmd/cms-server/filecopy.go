@@ -46,6 +46,11 @@ func copyFiles(ctx context.Context, configPath string) (err error) {
 	}
 	defer func() { err = hide(errors.Join(err, conn.Close())) }()
 	store := &storage.Store{Dir: c.Storage, DB: conn}
+	release, err := lockStore(c.Storage, false)
+	if err != nil {
+		return fmt.Errorf("filecopy did not finish: %w", err)
+	}
+	defer release()
 	done, err := store.CopyTo(ctx, c.SecondStorage, func(sha string, err error) {
 		fmt.Fprintf(os.Stderr, "cms-server: filecopy: file %s: %v\n", sha, err)
 	})

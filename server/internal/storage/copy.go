@@ -1,7 +1,7 @@
 package storage
 
 // The second write-once store (NFR-AVL-02): the nightly copy of the evidence files, and putting one lost file
-// back. Nothing in either store is ever replaced or removed.
+// back. Nothing here replaces or removes a file; only an erasure removes one (erase.go).
 //
 // limit: a copy is read back through the operating system, which may answer from its memory and not from the
 // disk of the second store. The Auditor's own reading of the second store is the later check.
@@ -65,6 +65,10 @@ func (s *Store) CopyTo(ctx context.Context, second string, fault func(sha string
 			return out, err
 		}
 	}
+	erased, err := s.erased(ctx)
+	if err != nil {
+		return out, fmt.Errorf("storage: read the list of erased files: %w", err)
+	}
 	// The list is read whole, so that no transaction is open while files are copied.
 	files, err := s.list(ctx)
 	if err != nil {
@@ -73,6 +77,9 @@ func (s *Store) CopyTo(ctx context.Context, second string, fault func(sha string
 	out.Files = len(files)
 	pace := NewPace(ctx)
 	for _, f := range files {
+		if erased[f.SHA256] && s.gone(f.SHA256, second) {
+			continue
+		}
 		copied, err := s.copyOne(pace, f, second)
 		if ctx.Err() != nil {
 			return out, ctx.Err()
@@ -106,6 +113,16 @@ func (s *Store) list(ctx context.Context) (files []File, err error) {
 		files = append(files, f)
 	}
 	return files, rows.Err()
+}
+
+// gone reports that neither store has anything under the name of sha.
+func (s *Store) gone(sha [32]byte, second string) bool {
+	for _, p := range []string{s.pathOf(sha), filepath.Join(second, hex.EncodeToString(sha[:]))} {
+		if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+	}
+	return true
 }
 
 // copyOne sees to it that one file is in both stores, by name and size, and copies it when the second has none.

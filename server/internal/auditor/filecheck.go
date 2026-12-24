@@ -18,6 +18,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -84,8 +85,14 @@ type FileCheck struct {
 
 // namedFile is a stored file that the Auditor's blocks name.
 type namedFile struct {
+	// cases are those that still need the file: an erased case is left out while another case names it too.
 	cases []string
-	since time.Time // when the Auditor received the first block that names it
+	since time.Time // when the Auditor received the first block of those cases that names it
+	// done says that every case that names the file has an erasure order that this server has receipted
+	// (FR-RET-02). A store can then rightly be without it.
+	done bool
+	// erased says done, and that the file is no court order: it is not looked for, and raises nothing when gone.
+	erased bool
 }
 
 // CheckFiles is one night's run over the folder dir, and over SecondDir when it is set. It holds no lock and no
@@ -184,6 +191,7 @@ func (a *Auditor) dueInStore(ctx context.Context, dir string, second bool, named
 	var all, absent, others []string
 	for sha, f := range named {
 		switch {
+		case f.erased && !there[sha]:
 		case !second || there[sha]:
 			all = append(all, sha)
 		case a.now().Sub(f.since) > copyWait && last[sha].result != whatMissing:
@@ -236,6 +244,16 @@ func (a *Auditor) readFiles(ctx context.Context, pace *storage.Pace, dir string,
 		result, err := readStored(ctx, pace, filepath.Join(dir, sha), sha)
 		if err != nil {
 			return out, sha, err
+		}
+		if result == whatMissing {
+			// An erasure can be ordered and the file removed while the run goes on.
+			now, err := a.namedFiles(ctx)
+			if now == nil {
+				return out, err
+			}
+			if now[sha].erased {
+				continue
+			}
 		}
 		f := FileResult{SHA256: sha, Result: result, Cases: named[sha].cases}
 		if err := a.storeFile(ctx, second, f); err != nil {
@@ -350,7 +368,9 @@ func (a *Auditor) isStore(dir string, second bool, there map[string]bool, named 
 		if there[sha] {
 			return nil
 		}
-		expected = expected || !second || a.now().Sub(f.since) > copyWait
+		// A store from which the files of erased cases are gone is empty by right: they are not expected, and nor
+		// is the court order that stays for them.
+		expected = expected || !f.done && (!second || a.now().Sub(f.since) > copyWait)
 	}
 	if !expected {
 		return nil
@@ -367,10 +387,14 @@ func (a *Auditor) isStore(dir string, second bool, there map[string]bool, named 
 func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) {
 	named := map[string]namedFile{}
 	var unread []error
+	erased := map[string]bool{}                // the cases with a receipted erasure order
+	orders := map[string]bool{}                // the files of court orders, which are kept
+	since := map[string]map[string]time.Time{} // by file and case: when the case first named it
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		var envelope []byte
 		var at time.Time
-		if err := rows.Scan(&envelope, &at); err != nil {
+		var receipted bool
+		if err := rows.Scan(&envelope, &at, &receipted); err != nil {
 			return err
 		}
 		b, err := ledger.FromEnvelope(envelope)
@@ -384,20 +408,46 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 		}
 		for _, sha := range shas {
 			name := hex.EncodeToString(sha[:])
-			f, ok := named[name]
-			if !ok || at.Before(f.since) {
-				f.since = at
+			if since[name] == nil {
+				since[name] = map[string]time.Time{}
 			}
-			if !slices.Contains(f.cases, b.CaseRef) {
-				f.cases = append(f.cases, b.CaseRef)
-				slices.Sort(f.cases)
+			if first, ok := since[name][b.CaseRef]; !ok || at.Before(first) {
+				since[name][b.CaseRef] = at
 			}
-			named[name] = f
+		}
+		// An order held back without a receipt, during a hold, excuses nothing.
+		o, err := workflow.ReadErasure(b)
+		if err != nil {
+			unread = append(unread, fmt.Errorf("case %s: %w", b.CaseRef, err))
+			return nil
+		}
+		if o != nil && receipted {
+			erased[b.CaseRef] = true
+			if o.Order != nil {
+				orders[hex.EncodeToString(o.Order[:])] = true
+			}
 		}
 		return nil
-	}, `SELECT envelope, received_at FROM public.blocks WHERE case_ref IS NOT NULL ORDER BY case_ref, case_seq`)
+	}, `SELECT b.envelope, b.received_at, r.n IS NOT NULL FROM public.blocks b LEFT JOIN public.receipts r ON r.n = b.n
+		WHERE b.case_ref IS NOT NULL ORDER BY b.case_ref, b.case_seq`)
 	if err != nil {
 		return nil, fmt.Errorf("read the stored blocks: %w", err)
+	}
+	for name, byCase := range since {
+		refs := slices.Sorted(maps.Keys(byCase))
+		live := slices.DeleteFunc(slices.Clone(refs), func(ref string) bool { return erased[ref] })
+		f := namedFile{cases: live, done: len(live) == 0}
+		if f.done {
+			f.cases, f.erased = refs, !orders[name]
+		}
+		// A file that was erased and then taken in again for a new case has its night to be copied: the time is
+		// that of the cases that need it.
+		for _, ref := range f.cases {
+			if at := byCase[ref]; f.since.IsZero() || at.Before(f.since) {
+				f.since = at
+			}
+		}
+		named[name] = f
 	}
 	return named, errors.Join(unread...)
 }

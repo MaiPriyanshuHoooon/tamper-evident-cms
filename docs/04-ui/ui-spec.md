@@ -156,6 +156,18 @@ No mockup. Built from the existing cards and fields. To be approved by the user.
 | Items of a case, Lab Manager | Card "Retention period": the last day the files are kept and the reason, or "No retention period is set". While the case is accepted and not on hold: the day, the reason, "Sign with DSC" |
 | Custody history | "Retention period set" with the reason |
 
+### 4.11 Erasure (F11.2)
+No mockup. Built from the existing cards and fields. To be approved by the user.
+
+| Where | Shows |
+|---|---|
+| Items of a case, Lab Manager, closed and not on hold | Card "Order erasure of the files": the ground, for a court order its number and file, the reason, the method for the media, who does it, the Team Lead, "Sign with DSC". A note that the system deletes files and does not destroy a disk |
+| Waiting for your signature, Team Lead | The order, with "Sign" |
+| Items of an erased case | Card "The files of this case are erased": ground, reason, method and by whom, and how many files are still in the storage |
+| Status of the case | "Erased" |
+| Lab Manager dashboard | The link of an erased case reads "Erasure" |
+| Custody history | "Erasure of the files ordered" with the reason |
+
 ### 4.9 Acting officers (F10.1)
 No mockup. Built from the cards, tables and fields of the approved screens. To be approved by the user.
 

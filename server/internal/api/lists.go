@@ -386,7 +386,7 @@ func ioDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
 	open, onHold := 0, 0
 	rowsOut, collect, reports := []m{}, []m{}, []m{}
 	for _, c := range list {
-		if c.status != string(workflow.CaseClosed) {
+		if c.status != string(workflow.CaseClosed) && c.status != string(workflow.CaseErased) {
 			open++
 		}
 		if c.onHold {

@@ -598,8 +598,20 @@ func actionOf(e ledger.Envelope) string {
 	return c.Action
 }
 
+// erasure reports whether the block orders the erasure of the files. A block that cannot be read is no order; the
+// checks of the blocks refuse it.
+func erasure(b ledger.Block) bool {
+	o, err := workflow.ReadErasure(b)
+	return err == nil && o != nil
+}
+
 func (v *verifier) reports() {
 	released, err := workflow.ReleasedReports(v.blocks)
+	// A package made after an erasure order holds no file (FR-RET-02). The order is a block, checked like the others.
+	if i := slices.IndexFunc(v.blocks, erasure); i >= 0 && err == nil {
+		v.line("NOTE: the files of this case were ordered to be erased: the package holds none of them")
+		released = nil
+	}
 	if err != nil {
 		v.fail("files/", "which reports were released cannot be read from the blocks: %v", err)
 		return

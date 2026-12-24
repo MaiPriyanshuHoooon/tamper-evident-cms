@@ -110,6 +110,7 @@ var actionWords = map[string]string{
 	"incident.restored": "The records were restored after an incident", "hold.released": "The hold was released",
 	"case.reopened":      "The released case was reopened for an amended report",
 	"case.retention_set": "A retention period was set for the case",
+	"erasure.ordered":    "The files of the case were ordered to be erased",
 }
 
 var roleWords = map[string]string{"io": "Investigating Officer", "lab_manager": "Lab Manager",
@@ -202,6 +203,10 @@ func amendment(out *bytes.Buffer, action string, data json.RawMessage) {
 		Reason    string
 		Reports   []struct{ Mark, Changes string }
 		KeepUntil string `json:"keep_until"`
+		Ground    string `json:"ground"`
+		OrderNo   string `json:"order_no"`
+		Method    string `json:"method"`
+		MediaBy   string `json:"media_by"`
 	}
 	if json.Unmarshal(data, &d) != nil {
 		return
@@ -209,7 +214,11 @@ func amendment(out *bytes.Buffer, action string, data json.RawMessage) {
 	if action == "case.retention_set" {
 		fmt.Fprintf(out, "   The files are kept until: %s (IST)\n", Clean(d.KeepUntil))
 	}
-	if action == "case.reopened" || action == "case.retention_set" {
+	if action == "erasure.ordered" {
+		fmt.Fprintf(out, "   Ground: %s\n", erasureGround(d.Ground, d.OrderNo))
+		fmt.Fprintf(out, "   Method ordered for the media: %s, by %s\n", Clean(d.Method), Clean(d.MediaBy))
+	}
+	if action == "case.reopened" || action == "case.retention_set" || action == "erasure.ordered" {
 		fmt.Fprintf(out, "   Reason: %s\n", Clean(d.Reason))
 	}
 	if action == "report.signed" {

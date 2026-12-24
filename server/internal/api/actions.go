@@ -37,6 +37,7 @@ const (
 	actionReleased    = "report.released"
 	actionReopened    = "case.reopened"
 	actionRetention   = "case.retention_set"
+	actionErasure     = "erasure.ordered"
 	actionDownloaded  = "report.downloaded"
 	actionRevealed    = "secret.revealed"
 )

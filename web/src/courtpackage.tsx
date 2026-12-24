@@ -9,7 +9,7 @@ import { FindCase } from "./timeline";
 import { Banner, Card, Loaded, Note, PageHead, Table } from "./ui";
 
 // The states of a case whose reports are released (server/internal/workflow: report.downloaded).
-const RELEASED = ["released", "resealed", "closed"];
+const RELEASED = ["released", "resealed", "closed", "erased"];
 
 type Signature = { part: string; by: string };
 

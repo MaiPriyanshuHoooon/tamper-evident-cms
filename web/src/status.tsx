@@ -43,6 +43,7 @@ const CASE: Record<string, StatusValue> = {
   released: { kind: "done", label: "Report released" },
   resealed: { kind: "waiting", label: "Items to collect" },
   closed: { kind: "done", label: "Closed" },
+  erased: { kind: "done", label: "Erased" },
 };
 
 const ITEM: Record<string, StatusValue> = {

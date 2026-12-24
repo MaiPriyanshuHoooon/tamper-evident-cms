@@ -22,7 +22,9 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Amended report**: a new report of an item of a case that was released. It states what changed. The earlier report stays.
 - **Case Merkle tree / case root** [L 04] a small Merkle tree over one case's block codes; its root goes into the court package.
 - **Chain of custody**: the unbroken record of who held or handled evidence, when and why.
-- **Retention period** [L 54]: the last day, in IST, on which the files of a case are kept. The Lab Manager signs it. It can be made longer and never shorter.
+- **Erasure order** [L 59]: the block, signed by the Lab Manager and then a Team Lead, that orders the files of a closed case to be erased. The record and the fingerprints stay.
+- **Erasure command** (`cms-server erase`): the program that deletes the files of erased cases from the two stores, run by hand on the main server.
+- **Retention period** [L 59]: the last day, in IST, on which the files of a case are kept. The Lab Manager signs it. It can be made longer and never shorter.
 - **Reopening**: the Lab Manager's signed decision to examine named items of a released case again, with the reason.
 - **Report version** [L 52]: the number of a released report of one item. The first release is version 1.
 - **Change of IO**: moving a case to another Investigating Officer. The Lab Manager and the new IO both sign one record with the reason. Only the new IO can then sign for the case.

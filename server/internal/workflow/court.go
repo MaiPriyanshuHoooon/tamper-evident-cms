@@ -31,7 +31,11 @@ func (g Guard) ForCourt(ctx context.Context, caseRef, io string) ([]ledger.Block
 		}
 		tx.Rollback() // before the checks take their own connection
 	}
-	c, err := g.ready(ctx, caseRef, true, true)
+	// The record of an erased case is still given, without its files (FR-RET-02).
+	c, err := g.ready(ctx, caseRef, false, true)
+	if err == nil && !c.state.hasRelease() && c.state.Case != CaseErased {
+		err = fmt.Errorf("%w: the report of case %s is not released", ErrOutOfOrder, caseRef)
+	}
 	if err != nil {
 		return nil, g.refused(ctx, caseRef, err)
 	}

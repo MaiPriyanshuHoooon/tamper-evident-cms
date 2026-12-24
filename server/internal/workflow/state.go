@@ -24,6 +24,8 @@ const (
 	CaseReleased      CaseState = "released"
 	CaseResealed      CaseState = "resealed"
 	CaseClosed        CaseState = "closed"
+	// CaseErased is a closed case whose files are ordered to be erased (FR-RET-02). Its record stays.
+	CaseErased CaseState = "erased"
 )
 
 // ItemState is the state of one item (SDS 10.1).
@@ -91,6 +93,7 @@ const (
 	actionCorrected   = "record.corrected"
 	actionReopened    = "case.reopened"
 	actionRetention   = "case.retention_set"
+	actionErasure     = "erasure.ordered"
 )
 
 // rule is one row of the transition table: where an action is allowed and what it changes.
@@ -121,7 +124,7 @@ var (
 	// everyCase is every state of a registered case, in the order of its life, so that a first part of it
 	// is the states before a point.
 	everyCase = []CaseState{CaseSubmitted, CaseRejected, CaseAccepted, CaseAssigned, CaseInExamination,
-		CaseTechReview, CaseFinalReview, CaseReleased, CaseResealed, CaseClosed}
+		CaseTechReview, CaseFinalReview, CaseReleased, CaseResealed, CaseClosed, CaseErased}
 	notClosed = everyCase[:9]
 )
 
@@ -136,9 +139,12 @@ var rules = map[string]rule{
 		toCase: CaseInExamination},
 	"review.approved":   {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, toCase: CaseFinalReview},
 	"report.released":   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseFinalReview}, toCase: CaseReleased},
-	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: everyCase[7:]},
+	"report.downloaded": {kind: Session, roles: []auth.Role{auth.IO}, cases: everyCase[7:10]},
 	// From acceptance on, also for a closed case (FR-RET-02). It changes no state.
-	actionRetention:   {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: everyCase[2:]},
+	actionRetention: {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: everyCase[2:10]},
+	// Signed by the Lab Manager and then a Team Lead. It removes no file: the erasure job does (Guard.Erase).
+	actionErasure: {kind: DSC, several: true, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseClosed},
+		toCase: CaseErased},
 	"case.io_changed": {kind: DSC, several: true, roles: []auth.Role{auth.LabManager}, cases: notClosed},
 	"comment.added":   {kind: Session, roles: caseRoles, cases: everyCase},
 	// From acceptance until release. The Lab Manager's signature is added for an identity field.

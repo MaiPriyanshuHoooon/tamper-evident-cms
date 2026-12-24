@@ -813,7 +813,8 @@ Each action makes exactly one block. One signature covers everything on the scre
 | any | `comment.added` | session | Any officer on the case | Free text; changes no record |
 | any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields then any active Lab Manager, named in the data | §3.5. From acceptance until release. No change of state |
 | any | `case.reopened` | DSC | Lab Manager | Amended report (FR-WF-16). `{items, reason}`. Released or closed, not on hold; each item had a released report and is reported, re-sealed, returned or kept. The items go to Verified, the case to In examination |
-| — | `erasure.ordered` (P3) | DSC | Per FR-RET-02 | Court-ordered erasure |
+| — | `case.retention_set` | DSC | Lab Manager | Retention period of a case, from acceptance on; never shortened |
+| — | `erasure.ordered` | DSC, two signatures | Lab Manager, then a Team Lead | Closed case, not on hold; the case becomes erased (section 10.4) |
 | — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
 | — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms |
 | — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7 |
@@ -829,6 +830,14 @@ Each action makes exactly one block. One signature covers everything on the scre
   - `report.signed` then carries `changes`, one text for each reopened item, and no file signed before the reopening.
   - `report.released` lists every item: the named ones with their new report, the others as last released. It gives each item back its earlier custody state.
   - `report.downloaded` stays allowed and takes the last release.
+
+### 10.4 Retention and erasure (FR-RET-02, ADR-037)
+- `case.retention_set` {`keep_until` (YYYY-MM-DD, a day in IST), `reason`}: after the day of signing, and after the day set before. No default.
+- `erasure.ordered` {`ground` (`period_over` or `court_order`), `reason`, `method` (`clear`, `purge`, `destroy`), `media_by`, `team_lead`; for a court order also `order_no` and `order` {alg, sha256}}. Signed by the actor and then `team_lead`. Refused with `for`. `period_over` needs a period that has ended.
+- The block removes nothing. Case state `closed` → `erased`. In `erased` only `comment.added` and hold actions are accepted.
+- `cms-server erase`: for each erased case, the checks of a release (Auditor reached, no hold, every block receipted, rows and blocks unchanged). Then, under the ledger lock, it removes each file whose every naming case passed, except court orders: the second store first, then the storage. Before that it notes the fingerprint in `erased_files`. The nightly copy skips a noted file that is in neither store.
+- A new block that names a file is refused when the file is not in the storage, since the row of `files` stays after an erasure.
+- The Auditor does not report a file as missing when every case that names it has an erasure order that the Auditor has receipted, by its own blocks. Court order files are still looked for.
 
 ## 11. Interfaces
 - **Command of `cms-auditor` after its database was restored:** `restored -config <file>` (§7.1).

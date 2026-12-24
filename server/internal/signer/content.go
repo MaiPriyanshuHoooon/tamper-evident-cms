@@ -40,7 +40,7 @@ var fingerprintForm = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 // another computer, and the content names the first officer, not them.
 func (c signed) severalSigners() bool {
 	switch c.action {
-	case "case.io_changed", "item.reassigned", "hold.released", "revocation.imported":
+	case "case.io_changed", "item.reassigned", "hold.released", "revocation.imported", "erasure.ordered":
 		return true
 	case "record.corrected":
 		manager, _ := c.data["lab_manager"].(string)
@@ -138,6 +138,7 @@ var actionNames = map[string]string{
 	"revocation.imported": "Import of a list of cancelled certificates",
 	"case.reopened":       "Reopening of a released case for an amended report",
 	"case.retention_set":  "Retention period of a case",
+	"erasure.ordered":     "Erasure of the files of a case",
 	"acting.proposed":     "Proposal of an acting officer",
 }
 

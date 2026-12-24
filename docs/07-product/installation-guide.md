@@ -609,7 +609,7 @@ Do this after section 8.
 }
 ```
 
-- Every entry is required. No other entry is allowed.
+- Every entry is required. The only other entry allowed is `second_storage` (section 10.6).
 - `origin` is the address officers type in the browser, in small letters, with no `/` at the end and without `:443`. The signing program's `-origin` must be exactly the same.
 - In the password, write `\\'` for `'` and `\\\\` for `\`, or choose a password without these characters.
 - No secret file and not the storage folder may be inside the `web` folder.
@@ -732,6 +732,7 @@ Run it once by hand: `sudo systemctl start cms-filecopy`, then `journalctl -u cm
 - Nothing is replaced or removed. A file in the second store that does not fit its record stays, and is named every night until a person has looked.
 - The write-once mode of the second store needs the same test as the first (section 10.1). The program gives a copy its name with a hard link.
 - A file whose name begins with `.copy-` is left by a run that was stopped. It is not used.
+- A file that was erased (section 10.6) is not copied again and is not reported.
 
 **Putting a lost file back.** Only by hand, after the loss is noted as an incident. `filerestore` must be able to write `storage`, so run it as `cms`, with its own copy of the configuration (owner `cms`, mode 0600):
 ```
@@ -739,6 +740,28 @@ sudo -u cms /opt/cms/cms-server filerestore -config /etc/cms/filerestore.json -s
 ```
 - It puts the file back only when it is missing, and only when the copy has that fingerprint. It never replaces a file.
 - It writes no ledger record. Note it in the incident record.
+
+### 10.6 Erasing the files of a case (`cms-server erase`)
+The officers order an erasure in the application (user guide). The order removes nothing. This command does, and only when somebody runs it on Server 1.
+
+1. Make `/etc/cms/erase.json`, owner `root`, mode 0600. It is a copy of `cms-server.json` with one entry more:
+```
+  "second_storage": "<folder on the second write-once store>"
+```
+2. After an order, and after the nightly copy has ended, run:
+```
+sudo /opt/cms/cms-server erase -config /etc/cms/erase.json
+```
+3. Expected: one line for each erased case, then `nothing is left to remove`. Exit code 0.
+
+- Run it as `root`. It removes files from both stores. The accounts of the web server and of the copy get no new right.
+- It removes a file only when every case that names it has an order that counts. The file of a court order is kept.
+- An order counts only when the Auditor server answers, has a receipt for every record of the case, holds no hold on it, and nothing of the case is changed. The Auditor server and `cms-server` must be running.
+- A run that stops, or a file that cannot be removed, ends with an error that names it. Correct the cause and run the command again. The case page shows how many files are still in the storage.
+- It refuses to run while the nightly copy or another erasure runs, and when a store does not hold the file `.cms-evidence-store`.
+- **Write-once storage.** A store that locks each file for a period refuses the removal. Set the lock period of the store with the retention rules of the laboratory in mind.
+- **The disks.** The command deletes files. It does not clear, purge or destroy a disk (NIST SP 800-88). The person named in the order does that, and the laboratory records it.
+- **Other copies.** It does not remove: backups of the database (they hold no evidence file), court packages already made, copies that officers saved, files that no record names, and the leftover files whose names begin with `.put-` or `.copy-`. Look for these by hand.
 
 ## 11. First users
 

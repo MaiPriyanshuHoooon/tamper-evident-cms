@@ -1,0 +1,204 @@
+package workflow
+
+// The removal of the files of erased cases (FR-RET-02, ADR-037). It is a job of its own (cms-server erase), run
+// after the order, and run again until nothing is left.
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"slices"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
+)
+
+// Erasure is what a run did for one case that has an erasure order.
+type Erasure struct {
+	CaseRef string
+	Removed int // files that this run removed
+	Left    int // files that are due to go and are still there
+}
+
+// fileUses is which cases name each stored file, as the blocks give it.
+type fileUses struct {
+	cases  map[[32]byte][]string // the cases that name a file
+	orders map[[32]byte]bool     // the files of court orders, which are never removed
+	erased map[string]bool       // the cases with an erasure order
+}
+
+// due reports whether the file is to go: every case that names it is in counted, and it is no court order.
+func (u fileUses) due(sha [32]byte, counted map[string]bool) bool {
+	return !u.orders[sha] && !slices.ContainsFunc(u.cases[sha], func(ref string) bool { return !counted[ref] })
+}
+
+// files are the fingerprints in a fixed order.
+func (u fileUses) files() [][32]byte {
+	return slices.SortedFunc(maps.Keys(u.cases), func(a, b [32]byte) int { return bytes.Compare(a[:], b[:]) })
+}
+
+// readUses reads the blocks of every case. A block that cannot be read stops it: the file it names could be taken
+// for one that no other case needs.
+//
+// limit: every block of every case is read for each run, and for each opening of an erased case. A table of the
+// files that each case names is the change when that is too slow.
+func readUses(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}) (fileUses, error) {
+	u := fileUses{cases: map[[32]byte][]string{}, orders: map[[32]byte]bool{}, erased: map[string]bool{}}
+	rows, err := q.QueryContext(ctx, `SELECT envelope FROM ledger_blocks WHERE case_ref IS NOT NULL ORDER BY case_ref, case_seq`)
+	if err != nil {
+		return u, fmt.Errorf("workflow: read the blocks: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var envelope []byte
+		if err := rows.Scan(&envelope); err != nil {
+			return u, fmt.Errorf("workflow: read the blocks: %w", err)
+		}
+		b, err := ledger.FromEnvelope(envelope)
+		if err != nil {
+			return u, fmt.Errorf("workflow: read the blocks: %w", err)
+		}
+		named, err := NamedFiles([]ledger.Block{b})
+		if err != nil {
+			return u, fmt.Errorf("workflow: case %s: %w", b.CaseRef, err)
+		}
+		for _, sha := range named {
+			if !slices.Contains(u.cases[sha], b.CaseRef) {
+				u.cases[sha] = append(u.cases[sha], b.CaseRef)
+			}
+		}
+		o, err := ReadErasure(b)
+		if err != nil {
+			return u, fmt.Errorf("workflow: case %s: %w", b.CaseRef, err)
+		}
+		if o != nil {
+			u.erased[b.CaseRef] = true
+			if o.Order != nil {
+				u.orders[*o.Order] = true
+			}
+		}
+	}
+	return u, rows.Err()
+}
+
+// FilesLeft counts the files of the case that are due to be removed and are still in the storage.
+func (g Guard) FilesLeft(ctx context.Context, caseRef string) (int, error) {
+	u, err := readUses(ctx, g.DB)
+	if err != nil {
+		return 0, err
+	}
+	left := 0
+	for sha, refs := range u.cases {
+		if !slices.Contains(refs, caseRef) || !u.due(sha, u.erased) {
+			continue
+		}
+		here, err := g.Files.Here(sha)
+		if err != nil {
+			return 0, fmt.Errorf("workflow: look for file %x: %w", sha, err)
+		}
+		if here {
+			left++
+		}
+	}
+	return left, nil
+}
+
+// Erase removes from the storage, and from the folder second when one is given, each file whose every case has an
+// erasure order that counts. An order counts only when the case passes the checks of a release: the Auditor answers,
+// there is no hold, every block has a receipt and nothing of the record is changed. The file of a court order stays.
+//
+// The error names each case that does not count and each file that could not be removed; the others are done all
+// the same, and a later run finishes. No block and no row of the record is changed.
+func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
+	if second != "" {
+		if err := storage.CheckSecond(g.Files.Dir, second); err != nil {
+			return nil, err
+		}
+	}
+	release, err := g.Files.LockErasure(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	before, err := readUses(ctx, g.DB)
+	if err != nil {
+		return nil, err
+	}
+	var errs []error
+	counted := map[string]bool{}
+	for _, ref := range slices.Sorted(maps.Keys(before.erased)) {
+		c, err := g.ready(ctx, ref, false, true)
+		if err == nil && c.state.Case != CaseErased {
+			err = fmt.Errorf("%w: the case is not erased", ErrOutOfOrder)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("case %s: %w", ref, g.refused(ctx, ref, err)))
+			continue
+		}
+		counted[ref] = true
+	}
+
+	// The files are removed under the ledger lock, and the blocks are read again under it, so that no case can
+	// come to name a file between the reading and the removal.
+	tx, err := g.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return nil, fmt.Errorf("workflow: erase: %w", err)
+	}
+	defer tx.Rollback() // it writes nothing
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
+		return nil, fmt.Errorf("workflow: erase: lock: %w", err)
+	}
+	now, err := readUses(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	did := map[string]*Erasure{}
+	for ref := range now.erased {
+		did[ref] = &Erasure{CaseRef: ref}
+	}
+	failed := map[string]bool{}
+	for _, sha := range now.files() {
+		if !now.due(sha, counted) {
+			continue
+		}
+		removed, err := g.Files.Erase(ctx, second, sha, g.Now())
+		if err != nil {
+			errs = append(errs, err)
+		}
+		for _, ref := range now.cases[sha] {
+			if removed {
+				did[ref].Removed++
+			}
+			if err != nil {
+				did[ref].Left++
+				failed[ref] = true
+			}
+		}
+	}
+
+	var out []Erasure
+	for _, ref := range slices.Sorted(maps.Keys(did)) {
+		e := *did[ref]
+		out = append(out, e)
+		event := g.Who
+		event.Time, event.Action, event.Target, event.Result = g.Now(), "case.erase", ref, "ok"
+		switch {
+		case failed[ref]:
+			event.Result = "failed"
+			slog.Error("workflow: an erasure is not finished", "case", ref, "files_left", e.Left)
+		case !counted[ref] || e.Removed == 0:
+			continue // nothing was done; a check that failed is recorded by refused
+		}
+		if err := auditlog.Queue(ctx, g.DB, event); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return out, errors.Join(errs...)
+}

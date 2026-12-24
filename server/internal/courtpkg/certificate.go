@@ -84,6 +84,9 @@ func Certificate(caseRef string, blocks []ledger.Block, h users.History) ([]byte
 	} else {
 		c.section63(&out)
 	}
+	if err := erasureStatement(&out, blocks); err != nil {
+		return nil, fmt.Errorf("courtpkg: certificate: %w", err)
+	}
 	return out.Bytes(), nil
 }
 

@@ -6,6 +6,8 @@ const FIELDS: Record<string, string> = {
   new_io: "New Investigating Officer", reason: "Reason", lab_manager: "Lab Manager", analyst: "New analyst",
   absent_reason: "Reason the present analyst does not sign", items: "Items", mark: "Item", block: "Corrects ledger block",
   changes: "Changes", field: "What is corrected", value: "New value",
+  keep_until: "Keep the files until", ground: "Ground", method: "Method ordered for the media", media_by: "Who handles the media",
+  team_lead: "Team Lead who signs next", order_no: "Number of the court order", order: "Court order file",
 };
 
 /** The names of record fields, as a correction names them. */
@@ -16,7 +18,7 @@ export const RECORD_FIELDS: Record<string, string> = {
   imei: "IMEI", uin: "UIN", uid: "UID", mac: "MAC address", cloud_id: "Account ID",
 };
 
-const OFFICERS: ReadonlySet<string> = new Set(["new_io", "lab_manager", "analyst"]);
+const OFFICERS: ReadonlySet<string> = new Set(["new_io", "lab_manager", "analyst", "team_lead"]);
 
 /** Every value with the labels that lead to it. `names` gives an officer's name by user ID. */
 export function signedRows(value: unknown, names: Record<string, string>, path: string[] = [], key = ""): [string, string][] {

@@ -23,7 +23,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
 )
 
-// config is the configuration file. Every entry is required.
+// config is the configuration file. Every entry but second_storage is required.
 type config struct {
 	Listen             string `json:"listen"`              // host:port
 	Origin             string `json:"origin"`              // address of the pages: https://host[:port]
@@ -39,6 +39,7 @@ type config struct {
 	AuditorURL         string `json:"auditor_url"`         // https://host:port
 	AuditorFingerprint string `json:"auditor_fingerprint"` // SHA-256 of the Auditor's certificate (DER), hex
 	AuditorKey         string `json:"auditor_key"`         // PEM, the Auditor's public signing key
+	SecondStorage      string `json:"second_storage"`      // optional: the second store, which only erase uses
 }
 
 // server is a checked installation, ready to serve.
@@ -206,8 +207,13 @@ func checkFolders(configPath string, c *config) error {
 	if fi, err := os.Stat(c.Storage); err != nil || !fi.IsDir() {
 		return fmt.Errorf("configuration: storage: %s must be an existing folder", c.Storage)
 	}
-	return settings.NotServed(c.Web, []settings.Entry{
+	private := []settings.Entry{
 		{Name: "storage", Path: c.Storage}, {Name: "tls_key", Path: c.TLSKey}, {Name: "totp_key", Path: c.TOTPKey},
 		{Name: "lock_key", Path: c.LockKey}, {Name: "the configuration file", Path: configPath},
-	})
+	}
+	// The server does not use the second store, so it starts also when that disk is off; erase checks it itself.
+	if _, err := os.Stat(c.SecondStorage); err == nil {
+		private = append(private, settings.Entry{Name: "second_storage", Path: c.SecondStorage})
+	}
+	return settings.NotServed(c.Web, private)
 }

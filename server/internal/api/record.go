@@ -65,10 +65,14 @@ func (l *lists) record(w http.ResponseWriter, r *http.Request, sess *auth.Sessio
 		refuse(w, err)
 		return
 	}
-	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) { return recordOf(ctx, tx, sess, acted, ref, opened) })
+	guard := guardFor(l.cfg, &auth.RevocationLists{DB: l.cfg.DB}, sess, address(r))
+	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
+		return recordOf(ctx, tx, sess, acted, ref, opened, guard)
+	})
 }
 
-func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Role, ref string, opened workflow.Opened) (any, error) {
+func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Role, ref string, opened workflow.Opened,
+	guard workflow.Guard) (any, error) {
 	all, names, active, err := people(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -218,10 +222,47 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Ro
 	if retention != nil {
 		out["retention"] = retention
 	}
+	// An erasure is ordered by the Lab Manager in person, never by an acting officer (FR-RET-02).
+	if sess.Role == auth.LabManager && c.status == string(workflow.CaseClosed) {
+		leads := []m{}
+		for _, p := range all {
+			if auth.Role(p.role) == auth.TeamLead && active[p.id] {
+				leads = append(leads, m{"user_id": p.id, "name": p.name})
+			}
+		}
+		out["team_leads"] = leads
+	}
+	if c.status == string(workflow.CaseErased) {
+		if out["erasure"], err = erasureOfCase(ctx, ref, opened, guard); err != nil {
+			return nil, err
+		}
+	}
 	if accepted != 0 {
 		if out["acceptance"], err = current(accepted); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+// erasureOfCase is the erasure order of the case, with the number of its files that are still to be removed.
+func erasureOfCase(ctx context.Context, ref string, opened workflow.Opened, guard workflow.Guard) (any, error) {
+	for _, b := range opened.Blocks {
+		o, err := workflow.ReadErasure(b)
+		if err != nil {
+			return nil, err
+		}
+		if o == nil {
+			continue
+		}
+		left, err := guard.FilesLeft(ctx, ref)
+		if err != nil {
+			return nil, err
+		}
+		out := m{"block": b.N, "ground": o.Ground, "method": o.Method, "media_by": o.MediaBy, "reason": o.Reason,
+			"files_remaining": left}
+		optional(out, "order_no", o.OrderNo)
+		return out, nil
+	}
+	return nil, fmt.Errorf("case %s is erased and has no erasure block", ref)
 }

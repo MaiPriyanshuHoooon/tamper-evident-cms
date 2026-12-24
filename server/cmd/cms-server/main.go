@@ -13,6 +13,7 @@
 //	cms-server restore-drill -config <file> -key <private key> -in <backup> -report <file>
 //	cms-server filecopy -config <file>
 //	cms-server filerestore -config <file> -sha256 <fingerprint>
+//	cms-server erase -config <file>
 package main
 
 import (
@@ -47,7 +48,8 @@ const usage = `usage:
   cms-server filecopy -config <file>
                                     copy the evidence files to the second store
   cms-server filerestore -config <file> -sha256 <fingerprint>
-                                    put one missing file back from the second store`
+                                    put one missing file back from the second store
+  cms-server erase -config <file>   remove the files of the cases whose erasure was ordered, from both stores`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -65,7 +67,7 @@ var flagsOf = map[string][]string{
 	"check": {"config"}, "serve": {"config"}, "dblog": {"config"},
 	"gatewaylog": {"config"}, "gateway-check": {"open", "refused"},
 	"backup": {"config"}, "backup-open": {"key", "in", "out"}, "restore-drill": {"config", "key", "in", "report"},
-	"filecopy": {"config"}, "filerestore": {"config", "sha256"},
+	"filecopy": {"config"}, "filerestore": {"config", "sha256"}, "erase": {"config"},
 }
 
 var flagHelp = map[string]string{
@@ -124,6 +126,8 @@ func run(ctx context.Context, args []string) error {
 		return copyFiles(ctx, *values["config"])
 	case "filerestore":
 		return restoreFile(ctx, *values["config"], *values["sha256"])
+	case "erase":
+		return eraseFiles(ctx, *values["config"])
 	}
 	s, err := load(ctx, *values["config"])
 	if err != nil {

@@ -2,6 +2,7 @@
 // mismatch is recorded as not examined, and after release an item may be kept.
 import { useState } from "react";
 import type { LabManagerDashboard } from "./api";
+import { Erased, OrderErasure } from "./erasure";
 import { correctable, Correction, correctionFields } from "./correct";
 import { Area, CaseList, HeldBanner } from "./forms";
 import { formatDate, formatDateTime } from "./format";
@@ -17,8 +18,8 @@ export function retentionData(keepUntil: string, reason: string) {
   return keepUntil && reason.trim() ? { keep_until: keepUntil, reason: reason.trim() } : null;
 }
 
-/** States before acceptance: the case has no retention period yet. */
-const NOT_ACCEPTED = ["submitted", "rejected"];
+/** States with no retention period to set: before acceptance, and after erasure. */
+const NO_PERIOD = ["submitted", "rejected", "erased"];
 
 function Retention({ data }: { data: CaseRecord }) {
   const [day, setDay] = useState("");
@@ -34,7 +35,7 @@ function Retention({ data }: { data: CaseRecord }) {
       ) : (
         <p>No retention period is set.</p>
       )}
-      {!data.on_hold && !NOT_ACCEPTED.includes(data.status) && (
+      {!data.on_hold && !NO_PERIOD.includes(data.status) && (
         <div className="form one">
           <label className="field">
             {data.retention ? "Keep the files longer, until" : "Keep the files until"}
@@ -50,6 +51,8 @@ function Retention({ data }: { data: CaseRecord }) {
     </Card>
   );
 }
+
+export { erasureData } from "./erasure";
 
 export interface ItemsForm {
   /** The reason typed for each item, by mark. */
@@ -171,8 +174,10 @@ export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: Ite
         ))}
         {(data.status === "released" || data.status === "closed") && !data.on_hold && <Reopen data={data} form={form} set={set} />}
         <Retention data={data} />
+        {data.status === "closed" && !data.on_hold && data.team_leads && <OrderErasure data={data} />}
+        {data.erasure && <Erased erasure={data.erasure} />}
         {data.acceptance?.mine && correctable(data) && correctionFields(data, "acceptance").length > 0 && <Correction data={data} which="acceptance" />}
-        {!data.on_hold && data.status !== "closed" && (data.officers ?? []).length > 0 && <IoChange data={data} />}
+        {!data.on_hold && !["closed", "erased"].includes(data.status) && (data.officers ?? []).length > 0 && <IoChange data={data} />}
       </div>
     </>
   );
@@ -190,7 +195,7 @@ function All({ path }: { path: string }) {
     <Loaded load={load} retry={retry}>
       {(d) => (
         <CaseList title="Items" page="case-items" empty="There are no cases." open={() => "Items"}
-          rows={d.cases.filter((c) => c.status !== "closed" && c.status !== "rejected" && c.status !== "submitted")} />
+          rows={d.cases.filter((c) => c.status !== "closed" && c.status !== "erased" && c.status !== "rejected" && c.status !== "submitted")} />
       )}
     </Loaded>
   );

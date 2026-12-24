@@ -159,4 +159,4 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | Status | ID | Feature | Walkthrough |
 |---|---|---|---|
 | ⬜ | F11.1 | Retention period kept for each case | [F11.1-retention-period.md](P3-retention/M11-retention/F11.1-retention-period.md) |
-| ⬜ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | not built |
+| ⬜ | F11.2 | Erasure of files only after the period or on a court order, with two signatures (NIST SP 800-88) | [F11.2-erasure.md](P3-retention/M11-retention/F11.2-erasure.md) |

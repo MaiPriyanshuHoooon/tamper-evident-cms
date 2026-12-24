@@ -113,8 +113,15 @@ func build(ctx context.Context, g workflow.Guard, by Officer, caseRef string, bl
 	if err != nil {
 		return none, err
 	}
-	if p.reports, err = workflow.ReleasedReports(blocks); err != nil {
+	// The files of an erased case are not given out, whether or not they are removed yet (FR-RET-02).
+	erasure, err := erasureOf(blocks)
+	if err != nil {
 		return none, err
+	}
+	if erasure == nil {
+		if p.reports, err = workflow.ReleasedReports(blocks); err != nil {
+			return none, err
+		}
 	}
 
 	all := slices.Concat(blocks, userBlocks)

@@ -1,0 +1,10 @@
+# Erasing a file without forgetting it
+
+- Evidence is not kept for ever. A retention rule or a court can say that the files must go.
+- **The record must stay.** Who held the item, who examined it and what was released are still true.
+- **The fingerprint stays.** If a copy turns up later, it can be shown whether it is the same file.
+- **A missing file is normally an alarm.** So the system must be able to tell an ordered removal from a theft.
+  It does this from a signed order of two officers, held in the Auditor's own copy.
+- **Order first, removal second.** The order is saved and receipted before anything is deleted. A removal that stops half way can be run again.
+- **Deleting a file is not destroying a disk.** The bytes can remain on the medium. NIST SP 800-88 names three stronger steps: clear, purge and destroy. A person does these.
+- Where: `server/internal/workflow/erasure.go`, `erase.go`.

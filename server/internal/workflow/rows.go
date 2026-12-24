@@ -118,6 +118,9 @@ func recordingUsers(who userLookup) (userLookup, func() []string) {
 
 // ApplyAll is ApplyAll.
 func (g Guard) ApplyAll(ctx context.Context, blocks []ledger.Signed, savedAt time.Time, also ...ledger.CheckFunc) ([]ledger.Block, error) {
+	if g.Files != nil {
+		also = append(also[:len(also):len(also)], g.stored)
+	}
 	out, err := ApplyAll(ctx, g.DB, blocks, savedAt, g.Roots, g.Lists, also...)
 	return out, g.rowsRefused(ctx, err)
 }
@@ -136,6 +139,9 @@ func (g Guard) Register(ctx context.Context, s ledger.Signed, savedAt time.Time,
 			return fmt.Errorf("workflow: %w", err)
 		}
 		return compareUsers(ctx, tx, next.CaseRef, []string{b.Content.Actor}, next.N)
+	}
+	if g.Files != nil {
+		also = append(also[:len(also):len(also)], g.stored)
 	}
 	b, err := cases.Register(ctx, g.DB, s, savedAt, g.Roots, g.Lists, ledger.Then(officer, also...))
 	return b, g.rowsRefused(ctx, err)

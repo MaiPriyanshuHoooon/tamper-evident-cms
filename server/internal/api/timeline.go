@@ -44,6 +44,7 @@ var actionWords = map[string]struct{ step, words string }{
 	actionRevealed:         {"–", "Lock secret shown"},
 	actionReopened:         {"–", "Case reopened for an amended report"},
 	actionRetention:        {"–", "Retention period set"},
+	actionErasure:          {"–", "Erasure of the files ordered"},
 	"comment.added":        {"–", "Comment"},
 	"record.corrected":     {"–", "Record corrected"},
 	"hold.placed":          {"–", "Case put on hold"},
@@ -76,7 +77,7 @@ type stepRow struct {
 	LedgerBlock int64          `json:"ledger_block"`
 	Receipt     bool           `json:"receipt"`
 	Correction  *correctionRow `json:"correction,omitempty"`
-	Reason      string         `json:"reason,omitempty"`  // of a reopening or a retention period
+	Reason      string         `json:"reason,omitempty"`  // of a reopening, a retention period or an erasure
 	Changes     []changedRow   `json:"changes,omitempty"` // of an amended report
 }
 
@@ -204,8 +205,8 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 			for _, s := range []string{"7", "8", "9", "10"} {
 				delete(done, s)
 			}
-		case actionRetention:
-			var d workflow.Retention
+		case actionRetention, actionErasure:
+			var d struct{ Reason string }
 			if err := json.Unmarshal(content.Data, &d); err != nil {
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}

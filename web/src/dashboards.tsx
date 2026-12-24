@@ -118,6 +118,7 @@ function ManagerStep({ case_ref, status }: { case_ref: string; status: string })
     status === "submitted" ? ["incoming", "Accept or reject"]
     : status === "final_review" ? ["final-review", "Final review"]
     : status === "closed" ? ["case-items", "Reopen"]
+    : status === "erased" ? ["case-items", "Erasure"]
     : status === "rejected" ? null
     : ["case-items", "Items"];
   return step ? <a href={href(step[0], case_ref)}>{step[1]}<span className="sr-only"> {case_ref}</span></a> : null;

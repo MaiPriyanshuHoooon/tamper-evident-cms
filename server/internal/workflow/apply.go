@@ -269,6 +269,9 @@ func signersOf(c cases.Content, prior *cases.Log) ([]string, error) {
 	case actionIOChanged:
 		_, newIO, err := parseIOChange(c.Data)
 		return []string{c.Actor, newIO}, err
+	case actionErasure:
+		o, err := parseErasure(c.Data)
+		return []string{c.Actor, o.TeamLead}, err
 	case actionReassigned:
 		return reassignSigners(c, prior)
 	case actionCorrected:

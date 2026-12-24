@@ -44,6 +44,9 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 			return ledger.Block{}, g.refused(ctx, c.Case, err)
 		}
 	}
+	if g.Files != nil {
+		also = append(also[:len(also):len(also)], g.stored)
+	}
 	switch c.Action {
 	case actionReleased:
 		return g.release(ctx, c.Case, s, savedAt, also)
@@ -103,6 +106,8 @@ func (g Guard) ready(ctx context.Context, caseRef string, released, rows bool) (
 		return c, err
 	}
 	switch {
+	case released && c.state.Case == CaseErased:
+		return c, fmt.Errorf("%w: case %s", ErrErased, caseRef)
 	case released && !c.state.hasRelease():
 		return c, fmt.Errorf("%w: the report of case %s is not released", ErrOutOfOrder, caseRef)
 	case !c.AuditorReached:
@@ -115,6 +120,9 @@ func (g Guard) ready(ctx context.Context, caseRef string, released, rows bool) (
 		// Every block is receipted, so one was saved and receipted after the Auditor was asked.
 		return c, ErrCaseChanged
 	}
+	if c.state.Case == CaseErased { // its files are removed, or are about to be
+		return c, nil
+	}
 	files, err := namedFiles(c.log)
 	if err != nil {
 		return c, failedCheck{what: "the files a block names", cause: err}
@@ -125,6 +133,25 @@ func (g Guard) ready(ctx context.Context, caseRef string, released, rows bool) (
 		}
 	}
 	return c, nil
+}
+
+// stored refuses, under the ledger lock, a new block that names a file which the storage does not have. A row of
+// the files table stays after an erasure, so the row alone does not show that the file is there.
+func (g Guard) stored(_ context.Context, _ *sql.Tx, next ledger.Block) error {
+	files, err := NamedFiles([]ledger.Block{next})
+	if err != nil {
+		return err
+	}
+	for _, sha := range files {
+		here, err := g.Files.Here(sha)
+		if err != nil {
+			return fmt.Errorf("workflow: look for file %x: %w", sha, err)
+		}
+		if !here {
+			return fmt.Errorf("%w: %w: upload file %x again", ErrInvalid, storage.ErrNotFound, sha)
+		}
+	}
+	return nil
 }
 
 // checkFile reads the stored file again, in pieces, and compares its fingerprint. It stops when ctx ends.
@@ -162,6 +189,11 @@ func namedFiles(log *cases.Log) ([][32]byte, error) {
 	for _, b := range log.Blocks {
 		var err error
 		switch data := b.Content.Data; b.Content.Action {
+		case actionErasure:
+			var o ErasureOrder
+			if o, err = parseErasure(data); err == nil && o.Order != nil {
+				add(*o.Order)
+			}
 		case actionRegistered, actionResubmitted:
 			var d cases.Data
 			d, err = cases.ParseData(data, b.Envelope.SavedAt)
