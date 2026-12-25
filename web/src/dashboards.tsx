@@ -33,8 +33,9 @@ function ReportDownload({ caseRef }: { caseRef: string }) {
   );
 }
 
-const alertHeading = (a: { case_ref: string; unknown?: boolean }) =>
+const alertHeading = (a: { case_ref: string; unknown?: boolean; ended?: boolean }) =>
   a.unknown ? "Integrity alerts cannot be shown"
+    : a.ended ? "Integrity alert · Work goes on, signatures missing"
     : a.case_ref ? `Integrity alert · Case ${a.case_ref} is on hold`
     : "Integrity alert · The whole ledger is on hold";
 

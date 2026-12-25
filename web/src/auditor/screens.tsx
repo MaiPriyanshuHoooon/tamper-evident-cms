@@ -87,6 +87,8 @@ export interface IncidentLine {
   case_ref: string;
   since: string;
   released: boolean;
+  /** When the hold ended by itself; the two signatures are still missing. */
+  ended?: string;
 }
 
 export interface Incident extends IncidentLine {
@@ -214,7 +216,7 @@ const ACTIONS: Record<string, string> = {
   "items.returned": "Items returned", "case.io_changed": "Change of Investigating Officer",
   "secret.revealed": "Lock PIN revealed", "record.corrected": "Correction of a record",
   "user.proposed": "Proposal of a user change", "user.confirmed": "Confirmation of a user change",
-  "hold.placed": "Hold placed", "incident.restored": "Original restored", "hold.released": "Hold released",
+  "hold.placed": "Hold placed", "incident.restored": "Original restored", "hold.released": "Hold released", "hold.ended": "Hold ended by itself, signatures missing",
   "maintenance.opened": "Maintenance window opened", "maintenance.closed": "Maintenance window closed",
   "clock.compared": "Clock compared with Indian Standard Time",
 };
@@ -278,12 +280,13 @@ export function AlertsView({ alerts, incidents = [], onOlder }: {
     <>
       <PageHead trail="Oversight › Alerts" title="Alerts" />
       {open.length > 0 && (
-        <Card title="Open incidents" note="The hold stays until both have signed">
+        <Card title="Open incidents" note="Both officers sign each incident">
           {open.map((i) => (
             <div className="row" key={i.alert}>
               <Icon name="warning" />
               <span className="grow">
-                <strong>{caseName(i.case_ref)}</strong> on hold since {formatDateTime(i.since)}
+                <strong>{caseName(i.case_ref)}</strong>{" "}
+                {i.ended ? "work goes on, signatures missing, since" : "on hold since"} {formatDateTime(i.ended ?? i.since)}
               </span>
               <a className="btn" href={href("incident", String(i.alert))}>Incident of alert {i.alert}</a>
             </div>
@@ -479,21 +482,25 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
     <>
       <PageHead
         trail={`Oversight › Alerts › Incident of alert ${incident.alert}`}
-        title={incident.released ? "Incident · Hold released" : "Incident · Release hold"}
+        title={incident.released ? "Incident · Hold released" : incident.ended ? "Incident · Signatures missing" : "Incident · Release hold"}
       >
         <span className={incident.released ? "status" : "status problem"}>
           <Icon name={incident.released ? "check" : "warning"} size={16} />
-          {incident.released ? `The hold of ${scope} was released` : `${caseName(incident.case_ref)} is on hold`}
+          {incident.released ? `The hold of ${scope} was released`
+            : incident.ended ? "Work goes on, signatures missing" : `${caseName(incident.case_ref)} is on hold`}
         </span>
         {onChanged && <button type="button" className="btn" onClick={onChanged}>Refresh</button>}
       </PageHead>
       <div className="columns">
         <div className="stack">
-          <Card title="What happened" note={`On hold since ${formatDateTime(incident.since)}`}>
+          <Card
+            title="What happened"
+            note={`On hold since ${formatDateTime(incident.since)}${incident.ended ? `. It ended by itself on ${formatDateTime(incident.ended)}` : ""}`}
+          >
             <DifferenceTable differences={incident.differences} />
           </Card>
           <Card title="After both have signed">
-            <Note icon="check">Work on {scope} can continue.</Note>
+            <Note icon="check">{incident.ended ? "The incident is closed." : `Work on ${scope} can continue.`}</Note>
             <Note icon="link">The record and both signatures are added to the ledger as a new block.</Note>
           </Card>
         </div>
@@ -545,7 +552,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
                   // Nothing is read again here: the answer stays on the screen until the Auditor selects "Refresh".
                   act={() => signIncident(incident.alert, "hold.released", leave())}
                 >
-                  Sign with DSC and release the hold
+                  {incident.ended ? "Sign with DSC" : "Sign with DSC and release the hold"}
                 </ActionButton>
               </div>
             )}

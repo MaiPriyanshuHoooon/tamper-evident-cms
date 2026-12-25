@@ -21,6 +21,8 @@ export interface LabIncident {
   more_differences?: number;
   /** The release to sign. It is there once the Auditor has signed it. */
   content?: string;
+  /** When the hold ended by itself: work goes on and the signatures are missing. */
+  ended?: string;
 }
 
 export interface LabAlerts {
@@ -37,9 +39,11 @@ export async function signRelease(incident: LabIncident, signal: AbortSignal): P
     const { chain, signatures } = await sign([content], signal);
     sent = true;
     await request("POST", `/api/incidents/${incident.alert}/release`, { content, chain, signature: signatures[0] ?? "" });
-    return { ok: true, message: "Signed. The hold ends when the block is saved, within a few seconds." };
+    const next = incident.ended ? "The incident is closed" : "The hold ends";
+    return { ok: true, message: `Signed. ${next} when the block is saved, within a few seconds.` };
   } catch (e) {
-    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again." : "The hold stays.";
+    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again."
+      : incident.ended ? "The signature is still missing." : "The hold stays.";
     return { ok: false, message: `${saved} ${failureText(e)}` };
   }
 }
@@ -70,7 +74,10 @@ function Incident({ incident }: { incident: LabIncident }) {
   const leave = useLeaveSignal();
   const scope = incident.case_ref ? `Case ${incident.case_ref}` : "Whole ledger";
   return (
-    <Card title={`Alert ${incident.alert} · ${scope} on hold`} note={`Since ${formatDateTime(incident.since)}`}>
+    <Card
+      title={`Alert ${incident.alert} · ${scope} ${incident.ended ? "· work goes on, signatures missing" : "on hold"}`}
+      note={`Since ${formatDateTime(incident.since)}${incident.ended ? `. The hold ended by itself on ${formatDateTime(incident.ended)}` : ""}`}
+    >
       <DifferenceTable differences={incident.differences} />
       {incident.more_differences ? (
         <p className="empty">{incident.more_differences} more differences are on the Auditor's pages.</p>
@@ -93,7 +100,7 @@ function Incident({ incident }: { incident: LabIncident }) {
             // Nothing is read again here: the answer stays on the screen until the officer selects "Refresh".
             act={() => signRelease(incident, leave())}
           >
-            Sign with DSC and release the hold
+            {incident.ended ? "Sign with DSC" : "Sign with DSC and release the hold"}
           </ActionButton>
         </div>
       ) : (

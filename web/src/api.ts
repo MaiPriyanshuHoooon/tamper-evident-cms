@@ -367,7 +367,7 @@ export interface LabManagerDashboard {
   on_hold: number;
   awaiting_return: number;
   /** While a hold lasts; `unknown` when the Auditor server could not be asked. `case_ref` "" is the whole ledger. */
-  alert?: { case_ref: string; detail: string; unknown?: boolean };
+  alert?: { case_ref: string; detail: string; unknown?: boolean; ended?: boolean };
   cases: { case_ref: string; title: string; requested: Priority; approved?: Priority; due_date?: string; analysts: string[]; status: string; on_hold: boolean }[];
   analysts: Analyst[];
 }
