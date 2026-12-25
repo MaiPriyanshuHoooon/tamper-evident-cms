@@ -22,6 +22,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | 🟡 | F10.4 | Signed validation record of this system | FR-LAB-07 | Lists requirements, tests run and results | `feat(tools): make the validation record from the requirements, a real test run and a hand-kept list of checks (FR-LAB-07)` (the tool) |
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | — | Pilot running; logged in `REVIEW.md` | — |
 | 🟡 | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | — | The new analyst signs the amended report in his or her own name | — |
+| 🟡 | F10.7 | An acting officer can start the same day, and the Lab Manager can correct an acceptance that an acting officer signed (Q28) | — | Both work with two persons for the appointment as before; no rights before the confirmation | — |
 
 ## Module review
 - Code review: 2026-12-24, all 9 findings fixed ([record](../../docs/08-reviews/M10-lab-processes.md))
