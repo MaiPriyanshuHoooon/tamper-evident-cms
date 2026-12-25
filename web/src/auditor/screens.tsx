@@ -320,6 +320,8 @@ export interface UserChange {
   active: boolean;
   proposed_by: string;
   confirmed_by: string;
+  /** Set when the certificate was replaced: the new one. */
+  new_cert_sha256?: string;
   /** Set for a reset of sign-in. */
   reset?: ResetWhat;
   reason?: string;
@@ -339,6 +341,7 @@ function UserChanges({ changes }: { changes: UserChange[] }) {
           { head: "User", cell: (c) => <>{c.name}<span className="sub">{c.user_id}</span></> },
           { head: "Role", cell: (c) => ROLE_NAMES[c.role] },
           { head: "Account", cell: (c) => (c.active ? "Active" : "Deactivated") },
+          { head: "Certificate", cell: (c) => c.new_cert_sha256 && <>Certificate replaced<span className="sub mono">SHA-256 {c.new_cert_sha256}</span></> },
           { head: "Reset of sign-in", cell: (c) => c.reset && <>Reset of {RESET_WORDS[c.reset]}<span className="sub">{c.reason}</span></> },
           { head: "Proposed by", cell: (c) => c.proposed_by },
           { head: "Confirmed by", cell: (c) => c.confirmed_by },

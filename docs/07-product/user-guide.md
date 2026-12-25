@@ -70,7 +70,7 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
 
 **If the token cannot be read** (a fault of its driver, or a second token plugged in), the program locks your token and nothing can be signed. If it lasts, the sign-in ends and the page says that the token could not be read. Check that only one token is inserted, then sign in again.
 
-**If your account was changed** (role, active or certificate) since your last sign-in, your pages say when, what the role is now, who proposed the change and who confirmed it. If you did not expect it, tell the Auditor.
+**If your account was changed** (role, active or certificate) since your last sign-in, your pages say when, what the role is now, who proposed the change and who confirmed it. If your certificate was replaced, it says so and gives the SHA-256 fingerprint of the new one. If you did not expect it, tell the Auditor.
 
 **If sign-in is refused**
 - The message is the same whatever was wrong. Check your user ID, password, code and token, and try again.
@@ -421,7 +421,8 @@ You sign in on the Auditor server, at its own address, with your user ID, a pass
 
 - **Integrity checks:** the checks with their results, the last full check and the last comparison, the next full check and the difference of the main server's clock. A comparison that matched says nothing about what only the full check looks at, so read both. The pages of checks, ledger and alerts are read again every 30 seconds while you use them. **Run check now** asks for a full check at once. The evidence files are read once a night, not by this button.
 - **Hash-chained ledger:** the blocks of the Auditor's copy, the newest first, with who signed each. Nothing can be changed here.
-- **Changes to users:** the Notices page lists every confirmed change of a user, role or certificate from the Auditor's own copy, the newest first, with who proposed and who confirmed it.
+- **Changes to users:** the Notices page lists every confirmed change of a user, role or certificate from the Auditor's own copy, the newest first, with who proposed and who confirmed it. A replaced certificate is marked **Certificate replaced**, with its new fingerprint.
+- **A new certificate and a reset within 7 days** of one account raise the alert **A new certificate and a reset of sign-in within 7 days**: together they give another person all that is needed to work as that user. Ask the officer.
 - **A change of an Auditor is an alert:** a new user with the role Auditor, a new certificate, a change of role or activity and a reset of sign-in of an Auditor each raise the alert **The record of an Auditor was changed**. The alert names the block, the user and who proposed and confirmed. If you did not expect it, tell the head of the laboratory and the named person of the Auditor server.
 - **Alerts:** every alert, with the older ones under **Show older alerts**, and the notices of the database below them. Open one to see each record that differs: the value in the Auditor's copy and the value found. A database command alert shows the account, the computer and the command without its values.
 - **Release a hold:**

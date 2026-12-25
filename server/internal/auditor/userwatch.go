@@ -10,6 +10,7 @@ import (
 	"log"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
@@ -18,6 +19,12 @@ import (
 
 // AlertAuditorChanged is a change to the record of a user who is, or was, an Auditor.
 const AlertAuditorChanged = "auditor_changed"
+
+// AlertCertificateAndReset is one account with a new certificate and a reset of its sign-in within 7 days.
+const AlertCertificateAndReset = "certificate_and_reset"
+
+// takeoverWindow is how close a new certificate and a reset of one account are to be an alert.
+const takeoverWindow = 7 * 24 * time.Hour
 
 // userAlerts raises the alerts of block b, which tx has just stored, if it confirms a change of a user.
 //
@@ -42,7 +49,17 @@ func (a *Auditor) userAlerts(ctx context.Context, tx *sql.Tx, b ledger.Block) er
 	// The first Auditor of a ledger is made at installation, before which there was nobody to take over.
 	if (c.Role == auditor || c.WasRole == auditor) &&
 		slices.ContainsFunc(earlier, func(e users.Change) bool { return e.Role == auditor }) {
-		return a.changeAlert(ctx, tx, AlertAuditorChanged, c, "the record of an Auditor was changed")
+		if err := a.changeAlert(ctx, tx, AlertAuditorChanged, c, "the record of an Auditor was changed"); err != nil {
+			return err
+		}
+	}
+	// A new token and new secrets are all that another person needs to work as this user.
+	other := func(e users.Change) bool {
+		return e.UserID == c.UserID && c.At.Sub(e.At) <= takeoverWindow &&
+			(c.Reset != "" && e.NewCertSHA256 != "" || c.NewCertSHA256 != "" && e.Reset != "")
+	}
+	if slices.ContainsFunc(earlier, other) {
+		return a.changeAlert(ctx, tx, AlertCertificateAndReset, c, "a new certificate and a reset of sign-in within 7 days")
 	}
 	return nil
 }
@@ -55,6 +72,9 @@ func (a *Auditor) changeAlert(ctx context.Context, tx *sql.Tx, kind string, c us
 	}
 	if !c.Active {
 		parts = append(parts, "deactivated")
+	}
+	if c.NewCertSHA256 != "" {
+		parts = append(parts, "certificate replaced, SHA-256 "+c.NewCertSHA256)
 	}
 	if c.Reset != "" {
 		parts = append(parts, "reset of "+c.Reset)

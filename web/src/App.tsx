@@ -119,6 +119,7 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
             ? `Your ${RESET_WORDS[session.me.account_changed_reset]} was reset on ${formatDateTime(session.me.account_changed_at)} IST.`
             : `Your account was changed on ${formatDateTime(session.me.account_changed_at)} IST: role ${ROLE_NAMES[session.me.account_changed_role!]}, ${
                 session.me.account_changed_active === "true" ? "active" : "deactivated"}.`}{" "}
+          {session.me.account_changed_new_cert && <>Your certificate was replaced. New SHA-256 fingerprint: <span className="mono">{session.me.account_changed_new_cert}</span>.{" "}</>}
           Proposed by {session.me.account_changed_proposed_by}, confirmed by{" "}
           {session.me.account_changed_confirmed_by}. If you did not expect this, tell the Auditor.
         </Note>

@@ -38,6 +38,7 @@ export interface Me {
   account_changed_confirmed_by?: string;
   /** Set when that change was a reset of sign-in. */
   account_changed_reset?: ResetWhat;
+  account_changed_new_cert?: string;
   name?: string;
   csrf_token?: string;
   alerts?: number;
