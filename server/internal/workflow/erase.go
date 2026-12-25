@@ -5,6 +5,7 @@ package workflow
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -312,7 +313,9 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 		did[ref] = &Erasure{CaseRef: ref}
 	}
 	failed := map[string]bool{}
-	var lost error // the connection that holds the ledger lock no longer answers
+	// Why no further file is removed: the connection that holds the ledger lock, or the Auditor, no longer answers.
+	var lost error
+	told := map[string]bool{} // the cases whose hold, placed during the run, was named
 	for _, sha := range now.files() {
 		if !now.due(sha, counted) {
 			if now.orders[sha] {
@@ -329,6 +332,30 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 			}
 			continue
 		}
+		// A hold can be placed at any time, also while this run reads the ledger or removes files: the Auditor is
+		// asked again before each removal.
+		var held error
+		if lost == nil {
+			asked, err := g.Auditor.CaseCount(ctx, "")
+			if err != nil {
+				lost = fmt.Errorf("workflow: erase: stopped, the Auditor cannot be asked about holds: %w", err)
+				if errors.Is(err, feed.ErrNoAnswer) {
+					lost = fmt.Errorf("%w: %w", ErrNoAuditor, lost)
+				}
+				errs = append(errs, lost)
+			} else {
+				answer = asked
+				for _, ref := range now.cases[sha] {
+					if herr := HoldSet(asked.Holds).Refuse(ref); herr != nil {
+						held = herr
+						if !told[ref] {
+							errs = append(errs, fmt.Errorf("case %s: %w", ref, herr))
+							told[ref] = true
+						}
+					}
+				}
+			}
+		}
 		// The lock is gone with its connection, and a record that names the file could then be saved: the
 		// connection is asked before each removal. What is still due is counted as left.
 		if lost == nil {
@@ -337,8 +364,8 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 			}
 		}
 		var removed bool
-		err := lost
-		if lost == nil {
+		err := cmp.Or(lost, held)
+		if err == nil {
 			if removed, err = g.Files.Erase(ctx, second, sha, g.Now()); err != nil {
 				errs = append(errs, err)
 			}

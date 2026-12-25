@@ -970,6 +970,7 @@ While the command removes files it holds the lock under which records are saved,
 - **It removes nothing at all** when a file that is to go is in the storage and not in the second store. Check `second_storage`, then run `sudo systemctl start cms-filecopy`, then run the command again.
 - After the retention period, an order that the Auditor server received on or before the last day kept is refused, and stays refused. Check the time service of the main server (section 2.3) and tell the Lab Manager.
 - A run that stops, or a file that cannot be removed, ends with an error that names it. Correct the cause and run the command again. The case page shows how many files are still in the storage.
+- A hold placed while the command runs stops the removal of the files of that case. Run the command again after the release.
 - It refuses to run while the nightly copy or another erasure runs, and when a store does not hold the file `.cms-evidence-store`.
 - **Write-once storage.** A store that locks each file for a period refuses the removal. Set the lock period of the store with the retention rules of the laboratory in mind.
 - **The disks.** The command deletes files. It does not clear, purge or destroy a disk (NIST SP 800-88). The person named in the order does that, and the laboratory records it.
