@@ -27,7 +27,9 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/backup"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 )
 
@@ -122,13 +124,13 @@ func run(ctx context.Context, args []string) error {
 	case "gateway-check":
 		return gatewayCheck(ctx, *values["open"], *values["refused"])
 	case "backup":
-		return makeBackup(ctx, *values["config"])
+		return recorded("backup", func() error { return makeBackup(ctx, *values["config"]) })
 	case "backup-open":
 		return openBackup(*values["key"], *values["in"], *values["out"])
 	case "restore-drill":
 		return restoreDrill(ctx, *values["config"], *values["key"], *values["in"], *values["report"])
 	case "filecopy":
-		return copyFiles(ctx, *values["config"])
+		return recorded("filecopy", func() error { return copyFiles(ctx, *values["config"]) })
 	case "filerestore":
 		return restoreFile(ctx, *values["config"], *values["sha256"])
 	case "erase":
@@ -146,6 +148,21 @@ func run(ctx context.Context, args []string) error {
 		return nil
 	}
 	return s.serve(ctx)
+}
+
+// recorded runs a nightly job and records how it ended, for the page Backups. systemd names the folder of the
+// record (StateDirectory of the unit); a run by hand has none and records nothing. A record that cannot be written
+// fails the run, so that the unit says so.
+func recorded(job string, run func() error) error {
+	err := run()
+	dir := os.Getenv("STATE_DIRECTORY")
+	if dir == "" {
+		return err
+	}
+	if werr := backup.WriteRecord(dir, job, backup.Record{Ended: time.Now().UTC().Truncate(time.Second), OK: err == nil}); werr != nil {
+		return errors.Join(err, fmt.Errorf("the record of the run could not be written: %w", werr))
+	}
+	return err
 }
 
 // bootstrap prepares the system's database, and then the health figures in the database "postgres" of the same

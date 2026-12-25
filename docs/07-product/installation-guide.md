@@ -1134,7 +1134,9 @@ Expected: `backup made:`, the name of the new file, `cms-<UTC time>.dump.enc`, a
 - A backup made in this way raises no alert. A command that is refused, the use of `psql` with this account, or reading a table with it in any other way than the backup does, raises one.
 - **Not seen:** somebody with this password who copies a table with the same command as the backup, or who runs `pg_dump` on Server 1. So keep the configuration files that hold this password closed to other users.
 
-**Nobody is told in the application when a nightly run fails.** The unit is marked as failed, and that is all. No screen and no alert shows it. So the named person of each server looks every working day:
+**The page Backups of the Super Admin** shows when the backup and the file copy of Server 1 last ended and whether they succeeded. It warns when a run is missing, failed or older than 26 hours. Each of the two units writes this to `/var/lib/cms-jobs`, a folder that systemd makes (`StateDirectory`). A run by hand, outside systemd, is not recorded. So after an installation or an update the page says "No record of a run" until the unit has run once. An update needs the new unit files and `sudo systemctl daemon-reload`.
+
+**No alert is raised, and no page shows the backup of the Auditor server.** So the named person of each server looks every working day:
 ```
 systemctl --failed
 ls -l <folder of the backup store>

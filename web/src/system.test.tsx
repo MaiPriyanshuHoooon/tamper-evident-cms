@@ -1,11 +1,11 @@
-// The Super Admin's pages about the system: Roles (F5.12) and System health (F5.13).
+// The Super Admin's pages about the system: Roles (F5.12), System health (F5.13) and Backups (F5.14).
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { HealthPage, Me, RolesPage } from "./api";
+import type { BackupsPage, HealthPage, LastRun, Me, RolesPage } from "./api";
 import { canOpen, entries } from "./nav";
 import { resolve } from "./pages";
 import { SCREENS } from "./screens";
-import { HealthView, RolesView } from "./system";
+import { BackupsView, HealthView, RolesView } from "./system";
 
 const html = (el: React.ReactElement) => renderToString(el).replaceAll("<!-- -->", "");
 const admin: Me = { user_id: "u", role: "super_admin" };
@@ -76,5 +76,33 @@ describe("System health", () => {
     expect(unread).not.toContain("0 records");
     expect(unread).not.toContain("No list");
     expect(shownHealth({ lists: [] })).toContain("No list");
+  });
+});
+
+const ran: LastRun = { state: "ok", ended: "2026-12-24T17:30:00Z" };
+const backups = (backup: LastRun, filecopy: LastRun = ran) =>
+  html(<BackupsView data={{ checked_at: "2026-12-25T06:00:00Z", backup, filecopy } satisfies BackupsPage} />);
+
+describe("Backups", () => {
+  it("says when both ended, and that the Auditor server's backup is not seen here", () => {
+    const out = backups(ran);
+    expect(out).toContain("24 Dec 2026 23:00:00 IST");
+    expect(out.split("Succeeded").length - 1).toBe(2);
+    expect(out).toContain("Auditor server");
+    expect(out).not.toContain('class="banner"');
+    expect(entries("super_admin").map((m) => m.label)).toContain("Backups");
+  });
+
+  it.each([
+    ["failed", "Failed", "2026-12-24T17:30:00Z"],
+    ["old", "No run in the last 26 hours", "2026-12-20T17:30:00Z"],
+    ["missing", "No record of a run", ""],
+    ["unreadable", "The record cannot be read", ""],
+  ] as const)("warns when a run is %s, and claims no success for it", (state, words, ended) => {
+    const out = backups({ state, ended });
+    expect(out).toContain(words);
+    expect(out).toContain('class="banner"');
+    expect(out.split("Succeeded").length - 1).toBe(1);
+    if (!ended) expect(out).toContain("Not known");
   });
 });

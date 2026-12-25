@@ -1,11 +1,11 @@
 // The Super Admin's pages about the system (ui-spec §4.13). No case content (FR-ADM-03).
 import type { ReactNode } from "react";
-import type { DiskSpace, HealthPage, RolesPage } from "./api";
+import type { BackupsPage, DiskSpace, HealthPage, LastRun, RolesPage } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
 import { ROLE_NAMES } from "./nav";
 import { Status } from "./status";
-import { Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
+import { Banner, Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 export function RolesView({ data }: { data: RolesPage }) {
   const list = (allowed: boolean, words: string[]) =>
@@ -66,14 +66,15 @@ const notKnown = <span className="muted">Not known</span>;
 const warning = (label: string) => <Status kind="alert" label={label} />;
 const space = (d: DiskSpace | null) => (d ? `${size(d.free)} free of ${size(d.total)}` : notKnown);
 
+const figure = (name: string, value: ReactNode) => (
+  <div className="pair" key={name}>
+    <dt>{name}</dt>
+    <dd>{value}</dd>
+  </div>
+);
+
 export function HealthView({ data }: { data: HealthPage }) {
   const now = Date.parse(data.checked_at);
-  const figure = (name: string, value: ReactNode) => (
-    <div className="pair" key={name}>
-      <dt>{name}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
   const a = data.auditor;
   // The server asks the Auditor the time every minute; 5 minutes without an answer is as long as a receipt may wait.
   const silent = a && now - Date.parse(a.last_contact) > 5 * 60_000;
@@ -126,4 +127,49 @@ export function HealthView({ data }: { data: HealthPage }) {
 export function HealthScreen() {
   const [load, retry] = useLoad<HealthPage>("/api/health");
   return <Loaded load={load} retry={retry}>{(d) => <HealthView data={d} />}</Loaded>;
+}
+
+const RUN_WORDS: Record<LastRun["state"], string> = {
+  ok: "Succeeded",
+  failed: "Failed",
+  old: "No run in the last 26 hours",
+  missing: "No record of a run",
+  unreadable: "The record cannot be read",
+};
+
+export function BackupsView({ data }: { data: BackupsPage }) {
+  const jobs = [
+    { name: "Database backup", run: data.backup },
+    { name: "Nightly copy of the evidence files", run: data.filecopy },
+  ];
+  return (
+    <>
+      <PageHead trail="Administration › Backups" title="Backups" />
+      {jobs.some((j) => j.run.state !== "ok") && (
+        <Banner icon="warning" title="A nightly run is missing or did not succeed">
+          Tell the person who looks after the main server today.
+        </Banner>
+      )}
+      <Note>The main server, at {formatDateTime(data.checked_at)} IST.</Note>
+      <div className="stack">
+        {jobs.map(({ name, run }) => (
+          <Card title={name} key={name}>
+            <dl className="pairs wide">
+              {figure("Last ended", run.ended ? `${formatDateTime(run.ended)} IST` : notKnown)}
+              {figure("Result", <Status kind={run.state === "ok" ? "done" : "alert"} label={RUN_WORDS[run.state]} />)}
+            </dl>
+          </Card>
+        ))}
+      </div>
+      <Note>
+        The backup of the Auditor server is not seen from here: its administrator looks after it. A run that succeeded
+        does not show that a backup can be restored. The restore drill shows that.
+      </Note>
+    </>
+  );
+}
+
+export function BackupsScreen() {
+  const [load, retry] = useLoad<BackupsPage>("/api/backups");
+  return <Loaded load={load} retry={retry}>{(d) => <BackupsView data={d} />}</Loaded>;
 }

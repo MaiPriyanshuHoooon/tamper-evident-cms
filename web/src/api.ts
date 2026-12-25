@@ -496,3 +496,16 @@ export interface HealthPage {
   lists: { authority: string; issued: string; next_due: string }[] | null;
   version: string;
 }
+
+/** How a nightly job last ended. `ended` is "" when not known. */
+export interface LastRun {
+  state: "ok" | "failed" | "old" | "missing" | "unreadable";
+  ended: string;
+}
+
+/** GET /api/backups (F5.14). */
+export interface BackupsPage {
+  checked_at: string;
+  backup: LastRun;
+  filecopy: LastRun;
+}

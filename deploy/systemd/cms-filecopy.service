@@ -10,6 +10,8 @@ Type=oneshot
 User=cms-backup
 ExecStart=/opt/cms/cms-server filecopy -config /etc/cms-backup/filecopy.json
 UMask=0077
+# /var/lib/cms-jobs: how the last run ended, which cms-server shows the Super Admin (page Backups).
+StateDirectory=cms-jobs
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

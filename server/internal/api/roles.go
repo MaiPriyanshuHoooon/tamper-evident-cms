@@ -85,6 +85,7 @@ var roleWords = map[string]string{
 	"POST /api/revocation-lists/commit":      "Bring in a list of cancelled certificates, with a second person",
 	"GET /api/roles":                         "See what each role may do",
 	"GET /api/health":                        "See the health figures of the server",
+	"GET /api/backups":                       "See the state of the backups",
 }
 
 type roleMay struct {

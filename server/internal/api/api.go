@@ -70,6 +70,8 @@ type Config struct {
 	Accounts Accounts
 	// DatabaseFolder is a folder on the disk of the database, for the health figures; "" when not known.
 	DatabaseFolder string
+	// JobRecords is the folder where the nightly jobs record how they ended; "" when there is none.
+	JobRecords string
 }
 
 // The officers who work on case records. No admin or Auditor role is among them (CLAUDE.md §6).
@@ -123,7 +125,8 @@ func Routes(cfg Config) []Route {
 	routes = append(routes, l.courtRoutes()...)
 	var all []Route
 	routes = append(routes, rolesRoute(func() []Route { return all }),
-		Route{Method: "GET", Path: "/api/health", Roles: []auth.Role{auth.SuperAdmin}, Handle: cfg.health})
+		Route{Method: "GET", Path: "/api/health", Roles: []auth.Role{auth.SuperAdmin}, Handle: cfg.health},
+		Route{Method: "GET", Path: "/api/backups", Roles: []auth.Role{auth.SuperAdmin}, Handle: cfg.backups})
 	all = routes
 	return ownPagesOnly(cfg, routes)
 }

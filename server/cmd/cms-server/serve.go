@@ -20,6 +20,9 @@ import (
 )
 
 const (
+	// Where the nightly jobs record how they ended: the StateDirectory of their units.
+	jobRecords = "/var/lib/cms-jobs"
+
 	// The time a running request has to finish when the server is told to stop.
 	stopWait = 30 * time.Second
 	// The pause of the block feed after a success and after a failure.
@@ -38,7 +41,7 @@ func (s *server) serve(ctx context.Context) error {
 	}
 	cfg := api.Config{DB: s.db, Secrets: auth.Secrets{Key: s.totpKey}, Roots: s.roots, Origin: s.Origin, Now: time.Now,
 		Files: &storage.Store{Dir: s.Storage, DB: s.db}, LockKey: s.lockKey, AuditorKey: s.auditorKey, Auditor: sender,
-		DatabaseFolder: s.DatabaseFolder}
+		DatabaseFolder: s.DatabaseFolder, JobRecords: jobRecords}
 	if err := cfg.Files.Mark(ctx); err != nil {
 		return fmt.Errorf("configuration: storage: %w", err)
 	}

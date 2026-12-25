@@ -211,6 +211,8 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 
 **System health (F5.13, the menu entry of `superadmin.png`, no mockup of the page).** Super Admin only, figures only. Three cards: database and storage (reachable, size, free disk space, version), the Auditor server (last answer, clock difference, records waiting for a receipt), and the newest list of cancelled certificates of each authority with its age. A figure that is not known says "Not known". A problem is shown in red with an icon: database unreachable, no answer of the Auditor for 5 minutes, clocks more than 60 seconds apart, a list more than 7 days old or past its next date.
 
+**Backups (F5.14, the menu entry of `superadmin.png`, no mockup of the page).** Super Admin only. One card for the database backup and one for the nightly copy of the evidence files of the main server: when it last ended and the result (Succeeded, Failed, No run in the last 26 hours, No record of a run, The record cannot be read). A banner is shown when any of the two is not Succeeded. The page says that the Auditor server's backup is not seen from here.
+
 ### 4.14 Verify a case (F6.19), no mockup
 Built from the cards, fields and rows of the approved screens. To be approved by the user.
 
@@ -239,7 +241,6 @@ None of these has a page. None has a menu entry, unless the table says so.
 
 | Entry | Role | State |
 |---|---|---|
-| Backups | Super Admin | Not built |
 | Items to collect (a page of its own) | IO | Not built. The items are listed on the dashboard |
 | Priority queue | Lab Manager | Not built. The dashboard lists the cases by approved priority. The menu of an acting Lab Manager still has the entry, which says that the screen is not built |
 | Analysts' open items (a page of its own) | Lab Manager | Not built. The numbers are on the dashboard |

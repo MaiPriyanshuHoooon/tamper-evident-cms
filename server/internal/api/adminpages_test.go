@@ -1,12 +1,17 @@
 package api_test
 
-// The Super Admin's pages about the system: what each role may do (F5.12) and the health figures (F5.13).
+// The Super Admin's pages about the system: what each role may do (F5.12) and the health figures (F5.13) and the
+// backups (F5.14).
 
 import (
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -19,7 +24,7 @@ func adminRouteRows() []routeRow {
 	row := func(path string) routeRow {
 		return routeRow{route: "GET " + path, roles: admin, own: func(*world, string) shot { return get(path) }}
 	}
-	return []routeRow{row("/api/roles"), row("/api/health")}
+	return []routeRow{row("/api/roles"), row("/api/health"), row("/api/backups")}
 }
 
 // onlySuperAdmin wants path to answer the Super Admin and to refuse every other role, each with one audit entry.
@@ -255,5 +260,70 @@ func TestHealth_AFigureThatIsNotKnownIsLeftOut_FR_ADM_03(t *testing.T) {
 	w.get(uSA, "/api/health", "health", &h)
 	if h.DatabaseDisk != nil || h.Database.Bytes == nil || h.Storage == nil {
 		t.Errorf("%+v", h)
+	}
+}
+
+func TestBackups_OnlyTheSuperAdmin_FR_ADM_03(t *testing.T) { onlySuperAdmin(t, "/api/backups") }
+
+type lastRun struct{ State, Ended string }
+
+type backupsPage struct {
+	Backup    lastRun
+	Filecopy  lastRun
+	CheckedAt string `json:"checked_at"`
+}
+
+func TestBackups_NeverASuccessThatIsNotKnown_NFR_AVL_01(t *testing.T) {
+	w := newWorld(t)
+	dir := t.TempDir()
+	cfg := w.config()
+	cfg.JobRecords = dir
+	w.serve(cfg)
+	at := func(ago time.Duration) string { return w.now.Add(-ago).UTC().Format("2006-01-02T15:04:05Z") }
+	record := func(ago time.Duration, ok bool) string {
+		return fmt.Sprintf(`{"ended":%q,"ok":%t}`, at(ago), ok)
+	}
+	for _, c := range []struct{ name, content, state, ended string }{
+		{"no record", "", "missing", ""},
+		{"made an hour ago", record(time.Hour, true), "ok", at(time.Hour)},
+		{"made 26 hours ago", record(26*time.Hour, true), "ok", at(26 * time.Hour)},
+		{"older", record(26*time.Hour+time.Second, true), "old", at(26*time.Hour + time.Second)},
+		{"failed", record(time.Hour, false), "failed", at(time.Hour)},
+		{"failed long ago", record(100*time.Hour, false), "failed", at(100 * time.Hour)},
+		{"of the future", record(-time.Hour, true), "unreadable", ""},
+		{"no JSON", "done", "unreadable", ""},
+		{"no result", fmt.Sprintf(`{"ended":%q}`, at(time.Hour)), "unreadable", ""},
+		{"no time", `{"ok":true}`, "unreadable", ""},
+		{"too long", record(time.Hour, true) + strings.Repeat(" ", 5000), "unreadable", ""},
+	} {
+		for _, job := range []string{"backup", "filecopy"} {
+			path := filepath.Join(dir, job+".json")
+			if err := os.RemoveAll(path); err != nil {
+				t.Fatal(err)
+			}
+			if c.content == "" {
+				continue
+			}
+			if err := os.WriteFile(path, []byte(c.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var p backupsPage
+		w.get(uSA, "/api/backups", c.name, &p)
+		want := lastRun{c.state, c.ended}
+		if p.Backup != want || p.Filecopy != want {
+			t.Errorf("%s: %+v %+v, want %+v", c.name, p.Backup, p.Filecopy, want)
+		}
+		if p.CheckedAt != at(0) {
+			t.Errorf("checked at %q", p.CheckedAt)
+		}
+	}
+	// A server with no folder of records knows nothing.
+	cfg.JobRecords = ""
+	w.serve(cfg)
+	var p backupsPage
+	w.get(uSA, "/api/backups", "no folder", &p)
+	if p.Backup.State != "missing" || p.Filecopy.State != "missing" {
+		t.Errorf("%+v", p)
 	}
 }
