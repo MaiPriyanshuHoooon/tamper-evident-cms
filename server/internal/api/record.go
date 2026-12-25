@@ -25,6 +25,8 @@ type signedBlock struct {
 	Block int64           `json:"block"`
 	Mine  bool            `json:"mine"`
 	Data  json.RawMessage `json:"data"`
+	// MayCorrect is set on an acceptance that an acting officer signed, for a Lab Manager who may now correct it.
+	MayCorrect bool `json:"may_correct,omitempty"`
 }
 
 type signedReport struct {
@@ -69,11 +71,11 @@ func (l *lists) record(w http.ResponseWriter, r *http.Request, sess *auth.Sessio
 	}
 	guard := guardFor(l.cfg, &auth.RevocationLists{DB: l.cfg.DB}, sess, address(r))
 	l.view(w, r, func(ctx context.Context, tx *sql.Tx) (any, error) {
-		return recordOf(ctx, tx, sess, acted, ref, opened, guard)
+		return recordOf(ctx, tx, l.cfg, sess, acted, ref, opened, guard)
 	})
 }
 
-func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Role, ref string, opened workflow.Opened,
+func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, acted auth.Role, ref string, opened workflow.Opened,
 	guard workflow.Guard) (any, error) {
 	all, names, active, err := people(ctx, tx)
 	if err != nil {
@@ -240,9 +242,17 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Ro
 		}
 	}
 	if accepted != 0 {
-		if out["acceptance"], err = current(accepted); err != nil {
+		acceptance, err := current(accepted)
+		if err != nil {
 			return nil, err
 		}
+		if sess.Role == auth.LabManager && !acceptance.Mine {
+			if acceptance.MayCorrect, err = workflow.OfficeMayCorrect(ctx, tx, log, accepted, cfg.Now().UTC(), cfg.Roots,
+				(&auth.RevocationLists{DB: cfg.DB}).In(tx)); err != nil {
+				return nil, err
+			}
+		}
+		out["acceptance"] = acceptance
 	}
 	return out, nil
 }

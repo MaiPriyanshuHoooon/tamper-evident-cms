@@ -265,6 +265,8 @@ func SignerBlocks(noCase, blocks []ledger.Block) ([]ledger.Block, users.History,
 		return nil, users.History{}, fmt.Errorf("%w: the record of users: %w", workflow.ErrCheckFailed, err)
 	}
 	confirmed := map[int64]bool{}
+	// The officers who acted on the case and those they acted for.
+	var stoodIn []string
 	for _, b := range blocks {
 		e, action, err := envelope(b)
 		if err != nil {
@@ -285,9 +287,19 @@ func SignerBlocks(noCase, blocks []ledger.Block) ([]ledger.Block, users.History,
 					workflow.ErrCheckFailed, b.N, c.For)
 			}
 			confirmed[a.LastBlock], confirmed[absent.LastBlock] = true, true
+			stoodIn = append(stoodIn, c.Actor, c.For)
 			// Without its early end a later appointment for the same dates could not be told apart from it.
 			if a.EndBlock != 0 {
 				confirmed[a.EndBlock] = true
+			}
+		}
+		// Whether the Lab Manager may correct what was signed while acting depends on whether that appointment still
+		// held then: the package shows both persons as they were at the correction (ADR-035).
+		if action == "record.corrected" {
+			for _, id := range stoodIn {
+				if u, ok := h.At(b.N, id); ok {
+					confirmed[u.LastBlock] = true
+				}
 			}
 		}
 		for _, s := range e.Signatures {

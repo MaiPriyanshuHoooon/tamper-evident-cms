@@ -220,9 +220,14 @@ func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session
 	if err != nil {
 		return nil, err
 	}
-	return workflow.Check(ctx, tx, content, func(docs []cases.Document) error {
+	signers, err := workflow.Check(ctx, tx, content, func(docs []cases.Document) error {
 		return mayName(ctx, tx, sess.UserID, blocks, docs)
 	})
+	if err == nil {
+		// Said now, so that the Lab Manager does not sign while the acting officer still acts.
+		err = workflow.CheckOfficeCorrection(ctx, tx, content, a.now(), a.cfg.Roots, a.lists.In(tx))
+	}
+	return signers, err
 }
 
 func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm) error {

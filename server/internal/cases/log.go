@@ -68,6 +68,7 @@ func (l *Log) Add(b Block) { l.Blocks = append(l.Blocks, b) }
 // Record is an earlier block as it counts now: who signed it, and its data with every correction of it.
 type Record struct {
 	Action, Actor, Role string
+	For                 string    // whom the signer acted for; empty in the own role
 	SavedAt             time.Time // of the block itself
 	Data                json.RawMessage
 }
@@ -86,7 +87,7 @@ func (l *Log) Current(n int64) (Record, bool, error) {
 			return Record{}, false, nil
 		}
 		r = &record{next: i + 1, Record: Record{Action: b.Content.Action, Actor: b.Content.Actor, Role: b.Content.Role,
-			SavedAt: b.Envelope.SavedAt, Data: b.Content.Data}}
+			For: b.Content.For, SavedAt: b.Envelope.SavedAt, Data: b.Content.Data}}
 		if l.records == nil {
 			l.records = map[int64]*record{}
 		}

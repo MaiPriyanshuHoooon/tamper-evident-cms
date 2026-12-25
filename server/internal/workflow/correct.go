@@ -11,7 +11,7 @@ import (
 )
 
 // checkCorrection refuses record.corrected (FR-LED-05, SDS 3.5) unless the block it names can be corrected, the
-// actor signed that block and still has the case, the changed data passes the parser of that block's action, and
+// actor signed that block (or is the Lab Manager and an acting officer signed the acceptance) and still has the case, the changed data passes the parser of that block's action, and
 // a Lab Manager is named exactly when an identity field changes. Next has refused it before acceptance, after
 // release and on a held case.
 // The signer, the IO and the values that count now come from prior, never from the working rows.
@@ -27,7 +27,15 @@ func checkCorrection(ctx context.Context, c cases.Content, prior *cases.Log, who
 	if !ok {
 		return fmt.Errorf("%w: block %d of the case cannot be corrected", ErrInvalid, corr.Block)
 	}
-	if c.Actor != rec.Actor || c.Role != rec.Role {
+	switch {
+	case c.Actor == rec.Actor && c.Role == rec.Role:
+	case officeRecord(rec) && c.For == "" && c.Role == string(auth.LabManager):
+		// The Lab Manager in office, who must be one who could have accepted the case (FR-WF-11). checkBlock
+		// judges that the appointment of the signer is over.
+		if err := checkSelfReview(c, prior); err != nil {
+			return err
+		}
+	default:
 		return fmt.Errorf("%w: %w: %s did not sign block %d as %s", cases.ErrRefused, auth.ErrSigner, c.Actor, corr.Block, c.Role)
 	}
 	if rec.Action != actionAccepted {

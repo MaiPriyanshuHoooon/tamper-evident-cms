@@ -80,7 +80,8 @@ export interface CaseRecord {
   officers?: { user_id: string; name: string }[];
   /** The registration as it counts now, with its corrections. */
   registration: { block: number; mine: boolean; data: { case: SignedCase; documents?: SignedDocument[]; items?: SignedItem[] } };
-  acceptance?: { block: number; mine: boolean; data: { checks: { notes?: string }; items: { mark: string; condition_arrived: SignedCondition }[] } };
+  /** may_correct: an acting officer signed it and this Lab Manager may now correct it. */
+  acceptance?: { block: number; mine: boolean; may_correct?: boolean; data: { checks: { notes?: string }; items: { mark: string; condition_arrived: SignedCondition }[] } };
   items: CaseItem[];
 }
 

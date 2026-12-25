@@ -17,6 +17,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
@@ -112,6 +113,70 @@ func checkActing(ctx context.Context, c cases.Content, u user, savedAt time.Time
 		return refused("%s takes %s in the own role", c.Actor, c.Action)
 	}
 	return nil
+}
+
+// officeRecord reports whether rec is one that the Lab Manager in office may correct when the appointment of its
+// signer is over: an acceptance signed by an acting officer (ADR-035).
+func officeRecord(rec cases.Record) bool { return rec.Action == actionAccepted && rec.For != "" }
+
+// stillStands reports whether the appointment under which rec was signed is in force at at. A later appointment of
+// the same officer is another one.
+func stillStands(ctx context.Context, rec cases.Record, at time.Time, acting actingLookup) (bool, error) {
+	a, ok, err := acting(ctx, rec.Actor, at)
+	return ok && string(a.Role) == rec.Role && !rec.SavedAt.Before(a.From) && !rec.SavedAt.Before(a.Confirmed), err
+}
+
+// checkOfficeCorrection refuses a correction by another than the signer while the appointment under which the signer
+// acted is still in force. checkCorrection refuses every other correction by another.
+func checkOfficeCorrection(ctx context.Context, c cases.Content, savedAt time.Time, prior *cases.Log,
+	acting actingLookup) error {
+	if c.Action != actionCorrected {
+		return nil
+	}
+	corr, err := cases.ParseCorrection(c.Data)
+	if err != nil {
+		return invalid(err)
+	}
+	rec, ok, err := prior.Current(corr.Block)
+	if err != nil || !ok || rec.Actor == c.Actor {
+		return err
+	}
+	stands, err := stillStands(ctx, rec, savedAt, acting)
+	if err == nil && stands {
+		err = fmt.Errorf("%w: %w: %s still acts, and alone corrects what was signed while acting",
+			cases.ErrRefused, auth.ErrSigner, rec.Actor)
+	}
+	return err
+}
+
+// CheckOfficeCorrection is that refusal for an action that nobody has signed yet (Check), judged at at.
+func CheckOfficeCorrection(ctx context.Context, tx *sql.Tx, raw []byte, at time.Time, roots *x509.CertPool,
+	lists *auth.RevocationLists) error {
+	c, err := cases.ReadContent(raw)
+	if err != nil || c.Action != actionCorrected {
+		return err
+	}
+	blocks, err := ledger.CaseBlocks(ctx, tx, c.Case)
+	if err != nil {
+		return err
+	}
+	_, prior, err := readCase(blocks)
+	if err != nil {
+		return err
+	}
+	return checkOfficeCorrection(ctx, c, at, prior, liveActing(tx, roots, lists))
+}
+
+// OfficeMayCorrect reports whether a Lab Manager who did not sign block n of the case that log holds may correct it
+// at at.
+func OfficeMayCorrect(ctx context.Context, tx *sql.Tx, log *cases.Log, n int64, at time.Time, roots *x509.CertPool,
+	lists *auth.RevocationLists) (bool, error) {
+	rec, ok, err := log.Current(n)
+	if err != nil || !ok || !officeRecord(rec) {
+		return false, err
+	}
+	stands, err := stillStands(ctx, rec, at, liveActing(tx, roots, lists))
+	return !stands, err
 }
 
 // checkBothSides refuses an acting officer who would name himself or herself as a party of the action taken for

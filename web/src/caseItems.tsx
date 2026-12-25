@@ -176,7 +176,7 @@ export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: Ite
         <Retention data={data} />
         {data.status === "closed" && !data.on_hold && data.team_leads && <OrderErasure data={data} />}
         {data.erasure && <Erased erasure={data.erasure} />}
-        {data.acceptance?.mine && correctable(data) && correctionFields(data, "acceptance").length > 0 && <Correction data={data} which="acceptance" />}
+        {(data.acceptance?.mine || data.acceptance?.may_correct) && correctable(data) && correctionFields(data, "acceptance").length > 0 && <Correction data={data} which="acceptance" />}
         {!data.on_hold && !["closed", "erased"].includes(data.status) && (data.officers ?? []).length > 0 && <IoChange data={data} />}
       </div>
     </>

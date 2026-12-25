@@ -184,6 +184,9 @@ func checkBlock(ctx context.Context, content contentCheck, c cases.Content, e le
 	if err := content(ctx, c, e.SavedAt, cur, prior, who); err != nil {
 		return State{}, err
 	}
+	if err := checkOfficeCorrection(ctx, c, e.SavedAt, prior, acting); err != nil {
+		return State{}, err
+	}
 	// late is kept until the signatures are checked: the Auditor keeps a block that fails only in this way.
 	late := checkSignedTime(c.Time, e.SavedAt, prior)
 	if late != nil && !errors.Is(late, ledger.ErrClockSkew) {

@@ -248,6 +248,7 @@ Until then the page **Acting officers** shows the proposal under **Waiting for c
 - You cannot review your own report, or name yourself as analyst or second signer of work you do for another.
 - After the last day the extra pages are gone and the server refuses the actions.
 - What you signed stays in the record. If you signed a record with a mistake, correct it before the appointment ends.
+- After the appointment ends you cannot. For an acceptance that you signed as acting Lab Manager, the Lab Manager then corrects it (section 3).
 
 The officer who is away keeps all rights and can still act.
 
@@ -324,6 +325,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 - The new value follows the same rules as at first entry, for example the check digit of an IMEI.
 - To correct a correction, correct the first record again.
 - Only the officer who signed the record can correct it. After a change of IO, the registration can no longer be corrected.
+- One exception: an acceptance that an acting officer signed. When that appointment has ended, the Lab Manager can also correct it (section 3).
 - Before acceptance, a rejected case is corrected by sending it again (2.3). After release, nothing is corrected.
 - A case on hold cannot be corrected.
 
@@ -359,7 +361,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 - **Items of a case:** **Dashboard** → **Items**.
   - **Not examined:** offered for an item with a recorded mismatch. Give the reason and sign.
   - **Keep an item:** offered after release. Give the reason and sign. This applies to uploaded files and to items marked "Not examined" too. An uploaded file is not re-sealed, so it must be kept before any item of the case can be returned.
-- **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5), on the **Items** page. When an IO corrects what identifies a device, a Lab Manager signs after the IO.
+- **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5), on the **Items** page. The same holds for an acceptance that an acting Lab Manager signed, when that appointment has ended (last day passed, or ended early). You sign with your own DSC and give the reason. The old value stays in the history. You cannot do this for a case that you registered or held as IO. When an IO corrects what identifies a device, a Lab Manager signs after the IO.
 - **Change of IO:** on the **Items** page, choose the new officer and give the reason. You sign first, then the new officer. From then on only the new officer can sign for the case. It is not allowed on a closed case.
 - **Integrity alert:** the dashboard shows it at the top, and **Alerts** in the menu carries the number of open incidents. The case is on hold already, without any step by you. It is released only when the Auditor and you have both signed.
   - **Alerts** shows each hold with the record that differs, the value in the Auditor's copy and the value on the main server, and below them the newest alerts.

@@ -193,6 +193,7 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 | First page of the officer who confirms | "Acting officer · <name> for <name>" or "End of an appointment", with "Open". The page shows both officers, the role, the days and the proposer, and "Confirm and sign" |
 | Every page of the acting officer, during the dates | "Acting for <name> as <role>, until the end of <day>" |
 | Menu of the acting officer, during the dates | A part "Acting as <role>" with the case pages of that role |
+| Items page of the Lab Manager, after the dates | "Correct the acceptance" also for an acceptance that an acting Lab Manager signed |
 | Custody history, waiting signatures and the signing window | "acting for" with the person |
 | The Auditor server's own pages | A note that appointments are on the main system |
 

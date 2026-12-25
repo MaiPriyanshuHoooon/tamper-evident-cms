@@ -362,7 +362,7 @@ No other block can be corrected.
 - The corrected data must pass the same checks as the first data: the parser of the registration or of the acceptance reads it.
 - A value that already counts is refused. A MAC address is compared and stored in lower case.
 - A correction is never itself named. To correct it, a new correction names the first block again. The latest counts.
-- The signer must have signed the first block, in the same role, and still be active. For the registration, the signer must also still be the IO of the case. After a change of IO, nobody can correct the registration.
+- The signer must have signed the first block, in the same role, and still be active. **One exception** (ADR-035): an acceptance signed by an acting officer (`for` set) can also be corrected by a Lab Manager in the own role, who was never the IO of the case, once the appointment under which it was signed is no longer in force at the saving time. For the registration, the signer must also still be the IO of the case. After a change of IO, nobody can correct the registration.
 - The signer, the IO and the value that counts come from the case's blocks, never from the working rows.
 - While the case is submitted or rejected, the action is out of order. A case cannot be resubmitted after acceptance, so a correction is never overtaken by a new version.
 
