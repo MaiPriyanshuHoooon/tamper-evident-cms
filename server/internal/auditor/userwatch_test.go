@@ -155,3 +155,42 @@ func TestAlerts_ANewCertificateAndAResetWithin7Days_FR_ADM_04(t *testing.T) {
 		t.Fatalf("a new certificate 6 days after a reset: %+v", got)
 	}
 }
+
+// M2 audit S7: a password and authenticator are set up once, and once more after each reset. A second set-up with
+// no new reset block is an alert: somebody removed the stored account on the main server.
+func TestAlerts_ASecondAccountSetUpWithoutAReset_FR_AUTH_01(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	bose := audittest.Actor{ID: "u-bose", Role: auth.Analyst, Cert: 90}
+	s.change(t, bose, bose.ID, true)
+	l := linkTo(t, s.aud)
+	no := 0
+	setUp := func(user, result string, after time.Duration) {
+		t.Helper()
+		no++
+		l.stored(t, map[string]any{"no": no, "event": map[string]any{"action": "account.setup", "ip": "10.0.0.5",
+			"result": result, "role": "analyst", "target": "", "time": s.c.At.Add(after).Format(time.RFC3339), "user_id": user}})
+	}
+	want := func(n int, when string) {
+		t.Helper()
+		if got := ofKind(s.alerts(t), auditor.AlertSecondSetUp); len(got) != n {
+			t.Fatalf("%s: %d alerts, want %d: %+v", when, len(got), n, got)
+		}
+	}
+
+	setUp(bose.ID, "refused:code", 0)
+	setUp(bose.ID, "ok", time.Minute)
+	setUp("u-sen", "ok", time.Minute)
+	want(0, "one set-up each")
+
+	s.c.At = s.c.At.Add(time.Hour)
+	s.reset(t, bose, bose.ID)
+	setUp(bose.ID, "ok", time.Minute)
+	want(0, "a set-up after a reset")
+
+	setUp(bose.ID, "ok", time.Hour)
+	want(1, "a second set-up after one reset")
+	if reason := ofKind(s.alerts(t), auditor.AlertSecondSetUp)[0].Reason; !strings.Contains(reason, bose.ID) {
+		t.Errorf("the alert does not name the user: %q", reason)
+	}
+}

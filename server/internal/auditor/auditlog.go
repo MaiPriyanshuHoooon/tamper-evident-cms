@@ -134,6 +134,9 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 		if err := a.limitAlert(ctx, tx, v, false); err != nil {
 			return err
 		}
+		if err := a.setUpAlert(ctx, tx, v); err != nil {
+			return err
+		}
 		if prev, err = appendEntry(ctx, tx, prev, v, used); err != nil {
 			return err
 		}

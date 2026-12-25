@@ -23,6 +23,9 @@ const AlertAuditorChanged = "auditor_changed"
 // AlertCertificateAndReset is one account with a new certificate and a reset of its sign-in within 7 days.
 const AlertCertificateAndReset = "certificate_and_reset"
 
+// AlertSecondSetUp is a password and authenticator set up again with no reset between.
+const AlertSecondSetUp = "second_setup"
+
 // takeoverWindow is how close a new certificate and a reset of one account are to be an alert.
 const takeoverWindow = 7 * 24 * time.Hour
 
@@ -82,6 +85,44 @@ func (a *Auditor) changeAlert(ctx context.Context, tx *sql.Tx, kind string, c us
 	parts = append(parts, "proposed by "+c.ProposedBy, "confirmed by "+c.ConfirmedBy)
 	reason := strings.Join(parts, ", ")
 	if _, err := a.raise(ctx, tx, kind, nil, reason); err != nil {
+		return err
+	}
+	log.Printf("cms-auditor: alert: %s", reason)
+	return nil
+}
+
+// setUpAlert raises the alert of entry v of the main server's audit log, if it says that a user set up a password
+// and authenticator again although no reset has been confirmed since the set-up before (M2 audit S7). The main
+// server allows that only where the stored account is gone. It is called before v is stored, in tx.
+func (a *Auditor) setUpAlert(ctx context.Context, tx *sql.Tx, v AuditEntry) error {
+	if v.Action != "account.setup" || v.Result != "ok" {
+		return nil
+	}
+	var last sql.NullTime
+	if err := tx.QueryRowContext(ctx, `SELECT max(time) FROM public.audit_log
+		WHERE main_no IS NOT NULL AND action = 'account.setup' AND result = 'ok' AND user_id = $1`, v.UserID).Scan(&last); err != nil {
+		return fmt.Errorf("auditor: the set-ups before: %w", err)
+	}
+	if !last.Valid {
+		return nil
+	}
+	blocks, _, err := a.userRecords(ctx, tx)
+	if err != nil {
+		return err
+	}
+	envelopes := make([][]byte, len(blocks))
+	for i, b := range blocks {
+		envelopes[i] = b.Envelope
+	}
+	resets := auth.ResetsIn(v.UserID, envelopes)
+	// The time of a block has whole seconds.
+	since := last.Time.Truncate(time.Second)
+	if !resets.Password.At.Before(since) || !resets.Authenticator.At.Before(since) {
+		return nil
+	}
+	reason := fmt.Sprintf("user %s set up a password and authenticator again, and no reset was confirmed since the set-up "+
+		"before: the stored account was removed on the main server, or the main database was put back", v.UserID)
+	if _, err := a.raise(ctx, tx, AlertSecondSetUp, nil, reason); err != nil {
 		return err
 	}
 	log.Printf("cms-auditor: alert: %s", reason)

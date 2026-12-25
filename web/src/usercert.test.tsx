@@ -30,6 +30,7 @@ describe("a replaced certificate", () => {
     expect(html(<NoticesView notices={[]} changes={[change]} />)).not.toContain("Certificate replaced");
     expect(alertTitle("certificate_and_reset")).not.toBe("Alert");
     expect(alertTitle("auditor_changed")).not.toBe("Alert");
+    expect(alertTitle("second_setup")).not.toBe("Alert");
   });
 });
 
