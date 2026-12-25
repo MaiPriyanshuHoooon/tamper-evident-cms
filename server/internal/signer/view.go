@@ -40,12 +40,22 @@ type part struct {
 	Esc bool
 }
 
+// blank are the characters that count as printable and show nothing: the braille blank, the musical null
+// notehead, the Khitan small script filler and the Egyptian full and half blank.
+//
+// limit: a list by hand. A font may show another character as nothing too.
+var blank = &unicode.RangeTable{
+	R16: []unicode.Range16{{Lo: 0x2800, Hi: 0x2800, Stride: 1}},
+	R32: []unicode.Range32{{Lo: 0x13441, Hi: 0x13442, Stride: 1}, {Lo: 0x16fe4, Hi: 0x16fe4, Stride: 1},
+		{Lo: 0x1d159, Hi: 0x1d159, Stride: 1}},
+}
+
 // visible writes characters that cannot be seen, or that change the order of
 // what is around them, as their code, so the officer reads what is signed.
 func visible(s string) (out []part) {
 	start := 0
 	for i, r := range s {
-		if unicode.IsPrint(r) && !unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) {
+		if unicode.IsPrint(r) && !unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector, blank) {
 			continue
 		}
 		if i > start {
