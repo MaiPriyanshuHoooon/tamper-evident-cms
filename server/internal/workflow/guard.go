@@ -50,6 +50,13 @@ func (g Guard) Apply(ctx context.Context, s ledger.Signed, savedAt time.Time, al
 	if g.Files != nil {
 		also = append(also[:len(also):len(also)], g.stored)
 	}
+	period, err := g.periodByAuditor(ctx, c)
+	if err != nil {
+		return ledger.Block{}, err
+	}
+	if period != nil {
+		also = append(also[:len(also):len(also)], period)
+	}
 	switch c.Action {
 	case actionReleased:
 		return g.release(ctx, c.Case, s, savedAt, also)

@@ -6,7 +6,9 @@ package workflow
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
@@ -126,6 +129,63 @@ func OrderCounts(o ErasureOrder, prior *cases.Log, receipt time.Time) (bool, err
 		return false, err
 	}
 	return r != nil && receipt.In(india).Format(time.DateOnly) > r.KeepUntil, nil
+}
+
+// periodByAuditor gives the check that an order on the ground of the period passes before it is signed or saved,
+// besides checkErasure: the day by the Auditor's clock, from an answer that it signs now, is after the last day the
+// files are kept. checkErasure goes by the clock of this server; with that clock ahead, the order would never count
+// (OrderCounts) and yet leave the case erased for good. Without an answer there is no order. The check is nil for
+// any other action and for a court order.
+func (g Guard) periodByAuditor(ctx context.Context, c cases.Content) (ledger.CheckFunc, error) {
+	if c.Action != actionErasure {
+		return nil, nil
+	}
+	o, err := parseErasure(c.Data)
+	if err != nil || o.Ground != groundPeriod {
+		return nil, err
+	}
+	count, err := g.Auditor.CaseCount(ctx, c.Case)
+	switch {
+	case errors.Is(err, feed.ErrNoAnswer):
+		return nil, fmt.Errorf("%w: %w", ErrNoAuditor, err)
+	case err != nil:
+		return nil, fmt.Errorf("%w: %w", ErrCheckFailed, err)
+	}
+	return func(ctx context.Context, tx *sql.Tx, _ ledger.Block) error {
+		blocks, err := ledger.CaseBlocks(ctx, tx, c.Case)
+		if err != nil {
+			return err
+		}
+		_, prior, err := readCase(blocks)
+		if err != nil {
+			return err
+		}
+		counts, err := OrderCounts(o, prior, count.Time)
+		if err == nil && !counts {
+			err = fmt.Errorf("%w: by the Auditor's clock it is %s, which is not after the last day the files are kept "+
+				"(is the clock of this server ahead?)", ErrOutOfOrder, count.Time.In(india).Format(time.DateOnly))
+		}
+		return err
+	}, nil
+}
+
+// PeriodPassed refuses, before anybody signs, what periodByAuditor refuses at saving. content is what is to be
+// signed and has passed Check.
+func (g Guard) PeriodPassed(ctx context.Context, content []byte) error {
+	c, err := cases.ReadContent(content)
+	if err != nil {
+		return err
+	}
+	check, err := g.periodByAuditor(ctx, c)
+	if check == nil {
+		return err
+	}
+	tx, err := g.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return fmt.Errorf("workflow: retention period: %w", err)
+	}
+	defer tx.Rollback() // read only
+	return check(ctx, tx, ledger.Block{})
 }
 
 // ReadErasure is the order that the block carries, or nil for a block of another action.

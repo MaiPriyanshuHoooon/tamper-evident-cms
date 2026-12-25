@@ -353,7 +353,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   2. For a court order, type its number and attach the order.
   3. Give the reason. Choose what is to be done with the media (clear, purge or destroy, after NIST SP 800-88), who does it, and the Team Lead.
   4. Select **Sign with DSC**. The Team Lead finds the order under "Waiting for your signature" and signs.
-  - "The retention period is over" is accepted only after the last day kept, in IST. The files are removed only when the Auditor server also received the order after that day. If the clock of the main server is ahead, tell the administrator before you sign.
+  - "The retention period is over" is accepted only after the last day kept, in IST. The day must also be over by the clock of the Auditor server: before that, and while the Auditor server cannot be reached, the order cannot be signed. If this happens although the day is over, tell the administrator: a clock may be wrong.
   - Nobody who worked on the case signs the order: not its Investigating Officer, not an analyst who received, imaged, reported or re-sealed its items. The Lab Manager must also not be the person who did its technical review.
   - An acting officer cannot order or sign an erasure.
   - The order cannot be taken back. The case shows **Erasure ordered** and cannot be reopened.

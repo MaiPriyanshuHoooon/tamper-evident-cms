@@ -117,6 +117,10 @@ func (a *actions) prepare(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 	if err == nil {
 		err = guardFor(a.cfg, a.lists, sess, address(r)).NamesStored(content)
 	}
+	// And an erasure after the retention period that the Auditor's clock does not yet allow.
+	if err == nil {
+		err = guardFor(a.cfg, a.lists, sess, address(r)).PeriodPassed(r.Context(), content)
+	}
 	if err == nil {
 		err = a.keep(r.Context(), sess.UserID, id, content, signers)
 	}
