@@ -9,7 +9,9 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 
@@ -245,7 +247,8 @@ func recordOf(ctx context.Context, tx *sql.Tx, sess *auth.Session, acted auth.Ro
 	return out, nil
 }
 
-// erasureOfCase is the erasure order of the case, with the number of its files that are still in the storage.
+// erasureOfCase is the erasure order of the case, with the number of its files that are still in the storage. The
+// number is left out while they cannot be counted (workflow.ErrNotCounted).
 func erasureOfCase(ref string, opened workflow.Opened, guard workflow.Guard) (any, error) {
 	for _, b := range opened.Blocks {
 		o, err := workflow.ReadErasure(b)
@@ -255,12 +258,16 @@ func erasureOfCase(ref string, opened workflow.Opened, guard workflow.Guard) (an
 		if o == nil {
 			continue
 		}
+		out := m{"block": b.N, "ground": o.Ground, "method": o.Method, "media_by": o.MediaBy, "reason": o.Reason}
 		left, err := guard.FilesLeft(opened.Blocks)
-		if err != nil {
+		switch {
+		case errors.Is(err, workflow.ErrNotCounted):
+			slog.Error("api: the files of an erased case were not counted", "case", ref, "err", err)
+		case err != nil:
 			return nil, err
+		default:
+			out["files_remaining"] = left
 		}
-		out := m{"block": b.N, "ground": o.Ground, "method": o.Method, "media_by": o.MediaBy, "reason": o.Reason,
-			"files_remaining": left}
 		optional(out, "order_no", o.OrderNo)
 		return out, nil
 	}

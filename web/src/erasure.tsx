@@ -83,7 +83,8 @@ export function Erased({ erasure }: { erasure: NonNullable<CaseRecord["erasure"]
         <span className="sub">Ordered for the media: {erasure.method}, by {erasure.media_by}</span>
       </p>
       <p>
-        {left === 0 ? "No file of the case is left in the storage."
+        {left === undefined ? "The number of files of the case that are still stored cannot be counted now. Tell the administrator."
+          : left === 0 ? "No file of the case is left in the storage."
           : `${left} ${left === 1 ? "file is" : "files are"} still in the storage. A file that another case names stays until that case is erased too. The other files are removed when the erasure command is run on the server.`}
       </p>
     </Card>

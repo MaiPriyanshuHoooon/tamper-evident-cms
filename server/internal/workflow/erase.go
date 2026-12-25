@@ -10,8 +10,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -101,20 +104,28 @@ func readUses(ctx context.Context, q interface {
 	return u, rows.Err()
 }
 
+// ErrNotCounted means that the folder of the storage cannot be told from that of a disk that is not mounted.
+var ErrNotCounted = errors.New("workflow: the files cannot be counted: the storage folder does not hold the mark of the store")
+
 // FilesLeft counts the files that the blocks of one erased case name and that are still in the storage: those that
 // are still to be removed, and those that stay because another case names them. The file of the court order stays
 // with the record and is not counted. No block of another case is read.
+//
+// "No file" is believed only of the store itself: a folder with neither the mark of the store (storage.MarkName)
+// nor the court order of the case is ErrNotCounted.
 func (g Guard) FilesLeft(blocks []ledger.Block) (int, error) {
 	files, err := NamedFiles(blocks)
 	if err != nil {
 		return 0, err
 	}
+	var order *[32]byte
 	for _, b := range blocks {
 		o, err := ReadErasure(b)
 		if err != nil {
 			return 0, err
 		}
 		if o != nil && o.Order != nil {
+			order = o.Order
 			files = slices.DeleteFunc(files, func(sha [32]byte) bool { return sha == *o.Order })
 		}
 	}
@@ -128,7 +139,25 @@ func (g Guard) FilesLeft(blocks []ledger.Block) (int, error) {
 			left++
 		}
 	}
-	return left, nil
+	if left > 0 {
+		return left, nil
+	}
+	if order != nil {
+		here, err := g.Files.Here(*order)
+		if err != nil {
+			return 0, fmt.Errorf("workflow: look for file %x: %w", *order, err)
+		}
+		if here {
+			return 0, nil
+		}
+	}
+	switch _, err := os.Lstat(filepath.Join(g.Files.Dir, storage.MarkName)); {
+	case errors.Is(err, fs.ErrNotExist):
+		return 0, ErrNotCounted
+	case err != nil:
+		return 0, fmt.Errorf("workflow: look for the mark of the store: %w", err)
+	}
+	return 0, nil
 }
 
 // inSecond refuses when a file that is to go is in the storage and not in the second store: that folder is not the

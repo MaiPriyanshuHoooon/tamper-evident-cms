@@ -358,7 +358,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - An acting officer cannot order or sign an erasure.
   - The order cannot be taken back. The case shows **Erasure ordered** and cannot be reopened.
   - The files are removed when the administrator runs the erasure command. Downloads are refused from the moment of the order.
-  - The case page says how many files of the case are still in the storage. It says that the files are erased only when none is left.
+  - The case page says how many files of the case are still in the storage. It says that the files are erased only when none is left. When the storage cannot be read, for example because its disk is not mounted, the page says that the files cannot be counted.
   - A file that another case also names stays until that case is erased too.
   - While a case is on hold, no file of it is erased. The Auditor reports a file of it that goes missing, also after an erasure order.
   - An order given on the retention period before the period was over counts nowhere. The Auditor reports the files as missing if they are removed.

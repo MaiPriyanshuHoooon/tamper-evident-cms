@@ -74,8 +74,8 @@ export interface CaseRecord {
   retention?: { keep_until: string; reason: string };
   /** The Team Leads who may sign an erasure order; given to the Lab Manager on a closed case. */
   team_leads?: { user_id: string; name: string }[];
-  /** The erasure order of an erased case, and how many of its files are still in the storage. */
-  erasure?: { block: number; ground: "period_over" | "court_order"; order_no?: string; method: string; media_by: string; reason: string; files_remaining: number };
+  /** The erasure order of an erased case, and how many of its files are still in the storage; no number while the server cannot count them. */
+  erasure?: { block: number; ground: "period_over" | "court_order"; order_no?: string; method: string; media_by: string; reason: string; files_remaining?: number };
   /** Whom an action of several signers may name: an IO for the Lab Manager, a Lab Manager for the IO. */
   officers?: { user_id: string; name: string }[];
   /** The registration as it counts now, with its corrections. */
