@@ -21,7 +21,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | F9.3 | Load test: 50 simultaneous users | NFR-PERF-01 | Pages under 2 s, including the check on open | — |
 | ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | NFR-AVL-01 | After a restore from an older backup, both copies match again and the hold can be released | `feat(backup): put back from the Auditor's copy the records that a restored backup of the main server lacks (F9.5, NFR-AVL-01)` |
 | 🟡 | F9.6 | After a restore, the hold ends by itself when all records are put back and the full check matches; the signatures follow (D-74) | — | Restore, put-back and match: work goes on without a signature; one changed record: still held | — |
-| 🟡 | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | — | Never the newest ones, also with a wrong clock or after failed backups | — |
+| ✅ | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | — | Never the newest ones, also with a wrong clock or after failed backups | `feat(backup): the nightly job removes old backups and keeps 90 days and one of each month for a year (F9.7)` |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | — | Followed on a clean machine | — |
 
 ## Module review

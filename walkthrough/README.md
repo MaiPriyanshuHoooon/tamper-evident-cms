@@ -170,7 +170,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F8.6 | Revocation lists brought in on removable media as a two-person step | [F8.6-revocation-list-import.md](P2-court-and-pilot/M8-court-package/F8.6-revocation-list-import.md) |
 | ✅ | F8.7 | `cms-verify`: offline verifier, one program file | [F8.7-offline-verifier.md](P2-court-and-pilot/M8-court-package/F8.7-offline-verifier.md) |
 | 🟡 | F8.8 | The certificate takes the wording of the Schedule of the Act (section 63, Parts A and B) and of section 65B (D-79) | not built |
-| 🟡 | F8.9 | Lists of cancelled DSCs of the kinds that the rules for Indian authorities allow are taken; a list that leaves out officers' certificates is refused (Q31, D-79) | not built |
+| ✅ | F8.9 | Lists of cancelled DSCs of the kinds that the rules for Indian authorities allow are taken; a list for one kind of certificate is never used for the other (Q31, D-79) | [F8.9-lists-of-one-kind.md](P2-court-and-pilot/M8-court-package/F8.9-lists-of-one-kind.md) |
 
 ## P2-court-and-pilot / M9-operations
 
@@ -181,7 +181,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
 | ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
 | 🟡 | F9.6 | After a restore, the hold ends by itself when all records are put back and the full check matches; the signatures follow (D-74) | not built |
-| 🟡 | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | [F9.7-removal-of-old-backups.md](P2-court-and-pilot/M9-operations/F9.7-removal-of-old-backups.md) |
+| ✅ | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | [F9.7-removal-of-old-backups.md](P2-court-and-pilot/M9-operations/F9.7-removal-of-old-backups.md) |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention
