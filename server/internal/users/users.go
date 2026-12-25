@@ -195,8 +195,10 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 				if u.LastBlock != next.N {
 					continue
 				}
-				// The old password or authenticator stops with this block: end what was signed in with it.
-				if u.Reset != "" {
+				// What was signed in before stops with this block when the certificate, the role or the activity
+				// changes, and with a reset (FR-AUTH-05).
+				was, known := p.asHistory().At(next.N, u.UserID)
+				if u.Reset != "" || known && (was.CertSHA256 != u.CertSHA256 || was.Role != u.Role || was.Active != u.Active) {
 					if err := auth.EndSignIns(ctx, tx, u.UserID); err != nil {
 						return err
 					}

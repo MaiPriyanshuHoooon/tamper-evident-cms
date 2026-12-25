@@ -162,6 +162,14 @@ func (p pageAccounts) StartSession(ctx context.Context, acct auth.Account, step 
 	if err != nil {
 		return "", none, err
 	}
+	// The record may have changed since the factors were checked.
+	u, known, err := p.Registered(ctx, acct.UserID)
+	if err != nil {
+		return "", none, err
+	}
+	if !known || !u.Active || u.CertSHA256 != acct.CertSHA256 {
+		return "", none, auth.ErrReplay
+	}
 	e := auditlog.Event{Time: now, UserID: acct.UserID, Role: string(auth.Auditor), IP: ip, Action: "signin", Result: "ok"}
 	err = p.inTx(ctx, e, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE public.credentials SET totp_last_step = $1 WHERE user_id = $2 AND totp_last_step = $3`,
@@ -174,8 +182,8 @@ func (p pageAccounts) StartSession(ctx context.Context, acct auth.Account, step 
 		} else if n != 1 {
 			return auth.ErrReplay
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO public.page_sessions (id_hash, user_id, created, last_seen, csrf)
-			VALUES ($1, $2, $3, $3, $4)`, hash, acct.UserID, now.UTC(), csrf); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO public.page_sessions (id_hash, user_id, created, last_seen, csrf, user_block)
+			VALUES ($1, $2, $3, $3, $4, $5)`, hash, acct.UserID, now.UTC(), csrf, u.LastBlock); err != nil {
 			return fmt.Errorf("auditor: create session: %w", err)
 		}
 		return nil
@@ -189,10 +197,11 @@ func (p pageAccounts) StartSession(ctx context.Context, acct auth.Account, step 
 // Lookup finds the live session of token. Whether its user is still an active Auditor is read on every call.
 func (p pageAccounts) Lookup(ctx context.Context, token string) (auth.Session, error) {
 	var s auth.Session
+	var seen int64 // the last change of the user when the session began
 	err := p.a.conn.QueryRowContext(ctx, `UPDATE public.page_sessions SET last_seen = $2
 		WHERE id_hash = $1 AND $2 - created <= make_interval(secs => $3) AND $2 - last_seen <= make_interval(secs => $4)
-		RETURNING user_id, csrf`, auth.TokenHash(token), p.a.now().UTC(), auth.SessionMaxAge.Seconds(),
-		auth.SessionIdle.Seconds()).Scan(&s.UserID, &s.CSRF)
+		RETURNING user_id, csrf, user_block`, auth.TokenHash(token), p.a.now().UTC(), auth.SessionMaxAge.Seconds(),
+		auth.SessionIdle.Seconds()).Scan(&s.UserID, &s.CSRF, &seen)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.Session{}, auth.ErrNoSession
 	}
@@ -203,7 +212,8 @@ func (p pageAccounts) Lookup(ctx context.Context, token string) (auth.Session, e
 	if err != nil {
 		return auth.Session{}, err
 	}
-	if !known || !u.Active {
+	// Any confirmed change of the record since the sign-in ends the session (FR-AUTH-05).
+	if !known || !u.Active || u.LastBlock != seen {
 		return auth.Session{}, auth.ErrNoSession
 	}
 	// A reset whose block has arrived ends the sessions: none is live while the account waits to be set up again.

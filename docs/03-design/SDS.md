@@ -1046,7 +1046,7 @@ Each action makes exactly one block. One signature covers everything on the scre
   - `limit:` challenges and counts are in the memory of one server process. A restart loses them: an officer only tries again.
 - **Refusals:** every refused sign-in gets the same answer. An unknown user ID costs the same password check as a wrong password, and is recorded as `unknown`, because people type passwords there. A sign-in that cannot be recorded does not happen.
 - **Sign-in requests:** the address is taken from the connection, never from a header. A request from another web origin, not in JSON, with unknown fields or over 32 KiB is refused.
-- **Sessions:** a session ends 12 hours after sign-in, or after 2 hours without use (D-11).
+- **Sessions:** a session ends 12 hours after sign-in, or after 2 hours without use (D-11). A confirmed change of the user's certificate, role or activity, or a reset, removes the user's sessions in the transaction of the confirming block. The Auditor server keeps with each session the number of the user's last change block and ends the session when there is a newer one.
 - **Reset of sign-in (FR-ADM-04, FR-AUTH-01, ADR-042):**
   - Each server reads the newest reset blocks of a user from its own copy of the blocks of no case. A stored account whose `password_reset` or `totp_reset` differs is refused at sign-in (audit result `refused:reset`).
   - Confirming removes the user's sessions and moves the stored code step on, so a sign-in under way gets no session. The Auditor server gives no session while its own account waits to be set again.

@@ -70,7 +70,7 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
 
 **If the token cannot be read** (a fault of its driver, or a second token plugged in), the program locks your token and nothing can be signed. If it lasts, the sign-in ends and the page says that the token could not be read. Check that only one token is inserted, then sign in again.
 
-**If your account was changed** (role, active or certificate) since your last sign-in, your pages say when, what the role is now, who proposed the change and who confirmed it. If your certificate was replaced, it says so and gives the SHA-256 fingerprint of the new one. If you did not expect it, tell the Auditor.
+**If your account was changed** (role, active or certificate) since your last sign-in, your pages say when, what the role is now, who proposed the change and who confirmed it. A change of your certificate, role or account ends your sign-ins at once, so sign in again. If your certificate was replaced, it says so and gives the SHA-256 fingerprint of the new one. If you did not expect it, tell the Auditor.
 
 **If sign-in is refused**
 - The message is the same whatever was wrong. Check your user ID, password, code and token, and try again.
