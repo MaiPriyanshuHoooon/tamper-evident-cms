@@ -160,7 +160,34 @@ func show(c signed) shown {
 	head = append(head,
 		plain("Time", showTime(c.when)), plain("Time as signed (UTC)", c.when.Format(time.RFC3339)),
 		plain("One-time ID", c.id))
-	return shown{Head: head, Data: rows(nil, nil, c.data)}
+	var data any = c.data
+	if c.action == mismatch {
+		data = unchecked(c.data, false)
+	}
+	return shown{Head: head, Data: rows(nil, nil, data)}
+}
+
+// unchecked is v with each fingerprint under "registered" marked as one that no file was compared with.
+func unchecked(v any, registered bool) any {
+	switch v := v.(type) {
+	case string:
+		if registered && fingerprintForm.MatchString(v) {
+			return v + " (not checked by this program)"
+		}
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = unchecked(e, registered)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, e := range v {
+			out[k] = unchecked(e, registered || k == "registered")
+		}
+		return out
+	}
+	return v
 }
 
 // title is the name of the action. An appointment of an acting officer, and its early end, are confirmed by the

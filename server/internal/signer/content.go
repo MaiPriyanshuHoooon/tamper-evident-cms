@@ -34,6 +34,13 @@ const assignment = "items.assigned"
 var fileActions = []string{"case.registered", "case.resubmitted", "case.accepted",
 	"items.received", "item.imaged", "report.signed", "items.resealed"}
 
+// mismatch records a fingerprint that differs from the registered one. The files that gave the values of
+// computedKeys are with the officer and must be picked. The registered value is of a file that the officer need not
+// hold, so it is shown as not checked.
+const mismatch = "item.mismatch"
+
+var computedKeys = []string{"computed", "imaged", "verified"}
+
 var fingerprintForm = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 
 // severalSigners reports whether other officers sign the content after its actor (SDS 10.3): their token is in
@@ -98,6 +105,9 @@ func readSigned(raw []byte) (signed, error) {
 	if slices.Contains(fileActions, s.action) {
 		s.fingerprints = fingerprints(nil, c.Data)
 	}
+	if s.action == mismatch {
+		s.fingerprints = computed(nil, c.Data)
+	}
 	return s, nil
 }
 
@@ -116,6 +126,25 @@ func fingerprints(found []string, v any) []string {
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(v)) {
 			found = fingerprints(found, v[k])
+		}
+	}
+	return found
+}
+
+// computed adds the fingerprints that stand under one of computedKeys.
+func computed(found []string, v any) []string {
+	switch v := v.(type) {
+	case []any:
+		for _, e := range v {
+			found = computed(found, e)
+		}
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			if slices.Contains(computedKeys, k) {
+				found = fingerprints(found, v[k])
+			} else {
+				found = computed(found, v[k])
+			}
 		}
 	}
 	return found

@@ -406,7 +406,7 @@ Before the system is used for casework, you approve a validation record on paper
 - **My queue:** your items, sorted by priority and then by legal due date.
 - **Receive:** open the item from your queue. Type the seal number you see and say whether the seal is intact. One signature covers all devices.
   - **Uploaded file:** each has its own card. Also read your copy of the file; its fingerprint is compared with the one registered. Each file is signed on its own.
-  - **Mismatch:** if a seal number or a fingerprint differs, the page offers to record the mismatch. You sign the registered and the found value. No further step can be taken until the Lab Manager decides.
+  - **Mismatch:** if a seal number or a fingerprint differs, the page offers to record the mismatch. You sign the registered and the found value. The signing program compares the found value with the file you picked, and shows the registered value as **not checked by this program**. No further step can be taken until the Lab Manager decides.
   - **Broken seal with the right number:** the screens cannot record this yet. Do not receive the item. Tell the Lab Manager.
   - Only the analyst assigned to the item can receive it.
 - **Imaging:** **Examinations** → **Open**. Read the image, then read it again after verification, and sign. The signing program fingerprints both on your computer; the images are not sent to the server. If the two differ, you sign a mismatch.
