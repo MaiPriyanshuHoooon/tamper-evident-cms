@@ -69,6 +69,8 @@ type Action struct {
 	Items  []string
 	Upload bool
 	Broken []string // the items of a receipt whose seal is broken
+	// Kept are the uploaded files that a release keeps (D-76).
+	Kept []string
 }
 
 // Kind tells how the block of an action is made (FR-WF-09, ADR-014).
@@ -362,9 +364,16 @@ func Next(s State, a Action) (State, error) {
 		for _, m := range a.Items {
 			out.Reopened[m] = s.Items[m]
 		}
-	case a.Name == actionReleased && reopened:
-		// Nothing is re-sealed or returned twice: each item goes back where it was.
+	case a.Name == actionReleased:
+		// Nothing is re-sealed or returned twice: each reopened item goes back where it was.
 		maps.Copy(out.Items, s.Reopened)
+		// An uploaded file has no seal and is not returned: the release keeps it (D-76). That only the Lab
+		// Manager's signed list of the case's uploaded files does so is checkReleased.
+		for _, m := range a.Kept {
+			if _, ok := out.Items[m]; ok {
+				out.Items[m] = ItemKept
+			}
+		}
 		out.Case, out.Reopened = deriveRelease(CaseReleased, out.Items), nil
 	}
 	return out, nil

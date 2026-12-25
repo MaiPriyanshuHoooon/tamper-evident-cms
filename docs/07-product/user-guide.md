@@ -310,6 +310,7 @@ Only the officer who holds the case can send it again. An item you leave out is 
 5. When the laboratory returns items, check each new seal and sign for them. Enter the seal number of each item and who handed it over. Only the officer who holds the case can sign: the one who registered it, or the new IO after a change of IO. If a seal number differs from the one recorded at re-seal, the system refuses the return; do not accept the item and tell the Lab Manager.
 - You can sign for returned items only when every item of the case is re-sealed or kept. Until then the server refuses with "The case is not in a state for this action."
 6. The case closes when every item is returned, or kept by the laboratory with a signed reason. An item marked "Not examined" is also returned or kept.
+- Uploaded files are not returned. The release records them as kept. A case with uploaded files only is closed by the release; the report can still be downloaded.
 
 ### 2.5 Correct a mistake after acceptance
 **My cases** → **Correct a record**. Choose what to correct, read the old value, type the new value and the reason, and sign.
@@ -347,6 +348,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
   - A failed check (for example a broken seal) is recorded in the acceptance; it does not stop you accepting.
   - You cannot accept, reject or release a case that you registered or held as IO.
 - **Final review:** **Final review** → **Review**. Each item is listed with the fingerprint of its report.
+  - **Uploaded files:** the page says which items are uploaded files. Your signature of the release also records them as kept.
   - **Release the report:** select **Sign**. The server releases only when the Auditor server can be reached and has every record of the case. Otherwise it says why, and nothing is saved.
   - **Return for changes:** tick the items, give a reason for each, and sign.
   - You cannot do the final review if you did the technical review.
@@ -366,7 +368,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 - **Items of a case:** **Dashboard** → **Items**.
   - **Not examined:** offered for an item with a recorded mismatch. Give the reason and sign.
   - **Broken seal:** an item shown as **Seal broken, waiting** needs your decision. Read the analyst's note, and open the photographs from the case timeline. Give the reason, then sign either **Let the work go on** or **Send the item back**. You cannot decide on a seal that you recorded yourself.
-  - **Keep an item:** offered after release. Give the reason and sign. This applies to uploaded files and to items marked "Not examined" too. An uploaded file is not re-sealed, so it must be kept before any item of the case can be returned.
+  - **Keep an item:** offered after release. Give the reason and sign. This applies to items marked "Not examined" too. An uploaded file needs no such step: the release records it as kept. Only for a case released before this rule is it kept here.
 - **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5), on the **Items** page. The same holds for an acceptance that an acting Lab Manager signed, when that appointment has ended (last day passed, or ended early). You sign with your own DSC and give the reason. The old value stays in the history. You cannot do this for a case that you registered or held as IO. When an IO corrects what identifies a device, a Lab Manager signs after the IO.
 - **Change of IO:** on the **Items** page, choose the new officer and give the reason. You sign first, then the new officer. From then on only the new officer can sign for the case. It is not allowed on a closed case.
 - **Integrity alert:** the dashboard shows it at the top, and **Alerts** in the menu carries the number of open incidents. The case is on hold already, without any step by you. It is released only when the Auditor and you have both signed.

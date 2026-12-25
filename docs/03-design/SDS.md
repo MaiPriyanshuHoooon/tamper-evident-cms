@@ -821,7 +821,7 @@ stateDiagram-v2
   NotExamined --> Resealed: case released, device re-sealed (11)
   NotExamined --> Kept: case released, Lab Manager's reason
 ```
-"Not examined" ends an item only for the technical review and the release. After release the item is re-sealed and returned, or kept, like any other (FR-WF-14). An uploaded file has no seal, so it can only be kept.
+"Not examined" ends an item only for the technical review and the release. After release the item is re-sealed and returned, or kept, like any other (FR-WF-14). An uploaded file has no seal and is not returned: the release of the case keeps it (D-76, ADR-047). The Lab Manager's release signature covers it, with no separate step.
 
 ### 10.2 The case
 ```mermaid
@@ -861,11 +861,11 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 6 | `item.not_examined` | DSC | Lab Manager | After `item.mismatch` or a broken seal, and not by whoever signed it. The reason; counts as finished for FR-WF-12 |
 | 7 | `report.signed` | DSC | The item's analyst | Tool and version. The report and its log are different files |
 | 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author, not whoever received an item of the case as its analyst, and not whoever signed an `item.mismatch` in the case. Approval: names every item with the fingerprint of its latest report, or "not examined". Return: items and reason |
-| 9 | `report.released`, `final.returned` | DSC | Lab Manager | Not an author, not whoever received an item of the case as its analyst, and not the step 8 reviewer. §5.2 |
+| 9 | `report.released`, `final.returned` | DSC | Lab Manager | Not an author, not whoever received an item of the case as its analyst, and not the step 8 reviewer. §5.2. In a release, the entry of each uploaded file also says `"kept": true`; the item becomes Kept, and a case of uploaded files only closes (D-76, ADR-052) |
 | 10 | `report.downloaded` | session | IO | The download, only through the signing program. It records the fingerprints computed, after the signing program has compared them with the release block (§5.2, FR-AUD-12). From release on, also after the case is closed (D-41). No change of state |
 | 11 | `item.reseal_assigned` | DSC | Team Lead | If the analyst is absent, another analyst re-seals. The reason |
-| 11 | `items.resealed` | DSC | The item's analyst, or the one named for re-sealing | New seal (letters, digits and `- / . _`; used once in the case, letter case ignored), condition, photograph. An uploaded file is not re-sealed; the Lab Manager keeps it with `item.kept` (D-26) |
-| 11 | `item.kept` | DSC | Lab Manager | The reason for keeping |
+| 11 | `items.resealed` | DSC | The item's analyst, or the one named for re-sealing | New seal (letters, digits and `- / . _`; used once in the case, letter case ignored), condition, photograph. An uploaded file is not re-sealed; the release keeps it (D-76) |
+| 11 | `item.kept` | DSC | Lab Manager | The reason for keeping. For an uploaded file only after a release signed before D-76, which keeps none |
 | 12 | `items.returned` | DSC | IO | Only items that are re-sealed; who handed them over |
 | any | `case.io_changed` | DSC | Lab Manager and the new IO | The reason. The old IO loses access |
 | any | `secret.revealed` | DSC | The item's analyst | One item, received or verified. §9 |

@@ -397,7 +397,9 @@ func remaining(c *listedCase, done map[string]bool, amended bool, state workflow
 	case workflow.CaseResealed:
 		next = 12
 	case workflow.CaseClosed:
-		if !amended {
+		// A case of uploaded files only closes at the release, before its download (D-76).
+		filesOnly := !slices.ContainsFunc(c.items, func(i listedItem) bool { return i.kind != "digital_files" })
+		if !amended && !filesOnly {
 			return []m{}
 		}
 		next = 13 // after every step: only the download can be left

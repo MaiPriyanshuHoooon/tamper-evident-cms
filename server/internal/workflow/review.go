@@ -99,62 +99,83 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 
 // parseReleaseList reads the data of report.released, review.approved and report.downloaded: exactly
 // {"items": [entry, ...]}, an entry being {"mark", "report"} or {"mark", "not_examined": true}, no mark twice.
-// It maps each mark to the fingerprint of its report file, nil for an item not examined.
-func parseReleaseList(data json.RawMessage) (out map[string]*[32]byte, err error) {
+// It maps each mark to the fingerprint of its report file, nil for an item not examined. kept are the marks of the
+// entries that also say "kept": true, which only a release may (checkReleased).
+func parseReleaseList(data json.RawMessage) (out map[string]*[32]byte, kept []string, err error) {
 	defer func() { err = invalid(err) }()
 	if !utf8.Valid(data) {
-		return nil, fmt.Errorf("%w: data is not valid UTF-8", ErrInvalid)
+		return nil, nil, fmt.Errorf("%w: data is not valid UTF-8", ErrInvalid)
 	}
 	m, err := cases.ReadObject(data, "data", []string{"items"}, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	elems, err := cases.ReadList(m["items"], "items")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out = make(map[string]*[32]byte, len(elems))
 	for i, el := range elems {
 		name := fmt.Sprintf("items[%d]", i)
-		e, err := cases.ReadObject(el, name, []string{"mark"}, []string{"report", "not_examined"})
+		e, err := cases.ReadObject(el, name, []string{"mark"}, []string{"report", "not_examined", "kept"})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		mark, err := cases.Text(e["mark"], name+".mark")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if _, dup := out[mark]; dup {
-			return nil, fmt.Errorf("%w: %s: mark %q appears twice", ErrInvalid, name, mark)
+			return nil, nil, fmt.Errorf("%w: %s: mark %q appears twice", ErrInvalid, name, mark)
+		}
+		if keep, ok := e["kept"]; ok {
+			if string(keep) != "true" {
+				return nil, nil, fmt.Errorf("%w: %s.kept must be true", ErrInvalid, name)
+			}
+			kept = append(kept, mark)
 		}
 		report, hasReport := e["report"]
 		marker, hasMarker := e["not_examined"]
 		switch {
 		case hasReport == hasMarker:
-			return nil, fmt.Errorf("%w: %s needs either report or not_examined", ErrInvalid, name)
+			return nil, nil, fmt.Errorf("%w: %s needs either report or not_examined", ErrInvalid, name)
 		case hasMarker && string(marker) != "true":
-			return nil, fmt.Errorf("%w: %s.not_examined must be true", ErrInvalid, name)
+			return nil, nil, fmt.Errorf("%w: %s.not_examined must be true", ErrInvalid, name)
 		case hasReport:
 			h, err := cases.ReadHash(report, name+".report")
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			out[mark] = &h
 		default:
 			out[mark] = nil
 		}
 	}
-	return out, nil
+	return out, kept, nil
 }
 
 // checkReleased refuses the data of review.approved and report.released unless it has one entry for every item of
 // the case: for a reported item the report file of its latest report.signed block in prior, for an item not
 // examined the marker. While the case is reopened, an item that was not reopened keeps the entry it was released
-// with. The order of the entries is free.
-func checkReleased(data json.RawMessage, cur State, prior *cases.Log) error {
-	list, err := parseReleaseList(data)
+// with. The order of the entries is free. In a release, "kept" may stand on an uploaded file only (D-76).
+func checkReleased(c cases.Content, cur State, prior *cases.Log) error {
+	list, kept, err := parseReleaseList(c.Data)
 	if err != nil {
 		return err
+	}
+	if len(kept) > 0 {
+		if c.Action != actionReleased {
+			return fmt.Errorf("%w: only a release keeps an item", ErrInvalid)
+		}
+		reg, err := registeredItems(prior)
+		if err != nil {
+			return err
+		}
+		for _, mark := range kept {
+			if !reg[mark].upload {
+				return fmt.Errorf("%w: item %q is not an uploaded file, and only those are kept with a release", ErrInvalid, mark)
+			}
+		}
 	}
 	if len(list) != len(cur.Items) {
 		return fmt.Errorf("%w: items must be exactly the %d items of the case", ErrInvalid, len(cur.Items))
@@ -193,9 +214,12 @@ func checkReleased(data json.RawMessage, cur State, prior *cases.Log) error {
 // the latest report.released block of prior lists. The order is: shape (ErrInvalid), IO (ErrNotIO), the items
 // (ErrInvalid), the fingerprints (ErrMismatch).
 func checkDownload(c cases.Content, prior *cases.Log) error {
-	got, err := parseReleaseList(c.Data)
+	got, kept, err := parseReleaseList(c.Data)
 	if err != nil {
 		return err
+	}
+	if len(kept) > 0 {
+		return fmt.Errorf("%w: a download keeps no item", ErrInvalid)
 	}
 	if err := checkIO(c.Actor, prior); err != nil {
 		return err
@@ -214,6 +238,26 @@ func checkDownload(c cases.Content, prior *cases.Log) error {
 		}
 		if want != nil && *report != *want {
 			return fmt.Errorf("%w: item %q: not the report that was released", ErrMismatch, mark)
+		}
+	}
+	return nil
+}
+
+// checkKeptAll refuses a release, before it is signed, that does not keep every uploaded file of the case (D-76).
+// Check alone asks this: every block that a user of the server saves was prepared by it. A release signed before D-76
+// keeps none, and Rebuild and the Auditor must still take it.
+func checkKeptAll(c cases.Content, prior *cases.Log) error {
+	_, kept, err := parseReleaseList(c.Data)
+	if err != nil {
+		return err
+	}
+	reg, err := registeredItems(prior)
+	if err != nil {
+		return err
+	}
+	for mark, item := range reg {
+		if item.upload && !slices.Contains(kept, mark) {
+			return fmt.Errorf("%w: item %q is an uploaded file: the release must keep it", ErrInvalid, mark)
 		}
 	}
 	return nil

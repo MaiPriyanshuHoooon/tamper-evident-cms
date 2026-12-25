@@ -84,3 +84,21 @@ describe("a broken seal (F4.21)", () => {
     expect(page).toContain("Send the item back");
   });
 });
+
+describe("uploaded files at the release (D-76)", () => {
+  const final: CaseRecord = { ...data, status: "final_review", items: [item("A", "reported"), { ...item("B", "reported"), type: "digital_files" }] };
+  const view = (stage: "technical" | "final", d: CaseRecord) =>
+    html(<ReviewView data={d} stage={stage} form={emptyReview()} set={noop} shown={false} onShow={noop} />);
+
+  it("says in the release that the uploaded file is kept, and in nothing else", () => {
+    const report = { alg: "SHA-256", sha256: HASH2 };
+    expect(approveData(final, true)).toEqual({ items: [{ mark: "A", report }, { mark: "B", report, kept: true }] });
+    expect(approveData(final)).toEqual({ items: [{ mark: "A", report }, { mark: "B", report }] });
+  });
+
+  it("tells the Lab Manager before signing", () => {
+    expect(view("final", final)).toContain("Uploaded files are not returned. With this signature item B is recorded as kept.");
+    expect(view("technical", { ...final, status: "tech_review" })).not.toContain("recorded as kept");
+    expect(view("final", { ...data, status: "final_review" })).not.toContain("recorded as kept");
+  });
+});

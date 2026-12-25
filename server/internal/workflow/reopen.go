@@ -57,7 +57,7 @@ func lastReleased(prior *cases.Log) (map[string]*[32]byte, error) {
 		if b.Content.Action != actionReleased {
 			continue
 		}
-		list, err := parseReleaseList(b.Content.Data)
+		list, _, err := parseReleaseList(b.Content.Data)
 		if err != nil {
 			return nil, damaged(b.N, err)
 		}
@@ -143,7 +143,7 @@ func Versions(blocks []ledger.Block) ([]Version, error) {
 				signed[mark] = Version{Mark: mark, SHA256: sha, Changes: changes[mark]}
 			}
 		case actionReleased:
-			list, err := parseReleaseList(b.Content.Data)
+			list, _, err := parseReleaseList(b.Content.Data)
 			if err != nil {
 				return nil, damaged(b.N, err)
 			}

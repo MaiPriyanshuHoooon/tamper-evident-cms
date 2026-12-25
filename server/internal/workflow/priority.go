@@ -40,7 +40,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c cases.Content, savedAt tim
 	case actionReviewApproved:
 		return writeCase(ctx, tx, c.Case, n, after)
 	case actionReleased:
-		return writeRelease(ctx, tx, c.Case, n, prior, after)
+		return writeRelease(ctx, tx, c, n, prior, after)
 	case actionResealed:
 		return writeReseal(ctx, tx, c, n, after)
 	case actionKept:

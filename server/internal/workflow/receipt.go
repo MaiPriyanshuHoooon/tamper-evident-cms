@@ -447,20 +447,24 @@ func writeStep(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, after 
 	return writeCase(ctx, tx, c.Case, n, after)
 }
 
-// writeRelease gives each reopened item back the status it had before the reopening (FR-WF-16), and writes the case.
-// The first release of a case changes no item.
-func writeRelease(ctx context.Context, tx *sql.Tx, caseRef string, n int64, prior *cases.Log, after State) error {
+// writeRelease writes the status of each item the release changes, the reopened ones and the uploaded files it
+// keeps (D-76), and the case row.
+func writeRelease(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, prior *cases.Log, after State) error {
 	marks, err := reopenedMarks(prior)
 	if err != nil {
 		return err
 	}
-	for _, mark := range marks {
+	_, kept, err := parseReleaseList(c.Data)
+	if err != nil {
+		return err
+	}
+	for _, mark := range append(marks, kept...) {
 		if _, err := tx.ExecContext(ctx, `UPDATE items SET status = $3, last_block = $4 WHERE case_ref = $1 AND mark = $2`,
-			caseRef, mark, string(after.Items[mark]), n); err != nil {
-			return fmt.Errorf("workflow: write item %s/%s: %w", caseRef, mark, err)
+			c.Case, mark, string(after.Items[mark]), n); err != nil {
+			return fmt.Errorf("workflow: write item %s/%s: %w", c.Case, mark, err)
 		}
 	}
-	return writeCase(ctx, tx, caseRef, n, after)
+	return writeCase(ctx, tx, c.Case, n, after)
 }
 
 // writeCase sets the status and last block of the case to the state Next gave.

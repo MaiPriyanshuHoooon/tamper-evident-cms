@@ -33,13 +33,18 @@ export const emptyReview = (): ReviewForm => ({ back: {}, reasons: {} });
 
 const current = (r: CaseRecord) => r.items.filter((i) => i.status !== "removed");
 
-/** Every item with the report that is approved or released, or null while an item has neither. */
-export function approveData(r: CaseRecord) {
-  const items = current(r).map((i) =>
-    i.status === "not_examined" ? { mark: i.mark, not_examined: true }
-    : i.status === "reported" && i.report ? { mark: i.mark, report: print(i.report.sha256) }
-    : null,
-  );
+/** The uploaded files of the case: the release records each as kept (D-76). */
+const uploads = (r: CaseRecord) => current(r).filter((i) => i.type === "digital_files");
+
+/** Every item with the report that is approved or released, or null while an item has neither. A release says of each
+    uploaded file that it is kept. */
+export function approveData(r: CaseRecord, release = false) {
+  const items = current(r).map((i) => {
+    const kept = release && i.type === "digital_files" ? { kept: true } : {};
+    return i.status === "not_examined" ? { mark: i.mark, not_examined: true, ...kept }
+      : i.status === "reported" && i.report ? { mark: i.mark, report: print(i.report.sha256), ...kept }
+      : null;
+  });
   return items.length > 0 && items.every(Boolean) ? { items } : null;
 }
 
@@ -65,7 +70,8 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
   onShow: () => void;
 }) {
   const s = STAGE[stage];
-  const approve = approveData(data);
+  const approve = approveData(data, stage === "final");
+  const keeps = stage === "final" ? uploads(data).map((i) => i.mark) : [];
   const errors = returnErrors(form);
   const see: Errors = shown ? errors : {};
   const items = current(data);
@@ -119,6 +125,9 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
           <div className="columns">
             <Card title="Approve">
               <Note icon="usb">You sign the list above: each item with its report, or as not examined.</Note>
+              {keeps.length > 0 && (
+                <Note>{`Uploaded files are not returned. With this signature ${keeps.length > 1 ? "items" : "item"} ${keeps.join(", ")} ${keeps.length > 1 ? "are" : "is"} recorded as kept.`}</Note>
+              )}
               <div className="card-foot">
                 <SignButton disabled={!approve} actions={approve ? [{ action: s.approve, case_ref: data.case_ref, data: approve }] : []} />
                 <span className="sub">{s.sign}</span>

@@ -74,7 +74,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | [F4.14-resubmission.md](P1-mvp/M4-workflow/F4.14-resubmission.md) |
 | ✅ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | [F4.15-change-of-analyst.md](P1-mvp/M4-workflow/F4.15-change-of-analyst.md) |
 | ✅ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | [F4.16-reveal-lock-pin.md](P1-mvp/M4-workflow/F4.16-reveal-lock-pin.md) |
-| 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | not built |
+| 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | [F4.17-uploaded-files-kept.md](P1-mvp/M4-workflow/F4.17-uploaded-files-kept.md) |
 | 🟡 | F4.18 | FIR number, dates, sections, court and police station can be corrected with the second signature of the Lab Manager (Q8, D-76) | not built |
 | 🟡 | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | not built |
 | ✅ | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | [F4.20-no-review-by-an-earlier-analyst.md](P1-mvp/M4-workflow/F4.20-no-review-by-an-earlier-analyst.md) |

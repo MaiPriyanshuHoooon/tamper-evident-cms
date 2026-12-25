@@ -45,6 +45,11 @@ func Check(ctx context.Context, tx *sql.Tx, raw []byte, named func([]cases.Docum
 	if err := checkContent(ctx, fileStore{tx: tx, named: named}, c, c.Time, cur, prior, liveUsers(tx)); err != nil {
 		return nil, err
 	}
+	if c.Action == actionReleased {
+		if err := checkKeptAll(c, prior); err != nil {
+			return nil, err
+		}
+	}
 	if rules[c.Action].kind == Session {
 		return nil, nil
 	}

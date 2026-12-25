@@ -47,6 +47,18 @@ func actionOf(c cases.Content) (Action, error) {
 		}
 	}
 	registration := c.Action == actionRegistered || c.Action == actionResubmitted
+	if c.Action == actionReleased {
+		for _, raw := range d.Items {
+			var it struct {
+				Mark string `json:"mark"`
+				Kept bool   `json:"kept"`
+			}
+			// An entry that cannot be read keeps nothing: checkContent reads the whole list and refuses it.
+			if err := json.Unmarshal(raw, &it); err == nil && it.Kept {
+				a.Kept = append(a.Kept, it.Mark)
+			}
+		}
+	}
 	if r := rules[c.Action]; !r.items && !registration {
 		return a, nil
 	}

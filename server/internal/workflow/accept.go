@@ -207,7 +207,7 @@ func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt
 		}
 		return checkSelfReview(c, prior)
 	case actionReviewApproved, actionReleased:
-		if err := checkReleased(c.Data, cur, prior); err != nil {
+		if err := checkReleased(c, cur, prior); err != nil {
 			return err
 		}
 		return checkSelfReview(c, prior)
