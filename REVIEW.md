@@ -67,6 +67,19 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 ---
 
+## Ideas beyond the plan (2026-12-26)
+Not part of the 126 features. Priyanshu picks; a picked one gets a row in its module file in `phases/`.
+- **I1** Search and filter cases by FIR number, police station, item or officer, only within what the officer may see; long lists in pages.
+- **I2** One set-up program for the officers' Windows computers, and the signing program starts by itself.
+- **I3** Demo mode: one command starts everything on one computer with sample officers and cases, marked as a demo.
+- **I4** Printed receipt with a QR code when items are handed in and returned.
+- **I5** Reminders: case overdue, signature waiting, DSC certificate about to expire.
+- **I6** Screens in Hindi as well as in English.
+- **I7** Charts on the Lab Manager's figures, and a monthly report to print.
+- **I8** Upload that goes on after the connection breaks.
+- **I9** Change of the Auditor server's key (Q25; before long-term use).
+- **I10** A page of its own for the priority queue, the items to collect and the analysts' open items (mockup entries, ui-spec 4.13).
+
 ## Review queue
 <!-- One entry per feature, newest first. Template:
 
