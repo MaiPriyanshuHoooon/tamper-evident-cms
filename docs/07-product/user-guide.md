@@ -9,7 +9,7 @@ You can do this once your user record has been proposed and confirmed by two peo
 3. Open the system. On the sign-in page, select **First sign-in? Set your password and authenticator**.
 4. Type your user ID, and a new password of at least 12 characters. Type the password again. A sentence that you can remember is a good password.
 5. Select **Continue with your DSC**. Type your PIN in the signing program's window. The web page never asks for it.
-6. The page shows a key once, in groups of four characters. Add a new account on your authenticator device and type the key by hand (time-based code, 6 digits, 30 seconds).
+6. The page shows a key once, as a QR code and as text. Add a new account on your authenticator device and scan the code. If the device cannot scan, type the text by hand (time-based code, 6 digits, 30 seconds). Do not photograph the code or the text.
 7. Type the code that the device shows and select **Confirm**. Your password and device are saved only now.
 8. Wait for the next code, then sign in. The code you typed here cannot be used again.
 

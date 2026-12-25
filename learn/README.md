@@ -62,5 +62,6 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 60 | [A signature that says where it is for](60-a-signature-that-says-where-it-is-for.md) | FR-AUTH-01 |
 | 61 | [Read once, and keep the file open](61-read-once-and-keep-it-open.md) | FR-SIG-04 |
 | 62 | [Pausing a check without hiding a change](62-pausing-a-check-without-hiding-a-change.md) | FR-AUD-10 |
+| 65 | [The QR code of a key](65-the-qr-code-of-a-key.md) | FR-AUTH-01 |
 | 67 | [A long job that outlives its page](67-a-long-job-that-outlives-its-page.md) | FR-AUD-04 |
 | 68 | [Finding the times without a check](68-finding-gaps-with-lag.md) | FR-AUD-09 |

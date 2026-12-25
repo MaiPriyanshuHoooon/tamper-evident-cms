@@ -2,10 +2,11 @@
 // guide §11.3; user guide 1.0). The same screen serves the Auditor server's own pages (SDS §11.1).
 //
 // The password lives only in the form and in the one call that sends it. The key of the authenticator is kept
-// in memory only while it is on the page, and is shown once.
+// in memory only while it is on the page, and is shown once, as a QR code drawn in the page and as text.
 import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { ApiError, request } from "./api";
 import { Icon } from "./icons";
+import { QrCode } from "./qr";
 import { failureText, lockToken, pairForSetup, stepFailure } from "./sign";
 import { Choice, TopBar } from "./ui";
 import { useLeavePage } from "./useLeavePage";
@@ -155,9 +156,11 @@ export function FirstPasswordView({ state, busy, userId, what = "first", onWhat,
         <h1>Add your authenticator device</h1>
         <p className="sub">{state.userId}</p>
         <Problem words={state.error} />
+        <p>On your authenticator device, add a new account and scan this code with it.</p>
+        <QrCode text={state.otpauth} label="QR code of your authenticator key" />
         <p>
-          On your authenticator device, add a new account and type this key by hand. Choose a code that changes with time
-          (TOTP), 6 digits, every 30 seconds.
+          If the device cannot scan, type this key by hand. Choose a code that changes with time (TOTP), 6 digits, every
+          30 seconds.
         </p>
         <p className="mono secret">{(state.secret.match(/.{1,4}/g) ?? []).join(" ")}</p>
         <p>

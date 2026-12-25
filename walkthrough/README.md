@@ -37,6 +37,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | [F2.7-signatures-over-time.md](P1-mvp/M2-identity/F2.7-signatures-over-time.md) |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | [F2.8-two-person-user-changes.md](P1-mvp/M2-identity/F2.8-two-person-user-changes.md) |
 | ✅ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | [F2.9-reset-of-sign-in.md](P1-mvp/M2-identity/F2.9-reset-of-sign-in.md) |
+| ⬜ | F2.10 | An officer sets a new password (with DSC and authenticator) or a new authenticator (with DSC and password) alone (D-75) | not built |
 
 ## P1-mvp / M3-intake
 
@@ -73,6 +74,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | [F4.14-resubmission.md](P1-mvp/M4-workflow/F4.14-resubmission.md) |
 | ✅ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | [F4.15-change-of-analyst.md](P1-mvp/M4-workflow/F4.15-change-of-analyst.md) |
 | ✅ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | [F4.16-reveal-lock-pin.md](P1-mvp/M4-workflow/F4.16-reveal-lock-pin.md) |
+| 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | not built |
+| 🟡 | F4.18 | FIR number, dates, sections, court and police station can be corrected with the second signature of the Lab Manager (Q8, D-76) | not built |
 
 ## P1-mvp / M5-screens
 
@@ -87,7 +90,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | [F5.7-endpoints-behind-the-screens.md](P1-mvp/M5-screens/F5.7-endpoints-behind-the-screens.md) |
 | ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
 | ✅ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | [F5.9-several-signers.md](P1-mvp/M5-screens/F5.9-several-signers.md) |
-| 🟡 | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | not built |
+| 🟡 | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | [F5.10-qr-code-of-the-authenticator-key.md](P1-mvp/M5-screens/F5.10-qr-code-of-the-authenticator-key.md) |
 | 🟡 | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | not built |
 | 🟡 | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | not built |
 | 🟡 | F5.13 | System health for the Super Admin: figures only, no case data | not built |
@@ -115,8 +118,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | [F6.16-whole-ledger-hold.md](P1-mvp/M6-auditor/F6.16-whole-ledger-hold.md) |
 | ✅ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | [F6.17-maintenance-window.md](P1-mvp/M6-auditor/F6.17-maintenance-window.md) |
 | ✅ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | [F6.18-monthly-time-comparison.md](P1-mvp/M6-auditor/F6.18-monthly-time-comparison.md) |
-| 🟡 | F6.19 | Verify a case: the Auditor starts the full check of one case and sees each result | [F6.19-verify-a-case.md](P1-mvp/M6-auditor/F6.19-verify-a-case.md) |
-| 🟡 | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | [F6.20-audit-reports.md](P1-mvp/M6-auditor/F6.20-audit-reports.md) |
+| ✅ | F6.19 | Verify a case: the Auditor starts the full check of one case and sees each result | [F6.19-verify-a-case.md](P1-mvp/M6-auditor/F6.19-verify-a-case.md) |
+| ✅ | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | [F6.20-audit-reports.md](P1-mvp/M6-auditor/F6.20-audit-reports.md) |
 
 ## P1-mvp / M7-admin-limits
 
@@ -160,6 +163,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | [F9.2-nightly-backup-and-restore-drill.md](P2-court-and-pilot/M9-operations/F9.2-nightly-backup-and-restore-drill.md) |
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
 | ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
+| 🟡 | F9.6 | After a restore, the hold ends by itself when all records are put back and the full check matches; the signatures follow (D-74) | not built |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention
