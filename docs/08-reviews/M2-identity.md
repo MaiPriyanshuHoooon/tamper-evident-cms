@@ -150,6 +150,8 @@ Work was stopped after this audit at Priyanshu's word. **None of these findings 
 
 **Smallest fix for S1, as proposed:** on the Auditor server, a set-up needs a one-time release for that user and certificate, given by its administrator with a command on that machine, for a first set-up, after a reset and after a new certificate. It is written to that server's audit log. Every change of an Auditor's record raises an alert.
 
+**Decision of Priyanshu, 2026-12-25 (Q40):** only the alert is built, not the release. The takeover by two administrators stays possible and is a known, accepted risk. FR-ADM-05 is met in part only.
+
 **For S4:** the registered fingerprint in `item.mismatch` matches no picked file by its nature. It is to be shown as "not checked by this program", not refused.
 
 **What holds:** one person alone cannot reset, and neither can the person concerned; the 24 hours hold; old rows are refused; codes and challenges cannot be used twice; every address has a role, a CSRF and an origin check; administrators reach no case record; certificates are checked in full.
