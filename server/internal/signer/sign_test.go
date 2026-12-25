@@ -96,27 +96,27 @@ func TestSigner_RefusesWhatIsNotLedgerContent_FR_SIG_04(t *testing.T) {
 	r := signedIn(t)
 	opens := r.opens()
 	const tail = `"id":"00112233445566778899aabbccddeeff","role":"analyst","time":"2026-12-09T04:18:11Z"}`
-	good := `{"action":"x","actor":"prao","data":{},` + tail
+	good := `{"action":"case.rejected","actor":"prao","data":{},` + tail
 	for name, c := range map[string]string{
 		"empty":               "",
 		"not JSON":            "please sign",
 		"a sign-in challenge": string(challenge()),
 		"a list":              "[" + good + "]",
-		"space":               `{"action": "x","actor":"prao","data":{},` + tail,
+		"space":               `{"action": "case.rejected","actor":"prao","data":{},` + tail,
 		"trailing newline":    good + "\n",
 		"two values":          good + good,
-		"keys not sorted":     `{"actor":"prao","action":"x","data":{},` + tail,
-		"duplicate key":       `{"action":"x","actor":"prao","data":{"a":1,"a":2},` + tail,
-		"escaped letter":      `{"action":"x","actor":"prao","data":{"a":"\u0041"},` + tail,
-		"fraction":            `{"action":"x","actor":"prao","data":{"a":1.5},` + tail,
-		"null":                `{"action":"x","actor":"prao","data":{"a":null},` + tail,
-		"invalid UTF-8":       `{"action":"x","actor":"prao","data":{"a":"` + "\xff\xfe" + `"},` + tail,
-		"unknown top key":     `{"action":"x","actor":"prao","data":{},"extra":1,` + tail,
-		"no actor":            `{"action":"x","data":{},` + tail,
-		"no data":             `{"action":"x","actor":"prao",` + tail,
-		"data not an object":  `{"action":"x","actor":"prao","data":[],` + tail,
-		"empty actor":         `{"action":"x","actor":"","data":{},` + tail,
-		"folded case key":     `{"action":"x","actor":"prao","case":"1/2026","caſe":"2/2026","data":{},` + tail,
+		"keys not sorted":     `{"actor":"prao","action":"case.rejected","data":{},` + tail,
+		"duplicate key":       `{"action":"case.rejected","actor":"prao","data":{"a":1,"a":2},` + tail,
+		"escaped letter":      `{"action":"case.rejected","actor":"prao","data":{"a":"\u0041"},` + tail,
+		"fraction":            `{"action":"case.rejected","actor":"prao","data":{"a":1.5},` + tail,
+		"null":                `{"action":"case.rejected","actor":"prao","data":{"a":null},` + tail,
+		"invalid UTF-8":       `{"action":"case.rejected","actor":"prao","data":{"a":"` + "\xff\xfe" + `"},` + tail,
+		"unknown top key":     `{"action":"case.rejected","actor":"prao","data":{},"extra":1,` + tail,
+		"no actor":            `{"action":"case.rejected","data":{},` + tail,
+		"no data":             `{"action":"case.rejected","actor":"prao",` + tail,
+		"data not an object":  `{"action":"case.rejected","actor":"prao","data":[],` + tail,
+		"empty actor":         `{"action":"case.rejected","actor":"","data":{},` + tail,
+		"folded case key":     `{"action":"case.rejected","actor":"prao","case":"1/2026","caſe":"2/2026","data":{},` + tail,
 	} {
 		if w := r.postSign([]byte(c)); !refused(w) {
 			t.Errorf("%s: status %d, want a refusal", name, w.Code)

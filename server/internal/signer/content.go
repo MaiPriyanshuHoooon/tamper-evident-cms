@@ -97,6 +97,10 @@ func readSigned(raw []byte) (signed, error) {
 	if _, ok := c.Data["proposal"]; c.Action == "user.confirmed" && ok && len(c.Data) == 1 {
 		return signed{}, errors.New("this confirmation does not show what it confirms, so it is not signed")
 	}
+	// Without words for it the officer cannot tell what is signed, nor the program which files to ask for.
+	if _, known := actionNames[c.Action]; !known {
+		return signed{}, fmt.Errorf("the action %q is not known to this program, so it is not signed", c.Action)
+	}
 	when, err := time.Parse(time.RFC3339, c.Time)
 	if err != nil {
 		return signed{}, fmt.Errorf("read the content time: %w", err)
