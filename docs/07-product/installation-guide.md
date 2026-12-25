@@ -53,7 +53,8 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - **Main server:** one named person. This person also carries out database upgrades and restores, inside a maintenance window, and runs the restore drill.
 - **Evidence storage:** one named person.
 - **Auditor server:** one named person from outside the laboratory's IT staff. This person has no account in the system.
-- The documents do not say whether one person may look after both the main server and the storage.
+- One person does not look after both the main server and the storage: that person could change both.
+- **Disk passphrases, the CA key and the renewal of certificates:** two named persons, with a sealed copy in a safe.
 - The person for the main server does not hold the emergency account. Upgrades and restores need the Lab Manager and the Auditor to open it (section 7).
 - The person for the Auditor server is not the same as the **Auditor**. The Auditor is a user of the system.
 - To replace the Auditor, three people are needed: the Super Admin, the Lab Manager and the person for the Auditor server.
@@ -68,6 +69,8 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 | Lab Manager | | | | |
 | Auditor | | | | |
 | Super Admin | | | | |
+| Certificates and disk passphrases, first person | | | | |
+| Certificates and disk passphrases, second person | | | | |
 
 - [ ] The person for the Auditor server is not on the laboratory's IT staff.
 - [ ] The person for the Auditor server will have no account in the system.
@@ -1073,7 +1076,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 | Off-site copy of the backup | Weekly | A place away from the site | By hand: a named person carries the copy. No program does it |
 | Evidence files | Nightly, 22:00 | Second write-once store | Built: section 10.5 |
 | Auditor's signed checkpoint | Daily | Removable media kept by the Lab Manager | The Auditor makes one every hour. A named person copies the newest one (below) |
-| Restore drill | ______________________ (the organisation decides) | A spare computer | Built (below) |
+| Restore drill | Every 3 months | A spare computer | Built (below) |
 
 
 **Daily copy of the checkpoint**
@@ -1083,7 +1086,9 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 
 - The private key that opens the backups is kept off both servers, by the Lab Manager and the Auditor (section 9).
 - Times are those of the server's clock. A run missed while the server was off is made at the next start.
-- **Nothing removes old backups.** Watch the free space of the backup store.
+- **Keep each backup for 90 days, and one of each month for a year.** Nothing removes old backups by itself. A named person removes them by hand once a month, and only after a later backup was opened in a restore drill.
+- The Super Admin looks at the page **Backups** every working day, and tells the person for the main server the same day when a backup failed or is missing. The Auditor server's own backup is not on that page: the person for that server looks at it.
+- A sealed copy of the private key that opens the backups is kept in another building.
 
 **The backup of Server 1**
 Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
