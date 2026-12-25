@@ -21,6 +21,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
@@ -315,8 +316,13 @@ func (l *lists) holdAlert(ctx context.Context) m {
 	if len(incidents) == 0 {
 		return nil
 	}
-	return m{"case_ref": incidents[0].CaseRef, "detail": fmt.Sprintf("On hold since %s IST. Incidents open: %d. See Alerts.",
-		incidents[0].Since.In(ist).Format("02 Jan 2006 15:04"), lasting(incidents))}
+	held := slices.IndexFunc(incidents, func(i feed.Incident) bool { return i.Ended == nil })
+	if held < 0 {
+		return m{"case_ref": incidents[0].CaseRef, "ended": true, "detail": fmt.Sprintf(
+			"Work goes on, signatures missing. Incidents open: %d. See Alerts.", lasting(incidents))}
+	}
+	return m{"case_ref": incidents[held].CaseRef, "detail": fmt.Sprintf("On hold since %s IST. Incidents open: %d. See Alerts.",
+		incidents[held].Since.In(ist).Format("02 Jan 2006 15:04"), lasting(incidents))}
 }
 
 func (l *lists) dashboard(w http.ResponseWriter, r *http.Request, sess *auth.Session) {

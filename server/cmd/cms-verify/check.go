@@ -467,7 +467,7 @@ func (v *verifier) signatures(trusted [][32]byte, given []givenList) {
 			v.fail(name, "not a ledger block: %v", err)
 			continue
 		}
-		if actionOf(e) == courtpkg.HoldPlaced {
+		if courtpkg.ServerSigned(actionOf(e)) {
 			continue
 		}
 		all = append(all, signedBlock{name, b, e})
@@ -666,6 +666,11 @@ func (v *verifier) texts() {
 		certificate, err := courtpkg.Certificate(v.statement.Case, v.blocks, history)
 		compare(courtpkg.CertificateFile, certificate, errors.Join(herr, err))
 		compare(courtpkg.IncidentsFile, courtpkg.Incidents(*v.statement), nil)
+		for _, in := range v.statement.Incidents {
+			if in.Ended != "" && in.Released == "" {
+				v.line("NOTE: incident %d: the hold ended by itself and the two officers have not signed: not a release", in.Alert)
+			}
+		}
 		compare(courtpkg.ReadmeFile, courtpkg.Readme(v.statement.Case), nil)
 	}
 	prints, err := courtpkg.Fingerprints(v.blocks)

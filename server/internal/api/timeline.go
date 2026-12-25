@@ -52,6 +52,7 @@ var actionWords = map[string]struct{ step, words string }{
 	"hold.placed":          {"–", "Case put on hold"},
 	"incident.restored":    {"–", "Records restored"},
 	"hold.released":        {"–", "Hold lifted"},
+	"hold.ended":           {"–", "Hold ended by itself, signatures missing"},
 }
 
 type changeRow struct {

@@ -109,6 +109,7 @@ var actionWords = map[string]string{
 	"item.kept": "An item was kept", "items.returned": "Items were returned",
 	"secret.revealed": "The lock code of an item was read", "hold.placed": "The case was put on hold",
 	"incident.restored": "The records were restored after an incident", "hold.released": "The hold was released",
+	"hold.ended":         "The hold ended by itself after the records were put back. This is not a release by the two officers",
 	"case.reopened":      "The released case was reopened for an amended report",
 	"case.retention_set": "A retention period was set for the case",
 	"erasure.ordered":    "The files of the case were ordered to be erased",
@@ -166,7 +167,7 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 		for _, s := range e.Signatures {
 			name := ""
 			// The Auditor server signs a hold: it is no user, whatever the history holds under its name.
-			if u, ok := h.At(e.N, s.By); ok && c.Action != HoldPlaced {
+			if u, ok := h.At(e.N, s.By); ok && !ServerSigned(c.Action) {
 				name = ", " + Clean(u.Name)
 			}
 			fmt.Fprintf(&out, "   Signed by: %s%s\n", Clean(s.By), name)
@@ -281,7 +282,16 @@ func Incidents(s ledger.CaseStatement) []byte {
 			scope = "the whole ledger"
 		}
 		fmt.Fprintf(&out, "\nIncident %d: hold on %s\n", in.Alert, scope)
-		fmt.Fprintf(&out, "   Began:            %s\n   Released:         %s\n", whenIST(in.Since), whenIST(in.Released))
+		fmt.Fprintf(&out, "   Began:            %s\n", whenIST(in.Since))
+		released := whenIST(in.Released)
+		if in.Ended != "" {
+			fmt.Fprintf(&out, "   Ended by itself:  %s, after the lost records were put back and matched. This is not a release.\n",
+				whenIST(in.Ended))
+			if in.Released == "" {
+				released = "not yet: the Auditor and the Lab Manager have not both signed"
+			}
+		}
+		fmt.Fprintf(&out, "   Released:         %s\n", released)
 		fmt.Fprintf(&out, "   Database account: %s\n   Session:          %s\n", Clean(in.Account), Clean(in.Session))
 		fmt.Fprintf(&out, "   Cause:            %s\n   Restoration:      %s\n", Clean(in.Cause), Clean(in.Restoration))
 		for _, d := range in.Differences {

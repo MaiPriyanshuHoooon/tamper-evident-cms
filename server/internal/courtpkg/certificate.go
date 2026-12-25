@@ -17,6 +17,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -88,6 +89,9 @@ func Certificate(caseRef string, blocks []ledger.Block, h users.History) ([]byte
 	c.reopened(&out)
 	if len(c.corrected) > 0 {
 		fmt.Fprintf(&out, "\nLegal details of the case corrected after its acceptance\n  %s\n", strings.Join(c.corrected, "\n  "))
+	}
+	if err := endedHolds(&out, blocks); err != nil {
+		return nil, fmt.Errorf("courtpkg: certificate: %w", err)
 	}
 	if c.pendingBefore {
 		c.section65B(&out)
@@ -275,6 +279,36 @@ func (c *certCase) reopened(out *bytes.Buffer) {
 	if c.notReleased {
 		out.WriteString("The amended report is not released. The current version of each item below is the one released last.\n")
 	}
+}
+
+// endedHolds says, only of a case with a hold that ended by itself, that no release of the two officers followed
+// (D-74). It reads the blocks alone, as the verifier writes the certificate again from them.
+func endedHolds(out *bytes.Buffer, blocks []ledger.Block) error {
+	unsigned := map[int64]bool{} // by alert number
+	for _, raw := range blocks {
+		b, err := cases.ReadBlock(raw)
+		if err != nil {
+			return fmt.Errorf("block %d: %w", raw.N, err)
+		}
+		action := b.Content.Action
+		if action != "hold.ended" && action != "hold.released" {
+			continue
+		}
+		var d struct {
+			Alert int64 `json:"alert_no"`
+		}
+		if err := json.Unmarshal(b.Content.Data, &d); err != nil {
+			return fmt.Errorf("block %d: %w", raw.N, err)
+		}
+		unsigned[d.Alert] = action == "hold.ended"
+	}
+	for _, alert := range slices.Sorted(maps.Keys(unsigned)) {
+		if unsigned[alert] {
+			fmt.Fprintf(out, "\nThe hold of incident %d on this case ended by itself after the records were put back. "+
+				"The Auditor and the Lab Manager had not both signed when this was written: it is not a release.\n", alert)
+		}
+	}
+	return nil
 }
 
 // part is one line of a certificate: words of the form as they are, or a blank of the form with what stands before

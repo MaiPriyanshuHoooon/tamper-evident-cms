@@ -42,6 +42,8 @@ type incidentView struct {
 	Differences []any     `json:"differences"`
 	More        int       `json:"more_differences,omitempty"`
 	Content     []byte    `json:"content,omitempty"`
+	// Ended is set when the hold ended by itself and the signatures are missing (D-74).
+	Ended *time.Time `json:"ended,omitempty"`
 }
 
 type alerts struct{ actions *actions }
@@ -60,7 +62,7 @@ func (h alerts) list(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	}
 	views := []incidentView{}
 	for _, i := range incidents {
-		views = append(views, incidentView{i.Alert, i.CaseRef, i.Since, i.Differences, i.More, i.Content})
+		views = append(views, incidentView{i.Alert, i.CaseRef, i.Since, i.Differences, i.More, i.Content, i.Ended})
 	}
 	if all == nil {
 		all = []feed.Alert{}
@@ -157,7 +159,7 @@ func (h alerts) storedWindow(ctx context.Context) (*feed.Window, error) {
 	return &feed.Window{From: from, Until: until, Open: !now.Before(from)}, nil
 }
 
-// lasting returns the number of incidents whose hold lasts.
+// lasting returns the number of incidents that are not released.
 func lasting(incidents []feed.Incident) int {
 	seen := map[int64]bool{}
 	for _, i := range incidents {
