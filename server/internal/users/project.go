@@ -746,8 +746,11 @@ func parseConfirmation(n int64, data json.RawMessage) (confirmationData, error) 
 	keys := []string{"proposal"}
 	if len(m) > 1 {
 		keys = append(keys, "name", "role", "cert_sha256")
-		if _, ok := m["active"]; ok {
-			keys = append(keys, "active")
+		// Confirmations saved before M2 audit S9 name no user ID, and some no activity.
+		for _, k := range []string{"active", "user_id"} {
+			if _, ok := m[k]; ok {
+				keys = append(keys, k)
+			}
 		}
 		keys = resetKeys(m, keys)
 	}
@@ -782,9 +785,9 @@ func (c confirmationData) matches(n int64, rec User) error {
 	if raw, ok := c.shown["active"]; ok && string(raw) != strconv.FormatBool(rec.Active) {
 		return refuse(n, "active differs from the proposal")
 	}
-	for name, want := range map[string]string{"reset": rec.Reset, "reason": rec.Reason} {
+	for name, want := range map[string]string{"reset": rec.Reset, "reason": rec.Reason, "user_id": rec.UserID} {
 		raw, ok := c.shown[name]
-		if !ok && want == "" {
+		if !ok && (want == "" || name == "user_id") {
 			continue
 		}
 		if got, err := text(n, raw, name); err != nil || got != want {

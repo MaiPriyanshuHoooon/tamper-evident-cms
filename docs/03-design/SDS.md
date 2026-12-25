@@ -291,7 +291,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 - The officer whose turn it is can refuse; the first signer can withdraw. Both remove the waiting action and are recorded in the audit log.
 - Being asked to sign gives no access to the case, only to the content to be signed.
 
-**A confirmed user change** (`user.confirmed`) names the user's name, role, certificate fingerprint and whether the account stays open, with the number of the proposal. The server refuses a value that differs from the proposal (D-46, D-49).
+**A confirmed user change** (`user.confirmed`) names the user's ID, name, role, certificate fingerprint and whether the account stays open, with the number of the proposal. A confirmation saved without the user ID stays valid. An older server or Auditor refuses a confirmation with it, so both are updated together. The server refuses a value that differs from the proposal (D-46, D-49).
 
 - **Officers signing together** wait for the lock in turn; none is refused. If the *same* case changed while the officer was signing, the officer is shown the change and signs again.
 

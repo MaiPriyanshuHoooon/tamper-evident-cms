@@ -159,7 +159,7 @@ func (s *setup) stillOpen(ctx context.Context, w http.ResponseWriter) (users.Ins
 
 // confirmation is the data of a user.confirmed block: the proposal and what it proposes.
 func confirmation(proposal string, u users.User) map[string]any {
-	data := map[string]any{"proposal": proposal, "name": u.Name, "role": string(u.Role),
+	data := map[string]any{"proposal": proposal, "user_id": u.UserID, "name": u.Name, "role": string(u.Role),
 		"cert_sha256": hex.EncodeToString(u.CertSHA256[:]), "active": u.Active}
 	if u.Reset != "" {
 		data["reset"], data["reason"] = u.Reset, u.Reason
