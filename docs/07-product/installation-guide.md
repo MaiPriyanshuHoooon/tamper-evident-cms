@@ -1064,7 +1064,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
   - `-auditor https://<Auditor server address>:<port of officers_listen>`
   - `-auditor-fingerprint <64 characters>`: run `openssl x509 -in auditor-server.crt -outform DER | sha256sum` on the Auditor server.
   - `-auditor-key <file>`: the public half of the Auditor's signing key, a PEM file. On the Auditor server: `openssl pkey -in <signing_key file> -pubout -out auditor-signing.pub`.
-  - `-reports <full path of a folder>`: where checked reports are saved, and where the program keeps its list of records that have no receipt yet. It must exist, on a disk that supports hard links (NTFS, ext4). Only the officer should be able to open it.
+  - `-reports <full path of a folder>`: where checked reports are saved, and where the program keeps its list of records that have no receipt yet. It must exist, on a disk that supports hard links (NTFS, ext4). Only the officer should be able to open it. Use the folder `CMS Reports` in the officer's documents, for example on Windows `-reports "C:\Users\<Windows user name>\Documents\CMS Reports"`. The quotation marks are needed because of the space.
 - Carry the fingerprint and the key on removable media. The program trusts the Auditor server by these two only, so protect them from change.
 - Without the four settings the program signs, but says that it cannot check receipts, and reports cannot be collected.
 - The officers' computers must reach the Auditor server on the port of `officers_listen`.
