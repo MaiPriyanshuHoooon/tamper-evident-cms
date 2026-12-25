@@ -77,6 +77,7 @@ The user is away and reviews later. **Do not stop and wait for approval.** Keep 
 ## 6. Evidence-integrity rules (blocking if broken)
 - Ledger and audit tables are **add-only**. No `UPDATE` or `DELETE` on them in code, and database permissions enforce the same.
 - Evidence files go to **write-once** storage. They are never modified or replaced.
+- One exception: after an erasure order signed by two officers (FR-RET-02), `cms-server erase` deletes the files of the case; the ledger, the receipts and the fingerprints stay (ADR-037).
 - Every recorded action becomes a ledger block. Custody and decision actions (FR-WF-09) carry the officer's **DSC signature**; any other action is a session action, marked so (ADR-014).
 - SHA-256 everywhere, with the algorithm name stored next to every hash.
 - Admin roles can never read, create, edit, approve or sign case records. No one person can change a user, role or certificate.
