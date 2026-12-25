@@ -83,6 +83,7 @@ var fieldLabels = map[string]string{
 	"changes": "Changes", "field": "What is corrected", "value": "New value",
 	"user_id": "User", "for": "Acts for", "role": "Role", "from": "From", "until": "Until, not including",
 	"ends": "Appointment that ends early", "proposal": "Proposal confirmed", "reset": "What is reset",
+	"hold_ended": "The hold ended by itself on",
 }
 
 var roleNames = map[string]string{
