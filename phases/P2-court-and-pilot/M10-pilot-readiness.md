@@ -21,6 +21,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F10.3 | Lab Manager figures: turnaround, time per step, rejections by unit | FR-DASH-04 | Figures match the blocks | `feat(figures): the Lab Manager sees turnaround, time at each step and rejections by unit for a month, counted from the blocks` |
 | 🟡 | F10.4 | Signed validation record of this system | FR-LAB-07 | Lists requirements, tests run and results | `feat(tools): make the validation record from the requirements, a real test run and a hand-kept list of checks (FR-LAB-07)` (the tool) |
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | — | Pilot running; logged in `REVIEW.md` | — |
+| 🟡 | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | — | The new analyst signs the amended report in his or her own name | — |
 
 ## Module review
 - Code review: 2026-12-24, all 9 findings fixed ([record](../../docs/08-reviews/M10-lab-processes.md))

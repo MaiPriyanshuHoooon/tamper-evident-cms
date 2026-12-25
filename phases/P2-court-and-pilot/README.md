@@ -14,6 +14,6 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 |---|---|---|---|---|
 | ✅ | [M8 Court package](M8-court-package.md) | B5 Court package | 7 | The package verifies on a clean PC; a package with one block removed fails. |
 | ⬜ | [M9 Operations](M9-operations.md) | B6 Pilot | 6 | Restore drill passes; 50 users get pages in under 2 seconds. |
-| ⬜ | [M10 Pilot readiness](M10-pilot-readiness.md) | B6 Pilot | 5 | Pilot running. |
+| ⬜ | [M10 Pilot readiness](M10-pilot-readiness.md) | B6 Pilot | 6 | Pilot running. |
 
 At the end of each module: code-reviewer, then security-auditor, fixes, and the record in `docs/08-reviews/` and `REVIEW.md` → *Module reviews*.
