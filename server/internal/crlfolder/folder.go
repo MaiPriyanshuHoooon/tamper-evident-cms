@@ -137,7 +137,7 @@ func (l *Folder) Load(ctx context.Context, store *auth.RevocationLists, now time
 // warnNoRootList says which root has no list: a cancellation of an issuing authority under it is not noticed.
 func (l *Folder) warnNoRootList(ctx context.Context, store *auth.RevocationLists) {
 	for _, root := range l.Roots {
-		_, _, err := store.Newest(ctx, root)
+		_, _, err := store.NewestForAuthorities(ctx, root)
 		switch {
 		case errors.Is(err, auth.ErrNoRevocationList):
 			l.once("root "+string(root.Raw), func() {
@@ -177,8 +177,9 @@ func (l *Folder) warnOld(ctx context.Context, store *auth.RevocationLists, now t
 func (l *Folder) warnOverdue(good []listFile, now time.Time) {
 	newest := map[string]listFile{}
 	for _, f := range good {
-		// The key identifier keeps a false list of the same name apart.
-		issuer := string(f.crl.RawIssuer) + string(f.crl.AuthorityKeyId)
+		// The key identifier keeps a false list of the same name apart, and a list of one kind of certificate
+		// does not stand for the other.
+		issuer := string(f.crl.RawIssuer) + string(f.crl.AuthorityKeyId) + auth.KindWords(f.crl)
 		if old, ok := newest[issuer]; !ok || f.crl.ThisUpdate.After(old.crl.ThisUpdate) {
 			newest[issuer] = f
 		}

@@ -21,11 +21,19 @@
 - A list put into the folder leaves no record in the ledger. The server log names the file.
 - **Only a list of all the certificates of its authority is taken.** The system takes the newest list as the whole of what an authority has cancelled, so a shorter list would make cancelled certificates good again. These are refused by the import, by the folder, when a list is stored or read, and by `cms-verify`:
   - a delta list (only the changes since a full list);
-  - a list whose Issuing Distribution Point limits it: only users, only authorities, only attribute certificates, only some reasons, or an indirect list;
+  - a list whose Issuing Distribution Point limits it in another way than by kind (below): only attribute certificates, only some reasons, an indirect list, or both kinds at once;
   - a list with any other critical field that the program does not know, in the list or in one of its entries.
-- **A list that names a distribution point and no limit** may be one part of a split list. It is taken only when no list of that authority and key is held, or when the one held names the same point. A list without a point is always taken.
+- **A list for one kind of certificate** (changed 2026-12-25, below) is taken and counts for that kind only.
+- **A list that names a distribution point** may be one part of a split list. It is taken only when no list of that authority and key is held, or when the one held names the same point. A list without a point is always taken.
 - **Lists stored before these rules** are judged the same way each time they are read. One that is refused stays stored and does not count. A refused file in the folder stops the start of the server; take it out.
-- **Limits:** if the first list of an authority is one part of a split list, the system cannot tell. If an authority that names a point changes its address, its new lists are refused until a list without a point is brought. No real list of an authority has been tried; a list that names only users would be refused, and the authority would have to give a full list.
+- **Limits:** if the first list of an authority is one part of a split list, the system cannot tell. If an authority that names a point changes its address, its new lists are refused until a list without a point is brought. No real list of an authority has been tried.
 - The warning and the page group lists by the name of the authority and its key identifier. An authority that takes a new key has two lists.
 - The list of an old key is warned about like any other, although no officer may have a certificate of it any more. The system keeps no officer's certificate to tell.
 - **Records signed with a DSC that a later list cancels from an earlier date** are genuine but doubtful. They give an alert that names them and no hold, because nothing can be restored (D-62, Q23; the Lab Manager decides with the law officer). Importing such a list does not ask about them first. The main server judges a saved record by the list that the record names, so its cases still open (SDS §3.6).
+
+## Changed 2026-12-25: lists for one kind of certificate (D-79, Q31)
+- **Decision:** a list marked `onlyContainsUserCerts` is taken for checking officers' certificates, and one marked `onlyContainsCACerts` for the certificates of authorities (RFC 5280, 5.2.5 and 6.3.3). Each is never used for the other kind. A full list serves both. The newest counts for each kind. The kind of a certificate is told by its basic constraints.
+- **Split lists and import** are judged for each kind by itself. A new list must be newer in time than the one held for every kind that it speaks of, and newer in number where both speak of the same kinds.
+- **Only the wrong kind held:** an officer is then as if no list were held, so sign-in and signing are refused. An authority is the same when the only list of the authority above it is for user certificates. With no list at all of the authority above, nobody is refused, as before.
+- **Sources:** the Interoperability Guidelines and the Certificate Policy of the Controller of Certifying Authorities could **not** be read: the network of the machine that built this did not allow it. A web search summary, not checked against the documents, says that the Certificate Policy allows partitioned lists with a full distribution point name and without reason, indirect and attribute limits, and does not say anything about the two kinds. RFC 5280 was not fetched again either. Read both, and try a real list, before the system is used.
+

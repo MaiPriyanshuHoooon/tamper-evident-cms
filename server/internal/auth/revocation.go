@@ -90,6 +90,7 @@ type heldList struct {
 	issuer   string
 	issuedOn time.Time
 	crl      *x509.RevocationList
+	kinds    covers
 }
 
 type checkedKey struct {
@@ -117,7 +118,7 @@ func (r *RevocationLists) Loaded(ctx context.Context) (*RevocationLists, error) 
 			continue // as NewestAt does with a list it cannot read
 		}
 		h.byHash[l.hash] = l.crl // a signature may name it
-		if _, err := scopeOf(l.crl); err == nil {
+		if _, l.kinds, err = scopeOf(l.crl); err == nil {
 			h.lists = append(h.lists, l)
 		}
 	}
@@ -172,13 +173,15 @@ type listDB interface {
 }
 
 // notAPart refuses crl with ErrListPart when it names a distribution point and the list held of its authority and
-// key is of another one, or of none. A list that is stored already is not judged again.
+// key is of another one, or of none, for a kind of certificate that both speak of. A list that is stored already is
+// not judged again.
 //
 // limit: the authority is told by its name and key identifier, as the signature cannot be checked without its
-// certificate; NewestAt judges the same again with the signatures checked.
+// certificate; newestFor judges the same again with the signatures checked.
 func notAPart(ctx context.Context, db listDB, hash [32]byte, crl *x509.RevocationList) error {
-	if point(crl) == "" {
-		return nil
+	at, kinds, err := scopeOf(crl)
+	if err != nil || at == "" {
+		return err
 	}
 	rows, err := db.QueryContext(ctx, `SELECT sha256, body FROM revocation_lists WHERE issuer = $1 ORDER BY issued_on DESC`,
 		crl.Issuer.String())
@@ -186,7 +189,7 @@ func notAPart(ctx context.Context, db listDB, hash [32]byte, crl *x509.Revocatio
 		return fmt.Errorf("%w: query: %w", ErrListStore, err)
 	}
 	defer rows.Close()
-	var points []string
+	var all []pointed
 	for rows.Next() {
 		var h, body []byte
 		if err := rows.Scan(&h, &body); err != nil {
@@ -195,42 +198,74 @@ func notAPart(ctx context.Context, db listDB, hash [32]byte, crl *x509.Revocatio
 		if bytes.Equal(h, hash[:]) {
 			return nil
 		}
-		held, err := ParseList(body)
+		held, err := x509.ParseRevocationList(body)
 		if err != nil || !bytes.Equal(held.AuthorityKeyId, crl.AuthorityKeyId) {
 			continue
 		}
-		if n := len(points); n == 0 || points[n-1] != "" {
-			points = append(points, point(held))
+		if p, k, err := scopeOf(held); err == nil {
+			all = append(all, pointed{p, k})
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("%w: read: %w", ErrListStore, err)
 	}
-	if len(points) > 0 && points[counted(points)] != point(crl) {
-		return ErrListPart
+	for _, kind := range []covers{coversUsers, coversAuthorities} {
+		if kinds&kind == 0 {
+			continue
+		}
+		var points []string
+		for _, l := range all {
+			if l.kinds&kind != 0 && (len(points) == 0 || points[len(points)-1] != "") {
+				points = append(points, l.point)
+			}
+		}
+		if len(points) > 0 && points[counted(points)] != at {
+			return ErrListPart
+		}
 	}
 	return nil
 }
 
-// Newest returns the most recently issued list for issuer whose signature
-// checks against issuer's key.
-func (r *RevocationLists) Newest(ctx context.Context, issuer *x509.Certificate) ([32]byte, *x509.RevocationList, error) {
-	return r.NewestAt(ctx, issuer, time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC))
+// pointed is what the rule for split lists needs of one list.
+type pointed struct {
+	point string
+	kinds covers
 }
+
+// Newest returns the most recently issued list for issuer whose signature
+// checks against issuer's key, for the certificates of officers.
+func (r *RevocationLists) Newest(ctx context.Context, issuer *x509.Certificate) ([32]byte, *x509.RevocationList, error) {
+	return r.NewestAt(ctx, issuer, lastTime)
+}
+
+// NewestForAuthorities is Newest for the certificates of authorities that issuer issued.
+func (r *RevocationLists) NewestForAuthorities(ctx context.Context, issuer *x509.Certificate) ([32]byte, *x509.RevocationList, error) {
+	return r.newestFor(ctx, issuer, lastTime, coversAuthorities)
+}
+
+// lastTime is after every time of issue.
+var lastTime = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // NewestAt is Newest limited to lists issued (ThisUpdate) at or before at.
 func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate, at time.Time) ([32]byte, *x509.RevocationList, error) {
+	return r.newestFor(ctx, issuer, at, coversUsers)
+}
+
+// newestFor is NewestAt for one kind of certificate. A list of the other kind only is never returned.
+func (r *RevocationLists) newestFor(ctx context.Context, issuer *x509.Certificate, at time.Time, kind covers) ([32]byte, *x509.RevocationList, error) {
 	if x := r.extra; x != nil && !x.ThisUpdate.After(at) && x.CheckSignatureFrom(issuer) == nil {
-		return sha256.Sum256(x.Raw), x, nil
+		if _, kinds, err := scopeOf(x); err == nil && kinds&kind != 0 {
+			return sha256.Sum256(x.Raw), x, nil
+		}
 	}
 	// The lists of this issuer, newest first, up to the first that names no distribution point.
 	var hashes [][32]byte
 	var lists []*x509.RevocationList
 	var points []string
 	// take adds one list and tells whether no older one is needed.
-	take := func(hash [32]byte, crl *x509.RevocationList) bool {
-		hashes, lists, points = append(hashes, hash), append(lists, crl), append(points, point(crl))
-		return points[len(points)-1] == ""
+	take := func(hash [32]byte, crl *x509.RevocationList, p string) bool {
+		hashes, lists, points = append(hashes, hash), append(lists, crl), append(points, p)
+		return p == ""
 	}
 	newest := func() ([32]byte, *x509.RevocationList, error) {
 		if len(lists) == 0 {
@@ -242,7 +277,7 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 	if h := r.held; h != nil {
 		name := issuer.Subject.String()
 		for _, l := range h.lists {
-			if l.issuer == name && !l.issuedOn.After(at) && h.signedBy(l, issuer) && take(l.hash, l.crl) {
+			if l.issuer == name && l.kinds&kind != 0 && !l.issuedOn.After(at) && h.signedBy(l, issuer) && take(l.hash, l.crl, point(l.crl)) {
 				break
 			}
 		}
@@ -263,13 +298,17 @@ func (r *RevocationLists) NewestAt(ctx context.Context, issuer *x509.Certificate
 		if err := rows.Scan(&h, &body); err != nil {
 			return [32]byte{}, nil, fmt.Errorf("%w: scan: %w", ErrListStore, err)
 		}
-		crl, err := ParseList(body)
-		if err != nil || crl.CheckSignatureFrom(issuer) != nil {
+		crl, err := x509.ParseRevocationList(body)
+		if err != nil {
+			continue
+		}
+		p, kinds, err := scopeOf(crl)
+		if err != nil || kinds&kind == 0 || crl.CheckSignatureFrom(issuer) != nil {
 			continue
 		}
 		var hash [32]byte
 		copy(hash[:], h)
-		if take(hash, crl) {
+		if take(hash, crl, p) {
 			break
 		}
 	}
@@ -377,7 +416,7 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 
 	// The newest list issued by then decides, whichever list the block names.
 	var notCurrent error
-	_, crl, err := lists.NewestAt(ctx, issuer, receivedAt)
+	_, crl, err := lists.newestFor(ctx, issuer, receivedAt, kindOf(leaf))
 	switch {
 	case errors.Is(err, ErrNoRevocationList):
 		notCurrent = err
@@ -388,7 +427,7 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 	}
 	// With no current list here, the block may name a newer one that this server does not hold.
 	if notCurrent == nil && named {
-		err := checkNamedLists(ctx, lists, s.CRLs, issuer, receivedAt)
+		err := checkNamedLists(ctx, lists, s.CRLs, leaf, issuer, receivedAt)
 		switch {
 		case errors.Is(err, errListNotHeld):
 			notCurrent = err
@@ -404,7 +443,7 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 		return err
 	}
 	if lists.saved { // a saved block: the list it names says who was withdrawn, not one loaded since
-		used, err := lists.namedList(ctx, s.CRLs, issuer, receivedAt)
+		used, err := lists.namedList(ctx, s.CRLs, leaf, issuer, receivedAt)
 		if err != nil {
 			return err
 		}
@@ -424,7 +463,10 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 	}
 	// A saved block names no list of the authorities above the issuer: what they cancel is judged only when new.
 	if !lists.saved {
-		if err := authoritiesStand(ctx, lists, path[1:], receivedAt); err != nil {
+		switch err := authoritiesStand(ctx, lists, path[1:], receivedAt); {
+		case errors.Is(err, ErrNoRevocationList):
+			notCurrent = err
+		case err != nil:
 			return err
 		}
 	}
@@ -436,14 +478,24 @@ func checkSignature(ctx context.Context, lists *RevocationLists, s ledger.Signat
 
 // authoritiesStand refuses the path above a signer when the certificate of one authority in it is cancelled, at
 // or before at, by a list of the authority above it. path is the authorities, the one that issued the signer's
-// certificate first and the root last.
+// certificate first and the root last. Where the only list held of the authority above is for officers'
+// certificates, the authority cannot be judged: the error then wraps ErrNoRevocationList, and nothing is revoked.
 //
 // limit: where no list of an authority is held, a cancellation by it is not noticed. Nobody is refused for that:
 // a site need not have the lists of the root. The servers warn of it (crlfolder), and cms-verify notes it.
 func authoritiesStand(ctx context.Context, lists *RevocationLists, path []*x509.Certificate, at time.Time) error {
+	var unjudged error
 	for i := 0; i+1 < len(path); i++ {
-		_, crl, err := lists.NewestAt(ctx, path[i+1], at)
+		_, crl, err := lists.newestFor(ctx, path[i+1], at, kindOf(path[i]))
 		if errors.Is(err, ErrNoRevocationList) {
+			_, _, other := lists.newestFor(ctx, path[i+1], at, coversAll&^kindOf(path[i]))
+			switch {
+			case errors.Is(other, ErrNoRevocationList):
+			case other != nil:
+				return other
+			default:
+				unjudged = fmt.Errorf("no list for the certificate of the authority %s: %w", path[i].Subject, err)
+			}
 			continue
 		}
 		if err == nil {
@@ -453,12 +505,12 @@ func authoritiesStand(ctx context.Context, lists *RevocationLists, path []*x509.
 			return fmt.Errorf("the certificate of the authority %s: %w", path[i].Subject, err)
 		}
 	}
-	return nil
+	return unjudged
 }
 
-// namedList is the newest stored list of issuer among those that names gives, issued by at, or nil: a block saved
+// namedList is the newest stored list of issuer for cert among those that names gives, issued by at, or nil: a block saved
 // without a current list may name none that is held here, and is then judged by the lists held.
-func (r *RevocationLists) namedList(ctx context.Context, names []string, issuer *x509.Certificate, at time.Time) (*x509.RevocationList, error) {
+func (r *RevocationLists) namedList(ctx context.Context, names []string, cert, issuer *x509.Certificate, at time.Time) (*x509.RevocationList, error) {
 	var newest *x509.RevocationList
 	for _, name := range names {
 		raw, err := hex.DecodeString(name)
@@ -473,16 +525,16 @@ func (r *RevocationLists) namedList(ctx context.Context, names []string, issuer 
 			return nil, err
 		}
 		if bytes.Equal(crl.RawIssuer, issuer.RawSubject) && !crl.ThisUpdate.After(at) && crl.CheckSignatureFrom(issuer) == nil &&
-			(newest == nil || crl.ThisUpdate.After(newest.ThisUpdate)) {
+			ForCertificate(crl, cert) && (newest == nil || crl.ThisUpdate.After(newest.ThisUpdate)) {
 			newest = crl
 		}
 	}
 	return newest, nil
 }
 
-// checkNamedLists refuses names unless every one is a stored list and one is a list of issuer, issued by at.
+// checkNamedLists refuses names unless every one is a stored list and one is a list of issuer for cert, issued by at.
 // When a name is a fingerprint of no stored list it gives errListNotHeld, after every name has been looked at.
-func checkNamedLists(ctx context.Context, lists *RevocationLists, names []string, issuer *x509.Certificate, at time.Time) error {
+func checkNamedLists(ctx context.Context, lists *RevocationLists, names []string, cert, issuer *x509.Certificate, at time.Time) error {
 	named, notHeld := false, false
 	for _, hexHash := range names {
 		raw, err := hex.DecodeString(hexHash)
@@ -499,7 +551,8 @@ func checkNamedLists(ctx context.Context, lists *RevocationLists, names []string
 		if err != nil {
 			return err
 		}
-		if bytes.Equal(crl.RawIssuer, issuer.RawSubject) && !crl.ThisUpdate.After(at) && crl.CheckSignatureFrom(issuer) == nil {
+		if bytes.Equal(crl.RawIssuer, issuer.RawSubject) && !crl.ThisUpdate.After(at) && crl.CheckSignatureFrom(issuer) == nil &&
+			ForCertificate(crl, cert) {
 			named = true
 		}
 	}
@@ -534,7 +587,7 @@ func CheckEnded(ctx context.Context, lists *RevocationLists, s ledger.Signature,
 	// The signer's certificate, and each authority's above it, by the newest list of the one above.
 	for i := 0; i+1 < len(path); i++ {
 		cert, issuer := path[i], path[i+1]
-		_, crl, err := lists.Newest(ctx, issuer)
+		_, crl, err := lists.newestFor(ctx, issuer, lastTime, kindOf(cert))
 		if errors.Is(err, ErrNoRevocationList) {
 			continue // for the signer, CheckSignature has already said that no list was current
 		}

@@ -87,13 +87,14 @@ func (v *verifier) givenLists(ctx context.Context, given []givenList, inside [][
 		if newest != "" {
 			v.line("NOTE: the list %s given with -crl %s; only a cancellation that it names counts", g.path, newest)
 		}
-		said := map[string]bool{}
+		said, applied := map[string]bool{}, false
 		for _, p := range paths {
 			for i := 0; i+1 < len(p.certs); i++ {
 				cert := p.certs[i]
-				if g.crl.CheckSignatureFrom(p.certs[i+1]) != nil {
+				if g.crl.CheckSignatureFrom(p.certs[i+1]) != nil || !auth.ForCertificate(g.crl, cert) {
 					continue
 				}
+				applied = true
 				e := entryFor(g.crl, cert.SerialNumber)
 				switch {
 				case e != nil && !e.RevocationTime.After(p.x.e.SavedAt) && (newest == "" || e.ReasonCode != suspended):
@@ -104,7 +105,8 @@ func (v *verifier) givenLists(ctx context.Context, given []givenList, inside [][
 					v.fail(p.x.name, "the certificate of %s is not accepted: %v (list %s)", who, auth.ErrRevoked, g.path)
 				case e == nil && i == 0 && !said[string(cert.Raw)] && cert.NotAfter.Before(g.crl.ThisUpdate) &&
 					!slices.ContainsFunc(given, func(o givenList) bool {
-						return !o.crl.ThisUpdate.After(cert.NotAfter) && o.crl.CheckSignatureFrom(p.certs[1]) == nil
+						return !o.crl.ThisUpdate.After(cert.NotAfter) && auth.ForCertificate(o.crl, cert) &&
+							o.crl.CheckSignatureFrom(p.certs[1]) == nil
 					}):
 					said[string(cert.Raw)] = true
 					v.line("NOTE: the certificate of %s had expired when the list %s was issued, and an authority may leave "+
@@ -113,18 +115,27 @@ func (v *verifier) givenLists(ctx context.Context, given []givenList, inside [][
 				}
 			}
 		}
+		if !applied && auth.KindWords(g.crl) != "" {
+			v.line("NOTE: the list %s given with -crl is not for the certificates looked at here%s; it changes nothing",
+				g.path, auth.KindWords(g.crl))
+		}
 	}
 }
 
 const timeForm = "2006-01-02T15:04:05Z07:00"
 
 // takesThePlace says why the list does not stand for its authority in place of the one in the package, or "".
+// Lists are compared for one kind of certificate: officers', or authorities' for a list that is for those only.
 func takesThePlace(ctx context.Context, g givenList, inside [][]byte, issuer *x509.Certificate) (string, error) {
 	held, err := auth.ListsFrom(inside...)
 	if err != nil {
 		return "", err
 	}
-	_, old, err := held.Newest(ctx, issuer)
+	newestOf := (*auth.RevocationLists).Newest
+	if !auth.ForCertificate(g.crl, &x509.Certificate{}) { // not for an officer
+		newestOf = (*auth.RevocationLists).NewestForAuthorities
+	}
+	_, old, err := newestOf(held, ctx, issuer)
 	if err != nil {
 		return "", nil // the package has no list of this authority
 	}
@@ -138,7 +149,7 @@ func takesThePlace(ctx context.Context, g givenList, inside [][]byte, issuer *x5
 	if err != nil {
 		return "", err
 	}
-	_, newest, err := both.Newest(ctx, issuer)
+	_, newest, err := newestOf(both, ctx, issuer)
 	if err != nil || !bytes.Equal(newest.Raw, g.der) {
 		return "may be only one part of the list of its authority", nil
 	}
@@ -163,7 +174,7 @@ func (v *verifier) rootLists(given []givenList, inside [][]byte, paths []signerP
 		for i := 2; i < len(p.certs); i++ {
 			above := p.certs[i]
 			if said[string(above.Raw)] || slices.ContainsFunc(held, func(l *x509.RevocationList) bool {
-				return l.CheckSignatureFrom(above) == nil
+				return auth.ForCertificate(l, p.certs[i-1]) && l.CheckSignatureFrom(above) == nil
 			}) {
 				continue
 			}

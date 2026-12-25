@@ -262,6 +262,7 @@ Canonical JSON (RFC 8785: sorted keys, no spaces; text, whole numbers and yes/no
 - **`code` = SHA-256(envelope bytes).** The code is not inside the envelope. Block 1 uses 32 zero bytes as `prev` (FR-LED-02).
 - `sig` is over the `content` bytes exactly as they stand in the envelope. In Go they are read as `json.RawMessage`, never decoded and re-encoded.
 - `certs` is the full certificate chain. `crls` is the fingerprint of each revocation list used; the lists themselves are in `revocation_lists` and at the Auditor (FR-SIG-01).
+- **What a list covers (M8 F8.9, ADR-033):** an Issuing Distribution Point may limit a list to user certificates or to authority certificates. Such a list counts for that kind only, and the newest list is taken for each kind. An officer with only the list for authorities held is refused, and so is an authority when only the list for users of the authority above it is held. Delta lists, lists of some reasons, indirect lists and lists of attribute certificates are refused.
 - A **session action** has no `signatures`. In its place the block holds `"session":{"no":<sign-in record number>}` and the kind `"session"`. The number is not secret. It is never the session ID or token. A session block is a case block: it has the case's running number `case_seq` and is counted with the others. The code covers it in the same way (§3.7).
 - Normally there is one signature. A hold release has two. A hold block is signed with the Auditor server's own key.
 

@@ -77,7 +77,7 @@ func (a *actions) revocationLists(w http.ResponseWriter, r *http.Request, _ *aut
 		if l.CRL.Number != nil {
 			number = l.CRL.Number.String()
 		}
-		shown = append(shown, shownList{l.CRL.Issuer.String(), number, l.CRL.ThisUpdate.UTC().Format(stamp),
+		shown = append(shown, shownList{l.CRL.Issuer.String() + auth.KindWords(l.CRL), number, l.CRL.ThisUpdate.UTC().Format(stamp),
 			l.CRL.NextUpdate.UTC().Format(stamp), hex.EncodeToString(l.SHA256[:])})
 	}
 	err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {

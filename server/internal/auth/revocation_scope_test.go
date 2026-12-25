@@ -67,12 +67,9 @@ func TestRevocationLists_AListThatCoversOnlySomeCertificatesIsRefused_FR_SIG_03(
 	roots := ca.pool()
 	at := testNow.Add(-time.Hour)
 	for what, der := range map[string][]byte{
-		"only users":                  ca.list(t, at, 2, idp(t, "", flag(1))),
-		"only authorities":            ca.list(t, at, 2, idp(t, "", flag(2))),
 		"only some reasons":           ca.list(t, at, 2, idp(t, "", asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 3, Bytes: []byte{7, 0x80}})),
 		"indirect":                    ca.list(t, at, 2, idp(t, "", flag(4))),
 		"only attribute certificates": ca.list(t, at, 2, idp(t, "", flag(5))),
-		"users of one point":          ca.list(t, at, 2, idp(t, "http://ca.test/1.crl", flag(1))),
 		"an unknown critical field":   ca.list(t, at, 2, pkix.Extension{Id: unknownExtOID, Critical: true, Value: []byte{5, 0}}),
 		"an entry of another issuer":  ca.entryList(t, at, 2, pkix.Extension{Id: certIssuerID, Critical: true, Value: []byte{0x30, 0}}),
 	} {
@@ -175,7 +172,6 @@ func TestRevocationLists_AStoredListThatIsNotTakenDoesNotCount_FR_SIG_03(t *test
 	for _, der := range [][]byte{
 		ca.list(t, day(1), 1),
 		ca.list(t, testNow.Add(-2*time.Hour), 2, idp(t, "http://ca.test/1.crl")),
-		ca.list(t, testNow.Add(-time.Hour), 3, idp(t, "", flag(1))),
 	} {
 		sum := sha256.Sum256(der)
 		crl, err := x509.ParseRevocationList(der)

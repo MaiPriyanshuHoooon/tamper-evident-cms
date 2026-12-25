@@ -91,7 +91,7 @@ func (cfg Config) newestLists(ctx context.Context) []authorityList {
 	}
 	out := []authorityList{}
 	for _, l := range lists {
-		out = append(out, authorityList{Authority: l.CRL.Issuer.String(),
+		out = append(out, authorityList{Authority: l.CRL.Issuer.String() + auth.KindWords(l.CRL),
 			Issued: l.CRL.ThisUpdate.UTC().Format(stamp), NextDue: l.CRL.NextUpdate.UTC().Format(stamp)})
 	}
 	return out

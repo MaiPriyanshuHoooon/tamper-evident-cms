@@ -177,7 +177,7 @@ func (r *RevocationLists) CurrentList(ctx context.Context, chain []*x509.Certifi
 		return [32]byte{}, refuse("certificate")
 	}
 	leaf, issuer := path[0], path[1]
-	hash, crl, err := r.NewestAt(ctx, issuer, now)
+	hash, crl, err := r.newestFor(ctx, issuer, now, kindOf(leaf))
 	switch {
 	case errors.Is(err, ErrNoRevocationList):
 		return [32]byte{}, refuse("certificate")
@@ -188,7 +188,7 @@ func (r *RevocationLists) CurrentList(ctx context.Context, chain []*x509.Certifi
 		return [32]byte{}, refuse("certificate")
 	}
 	switch err := authoritiesStand(ctx, r, path[1:], now); {
-	case errors.Is(err, ErrRevoked):
+	case errors.Is(err, ErrRevoked), errors.Is(err, ErrNoRevocationList):
 		return [32]byte{}, refuse("certificate")
 	case err != nil:
 		return [32]byte{}, err
