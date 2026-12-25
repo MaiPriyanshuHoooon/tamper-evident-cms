@@ -165,20 +165,7 @@ func (a *Auditor) CheckFiles(ctx context.Context, dir string) (FileCheck, error)
 // dueInStore gives tonight's files of one of the two stores: those that the records name, and those that no record
 // names.
 func (a *Auditor) dueInStore(ctx context.Context, dir string, second bool, named map[string]namedFile) (due, unnamed []string, err error) {
-	listed, err := os.ReadDir(dir)
-	there := map[string]bool{}
-	for _, e := range listed {
-		// Stored files are named by their fingerprint; anything else is not a stored file.
-		if isFingerprint(e.Name()) {
-			there[e.Name()] = true
-		}
-	}
-	if err == nil {
-		err = a.isStore(dir, second, there, named)
-	}
-	if serr := a.storeSeen(ctx, second, err); serr != nil {
-		return nil, nil, errors.Join(err, serr)
-	}
+	there, err := a.lookAtStore(ctx, dir, second, named)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -224,6 +211,26 @@ func (a *Auditor) dueInStore(ctx context.Context, dir string, second bool, named
 	}
 	slices.Sort(absent) // only the second store has absent files
 	return append(absent, due...), unnamed, nil
+}
+
+// lookAtStore lists the files of one of the two stores. An error says that it cannot be read or is not the store;
+// that is recorded, and alerted once.
+func (a *Auditor) lookAtStore(ctx context.Context, dir string, second bool, named map[string]namedFile) (map[string]bool, error) {
+	listed, err := os.ReadDir(dir)
+	there := map[string]bool{}
+	for _, e := range listed {
+		// Stored files are named by their fingerprint; anything else is not a stored file.
+		if isFingerprint(e.Name()) {
+			there[e.Name()] = true
+		}
+	}
+	if err == nil {
+		err = a.isStore(dir, second, there, named)
+	}
+	if serr := a.storeSeen(ctx, second, err); serr != nil {
+		return nil, errors.Join(err, serr)
+	}
+	return there, err
 }
 
 // withFaulty adds to due the files of all with a fault: such a file is read again every night, so that a file put

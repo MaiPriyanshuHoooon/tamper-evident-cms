@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -331,9 +332,11 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 		filed                          = make(chan struct{}, 1)
 		compared                       = make(chan bool, 1) // true: a new difference
 		checked                        = make(chan struct{}, 1)
+		verifying                      sync.WaitGroup // the check of one case that the pages asked for
 	)
 	// The runs end with ctx; wait for them.
 	defer func() {
+		verifying.Wait()
 		if comparing {
 			<-compared
 		}
@@ -350,7 +353,7 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 	// A restart does not start a second run of the same night.
 	if a.FilesDir != "" {
 		var last sql.NullTime
-		if err := a.conn.QueryRowContext(ctx, `SELECT max(time) FROM public.file_checks`).Scan(&last); err != nil && ctx.Err() == nil {
+		if err := a.conn.QueryRowContext(ctx, `SELECT max(time) FROM public.file_runs`).Scan(&last); err != nil && ctx.Err() == nil {
 			log.Printf("cms-auditor: the last check of the stored files is not known: %v", err)
 		}
 		lastFiles = last.Time
@@ -383,6 +386,8 @@ func (a *Auditor) Watch(ctx context.Context, main *sql.DB, tick <-chan time.Time
 			probing = false
 		case <-a.fullAsked:
 			fullAsked = true
+		case <-a.verifyAsked:
+			verifying.Go(func() { a.runVerification(ctx, main) })
 		case <-filed:
 			filing = false
 		case <-tick:

@@ -205,13 +205,24 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 | "Time comparison" | Auditor | Source, time read there (IST), "Note the server time now", "Sign with DSC and record"; the comparisons with the difference, a red mark above 60 seconds |
 | "Integrity checks" and "Time comparison", 1st to 7th | Auditor | A banner when last month has no comparison |
 
+### 4.14 Verify a case (F6.19), no mockup
+Built from the cards, fields and rows of the approved screens. To be approved by the user.
+
+| Where | Shows |
+|---|---|
+| Menu "Verify a case" of the Auditor, on the Auditor server | A field for the case reference and "Check this case", off while a check runs. "No case has been checked since the Auditor server was started" |
+| The same page, after a case is asked for | One sentence that sums up, then five rows: blocks of the case, signatures and receipts, proof against the last checkpoint, case tables of the main server, files of the case. Each with Waiting, Checking, Match, Mismatch or Not checked, its time and what was not checked. The files show how many are read |
+| The same page, when something differs | "What differs", the table of the alert page, and a link "Alerts and holds" |
+
+- "No difference was found, but not every part was checked" whenever a part was not checked.
+- No file is shown or downloaded from this page.
+
 ### 4.13 In this document or a mockup, not built
 None of these has a page. None has a menu entry, unless the table says so.
 
 | Entry | Role | State |
 |---|---|---|
 | Help (top bar and menu) | All | Not built |
-| Verify a case | Auditor | Not built |
 | Audit reports | Auditor | Not built |
 | Roles | Super Admin | Not built |
 | System health | Super Admin | Not built |

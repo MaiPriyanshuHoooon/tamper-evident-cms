@@ -427,7 +427,12 @@ You sign in on the Auditor server, at its own address, with your user ID, a pass
   - If an officer who signed was switched off meanwhile, the server says to prepare the release again.
   - After a restore of the Auditor server, wait until the lost records have arrived before you prepare the release.
 - **Audit log:** every action and refused attempt, with filters for date, role and result. Select a time to see the details of the entry. Nothing can be edited.
-- **Verify a case** and **Audit reports:** *not built yet.* Printing and export of signed reports are not built.
+- **Verify a case:** write the case reference and select **Check this case**. The Auditor server checks that one case from its own copy. You see five results, each with its time: the blocks, the signatures and receipts, the proof against the last checkpoint, the case tables of the main server and the files.
+  - **Not checked** means that nothing is known about that part. The reason is written below it, for example that the main server could not be read. A part that was not checked is not a match.
+  - What differs is named below, and raises an alert and a hold as the other checks do.
+  - Files that a valid order erased are said to be erased.
+  - One case is checked at a time. You may leave the page; the result stays until the next check or until the Auditor server is started again. That the check was made, and how many differences it found, stays in the audit log.
+- **Audit reports:** *not built yet.*
 
 **On the main system:** to confirm a change to the Lab Manager's account or a Super Admin's record, sign in to the main system and open **Integrity checks**. It lists the user changes that wait for you.
 

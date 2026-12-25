@@ -68,6 +68,8 @@ func (a *Auditor) Screens(cfg ScreensConfig) (http.Handler, error) {
 	add("GET", "/api/checks", true, read(a.pageChecks))
 	add("POST", "/api/checks/run", false, a.runCheck)
 	add("GET", "/api/ledger", true, read(a.pageLedger))
+	add("GET", "/api/verify", true, read(a.pageVerify)) // read every second while a check runs
+	add("POST", "/api/verify", false, a.postVerify)
 	add("GET", "/api/alerts", true, read(a.pageAlerts))
 	add("GET", "/api/alerts/{no}", false, read(a.pageAlert))
 	add("GET", "/api/notices", true, read(a.pageNotices))

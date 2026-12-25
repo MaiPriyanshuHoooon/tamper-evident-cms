@@ -324,29 +324,7 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 	for range runtime.NumCPU() {
 		workers.Go(func() {
 			for j := range jobs {
-				what := ""
-				for _, s := range j.envelope.Signatures {
-					// hold.placed is signed with this server's key, not by an officer.
-					if actionName(j.envelope.Content) == actionHoldPlaced {
-						if !a.signedByServer(j.envelope) {
-							what = whatChanged
-						}
-						break
-					}
-					cert := j.user
-					if !j.isUserBlock {
-						u, _ := history.At(j.n, s.By) // no such user: no certificate matches
-						cert = u.CertSHA256
-					}
-					later, err := a.signatureHolds(ctx, lists, s, j.envelope, cert)
-					if err != nil {
-						what = whatChanged // worse than a later withdrawal of another signer
-						break
-					}
-					if later {
-						what = whatWithdrawn
-					}
-				}
+				what := a.signatureFault(ctx, lists, history, j)
 				if what != "" {
 					mu.Lock()
 					signatures = append(signatures, Difference{Table: tableBlocks, Block: j.n, Case: j.caseRef,
@@ -377,24 +355,11 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 				return err
 			}
 			codes[i-1] = h.code
-			// A block kept without a receipt during a hold has none to compare.
-			if !bytes.Equal(receipted, h.code) && !(receipted == nil && held) {
-				fault(i, h.caseRef.String, whatChanged, "receipt", hex.EncodeToString(h.code), hex.EncodeToString(receipted))
-			}
-			sum := sha256.Sum256(envelope)
-			e, err := ledger.ParseEnvelope(envelope)
-			var b ledger.Block
-			if err == nil {
-				b, err = ledger.NewBlock(e)
-			}
-			if err != nil || !bytes.Equal(sum[:], h.code) || e.N != i {
-				fault(i, h.caseRef.String, whatChanged, "envelope", hex.EncodeToString(h.code), hex.EncodeToString(sum[:]))
+			e, b, ok := checkOwnBlock(i, h, envelope, receipted, held, fault)
+			if !ok {
 				return nil
 			}
 			prevs[i-1] = e.Prev
-			for _, d := range compareHeads(Difference{}, headOf(b), h) {
-				fault(i, h.caseRef.String, whatChanged, d.Field, d.Right, d.Found)
-			}
 			if b.CaseRef == "" {
 				b.N = i
 				noCase = append(noCase, b)
@@ -445,6 +410,59 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 		return nil, nil, err
 	}
 	return copyDiffs, signatures, nil
+}
+
+// signatureFault checks the signatures of one stored block: "" when they hold, whatWithdrawn or whatChanged.
+func (a *Auditor) signatureFault(ctx context.Context, lists *auth.RevocationLists, history users.History, j signed) string {
+	what := ""
+	for _, s := range j.envelope.Signatures {
+		// hold.placed is signed with this server's key, not by an officer.
+		if actionName(j.envelope.Content) == actionHoldPlaced {
+			if !a.signedByServer(j.envelope) {
+				what = whatChanged
+			}
+			break
+		}
+		cert := j.user
+		if !j.isUserBlock {
+			u, _ := history.At(j.n, s.By) // no such user: no certificate matches
+			cert = u.CertSHA256
+		}
+		later, err := a.signatureHolds(ctx, lists, s, j.envelope, cert)
+		if err != nil {
+			return whatChanged // worse than a later withdrawal of another signer
+		}
+		if later {
+			what = whatWithdrawn
+		}
+	}
+	return what
+}
+
+// faultFunc takes one fault of the Auditor's own copy.
+type faultFunc = func(block int64, caseRef, what, field, right, found string)
+
+// checkOwnBlock checks block i of the Auditor's copy against its code, its columns and its receipt. ok is false
+// when its bytes are not those of block i, and nothing more can be read from them.
+func checkOwnBlock(i int64, h head, envelope, receipted []byte, held bool, fault faultFunc) (e ledger.Envelope,
+	b ledger.Block, ok bool) {
+	// A block kept without a receipt during a hold has none to compare.
+	if !bytes.Equal(receipted, h.code) && !(receipted == nil && held) {
+		fault(i, h.caseRef.String, whatChanged, "receipt", hex.EncodeToString(h.code), hex.EncodeToString(receipted))
+	}
+	sum := sha256.Sum256(envelope)
+	e, err := ledger.ParseEnvelope(envelope)
+	if err == nil {
+		b, err = ledger.NewBlock(e)
+	}
+	if err != nil || !bytes.Equal(sum[:], h.code) || e.N != i {
+		fault(i, h.caseRef.String, whatChanged, "envelope", hex.EncodeToString(h.code), hex.EncodeToString(sum[:]))
+		return e, b, false
+	}
+	for _, d := range compareHeads(Difference{}, headOf(b), h) {
+		fault(i, h.caseRef.String, whatChanged, d.Field, d.Right, d.Found)
+	}
+	return e, b, true
 }
 
 // signatureHolds is the check of one stored signature. err says that it is not good. later says that it is good in

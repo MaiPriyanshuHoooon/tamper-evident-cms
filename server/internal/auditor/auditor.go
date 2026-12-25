@@ -70,6 +70,10 @@ type Auditor struct {
 
 	// fullAsked holds one wish for a full check until Watch takes it.
 	fullAsked chan struct{}
+	// The check of one case (verify.go): verifyAsked wakes Watch, and job, guarded by jobMu, is the last asked for.
+	verifyAsked chan struct{}
+	jobMu       sync.Mutex
+	job         *Verification
 
 	conn *sql.DB
 	key  *Key
@@ -91,7 +95,7 @@ type Auditor struct {
 // New returns an Auditor. conn is signed in as cms_auditor; now is its clock;
 // roots are the root certificates that officers' certificates must chain to.
 func New(conn *sql.DB, key *Key, now func() time.Time, roots *x509.CertPool) *Auditor {
-	a := &Auditor{fullAsked: make(chan struct{}, 1), conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}, started: now()}
+	a := &Auditor{fullAsked: make(chan struct{}, 1), verifyAsked: make(chan struct{}, 1), conn: conn, key: key, now: now, roots: roots, lists: &auth.RevocationLists{DB: conn}, started: now()}
 	a.limit = auditlog.NewLimit(now, func(e auditlog.Event) error {
 		ctx, cancel := context.WithTimeout(context.Background(), logWait)
 		defer cancel()
