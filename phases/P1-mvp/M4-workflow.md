@@ -32,6 +32,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F4.14 | A rejected case is corrected and submitted again by its IO, with the full registration data; the latest version counts | FR-WF-02, SDS §3.5 | Another IO is refused; rows and receipts use the new version | `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block` |
 | ✅ | F4.15 | Change of analyst: Team Lead alone before receipt; after it, both analysts sign too, or the reason for the absence is given | FR-WF-04 | The new analyst is in charge in ledger and rows; an analyst alone is refused | `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block` |
 | ✅ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | SDS §9 (requirement listed at M3 F3.9) | No block, no PIN; another analyst is refused | `feat(workflow): resubmit a rejected case, change the analyst, show a lock PIN only through a signed block` |
+| 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | — | A case with only uploaded files closes with the release | — |
+| 🟡 | F4.18 | FIR number, dates, sections, court and police station can be corrected with the second signature of the Lab Manager (Q8, D-76) | — | One signature is refused; the old and the new value are shown | — |
 
 ## Module review
 - Code review: PASS on 2026-12-22, after 5 blocking findings (B1–B5) and one more in the second review were fixed. Record: [`docs/08-reviews/M4-workflow.md`](../../docs/08-reviews/M4-workflow.md)
