@@ -15,8 +15,8 @@ import (
 func TestBackup_HoldsNoSignInOfTheAuditorsPages_FR_ADM_05(t *testing.T) {
 	s := newCopySite(t)
 	app := dbtest.As(t, s.url, "cms_auditor")
-	if _, err := app.Exec(`INSERT INTO public.page_sessions (id_hash, user_id, created, last_seen, csrf)
-		VALUES (decode(repeat('ab', 32), 'hex'), 'fictional', now(), now(), 'fictional-csrf')`); err != nil {
+	if _, err := app.Exec(`INSERT INTO public.page_sessions (id_hash, user_id, created, last_seen, csrf, user_block)
+		VALUES (decode(repeat('ab', 32), 'hex'), 'fictional', now(), now(), 'fictional-csrf', 1)`); err != nil {
 		t.Fatal(err)
 	}
 	const count = `SELECT count(*)::text FROM public.page_sessions`

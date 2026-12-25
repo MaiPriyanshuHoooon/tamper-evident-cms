@@ -12,7 +12,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | Module | Build step | Features | Exit test |
 |---|---|---|---|---|
-| 🟡 | [M8 Court package](M8-court-package.md) | B5 Court package | 8 | The package verifies on a clean PC; a package with one block removed fails. |
+| 🟡 | [M8 Court package](M8-court-package.md) | B5 Court package | 9 | The package verifies on a clean PC; a package with one block removed fails. |
 | ⬜ | [M9 Operations](M9-operations.md) | B6 Pilot | 7 | Restore drill passes; 50 users get pages in under 2 seconds. |
 | 🟡 | [M10 Pilot readiness](M10-pilot-readiness.md) | B6 Pilot | 9 | Pilot running. |
 
