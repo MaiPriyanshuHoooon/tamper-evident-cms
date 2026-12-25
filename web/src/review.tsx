@@ -16,10 +16,12 @@ const STAGE = {
   technical: {
     title: "Technical review", page: "technical-review", state: "tech_review",
     approve: "review.approved", returns: "review.returned", sign: "Approve the reports",
+    other: "Another Team Lead, or an officer acting as Team Lead,",
   },
   final: {
     title: "Final review", page: "final-review", state: "final_review",
     approve: "report.released", returns: "final.returned", sign: "Release the report",
+    other: "Another Lab Manager, or an officer acting as Lab Manager,",
   },
 } as const;
 
@@ -67,6 +69,7 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
   const errors = returnErrors(form);
   const see: Errors = shown ? errors : {};
   const items = current(data);
+  const held = data.items.filter((i) => i.held_by_you).map((i) => i.mark);
   const file = (mark: string, kind: "report" | "log") =>
     `/api/cases/file?case=${encodeURIComponent(data.case_ref)}&mark=${encodeURIComponent(mark)}&kind=${kind}`;
   return (
@@ -107,7 +110,12 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
           ))}
           <Note>{data.on_hold ? "The report files cannot be opened while the case is on hold." : "A file is checked against its fingerprint before it is given to you."}</Note>
         </Card>
-        {!data.on_hold && (
+        {held.length > 0 && (
+          <Note icon="warning">
+            {`You may not review this case: you were the analyst of item ${held.join(", ")}. ${s.other} does this review.`}
+          </Note>
+        )}
+        {!data.on_hold && held.length === 0 && (
           <div className="columns">
             <Card title="Approve">
               <Note icon="usb">You sign the list above: each item with its report, or as not examined.</Note>

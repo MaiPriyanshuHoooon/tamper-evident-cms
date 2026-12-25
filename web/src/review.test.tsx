@@ -27,6 +27,15 @@ describe("approving", () => {
     expect(page).toContain("Approve");
   });
 
+  it("says why an earlier analyst of an item may not review, and offers no signature", () => {
+    const earlier = { ...data, items: [{ ...item("A", "reported"), held_by_you: true }, item("B", "not_examined")] };
+    const page = html(<ReviewView data={earlier} stage="technical" form={emptyReview()} set={noop} shown={false} onShow={noop} />);
+    expect(page).toContain("you were the analyst of item A");
+    expect(page).toContain("acting as Team Lead");
+    expect(page).not.toContain("Approve the reports");
+    expect(page).not.toContain("Return for changes");
+  });
+
   it("offers release as the final review, not after a hold", () => {
     const final = { ...data, status: "final_review" };
     expect(html(<ReviewView data={final} stage="final" form={emptyReview()} set={noop} shown={false} onShow={noop} />)).toContain("Release the report");

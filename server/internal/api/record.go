@@ -95,6 +95,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 	reports := map[string]signedReport{}
 	returned := []returnReason{}
 	var reopened *reopening
+	held := map[string]bool{} // the items that the officer asking received as their analyst, so may not review (FR-WF-11)
 	for _, b := range opened.Blocks {
 		read, err := cases.ReadBlock(b)
 		if err != nil {
@@ -102,6 +103,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 		}
 		log.Add(read)
 		var d struct {
+			Items   []string       `json:"items"`
 			Reason  string         `json:"reason"`
 			Reasons []returnReason `json:"reasons"`
 			Reports []struct {
@@ -128,6 +130,16 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 			reopened, returned = &reopening{}, []returnReason{}
 			if err := json.Unmarshal(read.Content.Data, reopened); err != nil {
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			continue
+		case "items.received":
+			if read.Content.Actor == sess.UserID {
+				if err := json.Unmarshal(read.Content.Data, &d); err != nil {
+					return nil, fmt.Errorf("block %d: %w", b.N, err)
+				}
+				for _, mark := range d.Items {
+					held[mark] = true
+				}
 			}
 			continue
 		case actionRejected, actionReviewReturned, actionFinalReturned, actionReport:
@@ -193,6 +205,9 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 		}
 		if list := versions[i.mark]; list != nil {
 			row["versions"] = list
+		}
+		if held[i.mark] {
+			row["held_by_you"] = true
 		}
 		if reopened != nil && slices.Contains(reopened.Items, i.mark) {
 			row["reopened"] = true

@@ -51,6 +51,8 @@ export interface CaseItem {
   /** The user ID of the analyst, "" when there is none: two of one name are told apart by it. */
   analyst_id?: string;
   mine: boolean;
+  /** The officer asking received this item as its analyst, so may not review a report of the case (FR-WF-11). */
+  held_by_you?: boolean;
   report?: { sha256: string; log: string; tool: string; tool_version: string; by: string; changes?: string };
   /** True while the item is examined again for an amended report. */
   reopened?: boolean;

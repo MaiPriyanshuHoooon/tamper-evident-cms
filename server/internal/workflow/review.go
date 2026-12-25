@@ -28,7 +28,8 @@ var ErrSelfReview = errors.New("workflow: a person may not review work of the ca
 // checkSelfReview refuses an actor who did earlier work of the case that the action may not follow (FR-WF-11).
 // Whoever registered the case or was its IO may not accept, reject, review or release it. The technical review is
 // also refused to an author of a report and to whoever signed a mismatch in the case, and the final review to an
-// author and to a technical reviewer. "Not
+// author and to a technical reviewer. Both are refused to whoever was ever the analyst of an item, that is, signed
+// its receipt, also when the item was then given to another analyst (D-77). "Not
 // examined" is refused to an author of a report and to whoever signed a mismatch of one of its items. An erasure
 // removes the files of the examination, so neither of its two signers may have taken part in it; the Lab Manager
 // is also judged as at the final review. It reads prior, the blocks of the case before this one, not the working
@@ -39,9 +40,9 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 	var second string  // the second signer of erasure.ordered
 	switch c.Action {
 	case actionReviewApproved, actionReviewReturned:
-		barred = []string{actionReport, actionMismatch}
+		barred = []string{actionReport, actionMismatch, actionReceived}
 	case actionFinalReturned, actionReleased:
-		barred = []string{actionReport, actionReviewApproved, actionReviewReturned}
+		barred = []string{actionReport, actionReviewApproved, actionReviewReturned, actionReceived}
 	case actionNotExamined:
 		a, err := actionOf(c)
 		if err != nil {

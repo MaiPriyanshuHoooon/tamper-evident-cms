@@ -350,6 +350,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
   - **Release the report:** select **Sign**. The server releases only when the Auditor server can be reached and has every record of the case. Otherwise it says why, and nothing is saved.
   - **Return for changes:** tick the items, give a reason for each, and sign.
   - You cannot do the final review if you did the technical review.
+  - You cannot do it either if you were ever the analyst of an item of the case (you signed its receipt). The page says so and offers no signature. Another Lab Manager, or an officer acting as Lab Manager, does the review.
   - Under **Files**, select **Report** or **Log** to get a copy of the file of an item. The system checks it against its fingerprint before it gives it to you. The files cannot be opened while the case is on hold.
 - **Court package:** **Court packages** → type the case reference → **Open**. The case's Investigating Officer has the same page.
   - The package is made after the reports are released, and never while the case is on hold.
@@ -445,6 +446,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 - **Re-sealing by another analyst:** if the analyst of an item is absent at re-seal, another active analyst is named for the item, with a reason per item. Only the named analyst can then re-seal it. This does not give that analyst the report: if the case is reopened, the analyst who was assigned signs the amended report.
   - **Team** → **Released cases to be re-sealed** → **Name an analyst for re-sealing**. Tick the items, give each reason, choose the analyst, and sign.
 - **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. Under **Files** you can get a copy of each report and tool log. You cannot review a report you wrote, a case in which you signed a difference on an item, or a case that you registered or held as IO. This also holds when you act as Team Lead.
+  - You also cannot review a case if you were ever the analyst of one of its items (you signed its receipt), even if another analyst has it now. The page says so. Another Team Lead does the review. If there is no other, the Super Admin appoints an analyst who had no part in the case to act as Team Lead, and the Lab Manager confirms; the appointment is for an absence, so it may start the same day, and the rights begin when the Lab Manager confirms.
 
 ## 5. Analyst
 Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
