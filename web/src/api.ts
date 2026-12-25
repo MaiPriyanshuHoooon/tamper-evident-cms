@@ -52,6 +52,8 @@ export interface Me {
   /** Set when that change was a reset of sign-in. */
   account_changed_reset?: ResetWhat;
   account_changed_new_cert?: string;
+  /** JSON text: what the officer set anew alone since the sign-in before (D-75). */
+  secrets_changed?: string;
   /** The changes before that one since the sign-in before this one, newest first: a list of AccountChange as JSON. */
   account_changes_earlier?: string;
   name?: string;

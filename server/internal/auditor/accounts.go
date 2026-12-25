@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
@@ -239,4 +240,27 @@ func (p pageAccounts) SignOut(ctx context.Context, token string, e auditlog.Even
 		}
 		return nil
 	})
+}
+
+// Renewed reads this server's own audit log, where the renewals made on this server are recorded.
+func (p pageAccounts) Renewed(ctx context.Context, sess auth.Session) ([]api.Renewed, error) {
+	rows, err := p.a.conn.QueryContext(ctx, `SELECT target, time FROM public.audit_log
+		WHERE main_no IS NULL AND user_id = $1 AND action = 'account.renew' AND result = 'ok' AND event_no > COALESCE(
+			(SELECT event_no FROM public.audit_log WHERE main_no IS NULL AND user_id = $1 AND action = 'signin' AND result = 'ok'
+			 ORDER BY event_no DESC OFFSET 1 LIMIT 1), 0)
+		ORDER BY event_no DESC`, sess.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("auditor: read the renewals: %w", err)
+	}
+	defer rows.Close()
+	var out []api.Renewed
+	for rows.Next() {
+		var factor string
+		var at time.Time
+		if err := rows.Scan(&factor, &at); err != nil {
+			return nil, fmt.Errorf("auditor: read the renewals: %w", err)
+		}
+		out = append(out, api.Renewed{Factor: factor, At: at.UTC().Format("2006-01-02T15:04:05Z")})
+	}
+	return out, rows.Err()
 }

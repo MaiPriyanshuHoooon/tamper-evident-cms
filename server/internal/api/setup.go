@@ -13,13 +13,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
@@ -56,6 +56,9 @@ type setup struct {
 	failures   *limiter
 	refusals   *auditlog.Limit // of the entries of attempts refused before anything was checked
 	pending    pendingSetups
+	// Of the renewal of one factor (renew.go): a challenge of set-up is not one of renewal, nor its key a set-up's.
+	renewChallenges *challenges
+	renewals        pendingSetups
 
 	mu    sync.Mutex
 	ended bool // installation was seen to have ended; it never opens again
@@ -73,10 +76,15 @@ func SetupRoutes(cfg Config) []Route {
 }
 
 func newSetup(cfg Config) *setup {
+	if cfg.Auditor == nil {
+		cfg.Auditor = feed.Offline(cfg.AuditorKey) // as Routes does
+	}
 	return &setup{cfg: cfg, accounts: cfg.accounts(), lists: &auth.RevocationLists{DB: cfg.DB},
 		prepared:   newHeld[preparedStep](preparedLife, preparedPerAddress, preparedAtOnce),
 		challenges: newChallenges(forSetUp), failures: newLimiter(), refusals: limited(cfg.Now, cfg.accounts()),
-		pending: pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}}}
+		pending:         pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}},
+		renewChallenges: newChallenges(forSetUp),
+		renewals:        pendingSetups{byID: map[string]*pendingSetup{}, byUser: map[string]string{}}}
 }
 
 func accountSetupRoutes(s *setup) []Route {
@@ -84,6 +92,9 @@ func accountSetupRoutes(s *setup) []Route {
 		{Method: "POST", Path: "/api/setup/challenge", Public: true, Quiet: true, Handle: s.challenge},
 		{Method: "POST", Path: "/api/setup/account", Public: true, Handle: s.begin},
 		{Method: "POST", Path: "/api/setup/account/confirm", Public: true, Handle: s.confirm},
+		{Method: "POST", Path: "/api/setup/renew/challenge", Public: true, Quiet: true, Handle: s.renewChallenge},
+		{Method: "POST", Path: "/api/setup/renew", Public: true, Handle: s.renew},
+		{Method: "POST", Path: "/api/setup/renew/confirm", Public: true, Handle: s.confirmRenewal},
 	}
 }
 
@@ -348,8 +359,14 @@ type pendingSetup struct {
 	passwordHash string
 	secret       []byte
 	shownFor     accountState // what the secret was shown for
-	expires      time.Time
-	tries        int
+	// Of a renewal: the factor, the stored account as it was judged, the code step used, and on the main server the
+	// content that the officer signs.
+	factor  string
+	before  auth.StoredAccount
+	step    int64
+	content []byte
+	expires time.Time
+	tries   int
 }
 
 // pendingSetups holds one set-up for a user: only the newest secret counts. Only the holder of a registered
@@ -605,10 +622,7 @@ func (s *setup) begin(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 		passwordHash: hash, secret: secret, shownFor: state, expires: now.Add(setupLife)})
 
 	text := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(secret)
-	// The parameters are those of auth.CheckTOTP (RFC 6238).
-	address := url.URL{Scheme: "otpauth", Host: "totp", Path: "/CMS:" + f.UserID, RawQuery: url.Values{
-		"secret": {text}, "issuer": {"CMS"}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}.Encode()}
-	writeJSON(w, map[string]any{"setup_id": setupID, "secret": text, "otpauth": address.String()})
+	writeJSON(w, map[string]any{"setup_id": setupID, "secret": text, "otpauth": otpauthURL(f.UserID, text)})
 }
 
 type confirmForm struct {

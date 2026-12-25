@@ -149,3 +149,4 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Maintenance window**: a time of at most 4 hours, signed by the Auditor and the Lab Manager, in which the main server is not compared with the Auditor's copy and no case action is saved.
 - **Time comparison**: the monthly record, signed by the Auditor, of the Auditor server's clock against Indian Standard Time.
 - **Reset of sign-in** [L 63]: two persons let an officer set a new password or authenticator device. It is a change of the user in the ledger. Neither of the two sees or chooses any secret.
+- **Renewal of one factor** [L 69]: an officer sets a new password or a new authenticator device alone, with the DSC and the one that is kept. It is a ledger block (`account.renewed`) on the main system.

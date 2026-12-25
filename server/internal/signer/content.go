@@ -176,6 +176,7 @@ var actionNames = map[string]string{
 	"case.retention_set":  "Retention period of a case",
 	"erasure.ordered":     "Erasure of the files of a case",
 	"acting.proposed":     "Proposal of an acting officer",
+	"account.renewed":     "A new password or authenticator of your own account",
 }
 
 func actionName(action string) string {

@@ -7,12 +7,15 @@ package api
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
@@ -33,6 +36,15 @@ type Accounts interface {
 	Registered(ctx context.Context, userID string) (users.User, bool, error)
 	// Current returns the user as the ledger has it.
 	Current(ctx context.Context, userID string) (users.User, bool, error)
+	// Renewed returns what the officer of sess set alone since the sign-in before this one, the newest first.
+	Renewed(ctx context.Context, sess auth.Session) ([]Renewed, error)
+}
+
+// Renewed is one factor that an officer set alone (D-75), as /api/me tells it.
+type Renewed struct {
+	Factor string `json:"factor"` // "password" or "authenticator"
+	At     string `json:"at"`
+	Block  int64  `json:"block,omitempty"` // of the ledger, on the main server
 }
 
 // dbAccounts is Accounts of the main server.
@@ -99,4 +111,45 @@ func (d dbAccounts) Registered(ctx context.Context, userID string) (users.User, 
 
 func (d dbAccounts) Current(ctx context.Context, userID string) (users.User, bool, error) {
 	return users.Current(ctx, d.cfg.DB, userID, d.cfg.Roots, d.lists)
+}
+
+// Renewed reads the officer's account.renewed blocks, which the owner of this database cannot remove unseen.
+//
+// limit: every block of no case is read, as for the resets at each sign-in.
+func (d dbAccounts) Renewed(ctx context.Context, sess auth.Session) ([]Renewed, error) {
+	var before sql.NullTime
+	if err := d.cfg.DB.QueryRowContext(ctx, `SELECT max(at) FROM sign_ins WHERE user_id = $1 AND no < $2`,
+		sess.UserID, sess.SignInNo).Scan(&before); err != nil {
+		return nil, fmt.Errorf("read the sign-in before: %w", err)
+	}
+	rows, err := d.cfg.DB.QueryContext(ctx, `SELECT envelope FROM ledger_blocks WHERE case_ref IS NULL ORDER BY n DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("read the renewals: %w", err)
+	}
+	defer rows.Close()
+	var out []Renewed
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			return nil, fmt.Errorf("read the renewals: %w", err)
+		}
+		e, err := ledger.ParseEnvelope(raw)
+		if err != nil {
+			slog.Error("api: a block of no case cannot be read", "err", err) // the Auditor's comparison reports it
+			continue
+		}
+		var c struct {
+			Action, Actor string
+			Data          struct{ Factor any }
+		}
+		// The data of other actions need not fit these fields.
+		if json.Unmarshal(e.Content, &c) != nil || c.Action != actionRenewed || c.Actor != sess.UserID {
+			continue
+		}
+		// The time of a block has whole seconds.
+		if factor, ok := c.Data.Factor.(string); ok && (!before.Valid || !e.SavedAt.Before(before.Time.Truncate(time.Second))) {
+			out = append(out, Renewed{Factor: factor, At: e.SavedAt.UTC().Format(stamp), Block: e.N})
+		}
+	}
+	return out, rows.Err()
 }

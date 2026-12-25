@@ -16,8 +16,9 @@ const EVERYONE: Topic[] = [
     "Take your token when you leave your desk. Removing it signs you out.",
   ]],
   ["Forgotten password or lost authenticator device", [
-    "Tell your Super Admin. A Super Admin tells the Lab Manager. Two other officers permit a new one.",
-    "Within 24 hours, set the new one yourself on the sign-in page, with your own DSC token.",
+    "Lost one of the two: select Forgot password or lost phone? on the sign-in page. You need your own DSC token and the other one.",
+    "Lost both: tell your Super Admin. A Super Admin tells the Lab Manager. Two other officers permit new ones.",
+    "Then, within 24 hours, set them yourself on the sign-in page, with your own DSC token.",
     "If you did not ask for a reset that your pages report, tell the Auditor.",
   ]],
 ];

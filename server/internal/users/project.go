@@ -47,6 +47,10 @@ const (
 	// A new revocation list brought in by two persons (FR-SIG-03). It changes no user; it is judged here because
 	// it is a block of no case whose signers the user blocks register.
 	actionImported = "revocation.imported"
+	// A new password or authenticator that an officer set alone (FR-ADM-04, D-75). It changes no user; the sign-in
+	// reads it (auth.Resets), so that a stored account of before is not accepted again. Its signer is judged here
+	// like that of every block of no case.
+	actionRenewed = "account.renewed"
 )
 
 func refuse(n int64, format string, a ...any) error {
@@ -287,7 +291,7 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 			return projection{}, fmt.Errorf("users: block %d: content: %w", b.N, err)
 		}
 		// Only actions on a case are taken for another (FR-AUTH-06), so no block of no case says so.
-		if c.For != "" && (c.Action == actionImported || c.Action == actionProposed || c.Action == actionConfirmed || c.Action == actionActing) {
+		if c.For != "" && (c.Action == actionImported || c.Action == actionRenewed || c.Action == actionProposed || c.Action == actionConfirmed || c.Action == actionActing) {
 			return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner, refuse(b.N, "%s is not taken for another", c.Action))
 		}
 		var ofActing *actingProposal
@@ -349,6 +353,30 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 				checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: certs})
 			} else if c.Case != "" {
 				return projection{}, refuse(b.N, "the import of a list belongs to no case")
+			}
+			continue
+		}
+		if c.Action == actionRenewed {
+			if installing {
+				return projection{}, refuse(b.N, "a password or authenticator is set again only after installation")
+			}
+			if err := parseRenewal(b.N, c.Data); err != nil {
+				return projection{}, err
+			}
+			officer, ok := byID[c.Actor]
+			if !ok || !officer.Active || c.Role != string(officer.Role) || c.Case != "" {
+				return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner, refuse(b.N, "%s is not an active %s", c.Actor, c.Role))
+			}
+			if !unsigned {
+				signer, err := checkSigned(b.N, e, c.Actor, c.Case)
+				if err != nil {
+					return projection{}, err
+				}
+				if signer != officer.CertSHA256 {
+					return projection{}, fmt.Errorf("%w: %w", auth.ErrSigner,
+						refuse(b.N, "signed with a certificate that is not the one registered for %s", c.Actor))
+				}
+				checked = append(checked, userBlock{n: b.N, env: e, signed: c.Time, registered: [][32]byte{signer}})
 			}
 			continue
 		}
@@ -848,4 +876,13 @@ func Pending(blocks []ledger.Block) ([]PendingChange, error) {
 		}
 	}
 	return out, nil
+}
+
+// parseRenewal refuses data of account.renewed that is not exactly the one factor set.
+func parseRenewal(n int64, data json.RawMessage) error {
+	var d map[string]string
+	if err := json.Unmarshal(data, &d); err != nil || len(d) != 1 || d["factor"] != "password" && d["factor"] != "authenticator" {
+		return refuse(n, "the data must hold the factor, password or authenticator, and nothing else")
+	}
+	return nil
 }

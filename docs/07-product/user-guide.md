@@ -16,10 +16,39 @@ You can do this once your user record has been proposed and confirmed by two peo
 - You have 10 minutes. After five wrong codes, select **Start again**. A new start shows a new key; remove the old entry from your device.
 - If you load the page again or leave it, the key is gone. Start again.
 - If set-up is refused, the message does not say why. Check your user ID, your token, and that you have not set a password before. After 5 tries in 15 minutes you are asked to wait.
-- You cannot change a password by yourself. If you forget it, or lose the device, two officers reset it (section 1.0a).
+- If you forget the password, or lose the device, you set that one anew yourself (section 1.0a). If you lose both, two officers reset them.
 - The Auditor does this once more on the Auditor server's own pages, with another password. That makes a second entry on the device.
 
 ## 1.0a Forgotten password or lost authenticator device
+On the sign-in page select **Forgot password or lost phone?**. You need not be signed in.
+
+| What happened | What you need | Who acts |
+|---|---|---|
+| You forgot the password | Your DSC token and your authenticator device | You alone |
+| You lost the authenticator device | Your DSC token and your password | You alone |
+| You lost both | Your DSC token, after the reset | Two other officers, then you |
+
+### You forgot the password
+1. Put your DSC token in the computer and start the CMS Signing Program.
+2. Select **I forgot my password**. Enter your user ID, the new password twice and the code that your device shows.
+3. Select **Continue with your DSC**. Type your PIN in the signing program's window, then select **Sign** there.
+4. It is saved at once. Sign in with the new password and the next code.
+
+### You lost the authenticator device
+1. Put your DSC token in the computer and start the CMS Signing Program.
+2. Select **I lost my phone (authenticator)**. Enter your user ID and your present password.
+3. Select **Continue with your DSC**. Type your PIN in the signing program's window, then select **Sign** there.
+4. Scan the new code with your new device, or type the key. Type the code that the device shows and select **Confirm**. You have 10 minutes.
+
+- The new password must differ from the old one.
+- All your open sign-ins end.
+- A refusal does not say which detail was wrong. After 5 tries in 15 minutes you are asked to wait.
+- At your next sign-in your pages say what was changed and when. If you did not do it, tell the Auditor and ask for a reset by two officers.
+- **Whoever has your DSC token, its PIN and your authenticator device can set a new password.** Keep them apart. Report a lost token or device at once.
+- A change made on the main system is recorded in the ledger. You cannot make it while a reset by two officers is under way, while your account is deactivated, or while the whole ledger is on hold.
+- An Auditor has a second account on the Auditor server. Change it there, on its own pages. That also works while the ledger is on hold.
+
+### You lost both: reset by two officers
 Tell your Super Admin. A Super Admin tells the Lab Manager.
 
 | Whose sign-in | Who proposes | Who confirms |
@@ -53,6 +82,8 @@ Tell your Super Admin. A Super Admin tells the Lab Manager.
 - **Nobody can reset when two of these are locked out at the same time:** the only Super Admin, the only Lab Manager, the only Auditor. The system then has no way back. Give a second person an account for one of these roles to prevent it.
 
 ## 1. Signing in
+Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
+
 *Sign-in works on an installed server (F5.5). Set your password and authenticator device once, before your first sign-in (section 1.0).*
 1. Insert your DSC token and start the CMS Signing Program.
 2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
@@ -219,6 +250,8 @@ Until then the page **Acting officers** shows the proposal under **Waiting for c
 The officer who is away keeps all rights and can still act.
 
 ## 2. Investigating Officer
+Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
+
 ### 2.1 Register a case
 1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character, which nobody can see or which changes the reading order, is refused; type it again instead of pasting it.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
@@ -295,6 +328,8 @@ You can correct a mistake from the acceptance of the case until its release. The
 - **A record that cannot be read:** if a step is refused because an earlier record of the case cannot be read, the message names its number. Do not try another way; report it to the Auditor.
 
 ## 3. Lab Manager
+Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
+
 *The dashboard, acceptance and rejection, the final review, decisions on single items, the change of Investigating Officer, the custody history, the court package and the confirmation of a user change are built.*
 
 - **Accept or reject:** **Incoming cases** → **Accept or reject**.
@@ -390,6 +425,8 @@ Before the system is used for casework, you approve a validation record on paper
 7. A new version of the system needs a new record.
 
 ## 4. Team Lead
+Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
+
 *Assigning analysts, change of analyst, naming an analyst for re-sealing and the technical review are built.*
 - **Assign analyst:** assign an analyst to each item. The list shows each analyst's name and user ID, so two of one name can be told apart. Items of one case can go to different analysts. The screen shows each analyst's open items. Sign with your DSC. One click on **Sign** may cover items of several cases, with every item listed; each case gets its own signed block. If any case in the click cannot be assigned (for example the person named is not an active analyst), nothing is saved for any case, and the screen says which case failed.
 - **Change of analyst:** **Team** → **Change analyst**. Choose the new analyst for the item and sign. The present analyst is shown with his or her user ID and is not in the list; another of the same name is. Each item is changed on its own. It is offered until the report of the item is signed.
@@ -402,6 +439,8 @@ Before the system is used for casework, you approve a validation record on paper
 - **Technical review:** **Technical review** → **Review**. It is offered when every item has a signed report. Approve, or return items with a reason for each. The approval lists every item with the report it approves. Under **Files** you can get a copy of each report and tool log. You cannot review a report you wrote, a case in which you signed a difference on an item, or a case that you registered or held as IO. This also holds when you act as Team Lead.
 
 ## 5. Analyst
+Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
+
 *Your queue, receipt, imaging, the report, re-sealing and revealing a lock PIN are built.*
 - **My queue:** your items, sorted by priority and then by legal due date.
 - **Receive:** open the item from your queue. Type the seal number you see and say whether the seal is intact. One signature covers all devices.
@@ -417,6 +456,8 @@ Before the system is used for casework, you approve a validation record on paper
 - **Time of signing:** send a signed step at once. The system refuses one signed more than 11 minutes before it is saved, more than 60 seconds ahead of the server's clock, or before the latest record of the case. Sign it again. If it is refused again, ask your administrator to check the clock of your computer.
 
 ## 6. Auditor
+Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a). Do it for the main system and for the Auditor server apart, each on its own pages.
+
 You sign in on the Auditor server, at its own address, with your user ID, a password and authenticator code kept only there, and your DSC. It works even if the main server is down. The first time, select **First sign-in? Set your password and authenticator** (installation guide, section 10.2).
 
 - **Integrity checks:** the checks with their results, the last full check and the last comparison, the next full check and the difference of the main server's clock. A comparison that matched says nothing about what only the full check looks at, so read both. The pages of checks, ledger and alerts are read again every 30 seconds while you use them. **Run check now** asks for a full check at once. The evidence files are read once a night, not by this button.
@@ -498,6 +539,8 @@ A window cannot be opened while a case is on hold, while an earlier window is no
 - Last month can be made up for once, from the 1st to the 7th.
 
 ## 7. Administrators
+Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
+
 *Built (M2, M7, M9).*
 - **Super Admin:** manages users, roles, and system and database health. **Roles** shows, read only, what each role may do and may never do, and which actions need two persons. **System health** shows figures of the main server: whether the database can be reached and its size, free disk space, the version, when the Auditor server last answered and the clock difference, how many records wait for its receipt, and the age of the lists of cancelled certificates. It shows no case. "Not known" means that the server cannot tell. **Backups** shows when the last database backup and the last nightly copy of the evidence files of the main server ended, and whether they succeeded. A warning is shown when a run is missing, failed or older than 26 hours: tell the named server person the same day. The page does not show the backup of the Auditor server. Your database account can only view health figures; it cannot read or change case tables, and any such attempt is refused and raises an alert. To see the figures, sign in through the access gateway (below): `ssh -t <your name>@<gateway> database`. Then run `SELECT * FROM public.cms_health();`. The database refuses your own computer. You see the size of the database, the sessions now, the most sessions allowed and the running time. To change a user, role or certificate, **propose** the change on **Users** → **Propose a change**: choose the user or **New user**, fill in the name, role and account, attach the certificate file for a new user or certificate, and sign. The file is a PEM file that holds the officer's certificate **and** the certificate of the authority that issued it (the officer's first). A file with the officer's certificate alone is refused. The Lab Manager must confirm it. A change to the Lab Manager's account is confirmed by the Auditor. A change to a Super Admin's record is proposed by the Lab Manager and confirmed by the Auditor. A proposal that another change has overtaken is refused; propose it again. You cannot open any case: the attempt is refused and recorded. You cannot open your own activity log: the main system does not show the log to anyone.
 - Both need a DSC token.

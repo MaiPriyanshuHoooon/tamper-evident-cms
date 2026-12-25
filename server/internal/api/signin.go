@@ -256,6 +256,16 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 			me["acting"] = m{"for": a.For, "name": absent.Name, "role": a.Role, "until": a.Until.UTC().Format(stamp)}
 		}
 	}
+	renewed, err := s.accounts.Renewed(r.Context(), *sess)
+	if err == nil && len(renewed) > 0 {
+		var text []byte
+		text, err = json.Marshal(renewed)
+		me["secrets_changed"] = string(text)
+	}
+	if err != nil {
+		fail(w, "tell of a new password or authenticator", err)
+		return
+	}
 	// The Auditor server's accounts are made on that server, not by ledger blocks.
 	if s.cfg.Accounts == nil {
 		changes, err := s.accountChanges(r.Context(), sess)

@@ -53,6 +53,7 @@ export function SignInForm({ error, refused, userId, installationOpen, onSubmit 
         </p>
       </div>
       <button className="btn primary wide">Sign in</button>
+      <a href="#/forgot">Forgot password or lost phone?</a>
       <a href="#/first-password">First sign-in? Set your password and authenticator</a>
       {installationOpen && <a href="#/installation">The system has no users yet: start the installation</a>}
     </form>

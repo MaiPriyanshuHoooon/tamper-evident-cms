@@ -10,6 +10,7 @@ import { ROLE_NAMES, type PageId } from "./nav";
 import { resolve, type Screen } from "./pages";
 import { SCREENS } from "./screens";
 import { FirstPasswordPage } from "./firstPassword";
+import { RenewPage } from "./renew";
 import { InstallationPage } from "./installation";
 import { lockToken } from "./sign";
 import { SignIn } from "./signin";
@@ -81,8 +82,9 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
   signOutError?: string;
 }) {
   if (session.state === "signed_out") {
-    // The two screens of an officer who has no sign-in yet.
+    // The screens of an officer who is not signed in.
     if (hash === "#/first-password") return <FirstPasswordPage />;
+    if (hash === "#/forgot") return <RenewPage />;
     if (hash === "#/installation" && !accountsOnly) return <InstallationPage />;
     return <SignIn notice={session.notice} onSignedIn={onSignedIn} accountsOnly={accountsOnly} />;
   }
@@ -123,10 +125,21 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
           Proposed by {c.proposed_by}, confirmed by {c.confirmed_by}. If you did not expect this, tell the Auditor.
         </Note>
       ))}
+      {secretsChanged(session.me).map((c) => (
+        <Note key={`${c.at} ${c.factor}`} icon="userCheck">
+          Your {c.factor === "password" ? "password" : "authenticator device"} was changed on {formatDateTime(c.at)} IST
+          {c.block && ` (ledger block #${c.block})`}. If you did not do this, tell the Auditor.
+        </Note>
+      ))}
       {session.me.list_warning && <Banner icon="warning" title="The list of cancelled certificates is old">{session.me.list_warning}</Banner>}
       {body}
     </Layout>
   );
+}
+
+/** What the officer set anew alone since the sign-in before, the newest first. */
+function secretsChanged(me: Me): { factor: "password" | "authenticator"; at: string; block?: number }[] {
+  return JSON.parse(me.secrets_changed ?? "[]");
 }
 
 /** The changes of the officer's account that /api/me tells, the newest first. */

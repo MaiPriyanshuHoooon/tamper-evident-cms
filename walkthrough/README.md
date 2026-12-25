@@ -37,7 +37,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | [F2.7-signatures-over-time.md](P1-mvp/M2-identity/F2.7-signatures-over-time.md) |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | [F2.8-two-person-user-changes.md](P1-mvp/M2-identity/F2.8-two-person-user-changes.md) |
 | ✅ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | [F2.9-reset-of-sign-in.md](P1-mvp/M2-identity/F2.9-reset-of-sign-in.md) |
-| ⬜ | F2.10 | An officer sets a new password (with DSC and authenticator) or a new authenticator (with DSC and password) alone (D-75) | not built |
+| ⬜ | F2.10 | An officer sets a new password (with DSC and authenticator) or a new authenticator (with DSC and password) alone (D-75) | [F2.10-one-factor-alone.md](P1-mvp/M2-identity/F2.10-one-factor-alone.md) |
 
 ## P1-mvp / M3-intake
 

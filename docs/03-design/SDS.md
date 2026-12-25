@@ -868,6 +868,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | — | `erasure.ordered` | DSC, two signatures | Lab Manager, then a Team Lead | Closed case, not on hold; the case becomes erased (section 10.4) |
 | — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
 | — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms. With `reset` and `reason` it is a reset of sign-in (FR-ADM-04, ADR-042): the record must be the one in force and active; not during installation |
+| — | `account.renewed` | DSC | The officer alone | A new password or authenticator of the own account (D-75, ADR-042). Data: `factor`. Changes no user record; the stored account then names this block. Not during installation |
 | — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7.5 |
 | — | `clock.compared` | DSC | Auditor | The monthly comparison with Indian Standard Time |
 | — | `revocation.imported` | DSC | Super Admin, then a Lab Manager | §8.1 |
@@ -976,6 +977,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/setup/challenge` | | `{id, challenge}`, in the sign-in form, held apart from the sign-in challenges |
 | `POST /api/setup/account` | `{id, user_id, password, chain, signature}`; `otp` after a reset of the password alone | `{setup_id, secret, otpauth}`, nothing stored. After a reset of the password alone: 204, stored at once |
 | `POST /api/setup/account/confirm` | `{setup_id, otp}` | 204; the password hash and the encrypted secret are stored |
+| `POST /api/setup/renew/challenge` | | `{id, challenge}` |
+| `POST /api/setup/renew` | `{id, user_id, factor, password, otp, chain, signature}` | `{renew_id, content}`, with `secret` and `otpauth` for a new authenticator; nothing stored. Auditor server: no `content`, and 204 for a new password |
+| `POST /api/setup/renew/confirm` | `{renew_id, otp, signature}` | 204; stored |
 
   - Installation is open while the ledger holds only user blocks and no block has ended it (D-9). This is read from the ledger, never from who is active now. `commit` checks it again under the ledger lock. Both calls answer 409 once it has ended.
   - A prepared installation step is held in the memory of the server for 10 minutes, at most 20 for one address and 50 in all. Any `commit` uses it up. A restart loses it; the officer prepares it again.
@@ -1053,6 +1057,13 @@ Each action makes exactly one block. One signature covers everything on the scre
   - After a reset the sealed secret is bound to the user ID, both block numbers and the password hash.
   - Set-up judges: certificate and active user from the ledger; then "reset pending" from the block numbers; refused after 24 hours, or if another reset arrived after the key was shown. The factor that was not reset must be given.
   - `limit:` all blocks of no case are read at each sign-in.
+- **One factor set anew by the officer (FR-AUTH-01, D-75, ADR-042):**
+  - Public routes on both servers: `/api/setup/renew/challenge`, `/api/setup/renew`, `/api/setup/renew/confirm`. Their challenges and waiting keys are held apart from those of set-up.
+  - The first call proves the token, then the factor that is kept. The account must be one that could sign in: active, this certificate, and stored under the newest reset and renewal blocks.
+  - Main server: the officer signs a content `account.renewed`; the block, the new secrets, the end of the sessions and the audit entry (`account.renew`) commit together. A new password: no code of the step used signs in afterwards.
+  - Auditor server: its own `credentials` row and its own audit log only. It reads no `account.renewed` block for its accounts.
+  - Refused while the whole ledger is held (main server), with the answer of a change of users.
+  - `GET /api/me` gives `secrets_changed`, a JSON list in one text: those since the sign-in before.
 - **Change of an account (FR-ADM-04):** `GET /api/me` of the main server tells every confirmed change saved since the officer's sign-in before this one: the newest in `account_changed_block`, `account_changed_at`, `_role`, `_active`, `_proposed_by` and `_confirmed_by` (`_reset` for a reset, `_new_cert` with the SHA-256 of a replaced certificate), all text, and those before it in `account_changes_earlier` (a JSON list in one text), and the pages show each with its block number. `GET /api/notices` of the Auditor server gives `user_changes`, the newest 100, from its own copy of the blocks. `limit:` an officer whose account was deactivated cannot sign in and is not told here.
 - **Certificate at sign-in:** it may be used for signing (digital signature or non-repudiation; not an authority's certificate), and the newest revocation list of its issuer is current and does not revoke it. The rule is the one a signature has. A withdrawn certificate is not the officer's token for the limits above.
 - **Revocation lists:** `cms-server` reads `*.crl` (DER) from `crl_dir` at start and every 5 seconds, and stores new ones. Newest means newest issue time among lists whose signature checks, so an older or forged file changes nothing. The list of the immediate issuer decides about the officer's certificate. A new signature is also refused when a list of an authority above cancels one in its path; where no such list is held, that is not noticed. `cms-auditor` reads its own `crl_dir` by the same code and stores into its own database; its account may add a list, never change or remove one.

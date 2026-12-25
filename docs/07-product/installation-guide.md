@@ -763,7 +763,7 @@ Expected: `listening on` the address of `listen`, and the lists `revocation list
 4. The authenticator device now has two entries with the same name, `CMS:<user ID>`. Rename the new one, for example to "CMS Auditor server".
 
 - These pages have no installation.
-- A password that is set is replaced only after a reset by two persons (user guide, 1.0a).
+- A password that is set is replaced by the officer alone, with the DSC and the authenticator, or after a reset by two persons (user guide, 1.0a).
 
 **The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
 1. Its password and its sign-in line are set in steps 3 and 4 above.
@@ -1040,7 +1040,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 - The code must be confirmed within 10 minutes. Five wrong codes end the attempt. Then select **Start again**: a new key is shown; remove the old entry from the device.
 - If the page is loaded again or left, the key is gone. Start again.
 - A refused set-up does not say why. Check the user ID, the token, and that no password was set before. After 5 tries in 15 minutes there is a wait.
-- A forgotten password or a lost device is reset by two persons (user guide, 1.0a). Nobody can reset when two of the only Super Admin, Lab Manager and Auditor are locked out: give a second person an account for one of these roles.
+- A forgotten password or a lost device is set anew by the officer alone. With both lost, two persons reset them (user guide, 1.0a). Nobody can reset when two of the only Super Admin, Lab Manager and Auditor are locked out: give a second person an account for one of these roles.
 
 ## 12. Officers' computers
 
@@ -1328,7 +1328,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 | `pending_actions`, `pending_signatures`, `pending_lists` (waiting for a signature) | Actions that were prepared or half signed | Start the action again |
 | `sessions` | All open sign-ins | Every officer signs in again |
 | `sign_ins` (record of sign-ins) | The sign-ins after the backup. Their numbers are not used again | Nothing. The audit log on the Auditor server has them |
-| `user_secrets` (passwords and authenticators) | A password and authenticator set after the backup. The database has the older ones, or none. `put-back` **names these officers** | Tell each one. An officer with none sets them up again (section 11.3). If the older ones work again, have the account's password and authenticator set new, where your release has a reset |
+| `user_secrets` (passwords and authenticators) | A password and authenticator set after the backup. The database has the older ones, or none. `put-back` **names these officers** | Tell each one. An officer with none sets them up again (section 11.3). An officer who set one alone after the backup (user guide, 1.0a) is refused until two officers reset the sign-in. If the older ones work again, have the account's password and authenticator set new, where your release has a reset |
 | `item_secrets` (lock codes of devices) | The codes of items registered or corrected after the backup. `put-back` names the items | The record still says that a code is held, and the system no longer has it. The IO gives the code to the analyst by the laboratory's own written procedure |
 | `audit_queue` (audit entries not yet sent) | Entries that the lost server had not sent | Nothing can bring them back. `put-back` moves the numbering past the Auditor's, so no number is used twice |
 | `erased_files` | Put back from the erasure orders | Run `cms-server erase` if files of an erased case are still there |

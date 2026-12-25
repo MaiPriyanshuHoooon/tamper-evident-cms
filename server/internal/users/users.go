@@ -214,6 +214,30 @@ func save(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time,
 		}, also...))
 }
 
+// SaveRenewal adds an account.renewed block: the officer's own, signed with the registered certificate. What each
+// of also writes, the new secrets of the account, commits with the block.
+func SaveRenewal(ctx context.Context, conn *sql.DB, s ledger.Signed, savedAt time.Time, roots *x509.CertPool, lists *auth.RevocationLists, also ...ledger.CheckFunc) (ledger.Block, error) {
+	return ledger.AppendChecked(ctx, conn, s, savedAt, ledger.Then(
+		func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
+			var c struct {
+				Action string `json:"action"`
+			}
+			if err := json.Unmarshal(s.Content, &c); err != nil || c.Action != actionRenewed {
+				return fmt.Errorf("%w: block %d is not a renewal", ErrRefused, next.N)
+			}
+			blocks, err := readBlocks(ctx, tx)
+			if err != nil {
+				return err
+			}
+			blocks = append(blocks, next)
+			if err := checkChain(blocks); err != nil {
+				return err
+			}
+			_, err = judgeLast(ctx, blocks, roots, lists.In(tx))
+			return err
+		}, also...))
+}
+
 // Rebuild fills an empty users table from the ledger. It refuses a ledger that
 // Project refuses, a user block whose signature fails auth.CheckSignature at
 // its saved_at (S2), and a table that is not empty. Nothing is written then.

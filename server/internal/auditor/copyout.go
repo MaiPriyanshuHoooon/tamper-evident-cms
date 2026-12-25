@@ -52,7 +52,7 @@ func (a *Auditor) CopyOut(ctx context.Context, w io.Writer) (ledger.CopyStatemen
 	if err := a.conn.QueryRowContext(ctx, `SELECT coalesce(max(main_no), 0) FROM public.audit_log`).Scan(&s.AuditNo); err != nil {
 		return fail(err)
 	}
-	// The action is that of package api when an officer's password and authenticator are stored.
+	// The actions are those of package api when an officer's password or authenticator is stored.
 	if err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		var v ledger.CopyAccount
 		var at time.Time
@@ -63,7 +63,7 @@ func (a *Auditor) CopyOut(ctx context.Context, w io.Writer) (ledger.CopyStatemen
 		s.Accounts = append(s.Accounts, v)
 		return nil
 	}, `SELECT main_no, user_id, time FROM public.audit_log
-		WHERE main_no IS NOT NULL AND action = 'account.setup' AND result = 'ok' ORDER BY main_no, event_no`); err != nil {
+		WHERE main_no IS NOT NULL AND action IN ('account.setup', 'account.renew') AND result = 'ok' ORDER BY main_no, event_no`); err != nil {
 		return fail(err)
 	}
 
