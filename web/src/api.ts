@@ -26,11 +26,24 @@ export interface Appointment {
 /** The dashboard of a role: one's own, or that of the role acted in. */
 export const dashboardPath = (me: Me, role: Role) => (me.role === role ? "/api/dashboard" : `/api/dashboard?as=${role}`);
 
+/** One confirmed change of the officer's account (FR-ADM-04). */
+export interface AccountChange {
+  block?: number | string;
+  at: string;
+  role: Role;
+  active: boolean;
+  proposed_by: string;
+  confirmed_by: string;
+  reset?: ResetWhat;
+  new_cert?: string;
+}
+
 export interface Me {
   user_id: string;
   role: Role;
   acting?: Acting;
   /** Set together when the officer's own account was changed since the sign-in before this one (FR-ADM-04). */
+  account_changed_block?: string;
   account_changed_at?: string;
   account_changed_role?: Role;
   account_changed_active?: "true" | "false";
@@ -39,6 +52,8 @@ export interface Me {
   /** Set when that change was a reset of sign-in. */
   account_changed_reset?: ResetWhat;
   account_changed_new_cert?: string;
+  /** The changes before that one since the sign-in before this one, newest first: a list of AccountChange as JSON. */
+  account_changes_earlier?: string;
   name?: string;
   csrf_token?: string;
   alerts?: number;

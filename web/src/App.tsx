@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, RESET_WORDS, setCsrfToken, signOut, type ApiError, type Me } from "./api";
+import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, RESET_WORDS, setCsrfToken, signOut, type AccountChange, type ApiError, type Me } from "./api";
 import { isSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
@@ -113,21 +113,31 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
         </Note>
       )}
       <MaintenanceStrip role={session.me.role} />
-      {session.me.account_changed_at && (
-        <Note icon="userCheck">
-          {session.me.account_changed_reset
-            ? `Your ${RESET_WORDS[session.me.account_changed_reset]} was reset on ${formatDateTime(session.me.account_changed_at)} IST.`
-            : `Your account was changed on ${formatDateTime(session.me.account_changed_at)} IST: role ${ROLE_NAMES[session.me.account_changed_role!]}, ${
-                session.me.account_changed_active === "true" ? "active" : "deactivated"}.`}{" "}
-          {session.me.account_changed_new_cert && <>Your certificate was replaced. New SHA-256 fingerprint: <span className="mono">{session.me.account_changed_new_cert}</span>.{" "}</>}
-          Proposed by {session.me.account_changed_proposed_by}, confirmed by{" "}
-          {session.me.account_changed_confirmed_by}. If you did not expect this, tell the Auditor.
+      {accountChanges(session.me).map((c) => (
+        <Note key={c.block ?? c.at} icon="userCheck">
+          {c.reset
+            ? `Your ${RESET_WORDS[c.reset]} was reset on ${formatDateTime(c.at)} IST`
+            : `Your account was changed on ${formatDateTime(c.at)} IST: role ${ROLE_NAMES[c.role]}, ${c.active ? "active" : "deactivated"}`}
+          {c.block && ` (ledger block #${c.block})`}.{" "}
+          {c.new_cert && <>Your certificate was replaced. New SHA-256 fingerprint: <span className="mono">{c.new_cert}</span>.{" "}</>}
+          Proposed by {c.proposed_by}, confirmed by {c.confirmed_by}. If you did not expect this, tell the Auditor.
         </Note>
-      )}
+      ))}
       {session.me.list_warning && <Banner icon="warning" title="The list of cancelled certificates is old">{session.me.list_warning}</Banner>}
       {body}
     </Layout>
   );
+}
+
+/** The changes of the officer's account that /api/me tells, the newest first. */
+function accountChanges(me: Me): AccountChange[] {
+  if (!me.account_changed_at) return [];
+  const newest = {
+    block: me.account_changed_block, at: me.account_changed_at, role: me.account_changed_role!, active: me.account_changed_active === "true",
+    reset: me.account_changed_reset, new_cert: me.account_changed_new_cert, proposed_by: me.account_changed_proposed_by!,
+    confirmed_by: me.account_changed_confirmed_by!,
+  };
+  return [newest, ...(JSON.parse(me.account_changes_earlier ?? "[]") as AccountChange[])];
 }
 
 /**

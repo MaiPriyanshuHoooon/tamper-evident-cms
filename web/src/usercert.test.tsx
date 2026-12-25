@@ -32,3 +32,15 @@ describe("a replaced certificate", () => {
     expect(alertTitle("auditor_changed")).not.toBe("Alert");
   });
 });
+
+describe("several changes since the sign-in before", () => {
+  it("are all said, each with its block number", () => {
+    const earlier = [{ block: 41, at: "2026-12-08T04:00:00Z", role: "team_lead", active: true, proposed_by: "Sen", confirmed_by: "Meera", new_cert: print }];
+    const out = shell({
+      user_id: "u-io", role: "io", name: "Inspector", account_changed_block: "43", account_changed_at: "2026-12-09T04:00:00Z",
+      account_changed_role: "io", account_changed_active: "true", account_changed_proposed_by: "Sen", account_changed_confirmed_by: "Meera",
+      account_changes_earlier: JSON.stringify(earlier),
+    });
+    for (const words of ["block #43", "block #41", "Team Lead", "08 Dec 2026", print]) expect(out).toContain(words);
+  });
+});

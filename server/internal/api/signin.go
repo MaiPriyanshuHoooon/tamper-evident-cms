@@ -258,13 +258,13 @@ func (s *signIns) me(w http.ResponseWriter, r *http.Request, sess *auth.Session)
 	}
 	// The Auditor server's accounts are made on that server, not by ledger blocks.
 	if s.cfg.Accounts == nil {
-		c, err := s.accountChange(r.Context(), sess)
+		changes, err := s.accountChanges(r.Context(), sess)
+		if err == nil {
+			err = tell(me, changes)
+		}
 		if err != nil {
 			fail(w, "tell of a change of the account", err)
 			return
-		}
-		if c != nil {
-			c.add(me)
 		}
 	}
 	if n, known := s.accounts.Alerts(r.Context(), sess.Role); known {
