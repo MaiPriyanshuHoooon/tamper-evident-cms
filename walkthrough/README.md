@@ -76,6 +76,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | [F4.16-reveal-lock-pin.md](P1-mvp/M4-workflow/F4.16-reveal-lock-pin.md) |
 | 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | not built |
 | 🟡 | F4.18 | FIR number, dates, sections, court and police station can be corrected with the second signature of the Lab Manager (Q8, D-76) | not built |
+| 🟡 | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | not built |
+| 🟡 | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | not built |
+| 🟡 | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | not built |
 
 ## P1-mvp / M5-screens
 
@@ -90,11 +93,11 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | [F5.7-endpoints-behind-the-screens.md](P1-mvp/M5-screens/F5.7-endpoints-behind-the-screens.md) |
 | ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
 | ✅ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | [F5.9-several-signers.md](P1-mvp/M5-screens/F5.9-several-signers.md) |
-| 🟡 | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | [F5.10-qr-code-of-the-authenticator-key.md](P1-mvp/M5-screens/F5.10-qr-code-of-the-authenticator-key.md) |
-| 🟡 | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | [F5.11-help-for-each-role.md](P1-mvp/M5-screens/F5.11-help-for-each-role.md) |
-| 🟡 | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | [F5.12-roles.md](P1-mvp/M5-screens/F5.12-roles.md) |
-| 🟡 | F5.13 | System health for the Super Admin: figures only, no case data | [F5.13-system-health.md](P1-mvp/M5-screens/F5.13-system-health.md) |
-| 🟡 | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | [F5.14-backups.md](P1-mvp/M5-screens/F5.14-backups.md) |
+| ✅ | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | [F5.10-qr-code-of-the-authenticator-key.md](P1-mvp/M5-screens/F5.10-qr-code-of-the-authenticator-key.md) |
+| ✅ | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | [F5.11-help-for-each-role.md](P1-mvp/M5-screens/F5.11-help-for-each-role.md) |
+| ✅ | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | [F5.12-roles.md](P1-mvp/M5-screens/F5.12-roles.md) |
+| ✅ | F5.13 | System health for the Super Admin: figures only, no case data | [F5.13-system-health.md](P1-mvp/M5-screens/F5.13-system-health.md) |
+| ✅ | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | [F5.14-backups.md](P1-mvp/M5-screens/F5.14-backups.md) |
 
 ## P1-mvp / M6-auditor
 
@@ -142,6 +145,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F10.3 | Lab Manager figures: turnaround, time per step, rejections by unit | [F10.3-lab-manager-figures.md](P2-court-and-pilot/M10-pilot-readiness/F10.3-lab-manager-figures.md) |
 | 🟡 | F10.4 | Signed validation record of this system | [F10.4-validation-record.md](P2-court-and-pilot/M10-pilot-readiness/F10.4-validation-record.md) |
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | not built |
+| 🟡 | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | not built |
 
 ## P2-court-and-pilot / M8-court-package
 

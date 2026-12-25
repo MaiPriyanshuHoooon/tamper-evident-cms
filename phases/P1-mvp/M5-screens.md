@@ -25,11 +25,11 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.7 | The endpoints behind the screens: sign-in, prepare and commit, upload, lists and timeline, each with its role and own-case check | — | Every endpoint × every role test passes; the screens show real data | `feat(api): the screens get their lists and the history of a case` |
 | ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | — | Speed measured with and without motion; reduced motion shows everything at once | `feat(web): motion on the screens, off when the officer asks for less motion` |
 | ✅ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | — | A change of IO is made from two computers | `feat(api): each named officer signs in his or her own session and the last signature saves the block` |
-| 🟡 | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | — | A phone app reads the code and the set-up succeeds; the key leaves the page to no other place | — |
-| 🟡 | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | — | Each role sees only its own steps | — |
-| 🟡 | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | — | The list agrees with the roles of the endpoints | — |
-| 🟡 | F5.13 | System health for the Super Admin: figures only, no case data | — | No case reference or name is shown | — |
-| 🟡 | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | — | A missed or failed backup is seen on the page | — |
+| ✅ | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | — | A phone app reads the code and the set-up succeeds; the key leaves the page to no other place | `feat(web): the authenticator key is also shown as a QR code at account set-up` |
+| ✅ | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | — | Each role sees only its own steps | `feat(web): a Help page for each role, from the top bar and the menu` |
+| ✅ | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | — | The list agrees with the roles of the endpoints | `feat(api): the Super Admin sees what each role may and may never do` |
+| ✅ | F5.13 | System health for the Super Admin: figures only, no case data | — | No case reference or name is shown | `feat(api): system health figures for the Super Admin, without case data` |
+| ✅ | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | — | A missed or failed backup is seen on the page | `feat(api): the Super Admin sees when the last backup and file copy ended and how` |
 
 ## Module review
 - Code review: 2026-12-24, all 24 findings fixed ([record](../../docs/08-reviews/M5-screens.md))

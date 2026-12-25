@@ -107,6 +107,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the corrected commands of 10.2 to 10.5 and 6.4 were not repeated word for word on a second empty system. Records saved after a backup cannot be brought back yet: new row F9.5, Q36.
 - **Not done:** real machines, disk encryption, write-once storage, Windows, real tokens (F9.4).
 
+### [ ] M5 · F5.10 to F5.14 — QR code, Help, Roles, System health and Backups (five commits)
+- **What:** the QR code at account set-up on both servers, a Help page for each role, and three read-only pages for the Super Admin without any case data.
+- **Check this:** a new library, `qrcode-generator` (MIT, no dependencies of its own), as you allowed under Q24 (ADR-044). None of these pages had an approved mockup. The Auditor server's own backup is not shown on Backups; the page says so.
+- **Seen:** in Chromium at desktop and phone width with sample answers; the QR code was read back by an independent decoder. Not tried against a running server or under systemd. Review and audit follow with the other new screens.
+
 ### [ ] M6 · F6.19 and F6.20 — `feat(auditor): the Auditor checks one case on demand and sees each result (F6.19)`, `feat(auditor): the Auditor gets a printable report of a chosen period (F6.20)`
 - **What:** two pages on the Auditor server: "Verify a case" and "Audit reports" (at most one year, printable, not signed).
 - **Check this:** neither page had an approved mockup. The result of a case check is lost when the server restarts; its alerts and holds stay. During it the hourly check waits (ADR-046).
