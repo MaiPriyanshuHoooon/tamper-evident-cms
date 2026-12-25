@@ -25,11 +25,11 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | FR-SIG-01, FR-SIG-02 | A signature still verifies after its certificate expires (receipt check tested in M6) | `feat(auth): keep chain and revocation list with each signature; check as at receipt` |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | FR-ADM-04 | One person alone is refused; both steps are blocks | `feat(users): two-person user changes as ledger blocks; users table rebuilt from blocks` |
 | ✅ | F2.9 | A forgotten password or a lost authenticator is replaced in two steps by two persons; the officer then sets new ones with the DSC | FR-ADM-04, FR-AUTH-01 | One person alone is refused; the old password and code stop working | `feat(auth): a password or authenticator is reset by two persons and set again with the DSC (F2.9, FR-ADM-04, FR-AUTH-01, ADR-042)` |
-| ⬜ | F2.10 | An officer sets a new password (with DSC and authenticator) or a new authenticator (with DSC and password) alone (D-75) | — | Works with the two other factors; refused with only one | — |
+| ✅ | F2.10 | An officer sets a new password (with DSC and authenticator) or a new authenticator (with DSC and password) alone (D-75) | — | Works with the two other factors; refused with only one | `feat(auth): an officer sets a new password or authenticator alone with the two other factors (F2.10, FR-AUTH-01, D-75)` |
 
 ## Module review
 - Code review: first parts passed (`docs/08-reviews/M2-identity.md`); the finished module: one blocking finding, fixed; PASS
-- Security audit: 2026-12-24, BLOCKED: one blocking finding (S1), not fixed yet ([record](../../docs/08-reviews/M2-identity.md))
+- Security audit: 2026-12-24, one blocking finding, accepted as a risk with an alert (Q40); the others fixed on 2026-12-25 ([record](../../docs/08-reviews/M2-identity.md)). F2.10 is audited with the other new parts
 
 ## Notes
 - The officer is told of a change of the own account at the next sign-in, and the Auditor sees every change of a user (FR-ADM-04).
