@@ -587,6 +587,8 @@ A drill shows that a backup can be restored. It uses a spare computer and change
 3. Sign the form of section 13.1. Take the private key away again.
 4. A failed drill: keep the backup file and record the reason as an incident.
 
+**Old backups** are removed by the nightly job of each server: kept are all of the last 90 days and one of each month for a year. No officer does anything for this.
+
 The page **Backups** of the Super Admin shows a failed or missing backup of the main server. No alert is raised, and the backup of the Auditor server is not shown. The named server person of each server looks every working day.
 
 ## 8. Checking a court package (courts and defence experts)

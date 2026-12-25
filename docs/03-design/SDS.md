@@ -236,7 +236,8 @@ Both servers use package `backup`. `cms-server backup -config <file>` and `cms-a
 7. Write the report (`PASSED` or `FAILED`, file, fingerprint, start in IST, time taken, last record, blocks without a receipt, reason). The exit code is 0 only when passed.
 
 - The drill places no hold and leaves the restored database for a person to remove.
-- **Not built:** the off-site copy, and the removal of old backups.
+- **Removal of old backups (M9 F9.7):** `Job.RemoveOld`, run by both `backup` commands after the new file has its name. It looks only at plain files of the job's folder whose name is exactly the job's prefix, the UTC time and `.dump.enc`. Kept: every file of the last 90 days, the newest of each calendar month (UTC) of the last year, and always the 90 newest. A name with a time after now removes nothing. Each removed name is printed; a failed removal is printed and does not fail the run. Nothing goes to the audit log, which the job does not write today. The units need no new right: the folder is in `ReadWritePaths` and belongs to the job's account. A store that writes once refuses the removal. `limit:` the age comes from the server's clock.
+- **Not built:** the off-site copy.
 
 ## 3. Ledger
 

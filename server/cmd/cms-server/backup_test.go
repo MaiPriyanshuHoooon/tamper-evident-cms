@@ -965,3 +965,60 @@ func TestBackup_RestoresTheSameTablesAndTheAuditorsCheckMatches_FR_ADM_03(t *tes
 		t.Errorf("the Auditor's check of the restored database: %+v, want a match", res)
 	}
 }
+
+// F9.7 (D-79): after a backup that was made, the job removes old backups and says which. A failed backup removes
+// nothing, and a removal that does not happen does not make the backup a failed one.
+func TestBackup_RemovesOldBackupsOnlyAfterAGoodBackup_F9_7(t *testing.T) {
+	b := newBackupSite(t)
+	day := time.Now().UTC().AddDate(-3, 0, 0)
+	var old []string // oldest first
+	for i := range 95 {
+		n := "cms-" + day.AddDate(0, 0, i).Format("20060102T150405Z") + ".dump.enc"
+		old = append(old, n)
+		if err := os.WriteFile(filepath.Join(b.dir, n), []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := fakeDump(t, "exit 1")
+	if code, out := runEnv(t, env, "", "backup", "-config", b.config); code == 0 {
+		t.Fatalf("the backup succeeded without a dump:\n%s", out)
+	}
+	if got := names(t, b.dir); len(got) != len(old) {
+		t.Fatalf("a failed backup removed files: %d are left", len(got))
+	}
+	code, out := run(t, "backup", "-config", b.config)
+	if code != 0 {
+		t.Fatalf("backup: %d:\n%s", code, out)
+	}
+	got := names(t, b.dir)
+	if len(got) != 90 {
+		t.Errorf("%d files are left, want the 90 newest", len(got))
+	}
+	for i, n := range old {
+		removed := i < 6 // 95 old ones and the new one, 90 stay
+		if slices.Contains(got, n) == removed {
+			t.Errorf("file %d, %s: removed wrongly, or not removed", i, n)
+		}
+		if strings.Contains(out, "removed old backup: "+n) != removed {
+			t.Errorf("file %d, %s: the output:\n%s", i, n, out)
+		}
+	}
+	// A name from the future: nothing is removed, it is said, and the backup still counts.
+	future := "cms-" + time.Now().UTC().AddDate(1, 0, 0).Format("20060102T150405Z") + ".dump.enc"
+	for _, n := range []string{future, old[0]} {
+		if err := os.WriteFile(filepath.Join(b.dir, n), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := t.TempDir()
+	code, out = runEnv(t, []string{"STATE_DIRECTORY=" + state}, "sleep 1", "backup", "-config", b.config)
+	if code != 0 || !jobRecord(t, state, "backup") {
+		t.Fatalf("backup: %d:\n%s", code, out)
+	}
+	if !strings.Contains(out, "old backups were not removed") || !strings.Contains(out, future) {
+		t.Errorf("the output:\n%s", out)
+	}
+	if !slices.Contains(names(t, b.dir), old[0]) {
+		t.Error("a file was removed although a name is in the future")
+	}
+}

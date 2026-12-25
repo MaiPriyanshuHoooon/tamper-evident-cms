@@ -1094,7 +1094,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 
 - The private key that opens the backups is kept off both servers, by the Lab Manager and the Auditor (section 9).
 - Times are those of the server's clock. A run missed while the server was off is made at the next start.
-- **Keep each backup for 90 days, and one of each month for a year.** Nothing removes old backups by itself. A named person removes them by hand once a month, and only after a later backup was opened in a restore drill.
+- **Each nightly job removes its own old backups** (below, "Old backups").
 - The Super Admin looks at the page **Backups** every working day, and tells the person for the main server the same day when a backup failed or is missing. The Auditor server's own backup is not on that page: the person for that server looks at it.
 - A sealed copy of the private key that opens the backups is kept in another building.
 
@@ -1148,6 +1148,18 @@ Expected: `backup made:`, the name of the new file, `cms-<UTC time>.dump.enc`, a
 - **Keep the SHA-256 of each backup away from that server**, for example in the register of the Lab Manager, with the file name. Anybody who has the public key can make a file that opens, so the file does not show who made it. A forged file can run programs when it is restored. **Before every restore and every drill**, run `sha256sum <file>` and compare. If it differs, do not restore the file.
 - A backup made in this way raises no alert. A command that is refused, the use of `psql` with this account, or reading a table with it in any other way than the backup does, raises one.
 - **Not seen:** somebody with this password who copies a table with the same command as the backup, or who runs `pg_dump` on Server 1. So keep the configuration files that hold this password closed to other users.
+
+**Old backups.** After a backup that was made, the job of Server 1 and the job of the Auditor server each remove the old backups of their own kind.
+- **Kept:** every backup of the last 90 days, and the newest backup of each calendar month for a year. Months are those of UTC, as in the file names.
+- **Never removed:** the 90 newest files, whatever the clock or the file names say. So after a long time without a good backup, old ones stay.
+- **Only the job's own files** in its folder: plain files named `cms-<UTC time>.dump.enc`, on the Auditor server `cms-auditor-<UTC time>.dump.enc`. A file with another name, a link or a folder is left alone.
+- **Nothing is removed** when the backup of this run failed, or when a file name holds a time in the future. Then see the server's clock and that file.
+- **What was removed** is in the job's log: `journalctl -u cms-backup` or `journalctl -u cms-auditor-backup`, one line `removed old backup:` for each file. It is not written to the audit log.
+- **A removal that fails** is a line `old backups were not removed:` in the same log. The backup still counts as made: the unit does not fail and the page **Backups** shows success. So the named person reads this log once a month.
+- **A backup store that writes once** refuses every removal. The job then says so each night once there is something to remove. The store's own rule decides how long a backup stays there: set it to this rule or longer.
+- The clock of the server must be right. With a clock that is far ahead, only the rule of the 90 newest files protects the older ones.
+- **The removal does not wait for a restore drill.** Do the drill every 3 months all the same (section 13.1).
+- The copies that were carried off the site are not removed. A named person looks after them.
 
 **The page Backups of the Super Admin** shows when the backup and the file copy of Server 1 last ended and whether they succeeded. It warns when a run is missing, failed or older than 26 hours. Each of the two units writes this to `/var/lib/cms-jobs`, a folder that systemd makes (`StateDirectory`). A run by hand, outside systemd, is not recorded. So after an installation or an update the page says "No record of a run" until the unit has run once. An update needs the new unit files and `sudo systemctl daemon-reload`.
 

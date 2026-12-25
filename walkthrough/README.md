@@ -181,7 +181,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
 | ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
 | 🟡 | F9.6 | After a restore, the hold ends by itself when all records are put back and the full check matches; the signatures follow (D-74) | not built |
-| 🟡 | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | not built |
+| 🟡 | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | [F9.7-removal-of-old-backups.md](P2-court-and-pilot/M9-operations/F9.7-removal-of-old-backups.md) |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention

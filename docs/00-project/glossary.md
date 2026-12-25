@@ -134,6 +134,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Putting records back** [L 64]: after the main server was restored from an older backup, adding the records that the backup did not have, from the Auditor's copy of the ledger. Nothing that is there is changed.
 - **Auditor's copy file**: a file that `cms-auditor copy-out` writes: every block with its receipt, signed by the Auditor server. It holds case data.
 - **Second store** [L 23]: another write-once storage that gets a copy of each evidence file every night.
+- **Old backups** [L 71]: backups older than the rule keeps. The nightly job removes them: all of 90 days and one of each month for a year stay.
 - **Restore drill** [L 49]: a backup is restored into an empty database on a spare computer, the copy is checked and the result is written in a report.
 - **Timer (systemd)** [L 49]: the part of Linux that starts a job at a set time. A job that fails is marked as a failed unit.
 - **Health figures**: the four numbers that a Super Admin's database account may see: size of the database, sessions, their limit and running time.

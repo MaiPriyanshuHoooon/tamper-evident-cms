@@ -725,3 +725,26 @@ func TestRestoreDrill_RefusesABadBackupAndATargetInUse_NFR_AVL_01(t *testing.T) 
 	refused(t, "a target that is not empty")
 	same(t, "the target that was not empty", before, contents(t, d.restored))
 }
+
+// F9.7 (D-79): the Auditor server removes old backups of its own kind only.
+func TestBackup_RemovesItsOwnOldBackupsOnly_F9_7(t *testing.T) {
+	s := newCopySite(t)
+	day := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range 90 {
+		write(t, filepath.Join(s.dir, "cms-auditor-"+day.AddDate(0, 0, i).Format("20060102T150405Z")+".dump.enc"), []byte("old"))
+	}
+	main := "cms-20200101T000000Z.dump.enc"
+	write(t, filepath.Join(s.dir, main), []byte("main server"))
+	code, out := exe(t, nil, "backup", "-config", s.config)
+	if code != 0 {
+		t.Fatalf("backup: %d:\n%s", code, out)
+	}
+	oldest := "cms-auditor-20200101T000000Z.dump.enc"
+	got := names(t, s.dir)
+	if len(got) != 91 || slices.Contains(got, oldest) || !slices.Contains(got, main) {
+		t.Errorf("left: %v", got)
+	}
+	if !strings.Contains(out, "removed old backup: "+oldest) {
+		t.Errorf("the output:\n%s", out)
+	}
+}

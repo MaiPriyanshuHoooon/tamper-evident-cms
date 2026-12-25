@@ -48,6 +48,7 @@ func backupCommand(flags *flag.FlagSet, args []string) error {
 			return err
 		}
 		fmt.Println("cms-auditor: backup made:", path, "SHA-256", sum)
+		backupJob.Tidy(os.Stdout, os.Stderr, "cms-auditor", path)
 		return nil
 	}
 	var c backup.DrillConfig

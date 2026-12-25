@@ -18,3 +18,9 @@
 - A failed nightly run is seen only on the server (`systemctl --failed`). Nobody is told in the application.
 - Comparing with the running Auditor needs the main server's certificate and key on the spare computer. It is optional.
 - `cms_auditor_backup` can read every table of the Auditor's database, also the hashed or encrypted sign-in secrets of its pages.
+
+## Added 2026-12-25: old backups are removed by the job (D-79, Q16)
+- **Decision:** after a backup that was made, the job removes its own old ones: all of 90 days and one of each month for a year are kept, and never fewer than the 90 newest files. No separate timer, no configuration.
+- **Why in the job:** only there is it known that a new good backup exists. A clean-up unit of its own could remove files while no backup is made.
+- **A failed removal does not fail the run:** the backup was made. A failed unit would tell the Super Admin that there is no backup, and on a store that writes once it would fail every night. The price: only the job's log tells it.
+- **Consequences:** removal does not wait for a restore drill. The audit log does not record it, because the backup accounts can only read.
