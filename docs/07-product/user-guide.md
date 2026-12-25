@@ -432,7 +432,11 @@ You sign in on the Auditor server, at its own address, with your user ID, a pass
   - What differs is named below, and raises an alert and a hold as the other checks do.
   - Files that a valid order erased are said to be erased.
   - One case is checked at a time. You may leave the page; the result stays until the next check or until the Auditor server is started again. That the check was made, and how many differences it found, stays in the audit log.
-- **Audit reports:** *not built yet.*
+- **Audit reports:** choose the first and the last day, then select **Show the report**. **Print this report** prints it in black on white.
+  - The days are days of India, both counted in full. A period is at most one year.
+  - It shows the checks and the times without one, the alerts by kind, the holds with who signed each release, the incidents, the monthly comparisons of the clock and the months without one, the maintenance windows, the checks of stored files, and the checkpoints.
+  - It names the period, when and by whom it was made, and the program version. **It is not signed.**
+  - Making a report is written to the audit log.
 
 **On the main system:** to confirm a change to the Lab Manager's account or a Super Admin's record, sign in to the main system and open **Integrity checks**. It lists the user changes that wait for you.
 

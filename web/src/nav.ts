@@ -47,6 +47,7 @@ export const MENUS: Record<Role, MenuRow[]> = {
   auditor: [
     e("checks", "Integrity checks", "shield"), e("ledger", "Hash-chained ledger", "link"), e("alerts", "Alerts", "warning"),
     e("verify", "Verify a case", "eye"),
+    e("audit-reports", "Audit reports", "report"),
     e("maintenance", "Maintenance", "server"), e("time-comparison", "Time comparison", "clock"), e("audit-log", "Audit log", "checklist"),
     e("acting", "Acting officers", "id"),
   ],

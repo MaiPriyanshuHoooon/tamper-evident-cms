@@ -30,9 +30,9 @@ export interface Reading {
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** `2026-12` as `December 2026`. */
-const monthWords = (month: string) => `${MONTHS[Number(month.slice(5)) - 1] ?? ""} ${month.slice(0, 4)}`;
+export const monthWords = (month: string) => `${MONTHS[Number(month.slice(5)) - 1] ?? ""} ${month.slice(0, 4)}`;
 
-const differenceWords = (ms: number) => (ms === 0 ? "None" : `${Math.abs(ms) / 1000} s ${ms > 0 ? "ahead" : "behind"}`);
+export const differenceWords = (ms: number) => (ms === 0 ? "None" : `${Math.abs(ms) / 1000} s ${ms > 0 ? "ahead" : "behind"}`);
 
 export function ComparisonReminder({ month }: { month: string }) {
   if (!month) return null;

@@ -16,6 +16,7 @@ import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "../s
 import { sign } from "../signer";
 import { Banner, Card, Hash, Loaded, Note, PageHead, Table, useLoad } from "../ui";
 import { useRefreshed } from "../waiting";
+import { ReportPage } from "./report";
 import { VerifyPage } from "./verify";
 
 export interface Result {
@@ -787,7 +788,7 @@ export const AUDITOR_SCREENS = {
   checks: ChecksPage,
   ledger: LedgerPage,
   alerts: AlertsPage,
-  verify: VerifyPage,
+  verify: VerifyPage, "audit-reports": ReportPage,
   maintenance: MaintenancePage,
   "time-comparison": ClockRecordsPage,
   incident: IncidentPage,

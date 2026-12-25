@@ -217,13 +217,23 @@ Built from the cards, fields and rows of the approved screens. To be approved by
 - "No difference was found, but not every part was checked" whenever a part was not checked.
 - No file is shown or downloaded from this page.
 
+### 4.15 Audit reports (F6.20), no mockup
+Built from the cards, fields and tables of the approved screens. To be approved by the user.
+
+| Where | Shows |
+|---|---|
+| Menu "Audit reports" of the Auditor, on the Auditor server | "First day" and "Last day", set to this month so far, and "Show the report" |
+| The same page, after the report is shown | "Print this report", then the report: its period, time, maker and program version and that it is not signed; checks and gaps; alerts by kind; holds; incidents; comparisons of the clock; maintenance windows; checks of stored files; checkpoints |
+
+- A part without data says so in words.
+- On paper only the report is printed, in black on white, without the top bar, the menu and the form.
+
 ### 4.13 In this document or a mockup, not built
 None of these has a page. None has a menu entry, unless the table says so.
 
 | Entry | Role | State |
 |---|---|---|
 | Help (top bar and menu) | All | Not built |
-| Audit reports | Auditor | Not built |
 | Roles | Super Admin | Not built |
 | System health | Super Admin | Not built |
 | Backups | Super Admin | Not built |

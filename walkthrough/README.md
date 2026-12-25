@@ -116,7 +116,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | [F6.17-maintenance-window.md](P1-mvp/M6-auditor/F6.17-maintenance-window.md) |
 | ✅ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | [F6.18-monthly-time-comparison.md](P1-mvp/M6-auditor/F6.18-monthly-time-comparison.md) |
 | 🟡 | F6.19 | Verify a case: the Auditor starts the full check of one case and sees each result | [F6.19-verify-a-case.md](P1-mvp/M6-auditor/F6.19-verify-a-case.md) |
-| 🟡 | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | not built |
+| 🟡 | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | [F6.20-audit-reports.md](P1-mvp/M6-auditor/F6.20-audit-reports.md) |
 
 ## P1-mvp / M7-admin-limits
 

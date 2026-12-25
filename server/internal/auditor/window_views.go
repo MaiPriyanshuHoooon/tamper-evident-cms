@@ -111,6 +111,17 @@ type windowLine struct {
 	Command string    `json:"command"`
 }
 
+// recordOf is one window as a list shows it.
+func recordOf(w Window) windowRecord {
+	at := func(t time.Time) *time.Time { return nullTime(sql.NullTime{Time: t, Valid: !t.IsZero()}) }
+	commands := make([]windowLine, len(w.Commands))
+	for j, l := range w.Commands {
+		commands[j] = windowLine{l.Time, l.Command}
+	}
+	return windowRecord{w.What, w.Workers, w.Versions, w.From, w.Until, at(w.Ended), w.EndedBy, at(w.Matched),
+		w.Signers, w.Entries, commands}
+}
+
 func (a *Auditor) pageMaintenance(r *http.Request) (any, error) {
 	current, err := a.windowToShow(r.Context())
 	if err != nil {
@@ -120,16 +131,10 @@ func (a *Auditor) pageMaintenance(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	at := func(t time.Time) *time.Time { return nullTime(sql.NullTime{Time: t, Valid: !t.IsZero()}) }
 	out := []windowRecord{}
 	for i := len(windows) - 1; i >= 0 && len(out) < listed; i-- {
 		if w := windows[i]; !w.Agreed.IsZero() {
-			commands := make([]windowLine, len(w.Commands))
-			for j, l := range w.Commands {
-				commands[j] = windowLine{l.Time, l.Command}
-			}
-			out = append(out, windowRecord{w.What, w.Workers, w.Versions, w.From, w.Until, at(w.Ended), w.EndedBy,
-				at(w.Matched), w.Signers, w.Entries, commands})
+			out = append(out, recordOf(w))
 		}
 	}
 	return map[string]any{"window": current, "windows": out}, nil

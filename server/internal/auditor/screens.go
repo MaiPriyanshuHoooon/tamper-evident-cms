@@ -85,6 +85,7 @@ func (a *Auditor) Screens(cfg ScreensConfig) (http.Handler, error) {
 	add("POST", "/api/clock-records/prepare", false, a.postClockRecord)
 	add("POST", "/api/clock-records/sign", false, a.signClockPage)
 	add("GET", "/api/audit", true, read(a.pageAudit))
+	add("GET", "/api/report", false, a.getReport) // making a report is on record
 	handler, err := api.Serve(routes, accounts)
 	if err != nil {
 		return nil, err

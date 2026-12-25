@@ -388,3 +388,23 @@ td .full-hash, .full-hash { overflow-wrap: anywhere; white-space: normal; displa
 .wrap[inert] main { opacity: .6; }
 
 .whole { display: contents; }
+
+/* The report of the Auditor (F6.20), on the screen and on paper. */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin: 0; padding: 0 18px 12px; }
+.facts dt { color: var(--text-2); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.report p.empty, .report .card > p { padding-inline: 18px; }
+@media (max-width: 760px) {
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media print {
+  .top, .menu, .no-print, .skip { display: none !important; }
+  .wrap { display: block; }
+  body, main, .card { background: #fff; color: #000; }
+  main { padding: 0; }
+  .card { border-color: #000; box-shadow: none; }
+  .report, .report * { color: #000 !important; animation: none !important; }
+  .table-scroll { overflow: visible; }
+  tr { break-inside: avoid; }
+  th, td { padding-inline: 6px; font-size: 11px; overflow-wrap: anywhere; }
+}
