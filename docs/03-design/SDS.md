@@ -348,12 +348,12 @@ A block with the action `record.corrected` names the earlier block, the fields, 
 | `changes` | At least one. No field of one item (or of the case) twice |
 | `field` | The name from the table below |
 | `mark` | The item's mark, exactly. Given for an item field, left out for a case field |
-| `value` | The new value: text, or true/false for `pending_before_2024_07_01` |
+| `value` | The new value: text; true/false for `pending_before_2024_07_01`; a list of texts for `sections` |
 | `lab_manager` | The user ID of the Lab Manager who also signs. Given exactly when an identity field is changed |
 
 | Block that can be corrected | Free text | Identity |
 |---|---|---|
-| The latest `case.registered` or `case.resubmitted`, case fields | `offence`, `exam_required`, `priority_reason`, `due_reason` | `pending_before_2024_07_01` |
+| The latest `case.registered` or `case.resubmitted`, case fields | `offence`, `exam_required`, `priority_reason`, `due_reason` | `pending_before_2024_07_01`, and the legal details (D-76): `fir_no`, `fir_date`, `gd_no`, `gd_date`, `order_no`, `order_date`, `sections`, `court`, `police_station` |
 | The same, item fields | `colour`, `seized_place`, `damage` (condition at seizure) | `make`, `model`, `serial_no`, `imei`, `uin`, `uid`, `mac`, `cloud_id` |
 | `case.accepted` | `notes` (of the checks); of an item `damage` (condition on arrival) | — |
 
@@ -361,7 +361,9 @@ No other block can be corrected.
 
 **Rules**
 - A value is only replaced. A field the block left out cannot be added, and none can be removed.
-- The corrected data must pass the same checks as the first data: the parser of the registration or of the acceptance reads it.
+- The corrected data must pass the same checks as the first data: the parser of the registration or of the acceptance reads it. So a corrected number is not empty, a corrected date is not after the registration day, and at least one section stays.
+- **Legal details (D-76).** A number and its date are two fields of one reference of the case form (`fir`, `gd`, `order`). A reference that the registration did not hold cannot be added. The case reference, the unit, the IO and the registration day are never corrected. No rule of the form ties the sections to 1 July 2024: which law the certificate follows is the recorded answer `pending_before_2024_07_01` (FR-CRT-02), corrected as its own field.
+- **Where old and new value show.** The timeline and the record of the case (all corrections) and the pages that draw them. For the legal details also the court package: `timeline.txt` and the certificate. A package with no such correction reads byte for byte as before.
 - A value that already counts is refused. A MAC address is compared and stored in lower case.
 - A correction is never itself named. To correct it, a new correction names the first block again. The latest counts.
 - The signer must have signed the first block, in the same role, and still be active. **One exception** (ADR-035): an acceptance signed by an acting officer (`for` set) can also be corrected by a Lab Manager in the own role, who was never the IO of the case, once the appointment under which it was signed is no longer in force at the saving time. For the registration, the signer must also still be the IO of the case. After a change of IO, nobody can correct the registration.
@@ -374,7 +376,7 @@ No other block can be corrected.
 |---|---|---|
 | Before acceptance | Anything, by resubmitting a rejected case (`case.resubmitted`) | IO (DSC) |
 | After acceptance, until release | Free text: offence, examination asked, reasons, colour, place of seizure, damage, notes | The officer who signed the earlier block (DSC) |
-| After acceptance, until release | Identity: make, model, serial number, IMEI, UIN, UID, MAC, Cloud ID, "pending before 1 July 2024" | That officer **and** the Lab Manager (DSC) |
+| After acceptance, until release | Identity: make, model, serial number, IMEI, UIN, UID, MAC, Cloud ID, "pending before 1 July 2024", and the legal details of the case (D-76) | That officer **and** the Lab Manager (DSC) |
 | After release | Nothing. Only an amended report (FR-WF-16) | — |
 
 Never correctable: users, roles, certificates, fingerprints, seal numbers after acceptance, decisions and assignments.

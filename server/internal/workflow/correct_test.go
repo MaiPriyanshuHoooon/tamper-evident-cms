@@ -621,8 +621,7 @@ func TestApply_FieldsThatAreNeverCorrectedAreRefused_FR_LED_05(t *testing.T) {
 		e.refusedBuilt(fixTwo(t, corrA, approvedBy(corr(block, c), second), by, second), workflow.ErrInvalid)
 	}
 	for _, c := range []map[string]any{
-		chg("registered_on", "2026-12-09"), chg("unit", "Other Unit"), chg("police_station", "North PS"),
-		chg("court", "Other Court"), chg("sections", "BNS 319"), chg("fir", "124/2026"), chg("due_date", "2026-12-31"),
+		chg("registered_on", "2026-12-09"), chg("unit", "Other Unit"), chg("sections", "BNS 319"), chg("fir", "124/2026"), chg("due_date", "2026-12-31"),
 		chg("priority_requested", "critical"), chg("priority_approved", "critical"), chg("priority", "critical"),
 		chg("case_ref", "72/2026"), chg("io", io9.ID), chg("status", "closed"), chg("documents", photoABC),
 		chg("sha256", photoABC), chg("role", "lab_manager"), chg("cert_sha256", photoABC),

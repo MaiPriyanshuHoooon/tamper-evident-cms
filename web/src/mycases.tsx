@@ -3,7 +3,7 @@
 // existing cards.
 import { useState } from "react";
 import { deleteDraft, type IoDashboard, type Me } from "./api";
-import { Correction, correctable } from "./correct";
+import { Correction, correctable, CorrectionsCard } from "./correct";
 import { HeldBanner, NothingHere } from "./forms";
 import { formatDateTime } from "./format";
 import { NewCaseScreen } from "./intake";
@@ -161,6 +161,7 @@ function One({ me, caseRef }: { me: Me; caseRef: string }) {
             <>
               <PageHead trail={`My cases › ${d.case_ref}`} title={`Correct a record · Case ${d.case_ref}`}><span>{d.title}</span></PageHead>
               <Correction data={d} which="registration" />
+              <CorrectionsCard data={d} />
             </>
           );
         }

@@ -64,6 +64,7 @@ type certCase struct {
 	// (FR-WF-16), and notReleased that the last one has no amended release yet.
 	versions             []workflow.Version
 	reopenings           []string
+	corrected            []string // the legal details corrected after registration (D-76)
 	notReleased          bool
 	analystName, lmNames map[string]string
 }
@@ -85,6 +86,9 @@ func Certificate(caseRef string, blocks []ledger.Block, h users.History) ([]byte
 	fmt.Fprintf(&out, "This is a draft to be completed and signed. It is not a certificate until it is signed.\n"+
 		"What the records of this system do not state is marked \"%s\".\n", personStates)
 	c.reopened(&out)
+	if len(c.corrected) > 0 {
+		fmt.Fprintf(&out, "\nLegal details of the case corrected after its acceptance\n  %s\n", strings.Join(c.corrected, "\n  "))
+	}
 	if c.pendingBefore {
 		c.section65B(&out)
 	} else {
@@ -147,7 +151,18 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 	}
 	// The expert of an item is the signer of the report that was released, not of a later one not yet released.
 	signers := map[string]string{}
+	prior := &cases.Log{}
 	for _, b := range log.Blocks {
+		if b.Content.Action == "record.corrected" {
+			lines, err := legalCorrections(b.Content.Data, prior)
+			if err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			for _, line := range lines {
+				c.corrected = append(c.corrected, fmt.Sprintf("%s (block %d of the case)", line, b.CaseSeq))
+			}
+		}
+		prior.Add(b)
 		var d struct {
 			Items    []json.RawMessage
 			Imaged   *fingerprint

@@ -107,7 +107,15 @@ func writeCorrection(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, 
 			_, err = tx.ExecContext(ctx, `UPDATE items SET `+set+`, last_block = $3 WHERE case_ref = $1 AND mark = $4`,
 				c.Case, ch.Value, n, ch.Mark)
 		case ch.Field != "notes":
-			_, err = tx.ExecContext(ctx, `UPDATE cases SET `+set+` WHERE case_ref = $1`, c.Case, ch.Value)
+			value := ch.Value
+			if list, ok := value.([]any); ok { // the sections of law, a text[] column
+				sections := make([]string, len(list))
+				for i, s := range list {
+					sections[i], _ = s.(string) // ParseCorrection read each as text
+				}
+				value = sections
+			}
+			_, err = tx.ExecContext(ctx, `UPDATE cases SET `+set+` WHERE case_ref = $1`, c.Case, value)
 		}
 		if err != nil {
 			return fmt.Errorf("workflow: write correction of %s in case %s: %w", ch.Field, c.Case, err)

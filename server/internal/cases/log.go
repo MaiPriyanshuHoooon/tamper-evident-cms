@@ -73,6 +73,21 @@ type Record struct {
 	Data                json.RawMessage
 }
 
+// Replaced reads the data of a record.corrected block against the blocks before it, which l holds: what it
+// changes, and the value that each change replaced, as the earlier corrections had left it.
+func (l *Log) Replaced(data json.RawMessage) (Correction, []any, error) {
+	corr, err := ParseCorrection(data)
+	if err != nil {
+		return corr, nil, err
+	}
+	before, ok, err := l.Current(corr.Block)
+	if err != nil || !ok {
+		return corr, nil, fmt.Errorf("cases: the corrected block %d cannot be read: %w", corr.Block, err)
+	}
+	old, err := corr.Old(before.Action, before.Data)
+	return corr, old, err
+}
+
 // Current returns block n of the case as it counts now. ok is false unless n can be corrected: the latest
 // registration of the case, or its acceptance. A correction that cannot be read or applied is a damaged block.
 func (l *Log) Current(n int64) (Record, bool, error) {

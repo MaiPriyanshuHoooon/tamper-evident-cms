@@ -313,39 +313,13 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 // correctionOf is what a record.corrected block changed, given the blocks before it: the values before it, as the earlier
 // corrections had left them, and the new ones.
 func correctionOf(content blockContent, prior *cases.Log) (*correctionRow, error) {
-	corr, err := cases.ParseCorrection(content.Data)
+	corr, old, err := prior.Replaced(content.Data)
 	if err != nil {
 		return nil, err
 	}
-	before, ok, err := prior.Current(corr.Block)
-	if err != nil || !ok {
-		return nil, fmt.Errorf("the corrected block %d cannot be read: %w", corr.Block, err)
-	}
-	old, err := corr.Old(before.Action, before.Data)
-	if err != nil {
-		return nil, err
-	}
-	var d struct {
-		Reason string `json:"reason"`
-	}
-	if err := json.Unmarshal(content.Data, &d); err != nil {
-		return nil, err
-	}
-	out := &correctionRow{Corrects: corr.Block, Reason: d.Reason}
-	text := func(v any) string {
-		switch v := v.(type) {
-		case nil:
-			return ""
-		case bool:
-			if v {
-				return "Yes"
-			}
-			return "No"
-		}
-		return fmt.Sprint(v)
-	}
+	out := &correctionRow{Corrects: corr.Block, Reason: corr.Reason}
 	for n, ch := range corr.Changes {
-		out.Changes = append(out.Changes, changeRow{Field: ch.Field, Mark: ch.Mark, Old: text(old[n]), New: text(ch.Value)})
+		out.Changes = append(out.Changes, changeRow{Field: ch.Field, Mark: ch.Mark, Old: cases.Shown(old[n]), New: cases.Shown(ch.Value)})
 	}
 	return out, nil
 }

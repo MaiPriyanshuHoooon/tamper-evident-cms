@@ -11,11 +11,19 @@ const FIELDS: Record<string, string> = {
 };
 
 /** The names of record fields, as a correction names them. */
+/** The legal details of the case form that can be corrected (D-76). */
+export const LEGAL_NAMES: Record<string, string> = {
+  fir_no: "FIR number", fir_date: "FIR date", gd_no: "General Diary number", gd_date: "General Diary date",
+  order_no: "Court order number", order_date: "Court order date", sections: "Sections of law",
+  court: "Forwarding court", police_station: "Police station",
+};
+
 export const RECORD_FIELDS: Record<string, string> = {
   offence: "Nature of offence", exam_required: "Examination required", priority_reason: "Reason for the priority",
   due_reason: "Reason for the legal due date", pending_before_2024_07_01: "Pending before 1 July 2024", notes: "Acceptance notes",
   colour: "Colour", seized_place: "Place of seizure", damage: "Damage seen", make: "Make", model: "Model", serial_no: "Serial number",
   imei: "IMEI", uin: "UIN", uid: "UID", mac: "MAC address", cloud_id: "Account ID",
+  ...LEGAL_NAMES,
 };
 
 const OFFICERS: ReadonlySet<string> = new Set(["new_io", "lab_manager", "analyst", "team_lead"]);

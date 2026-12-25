@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { LabManagerDashboard } from "./api";
 import { Erased, OrderErasure } from "./erasure";
-import { correctable, Correction, correctionFields } from "./correct";
+import { correctable, Correction, correctionFields, CorrectionsCard } from "./correct";
 import { Area, CaseList, HeldBanner } from "./forms";
 import { formatDate, formatDateTime } from "./format";
 import { href } from "./nav";
@@ -192,6 +192,7 @@ export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: Ite
         </Banner>
       )}
       <div className="stack">
+        <CorrectionsCard data={data} />
         {data.items.filter((i) => i.status !== "removed").map((i) => (
           <Decision key={i.mark} data={data} item={i} form={form} set={set} />
         ))}

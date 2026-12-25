@@ -10,4 +10,4 @@
 
 **In our system:**
 - FR-LED-05, SDS §3.5; code in `server/internal/cases/correct.go` and `server/internal/workflow/correct.go`.
-- Only listed fields can be corrected. What identifies a device also needs a Lab Manager's signature.
+- Only listed fields can be corrected. What identifies a device or a case (its legal numbers, sections, court and police station) also needs a Lab Manager's signature.

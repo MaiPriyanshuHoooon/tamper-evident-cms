@@ -132,6 +132,7 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 	var out bytes.Buffer
 	fmt.Fprintf(&out, "Custody timeline of case %s\nOne entry for each ledger block of the case. Times are the time of saving, in IST.\n", Clean(caseRef))
 	broken := map[string]bool{} // the items whose seal was found broken
+	prior := &cases.Log{}
 	for _, raw := range blocks {
 		b, err := cases.ReadBlock(raw)
 		if err != nil {
@@ -148,6 +149,16 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 		items(&out, c.Data)
 		amendment(&out, c.Action, c.Data)
 		brokenSeal(&out, c.Action, c.Data, broken)
+		if c.Action == "record.corrected" {
+			lines, err := legalCorrections(c.Data, prior)
+			if err != nil {
+				return nil, fmt.Errorf("courtpkg: block %d: %w", raw.N, err)
+			}
+			for _, line := range lines {
+				fmt.Fprintf(&out, "   Corrected: %s\n", line)
+			}
+		}
+		prior.Add(b)
 		if e.Session != 0 {
 			fmt.Fprintf(&out, "   Not signed with a DSC: session action of sign-in record %d.\n", e.Session)
 			continue
@@ -162,6 +173,27 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 		}
 	}
 	return out.Bytes(), nil
+}
+
+// legalCorrections says what a record.corrected block changed in the legal details of the case (D-76), given the
+// blocks before it: one line for each, with the old value, the new one and the reason. A correction of anything
+// else gives no line, so the text of a package made before is what it was.
+func legalCorrections(data json.RawMessage, prior *cases.Log) (lines []string, err error) {
+	corr, err := cases.ParseCorrection(data)
+	if err != nil || !slices.ContainsFunc(corr.Changes, func(ch cases.Change) bool { _, ok := ch.Legal(); return ok }) {
+		return nil, err
+	}
+	_, old, err := prior.Replaced(data)
+	if err != nil {
+		return nil, err
+	}
+	for i, ch := range corr.Changes {
+		if name, ok := ch.Legal(); ok {
+			lines = append(lines, fmt.Sprintf("%s: was %s, now %s. Reason: %s", name,
+				Clean(cases.Shown(old[i])), Clean(cases.Shown(ch.Value)), Clean(corr.Reason)))
+		}
+	}
+	return lines, nil
 }
 
 // items writes which items an action covers and whom it names. Data of another form says nothing here; the

@@ -321,9 +321,11 @@ You can correct a mistake from the acceptance of the case until its release. The
 |---|---|---|
 | The registration (IO) | Offence, examination asked, priority reason, due-date reason, colour, place of seizure, damage | You |
 | The registration (IO) | Make, model, serial number, IMEI, UIN, UID, MAC address, Cloud ID, "pending before 1 July 2024" | You, then a Lab Manager |
+| The registration (IO) | FIR, General Diary and court-order number and date, sections of law, forwarding court, police station | You, then a Lab Manager |
 | The acceptance (Lab Manager) | Notes of the checks, damage seen on arrival | You |
 
-- Nothing else can be corrected. This includes dates, FIR, GD and order numbers, sections, court, police station, names, seal numbers, item marks, photographs, fingerprints, priority, decisions and assignments.
+- Nothing else can be corrected. This includes the case reference, the unit, the IO, the registration day, other dates, names, seal numbers, item marks, photographs, fingerprints, priority, decisions and assignments.
+- The old and the new value stay visible: on the case's timeline, on the review pages, and in the court package.
 - You can only replace a value. You cannot add a value that was left empty, or remove one.
 - The new value follows the same rules as at first entry, for example the check digit of an IMEI.
 - To correct a correction, correct the first record again.

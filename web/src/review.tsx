@@ -3,6 +3,7 @@
 // exists: a plain page from the existing cards.
 import { useState } from "react";
 import type { LabManagerDashboard, TeamLeadDashboard } from "./api";
+import { CorrectionsCard } from "./correct";
 import { Area, CaseList, HeldBanner, NothingHere, print, PRIORITY, SignForm, type Errors } from "./forms";
 import { FieldError } from "./intake";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
@@ -85,6 +86,7 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
       </PageHead>
       {data.on_hold && <HeldBanner />}
       <div className="stack">
+        <CorrectionsCard data={data} />
         <Card title="Reports of this case" note="Every fingerprint below is part of what you sign">
           <Table<CaseItem>
             label="Reports of this case"

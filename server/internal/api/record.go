@@ -75,6 +75,13 @@ func (l *lists) record(w http.ResponseWriter, r *http.Request, sess *auth.Sessio
 	})
 }
 
+// recordCorrection is one correction of the case's record, with who signed it first and when it was saved.
+type recordCorrection struct {
+	*correctionRow
+	By string `json:"by"`
+	At string `json:"at"`
+}
+
 func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, acted auth.Role, ref string, opened workflow.Opened,
 	guard workflow.Guard) (any, error) {
 	all, names, active, err := people(ctx, tx)
@@ -94,6 +101,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 	var registered, accepted int64
 	reports := map[string]signedReport{}
 	returned := []returnReason{}
+	corrections := []recordCorrection{}
 	var reopened *reopening
 	held := map[string]bool{}        // the items that the officer asking received as their analyst, so may not review (FR-WF-11)
 	sealNotes := map[string]string{} // what the analyst noted on a broken seal, by item mark (FR-WF-05)
@@ -101,6 +109,13 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 		read, err := cases.ReadBlock(b)
 		if err != nil {
 			return nil, err
+		}
+		if read.Content.Action == "record.corrected" { // read against the blocks before it
+			row, err := correctionOf(blockContent{Data: read.Content.Data}, log)
+			if err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			corrections = append(corrections, recordCorrection{row, names[read.Content.Actor], read.Envelope.SavedAt.UTC().Format(stamp)})
 		}
 		log.Add(read)
 		var d struct {
@@ -238,7 +253,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 	}
 	out := m{"officers": officers, "case_ref": c.ref, "title": c.title, "status": c.status, "on_hold": opened.Held,
 		"priority_requested": c.requested, "priority_reason": data.Case.PriorityReason,
-		"registration": reg, "items": items, "returned": returned}
+		"registration": reg, "items": items, "returned": returned, "corrections": corrections}
 	if reopened != nil {
 		out["reopened"] = reopened
 	}

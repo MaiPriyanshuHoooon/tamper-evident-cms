@@ -2,6 +2,7 @@
 // its old value beside the new one and a reason. A change that says what a case or
 // device is names a Lab Manager, who signs after the officer.
 import { useState } from "react";
+import { formatDateTime } from "./format";
 import { Area, Pickone, SignForm, YES_NO, type Errors } from "./forms";
 import { Field, FieldError } from "./intake";
 import { RECORD_FIELDS } from "./labels";
@@ -52,9 +53,21 @@ export function correctionFields(data: CaseRecord, which: Which): Correctable[] 
   ];
 }
 
+/** The legal details of the case form (D-76), by the field of a correction. */
+const LEGAL = ["fir_no", "fir_date", "gd_no", "gd_date", "order_no", "order_date", "sections", "court", "police_station"] as const;
+const isLegal = (field: string) => (LEGAL as readonly string[]).includes(field);
+
+/** A recorded legal detail as text: a number and its date are held together, the sections as a list. */
+function legal(c: Record<string, unknown>, field: string): unknown {
+  const [ref, key] = field.split("_");
+  if (key === "no" || key === "date") return (c[ref!] as Record<string, unknown> | undefined)?.[key];
+  const v = c[field];
+  return Array.isArray(v) ? v.join("; ") : v;
+}
+
 const IDENTITY = ["make", "model", "serial_no", "imei", "uin", "uid", "mac", "cloud_id"] as const;
 const PENDING = "pending_before_2024_07_01";
-const isIdentity = (field: string) => field === PENDING || (IDENTITY as readonly string[]).includes(field);
+const isIdentity = (field: string) => field === PENDING || isLegal(field) || (IDENTITY as readonly string[]).includes(field);
 
 /** The recorded values that say what a case or device is (SDS §3.5). The acceptance holds none. */
 export function identityFields(data: CaseRecord, which: Which): Correctable[] {
@@ -62,6 +75,7 @@ export function identityFields(data: CaseRecord, which: Which): Correctable[] {
   const signed = data.registration.data;
   const pending = signed.case[PENDING];
   return [
+    ...LEGAL.flatMap((f) => recorded(RECORD_FIELDS[f]!, f, legal(signed.case, f))),
     ...recorded(RECORD_FIELDS[PENDING]!, PENDING, typeof pending === "boolean" ? (pending ? "Yes" : "No") : ""),
     ...(signed.items ?? []).flatMap((i) => IDENTITY.flatMap((f) => recorded(RECORD_FIELDS[f]!, f, (i as unknown as Record<string, unknown>)[f], i.mark))),
   ];
@@ -82,7 +96,9 @@ export function correctionErrors(data: CaseRecord, which: Which, form: Correctio
 export function correctionData(data: CaseRecord, which: Which, form: CorrectionForm) {
   const chosen = fieldsOf(data, which).find((f) => f.key === form.field)!;
   const block = which === "acceptance" ? data.acceptance!.block : data.registration.block;
-  const value: string | boolean = chosen.field === PENDING ? form.value === "Yes" : form.value.trim();
+  const value = chosen.field === PENDING ? form.value === "Yes"
+    : chosen.field === "sections" ? form.value.split(";").map((s) => s.trim()).filter(Boolean)
+    : form.value.trim();
   return {
     block, reason: form.reason.trim(), changes: [{ mark: chosen.mark, field: chosen.field, value }],
     ...(isIdentity(chosen.field) && { lab_manager: form.manager }),
@@ -116,7 +132,8 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
           <Pickone legend="New value" name={`${which}-value`} value={form.value === "Yes" || form.value === "No" ? form.value : ""}
             set={(value) => set({ ...form, value })} options={YES_NO.map(([, label]) => [label, label])} error={see.value} />
         ) : (
-          <Field label="New value" value={form.value} set={(value) => set({ ...form, value })} error={see.value} />
+          <Field label={chosen?.field === "sections" ? "New value (separate the sections with ;)" : "New value"} value={form.value}
+            type={chosen?.field.endsWith("_date") ? "date" : "text"} set={(value) => set({ ...form, value })} error={see.value} />
         )}
         <Area label="Reason for the correction" value={form.reason} set={(reason) => set({ ...form, reason })} error={see.reason} />
         {chosen && isIdentity(chosen.field) && (
@@ -135,6 +152,25 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
           <span className="sub">You sign the new value and the reason.</span>
         </div>
       </div>
+    </Card>
+  );
+}
+
+/** What was corrected in the record, with the old and the new value. Nothing is shown while there is none. */
+export function CorrectionsCard({ data }: { data: CaseRecord }) {
+  if (!data.corrections?.length) return null;
+  return (
+    <Card title="Corrections of the record" note="The old value stays in the record">
+      {data.corrections.map((c, n) => (
+        <p className="note" key={n}>
+          {c.changes.map((ch) => (
+            <span className="sub" key={`${ch.mark ?? ""} ${ch.field}`}>
+              {ch.mark ? `Item ${ch.mark}, ` : ""}{RECORD_FIELDS[ch.field] ?? ch.field}: was <q>{ch.old || "empty"}</q>, now <q>{ch.new || "empty"}</q>
+            </span>
+          ))}
+          <span className="sub">{c.by}, {formatDateTime(c.at)}. Reason: {c.reason}</span>
+        </p>
+      ))}
     </Card>
   );
 }
