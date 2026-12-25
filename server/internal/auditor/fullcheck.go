@@ -181,9 +181,20 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		}
 	}
 
+	var loss int64
+	if len(copyDiffs) == 0 && !paused {
+		// Before the audit log: a difference of that spoils the finding below.
+		if loss, err = a.lossAtEnd(ctx, tx, rebuilt, n, &view, res.Differences); err != nil {
+			return fail(err)
+		}
+	}
+
 	logDiffs, err := a.checkAuditLog(ctx)
 	if err != nil {
 		return fail(err)
+	}
+	if len(logDiffs) > 0 {
+		loss = 0
 	}
 	res.Differences = append(res.Differences, logDiffs...)
 	sortDifferences(res.Differences)
@@ -223,8 +234,13 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		}
 		late = late || now != steps
 	}
-	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences, late || paused); err != nil {
+	if _, err := a.record(ctx, tx, kindFull, n, view.newest(n), rootMain, rootAuditor, res.Differences, late || paused, loss); err != nil {
 		return fail(err)
+	}
+	if !late && !paused && !slices.ContainsFunc(res.Differences, func(d Difference) bool { return !forGood(d) }) {
+		if err := a.noteWhole(ctx, tx, n, &view); err != nil {
+			return fail(err)
+		}
 	}
 	if len(res.Differences) == 0 && !paused {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO public.signature_checks (blocks, lists) VALUES ($1, $2)`, n, lists); err != nil {
@@ -420,8 +436,8 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 func (a *Auditor) signatureFault(ctx context.Context, lists *auth.RevocationLists, history users.History, j signed) string {
 	what := ""
 	for _, s := range j.envelope.Signatures {
-		// hold.placed is signed with this server's key, not by an officer.
-		if actionName(j.envelope.Content) == actionHoldPlaced {
+		// hold.placed and hold.ended are signed with this server's key, not by an officer.
+		if serverSigned(actionName(j.envelope.Content)) {
 			if !a.signedByServer(j.envelope) {
 				what = whatChanged
 			}

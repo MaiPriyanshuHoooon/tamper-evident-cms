@@ -240,9 +240,9 @@ func judge(ctx context.Context, blocks []ledger.Block, head int, o PutBackOption
 		if err := json.Unmarshal(e.Content, &named); err != nil {
 			return fmt.Errorf("block %d: %w", raw.N, err)
 		}
-		if missing && named.Action == actionHoldPlaced &&
+		if missing && serverSigned(named.Action) &&
 			(len(e.Signatures) != 1 || !ledger.SignedWith(o.AuditorKey, e.Content, e.Signatures[0])) {
-			return fmt.Errorf("block %d: the signature of %s is not the Auditor's", raw.N, actionHoldPlaced)
+			return fmt.Errorf("block %d: the signature of %s is not the Auditor's", raw.N, named.Action)
 		}
 		if raw.CaseRef == "" {
 			if !missing {

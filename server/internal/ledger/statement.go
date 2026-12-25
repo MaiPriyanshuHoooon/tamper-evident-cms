@@ -31,7 +31,8 @@ type Incident struct {
 	Alert       int64                `json:"alert_no"`
 	Case        string               `json:"case"`
 	Since       string               `json:"since"`
-	Released    string               `json:"released"`
+	Released    string               `json:"released"`        // by the two officers; empty while their signatures are missing
+	Ended       string               `json:"ended,omitempty"` // when the hold ended by itself (D-74)
 	Account     string               `json:"account"`
 	Session     string               `json:"session"`
 	Cause       string               `json:"cause"`

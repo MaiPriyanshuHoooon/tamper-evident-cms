@@ -34,12 +34,22 @@ const (
 )
 
 // Hold is the hold of one case, or with CaseRef "" of the whole ledger. Released is zero while it lasts. Alert is
-// the number of the alert, and of its incident: one finding in two cases gives two holds of one incident.
+// the number of the alert, and of its incident: one finding in two cases gives two holds of one incident. Ended
+// is set when it ended by itself (D-74): it refuses nothing, and still waits for the two signatures of a release.
 type Hold struct {
 	Alert    int64
 	CaseRef  string
 	Since    time.Time
 	Released time.Time
+	Ended    time.Time
+}
+
+// lifted is when the hold stopped refusing work; zero while it does.
+func (h Hold) lifted() time.Time {
+	if h.Ended.IsZero() {
+		return h.Released
+	}
+	return h.Ended
 }
 
 type querier interface {
@@ -54,18 +64,22 @@ func readHolds(ctx context.Context, q querier) ([]Hold, error) {
 	var out []Hold
 	err := each(ctx, q, func(rows *sql.Rows) error {
 		var h Hold
-		var released sql.NullTime
-		if err := rows.Scan(&h.Alert, &h.CaseRef, &h.Since, &released); err != nil {
+		var released, ended sql.NullTime
+		if err := rows.Scan(&h.Alert, &h.CaseRef, &h.Since, &released, &ended); err != nil {
 			return err
 		}
 		h.Since = h.Since.UTC()
 		if released.Valid {
 			h.Released = released.Time.UTC()
 		}
+		if ended.Valid {
+			h.Ended = ended.Time.UTC()
+		}
 		out = append(out, h)
 		return nil
-	}, `SELECT h.alert_no, h.case_ref, h.since, r.time FROM public.holds h
+	}, `SELECT h.alert_no, h.case_ref, h.since, r.time, e.time FROM public.holds h
 		LEFT JOIN public.releases r ON r.alert_no = h.alert_no AND r.case_ref = h.case_ref
+		LEFT JOIN public.hold_ends e ON e.alert_no = h.alert_no AND e.case_ref = h.case_ref
 		ORDER BY h.since, h.alert_no, h.case_ref`)
 	if err != nil {
 		return nil, fmt.Errorf("auditor: read holds: %w", err)
@@ -84,7 +98,7 @@ func heldScopes(ctx context.Context, q querier) ([]string, error) {
 	}
 	out := []string{}
 	for _, h := range holds {
-		if h.Released.IsZero() {
+		if h.lifted().IsZero() {
 			out = append(out, h.CaseRef)
 		}
 	}
@@ -285,7 +299,7 @@ func actionName(content []byte) string {
 // isSystemAction tells the blocks that this server makes itself: those of a hold, of a maintenance window and of
 // the monthly comparison of the clock.
 func isSystemAction(action string) bool {
-	return action == actionHoldPlaced || action == actionRestored || action == actionReleased || isWindowAction(action) ||
+	return serverSigned(action) || action == actionRestored || action == actionReleased || isWindowAction(action) ||
 		action == actionClockCompared
 }
 
@@ -293,4 +307,9 @@ const (
 	actionHoldPlaced = "hold.placed"
 	actionRestored   = "incident.restored"
 	actionReleased   = "hold.released"
+	// actionHoldEnded says that the hold ended by itself (D-74). It is no release.
+	actionHoldEnded = "hold.ended"
 )
+
+// serverSigned tells the hold blocks that this server signs with its own key and no officer signs.
+func serverSigned(action string) bool { return action == actionHoldPlaced || action == actionHoldEnded }

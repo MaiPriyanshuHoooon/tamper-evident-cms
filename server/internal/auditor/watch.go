@@ -89,7 +89,7 @@ func quickSees(diffs []Difference) bool {
 // One incident has one alert: the same differences raise no second one until a check that could have seen them
 // has matched. A changed list of differences is a new one.
 func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, newest int64, rootMain, rootAuditor []byte,
-	diffs []Difference, overtaken bool) (fresh bool, err error) {
+	diffs []Difference, overtaken bool, loss int64) (fresh bool, err error) {
 	result := "match"
 	var alert sql.NullInt64
 	if len(diffs) > 0 {
@@ -126,6 +126,16 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, n
 	}
 	diffs = restOf
 	if len(diffs) > 0 {
+		// Before the holds of this finding are placed: they are of what it says (lossend.go).
+		if loss == 0 {
+			if err := a.spoilLosses(ctx, tx); err != nil {
+				return false, err
+			}
+		}
+		before, err := readHolds(ctx, tx)
+		if err != nil {
+			return false, err
+		}
 		detail, err := json.Marshal(diffs)
 		if err != nil {
 			return false, err
@@ -145,6 +155,11 @@ func (a *Auditor) record(ctx context.Context, tx *sql.Tx, kind string, blocks, n
 		// The hold is part of the finding: it stands when the check returns (FR-ALR-01).
 		if err := a.place(ctx, tx, diffs, alert.Int64, newest); err != nil {
 			return false, err
+		}
+		if loss > 0 {
+			if err := a.noteLosses(ctx, tx, before, loss); err != nil {
+				return false, err
+			}
 		}
 	}
 	if overtaken {

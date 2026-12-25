@@ -22,7 +22,7 @@ export interface Report {
   case_checks: number;
   alerts: { kind: string; count: number }[];
   hold_count: number;
-  holds: { alert: number; case_ref: string; since: string; released: string | null; signers: string[] }[];
+  holds: { alert: number; case_ref: string; since: string; released: string | null; ended?: string; signers: string[] }[];
   incidents: { alert: number; cause: string; restoration: string }[];
   clock: { month: string; ended: boolean; records: { source: string; difference_ms: number; by: string }[] }[];
   windows: { what: string; from: string; until: string; ended: string | null; matched: string | null; signers: string[] }[];
@@ -92,7 +92,8 @@ export function ReportDocument({ report: r }: { report: Report }) {
       <Card title="Holds">
         <Rows heads={["Alert", "Holds", "Since", "Released", "Release signed by"]} empty="No hold stood in this period."
           rows={r.holds.map((h) => [h.alert, caseName(h.case_ref), when(h.since),
-            h.released ? when(h.released) : "Not released in this period", h.signers.join(", ") || "—"])} />
+            h.released ? when(h.released) : h.ended ? `Ended by itself ${when(h.ended)}; signatures missing` : "Not released in this period",
+            h.signers.join(", ") || "—"])} />
         {r.hold_count > r.holds.length && <p>{r.hold_count} holds in all, the first {r.holds.length} listed.</p>}
       </Card>
 

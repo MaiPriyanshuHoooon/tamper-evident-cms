@@ -25,7 +25,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
-// serverName and serverRole are who hold.placed names: the Auditor server itself, not an officer.
+// serverName and serverRole are who hold.placed and hold.ended name: the Auditor server itself, not an officer.
 const (
 	serverName = users.ServerName
 	serverRole = "auditor_server"
@@ -312,6 +312,10 @@ func (a *Auditor) Prepare(ctx context.Context, alert int64, action, by string) (
 		"alert_no": alert, "since": h.Since.Format(time.RFC3339), "account": r.Account, "session": r.Session,
 		"cause": r.Cause, "restoration": r.Restoration,
 	}
+	// The signatures that follow a hold that ended by itself say so, and lift nothing on the main server (D-74).
+	if !h.Ended.IsZero() {
+		data["hold_ended"] = h.Ended.Format(time.RFC3339)
+	}
 	diffs, more, err := a.signedDifferences(ctx, h)
 	if err != nil {
 		return nil, err
@@ -489,6 +493,24 @@ func (a *Auditor) current(ctx context.Context, q reader, p prepared) (bool, erro
 	if err != nil || p.record != record {
 		return false, err
 	}
+	if p.action == actionReleased {
+		// A release made before the hold ended by itself would lift on the main server a hold placed since.
+		h, err := holdOf(ctx, q, p.alert, p.caseRef)
+		if err != nil {
+			return false, err
+		}
+		var made struct {
+			Data struct {
+				Ended string `json:"hold_ended"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(p.content, &made); err != nil {
+			return false, fmt.Errorf("auditor: read the prepared content: %w", err)
+		}
+		if (made.Data.Ended != "") == h.Ended.IsZero() {
+			return false, nil
+		}
+	}
 	err = a.signersStand(ctx, q, p)
 	if errors.Is(err, ErrRefused) {
 		return false, nil
@@ -533,7 +555,7 @@ func sameSignature(a, b ledger.Signature) bool {
 // signature of a release may come days later. A signature that is already stored is taken as done. A refusal
 // wraps ErrRefused.
 func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) error {
-	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action <> 'hold.placed'`, content)
+	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action NOT IN ('hold.placed', 'hold.ended')`, content)
 	if err != nil {
 		return err
 	}
@@ -623,27 +645,27 @@ func (a *Auditor) takeSignature(ctx context.Context, q writer, p, newest prepare
 	return a.storeSignature(ctx, q, p.id, len(p.signatures)+1, s)
 }
 
-// placed returns the hold.placed block of h, making and signing it once: its one-time ID stays the same however
-// often it is offered.
-func (a *Auditor) placed(ctx context.Context, h Hold) (prepared, error) {
-	p, known, err := a.newestPrepared(ctx, h, actionHoldPlaced)
+// placed returns the block of h that this server signs alone, hold.placed or hold.ended, making and signing it
+// once: its one-time ID stays the same however often it is offered.
+func (a *Auditor) placed(ctx context.Context, h Hold, action string) (prepared, error) {
+	p, known, err := a.newestPrepared(ctx, h, action)
 	if err != nil || known && p.complete() {
 		return p, err
 	}
 	if !known {
-		p.alert, p.caseRef, p.action = h.Alert, h.CaseRef, actionHoldPlaced
-		p.id, p.content, err = a.prepare(ctx, a.conn, subject{alert: h.Alert, caseRef: h.CaseRef}, actionHoldPlaced,
+		p.alert, p.caseRef, p.action = h.Alert, h.CaseRef, action
+		p.id, p.content, err = a.prepare(ctx, a.conn, subject{alert: h.Alert, caseRef: h.CaseRef}, action,
 			serverName, serverRole, map[string]any{"alert_no": h.Alert, "since": h.Since.Format(time.RFC3339)})
 		if err != nil {
 			return p, err
 		}
 		if _, p.actionID, err = ledger.ReadContent(p.content); err != nil {
-			return p, fmt.Errorf("auditor: hold.placed: %w", err)
+			return p, fmt.Errorf("auditor: %s: %w", action, err)
 		}
 	}
 	sig, err := a.key.sign(p.content)
 	if err != nil {
-		return p, fmt.Errorf("auditor: sign hold.placed: %w", err)
+		return p, fmt.Errorf("auditor: sign %s: %w", action, err)
 	}
 	s := ledger.Signature{By: serverName, Certs: []string{}, CRLs: []string{}, Sig: base64.StdEncoding.EncodeToString(sig)}
 	if err := a.storeSignature(ctx, a.conn, p.id, 1, s); err != nil {
@@ -653,7 +675,7 @@ func (a *Auditor) placed(ctx context.Context, h Hold) (prepared, error) {
 	return p, nil
 }
 
-// signedByServer tells whether the one signature of a hold.placed block is this server's.
+// signedByServer tells whether the one signature of a hold.placed or hold.ended block is this server's.
 func (a *Auditor) signedByServer(e ledger.Envelope) bool {
 	if len(e.Signatures) != 1 {
 		return false
@@ -664,8 +686,8 @@ func (a *Auditor) signedByServer(e ledger.Envelope) bool {
 }
 
 // SystemBlocks returns the blocks that the main server must add to the ledger and that this server does not yet
-// hold: for each hold that lasts and whose difference is gone, hold.placed, then incident.restored and
-// hold.released once signed; and the signed texts of the maintenance windows.
+// hold: for each hold that is not released and whose difference is gone, hold.placed, then hold.ended when it ends
+// by itself, and incident.restored and hold.released once signed; and the signed texts of the maintenance windows.
 func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 	holds, err := a.Holds(ctx)
 	if err != nil {
@@ -681,7 +703,7 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 		} else if err != nil {
 			return nil, err
 		}
-		placed, err := a.placed(ctx, h)
+		placed, err := a.placed(ctx, h, actionHoldPlaced)
 		if err != nil {
 			return nil, err
 		}
@@ -700,6 +722,20 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 			}
 			if current {
 				blocks = append(blocks, p)
+			}
+		}
+		// A release that has both signatures lifts the hold itself.
+		if h.Ended.IsZero() && !slices.ContainsFunc(blocks, func(p prepared) bool { return p.action == actionReleased }) {
+			ends, err := a.mayEnd(ctx, a.conn, h)
+			if err != nil {
+				return nil, err
+			}
+			if ends {
+				end, err := a.placed(ctx, h, actionHoldEnded)
+				if err != nil {
+					return nil, err
+				}
+				blocks = slices.Insert(blocks, 1, end)
 			}
 		}
 		for _, p := range blocks {
@@ -822,7 +858,7 @@ func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block
 		return a.takeLostHold(ctx, tx, b, action)
 	case err != nil:
 		return err
-	case action != actionReleased:
+	case action != actionReleased && action != actionHoldEnded:
 		return nil
 	}
 	// A comparison that is finishing writes what it found under this lock: what it found is read after it, and the
@@ -833,6 +869,9 @@ func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block
 	h, err := holdOf(ctx, tx, p.alert, p.caseRef)
 	if err != nil {
 		return err
+	}
+	if action == actionHoldEnded {
+		return a.endHold(ctx, tx, b, h)
 	}
 	current, err := a.current(ctx, tx, p)
 	if err != nil {
@@ -850,6 +889,26 @@ func (a *Auditor) applyHoldBlock(ctx context.Context, tx *sql.Tx, b ledger.Block
 		p.alert, p.caseRef, b.N, a.now().UTC()); err != nil {
 		return fmt.Errorf("auditor: release the hold: %w", err)
 	}
+	return nil
+}
+
+// endHold does what a received hold.ended block brings about: the hold stops refusing work, when it still may. As a
+// release that no longer counts, the block is kept either way.
+func (a *Auditor) endHold(ctx context.Context, tx *sql.Tx, b ledger.Block, h Hold) error {
+	ends, err := a.mayEnd(ctx, tx, h)
+	if err != nil {
+		return err
+	}
+	if !ends {
+		return a.alertOnce(ctx, tx, alertRefused, Difference{Table: tableBlocks, Block: b.N, Case: h.CaseRef,
+			What: whatAdded, Field: "hold.ended did not end the hold"})
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO public.hold_ends (alert_no, case_ref, block, time) VALUES ($1, $2, $3, $4)`,
+		h.Alert, h.CaseRef, b.N, a.now().UTC()); err != nil {
+		return fmt.Errorf("auditor: end the hold: %w", err)
+	}
+	log.Printf("cms-auditor: alert %d: the hold on %s ended by itself: the records are back and match; the two signatures are missing",
+		h.Alert, scopeName(h.CaseRef))
 	return nil
 }
 
@@ -871,7 +930,7 @@ func (a *Auditor) holdBlock(ctx context.Context, q reader, noCase []ledger.Block
 	if !restoredHold {
 		return err
 	}
-	if actionName(e.Content) == actionHoldPlaced {
+	if serverSigned(actionName(e.Content)) {
 		if a.signedByServer(e) {
 			return nil
 		}

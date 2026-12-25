@@ -92,25 +92,37 @@ const (
 	actionHoldPlaced      = "hold.placed"
 	actionIncidentRestore = "incident.restored"
 	actionHoldReleased    = "hold.released"
-	actionWindowOpened    = "maintenance.opened"
-	actionWindowClosed    = "maintenance.closed"
-	actionClockCompared   = "clock.compared"
+	// actionHoldEnded: a hold ended by itself, as the records lost at the end of the ledger are back (D-74).
+	actionHoldEnded     = "hold.ended"
+	actionWindowOpened  = "maintenance.opened"
+	actionWindowClosed  = "maintenance.closed"
+	actionClockCompared = "clock.compared"
 )
 
-// holdStep reads one of the three hold blocks (FR-WF-10, SDS 7). It returns the new state and true
+// holdStep reads one of the hold blocks (FR-WF-10, SDS 7). It returns the new state and true
 // for a hold block; Case and Items are never changed. For any other block it returns false, and
 // the caller runs Next, which refuses an action on a held state with ErrHeld.
 //
 // A release is judged here only by its shape, two signatures by two different signers; who may sign them is
-// checkHold, and the incident record is the Auditor's to check.
+// checkHold, and the incident record is the Auditor's to check. A release that follows a hold which ended by itself
+// says so and lifts nothing: a hold placed since then stays (D-74).
 func holdStep(s State, c cases.Content, e ledger.Envelope) (State, bool) {
 	switch c.Action {
 	case actionHoldPlaced:
 		s.Held = true
 	case actionIncidentRestore:
 		// A restore does not lift the hold; only the release does.
+	case actionHoldEnded:
+		if len(e.Signatures) == 1 {
+			s.Held = false
+		}
 	case actionHoldReleased:
-		if sigs := e.Signatures; len(sigs) == 2 && sigs[0].By != sigs[1].By {
+		var d struct {
+			Ended string `json:"hold_ended"`
+		}
+		// Data that cannot be read is judged as a release without the mark.
+		after := json.Unmarshal(c.Data, &d) == nil && d.Ended != ""
+		if sigs := e.Signatures; !after && len(sigs) == 2 && sigs[0].By != sigs[1].By {
 			s.Held = false
 		}
 	default:

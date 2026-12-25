@@ -75,6 +75,8 @@ type waitingIncident struct {
 	Differences []any     `json:"differences"`
 	More        int64     `json:"more_differences,omitempty"`
 	Content     []byte    `json:"content"`
+	// Ended is set when the hold ended by itself: work goes on, and the signatures are missing (D-74).
+	Ended *time.Time `json:"ended,omitempty"`
 }
 
 func (a *Auditor) waitingIncidents(ctx context.Context) ([]waitingIncident, error) {
@@ -87,7 +89,7 @@ func (a *Auditor) waitingIncidents(ctx context.Context) ([]waitingIncident, erro
 		if !h.Released.IsZero() {
 			continue
 		}
-		w := waitingIncident{Alert: h.Alert, Case: h.CaseRef, Since: h.Since}
+		w := waitingIncident{Alert: h.Alert, Case: h.CaseRef, Since: h.Since, Ended: endedAt(h)}
 		if w.Differences, w.More, err = a.signedDifferences(ctx, h); err != nil {
 			return nil, err
 		}

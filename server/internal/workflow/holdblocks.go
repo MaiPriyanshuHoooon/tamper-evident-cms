@@ -25,7 +25,8 @@ import (
 // other way: the second signature of a release may come days after the content was made.
 const maxHoldAhead = time.Minute
 
-// holdSigners is who signs each hold, window and clock record, in this order. hold.placed is not an officer's.
+// holdSigners is who signs each hold, window and clock record, in this order. hold.placed and hold.ended are not
+// an officer's.
 var holdSigners = map[string][]auth.Role{
 	actionIncidentRestore: {auth.Auditor},
 	actionClockCompared:   {auth.Auditor},
@@ -38,11 +39,17 @@ var holdSigners = map[string][]auth.Role{
 func HoldActions() []string { return slices.Sorted(maps.Keys(holdSigners)) }
 
 // checkHold checks who signed hold block n: incident.restored an Auditor; hold.released an Auditor and then the
-// Lab Manager, each with the certificate they held then. hold.placed is signed with the Auditor server's key,
-// which is checked where that key is at hand (checkRules, SyncHolds).
+// Lab Manager, each with the certificate they held then. hold.placed and hold.ended are signed with the Auditor
+// server's key, which is checked where that key is at hand (serverSigned).
 func checkHold(ctx context.Context, action, actor string, e ledger.Envelope, h users.History, n int64,
 	roots *x509.CertPool, lists *auth.RevocationLists) error {
 	if action == actionHoldPlaced {
+		return nil
+	}
+	if action == actionHoldEnded {
+		if len(e.Signatures) != 1 || actor != users.ServerName || e.Signatures[0].By != actor {
+			return fmt.Errorf("%w: %s is made by the Auditor server alone", auth.ErrSigner, action)
+		}
 		return nil
 	}
 	roles, ok := holdSigners[action]
@@ -78,6 +85,9 @@ func checkHold(ctx context.Context, action, actor string, e ledger.Envelope, h u
 	return nil
 }
 
+// serverSigned tells the hold blocks that the Auditor server signs alone, with its own key.
+func serverSigned(action string) bool { return action == actionHoldPlaced || action == actionHoldEnded }
+
 // blockHead is what is read of a stored content to tell a hold block.
 type blockHead struct {
 	Action string `json:"action"`
@@ -95,7 +105,7 @@ func checkWholeHold(ctx context.Context, b ledger.Block, h users.History, roots 
 		return err
 	}
 	switch c.Action {
-	case actionHoldPlaced, actionIncidentRestore, actionHoldReleased, actionWindowOpened, actionWindowClosed, actionClockCompared:
+	case actionHoldPlaced, actionHoldEnded, actionIncidentRestore, actionHoldReleased, actionWindowOpened, actionWindowClosed, actionClockCompared:
 		return checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
 	}
 	return nil
@@ -195,8 +205,8 @@ func (g Guard) saveHoldBlock(ctx context.Context, lists *auth.RevocationLists, s
 	if there {
 		return false, nil
 	}
-	if c.Action == actionHoldPlaced && (len(s.Signatures) != 1 || !g.Auditor.SignedByAuditor(s.Content, s.Signatures[0])) {
-		return false, fmt.Errorf("%w: hold.placed is not signed by the Auditor server", auth.ErrSigner)
+	if serverSigned(c.Action) && (len(s.Signatures) != 1 || !g.Auditor.SignedByAuditor(s.Content, s.Signatures[0])) {
+		return false, fmt.Errorf("%w: %s is not signed by the Auditor server", auth.ErrSigner, c.Action)
 	}
 	check := func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 		if _, err := cases.ReadBlock(next); next.CaseRef != "" && err != nil {

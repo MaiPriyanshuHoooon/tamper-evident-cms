@@ -171,7 +171,7 @@ func (a *Auditor) incidentsOf(ctx context.Context, caseRef string) ([]ledger.Inc
 		if h.CaseRef != caseRef && h.CaseRef != wholeLedger {
 			continue
 		}
-		if h.Released.IsZero() {
+		if h.lifted().IsZero() {
 			return nil, ErrHeld
 		}
 		record, _, err := a.newestRecord(ctx, a.conn, h.Alert)
@@ -179,8 +179,13 @@ func (a *Auditor) incidentsOf(ctx context.Context, caseRef string) ([]ledger.Inc
 			return nil, err
 		}
 		in := ledger.Incident{Alert: h.Alert, Case: h.CaseRef, Since: h.Since.Format(time.RFC3339),
-			Released: h.Released.Format(time.RFC3339),
-			Account:  record.Account, Session: record.Session, Cause: record.Cause, Restoration: record.Restoration}
+			Account: record.Account, Session: record.Session, Cause: record.Cause, Restoration: record.Restoration}
+		if !h.Released.IsZero() {
+			in.Released = h.Released.Format(time.RFC3339)
+		}
+		if !h.Ended.IsZero() {
+			in.Ended = h.Ended.Format(time.RFC3339)
+		}
 		var detail string
 		if err := a.conn.QueryRowContext(ctx, `SELECT detail FROM public.alerts WHERE alert_no = $1`, h.Alert).Scan(&detail); err != nil {
 			return nil, fmt.Errorf("read the alert: %w", err)

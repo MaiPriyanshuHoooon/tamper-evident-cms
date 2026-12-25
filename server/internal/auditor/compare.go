@@ -181,8 +181,12 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	diffs = append(diffs, unworkable(unworked, n)...)
 	sortDifferences(diffs)
 	res = Result{Blocks: n, Waiting: int64(len(view.waiting)), Differences: diffs}
+	loss, err := a.lossAtEnd(ctx, tx, kept, n, view, diffs)
+	if err != nil {
+		return fail(err)
+	}
 	rootMain, rootAuditor := view.roots(own)
-	if fresh, err = a.record(ctx, tx, kindQuick, n, view.newest(n), rootMain, rootAuditor, diffs, false); err != nil {
+	if fresh, err = a.record(ctx, tx, kindQuick, n, view.newest(n), rootMain, rootAuditor, diffs, false, loss); err != nil {
 		return fail(err)
 	}
 	// A block that was only arriving is held by the next comparison; one that still is not has been lost.
@@ -202,6 +206,16 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	}
 	if err := tx.Commit(); err != nil {
 		return fail(err)
+	}
+	// The records that were lost are back: a hold for them ends after a full check, which need not wait an hour.
+	if len(diffs) == 0 {
+		waits, err := a.waitsForCheck(ctx)
+		if err != nil {
+			return fail(err)
+		}
+		if waits {
+			a.askFullCheck()
+		}
 	}
 	return res, fresh, nil
 }

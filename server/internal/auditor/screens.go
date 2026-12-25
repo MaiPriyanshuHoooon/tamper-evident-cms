@@ -507,11 +507,21 @@ func (a *Auditor) pageNotices(r *http.Request) (any, error) {
 
 // ---- incidents
 
+// endedAt is when the hold h ended by itself and still waits for the signatures; nil otherwise.
+func endedAt(h Hold) *time.Time {
+	if h.Ended.IsZero() || !h.Released.IsZero() {
+		return nil
+	}
+	return &h.Ended
+}
+
 type incidentView struct {
 	Alert    int64     `json:"alert"`
 	CaseRef  string    `json:"case_ref"` // "" is the whole ledger
 	Since    time.Time `json:"since"`
 	Released bool      `json:"released"`
+	// Ended is set when the hold ended by itself and the signatures are still missing (D-74).
+	Ended *time.Time `json:"ended,omitempty"`
 }
 
 type recordView struct {
@@ -532,12 +542,12 @@ func incidentOf(holds []Hold) incidentView {
 	h := holds[0]
 	released := true
 	for _, x := range holds {
-		if x.Released.IsZero() {
+		// A hold that still refuses work is shown before one that has ended.
+		if x.Released.IsZero() && (released || !h.Ended.IsZero() && x.Ended.IsZero()) {
 			h, released = x, false
-			break
 		}
 	}
-	return incidentView{Alert: h.Alert, CaseRef: h.CaseRef, Since: h.Since, Released: released}
+	return incidentView{Alert: h.Alert, CaseRef: h.CaseRef, Since: h.Since, Released: released, Ended: endedAt(h)}
 }
 
 func (a *Auditor) pageIncidents(r *http.Request) (any, error) {
@@ -602,7 +612,7 @@ func (a *Auditor) pageIncident(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out.CaseRef, out.Since = shown.CaseRef, shown.Since
+	out.CaseRef, out.Since, out.Ended = shown.CaseRef, shown.Since, endedAt(shown)
 	if out.Differences == nil {
 		out.Differences = []Difference{}
 	}
@@ -716,7 +726,7 @@ func (a *Auditor) signPrepared(w http.ResponseWriter, r *http.Request, sess *aut
 	if !readBody(w, r, &f) {
 		return
 	}
-	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action <> 'hold.placed'`, f.Content)
+	p, known, err := a.readPrepared(ctx, a.conn, `content = $1 AND action NOT IN ('hold.placed', 'hold.ended')`, f.Content)
 	if err == nil && !known {
 		err = refusedf("this content was not prepared here")
 	}

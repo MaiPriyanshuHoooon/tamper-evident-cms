@@ -46,7 +46,7 @@ func checkSession(s State, b cases.Block, prior *cases.Log) (State, error) {
 // CheckPackage judges the blocks of one case as a court package holds them, in case order, and calls fault for
 // each that fails. The checks are those of the server, by the same code: the order of the actions, the role,
 // the signed time, and every signature with its signer, registered certificate, chain to roots and revocation
-// lists (a session block as checkSession says); a hold.placed block must be signed with auditorKey. The data of an action is not judged again
+// lists (a session block as checkSession says); a hold.placed or hold.ended block must be signed with auditorKey. The data of an action is not judged again
 // (signedOnly). h gives the users who signed. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList
 // means that everything else passed, as at the Auditor, which marks such a block late.
 func CheckPackage(ctx context.Context, blocks []ledger.Block, h users.History, roots *x509.CertPool,
@@ -63,9 +63,9 @@ func CheckPackage(ctx context.Context, blocks []ledger.Block, h users.History, r
 		after, held := holdStep(s, c, e)
 		if held {
 			err = checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
-			if err == nil && c.Action == actionHoldPlaced &&
+			if err == nil && serverSigned(c.Action) &&
 				(len(e.Signatures) != 1 || !ledger.SignedWith(auditorKey, e.Content, e.Signatures[0])) {
-				err = fmt.Errorf("%w: the signature of hold.placed is not the Auditor's", auth.ErrSigner)
+				err = fmt.Errorf("%w: the signature of %s is not the Auditor's", auth.ErrSigner, c.Action)
 			}
 		} else if e.Session != 0 {
 			after, err = checkSession(s, b, prior)

@@ -173,13 +173,7 @@ func (g Guard) check(ctx context.Context, caseRef string, rows, reading bool) (c
 		return fail(failedCheck{what: "a receipt", block: bad[0]})
 	}
 	c.Awaiting = awaiting
-	// hold.placed carries the Auditor server's signature. It is checked when the Auditor answers; when it does not,
-	// the stored list of holds decides.
-	var placed *feed.Sender
-	if c.AuditorReached {
-		placed = g.Auditor
-	}
-	if c.state, c.log, err = checkRules(ctx, tx, c.Blocks, g.Roots, lists, placed); err != nil {
+	if c.state, c.log, err = checkRules(ctx, tx, c.Blocks, g.Roots, lists, g.Auditor, c.AuditorReached); err != nil {
 		return fail(err)
 	}
 	c.Held = c.state.Held || holds.Has(caseRef)
@@ -240,10 +234,11 @@ func checkBytes(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) error {
 // and returns the state of the case and its blocks as read.
 //
 // limit: every block of no case is read on each opening, and the user blocks among them are taken as checked when
-// stored (users.HistoryOf); the Auditor's full check judges them. A hold block is judged by checkHold; auditor,
-// when not nil, also verifies the signature of hold.placed.
+// stored (users.HistoryOf); the Auditor's full check judges them. A hold block is judged by checkHold. auditor
+// verifies the Auditor server's signature: of hold.placed when the Auditor was reached (when it was not, the stored
+// list of holds decides), and of hold.ended always, as that one lifts a hold.
 func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x509.CertPool, lists *auth.RevocationLists,
-	auditor *feed.Sender) (State, *cases.Log, error) {
+	auditor *feed.Sender, reached bool) (State, *cases.Log, error) {
 	fail := func(err error) (State, *cases.Log, error) { return State{}, nil, err }
 	lists = lists.ForSavedBlocks()
 	h, err := userHistory(ctx, tx)
@@ -260,7 +255,7 @@ func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x
 		after, hold := holdStep(s, b.Content, b.Envelope)
 		if hold {
 			err := checkHold(ctx, b.Content.Action, b.Content.Actor, b.Envelope, h, b.N, roots, lists)
-			if err == nil && auditor != nil && b.Content.Action == actionHoldPlaced &&
+			if err == nil && (reached && b.Content.Action == actionHoldPlaced || b.Content.Action == actionHoldEnded) &&
 				(len(b.Envelope.Signatures) != 1 || !auditor.SignedByAuditor(b.Envelope.Content, b.Envelope.Signatures[0])) {
 				err = errors.New("not signed by the Auditor server")
 			}

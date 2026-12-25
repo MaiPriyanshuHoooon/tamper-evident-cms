@@ -58,7 +58,9 @@ type reportHold struct {
 	CaseRef  string     `json:"case_ref"` // "" is the whole ledger
 	Since    time.Time  `json:"since"`
 	Released *time.Time `json:"released"`
-	Signers  []string   `json:"signers"` // of the release
+	// Ended is when the hold ended by itself (D-74); it is no release, and Released stays nil until both signed.
+	Ended   *time.Time `json:"ended,omitempty"`
+	Signers []string   `json:"signers"` // of the release
 }
 
 type reportIncident struct {
@@ -272,12 +274,15 @@ func (a *Auditor) reportHolds(ctx context.Context, out *report, start, end time.
 	seen := map[int64]bool{}
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		h := reportHold{Signers: []string{}}
-		var released sql.NullTime
+		var released, ended sql.NullTime
 		var envelope []byte
-		if err := rows.Scan(&h.Alert, &h.CaseRef, &h.Since, &released, &envelope, &out.HoldCount); err != nil {
+		if err := rows.Scan(&h.Alert, &h.CaseRef, &h.Since, &released, &ended, &envelope, &out.HoldCount); err != nil {
 			return err
 		}
 		h.Since = h.Since.UTC()
+		if ended.Valid && ended.Time.Before(end) {
+			h.Ended = nullTime(ended)
+		}
 		// A release after the period had not happened within it.
 		if released.Valid && released.Time.Before(end) {
 			h.Released = nullTime(released)
@@ -295,9 +300,10 @@ func (a *Auditor) reportHolds(ctx context.Context, out *report, start, end time.
 			alerts = append(alerts, h.Alert)
 		}
 		return nil
-	}, `SELECT h.alert_no, h.case_ref, h.since, r.time, b.envelope, count(*) OVER () FROM public.holds h
+	}, `SELECT h.alert_no, h.case_ref, h.since, r.time, d.time, b.envelope, count(*) OVER () FROM public.holds h
 		LEFT JOIN public.releases r ON r.alert_no = h.alert_no AND r.case_ref = h.case_ref
 		LEFT JOIN public.blocks b ON b.n = r.block
+		LEFT JOIN public.hold_ends d ON d.alert_no = h.alert_no AND d.case_ref = h.case_ref
 		WHERE h.since < $2 AND (r.time IS NULL OR r.time >= $1) ORDER BY h.alert_no, h.case_ref LIMIT $3`,
 		start, end, reportListed)
 	if err != nil {

@@ -46,7 +46,8 @@ func (s *Sender) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 	return out, nil
 }
 
-// Incident is one hold that lasts. Content is the release to sign, empty until the Auditor has signed it.
+// Incident is one hold that is not released. Ended is set when it ended by itself: work goes on and the signatures
+// are missing (D-74). Content is the release to sign, empty until the Auditor has signed it.
 type Incident struct {
 	Alert       int64     `json:"alert"`
 	CaseRef     string    `json:"case"` // "" is the whole ledger
@@ -54,9 +55,11 @@ type Incident struct {
 	Differences []any     `json:"differences"`
 	More        int       `json:"more_differences,omitempty"`
 	Content     []byte    `json:"content"`
+	// Ended is nil while the hold refuses work.
+	Ended *time.Time `json:"ended,omitempty"`
 }
 
-// Incidents asks for the holds that last.
+// Incidents asks for the holds that are not released.
 func (s *Sender) Incidents(ctx context.Context) ([]Incident, error) {
 	var out []Incident
 	if err := s.get(ctx, &out, "incidents"); err != nil {

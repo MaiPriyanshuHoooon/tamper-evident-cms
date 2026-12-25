@@ -189,7 +189,7 @@ func (a *Auditor) verifyParts(ctx context.Context, main *sql.DB, v *Verification
 	a.end(v, partCheckpoint, c.proved, c.proof, c.proofNotes...)
 
 	start(partTables)
-	tables, receipts, why, err := a.verifyTables(run, main, v.Case, c)
+	tables, receipts, loss, why, err := a.verifyTables(run, main, v.Case, c)
 	if err != nil {
 		return err
 	}
@@ -200,9 +200,13 @@ func (a *Auditor) verifyParts(ctx context.Context, main *sql.DB, v *Verification
 	a.end(v, partSignatures, true, append(c.signatures, receipts...), noReceipts...)
 	a.end(v, partTables, why == "", tables, notes...)
 
+	// A fault of the own copy is no loss of the main server.
+	if len(c.records)+len(c.signatures)+len(c.proof) > 0 {
+		loss = 0
+	}
 	found := slices.Concat(c.records, c.signatures, c.proof, tables, receipts)
 	if len(found) > 0 {
-		if err := a.alertCase(run, c.blocks, found); err != nil {
+		if err := a.alertCase(run, c.blocks, found, loss); err != nil {
 			return err
 		}
 	}
@@ -362,62 +366,67 @@ func (a *Auditor) proveCase(ctx context.Context, caseRef string, c *caseCopy) er
 }
 
 // verifyTables compares the rows that the Auditor's blocks of the case give with those of the main server, in one
-// snapshot, and judges its ledger rows and receipts as a comparison does. why says why nothing was compared.
+// snapshot, and judges its ledger rows and receipts as a comparison does. loss is lossAtEnd of the whole ledger;
+// why says why nothing was compared.
 func (a *Auditor) verifyTables(ctx context.Context, main *sql.DB, caseRef string, c caseCopy) (tables, receipts []Difference,
-	why string, err error) {
+	loss int64, why string, err error) {
 	const unreachable = "Not checked: the main server could not be read."
 	if main == nil {
-		return nil, nil, unreachable, nil
+		return nil, nil, 0, unreachable, nil
 	}
 	tx, err := a.conn.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	defer tx.Rollback() // nothing is kept: the rows are built only to be compared
 	// The working place of the full check, which therefore waits.
 	if err := lock(ctx, tx, lockFull); err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	if err := clearRows(ctx, tx, rebuilt); err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	steps, err := a.windowSteps(ctx, a.conn)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	own, err := a.ownHeads(ctx, c.blocks)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	read, cancel := context.WithTimeout(ctx, compareLimit)
 	defer cancel()
 	view, err := a.readMain(read, main, c.blocks, true)
 	switch {
 	case errors.Is(err, errPaused):
-		return nil, nil, "Not checked: a maintenance window is open.", nil
+		return nil, nil, 0, "Not checked: a maintenance window is open.", nil
 	case err != nil:
 		log.Printf("cms-auditor: check of case %q: %v", caseRef, err)
-		return nil, nil, unreachable, nil
+		return nil, nil, 0, unreachable, nil
 	}
 	if _, err := tx.ExecContext(ctx, `SELECT set_config('search_path', $1, true)`, rebuilt); err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	bad, err := writeCase(ctx, tx, c.ofCase, 0)
 	if err != nil {
-		return nil, nil, "", fmt.Errorf("expected rows: %w", err)
+		return nil, nil, 0, "", fmt.Errorf("expected rows: %w", err)
 	}
 	diffs, err := a.against(ctx, tx, rebuilt, own, view)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	now, err := a.windowSteps(ctx, tx)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, 0, "", err
 	}
 	if now != steps {
-		return nil, nil, "Not checked: a maintenance window opened or ended during the check.", nil
+		return nil, nil, 0, "Not checked: a maintenance window opened or ended during the check.", nil
 	}
-	for _, d := range append(diffs, unworkable(bad, c.blocks)...) {
+	diffs = append(diffs, unworkable(bad, c.blocks)...)
+	if loss, err = a.lossAtEnd(ctx, tx, rebuilt, c.blocks, view, diffs); err != nil {
+		return nil, nil, 0, "", err
+	}
+	for _, d := range diffs {
 		// Of this case, or of a table as a whole. What other cases show is for the checks of the whole ledger.
 		switch {
 		case d.Case != caseRef && (d.Case != "" || d.Block != 0 || d.Key != "" || d.Table == "users"):
@@ -427,12 +436,12 @@ func (a *Auditor) verifyTables(ctx context.Context, main *sql.DB, caseRef string
 			tables = append(tables, d)
 		}
 	}
-	return tables, receipts, "", nil
+	return tables, receipts, loss, "", nil
 }
 
 // alertCase raises the alert and places the hold for what differs, as the checks do (record). It is not written
 // down as a check: a release counts on checks of the whole ledger. A full check is asked for.
-func (a *Auditor) alertCase(ctx context.Context, blocks int64, diffs []Difference) error {
+func (a *Auditor) alertCase(ctx context.Context, blocks int64, diffs []Difference, loss int64) error {
 	diffs = slices.Clone(diffs)
 	sortDifferences(diffs)
 	tx, err := a.conn.BeginTx(ctx, nil)
@@ -443,7 +452,7 @@ func (a *Auditor) alertCase(ctx context.Context, blocks int64, diffs []Differenc
 	if err := lock(ctx, tx, lockRows); err != nil {
 		return err
 	}
-	if _, err := a.record(ctx, tx, kindFull, blocks, blocks, nil, nil, diffs, true); err != nil {
+	if _, err := a.record(ctx, tx, kindFull, blocks, blocks, nil, nil, diffs, true, loss); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

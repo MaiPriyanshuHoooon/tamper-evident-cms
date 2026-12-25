@@ -188,7 +188,7 @@ func (a *Auditor) heldAtStart(ctx context.Context, w Window, now time.Time) (boo
 		return false, err
 	}
 	return slices.ContainsFunc(holds, func(h Hold) bool {
-		return !h.Since.After(w.From) && (h.Released.IsZero() || h.Released.After(w.From))
+		return !h.Since.After(w.From) && (h.lifted().IsZero() || h.lifted().After(w.From))
 	}), nil
 }
 
