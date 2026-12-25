@@ -66,3 +66,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 67 | [A long job that outlives its page](67-a-long-job-that-outlives-its-page.md) | FR-AUD-04 |
 | 68 | [Finding the times without a check](68-finding-gaps-with-lag.md) | FR-AUD-09 |
 | 69 | [Why a new password is a ledger block](69-why-a-new-password-is-a-ledger-block.md) | FR-AUTH-01 |
+| 70 | [A date is not a start](70-a-date-is-not-a-start.md) | FR-AUTH-06 |

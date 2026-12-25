@@ -53,8 +53,9 @@ function AppointForm({ users }: { users: Users }) {
         </label>
       </div>
       <Note>
-        A Team Lead acts for the Lab Manager; an Analyst acts for a Team Lead. The first day is tomorrow or later. The days are
-        days in India. The appointment ends by itself.
+        A Team Lead acts for the Lab Manager; an Analyst acts for a Team Lead. The first day is today or later. The days are
+        days in India. The acting officer gets the rights when the second officer confirms, not earlier. The appointment
+        ends by itself.
       </Note>
       <div className="card-foot">
         <ActionButton className="primary" icon="usb" signs once disabled={!complete} resetKey={JSON.stringify(form)}

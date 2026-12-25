@@ -96,7 +96,8 @@ func checkActing(ctx context.Context, c cases.Content, u user, savedAt time.Time
 	if err != nil {
 		return err
 	}
-	if !ok || a.For != c.For || string(a.Role) != c.Role || !u.active {
+	// Nothing signed before the confirmation becomes good by it.
+	if !ok || a.For != c.For || string(a.Role) != c.Role || !u.active || c.Time.Before(a.Confirmed) {
 		return refused("%s does not act for %s as %s at this time", c.Actor, c.For, c.Role)
 	}
 	// Asked for, so that the working row of the person acted for is compared with the record too.

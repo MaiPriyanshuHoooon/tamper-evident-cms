@@ -11,7 +11,7 @@
 - **It holds** the acting officer, the officer acted for, the role, `from` and `until`. An early end is a second `acting.proposed` that names the appointment (`ends`), confirmed in the same way.
 - **Who may act:** a Team Lead for the Lab Manager; an Analyst for a Team Lead. Both accounts are active.
 - **No overlap:** two appointments that hold at one time never share a person.
-- **Times:** `from` counts, `until` does not. Both are in UTC in the block. The pages take days in India. The proposal is signed before `from`.
+- **Times:** `from` counts, `until` does not. Both are in UTC in the block. The pages take days in India. `from` is later than the signing of the proposal, or the start of that day in India, so an absence may start the same day (decided 2026-12-25, Q28 (a)). Rights begin when the confirming block is saved, never earlier; an action signed or saved before that is refused.
 - **Ends by itself.** No job runs. The appointment is judged at the time of each request and at the saving time of each block.
 - **What it gives:** the case actions of the role and the reading they need. Not the confirmation of user changes, revocation lists, alerts, holds or court packages.
 - **The block of an acting officer** names the role acted in, and the person acted for under `for`. It is signed with the officer's own DSC. `for` is written only when the own role may not take the action.
@@ -24,7 +24,7 @@
 - The check reads and verifies every user block again for each request that uses an appointment, once in the request.
 - A change of the role or account of either person stops the appointment for as long as the change holds.
 - Once one appointment was ever proposed, a request that may need it reads all user blocks. Until then one query answers.
-- The first day is tomorrow at the earliest on the pages. An absence that starts today waits until tomorrow.
+- The first day is today at the earliest on the pages. The days shown for it begin at midnight; the rights begin only with the confirmation.
 - A record signed by an acting officer can be corrected only by that officer, as any record. After the appointment ends the officer can no longer do so. This is left open.
 - An acting officer can start a correction that needs two signatures, but cannot be the second signer as acting Lab Manager. This is left open.
 - A court package of a case with an acting officer holds the blocks of the appointment, and of its early end if it had one, so `cms-verify` can name both and can tell a later appointment from it. A package without such blocks is as before.

@@ -327,7 +327,7 @@ func projectWith(blocks []ledger.Block, draft []byte) (projection, error) {
 			if c.Action == actionActing {
 				err = acting.propose(b.N, c.ID, c.Actor, auth.Role(c.Role), c.Time, c.Data, byID, block)
 			} else {
-				err = acting.confirm(b.N, ofActing, c.Actor, auth.Role(c.Role), c.Time, c.Data, byID, block)
+				err = acting.confirm(b.N, ofActing, c.Actor, auth.Role(c.Role), c.Time, e.SavedAt, c.Data, byID, block)
 			}
 			if err != nil {
 				return projection{}, err

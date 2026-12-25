@@ -20,7 +20,17 @@ import (
 
 const actionActing = "acting.proposed"
 
-// Appointment says that UserID acts for For in Role from From up to, not at, Until.
+// india is the zone of the days of an appointment. IST has no summer time.
+var india = time.FixedZone("IST", 5*3600+30*60)
+
+// mayBegin reports whether an appointment proposed at signed may name from: a later time, or the start of the day of
+// the proposal in India, for an absence that starts that day. Its rights begin only with the confirmation.
+func mayBegin(from, signed time.Time) bool {
+	y, m, d := signed.In(india).Date()
+	return signed.Before(from) || from.Equal(time.Date(y, m, d, 0, 0, 0, 0, india))
+}
+
+// Appointment says that UserID acts for For in Role from From up to, not at, Until, and not before Confirmed.
 type Appointment struct {
 	Proposal  string // the one-time ID of the block that proposed it
 	UserID    string
@@ -28,8 +38,9 @@ type Appointment struct {
 	Role      auth.Role // the role acted in: that of For
 	From      time.Time
 	Until     time.Time
-	LastBlock int64 // number of the confirming block
-	EndBlock  int64 // number of the block that confirmed its early end; 0 while it was not ended
+	LastBlock int64     // number of the confirming block
+	Confirmed time.Time // the time the confirming block was saved: no rights before it
+	EndBlock  int64     // number of the block that confirmed its early end; 0 while it was not ended
 }
 
 // Data is what an appointment's blocks hold, as the text they hold it in.
@@ -132,7 +143,7 @@ func (s *appointments) free(a Appointment) bool {
 func (s *appointments) acting(n int64, userID string, at time.Time, recordOf func(string) (User, bool)) (*appointment, bool) {
 	for _, a := range s.list {
 		if a.UserID == userID && a.LastBlock < n && (a.EndBlock == 0 || a.EndBlock >= n) &&
-			!at.Before(a.From) && at.Before(a.Until) && personsHold(a.Appointment, recordOf) {
+			!at.Before(a.From) && !at.Before(a.Confirmed) && at.Before(a.Until) && personsHold(a.Appointment, recordOf) {
 			return a, true
 		}
 	}
@@ -199,8 +210,8 @@ func (s *appointments) propose(n int64, id, actor string, role auth.Role, signed
 	} else {
 		a.Proposal = id
 		switch {
-		case !signed.Before(a.From):
-			return refuse(n, "an appointment begins later than its proposal")
+		case !mayBegin(a.From, signed):
+			return refuse(n, "an appointment begins on the day of its proposal at the earliest")
 		case !a.From.Before(a.Until):
 			return refuse(n, "an appointment ends after it begins")
 		case !personsHold(a, lookIn(byID)):
@@ -214,7 +225,7 @@ func (s *appointments) propose(n int64, id, actor string, role auth.Role, signed
 }
 
 // confirm judges user.confirmed of the proposal p. The actor has passed actorCert.
-func (s *appointments) confirm(n int64, p *actingProposal, actor string, role auth.Role, signed time.Time,
+func (s *appointments) confirm(n int64, p *actingProposal, actor string, role auth.Role, signed, saved time.Time,
 	data json.RawMessage, byID map[string]User, block *userBlock) error {
 	if err := p.shows(n, data); err != nil {
 		return err
@@ -240,7 +251,7 @@ func (s *appointments) confirm(n int64, p *actingProposal, actor string, role au
 	case p.ends == nil && !s.free(p.rec):
 		return refuse(n, "one of the two has another appointment in these dates")
 	}
-	s.take(n, p, block)
+	s.take(n, saved, p, block)
 	return nil
 }
 
@@ -261,15 +272,15 @@ func (p *actingProposal) shows(n int64, data json.RawMessage) error {
 	return nil
 }
 
-// take puts the proposal p in force with the confirming block n.
-func (s *appointments) take(n int64, p *actingProposal, block *userBlock) {
+// take puts the proposal p in force with the confirming block n, saved at saved.
+func (s *appointments) take(n int64, saved time.Time, p *actingProposal, block *userBlock) {
 	p.confirmed = n
 	if p.ends != nil {
 		p.ends.EndBlock = n
 		return
 	}
 	a := &appointment{Appointment: p.rec}
-	a.LastBlock = n
+	a.LastBlock, a.Confirmed = n, saved
 	if p.block != nil && block != nil {
 		a.signed = []userBlock{*p.block, *block}
 	}

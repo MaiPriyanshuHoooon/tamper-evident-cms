@@ -232,15 +232,17 @@ The pages then appear at once, without animation.
 A Team Lead can act for the Lab Manager. An Analyst can act for a Team Lead. It is for fixed days and ends by itself.
 
 **To appoint**
-1. **Super Admin:** open **Acting officers**. Choose the officer who is away, the acting officer, the first day and the last day. The first day is tomorrow or later. Select **Sign**.
+1. **Super Admin:** open **Acting officers**. Choose the officer who is away, the acting officer, the first day and the last day. The first day is today or later. Select **Sign**.
 2. **Lab Manager** (when a Team Lead is away) or **Auditor** (when the Lab Manager is away): open the proposal on your first page. Check both officers and the days. Select **Confirm and sign**.
 
 Until then the page **Acting officers** shows the proposal under **Waiting for confirmation**, also a proposed early end. A proposal cannot be taken back. It gives no rights while it waits.
 
+**An absence that starts today** (for example sudden sick leave): choose today as the first day. The acting officer gets the rights when the second officer confirms, not earlier. Nothing signed before that becomes valid.
+
 **To end it early:** the Super Admin selects **End early** beside the appointment. The same second officer confirms it. It ends at that moment.
 
 **As the acting officer**
-- From the first day, a line at the top of every page says for whom you act and until when. The menu has a part **Acting as …**.
+- From the first day, and not before the confirmation, a line at the top of every page says for whom you act and until when. The menu has a part **Acting as …**.
 - You do the case work of that role and sign with your own DSC. The record shows "acting for". The audit log names the role when you open a case.
 - You do not change users, handle cancelled certificates, alerts or holds, or make court packages.
 - You cannot review your own report, or name yourself as analyst or second signer of work you do for another.

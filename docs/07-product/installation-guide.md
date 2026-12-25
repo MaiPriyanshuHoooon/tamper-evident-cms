@@ -60,7 +60,13 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 - To replace the Auditor, three people are needed: the Super Admin, the Lab Manager and the person for the Auditor server.
 - The two servers share no passwords, keys or administrator accounts.
 
-### 1.2 Form of names
+### 1.2 People for the daily work
+Name these people before go-live.
+- **Two Auditors**, so that one is always there. The Auditor confirms an acting Lab Manager, signs the release of a hold and signs maintenance windows.
+- **One named person of the IT staff** brings the lists of cancelled DSCs every week. The Super Admin loads them and the Lab Manager confirms (user guide, "New list of cancelled certificates"). The same files also go to the Auditor server (section 10.2).
+- **A broken record** (a hold after a change outside the system) is investigated by the Lab Manager and the Auditor together.
+
+### 1.3 Form of names
 | Post | Name | Designation and office | Date from | Signature |
 |---|---|---|---|---|
 | Person for the main server | | | | |
@@ -68,6 +74,8 @@ This guide is for the people who install the Tamper-Evident Case Management Syst
 | Person for the Auditor server (outside the laboratory's IT staff) | | | | |
 | Lab Manager | | | | |
 | Auditor | | | | |
+| Second Auditor | | | | |
+| Person of the IT staff who brings the lists of cancelled DSCs | | | | |
 | Super Admin | | | | |
 | Certificates and disk passphrases, first person | | | | |
 | Certificates and disk passphrases, second person | | | | |
@@ -1679,7 +1687,7 @@ Software version (commit): ______________________  Date of installation: _______
 
 | # | Item | Done | Remarks |
 |---|---|---|---|
-| 1 | Form of names filled in (section 1.2) | [ ] | |
+| 1 | Form of names filled in (section 1.3) | [ ] | |
 | 2 | Disks of both servers encrypted and checked | [ ] | |
 | 3 | Auditor server backups encrypted | [ ] | |
 | 4 | Firewall rules in place and tested; no outside network | [ ] | |

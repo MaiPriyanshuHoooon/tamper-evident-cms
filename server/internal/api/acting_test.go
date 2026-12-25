@@ -172,7 +172,7 @@ func TestActing_ABrokenAppointmentIsRefusedAtPrepare_FR_AUTH_06_FR_ADM_04(t *tes
 	w := newWorld(t)
 	good := appointment(uAN, uTL, w.istDate(1), w.istDate(1)) // one day is a period
 	for name, body := range map[string]any{
-		"starts today":          appointment(uAN, uTL, w.istDate(0), w.istDate(3)),
+		"starts yesterday":      appointment(uAN, uTL, w.istDate(-1), w.istDate(3)),
 		"last day before first": appointment(uAN, uTL, w.istDate(3), w.istDate(2)),
 		"for an admin":          appointment(uTL, uSA, w.istDate(1), w.istDate(3)),
 		"by the Auditor's post": appointment(uAU, uTL, w.istDate(1), w.istDate(3)),

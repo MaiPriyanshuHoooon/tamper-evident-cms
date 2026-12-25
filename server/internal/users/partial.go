@@ -92,7 +92,7 @@ func PartialHistory(blocks []ledger.Block) (History, map[int64][32]byte, error) 
 				if err := p.shows(b.N, data); err != nil {
 					return History{}, nil, err
 				}
-				h.acting.take(b.N, p, nil)
+				h.acting.take(b.N, e.SavedAt, p, nil)
 				continue
 			}
 		}
