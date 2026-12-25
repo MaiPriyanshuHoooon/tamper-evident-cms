@@ -124,7 +124,10 @@ checks(id, time, kind, blocks, alg, root_main, root_auditor, result, alert_no)
 checkpoints(id, size, alg, root, time, sig, audit_entries, audit_code)
 case_counts(case_ref, count, last_code, time, sig)                   -- signed count, §3.6
 holds(alert_no, case_ref, since, after_check)                        -- §7; empty case = whole ledger
-releases(alert_no, case_ref, block, time)                            -- the block that ended a hold
+releases(alert_no, case_ref, block, time)                            -- the block that released a hold
+hold_losses(id, alert_no, case_ref, blocks, spoiled, time)           -- holds for records lost at the end, §7.3
+hold_ends(alert_no, case_ref, block, time)                           -- a hold that ended by itself
+whole_checks(check_id, blocks)                                       -- how far a matching check found all receipts
 held_blocks(n, late)                                                 -- stored during a hold; no receipt yet
 incident_records(id, alert_no, written_by, account, session, cause, restoration, time)
 prepared(id, alert_no, case_ref, action, action_id, content, record, time)      -- waiting for signatures
@@ -140,7 +143,7 @@ secrets(case_ref, mark, ciphertext)                                   -- encrypt
 audit_head(time, code, sent_to_main)                                 -- planned: the head sent to the main server hourly
 gateway_parts(id, received_at, session, number, file, at, data, alg, sha256, ended)  -- §6.1
 ```
-A case is **on hold** when `holds` has a row without a row in `releases`.
+A case is **on hold** when `holds` has a row without a row in `releases` or `hold_ends`. An incident is **open** until it has a row in `releases`.
 
 **Accounts of this database:** `cms_owner` owns the tables and cannot sign in; `cms_auditor` is the service account; `cms_auditor_backup` only reads, for the backup (§2.9).
 
@@ -708,6 +711,7 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - **Blocks.** After the difference is gone, the Auditor offers its blocks to the main server: `hold.placed` (actor `auditor-server`, signed with the Auditor server's key), `incident.restored` (the Auditor) and `hold.released` (both). The main server fetches them every 5 seconds and saves them (`SyncHolds`). One block that cannot be saved does not stop the others; only a later block of the same hold waits. The release needs no `incident.restored` block.
 - The hold ends when the Auditor receives the `hold.released` block and its own checks of it pass. A release block that it did not make, or whose difference has returned, is refused or does not lift the hold.
 - One incident with several cases is released one case at a time.
+- **A hold that ends by itself (FR-ALR-04, D-74, ADR-045).** A check that finds only records missing at the end of the main ledger, with every other block equal and the rows as those blocks give them, marks the holds it places (`hold_losses`, `lossend.go`). Any other difference found while such a hold stands marks it spoiled. It may end when: it is not spoiled; no alert since names a record or a file; no hold of another cause stood beside it; and the newest full check since it was placed matched with every lost block and first receipt back. The Auditor then offers `hold.ended` (actor `auditor-server`, its own key) and checks all this again when it receives the block. A comparison that matches while such a hold waits asks for a full check at once. The later release carries `hold_ended`; it closes the incident and lifts nothing on the main server.
 - **After `restored`:** hold blocks that the Auditor lost with the restore are accepted again when their signatures are valid. A lost case hold is placed again.
 
 **Blocks lost with a restore of the Auditor (ADR-034).**
@@ -748,7 +752,7 @@ Two commands and a file between them. The Auditor server opens no new connection
 2. `ledger.ReadCopy`: statement signature, then each block's number, chain link and receipt, then count and root.
 3. One transaction under the ledger lock:
    - the database's blocks must be the first blocks of the copy, byte for byte;
-   - each missing block is judged as `rebuild` judges a stored block (officers' signatures, roles, order, data rules; `hold.placed` against the Auditor's key);
+   - each missing block is judged as `rebuild` judges a stored block (officers' signatures, roles, order, data rules; `hold.placed` and `hold.ended` against the Auditor's key);
    - blocks are added with the ledger's one insert statement, then receipts, rows of named files, user rows, case rows;
    - files that an erasure removed are recorded in `erased_files`;
    - the audit numbering is moved past the highest number the Auditor holds, and one entry `ledger.putback` is queued.
@@ -878,7 +882,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | any | `case.reopened` | DSC | Lab Manager | Amended report (FR-WF-16). `{items, reason}`. Released or closed, not on hold; each item had a released report and is reported, re-sealed, returned or kept. The items go to Verified, the case to In examination |
 | — | `case.retention_set` | DSC | Lab Manager | Retention period of a case, from acceptance on; never shortened |
 | — | `erasure.ordered` | DSC, two signatures | Lab Manager, then a Team Lead | Closed case, not on hold; the case becomes erased (section 10.4) |
-| — | `hold.placed`, `incident.restored`, `hold.released` | DSC (`hold.placed` signed with the Auditor server's key) | Auditor server; Auditor; Auditor and Lab Manager | §7 |
+| — | `hold.placed`, `hold.ended`, `incident.restored`, `hold.released` | DSC (`hold.placed` and `hold.ended` signed with the Auditor server's key) | Auditor server; Auditor server; Auditor; Auditor and Lab Manager | §7 |
 | — | `user.proposed`, `user.confirmed` | DSC | Super Admin; Lab Manager | The Auditor confirms changes to the Lab Manager. For the Super Admin's own record, the Lab Manager proposes and the Auditor confirms. With `reset` and `reason` it is a reset of sign-in (FR-ADM-04, ADR-042): the record must be the one in force and active; not during installation |
 | — | `account.renewed` | DSC | The officer alone | A new password or authenticator of the own account (D-75, ADR-042). Data: `factor`. Changes no user record; the stored account then names this block. Not during installation |
 | — | `maintenance.opened`, `maintenance.closed` | DSC | Auditor and Lab Manager | §7.5 |

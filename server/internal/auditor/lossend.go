@@ -145,6 +145,9 @@ func (a *Auditor) noteWhole(ctx context.Context, tx *sql.Tx, n int64, v *mainVie
 }
 
 // waitsForCheck tells whether a hold for a loss has no full check yet that found the records back.
+//
+// limit: while blocks are back without their receipts, a full check follows every comparison (30 s). put-back
+// brings both in one transaction.
 func (a *Auditor) waitsForCheck(ctx context.Context) (yes bool, err error) {
 	err = a.conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM (`+lastingLosses+`) l
 		JOIN public.holds h ON h.alert_no = l.alert_no AND h.case_ref = l.case_ref

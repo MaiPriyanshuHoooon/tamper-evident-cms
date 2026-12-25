@@ -10,7 +10,7 @@
 - **The file is signed by the Auditor:** each receipt covers its block, and one statement covers the number of blocks, their Merkle root, the highest audit number and the account set-ups. The statement is needed because a block can have no receipt.
 - **The main side trusts nothing it can check.** The database must be an exact beginning of the copy. Every block passes the checks of a rebuild, officers' signatures included. One failure changes nothing.
 - **Only additions.** Blocks go in by the ledger's own insert, in one transaction with their rows, so the command log shows a normal recorded change.
-- **The hold is untouched.** It ends with a full check that matches and the two signatures.
+- **The hold is untouched.** It ends with a full check that matches and the two signatures. Changed by ADR-045: the hold ends by itself then, and the signatures follow.
 - **Numbers are not used again** (audit log, sign-ins).
 - **What no record holds is lost** and is listed in the installation guide, section 13.
 

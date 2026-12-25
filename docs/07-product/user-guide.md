@@ -214,7 +214,7 @@ The screens show the records of the system. No list is split into pages by the s
   - "did not pass its check": a record or a file is not as it was recorded, or a file is missing. Tell the Lab Manager.
   - "The Auditor server cannot be reached": try again later. Tell your administrator if it continues.
   - "A record of this case has not reached the Auditor server yet": wait a few minutes and try again. After 5 minutes of waiting an alert is recorded.
-  - "The case is on hold": no action can be taken on it. No step is saved, nothing is released and no lock PIN is shown. Tell the Lab Manager. A change of the records outside the system was found, in this case or in the whole ledger. Work starts again after the Auditor and the Lab Manager have released the hold.
+  - "The case is on hold": no action can be taken on it. No step is saved, nothing is released and no lock PIN is shown. Tell the Lab Manager. A change of the records outside the system was found, in this case or in the whole ledger. Work starts again after the Auditor and the Lab Manager have released the hold. After a restore of the main server it can start again before they sign (section "After a restore of the main server").
   - "A record was added while the case was being checked": open the page again and repeat.
 - A receipt of an uploaded evidence file is also stopped if the stored file has changed. Record the difference instead.
 - **When a signed step is refused because a record was changed.** Before any step is saved, the system compares what it holds about the case, and about the officers the step names, with the ledger. If something was changed outside the system, the step is not saved. The message says the case "did not pass its check"; it is the same message as on opening a case. Do not sign again and do not try another way. Tell the Lab Manager. The refusal is recorded, the Auditor server is told, and the changed record is left as it is.
@@ -492,6 +492,7 @@ You sign in on the Auditor server, at its own address, with your user ID, a pass
   3. Tick that you have read the record and select **Sign with DSC and release the hold**. The server refuses while the difference is still there: a full check must have run after the hold, and a changed file must have been read again and found good.
   4. The Lab Manager then signs on the main server. The hold ends only then.
   - If an officer who signed was switched off meanwhile, the server says to prepare the release again.
+  - **Work goes on, signatures missing:** the hold ended by itself after records lost in a restore were put back. Write the incident record and sign as above. The incident stays open until both have signed.
   - After a restore of the Auditor server, wait until the lost records have arrived before you prepare the release.
 - **Audit log:** every action and refused attempt, with filters for date, role and result. Select a time to see the details of the entry. Nothing can be edited.
 - **Verify a case:** write the case reference and select **Check this case**. The Auditor server checks that one case from its own copy. You see five results, each with its time: the blocks, the signatures and receipts, the proof against the last checkpoint, the case tables of the main server and the files.
@@ -588,8 +589,10 @@ The key that opens the backups is with you. Without it no backup can be opened.
 
 ### After a restore of the main server
 When the main server is restored from a backup, the named server person puts the newer records back from the Auditor server (installation guide, section 13).
-1. Until both of you have released the hold, no step on a case is accepted.
-2. Lab Manager and Auditor: release the hold as after any hold. The page can ask for your signature more than once: once for the whole ledger and once for each case held.
+1. Until the hold ends, no step on a case is accepted. It ends by itself when every record is back and the Auditor server's full check matches. The pages then say **Work goes on, signatures missing**.
+2. Lab Manager and Auditor: you still sign the incident, as after any hold. The page can ask for your signature more than once: once for the whole ledger and once for each case held. The alert stays until you have signed.
+   - If anything else differs, or another hold stands, the hold does not end by itself. It is then released only by your two signatures.
+   - This is not a release. The court package, its certificate and `cms-verify` say that the signatures are missing.
 3. Every officer signs in again. Look at your last actions. Do a missing one again.
 4. You may have to **set your password and authenticator again**, if you set them shortly before the restore. The server person tells you.
 5. A case that was typed but not registered is gone: type it again. An upload that no record names yet is made again.

@@ -58,6 +58,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Held block**: a block of a case on hold. The Auditor keeps it and gives no receipt until the release.
 - **Hold** [L 05]: a state kept on the Auditor server, not in the main database. The main server asks before every step. It is released only when the Auditor and the Lab Manager both sign.
 - **Hold list** [L 37]: the Auditor's signed statement of what is on hold. The main server keeps the last one, and goes by it when the Auditor cannot be reached.
+- **Hold that ended by itself**: a hold for records lost at the end of the ledger, as after a restore, that stopped refusing work because every record is back and matches. It is not a release: the incident stays open until both officers have signed.
 - **Hourly check** [L 05]: the Auditor recalculates the chain, the Merkle root and every new signature, compares the case tables with the ledger, and compares all with its own copy.
 - **Quick comparison** [L 17]: every 30 seconds the Auditor compares the block codes and case tables of the main server with its own copy.
 - **Waiting block** [L 11]: a block on the main server that the Auditor has not received yet. It is judged before its rows are expected.

@@ -1258,7 +1258,7 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 - Tried on test data of 232 MB (Server 1) and 334 MB (Auditor): the backups took 3 and 7 seconds, each drill under 5 seconds. Real data will differ. **Not tried:** two real machines.
 
 **Restoring the main server**
-**Use the newest backup, and know what it lacks.** A record made after the backup was made is not in it. The Auditor server still has its block, names it as missing and holds the **whole ledger**. Step 6 puts such records back from the Auditor's copy. The restore is an incident: write the incident record, and release the hold only as said below.
+**Use the newest backup, and know what it lacks.** A record made after the backup was made is not in it. The Auditor server still has its block, names it as missing and holds the **whole ledger**. Step 6 puts such records back from the Auditor's copy. When all are back and match, the hold ends by itself (step 8). The restore is an incident: the Auditor and the Lab Manager write and sign the incident record all the same.
 
 **Do not start `cms-server` between the restore and step 6.** A server that runs writes new records under the numbers of the missing ones. Then nothing can be put back: restore the backup again. The one exception is under "The database is ahead of the Auditor" below.
 
@@ -1286,16 +1286,20 @@ sudo -u postgres psql -c "CREATE DATABASE cms_setup"
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms_setup"
 sudo -u postgres psql -c "DROP DATABASE cms_setup"
 
-sudo -u postgres psql -c "CREATE DATABASE cms"
-sudo -u postgres pg_restore --exit-on-error -d "host=/var/run/postgresql dbname=cms" cms.dump
-sudo -u postgres psql -d cms -v ON_ERROR_STOP=1 -f sessions.sql
+sudo -u postgres psql -c "CREATE DATABASE cms_restore"
+sudo -u postgres pg_restore --exit-on-error -d "host=/var/run/postgresql dbname=cms_restore" cms.dump
+sudo -u postgres psql -d cms_restore -v ON_ERROR_STOP=1 -f sessions.sql
+sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms_restore"
+sudo -u postgres psql -c "ALTER DATABASE cms_restore RENAME TO cms"
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms"
 ```
+- **Why another name first:** the Auditor server reads the database `cms` every 30 seconds. A half-restored `cms` is one more difference, and the hold then does not end by itself.
+- The second `bootstrap` puts the health figures on the name `cms` again.
 - Put `cms.dump` and `sessions.sql` where the account `postgres` can read them (`sudo chown postgres cms.dump`).
 - Stop at the first error: a command after a failed one can seem to succeed on the old database.
-- The last command gives the database its access rules and its health figures again. `sessions.sql` is the file of section 6.1.
+- `bootstrap` gives the database its access rules and its health figures again. `sessions.sql` is the file of section 6.1.
 - On a new server, then set the passwords (section 6.3), make the Super Admin accounts (section 6.2) and apply section 8. On the same server they are still there.
-- Tried on PostgreSQL 16 as the superuser, on a new test server and on a closed server with its database renamed. **Not tried:** with the emergency account.
+- Tried on PostgreSQL 16 as the superuser, on a new test server and on a closed server with its database renamed, restoring straight into `cms`. **Not tried:** restoring as `cms_restore` and renaming it, and with the emergency account.
 - Delete `cms.dump` after the restore.
 
 5. Restore the key files, and the evidence files if they are lost (section 10.5). The folder of the evidence files must be mounted, with its mark `.cms-evidence-store`. Mount the second store too, and see that `/etc/cms/cms-server.json` holds the entry `second_storage` (section 10.3). If a record names a file that the storage does not hold, `put-back` takes its size from the second store. That size can never be corrected, so `put-back` refuses when the entry is missing.
@@ -1314,7 +1318,9 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
    - It changes nothing that is there. It adds the missing blocks with their first signatures and receipts, and then the case, item and user records that they give. All of it is added, or nothing.
    - Run it again if you are not sure. When nothing is missing it says so.
 7. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour.
-8. Release the hold, if one stands, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released.
+8. **The hold ends by itself** when every block of the Auditor's copy is back and a full check matches. The Auditor server asks for that check after its next comparison, so this takes a few minutes at most on a small ledger. The pages then say "Work goes on, signatures missing".
+   - It does so only when nothing but missing records at the end was ever found. A changed or extra record or row, another hold, a restore of the Auditor server, or a refused or late block while it stood: the hold stays until the two signatures.
+9. **Sign the incident**, whether the hold ended or not, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released. The alert stays until then.
 9. After the release, if the output named files of erased cases, or an erasure was ordered after the backup, run `cms-server erase` (user guide, section 3).
 
 **If `put-back` refuses, it changes nothing.** It names the block.
