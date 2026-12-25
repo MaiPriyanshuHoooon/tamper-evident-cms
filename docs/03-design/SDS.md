@@ -1030,7 +1030,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 
 ## 12. Security design
 - **Passwords:** Argon2id. At most 4 password checks run at once, so they use at most 256 MiB.
-- **Sign-in challenge:** `cms-sign-in:v2:`, the purpose (`sign-in` or `set-up`), the address of the server's pages, and 64 random hexadecimal characters. The signing program takes it only from a page of that address, and shows both (ADR-040). It works once, for 10 minutes; any attempt uses it up. At most 50 are open for one address and 10,000 in all. A new one is then refused; none already given is removed.
+- **Sign-in challenge:** `cms-sign-in:v2:`, the purpose (`sign-in` or `set-up`), the address of the server's pages, and 64 random hexadecimal characters. The signing program takes it only from a page of that address, and shows both (ADR-040). It works once, for 10 minutes; any attempt uses it up. At most 50 are open for one address and 10,000 in all. A new one over the 50 is refused. When the 10,000 are full, the oldest challenge of the address that holds the most makes room for an address that holds fewer; when no address holds more than one, a new one is refused. Every count by address, here and in the limits below, takes all IPv6 addresses of one /64 as one address.
 - **Limits on wrong attempts**, each counted over 15 minutes:
 
 | Attempt | Counted for | Limit |
