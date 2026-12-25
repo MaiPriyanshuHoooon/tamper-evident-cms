@@ -92,8 +92,48 @@ type namedFile struct {
 	// done says that every case that names the file has an erasure order that this server has receipted and that
 	// counts (FR-RET-02, workflow.OrderCounts). A store can then rightly be without it.
 	done bool
-	// erased says done, and that the file is no court order: it is not looked for, and raises nothing when gone.
+	// erased says done, and that the file is no court order: it raises nothing when gone (see mayBeGone).
 	erased bool
+	// heldSince is when the oldest hold that lasts, of a case that names the file or of the whole ledger, began; zero
+	// without one.
+	heldSince time.Time
+}
+
+// mayBeGone gives the files that one of the two stores can rightly be without: the erased ones, but for those that
+// were read there as good after a hold of one of their cases began. cms-server erase removes no file of a held case,
+// so such a file was removed by somebody else.
+//
+// limit: a file removed by hand after the hold began and before the first nightly run that reads it is not told from
+// one that was erased before the hold.
+func (a *Auditor) mayBeGone(ctx context.Context, second bool, named map[string]namedFile) (map[string]bool, error) {
+	gone := map[string]bool{}
+	held := false
+	for sha, f := range named {
+		if f.erased {
+			gone[sha] = true
+			held = held || !f.heldSince.IsZero()
+		}
+	}
+	if !held {
+		return gone, nil
+	}
+	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+		var sha []byte
+		var at time.Time
+		if err := rows.Scan(&sha, &at); err != nil {
+			return err
+		}
+		name := hex.EncodeToString(sha)
+		if since := named[name].heldSince; !since.IsZero() && at.After(since) {
+			delete(gone, name)
+		}
+		return nil
+	}, `SELECT sha256, max(time) FROM public.file_checks WHERE sha256 IS NOT NULL AND second = $1 AND result = $2
+		GROUP BY sha256`, second, resultOK)
+	if err != nil {
+		return nil, fmt.Errorf("read the earlier checks: %w", err)
+	}
+	return gone, nil
 }
 
 // CheckFiles is one night's run over the folder dir, and over SecondDir when it is set. It holds no lock and no
@@ -174,12 +214,16 @@ func (a *Auditor) dueInStore(ctx context.Context, dir string, second bool, named
 	if err != nil {
 		return nil, nil, err
 	}
+	gone, err := a.mayBeGone(ctx, second, named)
+	if err != nil {
+		return nil, nil, err
+	}
 	// Of the storage, every named file is looked at, and any other file in it. Of the second store, the named
 	// files that are in it; a missing one is reported below.
 	var all, absent, others []string
 	for sha, f := range named {
 		switch {
-		case f.erased && !there[sha]:
+		case gone[sha] && !there[sha]:
 		case !second || there[sha]:
 			all = append(all, sha)
 		case a.now().Sub(f.since) > copyWait && last[sha].result != whatMissing:
@@ -259,7 +303,11 @@ func (a *Auditor) readFiles(ctx context.Context, pace *storage.Pace, dir string,
 			if now == nil {
 				return out, "", err
 			}
-			if now[sha].erased {
+			gone, err := a.mayBeGone(ctx, second, now)
+			if err != nil {
+				return out, "", err
+			}
+			if gone[sha] {
 				continue
 			}
 		}
@@ -459,6 +507,10 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 	if err != nil {
 		return nil, fmt.Errorf("read the stored blocks: %w", err)
 	}
+	holds, err := readHolds(ctx, a.conn)
+	if err != nil {
+		return nil, err
+	}
 	for name, byCase := range since {
 		refs := slices.Sorted(maps.Keys(byCase))
 		live := slices.DeleteFunc(slices.Clone(refs), func(ref string) bool { return erased[ref] })
@@ -471,6 +523,12 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 		for _, ref := range f.cases {
 			if at := byCase[ref]; f.since.IsZero() || at.Before(f.since) {
 				f.since = at
+			}
+		}
+		for _, h := range holds { // the oldest first
+			if h.Released.IsZero() && (h.CaseRef == wholeLedger || slices.Contains(refs, h.CaseRef)) {
+				f.heldSince = h.Since
+				break
 			}
 		}
 		named[name] = f

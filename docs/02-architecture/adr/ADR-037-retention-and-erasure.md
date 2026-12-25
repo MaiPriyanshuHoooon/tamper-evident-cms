@@ -20,6 +20,7 @@
 - **A broken connection** that held the ledger lock stops the removal.
 - **A file that several cases name** goes only when each of them has an order. The file of a court order stays. The case page counts every file of the case that is still stored, so a case is called erased only when none is left.
 - **The Auditor excuses a missing file** only by its own copy of receipted orders of every case that names it. The main server cannot tell it to. An order that the command refuses for the day of its receipt excuses nothing: its files are looked for as for any case. The command, `put-back` and the Auditor use one rule (`workflow.OrderCounts`), with the time in the receipt.
+- **Under a hold** the Auditor expects each file of the held case that it has read as good since the hold began, erased or not: the command removes nothing of a held case. A file removed between the start of a hold and the first nightly check after it is not told apart.
 - **What stays:** the ledger, receipts, rows of files and fingerprints. The court package of an erased case is made without files, and `cms-verify` says so.
 - **Media:** the software deletes files and records which method was ordered (NIST SP 800-88: clear, purge, destroy) and by whom. It does not claim to clear or destroy a disk.
 - **Downloads** and the court package give no file from the moment of the order.

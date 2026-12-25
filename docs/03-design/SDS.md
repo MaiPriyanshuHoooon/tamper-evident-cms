@@ -895,7 +895,7 @@ Each action makes exactly one block. One signature covers everything on the scre
   - The nightly copy skips a noted file that is in neither store, and says how many it skipped.
   - The case page counts the files named by the case's own blocks, without the court order, that are still in the storage. No block of another case is read for it.
 - A new block that names a file is refused when the file is not in the storage, since the row of `files` stays after an erasure. The same is refused at prepare, before anybody signs (422 `file`).
-- The Auditor does not report a file as missing when every case that names it has an erasure order that the Auditor has receipted, by its own blocks, and that counts: for `period_over`, the IST day of the receipt is after `keep_until` (the rule of step 1 and of `put-back`). Court order files are still looked for.
+- The Auditor does not report a file as missing when every case that names it has an erasure order that the Auditor has receipted, by its own blocks, and that counts: for `period_over`, the IST day of the receipt is after `keep_until` (the rule of step 1 and of `put-back`). Court order files are still looked for. While a hold lasts, an erased file that was read as good in a store after the hold began is expected there again.
 
 ## 11. Interfaces
 - **Command of `cms-auditor` after its database was restored:** `restored -config <file>` (§7.1).
