@@ -22,9 +22,8 @@ import (
 //   - A review returns only reopened items.
 //   - At the new release each reopened item takes back the state it had before (reported, re-sealed, returned or
 //     kept), and the case state follows: nothing is re-sealed or returned twice.
-//   - While reopened: corrections stay refused (SDS 3.5: after release nothing), and a reopened item cannot be
-//     given to another analyst (that would lead to a receipt of a device that may have left) or have its lock
-//     code shown.
+//   - While reopened: corrections stay refused (SDS 3.5: after release nothing). A reopened item can be given to
+//     another analyst, who works from the stored image, and its lock code can be shown (D-77, reopenanalyst_test.go).
 
 const (
 	reopenWhy = "The court asked for the deleted messages also."
@@ -203,28 +202,11 @@ func TestApply_WhileReopenedNothingElseOfTheCaseIsOpenedAgain_FR_WF_16_FR_LED_05
 	e.closedDevices(recvA)
 	e.mustApply(dsc(t, lm, recvA, "case.reopened", reopenData(reopenWhy, "M-1")))
 	e.refusedRows(dsc(t, lm, recvA, "record.corrected", map[string]any{}), workflow.ErrOutOfOrder)
-	e.refusedRows(reassign(t, recvA, absentData(an2.ID, "On leave", "M-1"), tl, an2), workflow.ErrOutOfOrder)
 	// The IO may still fetch the report that was released; the old one stays.
 	e.mustApply(sess(t, io, recvA, "report.downloaded", goodRelease()))
 	if workflow.CheckRole("case.reopened", auth.Auditor) == nil {
 		t.Error("the Auditor may reopen a case")
 	}
-}
-
-func TestRevealSecret_RefusedForAReopenedItem_FR_WF_16_FR_ITEM_05(t *testing.T) {
-	e := newEnv(t)
-	k := secretsKey(t)
-	e.storeReportFiles()
-	e.registerLocked(k, recvA)
-	e.examine(recvA)
-	for _, m := range []string{"M-1", "M-2"} {
-		e.mustApply(dsc(t, an, recvA, "item.imaged", imagedData(m, photoABC, photoABC)))
-		e.mustApply(dsc(t, an, recvA, "report.signed", goodReport(m)))
-	}
-	e.mustApply(dsc(t, tl, recvA, "review.approved", approveData()))
-	e.mustApply(dsc(t, lm, recvA, "report.released", goodRelease()))
-	e.mustApply(dsc(t, lm, recvA, "case.reopened", reopenData(reopenWhy, "M-1")))
-	e.notRevealed(k, revealBlock(t, an, recvA, "M-1"), workflow.ErrOutOfOrder)
 }
 
 // A block that did not come through Apply is judged by Rebuild (and by the Auditor, which uses the same checks).

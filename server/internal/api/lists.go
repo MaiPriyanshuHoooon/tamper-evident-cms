@@ -532,7 +532,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) 
 			back++
 		}
 		// Before review, a case whose items have an analyst may have that analyst changed (FR-WF-04).
-		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) && c.reopened == nil &&
+		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) &&
 			slices.ContainsFunc(c.items, func(i listedItem) bool { return i.analyst != "" }) {
 			reassign = append(reassign, m{"case_ref": c.ref, "title": c.title})
 		}
@@ -612,7 +612,7 @@ func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, erro
 			if !analystCanWork(c, i) {
 				continue
 			}
-			work := m{"case_ref": c.ref, "mark": i.mark, "lock_held": i.lockHeld && c.reopened == nil, "steps": itemSteps(c, i)}
+			work := m{"case_ref": c.ref, "mark": i.mark, "lock_held": i.lockHeld, "steps": itemSteps(c, i)}
 			if !c.onHold && next == nil {
 				next = work
 			} else if c.onHold && heldNext == nil {

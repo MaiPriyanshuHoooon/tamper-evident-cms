@@ -13,7 +13,8 @@
 - **Who signs the report,** first or amended: the analyst of the latest assignment or change of analyst of the item. An officer named only for re-sealing never examined it, so a reopening ends that naming. The check of the server, the pages, a rebuild and the Auditor read it in one place (`assignedAnalysts`).
 - **No exception for older records:** the rule was made before the system was used for any case, so no saved record follows an older one. `cms-verify` does not judge who the analyst was.
 - **The new report file** is in no `report.signed` block of the case before the reopening, as report or log, of any item. A report signed before the reopening is refused as the log too. A tool log may still be named again as the log.
-- **While reopened:** no correction, no change of analyst, no lock code. The IO keeps the last released report.
+- **While reopened:** no correction. The IO keeps the last released report.
+- **Another analyst and the lock code** (changed by D-77): the Team Lead can change the analyst of a reopened item, who works from the stored image and receives nothing. The present analyst can have the lock code shown again.
 - **The court package** holds every released report of every release, with its version. A report signed and not released is not in it.
 - **The certificate** of a reopened case says when it was reopened (block, date, items), whether the amended report is released, and marks each listed version `current` or `replaced`. The text of other cases is unchanged.
 - **The check program** finds a missing earlier version from the case's own blocks.
@@ -21,5 +22,5 @@
 ## Consequences
 - An amended report cannot be taken back. A wrong reopening ends only with a new report and release.
 - After the amended release, the item's analyst re-seals a device that is not yet re-sealed. If that analyst is absent again, the Team Lead names another officer again.
-- If the analyst of a reopened item can no longer sign, the case cannot go on: a change of analyst is refused. This is left open.
+- If the analyst of a reopened item can no longer sign, the Team Lead names another, with the reason (D-77).
 - The system does not record what an amended examination worked from. For a returned item, the laboratory decides and says so in the report.

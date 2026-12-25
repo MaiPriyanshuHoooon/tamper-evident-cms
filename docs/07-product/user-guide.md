@@ -383,7 +383,9 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
   - You cannot reopen a case for which you were the IO.
   - The chosen items go back to the analyst who was assigned to them. An officer named only for re-sealing does not sign the amended report. The other items do not change.
   - The analyst signs a new report file and states **What changed in this version**. A file signed for the case before the reopening is refused as the new report, and an earlier report is refused as the tool log. If the tool was not run again, name the same tool log as before. The Team Lead and you review it, and you release the case again.
-  - Until then no correction, change of analyst or lock code is possible for the case. The IO keeps the last released report.
+  - Until then no correction is possible for the case. The IO keeps the last released report.
+  - If the analyst has left or is absent, the Team Lead names another analyst for the item: **Team** → **Change analyst**. The device need not come back. The new analyst examines the stored image, signs the amended report in his or her own name and states what changed.
+  - The analyst who has a reopened item can reveal its lock PIN again from **My queue**.
 
 - **Retention period:** the last day on which the files of a case are kept.
   1. Open the case from **Dashboard** (**Items**, or **Reopen** for a closed case).

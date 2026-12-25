@@ -281,11 +281,11 @@ func Next(s State, a Action) (State, error) {
 	if s.Held {
 		return State{}, fmt.Errorf("%w: %s", ErrHeld, a.Name)
 	}
-	// While a case is reopened only a new report is made: no record is corrected, no item is given to another
-	// analyst and no lock secret is shown. The released report can still be downloaded.
+	// While a case is reopened only a new report is made: no record is corrected. A reopened item can still be
+	// given to another analyst, and its lock secret shown (D-77). The released report can still be downloaded.
 	reopened := len(s.Reopened) > 0
 	switch {
-	case reopened && (a.Name == actionCorrected || a.Name == actionReassigned || a.Name == actionRevealed):
+	case reopened && a.Name == actionCorrected:
 		return State{}, fmt.Errorf("%w: %s on a reopened case", ErrOutOfOrder, a.Name)
 	case a.Name == actionDownloaded && reopened:
 	case !slices.Contains(r.cases, s.Case):
@@ -323,6 +323,9 @@ func Next(s State, a Action) (State, error) {
 		to := r.to
 		if a.Upload && r.uploadTo != "" {
 			to = r.uploadTo
+		}
+		if reopened && a.Name == actionReassigned {
+			to = "" // the new analyst works from the stored image, so there is nothing to receive
 		}
 		for _, m := range a.Items {
 			if _, again := s.Reopened[m]; reopened && !again {

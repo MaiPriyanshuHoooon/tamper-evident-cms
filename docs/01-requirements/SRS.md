@@ -81,7 +81,7 @@ Why each requirement was added after the first review, and why some points were 
 | FR-WF-14 | Step 12: the IO signs for each returned item. The case closes when every item is returned, or the Lab Manager has signed the reason for keeping it. Uploaded files are not returned. Who handed the item over is recorded | P1 | Test |
 | FR-WF-17 | After a fingerprint mismatch, let the Lab Manager sign an item as "Not examined" with the reason; it counts as finished for FR-WF-12 | P1 | Test |
 | FR-WF-18 | Let the Lab Manager and a new IO sign a change of IO for a case, and let the Team Lead give re-sealing to another analyst when the first is absent | P1 | Test |
-| FR-WF-16 | Allow the Lab Manager to reopen a released case for an amended report. The old report stays, and the new version states what changed | P2 | Test |
+| FR-WF-16 | Allow the Lab Manager to reopen a released case for an amended report. The old report stays, and the new version states what changed. A returned device is not received again. The Team Lead can name another analyst for a reopened item (FR-WF-04), who works from the stored image and signs in his or her own name. The lock secret can be shown again to the present analyst of a reopened item (FR-ITEM-05). The IO downloads only the latest released report; the court package holds every version | P2 | Test |
 
 ### 3.4 Hash-chained ledger and Merkle trees (LED, MRK)
 | ID | The system shall | Phase | Check |

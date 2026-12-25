@@ -67,6 +67,11 @@ export function AnalystChangeView({ data, analysts, forms, set }: {
       </PageHead>
       {data.on_hold && <HeldBanner />}
       <div className="stack">
+        {data.reopened && (
+          <Note icon="info">
+            This case is reopened for an amended report. The device need not come back: the new analyst examines the stored image, signs the amended report in his or her own name and states what changed.
+          </Note>
+        )}
         {data.items.filter((i) => i.status !== "removed").map((i) => {
           const form = forms[i.mark] ?? emptyChange();
           const body = analystChangeData(i.mark, form);

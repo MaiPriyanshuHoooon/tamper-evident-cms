@@ -41,6 +41,12 @@ describe("change of analyst", () => {
     expect(page).toContain("Bina Roy");
     expect(page).not.toContain('value="u-an"');
   });
+
+  it("says in a reopened case that the device need not come back (F10.6)", () => {
+    expect(html(<AnalystChangeView data={data} analysts={analysts} forms={{}} set={noop} />)).not.toContain("need not come back");
+    const reopened: CaseRecord = { ...data, reopened: { items: ["A"], reason: "More asked for" } };
+    expect(html(<AnalystChangeView data={reopened} analysts={analysts} forms={{}} set={noop} />)).toContain("The device need not come back");
+  });
 });
 
 describe("a correction of what a case or device is", () => {

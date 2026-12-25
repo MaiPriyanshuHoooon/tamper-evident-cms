@@ -888,7 +888,9 @@ Each action makes exactly one block. One signature covers everything on the scre
 - A case **on hold** refuses every action except the three hold actions (FR-WF-10).
 - The Auditor checks role, case, state and time for every action (FR-AUD-11). For a session action there is no signature to check; a block marked "session" for a DSC action is refused (§3.6).
 - **Amended report (FR-WF-16, ADR-036):** `case.reopened` moves the named items back to Verified. The old report stays, and the new version says what changed.
-  - While reopened, `record.corrected`, `item.reassigned` and `secret.revealed` are refused, and so is every item action on an item that was not named. The case state is derived from the named items only.
+  - While reopened, `record.corrected` is refused, and so is every item action on an item that was not named. The case state is derived from the named items only.
+  - A reopened item can be given to another analyst by `item.reassigned`, with the same signers as always. The item stays Verified: nothing is received again, and the new analyst works from the stored image.
+  - `secret.revealed` is in order for a reopened item before its new report, for the analyst who has it now. The sealed value is stored add-only, so it is still there.
   - The reopening ends a naming for re-sealing: the report of a reopened item is signed by the analyst of its latest `items.assigned` or `item.reassigned`.
   - `report.signed` then carries `changes`, one text for each reopened item. The new report file is in no earlier `report.signed` block of the case, as report or log, and no file named is an earlier report. An unchanged tool log may be named again as the log (D-72).
   - `report.released` lists every item: the named ones with their new report, the others as last released. It gives each item back its earlier custody state.
