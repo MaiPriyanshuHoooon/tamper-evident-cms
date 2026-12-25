@@ -74,7 +74,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Migration** [L 18]: one numbered SQL file that changes the database's structure. Applied once, in order, and never edited afterwards.
 - **Mismatch (item)**: a seal number or fingerprint that differs from the recorded one. The step is refused, and the analyst signs a record of both values.
 - **Module / feature**: a module is a group of features (e.g. M1 Ledger); a feature is one ticket. The user reviews every feature, then every module.
-- **Not examined**: an item the Lab Manager has signed as not examined, after a mismatch. It does not hold back the report. After release it is still returned or kept.
+- **Broken seal**: a seal with the registered number that is not intact at receipt. It is recorded with a note and a photograph, and the Lab Manager decides whether work goes on.
+- **Not examined**: an item the Lab Manager has signed as not examined, after a mismatch or a broken seal. It does not hold back the report. After release it is still returned or kept.
 - **Orchestrator**: the main Opus 5.6 session; plans, splits work, briefs subagents and logs everything in `REVIEW.md` for the user's review.
 - **Part A / Part B**: the two halves of the Section 63 certificate. Part A is by the person in charge of the source of the record; Part B is by the expert.
 - **Phases (P1–P3)**: P1 MVP, P2 court and pilot, P3 retention. Build phases B0–B7 are the order of work.

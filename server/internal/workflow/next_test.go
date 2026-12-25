@@ -58,7 +58,7 @@ var (
 // actions are not case actions and are refused as unknown, see TestNext_UnknownAction).
 var allActions = []string{
 	"case.registered", "case.resubmitted", "case.rejected", "case.accepted", "items.assigned", "item.reassigned",
-	"items.received", "item.imaged", "item.mismatch", "item.not_examined", "report.signed", "review.approved",
+	"items.received", "item.imaged", "item.mismatch", "item.not_examined", "item.seal_accepted", "report.signed", "review.approved",
 	"review.returned", "report.released", "final.returned", "report.downloaded", "item.reseal_assigned",
 	"items.resealed", "item.kept", "items.returned", "case.io_changed", "secret.revealed", "comment.added",
 	"record.corrected", "case.reopened", "case.retention_set", "erasure.ordered",

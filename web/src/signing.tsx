@@ -4,7 +4,9 @@
 import { useState } from "react";
 import type { Receiving, Returning } from "./api";
 import { formatDateTime } from "./format";
+import { Area, FilePick, print } from "./forms";
 import { Icon } from "./icons";
+import type { Attached } from "./intakeData";
 import { MismatchSign, Uploads } from "./receiveExtra";
 import { SignButton } from "./sign";
 import { Status } from "./status";
@@ -13,25 +15,51 @@ import { Card, Choice, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 export interface Seen {
   seal: string;
   intact: "" | "yes" | "no";
+  /** What the analyst saw and photographed, of a broken seal at receipt. */
+  note?: string;
+  photos?: Attached[];
 }
 export type SeenByMark = Record<string, Seen>;
 const NOT_SEEN: Seen = { seal: "", intact: "" };
 
-/** A seal that is broken or differs is a mismatch, which is not recorded from these screens. */
-export const seenDiffers = (registered: string, s: Seen) => s.intact === "no" || (s.seal !== "" && s.seal !== registered);
+/** A seal that is broken or differs: the IO does not sign for such an item. */
+export const seenDiffers = (registered: string, s: Seen) => s.intact === "no" || numberDiffers(registered, s);
+export const numberDiffers = (registered: string, s: Seen) => s.seal !== "" && s.seal !== registered;
+/** A broken seal with the right number is recorded at receipt and waits for the Lab Manager (FR-WF-05). */
+export const sealBroken = (registered: string, s: Seen) => s.intact === "no" && s.seal === registered;
+
+/** The seal of one receipt, or null until it is checked and, when broken, noted and photographed. */
+export function sealOf(registered: string, s: Seen) {
+  const checked = { seen: s.seal, registered };
+  if (s.seal !== registered) return null;
+  if (s.intact === "yes") return { intact: true, ...checked };
+  const note = s.note?.trim();
+  if (s.intact !== "no" || !note || !s.photos?.length) return null;
+  return { intact: false, ...checked, note, photographs: s.photos.map((p) => print(p.sha256)) };
+}
+
+export function BrokenSeal({ mark, seen, onSeen }: { mark: string; seen: Seen; onSeen: (s: Seen) => void }) {
+  const photos = seen.photos ?? [];
+  return (
+    <div className="form one">
+      <Note icon="warning">The seal of item {mark} is broken. Say what you see and attach a photograph. The work on this item waits until the Lab Manager decides.</Note>
+      <Area label={`What you see on the seal of item ${mark}`} value={seen.note ?? ""} set={(note) => onSeen({ ...seen, note })} />
+      <FilePick label={`Attach photograph of the seal of item ${mark}`} files={photos}
+        onPicked={(f) => onSeen({ ...seen, photos: [...photos.filter((p) => p.sha256 !== f.sha256), f] })}
+        onRemove={(sha256) => onSeen({ ...seen, photos: photos.filter((p) => p.sha256 !== sha256) })} />
+    </div>
+  );
+}
 
 /** The data of items.received for the devices, or null until every one matches. */
 export function receiveData(r: Receiving, seen: SeenByMark) {
   const items = r.items.filter((i) => !i.upload);
-  const complete = items.every((i) => {
-    const s = seen[i.mark] ?? NOT_SEEN;
-    return s.seal !== "" && s.intact === "yes" && !seenDiffers(i.seal_no, s);
-  });
-  if (!complete || items.length === 0) return null;
+  const seals = items.map((i) => ({ mark: i.mark, seal: sealOf(i.seal_no, seen[i.mark] ?? NOT_SEEN) }));
+  if (items.length === 0 || seals.some((r) => !r.seal)) return null;
   return {
     items: items.map((i) => i.mark),
     handed_over_by: { name: r.handed_over_by },
-    receipts: items.map((i) => ({ mark: i.mark, seal: { intact: true, seen: seen[i.mark]?.seal ?? "", registered: i.seal_no } })),
+    receipts: seals,
   };
 }
 
@@ -66,10 +94,17 @@ export function ReceiveView({ data, seen, onSeen }: { data: Receiving; seen: See
                   onChange={(intact) => onSeen(i.mark, { ...of(i.mark), intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
               ),
             },
-            { head: "Check", cell: (i) => (seenDiffers(i.seal_no, of(i.mark)) ? <Status kind="mismatch" label="Does not match" /> : "") },
+            {
+              head: "Check",
+              cell: (i) => (numberDiffers(i.seal_no, of(i.mark)) ? <Status kind="mismatch" label="Does not match" />
+                : sealBroken(i.seal_no, of(i.mark)) ? <Status kind="mismatch" label="Seal broken" /> : ""),
+            },
           ]}
         />
-        {items.some((i) => seenDiffers(i.seal_no, of(i.mark))) && <Note icon="warning">Do not receive this item. Tell the Lab Manager.</Note>}
+        {items.some((i) => numberDiffers(i.seal_no, of(i.mark))) && <Note icon="warning">Do not receive this item. Tell the Lab Manager.</Note>}
+        {items.filter((i) => sealBroken(i.seal_no, of(i.mark))).map((i) => (
+          <BrokenSeal key={i.mark} mark={i.mark} seen={of(i.mark)} onSeen={(s) => onSeen(i.mark, s)} />
+        ))}
         <MismatchSign data={data} seen={seen} />
         <div className="card-foot">
           <SignButton disabled={!body} actions={body ? [{ action: "items.received", case_ref: data.case_ref, data: body }] : []} />

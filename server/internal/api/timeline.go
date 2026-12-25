@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -30,6 +31,7 @@ var actionWords = map[string]struct{ step, words string }{
 	"item.imaged":          {"6", "Item imaged and fingerprint checked"},
 	"item.mismatch":        {"6", "A difference was found"},
 	actionNotExamined:      {"6", "Item recorded as not examined"},
+	"item.seal_accepted":   {"6", "Work allowed on an item with a broken seal"},
 	actionReport:           {"7", "Examination report signed"},
 	"review.approved":      {"8", "Technical review approved"},
 	actionReviewReturned:   {"8", "Returned by the technical review"},
@@ -171,9 +173,10 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 	}
 
 	steps := []stepRow{}
-	done := map[string]bool{} // the steps that have a block
-	amended := false          // the case was reopened for an amended report
-	log := &cases.Log{}       // the blocks before the one being told
+	done := map[string]bool{}   // the steps that have a block
+	amended := false            // the case was reopened for an amended report
+	broken := map[string]bool{} // the items whose seal was found broken
+	log := &cases.Log{}         // the blocks before the one being told
 	for _, b := range opened.Blocks {
 		content, e, err := readContent(b)
 		if err != nil {
@@ -214,6 +217,45 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 			for _, s := range []string{"7", "8", "9", "10"} {
 				delete(done, s)
 			}
+		case "items.received":
+			var d struct {
+				Receipts []struct {
+					Mark string
+					Seal struct {
+						Intact      *bool
+						Note        string
+						Photographs []struct{ SHA256 string }
+					}
+				}
+			}
+			if err := json.Unmarshal(content.Data, &d); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			var found []string
+			for _, r := range d.Receipts {
+				if r.Seal.Intact != nil && !*r.Seal.Intact {
+					broken[r.Mark] = true
+					found = append(found, "Seal of item "+r.Mark+" found broken: "+r.Seal.Note)
+					for _, p := range r.Seal.Photographs {
+						addFile("Photograph of the broken seal, "+r.Mark, p.SHA256)
+					}
+				}
+			}
+			row.Reason = strings.Join(found, "; ")
+		case "item.seal_accepted", actionNotExamined:
+			var d struct {
+				Reasons []struct{ Mark, Reason string }
+			}
+			if err := json.Unmarshal(content.Data, &d); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			var why []string
+			for _, r := range d.Reasons {
+				if broken[r.Mark] {
+					why = append(why, "Item "+r.Mark+": "+r.Reason)
+				}
+			}
+			row.Reason = strings.Join(why, "; ")
 		case actionReleased:
 			delete(done, "10") // a download made before, or while the case was reopened, was of an earlier release
 		case actionRetention, actionErasure:

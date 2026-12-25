@@ -705,7 +705,7 @@ func itemSteps(c *listedCase, i listedItem) []m {
 	labels := []string{"Assigned to you", "Receive the item", "Image and check the fingerprint", "Sign the report", "Reviews and release", "Re-seal the item"}
 	current := 1
 	switch workflow.ItemState(i.status) {
-	case workflow.ItemReceived, workflow.ItemMismatch:
+	case workflow.ItemReceived, workflow.ItemMismatch, workflow.ItemSealBroken:
 		current = 2
 	case workflow.ItemVerified:
 		current = 3

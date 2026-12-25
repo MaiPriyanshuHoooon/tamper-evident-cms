@@ -117,6 +117,11 @@ function Versions({ item }: { item: CaseItem }) {
 const reasonData = (mark: string, reason: string) => (reason.trim() ? { items: [mark], reasons: [{ mark, reason: reason.trim() }] } : null);
 export const notExaminedData = reasonData;
 export const keptData = reasonData;
+/** The data of item.seal_accepted; an uploaded file is said to be one (FR-WF-05). */
+export function sealAcceptedData(item: { mark: string; type: string }, reason: string) {
+  const data = reasonData(item.mark, reason);
+  return data && { ...data, ...(item.type === "digital_files" ? { upload: true } : {}) };
+}
 
 /** An item may be recorded as not examined only before release, after a mismatch (FR-WF-17). */
 const BEFORE_RELEASE = ["accepted", "assigned", "in_examination"];
@@ -125,6 +130,8 @@ function Decision({ data, item, form, set }: { data: CaseRecord; item: CaseItem;
   const reason = form.reasons[item.mark] ?? "";
   const notExamined = !data.on_hold && item.status === "mismatch" && BEFORE_RELEASE.includes(data.status);
   const body = notExaminedData(item.mark, reason);
+  const waiting = !data.on_hold && item.status === "seal_broken" && BEFORE_RELEASE.includes(data.status);
+  const goOn = sealAcceptedData(item, reason);
   const keep = !data.on_hold && ["released", "resealed"].includes(data.status) && ["reported", "not_examined", "resealed"].includes(item.status);
   const kept = keptData(item.mark, reason);
   return (
@@ -140,6 +147,22 @@ function Decision({ data, item, form, set }: { data: CaseRecord; item: CaseItem;
           <div className="card-foot">
             <SignButton disabled={!body} actions={body ? [{ action: "item.not_examined", case_ref: data.case_ref, data: body }] : []} />
             <span className="sub">Record as not examined. A reason is needed to sign.</span>
+          </div>
+        </div>
+      )}
+      {waiting && (
+        <div className="form one">
+          <Note icon="warning">
+            The seal was found broken at receipt, with the registered number. The analyst noted: {item.seal_note}. The photographs are named in the <a href={href("custody", data.case_ref)}>custody history</a>.
+          </Note>
+          <Area label={`Reason for your decision on item ${item.mark}`} value={reason} set={(v) => set({ ...form, reasons: { ...form.reasons, [item.mark]: v } })} />
+          <div className="card-foot">
+            <SignButton disabled={!goOn} actions={goOn ? [{ action: "item.seal_accepted", case_ref: data.case_ref, data: goOn }] : []} />
+            <span className="sub">Let the work go on. A reason is needed to sign.</span>
+          </div>
+          <div className="card-foot">
+            <SignButton disabled={!body} actions={body ? [{ action: "item.not_examined", case_ref: data.case_ref, data: body }] : []} />
+            <span className="sub">Send the item back, not examined, as for a wrong seal. A reason is needed to sign.</span>
           </div>
         </div>
       )}

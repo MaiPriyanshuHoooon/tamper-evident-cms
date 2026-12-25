@@ -57,6 +57,7 @@ const ITEM: Record<string, StatusValue> = {
   kept: { kind: "done", label: "Kept" },
   not_examined: { kind: "done", label: "Not examined" },
   mismatch: { kind: "mismatch", label: "Mismatch" },
+  seal_broken: { kind: "mismatch", label: "Seal broken, waiting" },
 };
 
 // A code this page does not know is shown as sent, never as a finished state.

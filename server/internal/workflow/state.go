@@ -32,10 +32,12 @@ const (
 type ItemState string
 
 const (
-	ItemRegistered  ItemState = "registered"
-	ItemAssigned    ItemState = "assigned"
-	ItemReceived    ItemState = "received"
-	ItemVerified    ItemState = "verified"
+	ItemRegistered ItemState = "registered"
+	ItemAssigned   ItemState = "assigned"
+	ItemReceived   ItemState = "received"
+	ItemVerified   ItemState = "verified"
+	// ItemSealBroken is received with a broken seal: work waits for the Lab Manager (FR-WF-05).
+	ItemSealBroken  ItemState = "seal_broken"
 	ItemMismatch    ItemState = "mismatch"
 	ItemNotExamined ItemState = "not_examined"
 	ItemReported    ItemState = "reported"
@@ -66,6 +68,7 @@ type Action struct {
 	Name   string
 	Items  []string
 	Upload bool
+	Broken []string // the items of a receipt whose seal is broken
 }
 
 // Kind tells how the block of an action is made (FR-WF-09, ADR-014).
@@ -161,7 +164,9 @@ var rules = map[string]rule{
 	"item.mismatch": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: preRelease, items: true,
 		from: []ItemState{ItemAssigned, ItemReceived}, to: ItemMismatch, derive: deriveExam},
 	"item.not_examined": {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: preRelease, items: true,
-		from: []ItemState{ItemMismatch}, to: ItemNotExamined, derive: deriveExam},
+		from: []ItemState{ItemMismatch, ItemSealBroken}, to: ItemNotExamined, derive: deriveExam},
+	actionSealAccepted: {kind: DSC, roles: []auth.Role{auth.LabManager}, cases: []CaseState{CaseInExamination}, items: true,
+		from: []ItemState{ItemSealBroken}, to: ItemReceived, uploadTo: ItemVerified, derive: deriveExam},
 	"report.signed": {kind: DSC, roles: []auth.Role{auth.Analyst}, cases: []CaseState{CaseInExamination}, items: true,
 		from: []ItemState{ItemVerified}, to: ItemReported, derive: deriveExam},
 	"review.returned": {kind: DSC, roles: []auth.Role{auth.TeamLead}, cases: []CaseState{CaseTechReview}, items: true,
@@ -328,6 +333,9 @@ func Next(s State, a Action) (State, error) {
 			}
 			if to != "" {
 				out.Items[m] = to
+			}
+			if slices.Contains(a.Broken, m) {
+				out.Items[m] = ItemSealBroken
 			}
 		}
 		if r.derive != nil {

@@ -71,8 +71,8 @@ import (
 // The server does not compute the fingerprint here: the prepare step (a later feature) computes it from the stored file;
 // Apply compares what the signed block says with the registered value.
 //
-// SEAL "NO" (decision 4). A broken seal (intact=false) with the right seal number is RECORDED, not refused, as a "no" in
-// the acceptance checks is (D-17): the analyst states what they saw, and it is in the signed block. A seal NUMBER that is not
+// SEAL "NO" (decision 4, changed by D-77). A broken seal (intact=false) with the right seal number is RECORDED, not refused,
+// with a note and a photograph; the item then waits for the Lab Manager (F4.21, sealbroken_test.go). A seal NUMBER that is not
 // the registered one is a mismatch and is refused. Undo cost: low (one test).
 //
 // WHO (decision 5). Only the analyst assigned to the item may sign items.received, item.imaged and item.mismatch for it.
@@ -360,10 +360,11 @@ func TestApply_MismatchIsNotAnInvalidDataError_FR_WF_05(t *testing.T) {
 func TestApply_BrokenSealWithTheRightNumberIsRecordedNotRefused_FR_WF_05(t *testing.T) {
 	e := newEnv(t)
 	e.ready(recvA, an, an)
-	entry := map[string]any{"mark": "M-1", "seal": map[string]any{"intact": false, "seen": sealReg, "registered": sealReg}}
+	entry := map[string]any{"mark": "M-1", "seal": map[string]any{"intact": false, "seen": sealReg, "registered": sealReg,
+		"note": "Tape cut", "photographs": []any{hashOf(photoABC)}}}
 	data := recvData(false, entry)
 	b := e.applied(dsc(t, an, recvA, "items.received", data), data)
-	e.wantItem(recvA, "M-1", "received", an.ID, b.N)
+	e.wantItem(recvA, "M-1", "seal_broken", an.ID, b.N)
 	seal := signedData(t, b)["receipts"].([]any)[0].(map[string]any)["seal"].(map[string]any)
 	if seal["intact"] != false {
 		t.Errorf("the block does not say the seal was broken: %v", seal)

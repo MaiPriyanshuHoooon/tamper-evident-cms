@@ -803,6 +803,10 @@ stateDiagram-v2
   Assigned --> Verified: uploaded file: one signature for receipt, seal and fingerprint (6)
   Received --> Verified: device: item.imaged, fingerprints equal (6)
   Received --> Assigned: analyst changed (§10.3)
+  Assigned --> SealBroken: receipt records a broken seal with the right number (6)
+  SealBroken --> Received: device: Lab Manager lets the work go on
+  SealBroken --> Verified: uploaded file: Lab Manager lets the work go on
+  SealBroken --> NotExamined: Lab Manager sends the item back
   Assigned --> NotExamined: seal or file fingerprint mismatch, Lab Manager's reason
   Received --> NotExamined: image fingerprint mismatch, Lab Manager's reason
   Verified --> Assigned: analyst changed (§10.3)
@@ -850,10 +854,11 @@ Each action makes exactly one block. One signature covers everything on the scre
 | 3–4 | `case.accepted` | DSC | Lab Manager | Priority; condition on arrival; who handed over and who received |
 | 5 | `items.assigned` | DSC | Team Lead | The analyst for each item; allowed until release. Items of several cases may be on one screen with one click on "Sign"; the signing program makes one signed block for each case |
 | 5 | `item.reassigned` | DSC | Team Lead; after receipt also the present and the new analyst, in that order | Only the Team Lead starts it. An item never received since the latest registration: the Team Lead alone. Once received, every later change needs all three, or the Team Lead and the new analyst with the reason why the present one cannot sign. A present analyst who has another role by now does not sign; the reason is given instead. The new analyst is active and not the present one. Items in one block need the same signers |
-| 6 | `items.received` | DSC | The item's analyst | Receipt, seal condition and who handed it over. For an uploaded file, also the fingerprint check against intake, in the same signature. If it differs, the step is refused and `item.mismatch` is signed instead |
+| 6 | `items.received` | DSC | The item's analyst | Receipt, seal condition and who handed it over. For an uploaded file, also the fingerprint check against intake, in the same signature. If it differs, the step is refused and `item.mismatch` is signed instead. A broken seal with the right number is accepted only with `seal.note` and `seal.photographs` (stored files); the item becomes `seal_broken` and takes no step until the decision |
 | 6 | `item.imaged` (device) | DSC | The item's analyst | A second block, signed when imaging ends: the fingerprint at imaging = at verification. If not, `item.mismatch` is signed instead |
 | 6 | `item.mismatch` | DSC | The item's analyst | The seal numbers or fingerprints that differ: seal and file before receipt, image after. Followed by `item.not_examined` |
-| 6 | `item.not_examined` | DSC | Lab Manager | After `item.mismatch`, and not by whoever signed it. The reason; counts as finished for FR-WF-12 |
+| 6 | `item.seal_accepted` | DSC | Lab Manager | Of one item in `seal_broken`: {`items`, `reasons`; `upload` true for an uploaded file}. Work goes on. Not by whoever recorded the broken seal |
+| 6 | `item.not_examined` | DSC | Lab Manager | After `item.mismatch` or a broken seal, and not by whoever signed it. The reason; counts as finished for FR-WF-12 |
 | 7 | `report.signed` | DSC | The item's analyst | Tool and version. The report and its log are different files |
 | 8 | `review.approved`, `review.returned` | DSC | Team Lead | Not an author, not whoever received an item of the case as its analyst, and not whoever signed an `item.mismatch` in the case. Approval: names every item with the fingerprint of its latest report, or "not examined". Return: items and reason |
 | 9 | `report.released`, `final.returned` | DSC | Lab Manager | Not an author, not whoever received an item of the case as its analyst, and not the step 8 reviewer. §5.2 |

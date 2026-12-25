@@ -198,7 +198,9 @@ func checkContent(ctx context.Context, files fileStore, c cases.Content, savedAt
 	case actionRevealed:
 		return checkReveal(c, prior)
 	case actionReceived, actionImaged, actionMismatch:
-		return checkStep(c, cur, prior)
+		return checkStep(ctx, files, c, cur, prior)
+	case actionSealAccepted:
+		return checkSealAccepted(c, prior)
 	case actionNotExamined, actionReviewReturned, actionFinalReturned:
 		if err := checkReasons(c.Data); err != nil {
 			return err

@@ -31,6 +31,7 @@ var roleWords = map[string]string{
 	"item.not_examined":    "Mark an item as not examined",
 	"item.reassigned":      "Change the analyst of an item",
 	"item.reseal_assigned": "Name an analyst for re-sealing",
+	"item.seal_accepted":   "Allow work on an item with a broken seal",
 	"items.assigned":       "Assign an analyst",
 	"items.received":       "Receive items",
 	"items.resealed":       "Re-seal items",

@@ -7,7 +7,7 @@ import { FilePick, print } from "./forms";
 import { Field } from "./intake";
 import type { Attached } from "./intakeData";
 import { SignButton, type Signable } from "./sign";
-import { seenDiffers, type Seen, type SeenByMark } from "./signing";
+import { BrokenSeal, numberDiffers, sealBroken, sealOf, type Seen, type SeenByMark } from "./signing";
 import { Status } from "./status";
 import { Card, Choice, Hash, Note } from "./ui";
 
@@ -47,7 +47,8 @@ export function uploadStep(r: Receiving, item: Item, seen: Seen, computed?: Atta
     ];
     return { action: "item.mismatch", case_ref: r.case_ref, data: { items: [item.mark], mismatches } };
   }
-  if (seen.intact !== "yes") return null;
+  const seal = sealOf(item.seal_no, seen);
+  if (!seal) return null;
   return {
     action: "items.received",
     case_ref: r.case_ref,
@@ -55,7 +56,7 @@ export function uploadStep(r: Receiving, item: Item, seen: Seen, computed?: Atta
       items: [item.mark],
       upload: true,
       handed_over_by: { name: r.handed_over_by },
-      receipts: [{ mark: item.mark, seal: { intact: true, seen: seen.seal, registered: item.seal_no }, fingerprint: { computed: print(computed.sha256), registered: print(registered) } }],
+      receipts: [{ mark: item.mark, seal, fingerprint: { computed: print(computed.sha256), registered: print(registered) } }],
     },
   };
 }
@@ -80,7 +81,8 @@ export function UploadCard({ data, item, seen, computed, onSeen, onPicked }: {
           <Field label={`Seal number on item ${item.mark}`} value={seen.seal} set={(seal) => onSeen({ ...seen, seal: seal.trim() })} className="mono" />
           <Choice legend={`Seal of item ${item.mark}`} name={`upload-seal-${item.mark}`} value={seen.intact} onChange={(intact) => onSeen({ ...seen, intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
           <FilePick label={`Read your copy of the file of item ${item.mark}`} read={readFingerprint} files={computed ? [computed] : []} onPicked={onPicked} onRemove={() => onPicked(undefined)} />
-          {seenDiffers(item.seal_no, seen) && <Status kind="mismatch" label="The seal does not match or is not intact. Do not receive this item. Tell the Lab Manager." />}
+          {numberDiffers(item.seal_no, seen) && <Status kind="mismatch" label="The seal does not match. Do not receive this item. Tell the Lab Manager." />}
+          {sealBroken(item.seal_no, seen) && !differs && <BrokenSeal mark={item.mark} seen={seen} onSeen={onSeen} />}
           {differs && <Status kind="mismatch" label="The file does not match the registered fingerprint. Do not receive this item. Tell the Lab Manager." />}
           <div className="card-foot">
             <SignButton disabled={!step} actions={step ? [step] : []} />

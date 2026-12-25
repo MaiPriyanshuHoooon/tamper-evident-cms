@@ -208,7 +208,7 @@ const ACTIONS: Record<string, string> = {
   "case.registered": "Case registered", "case.resubmitted": "Case submitted again", "case.rejected": "Case rejected",
   "case.accepted": "Case accepted", "items.assigned": "Items assigned", "item.reassigned": "Change of analyst",
   "items.received": "Items received", "item.imaged": "Item imaged", "item.mismatch": "Fingerprint mismatch",
-  "item.not_examined": "Item not examined", "report.signed": "Report signed", "review.approved": "Review approved",
+  "item.not_examined": "Item not examined", "item.seal_accepted": "Work allowed despite a broken seal", "report.signed": "Report signed", "review.approved": "Review approved",
   "review.returned": "Review returned", "report.released": "Report released", "final.returned": "Returned at final review",
   "item.reseal_assigned": "Re-sealing assigned", "items.resealed": "Items re-sealed", "item.kept": "Item kept",
   "items.returned": "Items returned", "case.io_changed": "Change of Investigating Officer",

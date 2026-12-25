@@ -157,3 +157,18 @@ describe("receipt for returned items", () => {
     expect(page).not.toContain("checked=");
   });
 });
+
+describe("a broken seal with the right number (F4.21)", () => {
+  const seen = { A: { seal: "S-1", intact: "no" as const, note: " Tape cut ", photos: [{ name: "p.jpg", size: 1, sha256: "a".repeat(64) }] } };
+
+  it("is received with the note and the photographs, and waits", () => {
+    expect(receiveData(receiving, seen)?.receipts).toEqual([
+      { mark: "A", seal: { intact: false, seen: "S-1", registered: "S-1", note: "Tape cut", photographs: [{ alg: "SHA-256", sha256: "a".repeat(64) }] } },
+    ]);
+    expect(receiveData(receiving, { A: { ...seen.A, photos: [] } })).toBeNull();
+    expect(receiveData(receiving, { A: { ...seen.A, note: " " } })).toBeNull();
+    const page = renderToString(<ReceiveView data={receiving} seen={seen} onSeen={() => {}} />);
+    expect(page).toContain("waits until the Lab Manager decides");
+    expect(page).not.toContain("Do not receive this item");
+  });
+});

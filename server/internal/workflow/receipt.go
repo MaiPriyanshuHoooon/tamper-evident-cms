@@ -58,6 +58,8 @@ type receipt struct {
 	seen, sealRegistered string
 	// print is set exactly for an uploaded file.
 	print *struct{ computed, registered [32]byte }
+	// photos are the photographs of a broken seal (FR-WF-05).
+	photos []cases.Document
 }
 
 // entry is one line of an item.mismatch block. Which values are set depends on the kind.
@@ -80,7 +82,7 @@ type step struct {
 // evidence differs from the registered value. cur and prior are the state and the blocks of the case before
 // this one. The order of the checks is: shape (ErrInvalid), analyst (ErrNotAssigned), registered values
 // (ErrInvalid), then the state of each item of a mismatch (ErrOutOfOrder) or the comparison (ErrMismatch).
-func checkStep(c cases.Content, cur State, prior *cases.Log) error {
+func checkStep(ctx context.Context, files fileStore, c cases.Content, cur State, prior *cases.Log) error {
 	st, err := parseStep(c)
 	if err != nil {
 		return err
@@ -105,7 +107,18 @@ func checkStep(c cases.Content, cur State, prior *cases.Log) error {
 			return fmt.Errorf("%w: a %s mismatch of item %q in state %q", ErrOutOfOrder, en.kind, en.mark, cur.Items[en.mark])
 		}
 	}
-	return compare(c.Action, st, reg)
+	if err := compare(c.Action, st, reg); err != nil {
+		return err
+	}
+	return invalid(files.check(ctx, st.photos()))
+}
+
+// photos are the photographs that the receipts of a step name.
+func (st step) photos() (docs []cases.Document) {
+	for _, r := range st.receipts {
+		docs = append(docs, r.photos...)
+	}
+	return docs
 }
 
 // ---------- shape ----------
@@ -184,7 +197,15 @@ func parseReceipt(raw json.RawMessage, name string, upload bool) (r receipt, err
 	if r.mark, err = cases.Text(m["mark"], name+".mark"); err != nil {
 		return r, err
 	}
-	s, err := cases.ReadObject(m["seal"], name+".seal", sealKeys, nil)
+	// A broken seal has also a note and photographs.
+	var broken struct {
+		Intact *bool `json:"intact"`
+	}
+	var more []string
+	if json.Unmarshal(m["seal"], &broken) == nil && broken.Intact != nil && !*broken.Intact {
+		more = []string{"note", "photographs"}
+	}
+	s, err := cases.ReadObject(m["seal"], name+".seal", sealKeys, more)
 	if err != nil {
 		return r, err
 	}
@@ -196,6 +217,26 @@ func parseReceipt(raw json.RawMessage, name string, upload bool) (r receipt, err
 	}
 	if r.sealRegistered, err = cases.Text(s["registered"], name+".seal.registered"); err != nil {
 		return r, err
+	}
+	// With another number it is a mismatch, which is refused and recorded as item.mismatch.
+	if !r.intact && r.seen == r.sealRegistered {
+		if _, err = cases.Text(s["note"], name+".seal.note"); err != nil {
+			return r, err
+		}
+		photos, err := cases.ReadList(s["photographs"], name+".seal.photographs")
+		if err != nil {
+			return r, err
+		}
+		if len(photos) == 0 {
+			return r, fmt.Errorf("%w: %s.seal: a broken seal needs at least one photograph", ErrInvalid, name)
+		}
+		for i, p := range photos {
+			sha, err := cases.ReadHash(p, fmt.Sprintf("%s.seal.photographs[%d]", name, i))
+			if err != nil {
+				return r, err
+			}
+			r.photos = append(r.photos, cases.Document{SHA256: sha})
+		}
 	}
 	if !upload {
 		return r, nil
@@ -371,7 +412,8 @@ func checkRegistered(st step, reg map[string]regItem) error {
 }
 
 // compare refuses a receipt whose seal number or fingerprint is not the registered one, and an imaging
-// whose two fingerprints differ. A broken seal with the right number is recorded, not refused.
+// whose two fingerprints differ. A broken seal with the right number is recorded, not refused; the item then waits
+// for the Lab Manager (FR-WF-05).
 func compare(action string, st step, reg map[string]regItem) error {
 	for _, r := range st.receipts {
 		if r.seen != reg[r.mark].seal {

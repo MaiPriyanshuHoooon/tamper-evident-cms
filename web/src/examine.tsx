@@ -177,6 +177,7 @@ function ItemWork(step: Step) {
       <p><Status {...itemStatus(item.status, data.on_hold)} /></p>
       {item.status === "assigned" && <p><a href={href("receive", data.case_ref)}>Receive this item</a> before any other step.</p>}
       {item.status === "mismatch" && <Note icon="warning">A mismatch is recorded. No further step can be taken until the Lab Manager decides.</Note>}
+      {item.status === "seal_broken" && <Note icon="warning">The seal is recorded as broken. No further step can be taken until the Lab Manager decides.</Note>}
       {item.status === "received" && !data.on_hold && <Imaging {...step} />}
       {item.status === "verified" && !data.on_hold && (
         <>

@@ -234,6 +234,12 @@ func namedFiles(log *cases.Log) ([][32]byte, error) {
 			for _, it := range d.Items {
 				add(it.ConditionSeized.Photographs...)
 			}
+		case actionReceived:
+			var st step
+			st, err = parseStep(b.Content)
+			for _, doc := range st.photos() {
+				add(doc.SHA256)
+			}
 		case actionAccepted:
 			var a Acceptance
 			a, err = ParseAcceptance(data)

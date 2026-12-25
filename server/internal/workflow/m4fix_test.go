@@ -33,9 +33,16 @@ func (e env) seedChain(ref string, names ...string) {
 	e.t.Helper()
 	e.register(ref, "M-1", "M-2")
 	for _, n := range names {
-		e.seedAssigned(dsc(e.t, lm, ref, n, itemsData("M-1", "M-2")))
+		data := itemsData("M-1", "M-2")
+		if n == brokenReceipt { // both seals found broken (D-77)
+			broken := map[string]any{"intact": false}
+			n, data["receipts"] = "items.received", []any{map[string]any{"mark": "M-1", "seal": broken}, map[string]any{"mark": "M-2", "seal": broken}}
+		}
+		e.seedAssigned(dsc(e.t, lm, ref, n, data))
 	}
 }
+
+const brokenReceipt = "items.received, seals broken"
 
 // chainFor is the shortest chain after which the action is in order.
 func chainFor(action string) []string {
@@ -60,6 +67,8 @@ func chainFor(action string) []string {
 		return received
 	case "item.not_examined":
 		return append(slices.Clone(assigned), "item.mismatch")
+	case "item.seal_accepted":
+		return append(slices.Clone(assigned), brokenReceipt)
 	case "report.signed":
 		return verified
 	case "review.approved", "review.returned":

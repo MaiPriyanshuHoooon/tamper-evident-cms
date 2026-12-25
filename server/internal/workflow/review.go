@@ -30,20 +30,21 @@ var ErrSelfReview = errors.New("workflow: a person may not review work of the ca
 // also refused to an author of a report and to whoever signed a mismatch in the case, and the final review to an
 // author and to a technical reviewer. Both are refused to whoever was ever the analyst of an item, that is, signed
 // its receipt, also when the item was then given to another analyst (D-77). "Not
-// examined" is refused to an author of a report and to whoever signed a mismatch of one of its items. An erasure
+// examined", and "work goes on" after a broken seal, are refused to an author of a report, to whoever signed a
+// mismatch of one of the items and to whoever recorded its broken seal. An erasure
 // removes the files of the examination, so neither of its two signers may have taken part in it; the Lab Manager
 // is also judged as at the final review. It reads prior, the blocks of the case before this one, not the working
 // tables.
 func checkSelfReview(c cases.Content, prior *cases.Log) error {
 	var barred []string
-	var marks []string // the items of item.not_examined
+	var marks []string // the items of item.not_examined and item.seal_accepted
 	var second string  // the second signer of erasure.ordered
 	switch c.Action {
 	case actionReviewApproved, actionReviewReturned:
 		barred = []string{actionReport, actionMismatch, actionReceived}
 	case actionFinalReturned, actionReleased:
 		barred = []string{actionReport, actionReviewApproved, actionReviewReturned, actionReceived}
-	case actionNotExamined:
+	case actionNotExamined, actionSealAccepted:
 		a, err := actionOf(c)
 		if err != nil {
 			return err
@@ -57,7 +58,7 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 		barred = []string{actionReceived, actionImaged, actionMismatch, actionReport, actionResealed}
 		second = o.TeamLead
 	}
-	if c.Action != actionNotExamined {
+	if c.Action != actionNotExamined && c.Action != actionSealAccepted {
 		ios, err := caseIOs(prior)
 		if err != nil {
 			return err
@@ -81,6 +82,13 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 				return damaged(b.N, err)
 			}
 			did = slices.ContainsFunc(a.Items, func(m string) bool { return slices.Contains(marks, m) })
+		}
+		if marks != nil && !did { // who recorded the broken seal does not decide on it
+			broken, err := recordedBroken(p, marks)
+			if err != nil {
+				return damaged(b.N, err)
+			}
+			did = broken
 		}
 		if did {
 			return fmt.Errorf("%w: %q did %s in block %d", ErrSelfReview, p.Actor, p.Action, b.N)

@@ -53,6 +53,8 @@ export interface CaseItem {
   mine: boolean;
   /** The officer asking received this item as its analyst, so may not review a report of the case (FR-WF-11). */
   held_by_you?: boolean;
+  /** What the analyst noted, while the Lab Manager's decision on a broken seal is awaited. */
+  seal_note?: string;
   report?: { sha256: string; log: string; tool: string; tool_version: string; by: string; changes?: string };
   /** True while the item is examined again for an amended report. */
   reopened?: boolean;

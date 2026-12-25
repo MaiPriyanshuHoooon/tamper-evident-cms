@@ -365,6 +365,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
   - Every export and every certificate is recorded in the audit log.
 - **Items of a case:** **Dashboard** → **Items**.
   - **Not examined:** offered for an item with a recorded mismatch. Give the reason and sign.
+  - **Broken seal:** an item shown as **Seal broken, waiting** needs your decision. Read the analyst's note, and open the photographs from the case timeline. Give the reason, then sign either **Let the work go on** or **Send the item back**. You cannot decide on a seal that you recorded yourself.
   - **Keep an item:** offered after release. Give the reason and sign. This applies to uploaded files and to items marked "Not examined" too. An uploaded file is not re-sealed, so it must be kept before any item of the case can be returned.
 - **Corrections:** you can correct your notes and the damage recorded at acceptance, until release (2.5), on the **Items** page. The same holds for an acceptance that an acting Lab Manager signed, when that appointment has ended (last day passed, or ended early). You sign with your own DSC and give the reason. The old value stays in the history. You cannot do this for a case that you registered or held as IO. When an IO corrects what identifies a device, a Lab Manager signs after the IO.
 - **Change of IO:** on the **Items** page, choose the new officer and give the reason. You sign first, then the new officer. From then on only the new officer can sign for the case. It is not allowed on a closed case.
@@ -456,7 +457,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 - **Receive:** open the item from your queue. Type the seal number you see and say whether the seal is intact. One signature covers all devices.
   - **Uploaded file:** each has its own card. Also read your copy of the file; its fingerprint is compared with the one registered. Each file is signed on its own.
   - **Mismatch:** if a seal number or a fingerprint differs, the page offers to record the mismatch. You sign the registered and the found value. The signing program compares the found value with the file you picked, and shows the registered value as **not checked by this program**. No further step can be taken until the Lab Manager decides.
-  - **Broken seal with the right number:** the screens cannot record this yet. Do not receive the item. Tell the Lab Manager.
+  - **Broken seal with the right number:** answer **No** to the seal question. Write what you see and attach at least one photograph, then sign the receipt. The item waits. You cannot image it until the Lab Manager decides.
   - Only the analyst assigned to the item can receive it.
 - **Imaging:** **Examinations** → **Open**. Read the image, then read it again after verification, and sign. The signing program fingerprints both on your computer; the images are not sent to the server. If the two differ, you sign a mismatch.
 - **Lock PIN:** **My queue** shows a **Reveal lock PIN · Sign** button for each of your items whose PIN can be shown now: you have received the item, your report on it is not signed and the case is not on hold. **Next step** is the first item in the queue on which you can do something now.

@@ -1,7 +1,7 @@
 // The technical review (step 8), the final review (step 9) and "Not examined" (F5.3).
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CaseItemsView, emptyItems, notExaminedData } from "./caseItems";
+import { CaseItemsView, emptyItems, notExaminedData, sealAcceptedData } from "./caseItems";
 import { approveData, emptyReview, returnData, returnErrors, ReviewView } from "./review";
 import type { CaseRecord } from "./record";
 import { HASH, HASH2, submitted } from "./testRecord";
@@ -69,5 +69,18 @@ describe("Not examined", () => {
     expect(notExaminedData("A", "Seal broken")).toEqual({ items: ["A"], reasons: [{ mark: "A", reason: "Seal broken" }] });
     const page = html(<CaseItemsView data={broken} form={emptyItems()} set={noop} />);
     expect(page.match(/Record as not examined/g)).toHaveLength(1);
+  });
+});
+
+describe("a broken seal (F4.21)", () => {
+  const waiting: CaseRecord = { ...data, status: "in_examination", items: [{ ...item("A", "seal_broken"), seal_note: "Tape cut" }] };
+
+  it("is decided by the Lab Manager with a reason: go on or send back", () => {
+    expect(sealAcceptedData({ mark: "A", type: "mobile" }, " ")).toBeNull();
+    expect(sealAcceptedData({ mark: "A", type: "digital_files" }, "Seen")).toEqual({ items: ["A"], reasons: [{ mark: "A", reason: "Seen" }], upload: true });
+    const page = html(<CaseItemsView data={waiting} form={emptyItems()} set={noop} />);
+    expect(page).toContain("Tape cut");
+    expect(page).toContain("Let the work go on");
+    expect(page).toContain("Send the item back");
   });
 });

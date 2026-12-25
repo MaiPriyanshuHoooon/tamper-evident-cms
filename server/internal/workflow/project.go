@@ -28,6 +28,24 @@ func actionOf(c cases.Content) (Action, error) {
 		return Action{}, fmt.Errorf("workflow: data of %s: %w", c.Action, err)
 	}
 	a := Action{Name: c.Action, Upload: d.Upload}
+	if c.Action == actionReceived {
+		var r struct {
+			Receipts []struct {
+				Mark string `json:"mark"`
+				Seal struct {
+					Intact json.RawMessage `json:"intact"` // judged by checkStep
+				} `json:"seal"`
+			} `json:"receipts"`
+		}
+		if err := json.Unmarshal(c.Data, &r); err != nil {
+			return Action{}, fmt.Errorf("workflow: data of %s: %w", c.Action, err)
+		}
+		for _, rec := range r.Receipts {
+			if string(rec.Seal.Intact) == "false" {
+				a.Broken = append(a.Broken, rec.Mark)
+			}
+		}
+	}
 	registration := c.Action == actionRegistered || c.Action == actionResubmitted
 	if r := rules[c.Action]; !r.items && !registration {
 		return a, nil

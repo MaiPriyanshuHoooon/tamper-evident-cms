@@ -100,7 +100,8 @@ var actionWords = map[string]string{
 	"item.reassigned": "Items were given to another analyst", "items.received": "Items were received",
 	"item.imaged":   "An image of an item was made and its fingerprint recorded",
 	"item.mismatch": "A difference from the registration was recorded", "item.not_examined": "An item was not examined",
-	"report.signed": "A report was signed", "review.returned": "The technical review returned items",
+	"item.seal_accepted": "The Lab Manager allowed work on an item with a broken seal",
+	"report.signed":      "A report was signed", "review.returned": "The technical review returned items",
 	"review.approved": "The technical review approved the reports", "final.returned": "The final review returned items",
 	"report.released": "The reports were released", "report.downloaded": "The reports were downloaded",
 	"comment.added": "A comment was added", "record.corrected": "A record was corrected",
@@ -130,6 +131,7 @@ func words(table map[string]string, key string) string {
 func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, error) {
 	var out bytes.Buffer
 	fmt.Fprintf(&out, "Custody timeline of case %s\nOne entry for each ledger block of the case. Times are the time of saving, in IST.\n", Clean(caseRef))
+	broken := map[string]bool{} // the items whose seal was found broken
 	for _, raw := range blocks {
 		b, err := cases.ReadBlock(raw)
 		if err != nil {
@@ -145,6 +147,7 @@ func Timeline(caseRef string, blocks []ledger.Block, h users.History) ([]byte, e
 		fmt.Fprintf(&out, "   By: %s, %s\n", Clean(c.Actor), role)
 		items(&out, c.Data)
 		amendment(&out, c.Action, c.Data)
+		brokenSeal(&out, c.Action, c.Data, broken)
 		if e.Session != 0 {
 			fmt.Fprintf(&out, "   Not signed with a DSC: session action of sign-in record %d.\n", e.Session)
 			continue
@@ -342,4 +345,42 @@ How to check it
 
   The last line says RESULT: PASSED or RESULT: FAILED. Each FAIL line names the file and what is wrong.
 `, Clean(caseRef))
+}
+
+// brokenSeal writes what was found on a broken seal and, of an item with one, why the Lab Manager decided as he
+// or she did (FR-WF-05). broken gathers the items; nothing is written for a case without one.
+func brokenSeal(out *bytes.Buffer, action string, data json.RawMessage, broken map[string]bool) {
+	var d struct {
+		Receipts []struct {
+			Mark string
+			Seal struct {
+				Intact      *bool
+				Note        string
+				Photographs []struct{ SHA256 string }
+			}
+		}
+		Reasons []struct{ Mark, Reason string }
+	}
+	if json.Unmarshal(data, &d) != nil {
+		return
+	}
+	switch action {
+	case "items.received":
+		for _, r := range d.Receipts {
+			if r.Seal.Intact == nil || *r.Seal.Intact {
+				continue
+			}
+			broken[r.Mark] = true
+			fmt.Fprintf(out, "   Seal of item %s found broken. Note: %s\n", Clean(r.Mark), Clean(r.Seal.Note))
+			for _, p := range r.Seal.Photographs {
+				fmt.Fprintf(out, "   Photograph, SHA-256: %s\n", Clean(p.SHA256))
+			}
+		}
+	case "item.seal_accepted", "item.not_examined":
+		for _, r := range d.Reasons {
+			if broken[r.Mark] {
+				fmt.Fprintf(out, "   Reason for item %s: %s\n", Clean(r.Mark), Clean(r.Reason))
+			}
+		}
+	}
 }

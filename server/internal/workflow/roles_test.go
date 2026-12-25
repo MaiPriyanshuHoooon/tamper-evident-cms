@@ -39,6 +39,7 @@ var roleTable = []struct {
 	{"item.imaged", []auth.Role{auth.Analyst}, auth.LabManager},
 	{"item.mismatch", []auth.Role{auth.Analyst}, auth.LabManager},
 	{"item.not_examined", []auth.Role{auth.LabManager}, auth.Analyst},
+	{"item.seal_accepted", []auth.Role{auth.LabManager}, auth.Analyst},
 	{"report.signed", []auth.Role{auth.Analyst}, auth.TeamLead},
 	{"review.approved", []auth.Role{auth.TeamLead}, auth.Analyst},
 	{"review.returned", []auth.Role{auth.TeamLead}, auth.Analyst},

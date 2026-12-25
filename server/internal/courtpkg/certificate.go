@@ -46,8 +46,9 @@ type certItem struct {
 	SerialNo                                             string `json:"serial_no"`
 	CloudID                                              string `json:"cloud_id"`
 
-	// From the later blocks. analyst is the signer of the item's newest report.
-	hash, hashFrom, analyst string
+	// From the later blocks. analyst is the signer of the item's newest report. seal says what was found on a
+	// broken seal and decided (FR-WF-05).
+	hash, hashFrom, analyst, seal string
 }
 
 type certCase struct {
@@ -153,7 +154,12 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 			Receipts []struct {
 				Mark        string
 				Fingerprint *struct{ Computed fingerprint }
+				Seal        struct {
+					Intact *bool
+					Note   string
+				}
 			}
+			Reasons []struct{ Mark string }
 		}
 		by := b.Content.Actor
 		name := ""
@@ -163,11 +169,24 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 		switch b.Content.Action {
 		case "case.accepted":
 			c.accepted = true
+		case "item.seal_accepted":
+			if err := json.Unmarshal(b.Content.Data, &d); err != nil {
+				return nil, fmt.Errorf("block %d: %w", b.N, err)
+			}
+			for _, r := range d.Reasons {
+				if it := byMark[r.Mark]; it != nil {
+					it.seal += fmt.Sprintf(" The Lab Manager decided that work on the item went on (block %d of the case).", b.CaseSeq)
+				}
+			}
 		case "item.imaged", "items.received", "report.signed":
 			if err := json.Unmarshal(b.Content.Data, &d); err != nil {
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
 			for _, r := range d.Receipts {
+				if it := byMark[r.Mark]; it != nil && r.Seal.Intact != nil && !*r.Seal.Intact {
+					it.seal = fmt.Sprintf("Seal found broken at receipt, with the registered number (block %d of the case). "+
+						"Note of the analyst: %s.", b.CaseSeq, strings.TrimSuffix(Clean(r.Seal.Note), "."))
+				}
 				if it := byMark[r.Mark]; it != nil && r.Fingerprint != nil {
 					it.hash = r.Fingerprint.Computed.SHA256
 					it.hashFrom = fmt.Sprintf("the file as received, block %d of the case", b.CaseSeq)
@@ -208,6 +227,9 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 				delete(signers, mark)
 				if it := byMark[mark]; it != nil {
 					it.analyst = ""
+					if it.seal != "" {
+						it.seal += fmt.Sprintf(" The Lab Manager decided to send the item back (block %d of the case).", b.CaseSeq)
+					}
 				}
 			}
 		case "case.reopened":
@@ -381,7 +403,13 @@ func added(signer string, prints []shown, algorithm string, more ...[]part) []pa
 		blank("Hash report", "fingerprints.txt of the court package of this case"), slices.Concat(more...))
 }
 
-func (c *certCase) otherOfItem(mark string) string { return "Item " + Clean(mark) + ", case " + c.ref }
+func (c *certCase) otherOfItem(it certItem) string {
+	other := "Item " + Clean(it.Mark) + ", case " + c.ref
+	if it.seal != "" {
+		other += ". " + it.seal
+	}
+	return other
+}
 
 func (c *certCase) labManagerSigns() string {
 	if c.labManager == "" {
@@ -453,7 +481,7 @@ func (c *certCase) section63(out *bytes.Buffer) {
 	for _, it := range c.items {
 		mark, prints := Clean(it.Mark), it.fingerprints()
 		section(out, "Part A, item "+mark,
-			schedule(false, "", itemSource[it.Type], *it, c.otherOfItem(it.Mark), prints),
+			schedule(false, "", itemSource[it.Type], *it, c.otherOfItem(*it), prints),
 			added("The party: the person in charge of the device or of the source of the record", prints,
 				algorithmOf(prints), c.sourceParts(it.Mark)))
 		expert := "The expert"
@@ -461,7 +489,7 @@ func (c *certCase) section63(out *bytes.Buffer) {
 			expert += ", " + who(c.analystName, it.analyst)
 		}
 		section(out, "Part B, item "+mark,
-			schedule(true, c.analystName[it.analyst], itemSource[it.Type], *it, c.otherOfItem(it.Mark), prints),
+			schedule(true, c.analystName[it.analyst], itemSource[it.Type], *it, c.otherOfItem(*it), prints),
 			added(expert, prints, algorithmOf(prints)))
 	}
 	own, prints := "This system's own records of case "+c.ref, c.reportFingerprints()
@@ -500,7 +528,7 @@ func (c *certCase) section65B(out *bytes.Buffer) {
 			added(signer, prints, algorithmOf(prints), slices.Concat(more...)))
 	}
 	for _, it := range c.items {
-		certificate("Certificate for item "+Clean(it.Mark), "", "", *it, c.otherOfItem(it.Mark), it.fingerprints(),
+		certificate("Certificate for item "+Clean(it.Mark), "", "", *it, c.otherOfItem(*it), it.fingerprints(),
 			c.sourceParts(it.Mark))
 	}
 	certificate("Certificate for this system's own records", c.lmNames[c.labManager], c.labManagerSigns(), certItem{},

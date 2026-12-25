@@ -71,3 +71,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 72 | [A form in the words of the law](72-a-form-in-the-words-of-the-law.md) | FR-CRT-02 |
 | 75 | [A demo that cannot become the real system](75-a-demo-that-cannot-become-real.md) | D-80 |
 | 78 | [Asking the history, not the current row](78-asking-the-history-not-the-row.md) | FR-WF-11 |
+| 79 | [A step that waits for a second person](79-a-step-that-waits-for-a-second-person.md) | FR-WF-05 |
