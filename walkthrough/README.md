@@ -79,6 +79,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | 🟡 | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | not built |
 | 🟡 | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | not built |
 | 🟡 | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | not built |
+| ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | not built |
 
 ## P1-mvp / M5-screens
 
@@ -98,6 +99,12 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | [F5.12-roles.md](P1-mvp/M5-screens/F5.12-roles.md) |
 | ✅ | F5.13 | System health for the Super Admin: figures only, no case data | [F5.13-system-health.md](P1-mvp/M5-screens/F5.13-system-health.md) |
 | ✅ | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | [F5.14-backups.md](P1-mvp/M5-screens/F5.14-backups.md) |
+| ⬜ | F5.15 | Search and filter of cases by FIR number, police station, item and officer; long lists in pages (I1, D-80) | not built |
+| ⬜ | F5.16 | Reminders: case overdue, signature waiting, DSC certificate about to expire (I5, D-80) | not built |
+| ⬜ | F5.17 | Charts on the Lab Manager's figures and a monthly report to print (I7, D-80) | not built |
+| ⬜ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | not built |
+| ⬜ | F5.19 | Screens in Hindi as well as in English (I6, D-80) | not built |
+| ⬜ | F5.20 | An upload goes on after the connection breaks (I8, D-80) | not built |
 
 ## P1-mvp / M6-auditor
 
@@ -123,6 +130,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | [F6.18-monthly-time-comparison.md](P1-mvp/M6-auditor/F6.18-monthly-time-comparison.md) |
 | ✅ | F6.19 | Verify a case: the Auditor starts the full check of one case and sees each result | [F6.19-verify-a-case.md](P1-mvp/M6-auditor/F6.19-verify-a-case.md) |
 | ✅ | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | [F6.20-audit-reports.md](P1-mvp/M6-auditor/F6.20-audit-reports.md) |
+| ⬜ | F6.21 | Change of the Auditor server's key (I9, Q25, D-80) | not built |
 
 ## P1-mvp / M7-admin-limits
 
@@ -146,6 +154,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | 🟡 | F10.4 | Signed validation record of this system | [F10.4-validation-record.md](P2-court-and-pilot/M10-pilot-readiness/F10.4-validation-record.md) |
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | not built |
 | 🟡 | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | not built |
+| 🟡 | F10.7 | An acting officer can start the same day, and the Lab Manager can correct an acceptance that an acting officer signed (Q28) | not built |
+| ⬜ | F10.8 | One set-up program for the officers' Windows computers; the signing program starts by itself (I2, D-80) | not built |
+| ⬜ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | not built |
 
 ## P2-court-and-pilot / M8-court-package
 
@@ -157,6 +168,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F8.4 | Certificate pre-filled: BSA s.63 Parts A and B, or s.65B for older matters | [F8.4-certificate.md](P2-court-and-pilot/M8-court-package/F8.4-certificate.md) |
 | ✅ | F8.5 | Court wording: “hash-chained, add-only ledger with an independent auditor”, nothing more | [F8.5-court-wording.md](P2-court-and-pilot/M8-court-package/F8.5-court-wording.md) |
 | ✅ | F8.6 | Revocation lists brought in on removable media as a two-person step | [F8.6-revocation-list-import.md](P2-court-and-pilot/M8-court-package/F8.6-revocation-list-import.md) |
+| 🟡 | F8.7 | The certificate takes the wording of the Schedule of the Act (section 63, Parts A and B) and of section 65B (D-79) | [F8.7-offline-verifier.md](P2-court-and-pilot/M8-court-package/F8.7-offline-verifier.md) |
+| 🟡 | F8.8 | Lists of cancelled DSCs of the kinds that the rules for Indian authorities allow are taken; a list that leaves out officers' certificates is refused (Q31, D-79) | not built |
 | ✅ | F8.7 | `cms-verify`: offline verifier, one program file | [F8.7-offline-verifier.md](P2-court-and-pilot/M8-court-package/F8.7-offline-verifier.md) |
 
 ## P2-court-and-pilot / M9-operations
@@ -168,6 +181,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
 | ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
 | 🟡 | F9.6 | After a restore, the hold ends by itself when all records are put back and the full check matches; the signatures follow (D-74) | not built |
+| 🟡 | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | not built |
 | 🟡 | F9.4 | Hardware installation guide (Option 1, two servers) | not built |
 
 ## P3-retention / M11-retention

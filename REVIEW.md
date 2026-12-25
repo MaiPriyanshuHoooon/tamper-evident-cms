@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** work goes on since 2026-12-25. Being worked on, each in its own worktree: M2 audit S2 to S9 (of S1 only the alert, Q40); M5 F5.10 to F5.14; M6 F6.19 and F6.20; M9 F9.6; M4 F4.17 to F4.21; M10 F10.6 and F10.7; M8 F8.7 and F8.8; M9 F9.7. M2 F2.10 follows the fixes of M2. Then: review and audit of these new screens; M9 F9.3 load test and the security audit of M9; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
+- **Next feature:** work goes on since 2026-12-25. Being worked on, each in its own worktree: M2 audit S2 to S9 (of S1 only the alert, Q40); M5 F5.10 to F5.14; M6 F6.19 and F6.20; M9 F9.6; M4 F4.17 to F4.21; M10 F10.6 and F10.7; M8 F8.7 and F8.8; M9 F9.7. M2 F2.10 follows the fixes of M2. Next, in this order as places become free: M10 F10.9; M5 F5.15, F5.18; M6 F6.21; M5 F5.16, F5.17; M4 F4.22; M5 F5.20; M10 F10.8; M5 F5.19 last, when all texts are final. Then: review and audit of all these new parts; M9 F9.3 load test and the security audit of M9; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -68,7 +68,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ---
 
 ## Ideas beyond the plan (2026-12-26)
-Not part of the 126 features. Priyanshu picks; a picked one gets a row in its module file in `phases/`.
+Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; the plan has 136 features.
 - **I1** Search and filter cases by FIR number, police station, item or officer, only within what the officer may see; long lists in pages.
 - **I2** One set-up program for the officers' Windows computers, and the signing program starts by itself.
 - **I3** Demo mode: one command starts everything on one computer with sample officers and cases, marked as a demo.
@@ -701,6 +701,9 @@ Not part of the 126 features. Priyanshu picks; a picked one gets a row in its mo
 - **Taken:** each server has its own backup account and its own key. The drill needs only one account with an empty database on a spare computer; it does not test accounts and rights. When the Auditor cannot be asked, the drill can still pass and its report says "not compared".
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
+
+### [ ] D-80 · Ten features beyond the plan — 2026-12-26
+- **Chosen by Priyanshu:** all ten ideas I1 to I10 are built: M4 F4.22, M5 F5.15 to F5.20, M6 F6.21, M10 F10.8 and F10.9. The plan has 136 features now. The full run of the MVP comes after them.  **Undo cost:** low, except F6.21 (it changes how old proofs are checked).
 
 ### [ ] D-79 · The last open questions decided without the law officer and the IT staff — 2026-12-25
 - **Chosen by Priyanshu:** nobody of the law or IT side can be asked now, so safe choices are made for the MVP and can be changed later: Q19, Q20, Q21, Q23, Q29, Q30, Q31. No retention period is set, so no file is erased (Q34). Old backups are removed by the system: kept are 90 days and one of each month for a year (M9 F9.7). Three features are added (M8 F8.7, F8.8, M9 F9.7); the plan has 126 features now.
