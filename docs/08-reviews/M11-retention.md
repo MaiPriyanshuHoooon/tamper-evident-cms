@@ -32,21 +32,20 @@ The full test run, the built command from end to end, real write-once or network
 
 ### After the fixes (2026-12-24)
 - C3: an order after the period that the Auditor received too early (the clock of the main server was ahead) never counts. The case is then "erased" and takes no second order, so its files stay for good (D-70).
-- The nightly file check of the Auditor still excuses a missing file of such a case. For the audit.
 - A run that removes something reads the whole ledger while no record can be saved. The guide says to run it outside working hours.
 
-## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 8e06491, 2026-12-24)
-Work was stopped after this audit at Priyanshu's word. **None of these findings is being fixed yet.** No way was found to make `cms-server erase` remove a file of a live case or act on a forged order. The open problem is on the watching side.
+## Security audit (security-auditor, Opus 5.6): BLOCKED (read at 8e06491, 2026-12-24) → fixed
+All findings were fixed on 2026-12-25. No way was found to make `cms-server erase` remove a file of a live case or act on a forged order. The open problem is on the watching side.
 
 | ID | Severity | Where | Finding | How | Fixed in |
 |---|---|---|---|---|---|
-| S1 | **Blocking** | `auditor/filecheck.go` | An order that came too early never counts for the command, but the Auditor still takes it as the reason why files are missing. Whoever can write to the stores can then remove the files by hand before the period ends, and no alert names them. One administrator of the main server can set its clock ahead himself. | Run | open |
-| S2 | Should fix | `workflow/erase.go` | A hold placed while the command reads the ledger, after it asked the Auditor, does not stop the removal. | Run | open |
-| S3 | Should fix | `auditor/filecheck.go` | Files of an erased case removed by hand while the case is on hold raise no alert. | Run | open |
-| S4 | Should fix | `workflow/erase.go` | A run that is stopped after the last file, before its entry is written, leaves no entry in the audit log. | Run | open |
-| S5 | Should fix | `workflow/guard.go`, `erasure.go` | With the main clock ahead, an order that can never count is saved, and the case counts as erased for good. | Read | open |
-| S6 | Minor | `workflow/erase.go`, `erasure.tsx` | With the disk not mounted the page says that no file is left. | Run | open |
-| S7 | Minor | Migration 0160 | The database account of the web server may write the list of erased files, and nobody compares that list. | Read | open |
+| S1 | **Blocking** | `auditor/filecheck.go` | An order that came too early never counts for the command, but the Auditor still takes it as the reason why files are missing. Whoever can write to the stores can then remove the files by hand before the period ends, and no alert names them. One administrator of the main server can set its clock ahead himself. | Run | `fix(audit): the Auditor excuses a missing file only by an order that cms-server erase would act on (M11 audit S1)` |
+| S2 | Should fix | `workflow/erase.go` | A hold placed while the command reads the ledger, after it asked the Auditor, does not stop the removal. | Run | `fix(cases): a hold placed while the erasure reads the ledger or removes files stops the removal (M11 audit S2)` |
+| S3 | Should fix | `auditor/filecheck.go` | Files of an erased case removed by hand while the case is on hold raise no alert. | Run | `fix(audit): an erased file that goes missing while its case is on hold is reported (M11 audit S3)` |
+| S4 | Should fix | `workflow/erase.go` | A run that is stopped after the last file, before its entry is written, leaves no entry in the audit log. | Run | `fix(cases): the erasure stores an audit entry before the first removal and removes nothing without it (M11 audit S4)` |
+| S5 | Should fix | `workflow/guard.go`, `erasure.go` | With the main clock ahead, an order that can never count is saved, and the case counts as erased for good. | Read | `fix(cases): an erasure after the period is signed and saved only when the Auditor's clock is past the last day kept (M11 audit S5)` |
+| S6 | Minor | `workflow/erase.go`, `erasure.tsx` | With the disk not mounted the page says that no file is left. | Run | `fix(cases): the page of an erased case does not count files in a folder that is not the store (M11 audit S6)` |
+| S7 | Minor | Migration 0160 | The database account of the web server may write the list of erased files, and nobody compares that list. | Read | `fix(audit): the comparison reports a row of the erased files that no erasure order explains (M11 audit S7)`, `fix(audit): only the full check looks for unexplained rows of the erased files, so the 30-second comparison reads no block for them (M11 audit S7)` |
 
 **Smallest fixes, as proposed**
 - S1: the Auditor uses the rule of the command: the day of its receipt, in India, must be after the last day kept. One shared function for the command, `put-back` and the Auditor.
@@ -59,3 +58,9 @@ Work was stopped after this audit at Priyanshu's word. **None of these findings 
 **What holds:** one signature, a wrong second signer, a replayed or changed order, a forged row and an old answer of the Auditor are all refused; a file goes only when every case that names it has an order that counts; fingerprints, records and receipts stay; the certificate and `cms-verify` say that erasure was ordered.
 
 **Not checked:** real write-once or network storage, speed with a large ledger, the page in a real browser.
+
+### After the fixes of the audit (2026-12-25)
+- S1: the command, `put-back`, the nightly file check and "Verify a case" now go by one function (`workflow.OrderCounts`). The diff was read by the orchestrator; no second audit was made. The whole-system audit (E.3) looks at it again.
+- S2: the Auditor is asked before each file. If it does not answer, the run stops.
+- S3, a rest: a file removed by hand after a hold began and before the first nightly reading is not told from an erased one.
+- S7: an unexplained row is reported within the hour, not within seconds. A row for a file that no case names holds the whole ledger; only the database owner can take it out.

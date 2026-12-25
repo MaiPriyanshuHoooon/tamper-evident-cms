@@ -21,7 +21,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: 2026-12-24, all 12 findings fixed ([record](../../docs/08-reviews/M11-retention.md))
-- Security audit: 2026-12-24, BLOCKED: one blocking finding (S1), not fixed yet
+- Security audit: 2026-12-24, one blocking finding; all 7 findings fixed on 2026-12-25
 
 ## Notes
 - Decisions: D-67, ADR-037. Questions: Q34, Q35.
