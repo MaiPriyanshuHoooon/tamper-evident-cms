@@ -371,8 +371,8 @@ describe("C15: the menu and the top bar", () => {
     }
   });
 
-  it("have no Help until there is one", () => {
-    expect(html(<TopBar me={me} />)).not.toContain(`href="${href("help" as never)}"`);
+  it("lead to Help", () => {
+    expect(html(<TopBar me={me} />)).toContain(`href="${href("help")}"`);
   });
 
   it("keeps the return of items under the dashboard, where the items to collect are", () => {

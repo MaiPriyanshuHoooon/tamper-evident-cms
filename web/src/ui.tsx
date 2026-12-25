@@ -6,7 +6,7 @@ import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
 import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
-import { href, menuFor, ROLE_NAMES, type PageId } from "./nav";
+import { HELP, href, menuFor, ROLE_NAMES, type PageId } from "./nav";
 
 const SYSTEM_NAME = "Tamper-Evident Case Management System";
 
@@ -28,6 +28,7 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
             <Icon name="bell" />
             {me.alerts ? <b>{me.alerts}</b> : unknown ? <b>?</b> : null}
           </span>
+          <a className="bell" href={href("help")} aria-label="Help"><Icon name="help" /></a>
           <span className="who">
             <span className="avatar" aria-hidden="true">{initials(name)}</span>
             <span>
@@ -48,7 +49,7 @@ function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   return (
     <nav className="menu" aria-label="Main menu" ref={nav}>
       <span className="highlight" aria-hidden="true" />
-      {menuFor(me.role, me.acting?.role).map((row) =>
+      {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP].map((row) =>
         "section" in row ? (
           <div className="menu-section" key={row.section}>{row.section}</div>
         ) : (

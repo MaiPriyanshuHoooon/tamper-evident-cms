@@ -6,6 +6,7 @@ import { alertTitle, caseName, DifferenceTable, type Difference } from "../alert
 import { asApiError, request, RESET_WORDS, type ResetWhat, type Role } from "../api";
 import { ClockRecordsPage, ComparisonReminder } from "../clockRecords";
 import { formatDateTime } from "../format";
+import { HelpPage } from "../help";
 import { Icon } from "../icons";
 import { markSaved } from "../leave";
 import { ActionButton, type Outcome } from "../motion";
@@ -784,6 +785,7 @@ const ActingPage: Screen = () => (
 );
 
 export const AUDITOR_SCREENS = {
+  help: HelpPage,
   acting: ActingPage,
   checks: ChecksPage,
   ledger: LedgerPage,

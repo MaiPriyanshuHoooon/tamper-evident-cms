@@ -114,6 +114,7 @@ How to maintain this file:
 8. Every case's blocks numbered 1, 2, 3 and so on, with the Auditor's signed count in the court package, so that a missing block is visible. <!-- FR-CRT-05 | shipped -->
 9. The record described in court documents as a "hash-chained, add-only ledger with an independent auditor", and nothing more. <!-- FR-CRT-04 | shipped -->
 10. Offline verifier program that checks a court package on any computer without access to the system and reports pass, or fail with the exact item. <!-- FR-VER-01 | shipped -->
+11. A help page in the application with the steps of the signed-in role, on both servers. <!-- NFR-USE-01 | shipped -->
 
 ## 8. System Validation
 1. Validation record of this system, signed before it is used for casework: requirements, tests run and results. Built: the tool that makes the record from a real run of the tests (ADR-039). Not yet done: the record of the final version and the signatures. <!-- FR-LAB-07 | planned P2 -->

@@ -1,0 +1,41 @@
+// F5.11: a Help page for each role, from the top bar and the menu.
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { Me, Role } from "./api";
+import { AUDITOR_SCREENS } from "./auditor/screens";
+import { ROLE_NAMES } from "./nav";
+import { resolve, type Screen } from "./pages";
+import { SCREENS } from "./screens";
+import { Layout } from "./ui";
+
+const me = (role: Role): Me => ({ user_id: "u", name: "N", role });
+const open = (role: Role, screens: Partial<Record<string, Screen>> = SCREENS) =>
+  renderToString(<>{resolve(me(role), "#/help", screens).body}</>).replaceAll("<!-- -->", "");
+
+// A heading that only this role's page has.
+const OWN: Record<Role, string> = {
+  io: "Register a case",
+  lab_manager: "Accept or reject a case",
+  team_lead: "Assign an analyst",
+  analyst: "Receive an item",
+  auditor: "Release a hold",
+  super_admin: "Propose a change of a user",
+};
+const roles = Object.keys(OWN) as Role[];
+
+describe("Help", () => {
+  it.each(roles)("shows %s the steps of that role and of no other", (role) => {
+    const page = open(role);
+    expect(page).toContain(ROLE_NAMES[role]);
+    for (const other of roles) expect(page.includes(OWN[other]), other).toBe(other === role);
+  });
+
+  it("is on the Auditor server for the Auditor", () => {
+    expect(open("auditor", AUDITOR_SCREENS)).toContain(OWN.auditor);
+  });
+
+  it.each(roles)("is in the menu of %s, and marked when open", (role) => {
+    const menu = renderToString(<Layout me={me(role)} active={resolve(me(role), "#/help", SCREENS).active}><p /></Layout>);
+    expect(menu).toMatch(/<nav[^]*<a href="#\/help" class="on" aria-current="page">[^]*Help<\/a>[^]*<\/nav>/);
+  });
+});

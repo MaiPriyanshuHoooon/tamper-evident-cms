@@ -157,6 +157,8 @@ The certifying authority publishes a list of the DSCs it has cancelled. The syst
 ## 1b. Reading the screens
 The screens show the records of the system. No list is split into pages by the server.
 
+**Help.** Select the question mark in the top bar, or **Help** at the foot of the menu. It shows the steps of your role.
+
 **Menu and status.** The menu on the left depends on your role. A page that is not built says so. Status is an icon and words (section 8). Red marks only refused, mismatch, on hold and alerts.
 
 **Dashboard.** Your first page after sign-in.

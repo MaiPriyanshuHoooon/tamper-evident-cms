@@ -91,7 +91,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.8 | Motion on the screens, after SANGRAH (ui-spec §6), with no animation library | [F5.8-motion.md](P1-mvp/M5-screens/F5.8-motion.md) |
 | ✅ | F5.9 | Actions with two or three signers: each named officer sees the same content in his or her own session and signs it; saved with the last signature | [F5.9-several-signers.md](P1-mvp/M5-screens/F5.9-several-signers.md) |
 | 🟡 | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | [F5.10-qr-code-of-the-authenticator-key.md](P1-mvp/M5-screens/F5.10-qr-code-of-the-authenticator-key.md) |
-| 🟡 | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | not built |
+| 🟡 | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | [F5.11-help-for-each-role.md](P1-mvp/M5-screens/F5.11-help-for-each-role.md) |
 | 🟡 | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | not built |
 | 🟡 | F5.13 | System health for the Super Admin: figures only, no case data | not built |
 | 🟡 | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | not built |

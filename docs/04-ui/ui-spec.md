@@ -8,7 +8,7 @@ Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the 
 ## 1. Layout
 - **Top bar:** 58 px high, navy `#0f2a4a`.
   - Left: an emblem (a circle with a gold `#c9a227` ring) and "Tamper-Evident Case Management System", with the subtitle "Digital evidence and chain of custody".
-  - Right: alerts bell with count, then user initials, name and role. The help icon of the mockups is not built.
+  - Right: alerts bell with count, the help icon, then user initials, name and role.
 - **Left menu:** white, 228 px wide, items differ by role (§3). An entry is shown when its page is built (§4.12). Active item: background `rgba(15,42,74,.07)`, navy text, semibold. Counts are right-aligned, in a red pill only for alerts.
 - **Page:** background `#f5f5f7`. Breadcrumb (12.5 px, grey), then the page title (26 px, semibold) with actions on the right.
 - **Cards:** white, 1 px border `rgba(0,0,0,.07)`, radius 12, very light shadow. Card header: title 15 px semibold, note 12.5 px grey on the right.
@@ -205,6 +205,8 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 | "Time comparison" | Auditor | Source, time read there (IST), "Note the server time now", "Sign with DSC and record"; the comparisons with the difference, a red mark above 60 seconds |
 | "Integrity checks" and "Time comparison", 1st to 7th | Auditor | A banner when last month has no comparison |
 
+**Help (F5.11, no mockup).** Every role, on both servers: the icon in the top bar and the last menu entry, under "Support". One card per task with numbered steps, of the signed-in role only, then signing and signing in. The words are those of the user guide and are part of the pages.
+
 ### 4.14 Verify a case (F6.19), no mockup
 Built from the cards, fields and rows of the approved screens. To be approved by the user.
 
@@ -233,7 +235,6 @@ None of these has a page. None has a menu entry, unless the table says so.
 
 | Entry | Role | State |
 |---|---|---|
-| Help (top bar and menu) | All | Not built |
 | Roles | Super Admin | Not built |
 | System health | Super Admin | Not built |
 | Backups | Super Admin | Not built |

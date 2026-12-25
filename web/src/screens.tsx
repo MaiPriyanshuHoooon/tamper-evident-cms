@@ -12,6 +12,7 @@ import { CaseItemsScreen } from "./caseItems";
 import { CourtPackageScreen } from "./courtpackage";
 import { ExaminationsScreen } from "./examine";
 import { FiguresScreen } from "./figures";
+import { HelpPage } from "./help";
 import { ReviewScreen } from "./review";
 import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
@@ -31,6 +32,7 @@ const Dashboard: Screen = ({ me }) => {
 };
 
 export const SCREENS: Partial<Record<PageId, Screen>> = {
+  help: HelpPage,
   dashboard: Dashboard,
   alerts: LabAlertsPage,
   figures: FiguresScreen,
