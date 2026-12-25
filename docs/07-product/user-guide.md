@@ -360,6 +360,7 @@ You can correct a mistake from the acceptance of the case until its release. The
   - The files are removed when the administrator runs the erasure command. Downloads are refused from the moment of the order.
   - The case page says how many files of the case are still in the storage. It says that the files are erased only when none is left.
   - A file that another case also names stays until that case is erased too.
+  - An order given on the retention period before the period was over counts nowhere. The Auditor reports the files as missing if they are removed.
   - The court order itself stays with the record. It is not counted.
   - The record of the case, the signatures and the fingerprints stay. A court package can still be made. It holds no file and says that the files were ordered to be erased.
   - To register one of these files again for a new case, attach the file again. If you do not, the page says that the file is no longer stored, before you sign.

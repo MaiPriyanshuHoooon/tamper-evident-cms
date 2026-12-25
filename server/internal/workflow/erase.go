@@ -160,9 +160,8 @@ func (g Guard) inSecond(second string, u fileUses, counted map[string]bool, note
 	return nil
 }
 
-// periodEnded refuses an order on the ground of the period unless the Auditor received it after the last day kept,
-// in India: the day of saving is that of the main server's clock, which can be ahead. A late receipt is not refused
-// as such. An order refused here stays refused: the day of its receipt does not change.
+// periodEnded refuses an order that the Auditor received too early to count (OrderCounts). A late receipt is not
+// refused as such. An order refused here stays refused: the day of its receipt does not change.
 func (g Guard) periodEnded(ctx context.Context, c checked) error {
 	for _, b := range c.Blocks {
 		o, err := ReadErasure(b)
@@ -172,25 +171,20 @@ func (g Guard) periodEnded(ctx context.Context, c checked) error {
 		if o == nil || o.Ground != groundPeriod {
 			continue
 		}
-		r, err := RetentionOf(c.log)
-		if err != nil {
-			return err
-		}
 		at, err := g.Auditor.ReceiptTime(ctx, b)
 		if err != nil {
 			return err
 		}
-		if !afterKept(at, r) {
+		counts, err := OrderCounts(*o, c.log, at)
+		if err != nil {
+			return err
+		}
+		if !counts {
 			return fmt.Errorf("%w: the Auditor received the order on %s, which is not after the last day the files "+
 				"are kept (is the clock of this server ahead?)", ErrOutOfOrder, at.In(india).Format(time.DateOnly))
 		}
 	}
 	return nil
-}
-
-// afterKept reports whether the day of at, in India, is after the last day the files are kept.
-func afterKept(at time.Time, r *Retention) bool {
-	return r != nil && at.In(india).Format(time.DateOnly) > r.KeepUntil
 }
 
 // atAuditor asks the Auditor once more, now for the whole ledger, and refuses unless the main ledger holds exactly

@@ -112,6 +112,22 @@ func checkErasure(ctx context.Context, files fileStore, c cases.Content, savedAt
 	return nil
 }
 
+// OrderCounts reports whether an erasure order can have removed files (FR-RET-02, ADR-037). A court order can.
+// An order on the ground of the period can only when the day of the Auditor's receipt, in India, is after the last
+// day the files are kept: the day of saving is that of the main server's clock, which can be ahead. prior holds the
+// blocks of the case up to the order, and receipt is the time that the Auditor signed; zero when there is none.
+// cms-server erase, put-back and the Auditor's check of the files all go by this.
+func OrderCounts(o ErasureOrder, prior *cases.Log, receipt time.Time) (bool, error) {
+	if o.Ground != groundPeriod {
+		return true, nil
+	}
+	r, err := RetentionOf(prior)
+	if err != nil {
+		return false, err
+	}
+	return r != nil && receipt.In(india).Format(time.DateOnly) > r.KeepUntil, nil
+}
+
 // ReadErasure is the order that the block carries, or nil for a block of another action.
 func ReadErasure(raw ledger.Block) (*ErasureOrder, error) {
 	b, err := cases.ReadBlock(raw)

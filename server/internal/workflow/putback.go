@@ -371,8 +371,8 @@ func putFiles(ctx context.Context, tx *sql.Tx, c ledger.Copy, head int, o PutBac
 	return nil
 }
 
-// removing are the erased cases whose order can have removed files. An order after the period that the Auditor
-// received too early never counts for cms-server erase (periodEnded), so it explains no missing file.
+// removing are the erased cases whose order can have removed files (OrderCounts). Another order explains no missing
+// file.
 func removing(c ledger.Copy, erased map[string]bool) (map[string]bool, error) {
 	counted := maps.Clone(erased)
 	logs := map[string]*cases.Log{}
@@ -391,12 +391,16 @@ func removing(c ledger.Copy, erased map[string]bool) (map[string]bool, error) {
 		if err != nil {
 			return nil, err
 		}
-		if order != nil && order.Ground == groundPeriod {
-			r, err := RetentionOf(logs[raw.CaseRef])
+		if order != nil {
+			var at time.Time
+			if c.Receipts[i] != nil {
+				at = c.Receipts[i].Time
+			}
+			counts, err := OrderCounts(*order, logs[raw.CaseRef], at)
 			if err != nil {
 				return nil, fmt.Errorf("block %d: %w", raw.N, err)
 			}
-			if c.Receipts[i] == nil || !afterKept(c.Receipts[i].Time, r) {
+			if !counts {
 				delete(counted, raw.CaseRef)
 			}
 		}

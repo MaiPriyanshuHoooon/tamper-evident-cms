@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
@@ -88,8 +89,8 @@ type namedFile struct {
 	// cases are those that still need the file: an erased case is left out while another case names it too.
 	cases []string
 	since time.Time // when the Auditor received the first block of those cases that names it
-	// done says that every case that names the file has an erasure order that this server has receipted
-	// (FR-RET-02). A store can then rightly be without it.
+	// done says that every case that names the file has an erasure order that this server has receipted and that
+	// counts (FR-RET-02, workflow.OrderCounts). A store can then rightly be without it.
 	done bool
 	// erased says done, and that the file is no court order: it is not looked for, and raises nothing when gone.
 	erased bool
@@ -394,14 +395,15 @@ func (a *Auditor) isStore(dir string, second bool, there map[string]bool, named 
 func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) {
 	named := map[string]namedFile{}
 	var unread []error
-	erased := map[string]bool{}                // the cases with a receipted erasure order
+	erased := map[string]bool{}                // the cases with a receipted erasure order that counts
 	orders := map[string]bool{}                // the files of court orders, which are kept
 	since := map[string]map[string]time.Time{} // by file and case: when the case first named it
+	logs := map[string]*cases.Log{}
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
 		var envelope []byte
 		var at time.Time
-		var receipted bool
-		if err := rows.Scan(&envelope, &at, &receipted); err != nil {
+		var receipt sql.NullTime // the time that this server signed into its receipt
+		if err := rows.Scan(&envelope, &at, &receipt); err != nil {
 			return err
 		}
 		b, err := ledger.FromEnvelope(envelope)
@@ -422,20 +424,37 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 				since[name][b.CaseRef] = at
 			}
 		}
-		// An order held back without a receipt, during a hold, excuses nothing.
+		// An order held back without a receipt, during a hold, excuses nothing. Nor does one that cms-server erase
+		// refuses because this server received it before the retention period was over.
 		o, err := workflow.ReadErasure(b)
 		if err != nil {
 			unread = append(unread, fmt.Errorf("case %s: %w", b.CaseRef, err))
 			return nil
 		}
-		if o != nil && receipted {
-			erased[b.CaseRef] = true
-			if o.Order != nil {
-				orders[hex.EncodeToString(o.Order[:])] = true
+		if logs[b.CaseRef] == nil {
+			logs[b.CaseRef] = &cases.Log{}
+		}
+		if o != nil && receipt.Valid {
+			counts, err := workflow.OrderCounts(*o, logs[b.CaseRef], receipt.Time)
+			if err != nil {
+				unread = append(unread, fmt.Errorf("case %s: %w", b.CaseRef, err))
+				return nil
+			}
+			if counts {
+				erased[b.CaseRef] = true
+				if o.Order != nil {
+					orders[hex.EncodeToString(o.Order[:])] = true
+				}
 			}
 		}
+		read, err := cases.ReadBlock(b)
+		if err != nil {
+			unread = append(unread, fmt.Errorf("case %s: %w", b.CaseRef, err))
+			return nil
+		}
+		logs[b.CaseRef].Add(read)
 		return nil
-	}, `SELECT b.envelope, b.received_at, r.n IS NOT NULL FROM public.blocks b LEFT JOIN public.receipts r ON r.n = b.n
+	}, `SELECT b.envelope, b.received_at, r.received_at FROM public.blocks b LEFT JOIN public.receipts r ON r.n = b.n
 		WHERE b.case_ref IS NOT NULL ORDER BY b.case_ref, b.case_seq`)
 	if err != nil {
 		return nil, fmt.Errorf("read the stored blocks: %w", err)
