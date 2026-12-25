@@ -816,13 +816,15 @@ sudo install -d -o cms -g cms-evidence -m 2750 <folder on the write-once storage
   "storage": "<folder on the write-once storage>",
   "second_storage": "<folder on the second write-once store>",
   "web": "/opt/cms/web",
+  "database_folder": "/var/lib/postgresql",
   "auditor_url": "https://<Auditor server address>:<port>",
   "auditor_fingerprint": "<64 characters, section 5.1>",
   "auditor_key": "/etc/cms/auditor-signing.pub"
 }
 ```
 
-- Every entry but `second_storage` is required. No other entry is allowed.
+- Every entry but `second_storage` and `database_folder` is required. No other entry is allowed.
+- `database_folder` is a folder on the disk that holds the database. **System health** shows the free space of that disk. `/var/lib/postgresql` is its place on Debian and Ubuntu; give the right one if the database was moved. Without the entry the page says "Not known".
 - `second_storage` is the folder of the second store (section 10.5). `cms-server` itself does not use it, and starts when that disk is off. `put-back` (section 13) and `erase` (section 10.6) need it. The account `cms` must be able to read the folder: the group of section 10.1 gives this.
 - `origin` is the address officers type in the browser, in small letters, with no `/` at the end and without `:443`. The signing program's `-origin` must be exactly the same.
 - In the password, write `\\'` for `'` and `\\\\` for `\`, or choose a password without these characters.

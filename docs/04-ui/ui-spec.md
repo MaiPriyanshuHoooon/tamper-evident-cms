@@ -209,6 +209,8 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 
 **Roles (F5.12, the menu entry of `superadmin.png`, no mockup of the page).** Super Admin only, read only. First the card "Needs two persons": the action, who signs first, who then. Then one card for each role with "May" (tick) and "May never" (ban mark, in words too). The server works the lists out from the roles of its endpoints and its rules of who signs (`GET /api/roles`).
 
+**System health (F5.13, the menu entry of `superadmin.png`, no mockup of the page).** Super Admin only, figures only. Three cards: database and storage (reachable, size, free disk space, version), the Auditor server (last answer, clock difference, records waiting for a receipt), and the newest list of cancelled certificates of each authority with its age. A figure that is not known says "Not known". A problem is shown in red with an icon: database unreachable, no answer of the Auditor for 5 minutes, clocks more than 60 seconds apart, a list more than 7 days old or past its next date.
+
 ### 4.14 Verify a case (F6.19), no mockup
 Built from the cards, fields and rows of the approved screens. To be approved by the user.
 
@@ -237,7 +239,6 @@ None of these has a page. None has a menu entry, unless the table says so.
 
 | Entry | Role | State |
 |---|---|---|
-| System health | Super Admin | Not built |
 | Backups | Super Admin | Not built |
 | Items to collect (a page of its own) | IO | Not built. The items are listed on the dashboard |
 | Priority queue | Lab Manager | Not built. The dashboard lists the cases by approved priority. The menu of an acting Lab Manager still has the entry, which says that the screen is not built |

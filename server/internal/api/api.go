@@ -68,6 +68,8 @@ type Config struct {
 	Auditor *feed.Sender
 	// Accounts is whom the sign-in endpoints serve; nil means the users of DB.
 	Accounts Accounts
+	// DatabaseFolder is a folder on the disk of the database, for the health figures; "" when not known.
+	DatabaseFolder string
 }
 
 // The officers who work on case records. No admin or Auditor role is among them (CLAUDE.md §6).
@@ -120,7 +122,8 @@ func Routes(cfg Config) []Route {
 	routes = append(routes, a.listRoutes()...)
 	routes = append(routes, l.courtRoutes()...)
 	var all []Route
-	routes = append(routes, rolesRoute(func() []Route { return all }))
+	routes = append(routes, rolesRoute(func() []Route { return all }),
+		Route{Method: "GET", Path: "/api/health", Roles: []auth.Role{auth.SuperAdmin}, Handle: cfg.health})
 	all = routes
 	return ownPagesOnly(cfg, routes)
 }

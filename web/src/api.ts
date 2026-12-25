@@ -479,3 +479,20 @@ export interface RolesPage {
   /** `actions` are the names of the records concerned. */
   two_persons: { what: string; first: Role; then: Role[]; actions: string[] }[];
 }
+
+export interface DiskSpace {
+  free: number;
+  total: number;
+}
+
+/** Figures of the main server (GET /api/health, F5.13). `null` or "" is a figure that is not known. */
+export interface HealthPage {
+  checked_at: string;
+  database: { reachable: boolean; bytes: number | null };
+  storage: DiskSpace | null;
+  database_disk: DiskSpace | null;
+  auditor: { last_contact: string; difference_ms: number } | null;
+  waiting_receipts: number | null;
+  lists: { authority: string; issued: string; next_due: string }[] | null;
+  version: string;
+}

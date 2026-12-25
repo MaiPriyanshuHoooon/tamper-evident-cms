@@ -1,6 +1,6 @@
 package api_test
 
-// The Super Admin's pages about the system: what each role may do (F5.12).
+// The Super Admin's pages about the system: what each role may do (F5.12) and the health figures (F5.13).
 
 import (
 	"net/http"
@@ -19,7 +19,7 @@ func adminRouteRows() []routeRow {
 	row := func(path string) routeRow {
 		return routeRow{route: "GET " + path, roles: admin, own: func(*world, string) shot { return get(path) }}
 	}
-	return []routeRow{row("/api/roles")}
+	return []routeRow{row("/api/roles"), row("/api/health")}
 }
 
 // onlySuperAdmin wants path to answer the Super Admin and to refuse every other role, each with one audit entry.
@@ -158,5 +158,102 @@ func TestRolesPage_ListsEveryActionWithSeveralSigners_FR_AUTH_03(t *testing.T) {
 		if (workflow.Several(name) || several) && !slices.Contains(listed, name) {
 			t.Errorf("%s is not listed", name)
 		}
+	}
+}
+
+func TestHealth_OnlyTheSuperAdmin_FR_ADM_03(t *testing.T) { onlySuperAdmin(t, "/api/health") }
+
+type healthPage struct {
+	Database struct {
+		Reachable bool
+		Bytes     *int64
+	}
+	Storage      *struct{ Free, Total uint64 }
+	DatabaseDisk *struct{ Free, Total uint64 } `json:"database_disk"`
+	Auditor      *struct {
+		LastContact  string `json:"last_contact"`
+		DifferenceMS int64  `json:"difference_ms"`
+	}
+	WaitingReceipts *int64 `json:"waiting_receipts"`
+	Lists           []struct {
+		Authority, Issued string
+		NextDue           string `json:"next_due"`
+	}
+	Version   string
+	CheckedAt string `json:"checked_at"`
+}
+
+func TestHealth_FiguresOnly_FR_ADM_03(t *testing.T) {
+	w := newWorld(t)
+	w.matrixCases()
+	var waiting int64
+	if err := w.super.QueryRow(`SELECT count(*) FROM ledger_blocks b WHERE NOT EXISTS (SELECT 1 FROM receipts r WHERE r.n = b.n)`).Scan(&waiting); err != nil {
+		t.Fatal(err)
+	}
+	if waiting == 0 {
+		t.Fatal("the world has no waiting block")
+	}
+
+	var h healthPage
+	w.get(uSA, "/api/health", "health", &h)
+	if !h.Database.Reachable || h.Database.Bytes == nil || *h.Database.Bytes <= 0 {
+		t.Errorf("database: %+v", h.Database)
+	}
+	if h.Storage == nil || h.Storage.Total == 0 || h.Storage.Free > h.Storage.Total {
+		t.Errorf("storage: %+v", h.Storage)
+	}
+	// No folder is configured and the Auditor was never asked: not known, not zero.
+	if h.DatabaseDisk != nil || h.Auditor != nil {
+		t.Errorf("shown without being known: %+v %+v", h.DatabaseDisk, h.Auditor)
+	}
+	if h.WaitingReceipts == nil || *h.WaitingReceipts != waiting {
+		t.Errorf("waiting: %v, want %d", h.WaitingReceipts, waiting)
+	}
+	if len(h.Lists) != 1 || h.Lists[0].Authority != "CN=API Test Root" || h.Lists[0].Issued == "" || h.Lists[0].NextDue == "" {
+		t.Errorf("lists: %+v", h.Lists)
+	}
+	if h.CheckedAt != w.now.UTC().Format("2006-01-02T15:04:05Z") {
+		t.Errorf("checked at %q", h.CheckedAt)
+	}
+
+	a := w.oneAuditor()
+	a.deliver()
+	if _, err := a.sender.CheckClock(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	cfg := w.config()
+	cfg.Auditor, cfg.DatabaseFolder = a.sender, t.TempDir()
+	w.serve(cfg)
+	rec := w.call(uSA, "GET", "/api/health", nil)
+	var after healthPage
+	w.json(rec, &after, "health")
+	if after.Auditor == nil || after.Auditor.LastContact == "" || after.DatabaseDisk == nil || after.DatabaseDisk.Total == 0 {
+		t.Errorf("after contact: %+v %+v", after.Auditor, after.DatabaseDisk)
+	}
+	if after.WaitingReceipts == nil || *after.WaitingReceipts != 0 {
+		t.Errorf("waiting after delivery: %v", after.WaitingReceipts)
+	}
+	// Figures only: no case, file, officer or action.
+	secrets := []string{caseA, caseB, "letter", "case.", "M-1", offenceB}
+	for id, o := range w.officers {
+		secrets = append(secrets, id, o.name)
+	}
+	for _, s := range secrets {
+		if strings.Contains(rec.Body.String(), s) {
+			t.Errorf("the answer holds %q: %s", s, rec.Body)
+		}
+	}
+}
+
+// A figure that cannot be read is left out, and the others are still given.
+func TestHealth_AFigureThatIsNotKnownIsLeftOut_FR_ADM_03(t *testing.T) {
+	w := newWorld(t)
+	cfg := w.config()
+	cfg.DatabaseFolder = w.dir + "/not-there"
+	w.serve(cfg)
+	var h healthPage
+	w.get(uSA, "/api/health", "health", &h)
+	if h.DatabaseDisk != nil || h.Database.Bytes == nil || h.Storage == nil {
+		t.Errorf("%+v", h)
 	}
 }

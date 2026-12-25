@@ -103,6 +103,7 @@ How to maintain this file:
 7. One named person for the main server, who also carries out database upgrades and restores in a maintenance window and runs the restore drill, and one for the evidence storage; the master password sealed in two halves. Built: the restore drill that this person runs, and the maintenance window. The named persons, the sealed password and the storage mode are set at installation. <!-- FR-ADM-06 | planned -->
 8. Administrator access to servers and the database only through an access gateway that records every session and command and copies the record to the Auditor server. Built with OpenSSH and sudo of the distribution (ADR-038). Tried on one computer that stood in for the machines. It does not record a person who controls the gateway itself or who works at a server's console. <!-- FR-GW-01 | shipped -->
 9. A read-only page for the Super Admin with what each role may and may never do and which actions need two persons, worked out from the server's own list of roles. <!-- FR-AUTH-03 | shipped -->
+10. A system health page for the Super Admin with figures only: database, disk space, last answer of the Auditor server and clock difference, records waiting for a receipt, age of the lists of cancelled certificates and the version. No case, file or officer's action is shown. <!-- FR-ADM-03 | shipped -->
 
 ## 7. Presentation, Reporting and Court Package
 1. Dashboard for each role as in the user-interface specification. <!-- FR-DASH-01 | planned -->

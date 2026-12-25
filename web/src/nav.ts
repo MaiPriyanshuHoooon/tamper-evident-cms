@@ -52,7 +52,7 @@ export const MENUS: Record<Role, MenuRow[]> = {
     e("acting", "Acting officers", "id"),
   ],
   super_admin: [
-    e("users", "Users", "users"), e("roles", "Roles", "id"), e("acting", "Acting officers", "userCheck"),
+    e("users", "Users", "users"), e("roles", "Roles", "id"), e("health", "System health", "server"), e("acting", "Acting officers", "userCheck"),
     e("revocation-lists", "Cancelled certificates", "ban"),
     { section: "Account" }, e("activity", "My activity", "history"),
   ],

@@ -138,6 +138,7 @@ const HELP: Record<Role, Topic[]> = {
     ["What your account cannot do", [
       "You cannot open a case, or your own activity log. The attempt is refused and recorded.",
       "Roles shows what each role may and may never do.",
+      "System health shows figures of the server: database, disk space, the Auditor server and the lists of cancelled certificates.",
     ]],
   ],
 };

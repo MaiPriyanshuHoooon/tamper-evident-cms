@@ -37,7 +37,8 @@ func (s *server) serve(ctx context.Context) error {
 		return fmt.Errorf("configuration: auditor_url: %w", err)
 	}
 	cfg := api.Config{DB: s.db, Secrets: auth.Secrets{Key: s.totpKey}, Roots: s.roots, Origin: s.Origin, Now: time.Now,
-		Files: &storage.Store{Dir: s.Storage, DB: s.db}, LockKey: s.lockKey, AuditorKey: s.auditorKey, Auditor: sender}
+		Files: &storage.Store{Dir: s.Storage, DB: s.db}, LockKey: s.lockKey, AuditorKey: s.auditorKey, Auditor: sender,
+		DatabaseFolder: s.DatabaseFolder}
 	if err := cfg.Files.Mark(ctx); err != nil {
 		return fmt.Errorf("configuration: storage: %w", err)
 	}

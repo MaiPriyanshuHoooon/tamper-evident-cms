@@ -93,7 +93,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | 🟡 | F5.10 | The authenticator key is also shown as a QR code at account set-up and after a reset, on both servers (Q24) | [F5.10-qr-code-of-the-authenticator-key.md](P1-mvp/M5-screens/F5.10-qr-code-of-the-authenticator-key.md) |
 | 🟡 | F5.11 | Help: a page for each role in plain words, from the top bar and the menu | [F5.11-help-for-each-role.md](P1-mvp/M5-screens/F5.11-help-for-each-role.md) |
 | 🟡 | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | [F5.12-roles.md](P1-mvp/M5-screens/F5.12-roles.md) |
-| 🟡 | F5.13 | System health for the Super Admin: figures only, no case data | not built |
+| 🟡 | F5.13 | System health for the Super Admin: figures only, no case data | [F5.13-system-health.md](P1-mvp/M5-screens/F5.13-system-health.md) |
 | 🟡 | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | not built |
 
 ## P1-mvp / M6-auditor

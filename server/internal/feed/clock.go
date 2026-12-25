@@ -42,5 +42,21 @@ func (s *Sender) CheckClock(ctx context.Context) (time.Duration, error) {
 	if status != http.StatusNoContent {
 		return fail(fmt.Errorf("the Auditor answered status %d: %.300q", status, body))
 	}
+	s.clock.Store(&clockCheck{answered, difference})
 	return difference, nil
+}
+
+type clockCheck struct {
+	at         time.Time
+	difference time.Duration
+}
+
+// LastClock is when the Auditor last answered CheckClock and what the difference was. ok is false when it has not
+// answered since this Sender was made.
+func (s *Sender) LastClock() (at time.Time, difference time.Duration, ok bool) {
+	c := s.clock.Load()
+	if c == nil {
+		return time.Time{}, 0, false
+	}
+	return c.at, c.difference, true
 }

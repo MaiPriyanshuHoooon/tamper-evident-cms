@@ -83,6 +83,7 @@ type Sender struct {
 	have atomic.Int64
 	// judged is the block up to which AlertWaiting needs no second look.
 	judged atomic.Int64
+	clock  atomic.Pointer[clockCheck] // the last answered CheckClock
 }
 
 // New returns a Sender. url is the Auditor's https address, tlsCfg comes from

@@ -1,11 +1,11 @@
-// The Super Admin's pages about the system: Roles (F5.12).
+// The Super Admin's pages about the system: Roles (F5.12) and System health (F5.13).
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Me, RolesPage } from "./api";
+import type { HealthPage, Me, RolesPage } from "./api";
 import { canOpen, entries } from "./nav";
 import { resolve } from "./pages";
 import { SCREENS } from "./screens";
-import { RolesView } from "./system";
+import { HealthView, RolesView } from "./system";
 
 const html = (el: React.ReactElement) => renderToString(el).replaceAll("<!-- -->", "");
 const admin: Me = { user_id: "u", role: "super_admin" };
@@ -38,5 +38,43 @@ describe("Roles", () => {
     for (const role of ["io", "lab_manager", "team_lead", "analyst", "auditor"] as const) expect(canOpen(role, "roles")).toBe(false);
     const { body } = resolve(admin, "#/roles", SCREENS);
     expect(html(<>{body}</>)).not.toContain("not built");
+  });
+});
+
+const health: HealthPage = {
+  checked_at: "2026-12-25T06:00:00Z",
+  database: { reachable: true, bytes: 52_428_800 },
+  storage: { free: 250_000_000_000, total: 1_000_000_000_000 },
+  database_disk: null,
+  auditor: { last_contact: "2026-12-25T05:59:30Z", difference_ms: 1200 },
+  waiting_receipts: 0,
+  lists: [{ authority: "CN=Test CA", issued: "2026-12-24T06:00:00Z", next_due: "2027-01-23T06:00:00Z" }],
+  version: "",
+};
+const shownHealth = (more: Partial<HealthPage> = {}) => html(<HealthView data={{ ...health, ...more }} />);
+const problems = (out: string) => out.split('class="status problem"').length - 1;
+
+describe("System health", () => {
+  it("shows the figures, and says plainly which are not known", () => {
+    const out = shownHealth();
+    for (const words of ["Reachable", "52 MB", "250 GB free of 1 TB", "1.2 seconds", "CN=Test CA", "1 day old"]) expect(out).toContain(words);
+    // The disk of the database and the version.
+    expect(out.split("Not known").length - 1).toBe(2);
+    expect(problems(out)).toBe(0);
+    expect(entries("super_admin").map((m) => m.label)).toContain("System health");
+  });
+
+  it("marks a silent Auditor, a wrong clock, an old list and an unreachable database", () => {
+    expect(shownHealth({ auditor: null })).toContain("has not answered");
+    expect(problems(shownHealth({ auditor: null }))).toBe(1);
+    expect(problems(shownHealth({ auditor: { last_contact: "2026-12-25T05:00:00Z", difference_ms: 0 } }))).toBe(1);
+    expect(problems(shownHealth({ auditor: { last_contact: "2026-12-25T05:59:30Z", difference_ms: -61_000 } }))).toBe(1);
+    expect(problems(shownHealth({ lists: [{ authority: "A", issued: "2026-12-10T06:00:00Z", next_due: "2027-01-01T00:00:00Z" }] }))).toBe(1);
+    expect(problems(shownHealth({ database: { reachable: false, bytes: null } }))).toBe(1);
+    // A figure that cannot be read is never shown as zero or as none.
+    const unread = shownHealth({ waiting_receipts: null, lists: null, storage: null });
+    expect(unread).not.toContain("0 records");
+    expect(unread).not.toContain("No list");
+    expect(shownHealth({ lists: [] })).toContain("No list");
   });
 });
