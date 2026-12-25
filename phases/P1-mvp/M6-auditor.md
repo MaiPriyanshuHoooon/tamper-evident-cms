@@ -34,8 +34,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.16 | Whole-ledger hold after the Auditor's own check fails or it is restored | FR-AUD-13 | Released only with two signatures | `feat(auditor): the whole ledger is held after the Auditor's own check fails or it is restored` |
 | ✅ | F6.17 | Maintenance window: opened and closed by the Auditor and the Lab Manager; the comparison pauses only inside it and a full check follows | FR-AUD-10 | No alert for an announced update; a change that is not of the update is still found after the window | `feat(auditor): a maintenance window signed by the Auditor and the Lab Manager pauses only the comparison (F6.17)` |
 | ✅ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | FR-AUD-08 | The month's comparison is on record; a missing one is shown | `feat(auditor): the Auditor records and signs the monthly comparison of the clock (F6.18)` |
-| 🟡 | F6.19 | Verify a case: the Auditor starts the full check of one case and sees each result | — | A changed record or file of the case is named on the page | — |
-| 🟡 | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | — | The figures agree with the stored entries; a gap is stated | — |
+| ✅ | F6.19 | Verify a case: the Auditor starts the full check of one case and sees each result | — | A changed record or file of the case is named on the page | `feat(auditor): the Auditor checks one case on demand and sees each result (F6.19)` |
+| ✅ | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | — | The figures agree with the stored entries; a gap is stated | `feat(auditor): the Auditor gets a printable report of a chosen period (F6.20)` |
 
 ## Module review
 - Code review: four blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)

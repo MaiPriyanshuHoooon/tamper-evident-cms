@@ -107,6 +107,11 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Check this:** the corrected commands of 10.2 to 10.5 and 6.4 were not repeated word for word on a second empty system. Records saved after a backup cannot be brought back yet: new row F9.5, Q36.
 - **Not done:** real machines, disk encryption, write-once storage, Windows, real tokens (F9.4).
 
+### [ ] M6 · F6.19 and F6.20 — `feat(auditor): the Auditor checks one case on demand and sees each result (F6.19)`, `feat(auditor): the Auditor gets a printable report of a chosen period (F6.20)`
+- **What:** two pages on the Auditor server: "Verify a case" and "Audit reports" (at most one year, printable, not signed).
+- **Check this:** neither page had an approved mockup. The result of a case check is lost when the server restarts; its alerts and holds stay. During it the hourly check waits (ADR-046).
+- **Seen:** both pages in Chromium at desktop and phone width with test data. Not tried: paper, a real pair of servers. Review and audit follow with the other new screens.
+
 ### [ ] M11 · F11.1 and F11.2 — `feat(cases): files of a case are erased only on an order with two signatures, and only when every case that names them is erased (FR-RET-02)`
 - **Built:** the Lab Manager signs until which day the files of a case are kept; the day can only be moved later. After that day, or on a court order, the Lab Manager and then a Team Lead sign the erasure of a closed case. A command on the main server then removes the files from both stores. The ledger, the receipts and the fingerprints stay.
 - **What it does not remove:** a file that another case still names, and the court order itself.

@@ -1,4 +1,4 @@
-# ADR-044: The check of one case uses the running checks' rules and is not written down as a check
+# ADR-046: The check of one case uses the running checks' rules and is not written down as a check
 
 **Status:** Proposed 2026-12-25
 

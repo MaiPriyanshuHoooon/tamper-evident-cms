@@ -43,6 +43,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [041](ADR-041-maintenance-window-and-clock-comparison.md) | A maintenance window pauses only the comparison, and the monthly time comparison is a signed record | Proposed 2026-12-24 |
 | [042](ADR-042-reset-of-sign-in.md) | A password or authenticator is reset by two persons, in the ledger, and set again with the DSC | Proposed 2026-12-24 |
 | [043](ADR-043-records-lost-with-a-restore-of-the-main-server.md) | Records that a restored backup lacks are put back from the Auditor's copy | Proposed 2026-12-24 |
-| [044](ADR-044-check-of-one-case.md) | The check of one case uses the running checks' rules and is not written down as a check | Proposed 2026-12-25 |
+| [046](ADR-046-check-of-one-case.md) | The check of one case uses the running checks' rules and is not written down as a check | Proposed 2026-12-25 |
 
 Template: copy any ADR and keep the four headings.
