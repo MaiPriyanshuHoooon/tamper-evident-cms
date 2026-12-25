@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
@@ -23,20 +25,28 @@ import (
 // other way: the second signature of a release may come days after the content was made.
 const maxHoldAhead = time.Minute
 
+// holdSigners is who signs each hold, window and clock record, in this order. hold.placed is not an officer's.
+var holdSigners = map[string][]auth.Role{
+	actionIncidentRestore: {auth.Auditor},
+	actionClockCompared:   {auth.Auditor},
+	actionHoldReleased:    {auth.Auditor, auth.LabManager},
+	actionWindowOpened:    {auth.Auditor, auth.LabManager},
+	actionWindowClosed:    {auth.Auditor, auth.LabManager},
+}
+
+// HoldActions lists the actions of holdSigners, sorted.
+func HoldActions() []string { return slices.Sorted(maps.Keys(holdSigners)) }
+
 // checkHold checks who signed hold block n: incident.restored an Auditor; hold.released an Auditor and then the
 // Lab Manager, each with the certificate they held then. hold.placed is signed with the Auditor server's key,
 // which is checked where that key is at hand (checkRules, SyncHolds).
 func checkHold(ctx context.Context, action, actor string, e ledger.Envelope, h users.History, n int64,
 	roots *x509.CertPool, lists *auth.RevocationLists) error {
-	var roles []auth.Role
-	switch action {
-	case actionHoldPlaced:
+	if action == actionHoldPlaced {
 		return nil
-	case actionIncidentRestore, actionClockCompared:
-		roles = []auth.Role{auth.Auditor}
-	case actionHoldReleased, actionWindowOpened, actionWindowClosed:
-		roles = []auth.Role{auth.Auditor, auth.LabManager}
-	default:
+	}
+	roles, ok := holdSigners[action]
+	if !ok {
 		return fmt.Errorf("%w: %q is not a hold action", ErrWrongKind, action)
 	}
 	if len(e.Signatures) != len(roles) || e.Signatures[0].By != actor {

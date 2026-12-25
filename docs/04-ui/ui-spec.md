@@ -207,6 +207,8 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 
 **Help (F5.11, no mockup).** Every role, on both servers: the icon in the top bar and the last menu entry, under "Support". One card per task with numbered steps, of the signed-in role only, then signing and signing in. The words are those of the user guide and are part of the pages.
 
+**Roles (F5.12, the menu entry of `superadmin.png`, no mockup of the page).** Super Admin only, read only. First the card "Needs two persons": the action, who signs first, who then. Then one card for each role with "May" (tick) and "May never" (ban mark, in words too). The server works the lists out from the roles of its endpoints and its rules of who signs (`GET /api/roles`).
+
 ### 4.14 Verify a case (F6.19), no mockup
 Built from the cards, fields and rows of the approved screens. To be approved by the user.
 
@@ -235,7 +237,6 @@ None of these has a page. None has a menu entry, unless the table says so.
 
 | Entry | Role | State |
 |---|---|---|
-| Roles | Super Admin | Not built |
 | System health | Super Admin | Not built |
 | Backups | Super Admin | Not built |
 | Items to collect (a page of its own) | IO | Not built. The items are listed on the dashboard |

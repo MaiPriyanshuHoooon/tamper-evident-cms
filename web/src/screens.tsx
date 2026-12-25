@@ -16,6 +16,7 @@ import { HelpPage } from "./help";
 import { ReviewScreen } from "./review";
 import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
+import { RolesScreen } from "./system";
 import { ProposeUser, ResetForm } from "./userChange";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
@@ -42,6 +43,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   users: () => <><UsersScreen /><ProposeUser /></>,
   team: ({ me, loc }) => <TeamScreen caseRef={loc.ref} path={dashboardPath(me, "team_lead")} />,
   activity: ActivityScreen,
+  roles: RolesScreen,
   "revocation-lists": ({ me }) => <RevocationListsScreen role={me.role} />,
   "new-case": ({ me, loc }) => (loc.ref ? <DraftScreen key={loc.ref} me={me} id={loc.ref} /> : <NewCaseScreen key="new" me={me} />),
   "my-cases": ({ me, loc }) => <MyCasesScreen me={me} caseRef={loc.ref} />,

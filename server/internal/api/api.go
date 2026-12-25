@@ -119,6 +119,9 @@ func Routes(cfg Config) []Route {
 	routes = append(routes, l.filesRoutes()...)
 	routes = append(routes, a.listRoutes()...)
 	routes = append(routes, l.courtRoutes()...)
+	var all []Route
+	routes = append(routes, rolesRoute(func() []Route { return all }))
+	all = routes
 	return ownPagesOnly(cfg, routes)
 }
 

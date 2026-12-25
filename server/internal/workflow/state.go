@@ -232,6 +232,17 @@ func Actions() []string {
 	return slices.Sorted(maps.Keys(rules))
 }
 
+// RolesOf is the roles that sign or take an action: those of the rules table, or of a hold action.
+func RolesOf(name string) []auth.Role {
+	if r, ok := rules[name]; ok {
+		return slices.Clone(r.roles)
+	}
+	return slices.Clone(holdSigners[name])
+}
+
+// Several tells whether more than one officer may have to sign an action of the rules table.
+func Several(name string) bool { return rules[name].several }
+
 // KindOf tells whether an action is signed with the DSC or made in a session (SDS 10.3).
 func KindOf(name string) (Kind, error) {
 	r, ok := rules[name]

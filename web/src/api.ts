@@ -472,3 +472,10 @@ export interface Returning {
   released_at: string;
   items: { mark: string; description: string; seal_no: string; resealed_by: string; condition: string; examination: string; photographs: number }[];
 }
+
+/** What each role may and may never do (GET /api/roles, F5.12). */
+export interface RolesPage {
+  roles: { role: Role; may: { words: string; from: string[] }[]; never: string[] }[];
+  /** `actions` are the names of the records concerned. */
+  two_persons: { what: string; first: Role; then: Role[]; actions: string[] }[];
+}

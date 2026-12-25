@@ -61,6 +61,19 @@ func confirms(role, actedIn auth.Role) bool {
 	return confirmerMayChange(role, User{Role: actedIn}, User{Role: actedIn})
 }
 
+// ChangeSigners is who proposes and who confirms a change of the record of a user with the role of.
+func ChangeSigners(of auth.Role) (proposer, confirmer auth.Role) {
+	for _, role := range auth.Roles() {
+		if proposerMayChange(role, User{Role: of}, true, User{Role: of}) {
+			proposer = role
+		}
+		if confirms(role, of) {
+			confirmer = role
+		}
+	}
+	return proposer, confirmer
+}
+
 type appointment struct {
 	Appointment
 	signed []userBlock // the proposal and the confirmation, for the check of their signatures

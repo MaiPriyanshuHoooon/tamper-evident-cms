@@ -173,6 +173,7 @@ func routeTable() []routeRow {
 			}},
 	}, append(cosignRouteRows(), append(revocationRouteRows(), courtRouteRows()...)...)...)
 	// Last: the release row puts case A on hold.
+	rows = append(rows, adminRouteRows()...)
 	return append(append(rows, actingRouteRows()...), holdRouteRows()...)
 }
 
