@@ -75,10 +75,10 @@ func (a *Auditor) readAlerts(ctx context.Context, tail string, args ...any) ([]A
 }
 
 // quickSees tells whether the quick comparison would find these differences again. It does not look at the
-// Auditor's own copy, nor at signatures.
+// Auditor's own copy, nor at signatures, nor at the list of erased files.
 func quickSees(diffs []Difference) bool {
 	return !slices.ContainsFunc(diffs, func(d Difference) bool {
-		return d.Table == tableCopy || d.Table == tableAuditLog || d.Field == fieldSignature
+		return d.Table == tableCopy || d.Table == tableAuditLog || d.Table == tableErased || d.Field == fieldSignature
 	})
 }
 

@@ -436,7 +436,10 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 // The blocks are read after the rows of the main database: an order is receipted before cms-server erase writes a
 // row, so no honest row is ahead of them.
 //
-// limit: every block is read for each comparison once a file has been erased.
+// Only the full check looks, as it reads every block anyway: the comparison has 60 seconds (FR-AUD-10).
+//
+// limit: once a file has been erased, the full check reads every block once more for this. An unexplained row is
+// reported within the hour, not within seconds.
 func (a *Auditor) unexplained(ctx context.Context, rows []string) ([]Difference, error) {
 	if len(rows) == 0 {
 		return nil, nil
@@ -706,11 +709,6 @@ func (a *Auditor) against(ctx context.Context, tx *sql.Tx, schema string, own []
 	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT waiting`); err != nil {
 		return nil, err
 	}
-	rows, err := a.unexplained(ctx, v.erased)
-	if err != nil {
-		return nil, err
-	}
-	diffs = append(diffs, rows...)
 	sortDifferences(diffs)
 	return diffs, nil
 }

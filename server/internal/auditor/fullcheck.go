@@ -171,8 +171,12 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 			if err != nil {
 				return fail(err)
 			}
+			rows, err := a.unexplained(ctx, view.erased)
+			if err != nil {
+				return fail(err)
+			}
 			res.Waiting = int64(len(view.waiting))
-			res.Differences = append(append(diffs, signatures...), unworkable(unworked, n)...)
+			res.Differences = append(append(append(diffs, rows...), signatures...), unworkable(unworked, n)...)
 			sortDifferences(res.Differences)
 		}
 	}
