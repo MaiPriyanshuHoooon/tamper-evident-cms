@@ -21,6 +21,8 @@ type Change struct {
 	// Reset is "password", "authenticator" or "both" for a reset of sign-in, which changes nothing else.
 	Reset  string `json:"reset,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	// WasRole is the role of the record before this change; "" for a new user.
+	WasRole string `json:"-"`
 }
 
 // Changes are the confirmed changes of users among blocks, oldest first. The blocks must hold each proposal before
@@ -32,6 +34,7 @@ func Changes(blocks []ledger.Block) ([]Change, error) {
 		data json.RawMessage
 	}
 	proposals := map[string]proposal{}
+	last := map[string]Change{} // by user ID
 	var out []Change
 	for _, b := range blocks {
 		e, err := ledger.ParseEnvelope(b.Envelope)
@@ -73,6 +76,8 @@ func Changes(blocks []ledger.Block) ([]Change, error) {
 			}
 			change.UserID, change.Name, change.Role, change.Active = record.UserID, record.Name, record.Role, record.Active
 			change.Reset, change.Reason = record.Reset, record.Reason
+			change.WasRole = last[record.UserID].Role
+			last[record.UserID] = change
 			out = append(out, change)
 		}
 	}

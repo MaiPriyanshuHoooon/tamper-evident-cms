@@ -322,6 +322,9 @@ func (a *Auditor) storeBlock(ctx context.Context, tx *sql.Tx, b ledger.Block, e 
 	if err := a.applyHoldBlock(ctx, tx, b, e); err != nil {
 		return fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 	}
+	if err := a.userAlerts(ctx, tx, b); err != nil {
+		return fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
 	return nil
 }
 

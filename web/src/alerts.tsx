@@ -32,6 +32,7 @@ const KINDS: Record<string, string> = {
   report_mismatch: "A report that reached an officer differs",
   receipt_overdue: "A record waited too long for its receipt",
   files_overdue: "The stored files have not been checked",
+  auditor_changed: "The record of an Auditor was changed",
 };
 
 export const alertTitle = (kind: string) => KINDS[kind] ?? "Alert";
