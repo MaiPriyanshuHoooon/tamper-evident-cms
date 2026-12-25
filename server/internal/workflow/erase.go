@@ -231,6 +231,30 @@ func (g Guard) atAuditor(ctx context.Context, tx *sql.Tx) (ledger.CaseCount, err
 	return answer, nil
 }
 
+// begin stores, before the first file of a case is removed, the audit entry that its erasure has started, so that a
+// run that is stopped before its last entry leaves a trace. A file that neither store has starts nothing.
+func (g Guard) begin(ctx context.Context, second string, sha [32]byte, refs []string, begun map[string]bool, at time.Time) error {
+	here, err := g.Files.Here(sha)
+	if err == nil && !here && second != "" {
+		here, err = (&storage.Store{Dir: second}).Here(sha)
+	}
+	if err == nil && !here { // when it cannot be looked for, the removal says so, and the entry is stored first
+		return nil
+	}
+	for _, ref := range refs {
+		if begun[ref] {
+			continue
+		}
+		event := g.Who
+		event.Time, event.Action, event.Target, event.Result = at, "case.erase", ref, "started"
+		if err := auditlog.Queue(ctx, g.DB, event); err != nil {
+			return fmt.Errorf("workflow: erase: stopped, the start of the erasure of case %s cannot be recorded: %w", ref, err)
+		}
+		begun[ref] = true
+	}
+	return nil
+}
+
 // Erase removes from the storage, and from the folder second when one is given, each file whose every case has an
 // erasure order that counts. An order counts only when the case passes the checks of a release: the Auditor answers,
 // there is no hold, every block has a receipt and nothing of the record is changed. The file of a court order stays.
@@ -315,7 +339,8 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 	failed := map[string]bool{}
 	// Why no further file is removed: the connection that holds the ledger lock, or the Auditor, no longer answers.
 	var lost error
-	told := map[string]bool{} // the cases whose hold, placed during the run, was named
+	told := map[string]bool{}  // the cases whose hold, placed during the run, was named
+	begun := map[string]bool{} // the cases whose entry "started" is stored
 	for _, sha := range now.files() {
 		if !now.due(sha, counted) {
 			if now.orders[sha] {
@@ -366,7 +391,11 @@ func (g Guard) Erase(ctx context.Context, second string) ([]Erasure, error) {
 		var removed bool
 		err := cmp.Or(lost, held)
 		if err == nil {
-			if removed, err = g.Files.Erase(ctx, second, sha, g.Now()); err != nil {
+			at := g.Now()
+			if lost = g.begin(ctx, second, sha, now.cases[sha], begun, at); lost != nil {
+				err = lost
+				errs = append(errs, lost)
+			} else if removed, err = g.Files.Erase(ctx, second, sha, at); err != nil {
 				errs = append(errs, err)
 			}
 		}
