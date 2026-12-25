@@ -94,6 +94,9 @@ type namedFile struct {
 	done bool
 	// erased says done, and that the file is no court order: it raises nothing when gone (see mayBeGone).
 	erased bool
+	// removable says that cms-server erase can have removed the file: at the time of an erasure order that counts,
+	// every case that then named it had one, and it was no court order. A case can name it again later.
+	removable bool
 	// heldSince is when the oldest hold that lasts, of a case that names the file or of the whole ledger, began; zero
 	// without one.
 	heldSince time.Time
@@ -446,12 +449,16 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 	erased := map[string]bool{}                // the cases with a receipted erasure order that counts
 	orders := map[string]bool{}                // the files of court orders, which are kept
 	since := map[string]map[string]time.Time{} // by file and case: when the case first named it
+	first := map[string]map[string]int64{}     // by file and case: the number of the first block that names it
+	ordered := map[string]int64{}              // by case: the number of its first erasure order that counts
+	orderFrom := map[string]int64{}            // by file of a court order: the number of the first order that names it
 	logs := map[string]*cases.Log{}
 	err := each(ctx, a.conn, func(rows *sql.Rows) error {
+		var n int64
 		var envelope []byte
 		var at time.Time
 		var receipt sql.NullTime // the time that this server signed into its receipt
-		if err := rows.Scan(&envelope, &at, &receipt); err != nil {
+		if err := rows.Scan(&n, &envelope, &at, &receipt); err != nil {
 			return err
 		}
 		b, err := ledger.FromEnvelope(envelope)
@@ -466,10 +473,13 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 		for _, sha := range shas {
 			name := hex.EncodeToString(sha[:])
 			if since[name] == nil {
-				since[name] = map[string]time.Time{}
+				since[name], first[name] = map[string]time.Time{}, map[string]int64{}
 			}
-			if first, ok := since[name][b.CaseRef]; !ok || at.Before(first) {
+			if earliest, ok := since[name][b.CaseRef]; !ok || at.Before(earliest) {
 				since[name][b.CaseRef] = at
+			}
+			if no, ok := first[name][b.CaseRef]; !ok || n < no {
+				first[name][b.CaseRef] = n
 			}
 		}
 		// An order held back without a receipt, during a hold, excuses nothing. Nor does one that cms-server erase
@@ -490,8 +500,15 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 			}
 			if counts {
 				erased[b.CaseRef] = true
+				if no, ok := ordered[b.CaseRef]; !ok || n < no {
+					ordered[b.CaseRef] = n
+				}
 				if o.Order != nil {
-					orders[hex.EncodeToString(o.Order[:])] = true
+					name := hex.EncodeToString(o.Order[:])
+					orders[name] = true
+					if no, ok := orderFrom[name]; !ok || n < no {
+						orderFrom[name] = n
+					}
 				}
 			}
 		}
@@ -502,7 +519,7 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 		}
 		logs[b.CaseRef].Add(read)
 		return nil
-	}, `SELECT b.envelope, b.received_at, r.received_at FROM public.blocks b LEFT JOIN public.receipts r ON r.n = b.n
+	}, `SELECT b.n, b.envelope, b.received_at, r.received_at FROM public.blocks b LEFT JOIN public.receipts r ON r.n = b.n
 		WHERE b.case_ref IS NOT NULL ORDER BY b.case_ref, b.case_seq`)
 	if err != nil {
 		return nil, fmt.Errorf("read the stored blocks: %w", err)
@@ -524,6 +541,17 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 			if at := byCase[ref]; f.since.IsZero() || at.Before(f.since) {
 				f.since = at
 			}
+		}
+		from, isOrder := orderFrom[name]
+		for ref := range byCase {
+			t, ok := ordered[ref]
+			if !ok || isOrder && from <= t || first[name][ref] > t {
+				continue
+			}
+			f.removable = f.removable || !slices.ContainsFunc(refs, func(other string) bool {
+				no, ok := ordered[other]
+				return first[name][other] <= t && (!ok || no > t)
+			})
 		}
 		for _, h := range holds { // the oldest first
 			if h.Released.IsZero() && (h.CaseRef == wholeLedger || slices.Contains(refs, h.CaseRef)) {

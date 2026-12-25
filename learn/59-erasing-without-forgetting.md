@@ -8,4 +8,5 @@
 - **Order first, removal second.** The order is saved and receipted before anything is deleted. A removal that stops half way can be run again.
 - **Ask the second witness again at the last moment.** Which files are still needed is decided only when the main server holds every record that the Auditor holds. A main server restored from an old backup would not know the newest cases.
 - **Deleting a file is not destroying a disk.** The bytes can remain on the medium. NIST SP 800-88 names three stronger steps: clear, purge and destroy. A person does these.
+- **Check the list of what was removed.** The web server can write that list, so the witness compares it with the orders it holds itself.
 - Where: `server/internal/workflow/erasure.go`, `erase.go`.

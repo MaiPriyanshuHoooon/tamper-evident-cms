@@ -27,9 +27,12 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
+// tableErased is the main server's list of the files that an erasure has set out to remove (migration 0160).
+const tableErased = "erased_files"
+
 // Difference is one thing that is not as the Auditor's blocks say (FR-AUD-03).
 type Difference struct {
-	Table string `json:"table"` // ledger_blocks, cases, case_files, items, users, files or auditor_copy
+	Table string `json:"table"` // ledger_blocks, cases, case_files, items, users, files, erased_files or auditor_copy
 	Case  string `json:"case"`  // the case it belongs to; empty for a user row or a block of no case
 	Key   string `json:"key"`   // items: the mark; case_files and files: the fingerprint; users: the user ID
 	Field string `json:"field"` // the column; "envelope" for the stored bytes of a block
@@ -287,6 +290,7 @@ type mainView struct {
 	receipts []ledger.Receipt
 	// beyond is the highest receipt with this server's signature for a block that it does not hold; 0 when none.
 	beyond int64
+	erased []string // the fingerprints in erased_files
 }
 
 // newest is the number of the newest block of the ledger in either copy; n is the Auditor's last.
@@ -406,7 +410,60 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 			return nil, fmt.Errorf("main database: %w", err)
 		}
 	}
+	ok, err = v.table(ctx, tx, tableErased)
+	if err != nil {
+		return nil, fmt.Errorf("main database: %w", err)
+	}
+	if ok {
+		if err := each(ctx, tx, func(rows *sql.Rows) error {
+			var sha []byte
+			if err := rows.Scan(&sha); err != nil {
+				return err
+			}
+			v.erased = append(v.erased, hex.EncodeToString(sha))
+			return nil
+		}, `SELECT sha256 FROM public.erased_files`); err != nil {
+			return nil, fmt.Errorf("main database: read the erased files: %w", err)
+		}
+	}
 	return v, nil
+}
+
+// unexplained reports each row of erased_files that no erasure order in the Auditor's own blocks explains. The
+// account of the web server may add such a row, and the nightly copy then says nothing of the loss of that file. A
+// row of a file that no case names holds the whole ledger, as it has no case (scope).
+//
+// The blocks are read after the rows of the main database: an order is receipted before cms-server erase writes a
+// row, so no honest row is ahead of them.
+//
+// limit: every block is read for each comparison once a file has been erased.
+func (a *Auditor) unexplained(ctx context.Context, rows []string) ([]Difference, error) {
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	named, unread := a.namedFiles(ctx)
+	if named == nil {
+		return nil, unread
+	}
+	if unread != nil { // the rows of what such a block names are reported
+		log.Printf("cms-auditor: comparison: %v", unread)
+	}
+	var diffs []Difference
+	for _, sha := range rows {
+		f := named[sha]
+		if f.removable {
+			continue
+		}
+		refs := f.cases
+		if len(refs) == 0 {
+			refs = []string{""}
+		}
+		for _, ref := range refs {
+			diffs = append(diffs, Difference{Table: tableErased, Key: sha, Case: ref, What: whatAdded,
+				Found: "no erasure order explains the row"})
+		}
+	}
+	return diffs, nil
 }
 
 // fixSettings fixes, for this transaction only, what decides the meaning of a name and the text of a value.
@@ -649,6 +706,11 @@ func (a *Auditor) against(ctx context.Context, tx *sql.Tx, schema string, own []
 	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT waiting`); err != nil {
 		return nil, err
 	}
+	rows, err := a.unexplained(ctx, v.erased)
+	if err != nil {
+		return nil, err
+	}
+	diffs = append(diffs, rows...)
 	sortDifferences(diffs)
 	return diffs, nil
 }
