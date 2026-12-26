@@ -6,9 +6,11 @@ package main_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base32"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net"
@@ -20,6 +22,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +174,9 @@ func TestDemo_StartSignInSeeAndStop(t *testing.T) {
 		t.Errorf("the alerts are %q, want one of each: the command, the mismatch and the case check", got)
 	}
 
+	// A file of more than one part waits in the demo's own folder, not in that of an installation.
+	sendLargeFile(t, io1, in.Main, dir)
+
 	// Stop, and nothing is left: no folder, no process of the demo, no listener.
 	if out, err := demo(bin, dir, "stop"); err != nil {
 		t.Fatalf("stop: %v\n%s", err, out)
@@ -196,6 +202,29 @@ func TestDemo_StartSignInSeeAndStop(t *testing.T) {
 	}
 	if out, err := demo(bin, dir, "stop"); err != nil || !strings.Contains(out, "No demo") {
 		t.Errorf("a second stop: %v\n%s", err, out)
+	}
+}
+
+// sendLargeFile sends a file of one part and a little, as the pages do (ADR-050).
+func sendLargeFile(t *testing.T, b *browser, server, dir string) {
+	t.Helper()
+	data := bytes.Repeat([]byte("demo file "), (8<<20)/10+100)
+	sum := sha256.Sum256(data)
+	var up struct {
+		ID       string
+		PartSize int `json:"part_size"`
+	}
+	start := marshal(t, map[string]any{"name": "large.dd", "size": len(data), "sha256": hex.EncodeToString(sum[:]), "type": "application/octet-stream"})
+	if err := json.Unmarshal([]byte(b.do(t, "POST", server+"/api/uploads", start, 200)), &up); err != nil {
+		t.Fatal(err)
+	}
+	b.do(t, "POST", server+"/api/uploads/"+up.ID+"/part?offset=0", data[:up.PartSize], 200)
+	if _, err := os.Stat(filepath.Join(dir, "server", "uploads", up.ID+".part")); err != nil {
+		t.Errorf("the part does not wait in the demo's folder: %v", err)
+	}
+	b.do(t, "POST", server+"/api/uploads/"+up.ID+"/part?offset="+strconv.Itoa(up.PartSize), data[up.PartSize:], 200)
+	if got := b.do(t, "POST", server+"/api/uploads/"+up.ID+"/finish", nil, 200); !strings.Contains(got, hex.EncodeToString(sum[:])) {
+		t.Errorf("finish: %s", got)
 	}
 }
 

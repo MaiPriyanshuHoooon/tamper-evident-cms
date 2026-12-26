@@ -492,9 +492,11 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 			return nil, err
 		}
 	}
-	// The evidence folder; the Auditor reads it every night.
+	// The evidence folder, which the Auditor reads every night, and the folder where large files wait: without
+	// upload_folder the server takes that of an installation.
 	storage, pages, auditorPages := r.path("evidence"), r.path("server", "web"), r.path("auditor", "web")
-	for _, d := range []string{storage, r.path("dblog")} {
+	uploads := r.path("server", "uploads")
+	for _, d := range []string{storage, uploads, r.path("dblog")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, err
 		}
@@ -523,7 +525,7 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 		"listen": mainAddr, "origin": "https://" + mainAddr, "database": in.main.url("cms_app", appPassword, "cms"),
 		"tls_cert": mainCrt, "tls_key": mainKey, "root_certs": roots, "crl_dir": filepath.Dir(list),
 		"totp_key": keys["server/totp.key"], "lock_key": keys["server/lock.key"], "storage": storage, "web": pages,
-		"auditor_url": "https://" + linkAddr, "auditor_fingerprint": auditorPin, "auditor_key": signingPub,
+		"upload_folder": uploads, "auditor_url": "https://" + linkAddr, "auditor_fingerprint": auditorPin, "auditor_key": signingPub,
 	})
 	if err != nil {
 		return nil, err
