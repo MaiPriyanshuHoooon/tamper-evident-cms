@@ -253,15 +253,10 @@ async function walk() {
   await step('assignment by the Team Lead', async () => {
     tl = await again(tl);
     const p = tl.page;
-    await open(p, info.Main, 'assign');
+    // The Team Lead's first page is Assign analyst. Going to the same page by the menu draws it anew, and a choice
+    // made before the new one is on the screen is made on the old one.
     const analyst = p.getByLabel(`Analyst for item A of case ${ref}`);
     await analyst.selectOption('demo-analyst');
-    await sleep(700); // the page may read its list again just after it opens, and clear what was chosen
-    const kept = await analyst.inputValue();
-    if (kept !== 'demo-analyst') {
-      console.log(`note: the choice of the analyst was cleared by the page (now "${kept}"); chosen again`);
-      await analyst.selectOption('demo-analyst');
-    }
     await shot(p, 'assignment');
     await sign(p, tl.o);
   });
@@ -284,11 +279,10 @@ async function walk() {
     await attach(p, 'Read the image of item A again, after verification', 'image', image);
     await shot(p, 'imaging');
     await sign(p, an.o);
-    // The page says "Signed and saved" but still shows the item as waiting for its image: the officer leaves it
-    // by the menu and comes back. Not by a reload, which would end the page's sitting with the signing program.
-    await p.getByRole('link', { name: 'My queue' }).click();
-    await p.getByRole('link', { name: ref, exact: true }).first().waitFor();
-    await open(p, info.Main, `examinations/${there}`);
+    // The same page goes on to the report, with the words of the answer.
+    await p.getByRole('button', { name: 'Attach the report of item A', exact: true }).waitFor();
+    await p.getByText(/^Signed and saved as block/).waitFor();
+    await shot(p, 'imaging-signed');
     await attach(p, 'Attach the report of item A', 'report');
     await attach(p, "Attach the tool's log for item A", 'tool-log');
     await field(p, 'Tool used').fill('DEMO tool');
