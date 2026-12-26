@@ -3,7 +3,7 @@
 // write-once store, once it is complete and its fingerprint is checked.
 //
 // Each upload is two files, named by the upload's ID: <id>.json says whose it is and how much has arrived, and
-// <id>.part holds the bytes. The ID is worked out from the officer, the case or draft and the file, so no name from a
+// <id>.part holds the bytes. The ID is worked out from the officer, the case and the file, so no name from a
 // browser is ever a path.
 //
 // limit: the locks and the counts are of one process; one cms-server serves one folder.
@@ -57,9 +57,15 @@ type Info struct {
 	Type   string `json:"type"`
 }
 
-// ID is the name of the upload: the same officer, case and file give the same one.
+// ID is the name of the upload: the same officer, case and file give the same one. A draft is left out, so that
+// saving a new case as a draft does not begin its file again. No hold is passed by this: a draft is never on hold,
+// and the reference of a case holds a "/", which the name of a draft never does.
 func (i Info) ID() string {
-	b, _ := json.Marshal([]any{i.User, i.Case, i.Name, i.Size, i.SHA256}) // strings and a number always marshal
+	ref := i.Case
+	if len(ref) == 32 && strings.Trim(ref, "0123456789abcdef") == "" { // a draft (ledger.NewID)
+		ref = ""
+	}
+	b, _ := json.Marshal([]any{i.User, ref, i.Name, i.Size, i.SHA256}) // strings and a number always marshal
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
@@ -187,7 +193,7 @@ func (s *Store) Start(info Info, now time.Time) (Upload, error) {
 	case err != nil:
 		return Upload{}, err
 	}
-	u.Type, u.Touched = info.Type, now.UTC()
+	u.Case, u.Type, u.Touched = info.Case, info.Type, now.UTC()
 	return u, s.put(u)
 }
 

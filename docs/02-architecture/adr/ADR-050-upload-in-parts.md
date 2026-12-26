@@ -8,7 +8,7 @@ An officer's file can be many GiB. It was sent in one request. A broken connecti
 ## Decision
 - A file larger than one part (8 MiB) is sent as `POST /api/uploads`, then parts, then `finish`. A smaller file is sent in one request, as before.
 - The parts are kept in a folder that is not evidence (`upload_folder`, normally `/var/lib/cms-uploads`). Each upload is one file of bytes and one small file that says whose it is and how much is safe on disk. No database table.
-- The name of an upload is SHA-256 over the officer, the case or draft of the page, and the file's name, size and fingerprint. So the same file picked again finds its upload, and nothing from the browser becomes a path.
+- The name of an upload is SHA-256 over the officer, the case of the page, and the file's name, size and fingerprint. A draft counts as no case, so saving a new case as a draft does not begin the file again; a draft is never on hold. So the same file picked again finds its upload, and nothing from the browser becomes a path.
 - The server says how much it has. A part must start there and have exactly the expected length.
 - At the end the store reads the whole file, works out SHA-256 and takes it only if it is the stated one. The role and a hold are checked at every step; size, kind and fingerprint at the end.
 - **No running fingerprint.** The store hashes the whole file anyway, so no hash state is saved between parts. Cost: the end of a large upload takes as long as reading and copying the file, and the disk holds it twice for that time.

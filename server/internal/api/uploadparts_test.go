@@ -408,6 +408,26 @@ func TestUploadParts_StopDropsTheOfficersOwnUpload(t *testing.T) {
 	w.wantError(stop(uIO), http.StatusNotFound, "upload_gone", "stopped twice")
 }
 
+// A new case that is saved as a draft while its file is on the way does not begin the file again. A draft is never
+// on hold; a case keeps its own uploads (see above).
+func TestUploadParts_SavingADraftDoesNotBeginTheFileAgain(t *testing.T) {
+	w, data := bigWorld(t)
+	s := sendingOf("", data)
+	b := w.began(uIO, s)
+	w.json(w.part(uIO, b.ID, 0, bytes.NewReader(data[:partSize])), &struct{}{}, "the first part")
+	draft := w.newDraft(uIO, draftOf(w, "77/2026"))
+	for _, ref := range []string{draft, "", draft} {
+		s.ref = ref
+		if got := w.began(uIO, s); got.ID != b.ID || got.Received != partSize {
+			t.Fatalf("for %q: %+v, want %s with %d bytes", ref, got, b.ID, partSize)
+		}
+		// The hold is looked for where the officer is now.
+		if up, err := w.parts.Get(b.ID); err != nil || up.Case != ref {
+			t.Errorf("for %q the upload is of %q, %v", ref, up.Case, err)
+		}
+	}
+}
+
 // partWaits puts an unfinished upload of who, of the bytes xyz, of which sent have arrived.
 func (w *world) partWaits(who string, sent int) string {
 	w.t.Helper()
