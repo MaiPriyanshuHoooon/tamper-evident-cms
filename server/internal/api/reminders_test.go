@@ -15,6 +15,9 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 )
 
 type dueReminder struct {
@@ -133,6 +136,43 @@ func TestReminders_NoReviewForAnOfficerWhoMayNotTakeIt_FR_WF_11(t *testing.T) {
 		uLM: {one(caseB, "final_review")},
 		uTL: {one(caseA, "technical_review")},
 	})
+}
+
+// The finished cases of the past years are not read again on every first page.
+func TestReminders_AFinishedCaseIsNotReadForItsDueDate(t *testing.T) {
+	w := newWorld(t)
+	due := w.istDate(1)
+	w.toFinalReview(caseA, uIO) // two cases that the query must tell apart
+	w.register(caseB, uIO, caseOpts{due: due, offence: offenceB})
+	w.release(caseA)
+	for _, ref := range []string{caseA, caseB} {
+		if n := w.count(`SELECT count(*) FROM cases WHERE case_ref = $1 AND due_date IS NOT NULL`, ref); n != 1 {
+			t.Fatalf("case %s has no due date", ref)
+		}
+	}
+	soon := w.istDate(400)
+	read := func(who string, role auth.Role) []string {
+		tx, err := w.app.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback()
+		refs, err := api.Remindable(t.Context(), tx, who, role, soon)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return refs
+	}
+	for _, status := range []string{"released", "resealed", "closed", "erased"} {
+		if _, err := w.app.ExecContext(t.Context(), `UPDATE cases SET status = $1 WHERE case_ref = $2`, status, caseA); err != nil {
+			t.Fatal(err)
+		}
+		for who, role := range map[string]auth.Role{uLM: auth.LabManager, uIO: auth.IO} {
+			if got := read(who, role); !slices.Equal(got, []string{caseB}) {
+				t.Errorf("%s case, %s: read %v, want %s only", status, who, got, caseB)
+			}
+		}
+	}
 }
 
 func TestReminders_AReturnedCaseIsToldToItsIO(t *testing.T) {

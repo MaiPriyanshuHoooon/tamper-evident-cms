@@ -71,11 +71,7 @@ func (l *lists) reminders(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 // caseReminders reads the cases that are due or hold a broken seal. roles are the officer's own and the one acted in.
 func caseReminders(ctx context.Context, tx *sql.Tx, userID string, roles []auth.Role, today time.Time) ([]dueCase, []sealWaiting, error) {
 	soon := today.AddDate(0, 0, dueWithin).Format(time.DateOnly)
-	where, args := `due_date <= $1 OR case_ref IN (SELECT case_ref FROM items WHERE status = 'seal_broken')`, []any{soon}
-	if roles[0] == auth.IO {
-		where, args = `io = $1 AND due_date <= $2`, []any{userID, soon}
-	}
-	list, err := readCases(ctx, tx, where, args...)
+	list, err := remindable(ctx, tx, userID, roles, soon)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -114,6 +110,17 @@ func caseReminders(ctx context.Context, tx *sql.Tx, userID string, roles []auth.
 	}
 	slices.SortStableFunc(due, func(a, b dueCase) int { return strings.Compare(a.DueDate, b.DueDate) })
 	return due, seals, nil
+}
+
+// remindable reads the cases that can give the officer a reminder: those with a due date up to soon whose report
+// is still to be released and, but for an IO, those with a broken seal. The finished cases of the past years are
+// not read for their dates.
+func remindable(ctx context.Context, tx *sql.Tx, userID string, roles []auth.Role, soon string) ([]*listedCase, error) {
+	const due = `due_date <= $1 AND status NOT IN ('released', 'resealed', 'closed', 'erased')`
+	if roles[0] == auth.IO {
+		return readCases(ctx, tx, `io = $2 AND `+due, soon, userID)
+	}
+	return readCases(ctx, tx, `(`+due+`) OR case_ref IN (SELECT case_ref FROM items WHERE status = 'seal_broken')`, soon)
 }
 
 // stepOf is the step on a case that is this officer's to take, "" for none. A case whose report is released has none.
