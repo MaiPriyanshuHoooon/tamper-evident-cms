@@ -772,6 +772,10 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-82 · The end date of a DSC is kept at sign-in — 2026-12-26
+- **Why:** the reminder knew the end date only of officers who had signed with their present DSC (ADR-054).
+- **Chosen:** the fingerprint and the end date of the certificate are stored with each sign-in. One expectation in `reminders_test.go` changes: an officer who has signed nothing now gets the reminder too.  **Undo cost:** low.
+
 ### [ ] D-81 · Menu entries for the new pages — 2026-12-26
 - **Chosen:** "Find cases" and "Items to collect" stand in the menu, because a page that is not in the menu is not found. Two existing tests that fixed the old menu were changed in exactly this.  **Undo cost:** low.
 
@@ -1215,6 +1219,10 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 ## Module reviews
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
+
+### [ ] Features added after the module reviews — code review: four blocking findings, being fixed; security audit: next (2026-12-26)
+- **Blocking:** A1, a replaced analyst could review a reopened case; A2, a lawful erasure after a hold that ended by itself was taken for missing files; B1, the demo used the upload folder of the real system; B2, a receipt said "corrected afterwards" of an earlier correction.
+- **Full record:** [`docs/08-reviews/added-features.md`](docs/08-reviews/added-features.md)
 
 ### [ ] M8 Court package (F8.1–F8.7) — code review: three blocking findings, fixed; security audit: one blocking finding, fixed (2026-12-24)
 - **Blocking:** B1, a good package failed when a token did not hold the root certificate; B2, a ZIP file with hidden content passed; B3, the hold without an end, the same as in M6. **Security audit:** A1, a list that covers only some certificates of an authority made cancelled DSCs good again. No changed package was found that passes the check.
