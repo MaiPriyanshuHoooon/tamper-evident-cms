@@ -10,14 +10,14 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 ## Where we are (resume point)
 > Agents: keep this current before every commit. A new or compacted session must be able to continue from this section alone.
 
-- **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
+- **Phase / module:** B6 / M9 Operations (F9.3) and the end phase. All modules passed their review and audit
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
 - **Next feature:** work goes on since 2026-12-25. All features that can be built here are built. The reviews and audits are done and their findings fixed. Then: M9 F9.3 load test; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
-- **Last updated:** 2026-12-24
+- **Last updated:** 2026-12-26
 
 ---
 
@@ -785,6 +785,14 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Taken:** each server has its own backup account and its own key. The drill needs only one account with an empty database on a spare computer; it does not test accounts and rights. When the Auditor cannot be asked, the drill can still pass and its report says "not compared".
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
+
+### [ ] D-85 · The command log needs its own certificate and port — 2026-12-26
+- **Chosen:** the log of database commands goes to the Auditor on port 8449 with a certificate that the web server's account cannot use (finding M5). Without the two settings the Auditor starts, warns, takes the log from nobody, and the alert "no log arrives" follows.
+- **Effect:** an installation of an earlier version adds the certificate and the port when it is updated.
+
+### [ ] D-84 · A server does not start when the add-only protection is gone — 2026-12-26
+- **Chosen:** at start, both programs look whether the ledger's add-only triggers and rights are there, and stop with a clear message if not (ADR-056, finding M2). A server that is running is not stopped: the Auditor raises an alert at its next comparison and holds the ledger.
+- **Why:** a missing protection comes from somebody changing the database, not from a crash. After an ordinary crash the servers start as before.
 
 ### [ ] D-83 · One officer may state at most 40 GiB of unfinished uploads — 2026-12-26
 - **Why:** one officer could take the whole room of 100 GiB for a day.
