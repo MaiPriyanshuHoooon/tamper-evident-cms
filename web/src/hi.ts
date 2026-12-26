@@ -928,7 +928,7 @@ export const HI: Record<string, string> = {
   "Receive an item": "आइटम प्राप्त करें",
   "Open the item from My queue. Type the seal number you see, say whether the seal is intact, and sign.": "‘मेरी कतार’ से आइटम खोलें। जो सील नंबर दिख रहा है वह लिखें, बताएँ कि सील सही-सलामत है या नहीं, और हस्ताक्षर करें।",
   "If a seal number or a fingerprint differs, record the mismatch and sign. Wait for the Lab Manager.": "सील नंबर या फ़िंगरप्रिंट अलग हो तो अंतर दर्ज करें और हस्ताक्षर करें। लैब मैनेजर की प्रतीक्षा करें।",
-  "If the seal is broken but its number is right, do not receive the item. Tell the Lab Manager.": "सील टूटी हो पर नंबर सही हो, तो आइटम प्राप्त न करें। लैब मैनेजर को बताएँ।",
+  "If the seal is broken but its number is right, choose Not intact, write what you see, attach photographs and sign. Then wait for the Lab Manager.": "सील टूटी हो पर नंबर सही हो, तो ‘सही-सलामत नहीं’ चुनें, जो दिख रहा है वह लिखें, फ़ोटो संलग्न करें और हस्ताक्षर करें। फिर लैब मैनेजर की प्रतीक्षा करें।",
   "Imaging and report": "इमेजिंग और रिपोर्ट",
   "Open Examinations, then Open. Read the image, read it again after verification, and sign.": "‘परीक्षण’ खोलें, फिर ‘खोलें’। इमेज पढ़ें, सत्यापन के बाद दोबारा पढ़ें, और हस्ताक्षर करें।",
   "Attach the report and the tool's own log as separate files, name the tool and its version, and sign.": "रिपोर्ट और टूल का अपना लॉग अलग-अलग फ़ाइलों के रूप में संलग्न करें, टूल और उसका संस्करण लिखें, और हस्ताक्षर करें।",

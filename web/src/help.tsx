@@ -125,7 +125,7 @@ const HELP: Record<Role, Topic[]> = {
     [m("Receive an item"), [
       m("Open the item from My queue. Type the seal number you see, say whether the seal is intact, and sign."),
       m("If a seal number or a fingerprint differs, record the mismatch and sign. Wait for the Lab Manager."),
-      m("If the seal is broken but its number is right, do not receive the item. Tell the Lab Manager."),
+      m("If the seal is broken but its number is right, choose Not intact, write what you see, attach photographs and sign. Then wait for the Lab Manager."),
     ]],
     [m("Imaging and report"), [
       m("Open Examinations, then Open. Read the image, read it again after verification, and sign."),

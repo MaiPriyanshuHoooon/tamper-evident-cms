@@ -30,6 +30,13 @@ describe("Help", () => {
     for (const other of roles) expect(page.includes(OWN[other]), other).toBe(other === role);
   });
 
+  // D-77: a broken seal with the right number is recorded at receipt, not left unreceived.
+  it("tells the analyst to record a broken seal and then to wait", () => {
+    const page = open("analyst");
+    expect(page).toContain("choose Not intact, write what you see, attach photographs and sign. Then wait for the Lab Manager.");
+    expect(page).not.toContain("do not receive the item");
+  });
+
   it("is on the Auditor server for the Auditor", () => {
     expect(open("auditor", AUDITOR_SCREENS)).toContain(OWN.auditor);
   });
