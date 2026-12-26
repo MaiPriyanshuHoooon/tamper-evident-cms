@@ -1204,6 +1204,7 @@ export const HI: Record<string, string> = {
   "Planned start (IST)": "नियोजित शुरुआत (IST)",
   "Planned end (IST), at most 4 hours later": "नियोजित समाप्ति (IST), अधिकतम 4 घंटे बाद",
   "Not a statement of a migration of this release.": "इस रिलीज़ के किसी माइग्रेशन का स्टेटमेंट नहीं है।",
+  "add-only protection": "केवल-जोड़ सुरक्षा",
   "A DO block that cannot be read.": "एक DO ब्लॉक, जिसे पढ़ा नहीं जा सकता।",
   "Names: {names}.": "इनका नाम आता है: {names}।",
   "{n} more commands not shown": "{n} और कमांड नहीं दिखाई गईं",

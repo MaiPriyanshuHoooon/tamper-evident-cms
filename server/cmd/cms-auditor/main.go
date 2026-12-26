@@ -370,6 +370,9 @@ func serve(ctx context.Context, path string) error {
 	if err := conn.PingContext(ctx); err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
+	if err := db.CheckProtected(ctx, conn, db.AuditorAddOnly, true); err != nil {
+		return fmt.Errorf("the Auditor does not start: %w", err)
+	}
 	// Not reached for here: the Auditor starts and receives while the main server is down (FR-AUD-09).
 	mainDB, err := openPool(c.MainDatabase, mainConns)
 	if err != nil {

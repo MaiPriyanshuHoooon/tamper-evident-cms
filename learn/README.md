@@ -86,3 +86,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
 | 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
 | 91 | [The English sentence is the key](91-the-english-sentence-is-the-key.md) | F5.19 |
+| 92 | [Look at the lock, not only at the room](92-looking-at-the-lock-not-only-the-room.md) | FR-LED-03 |

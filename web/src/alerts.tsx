@@ -50,7 +50,7 @@ const TABLES: Record<string, string> = {
 const FIELDS: Record<string, string> = {
   seal_no: m("seal number"), new_seal_no: m("new seal number"), serial_no: m("serial number"),
   withdrawn_later: m("withdrawn by a later list"), unworkable: m("cannot be worked out"),
-  contents: m("contents"), record: m("record"), changed: m("changed"), added: m("added"), missing: m("missing") };
+  contents: m("contents"), protection: m("add-only protection"), record: m("record"), changed: m("changed"), added: m("added"), missing: m("missing") };
 const plainWords = (s: string) => (Object.hasOwn(FIELDS, s) ? t(FIELDS[s]!) : s.replaceAll("_", " "));
 /** A stored file is one thing with no fields: what differs is its contents. */
 const fieldName = (d: Difference) => d.field || (d.table === "files" || d.table === "second_files" ? "contents" : "record");

@@ -198,6 +198,9 @@ func checkDatabase(ctx context.Context, conn *sql.DB) error {
 	if err := ledger.CheckStored(ctx, conn); err != nil {
 		return fmt.Errorf("the ledger check failed, the server does not start: %w", err)
 	}
+	if err := db.CheckProtected(ctx, conn, db.MainAddOnly, true); err != nil {
+		return fmt.Errorf("the server does not start: %w", err)
+	}
 	return nil
 }
 

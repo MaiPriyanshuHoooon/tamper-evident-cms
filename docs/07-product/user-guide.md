@@ -576,6 +576,7 @@ Also built: the program watches the command log of the main database. An alert i
 - **Integrity checks:** the hourly result for the whole ledger, and immediate checks.
 - **Hash-chained ledger:** the latest blocks and their codes.
 - **Alerts:** a live alert within 60 seconds of any database command that is not from a service account, with the changed block, the case affected and linked activity. An alert raised out of hours is shown at your next sign-in.
+- **The protection of the records:** at each comparison the Auditor server also checks that nobody was given the right to change an add-only table of the main database and that its triggers are on. If not, the table is named with the field **add-only protection**, and the whole ledger is put on hold.
 - **Incidents:** the record of what changed and how it was restored. You write the database account, session, cause and how it was restored. Sign first; the Lab Manager signs after you.
 - **Audit log:** every action and attempt, read-only. You can export a signed copy.
 

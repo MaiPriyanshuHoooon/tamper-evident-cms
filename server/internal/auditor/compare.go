@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
@@ -363,6 +364,9 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 		return nil, fmt.Errorf("main database: %w", err)
 	}
 	v := &mainView{blocks: make([]*mainBlock, n), rows: map[string]*rowSet{}}
+	if v.shape, err = protection(ctx, tx); err != nil {
+		return nil, fmt.Errorf("main database: %w", err)
+	}
 
 	ok, err := v.ledgerTable(ctx, tx, tableBlocks)
 	if err != nil {
@@ -491,6 +495,24 @@ func fixSettings(ctx context.Context, tx *sql.Tx) error {
 		set_config('statement_timeout', '0', true), set_config('lock_timeout', '0', true),
 		set_config('idle_in_transaction_session_timeout', '0', true)`)
 	return err
+}
+
+// protection names each add-only table of the main database whose triggers or rights are not as the migrations
+// left them (FR-LED-03). A change that nobody has used yet is found here, before a record is changed.
+func protection(ctx context.Context, tx *sql.Tx) ([]Difference, error) {
+	gaps, err := db.Unprotected(ctx, tx, db.MainAddOnly, true)
+	if err != nil {
+		return nil, err
+	}
+	var out []Difference // one for a table; gaps are in the order of the tables
+	for _, g := range gaps {
+		if last := len(out) - 1; last >= 0 && out[last].Table == g.Table {
+			out[last].Found += "; " + g.What
+			continue
+		}
+		out = append(out, Difference{Table: g.Table, What: whatChanged, Field: "protection", Right: "add-only", Found: g.What})
+	}
+	return out, nil
 }
 
 // table tells whether public.name is an ordinary table that this account can read in full. When it is not, the
