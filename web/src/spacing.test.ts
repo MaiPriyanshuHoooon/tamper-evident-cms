@@ -22,6 +22,8 @@ describe("space between the blocks of a page", () => {
     // What is said under a button.
     [".pad > .action + .sub", /margin-top: 8px/],
     [".action > .btn + .sub", /margin-top: 8px/],
+    // The answer to a signature, kept in the card after the page was read again, is not at the card's edge.
+    [".card > .action-message", /padding: 0 18px/],
   ])("%s", (selector, wanted) => {
     expect(rule(selector)).toMatch(wanted);
   });
