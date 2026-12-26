@@ -34,7 +34,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.16 | Reminders: case overdue, signature waiting, DSC certificate about to expire (I5, D-80) | — | Each officer is reminded only of what he or she can act on | `feat(reminders): tell each officer on the first page what waits and can be acted on` |
 | ✅ | F5.17 | Charts on the Lab Manager's figures and a monthly report to print (I7, D-80) | — | The charts show the same numbers as the tables; no new dependency | `feat(figures): charts on the figures of a month and a monthly report to print` |
 | ✅ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | — | Same rows as the lists they come from | `feat(web): pages of their own for the priority queue, the items to collect and the analysts' open items (F5.18)` |
-| ⬜ | F5.19 | Screens in Hindi as well as in English (I6, D-80) | — | No text is missing in Hindi; what is signed stays the same text in both; a Hindi speaker of the organisation still has to read it | — |
+| ✅ | F5.19 | Screens in Hindi as well as in English (I6, D-80) | — | No text is missing in Hindi; what is signed stays the same text in both; a Hindi speaker of the organisation still has to read it | `feat(web): screens in Hindi as well as in English (F5.19)` |
 | ✅ | F5.20 | An upload goes on after the connection breaks (I8, D-80) | — | The fingerprint of the whole file is checked at the end; a part of another file or officer is refused | `feat(files): an upload of a large file goes on after the connection breaks (F5.20)` |
 
 ## Module review
