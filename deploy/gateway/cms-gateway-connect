@@ -9,8 +9,11 @@ server | storage)
 	exec ssh -F /etc/cms-gateway/ssh_config -tt -e none -i "/etc/cms-gateway/keys/$admin" -l "$admin" "$1"
 	;;
 database)
-	# No pager: it has a shell of its own and hides what was typed. \! in psql gives a shell as cms-gwdb: it holds no key, and it is recorded as the rest of the session.
-	PGSERVICEFILE=/etc/cms-gateway/pg_service.conf PSQL_HISTORY=/dev/null exec psql -X -P pager=off "service=cms-database user=cms_admin_$admin"
+	# No pager: it has a shell of its own and hides what was typed.
+	# psql starts a shell (\!) and other programs only by making a new process. prlimit sets the most processes of
+	# this account to none, so each try fails; psql cannot raise the limit again. No administrator gets a shell as
+	# cms-gwdb, the account that all database sessions share.
+	PGSERVICEFILE=/etc/cms-gateway/pg_service.conf PSQL_HISTORY=/dev/null exec prlimit --nproc=0 -- psql -X -P pager=off "service=cms-database user=cms_admin_$admin"
 	;;
 *)
 	echo "unknown target" >&2

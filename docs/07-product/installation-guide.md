@@ -1772,6 +1772,7 @@ cms-server gateway-check -open <gateway>:22,<Server 1>:8443 -refused <Server 1>:
 ```
 Expected: exit code 0, `answers, as it must` for the first list and `refused` for the second. The first list shows that the computer is on the network. Without it a computer that is switched off from the network would pass.
 - [ ] Sign in through the gateway to `server`, `storage` and `database`.
+- [ ] In the `database` session, type ``\echo `id` ``. Expected: `Resource temporarily unavailable`, and no line that begins `uid=`. So `psql` cannot start a shell.
 - [ ] On the Auditor server, `cms-auditor recordings` lists these sessions, and `sudoreplay` shows what you typed.
 - [ ] The database password is not in them: `grep -r <part of the password> <folder>` finds nothing. Then set a new password.
 - [ ] Stop `cms-gatewaylog`. Within two minutes the Auditor's pages show an alert. Start it again.
@@ -1781,6 +1782,8 @@ Expected: exit code 0, `answers, as it must` for the first list and `refused` fo
 - A person with root on the gateway can turn the recording off. The Auditor sees a gateway that stops sending, not a session that was never recorded.
 - A person who has root on a server through a recorded session can open another way in. The commands are in the recording; the content of a script may not be.
 - The Auditor server is not managed through the gateway. Its own person works at its console.
+
+- All database sessions run as one account, `cms-gwdb`. `psql` is started so that it cannot start a shell or any other program (`prlimit`, part of every distribution). It can still read and write the files that this account can; the account holds no key.
 
 ## 16. Sign-off
 
