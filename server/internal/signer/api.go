@@ -187,6 +187,13 @@ func (p *Program) askPair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.enter()
+	// Another token may be in since the last Tick. The sitting of the old one ends before this sign-in is kept:
+	// ended later, it would drop this request too.
+	if p.sitting != nil {
+		if _, err := p.tokenThere(); err != nil {
+			slog.Warn("signer: check the token", "err", err)
+		}
+	}
 	// A sign-in that is tried again replaces the one still waiting.
 	p.requests = slices.DeleteFunc(p.requests, func(q *request) bool { return q.kind == kindPair && q.state == waiting })
 	q := p.add(&request{kind: kindPair, challenge: in.Challenge})
