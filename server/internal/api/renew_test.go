@@ -371,3 +371,34 @@ func (e *resetEnv) audit(action, result, user string) (n int) {
 	}
 	return n
 }
+
+// /api/me looks for the renewals made since the sign-in before. It reads the blocks of no case from the newest, and
+// stops at the first that is older than that sign-in: not every block of the past years.
+func TestRenew_WhoAmIReadsNoBlockOlderThanTheSignInBefore(t *testing.T) {
+	w := newWorld(t)
+	// The oldest block is made unreadable, so that reading it shows in the log.
+	tx, err := w.super.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SET LOCAL session_replication_role = replica`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`UPDATE ledger_blocks SET envelope = 'x' WHERE n = (SELECT min(n) FROM ledger_blocks WHERE case_ref IS NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(time.Hour)
+	w.as(uIO) // the sign-in before
+	w.advance(time.Hour)
+	clear(w.logins)
+	w.as(uIO)
+	logged := captureLog(t)
+	w.me(uIO)
+	if strings.Contains(logged.String(), "cannot be read") {
+		t.Errorf("a block of before the sign-in before was read:\n%s", logged)
+	}
+}

@@ -115,7 +115,7 @@ func (d dbAccounts) Current(ctx context.Context, userID string) (users.User, boo
 
 // Renewed reads the officer's account.renewed blocks, which the owner of this database cannot remove unseen.
 //
-// limit: every block of no case is read, as for the resets at each sign-in.
+// The blocks are read from the newest, to the first that is older than the sign-in before.
 func (d dbAccounts) Renewed(ctx context.Context, sess auth.Session) ([]Renewed, error) {
 	var before sql.NullTime
 	if err := d.cfg.DB.QueryRowContext(ctx, `SELECT max(at) FROM sign_ins WHERE user_id = $1 AND no < $2`,
@@ -138,6 +138,10 @@ func (d dbAccounts) Renewed(ctx context.Context, sess auth.Session) ([]Renewed, 
 			slog.Error("api: a block of no case cannot be read", "err", err) // the Auditor's comparison reports it
 			continue
 		}
+		// The time of a block has whole seconds.
+		if before.Valid && e.SavedAt.Before(before.Time.Truncate(time.Second)) {
+			break
+		}
 		var c struct {
 			Action, Actor string
 			Data          struct{ Factor any }
@@ -146,8 +150,7 @@ func (d dbAccounts) Renewed(ctx context.Context, sess auth.Session) ([]Renewed, 
 		if json.Unmarshal(e.Content, &c) != nil || c.Action != actionRenewed || c.Actor != sess.UserID {
 			continue
 		}
-		// The time of a block has whole seconds.
-		if factor, ok := c.Data.Factor.(string); ok && (!before.Valid || !e.SavedAt.Before(before.Time.Truncate(time.Second))) {
+		if factor, ok := c.Data.Factor.(string); ok {
 			out = append(out, Renewed{Factor: factor, At: e.SavedAt.UTC().Format(stamp), Block: e.N})
 		}
 	}
