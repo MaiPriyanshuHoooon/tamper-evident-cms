@@ -21,6 +21,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
 type dueReminder struct {
@@ -139,6 +140,32 @@ func TestReminders_NoReviewForAnOfficerWhoMayNotTakeIt_FR_WF_11(t *testing.T) {
 		uLM: {one(caseB, "final_review")},
 		uTL: {one(caseA, "technical_review")},
 	})
+}
+
+// In a reopened case whoever a change of analyst named was the analyst of the item (A1), and no reminder is sent.
+func TestReminders_NoReviewForAReplacedAnalystOfAReopenedCase_FR_WF_11(t *testing.T) {
+	w := newWorld(t)
+	w.addAnalyst()
+	w.toFinalReview(caseA, uIO)
+	w.release(caseA)
+	w.reopen(caseA)
+	for _, p := range [][2]string{{uAN, uAN3}, {uAN3, uAN2}} {
+		w.apply(caseA, "item.reassigned", map[string]any{"items": []any{"M-1"}, "analyst": p[1]}, uTL, p[0], p[1])
+	}
+	w.appoint(uAN3, uTL)
+	w.during()
+	w.remindedOf("the replaced analyst acts as Team Lead", map[string][]dueReminder{uAN3: {}})
+	// The rule itself, which the reminders ask for every case that waits for a review.
+	for who, want := range map[string]bool{uAN3: false, uTL: true} {
+		tx, err := w.app.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		may, err := workflow.MayReview(t.Context(), tx, who, map[string]workflow.CaseState{caseA: workflow.CaseTechReview})
+		if tx.Rollback(); err != nil || may[caseA] != want {
+			t.Errorf("%s may review: %v %v, want %v", who, may[caseA], err, want)
+		}
+	}
 }
 
 // The finished cases of the past years are not read again on every first page.
