@@ -502,3 +502,49 @@ func TestLossEnd_AChangeSeenByTheCheckOfOneCaseKeepsTheTwoSignatures_FR_ALR_04(t
 	s.finish(t)
 	s.wantNoEnd(t)
 }
+
+// A hold that ended by itself refuses nothing while the two signatures are missing: an erasure by order removes the
+// files of the case, and the nightly check does not report them.
+func TestLossEnd_AfterAHoldEndedByItselfAnErasureIsNoLoss_FR_ALR_04_FR_RET_02(t *testing.T) {
+	t.Parallel()
+	s := newUnloadedSite(t)
+	s.c.Case(caseA, audittest.Released)
+	s.c.Case(caseB, audittest.Released)
+	s.c.Push(s.c.DSC(audittest.LM, caseA, "item.kept", keptBoth()))
+	s.loadMain(t)
+	s.deliverFirst(t, len(s.c.Blocks))
+	st := storeSite{s, &fileSite{env: s.env, clk: s.clk, aud: s.aud, dir: t.TempDir()}}
+	for sha, body := range released {
+		st.files.put(t, sha, body)
+	}
+
+	l := s.lose(t)
+	s.compare(t)
+	s.back(t, l)
+	s.finish(t)
+	s.wantStanding(t)
+	st.night(t) // the files are read as good after the holds began
+	before := len(s.holds(t))
+
+	// Case B names the same files, so it is erased too; it is first closed.
+	s.c.At = s.clk.Now()
+	for _, b := range []ledger.Block{
+		s.c.Push(s.c.DSC(audittest.LM, caseB, "item.kept", keptBoth())),
+		s.c.Push(s.c.DSC(audittest.LM, caseA, "erasure.ordered", erasureData(), audittest.TL)),
+		s.c.Push(s.c.DSC(audittest.LM, caseB, "erasure.ordered", erasureData(), audittest.TL)),
+	} {
+		if err := s.send(t, b); err != nil {
+			t.Fatalf("block %d after the hold ended: %v", b.N, err)
+		}
+		insertMainBlock(t, s.main, b)
+	}
+	st.files.put(t, shaOrder, textOrder)
+	st.files.removeAll(t, st.files.dir)
+	s.clk.advance(31 * day) // every file has its turn again
+	st.night(t)
+	st.files.wantAlerts(t)
+	if got := s.holds(t); len(got) != before {
+		t.Errorf("holds %+v: an erasure by order placed a hold", got)
+	}
+	s.wantStanding(t)
+}

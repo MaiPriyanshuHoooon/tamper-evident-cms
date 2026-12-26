@@ -554,7 +554,7 @@ func (a *Auditor) namedFiles(ctx context.Context) (map[string]namedFile, error) 
 			})
 		}
 		for _, h := range holds { // the oldest first
-			if h.Released.IsZero() && (h.CaseRef == wholeLedger || slices.Contains(refs, h.CaseRef)) {
+			if h.lifted().IsZero() && (h.CaseRef == wholeLedger || slices.Contains(refs, h.CaseRef)) {
 				f.heldSince = h.Since
 				break
 			}
