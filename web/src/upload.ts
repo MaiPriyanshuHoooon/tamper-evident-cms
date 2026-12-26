@@ -77,7 +77,8 @@ export async function uploadInParts(ref: string, name: string, bytes: Blob, sha2
       if (!(e instanceof ApiError)) throw e;
       // Another window, or an upload that was removed or finished meanwhile: ask again what the server has.
       const elsewhere = e.code === "upload_busy" || e.code === "upload_offset" || e.code === "upload_gone";
-      const lost = e.kind === "unreachable" || (e.kind === "server" && !e.code && ++faults <= FAULTS);
+      // A fault before the server took anything is told at once: waiting does not mend a folder that does not work.
+      const lost = e.kind === "unreachable" || (e.kind === "server" && !e.code && id !== "" && ++faults <= FAULTS);
       if (!elsewhere && !lost) throw e;
       if (lost) at(sent, true);
       await pause(lost ? Math.min(2000 * 2 ** failed++, 15000) : 1000, signal);

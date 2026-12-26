@@ -98,4 +98,12 @@ describe("a large file in parts", () => {
     await result;
     expect(calls.slice(2)).toEqual(["POST /api/uploads/u1/stop", "POST /api/uploads/u1/stop"]);
   });
+
+  it("tells at once a fault of the server before anything was started: waiting does not mend a folder that does not work", async () => {
+    script = [() => ({ status: 500 })];
+    const result = expect(send()).rejects.toThrow(/server/i);
+    await vi.runAllTimersAsync();
+    await result;
+    expect(calls).toHaveLength(1);
+  });
 });
