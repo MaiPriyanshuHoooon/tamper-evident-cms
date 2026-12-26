@@ -1484,6 +1484,24 @@ sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbn
 - On a new server, then set the passwords (section 6.3), make the Super Admin accounts (section 6.2) and apply section 8. On the same server they are still there.
 - Tried on PostgreSQL 16 as the superuser, on a new test server and on a closed server with its database renamed, restoring straight into `cms`. **Not tried:** restoring as `cms_restore` and renaming it, and with the emergency account.
 - Delete `cms.dump` after the restore.
+- **If you renamed a database to `cms_damaged`,** fill in this form now and keep it with the incident record. That database holds case data, also data of cases that are erased later, and nothing removes it by itself.
+
+| `cms_damaged` | Entry |
+|---|---|
+| To be removed on (date) | |
+| Lab Manager: name and signature | |
+| Auditor: name and signature | |
+| Removed on (date), with both signatures | |
+
+  On that date, when the examination has ended, the two open the emergency account (section 7) on Server 1:
+```
+psql -U cms_emergency -d cms
+SET ROLE cms_owner;
+DROP DATABASE cms_damaged;
+SELECT datname FROM pg_database WHERE datname = 'cms_damaged';
+\q
+```
+  Expected: `DROP DATABASE`, then no row. Then renew the password (section 7). If the database is still needed, write a new date and the reason, and both sign. The command raises an alert; note it in the record.
 
 5. Restore the key files, and the evidence files if they are lost (section 10.5). The folder of the evidence files must be mounted, with its mark `.cms-evidence-store`. Mount the second store too, and see that `/etc/cms/cms-server.json` holds the entry `second_storage` (section 10.3). If a record names a file that the storage does not hold, `put-back` takes its size from the second store. That size can never be corrected, so `put-back` refuses when the entry is missing.
 6. **Put back the records that the backup lacks.** Do this also when you do not know whether it lacks any.
