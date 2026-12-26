@@ -563,6 +563,7 @@ Also built: every 30 seconds the program compares the main database with the Aud
 
 Also built:
 - **Audit log.** Every action and every refused attempt is recorded with the user, role, computer, time and result, and kept on the Auditor server. An entry that is missing, or that has waited more than 5 minutes, is an alert. So is a record that waited more than 5 minutes for the Auditor's receipt, once for one outage. So is a flood of attempts so large that the log begins to count them instead of recording each one.
+- **Backups in the audit log.** Each backup of the main server appears as `backup.made`, with its name, size and SHA-256. The person who restores or drills it takes the SHA-256 from there.
 - **Stored files.** Every night the Auditor server reads stored files again, so that each is read at least once in 30 days. A changed, missing or unreadable file is an alert and a hold. The files of a case on hold are read every night. If no check of the files has finished for 48 hours, that is an alert too. **Integrity checks** shows when the last one finished.
 - **Second copy of the files.** Server 1 copies new files every night to a second store. The Auditor server reads that store too. A copy that is missing after 36 hours, changed or unreadable is an alert.
 - **Clocks.** A difference of more than 60 seconds between the two servers is an alert.

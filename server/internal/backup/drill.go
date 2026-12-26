@@ -36,6 +36,13 @@ type Drill struct {
 	DrillConfig
 	Key, In, Report string // the private key, the backup and the report to write
 	Blocks          string // the table of the blocks: a name from the program
+	// Expected is the SHA-256 that the backup must have, as recorded elsewhere; "" when none is given. Anyone with
+	// the public key can make a file that opens and restores.
+	Expected string
+	// AddOnly are the add-only tables of the copy, whose triggers are looked at.
+	AddOnly []string
+	// Rows, when set, compares the rows of the copy with its ledger and returns what the report says of it.
+	Rows func(ctx context.Context, restored *sql.DB) (string, error)
 	// Compare, when set, compares a copy that passed the other checks with the running Auditor. It returns what it
 	// did, for the report.
 	Compare func(ctx context.Context, restored *sql.DB, auditorKey *ecdsa.PublicKey) (string, error)
@@ -43,7 +50,7 @@ type Drill struct {
 	AuditLog func(ctx context.Context, restored *sql.DB, auditorKey *ecdsa.PublicKey) (string, error)
 }
 
-type drillResult struct{ sum, last, unreceipted, auditor, log string }
+type drillResult struct{ sum, expected, last, unreceipted, rows, auditor, log string }
 
 var ist = time.FixedZone("IST", 5*3600+1800)
 
@@ -53,7 +60,8 @@ func (d Drill) Run(ctx context.Context) error {
 		return fmt.Errorf("restore-drill: the report %s exists already, or cannot be looked at: give a new file name", d.Report)
 	}
 	started := time.Now()
-	r := drillResult{sum: "not worked out", last: "none", unreceipted: "not worked out"}
+	r := drillResult{sum: "not worked out", last: "none", unreceipted: "not worked out",
+		expected: "none given: it was not checked that this is the file that the backup job made"}
 	if d.Compare != nil {
 		r.auditor = "not compared"
 	}
@@ -63,8 +71,11 @@ func (d Drill) Run(ctx context.Context) error {
 	if cause != nil {
 		result = "FAILED"
 	}
-	text := fmt.Sprintf("Result: %s\nBackup: %s\nSHA-256 of the backup: %s\nStarted: %s IST\nTime taken: %d seconds\nLast record: %s\nBlocks without a receipt: %s\n",
-		result, filepath.Base(d.In), r.sum, started.In(ist).Format("2006-01-02 15:04:05"), int(time.Since(started).Seconds()), r.last, r.unreceipted)
+	text := fmt.Sprintf("Result: %s\nBackup: %s\nSHA-256 of the backup: %s\nExpected SHA-256: %s\nStarted: %s IST\nTime taken: %d seconds\nLast record: %s\nBlocks without a receipt: %s\n",
+		result, filepath.Base(d.In), r.sum, r.expected, started.In(ist).Format("2006-01-02 15:04:05"), int(time.Since(started).Seconds()), r.last, r.unreceipted)
+	if r.rows != "" {
+		text += "Rows against the ledger: " + oneLine(r.rows) + "\n"
+	}
 	if r.log != "" {
 		text += "Audit log: " + oneLine(r.log) + "\n"
 	}
@@ -102,6 +113,14 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 		return fmt.Errorf("read the backup: %w", err)
 	}
 	r.sum = hex.EncodeToString(h.Sum(nil))
+	// Before anything of the file is used.
+	if d.Expected != "" {
+		if !strings.EqualFold(d.Expected, r.sum) {
+			r.expected = "not the same"
+			return errors.New("the SHA-256 of the file is not the expected one: this is not the backup that was made")
+		}
+		r.expected = "the same"
+	}
 
 	auditorKey, err := settings.ReadPublicKey(d.AuditorKey)
 	if err != nil {
@@ -179,7 +198,16 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 		}
 	}
 	if d.Compare != nil {
-		r.auditor, err = d.Compare(ctx, conn, auditorKey)
+		if r.auditor, err = d.Compare(ctx, conn, auditorKey); err != nil {
+			return err
+		}
+	}
+	// The copy was restored without owners and rights, so only the triggers can be looked at.
+	if err := db.CheckProtected(ctx, conn, d.AddOnly, false); err != nil {
+		return err
+	}
+	if d.Rows != nil {
+		r.rows, err = d.Rows(ctx, conn)
 	}
 	return err
 }

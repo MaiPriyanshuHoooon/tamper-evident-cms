@@ -15,6 +15,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/backup"
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 )
 
 // backupJob signs in as an account that only reads. Of the sign-ins on the Auditor's own pages the table is kept
@@ -30,6 +31,11 @@ func backupCommand(flags *flag.FlagSet, args []string) error {
 	values := map[string]*string{}
 	for _, name := range names {
 		values[name] = flags.String(name, "", "")
+	}
+	// The one flag that may be left out.
+	var expected string
+	if flags.Name() == "restore-drill" {
+		flags.StringVar(&expected, "sha256", "", "")
 	}
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -56,5 +62,5 @@ func backupCommand(flags *flag.FlagSet, args []string) error {
 		return err
 	}
 	return backup.Drill{DrillConfig: c, Key: *values["key"], In: *values["in"], Report: *values["report"], Blocks: "blocks",
-		AuditLog: auditor.CheckRestoredAuditLog}.Run(ctx)
+		Expected: expected, AddOnly: db.AuditorAddOnly, AuditLog: auditor.CheckRestoredAuditLog}.Run(ctx)
 }

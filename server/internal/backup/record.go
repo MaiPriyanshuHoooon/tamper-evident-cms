@@ -1,7 +1,8 @@
 package backup
 
 // The record of how a nightly job last ended (F5.14). The job writes it into the folder that systemd gives it
-// (StateDirectory), and cms-server reads it for the Super Admin. It holds a time and a result, nothing else.
+// (StateDirectory), and cms-server reads it for the Super Admin. It holds a time and a result, and of a backup the
+// name, size and SHA-256 of the file, which cms-server sends to the Auditor's audit log (Tell). Nothing secret.
 //
 // limit: it says what the job's account wrote. Whoever can act as that account, or as root, can write it too. A run
 // that was killed writes nothing, so the record before it stands until it is too old.
@@ -18,6 +19,10 @@ import (
 type Record struct {
 	Ended time.Time `json:"ended"`
 	OK    bool      `json:"ok"`
+	// Of the backup that was made; empty otherwise.
+	File   string `json:"file,omitempty"`
+	Size   int64  `json:"size,omitempty"`
+	SHA256 string `json:"sha256,omitempty"`
 }
 
 // maxRecord is more than any record takes.
@@ -59,11 +64,14 @@ func ReadRecord(dir, job string) (Record, error) {
 		return Record{}, err
 	}
 	var r struct {
-		Ended *time.Time `json:"ended"`
-		OK    *bool      `json:"ok"`
+		Ended  *time.Time `json:"ended"`
+		OK     *bool      `json:"ok"`
+		File   string     `json:"file"`
+		Size   int64      `json:"size"`
+		SHA256 string     `json:"sha256"`
 	}
 	if len(content) > maxRecord || json.Unmarshal(content, &r) != nil || r.Ended == nil || r.OK == nil {
 		return Record{}, errors.New("backup: the record of the job cannot be understood")
 	}
-	return Record{*r.Ended, *r.OK}, nil
+	return Record{Ended: *r.Ended, OK: *r.OK, File: r.File, Size: r.Size, SHA256: r.SHA256}, nil
 }

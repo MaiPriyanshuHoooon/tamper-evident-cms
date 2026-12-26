@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/backup"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/partial"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
@@ -28,6 +30,8 @@ const (
 	uploadFolder = "/var/lib/cms-uploads"
 	// How often the unfinished uploads that are too old are removed.
 	sweepEvery = time.Hour
+	// How often it looks for a new backup to put into the audit log.
+	backupTellEvery = time.Minute
 
 	// The time a running request has to finish when the server is told to stop.
 	stopWait = 30 * time.Second
@@ -89,6 +93,7 @@ func (s *server) serve(ctx context.Context) error {
 	running.Go(func() { send(background, sender) })
 	running.Go(func() { watchReceipts(background, sender) })
 	running.Go(func() { sendEvents(background, sender) })
+	running.Go(func() { tellBackups(background, s.db) })
 	running.Go(func() { watchClock(background, sender) })
 	running.Go(func() { sweepUploads(background, cfg.Parts) })
 	holds := workflow.Guard{DB: s.db, Auditor: sender, Roots: s.roots, Lists: store, Now: time.Now}
@@ -243,6 +248,19 @@ func sendEvents(ctx context.Context, sender *feed.Sender) {
 		} else {
 			slog.Info("cms-server: the audit log is sent again")
 		}
+	}
+}
+
+// tellBackups puts each new backup of the database into the audit log, until ctx ends.
+func tellBackups(ctx context.Context, conn *sql.DB) {
+	told, failing := "", false
+	for pause := time.Duration(0); wait(ctx, pause); pause = backupTellEvery {
+		next, err := backup.Tell(ctx, conn, jobRecords, told)
+		told = next
+		if err != nil && !failing && ctx.Err() == nil {
+			slog.Error("cms-server: the last backup cannot be put into the audit log; it is tried again", "err", err)
+		}
+		failing = err != nil
 	}
 }
 

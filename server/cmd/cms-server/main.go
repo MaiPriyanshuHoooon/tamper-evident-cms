@@ -46,7 +46,7 @@ const usage = `usage:
   cms-server backup -config <file>  make one encrypted backup of the database
   cms-server backup-open -key <file> -in <backup> -out <dump>
                                     open a backup with the private key, for pg_restore
-  cms-server restore-drill -config <file> -key <file> -in <backup> -report <file>
+  cms-server restore-drill -config <file> -key <file> -in <backup> -report <file> [-sha256 <of the backup>]
                                     restore a backup into an empty database, check it and write the report
   cms-server filecopy -config <file>
                                     copy the evidence files to the second store
@@ -99,6 +99,11 @@ func run(ctx context.Context, args []string) error {
 	for _, name := range flagsOf[command] {
 		values[name] = flags.String(name, "", flagHelp[name])
 	}
+	// The one flag that may be left out.
+	var expected string
+	if command == "restore-drill" {
+		flags.StringVar(&expected, "sha256", "", "SHA-256 of the backup, as the Auditor's audit log holds it")
+	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -124,13 +129,13 @@ func run(ctx context.Context, args []string) error {
 	case "gateway-check":
 		return gatewayCheck(ctx, *values["open"], *values["refused"])
 	case "backup":
-		return recorded("backup", func() error { return makeBackup(ctx, *values["config"]) })
+		return recorded("backup", func(r *backup.Record) error { return makeBackup(ctx, *values["config"], r) })
 	case "backup-open":
 		return openBackup(*values["key"], *values["in"], *values["out"])
 	case "restore-drill":
-		return restoreDrill(ctx, *values["config"], *values["key"], *values["in"], *values["report"])
+		return restoreDrill(ctx, *values["config"], *values["key"], *values["in"], *values["report"], expected)
 	case "filecopy":
-		return recorded("filecopy", func() error { return copyFiles(ctx, *values["config"]) })
+		return recorded("filecopy", func(*backup.Record) error { return copyFiles(ctx, *values["config"]) })
 	case "filerestore":
 		return restoreFile(ctx, *values["config"], *values["sha256"])
 	case "erase":
@@ -153,13 +158,15 @@ func run(ctx context.Context, args []string) error {
 // recorded runs a nightly job and records how it ended, for the page Backups. systemd names the folder of the
 // record (StateDirectory of the unit); a run by hand has none and records nothing. A record that cannot be written
 // fails the run, so that the unit says so.
-func recorded(job string, run func() error) error {
-	err := run()
+func recorded(job string, run func(*backup.Record) error) error {
+	var r backup.Record
+	err := run(&r)
 	dir := os.Getenv("STATE_DIRECTORY")
 	if dir == "" {
 		return err
 	}
-	if werr := backup.WriteRecord(dir, job, backup.Record{Ended: time.Now().UTC().Truncate(time.Second), OK: err == nil}); werr != nil {
+	r.Ended, r.OK = time.Now().UTC().Truncate(time.Second), err == nil
+	if werr := backup.WriteRecord(dir, job, r); werr != nil {
 		return errors.Join(err, fmt.Errorf("the record of the run could not be written: %w", werr))
 	}
 	return err

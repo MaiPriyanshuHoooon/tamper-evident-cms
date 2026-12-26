@@ -54,7 +54,7 @@ const usage = `usage:
                                    write the access gateway's recordings into a new folder, for sudoreplay
   cms-auditor backup -config <file>
                                    make one encrypted backup of the Auditor's database
-  cms-auditor restore-drill -config <file> -key <file> -in <backup> -report <file>
+  cms-auditor restore-drill -config <file> -key <file> -in <backup> -report <file> [-sha256 <of the backup>]
                                    restore a backup into an empty database, check it and write the report
   cms-auditor copy-out -config <file> <new file>
                                    write the copy of the ledger, signed, for cms-server put-back on a restored

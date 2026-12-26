@@ -18,13 +18,18 @@ import (
 const backupAccount = "cms_backup"
 
 // makeBackup writes one new backup. The table sessions is left out: cms_backup may not read it.
-func makeBackup(ctx context.Context, configPath string) error {
+func makeBackup(ctx context.Context, configPath string, record *backup.Record) error {
 	job := backup.Job{Account: backupAccount, Prefix: "cms-", LeaveOut: "--exclude-table=public.sessions"}
 	path, sum, err := job.Make(ctx, configPath)
 	if err != nil {
 		return err
 	}
 	fmt.Println("cms-server: backup made:", path, "SHA-256", sum)
+	made, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	record.File, record.Size, record.SHA256 = made.Name(), made.Size(), sum
 	job.Tidy(os.Stdout, os.Stderr, "cms-server", path)
 	return nil
 }

@@ -1345,7 +1345,7 @@ Expected: `backup made:`, the name of the new file, `cms-<UTC time>.dump.enc`, a
 - The folder must exist. A file is never replaced. Keep the file name: a renamed backup is refused.
 - A file whose name begins with `.backup-` is left by a run that was stopped. It cannot be opened. Remove it.
 - The table of open sign-ins is left out. After a restore, every officer signs in again.
-- **Keep the SHA-256 of each backup away from that server**, for example in the register of the Lab Manager, with the file name. Anybody who has the public key can make a file that opens, so the file does not show who made it. A forged file can run programs when it is restored. **Before every restore and every drill**, run `sha256sum <file>` and compare. If it differs, do not restore the file.
+- **Keep the SHA-256 of each backup away from that server**, for example in the register of the Lab Manager, with the file name. Anybody who has the public key can make a file that opens, so the file does not show who made it. A forged file can run programs when it is restored. For Server 1, the SHA-256, name and size of each backup are also in the audit log of the Auditor server, as the entry `backup.made`, within a few minutes while `cms-server` runs; take the SHA-256 from there. **Before every restore and every drill**, run `sha256sum <file>` and compare. If it differs, do not restore the file.
 - A backup made in this way raises no alert. A command that is refused, the use of `psql` with this account, or reading a table with it in any other way than the backup does, raises one.
 - **Not seen:** somebody with this password who copies a table with the same command as the backup, or who runs `pg_dump` on Server 1. So keep the configuration files that hold this password closed to other users.
 
@@ -1399,7 +1399,7 @@ sudo -u postgres psql -c "DROP DATABASE cms_setup"
 sudo -u postgres psql -c "CREATE DATABASE drill OWNER cms_drill"
 ```
 2. Bring the newest backup file on removable media, the private key of that server, and the Auditor's public signing key `auditor-signing.pub`.
-3. Compare the SHA-256 of the file with the one that was kept: `sha256sum <file>`. Write `drill.json`, mode 0600:
+3. Find the SHA-256 that was kept for the file: for Server 1 in the audit log on the Auditor server (`backup.made`). Write `drill.json`, mode 0600:
 ```
 {
   "database": "postgres://cms_drill:<password>@/drill?host=/var/run/postgresql",
@@ -1408,10 +1408,10 @@ sudo -u postgres psql -c "CREATE DATABASE drill OWNER cms_drill"
 ```
 `auditor_key` is the first key of the Auditor server, or a later one. After a change for a lost or stolen key it must be the **new** public key (section 9a).
 
-4. Run it. Use a new report name each time; a report is never replaced.
+4. Run it. Use a new report name each time; a report is never replaced. Give the SHA-256 with `-sha256`; without it the drill runs, and the report says `Expected SHA-256: none given`.
 ```
-/opt/cms/cms-server  restore-drill -config drill.json -key backup-server1.key -in cms-<UTC time>.dump.enc -report drill-<date>.txt
-/opt/cms/cms-auditor restore-drill -config drill.json -key backup-auditor.key -in cms-auditor-<UTC time>.dump.enc -report drill-auditor-<date>.txt
+/opt/cms/cms-server  restore-drill -config drill.json -key backup-server1.key -in cms-<UTC time>.dump.enc -report drill-<date>.txt -sha256 <SHA-256>
+/opt/cms/cms-auditor restore-drill -config drill.json -key backup-auditor.key -in cms-auditor-<UTC time>.dump.enc -report drill-auditor-<date>.txt -sha256 <SHA-256>
 ```
 The first line is for a backup of Server 1, the second for one of the Auditor server. Each needs its own empty database.
 
@@ -1423,7 +1423,10 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 7. Fill in the form below and keep it with the report.
 
 **What the drill checks**
+- When `-sha256` is given: the file has that SHA-256. If not, nothing of it is restored.
 - The whole backup is accepted before anything is restored: not changed, not cut, not renamed, and this key.
+- The add-only triggers of the copy are there. Owners and rights are not restored in a drill, so they are not checked.
+- For Server 1: the rows of cases, files, items and users are what the blocks of the copy give. The report line is `Rows against the ledger:`.
 - Every block against its code and the chain.
 - Every receipt against its block and the Auditor's key. The report says how many blocks have no receipt. A few of the newest may wait for one; a larger number needs a reason.
 - A backup that holds no record of the ledger fails the drill.

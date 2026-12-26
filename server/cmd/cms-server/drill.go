@@ -14,8 +14,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/backup"
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
 )
 
@@ -29,13 +31,13 @@ type drillConfig struct {
 	TLSKey             string `json:"tls_key"`
 }
 
-func restoreDrill(ctx context.Context, configPath, key, in, report string) error {
+func restoreDrill(ctx context.Context, configPath, key, in, report, expected string) error {
 	var c drillConfig
 	if err := settings.Read(configPath, &c); err != nil {
 		return err
 	}
 	return backup.Drill{DrillConfig: c.DrillConfig, Key: key, In: in, Report: report, Blocks: "ledger_blocks",
-		Compare: c.compare}.Run(ctx)
+		Expected: expected, AddOnly: db.MainAddOnly, Rows: auditor.CompareRestored, Compare: c.compare}.Run(ctx)
 }
 
 // compare asks the running Auditor for the signed count of every case of the restored copy. The backup is older
@@ -62,7 +64,7 @@ func (c drillConfig) compare(ctx context.Context, restored *sql.DB, auditorKey *
 	if err != nil {
 		return notAsked, fmt.Errorf("configuration: tls_cert and tls_key: %w", err)
 	}
-	auditor, err := feed.New(restored, c.AuditorURL, feed.ClientTLS(cert, fingerprint), auditorKey, time.Now)
+	sender, err := feed.New(restored, c.AuditorURL, feed.ClientTLS(cert, fingerprint), auditorKey, time.Now)
 	if err != nil {
 		return notAsked, fmt.Errorf("configuration: auditor_url: %w", err)
 	}
@@ -93,7 +95,7 @@ func (c drillConfig) compare(ctx context.Context, restored *sql.DB, auditorKey *
 		return "not compared: the copy holds no case", nil
 	}
 	for i, n := range cases {
-		answer, err := auditor.CaseCount(ctx, n.ref)
+		answer, err := sender.CaseCount(ctx, n.ref)
 		if errors.Is(err, feed.ErrNoAnswer) {
 			return fmt.Sprintf("not compared: no answer after %d of %d cases: %v", i, len(cases), err), nil
 		}
