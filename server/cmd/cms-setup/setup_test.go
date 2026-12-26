@@ -298,6 +298,36 @@ func TestInstall_AWrongConfigurationChangesNothing_F10_8(t *testing.T) {
 	}
 }
 
+// The record of what was added is never written over in place: a stop in the middle would leave half a record, and
+// remove would not know what to take out.
+func TestInstall_TheRecordIsWrittenWholeOrNotAtAll_F10_8(t *testing.T) {
+	m := newMachine(t)
+	m.mustInstall()
+	record := filepath.Join(m.s.dir, "installed.json")
+	before, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A second name of the same file on the disk shows whether that file was written over.
+	same := filepath.Join(t.TempDir(), "same")
+	if err := os.Link(record, same); err != nil {
+		t.Fatal(err)
+	}
+	m.config["origin"] = "https://cms2.lab.example"
+	m.mustInstall()
+	if old, err := os.ReadFile(same); err != nil || string(old) != string(before) {
+		t.Errorf("the old record was written over: %v\n%s", err, old)
+	}
+	if now, err := os.ReadFile(record); err != nil || string(now) == string(before) {
+		t.Errorf("no new record: %v\n%s", err, now)
+	}
+	// What a stop left of a new record does not keep remove from taking the folder out.
+	write(t, record+".new", []byte("{"))
+	if err := m.s.remove(); err != nil {
+		t.Fatalf("remove: %v\n%s", err, m.out)
+	}
+}
+
 func TestCheck_SaysWhatIsNotAsItShouldBe_F10_8(t *testing.T) {
 	m := newMachine(t)
 	m.mustInstall()

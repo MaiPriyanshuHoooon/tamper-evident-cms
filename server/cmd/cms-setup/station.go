@@ -23,6 +23,7 @@ const (
 	setupName  = "cms-setup.exe"
 	listName   = "SHA256SUMS"
 	stateName  = "installed.json"
+	stateNew   = stateName + ".new" // the record while it is written
 	runKey     = `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`
 	runName    = "CMSSigningProgram"
 	shellKey   = `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders`
@@ -308,7 +309,7 @@ func (s *station) remove() error {
 		}
 	}
 	// The record of what was added goes last, so that a remove that stopped here can be run again.
-	for _, name := range []string{signerName, setupName, configName, keyName, certName, listName, stateName} {
+	for _, name := range []string{signerName, setupName, configName, keyName, certName, listName, stateName, stateNew} {
 		if err := os.Remove(s.path(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("%w (close CMS Signing Program on every account, or restart the computer, and run this again)", err)
 		}
@@ -426,10 +427,20 @@ func (s *station) state() (st state, err error) {
 	return st, nil
 }
 
+// save writes the record to a new file and puts that in place of the old one, so that a stop in the middle leaves
+// the old record or the new one, never half of one.
 func (s *station) save(st state) error {
 	data, err := json.Marshal(st)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(s.path(stateName), data, 0o644)
+	f, err := os.OpenFile(s.path(stateNew), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(s.path(stateNew), s.path(stateName))
 }
