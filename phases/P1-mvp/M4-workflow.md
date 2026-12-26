@@ -37,7 +37,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | — | No release before the new review; a corrected note changes nothing | `feat(workflow): a correction of a device's identity or of the examination asked sends the case back to the Team Lead (F4.19, D-77)` |
 | ✅ | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | — | Refused by the main server and the Auditor | `feat(workflow): whoever was the analyst of an item does not review its case (F4.20)` |
 | ✅ | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | — | No imaging before the decision; both records are signed | `feat(workflow): a broken seal at receipt waits for the Lab Manager (F4.21)` |
-| ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | — | The page shows the item, its fingerprint and the signers; the code leads to the check of the receipt | — |
+| ✅ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | — | The page shows the item, its fingerprint and the signers; the code leads to the check of the receipt | `feat(custody): printed receipt with a QR code for items handed in and returned (F4.22)` |
 
 ## Module review
 - Code review: PASS on 2026-12-22, after 5 blocking findings (B1–B5) and one more in the second review were fixed. Record: [`docs/08-reviews/M4-workflow.md`](../../docs/08-reviews/M4-workflow.md)

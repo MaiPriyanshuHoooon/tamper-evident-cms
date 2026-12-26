@@ -79,7 +79,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | [F4.19-correction-sends-back.md](P1-mvp/M4-workflow/F4.19-correction-sends-back.md) |
 | ✅ | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | [F4.20-no-review-by-an-earlier-analyst.md](P1-mvp/M4-workflow/F4.20-no-review-by-an-earlier-analyst.md) |
 | ✅ | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | [F4.21-broken-seal.md](P1-mvp/M4-workflow/F4.21-broken-seal.md) |
-| ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | [F4.22-printed-receipt.md](P1-mvp/M4-workflow/F4.22-printed-receipt.md) |
+| ✅ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | [F4.22-printed-receipt.md](P1-mvp/M4-workflow/F4.22-printed-receipt.md) |
 
 ## P1-mvp / M5-screens
 
@@ -155,7 +155,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | not built |
 | ✅ | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | [F10.6-reopened-case-another-analyst.md](P2-court-and-pilot/M10-pilot-readiness/F10.6-reopened-case-another-analyst.md) |
 | ✅ | F10.7 | An acting officer can start the same day, and the Lab Manager can correct an acceptance that an acting officer signed (Q28) | [F10.7-same-day-and-correction.md](P2-court-and-pilot/M10-pilot-readiness/F10.7-same-day-and-correction.md) |
-| ⬜ | F10.8 | One set-up program for the officers' Windows computers; the signing program starts by itself (I2, D-80) | [F10.8-set-up-program.md](P2-court-and-pilot/M10-pilot-readiness/F10.8-set-up-program.md) |
+| ✅ | F10.8 | One set-up program for the officers' Windows computers; the signing program starts by itself (I2, D-80) | [F10.8-set-up-program.md](P2-court-and-pilot/M10-pilot-readiness/F10.8-set-up-program.md) |
 | ✅ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | [F10.9-demo-mode.md](P2-court-and-pilot/M10-pilot-readiness/F10.9-demo-mode.md) |
 
 ## P2-court-and-pilot / M8-court-package
