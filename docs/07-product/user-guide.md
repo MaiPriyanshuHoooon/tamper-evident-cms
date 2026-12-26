@@ -646,7 +646,7 @@ Administrators reach the servers and the database only through the gateway. **Ev
 ### Opening a backup (Lab Manager and Auditor)
 The key that opens the backups is with you. Without it no backup can be opened.
 1. Take a computer with `cms-server` and an encrypted disk.
-2. Run `cms-server backup-open -key backup.key -in <the backup file> -out cms.dump`.
+2. Run `cms-server backup-open -key backup-server1.key -in <the backup file> -out cms.dump`.
 3. A message "the backup was not opened" means the file was changed, cut or renamed, or the key is wrong. No dump is written.
 4. The restore is done by the named server person (installation guide, section 13). Delete `cms.dump` afterwards.
 

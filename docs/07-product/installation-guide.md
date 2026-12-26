@@ -617,23 +617,34 @@ Also on the Auditor server, if the Auditor's pages are used (section 10.2):
 - The documents do not say how to back up the one-time code key of Server 1, or how to change any key other than the Auditor signing key (section 9a).
 
 **Keys of the database backups**
-The server holds only the key that locks a backup. The key that opens it is kept off the server.
+A server holds only the key that locks its backup. The key that opens it is kept off the servers. **Each server has its own pair.** One key then never opens the backups of both.
 
-Make both on a computer that is **not** Server 1:
+| Pair | Public key, on the server | Private key, off the servers |
+|---|---|---|
+| Server 1 | `/etc/cms-backup/backup-server1.pub` | `backup-server1.key` |
+| Auditor server | `/etc/cms-auditor-backup/backup-auditor.pub` | `backup-auditor.key` |
+
+The Lab Manager and the Auditor make both pairs on the CA computer (section 5.1), which is offline. They work directly on an encrypted removable medium, so that no private key is written to the computer's disk:
 ```
-(umask 077; openssl genpkey -algorithm X25519 -out backup.key)
-openssl pkey -in backup.key -pubout -out backup.pub
+cd <folder on the first encrypted medium>
+(umask 077; openssl genpkey -algorithm X25519 -out backup-server1.key)
+(umask 077; openssl genpkey -algorithm X25519 -out backup-auditor.key)
+openssl pkey -in backup-server1.key -pubout -out <folder on the carrying medium>/backup-server1.pub
+openssl pkey -in backup-auditor.key -pubout -out <folder on the carrying medium>/backup-auditor.pub
+cp -p backup-server1.key backup-auditor.key <folder on the second encrypted medium>/
 ```
-- Carry only `backup.pub` to the servers: on Server 1 to `/etc/cms-backup/backup.pub`, on the Auditor server to `/etc/cms-auditor-backup/backup.pub`.
-- Keep `backup.key` on encrypted removable media, held by the Lab Manager and the Auditor. Keep a second copy in another place.
-- **If `backup.key` is lost, no backup can be opened.** There is no other way in.
+- Carry only the two `.pub` files to the servers: `backup-server1.pub` to Server 1, `backup-auditor.pub` to the Auditor server. Do not copy the public key of one server to the other.
+- Unmount each encrypted medium. Seal each one in an envelope. The Lab Manager and the Auditor sign across the seal. Only these two know the passphrase of the media.
+- The second envelope is kept in another building.
+- To use a key (restore or drill), both are present. After the use they seal the medium again and write the new envelope number.
+- **If a private key is lost, no backup of that server can be opened.** There is no other way in.
 - `backup-open` and `restore-drill` refuse a key file that others than its owner can use. Removable media that shows every file as readable by all (FAT, exFAT) must be mounted so that only its owner can read it.
 - The documents do not yet fix the places and the holders (question Q16). Write them here:
 
-| Copy | Held by | Place | Date |
-|---|---|---|---|
-| First | | | |
-| Second | | | |
+| Copy | Envelope number | Held by | Place | Date |
+|---|---|---|---|---|
+| First | | | | |
+| Second | | | | |
 
 **Root certificates and lists of cancelled DSCs (on Server 1)**
 - `root_certs` is one PEM file with the root certificate of the Controller of Certifying Authorities (CCA). Bring it on removable media. It holds certificates and nothing else. Only its owner may be able to change it (mode 0644 or 0600). This is not the `ca.crt` of section 5.1.
@@ -851,11 +862,11 @@ sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cm
 sudo install -d -m 0755 /etc/cms-auditor-backup
 sudo install -d -o cms-auditor-backup -g cms-auditor-backup -m 0700 <folder of the backup store>
 ```
-3. Copy `backup.pub` (section 9) to `/etc/cms-auditor-backup/`. Write `/etc/cms-auditor-backup/backup.json`, owner `cms-auditor-backup`, mode 0600:
+3. Copy `backup-auditor.pub` (section 9) to `/etc/cms-auditor-backup/`. Write `/etc/cms-auditor-backup/backup.json`, owner `cms-auditor-backup`, mode 0600:
 ```
 {
   "database": "postgres://cms_auditor_backup:<password>@/cms_auditor?host=/var/run/postgresql",
-  "public_key": "/etc/cms-auditor-backup/backup.pub",
+  "public_key": "/etc/cms-auditor-backup/backup-auditor.pub",
   "dir": "<folder of the backup store>"
 }
 ```
@@ -1220,18 +1231,18 @@ Put these beside them, on removable media:
 2. It shows the number of records, the root and the time of signing. Write these three in the register of the Lab Manager.
 3. Copy the file to the removable media and keep it with the Lab Manager.
 
-- The private key that opens the backups is kept off both servers, by the Lab Manager and the Auditor (section 9).
+- The private keys that open the backups are kept off both servers, sealed, by the Lab Manager and the Auditor (section 9).
 - Times are those of the server's clock. A run missed while the server was off is made at the next start.
 - **Each nightly job removes its own old backups** (below, "Old backups").
 - The Super Admin looks at the page **Backups** every working day, and tells the person for the main server the same day when a backup failed or is missing. The Auditor server's own backup is not on that page: the person for that server looks at it.
-- A sealed copy of the private key that opens the backups is kept in another building.
+- A sealed second copy of both private keys is kept in another building.
 
 **The backup of Server 1**
 Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
 ```
 {
   "database": "postgres://cms_backup:<password>@/cms?host=/var/run/postgresql",
-  "public_key": "/etc/cms-backup/backup.pub",
+  "public_key": "/etc/cms-backup/backup-server1.pub",
   "dir": "<folder of the backup store>"
 }
 ```
@@ -1244,9 +1255,9 @@ Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
 | Server 1 | `cms-backup.service`, `.timer` | 23:00 | the backup store |
 | Auditor server | `cms-auditor-backup.service`, `.timer` | 23:00 | the backup store |
 
-On Server 1, for the backup (the folders were made in section 10.5; `backup.pub` is the file of section 9):
+On Server 1, for the backup (the folders were made in section 10.5; `backup-server1.pub` is the file of section 9):
 ```
-sudo install -m 0644 backup.pub /etc/cms-backup/backup.pub
+sudo install -m 0644 backup-server1.pub /etc/cms-backup/backup-server1.pub
 sudo cp systemd/cms-backup.service systemd/cms-backup.timer /etc/systemd/system/
 sudo systemctl edit cms-backup.service
 ```
@@ -1303,7 +1314,7 @@ The drill shows that a backup can be restored and that the copy is right. It res
 
 **Who takes part**
 - The named person of the server whose backup is tested runs the drill: for Server 1 the person for the main server, for the Auditor server the person for the Auditor server.
-- The Lab Manager and the Auditor bring the private key, and take it away again.
+- The Lab Manager and the Auditor bring the private key **of that server** (section 9), and take it away again.
 
 **Once: prepare the spare computer**
 1. Its disk is encrypted (section 2.1). The restored copy holds case data.
@@ -1326,7 +1337,7 @@ sudo -u postgres psql -c "DROP DATABASE cms_setup"
 ```
 sudo -u postgres psql -c "CREATE DATABASE drill OWNER cms_drill"
 ```
-2. Bring the newest backup file on removable media, the private key, and the Auditor's public signing key `auditor-signing.pub`.
+2. Bring the newest backup file on removable media, the private key of that server, and the Auditor's public signing key `auditor-signing.pub`.
 3. Compare the SHA-256 of the file with the one that was kept: `sha256sum <file>`. Write `drill.json`, mode 0600:
 ```
 {
@@ -1338,8 +1349,8 @@ sudo -u postgres psql -c "CREATE DATABASE drill OWNER cms_drill"
 
 4. Run it. Use a new report name each time; a report is never replaced.
 ```
-/opt/cms/cms-server  restore-drill -config drill.json -key backup.key -in cms-<UTC time>.dump.enc -report drill-<date>.txt
-/opt/cms/cms-auditor restore-drill -config drill.json -key backup.key -in cms-auditor-<UTC time>.dump.enc -report drill-auditor-<date>.txt
+/opt/cms/cms-server  restore-drill -config drill.json -key backup-server1.key -in cms-<UTC time>.dump.enc -report drill-<date>.txt
+/opt/cms/cms-auditor restore-drill -config drill.json -key backup-auditor.key -in cms-auditor-<UTC time>.dump.enc -report drill-auditor-<date>.txt
 ```
 The first line is for a backup of Server 1, the second for one of the Auditor server. Each needs its own empty database.
 
@@ -1394,7 +1405,7 @@ sudo -u postgres psql -c "DROP DATABASE drill"
 2. The emergency account is opened by the Lab Manager and the Auditor together.
 3. Compare the SHA-256 of the backup file with the one that was kept when it was made (above). If it differs, stop. Then open the backup on a computer with `cms-server` and the private key. Do this on an encrypted disk: the opened dump holds case data.
 ```
-cms-server backup-open -key backup.key -in cms-<UTC time>.dump.enc -out cms.dump
+cms-server backup-open -key backup-server1.key -in cms-<UTC time>.dump.enc -out cms.dump
 ```
 It writes `cms.dump` only when the whole backup was accepted. A refusal means the file was changed or cut, was renamed, or the key is another one.
 
@@ -1508,7 +1519,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 **Restoring the Auditor server**
 1. Done by the person for the Auditor server. Compare the SHA-256 of the backup file with the one that was kept when it was made. If it differs, stop. Then open the backup with the private key, on an encrypted disk:
 ```
-cms-server backup-open -key backup.key -in cms-auditor-<UTC time>.dump.enc -out auditor.dump
+cms-server backup-open -key backup-auditor.key -in cms-auditor-<UTC time>.dump.enc -out auditor.dump
 ```
 2. Restore into an empty database. **On a new server,** the accounts must exist first:
 ```
