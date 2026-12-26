@@ -19,6 +19,10 @@ HAND = "tools/validation_by_hand.json"
 # Test scripts that are not Go or web tests, each with the requirements it proves. Each counts as one test.
 SCRIPTS = {"tools/check_gaps.py": [], "tools/check_gaps_test.py": ["FR-CRT-04"],
            "tools/validation_record_test.py": ["FR-LAB-07"]}
+# The two Go tests that are not in a normal run, by their build tag: the test, and the variable that says where its
+# lines go. Each runs alone, because it takes the addresses of the demo and the load is measured.
+ALONE = {"acceptance": ("TestAcceptance", "CMS_ACCEPTANCE_OUT", "acceptance.txt"),
+         "loadtest": ("TestLoad", "LOAD_OUT", "load-test.txt")}
 # A kind of entry in the hand-kept file, and the words the record prints for it.
 KINDS = {"trial": "Tried by hand", "reading": "Checked by reading", "open": "Not yet done", "not_built": "Not built"}
 REQUIREMENT = re.compile(r"^\| ((?:FR|NFR)-[A-Z]+-\d+) \| (.+) \| (P\d) \| ([^|]+) \|$", re.M)
@@ -83,6 +87,12 @@ def run(root, folder, packages=None, draft=False):
 
     keep("go", "go.jsonl", ["go", "test", "-json", "-count=1", "-timeout=60m", *(packages or ["./..."])],
          os.path.join(root, "server"), errors=None)
+    if not packages:  # the web pages are built by the Makefile
+        for tag, (test, variable, lines) in ALONE.items():
+            os.environ[variable] = os.path.join(folder, lines)
+            keep("go " + tag, f"go-{tag}.jsonl", ["go", "test", "-json", "-tags", tag, "-run", test, "-count=1",
+                                                  "-timeout=120m", "./internal/demo"],
+                 os.path.join(root, "server"), errors=None)
     keep("web", "web.log", ["npx", "--no-install", "vitest", "run", "--reporter=default", "--reporter=json",
                             "--outputFile=" + os.path.join(folder, "web.json")], os.path.join(root, "web"))
     for script in SCRIPTS:
@@ -129,13 +139,14 @@ def ids_in_name(name):
                    for n in numbers.strip("_").split("_")})
 
 
-def go_tests(root, folder):
-    """Every Go test of the source with its result, and the packages that failed."""
+def go_tests(root, folder, files=("go.jsonl",)):
+    """Every Go test of the source with its result, and the packages that failed. files are the result files that
+    run.json lists."""
     module = re.search(r"^module (\S+)", read(os.path.join(root, "server/go.mod")), re.M).group(1)
     results, skipped_parts, failed_packages = {}, set(), []
     worst = ["passed", "skipped", "failed"].index
-    with open(os.path.join(folder, "go.jsonl"), encoding="utf-8") as f:
-        for line in f:
+    for name in sorted(n for n in files if n.endswith(".jsonl")):
+        for line in read(os.path.join(folder, name)).split("\n"):
             if not line.startswith("{"):
                 continue  # what the compiler says is not JSON; the package then fails or has no results
             event = json.loads(line)
@@ -277,7 +288,7 @@ def record(root, folder, release=None):
     about = load_run(root, folder)
     srs = requirements(root)
     hand = by_hand(root, srs)
-    go, failed_packages = go_tests(root, folder)
+    go, failed_packages = go_tests(root, folder, about["files"])
     tests = go + web_tests(root, folder, about["files"]) + script_tests(folder, about["codes"])
     carrying = collections.defaultdict(list)
     for t in tests:

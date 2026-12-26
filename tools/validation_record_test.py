@@ -121,6 +121,26 @@ class Record(unittest.TestCase):
         self.assertIn("The Go package m/a failed.", page)
         self.assertEqual(bad, 3)
 
+    def test_a_test_that_runs_on_its_own_counts_from_its_own_result_file_FR_LAB_07(self):
+        self.results()
+        with open(os.path.join(self.folder, "go.jsonl"), encoding="utf-8") as f:
+            self.assertNotIn("TestGone", f.read())
+        gone = event("pass", "TestGone_FR_AAA_01_NFR_BBB_01") + "\n"
+        self.write("validation/r/go-acceptance.jsonl", gone)
+        page, bad = self.make()
+        self.assertIn("Not complete", self.row(page, "FR-AAA-01"))  # run.json does not list the file
+        self.assertEqual(bad, 4)
+        about = json.loads(v.read(os.path.join(self.folder, "run.json")))
+        about["files"]["go-acceptance.jsonl"] = v.sha256(os.path.join(self.folder, "go-acceptance.jsonl"))
+        self.write("validation/r/run.json", json.dumps(about))
+        page, bad = self.make()
+        self.assertIn(">Passed<", self.row(page, "FR-AAA-01"))
+        self.assertEqual(bad, 3)
+        self.write("validation/r/go-acceptance.jsonl", gone.replace("pass", "fail"))
+        about["files"]["go-acceptance.jsonl"] = v.sha256(os.path.join(self.folder, "go-acceptance.jsonl"))
+        self.write("validation/r/run.json", json.dumps(about))
+        self.assertIn(">FAILED<", self.row(self.make()[0], "FR-AAA-01"))
+
     def test_an_open_part_is_not_passed_FR_LAB_07(self):
         self.hand["entries"] += [{"ids": ["FR-AAA-01"], "kind": "open", "date": "2026-01-02", "what": "w", "where": "x"}]
         self.write(v.HAND, json.dumps(self.hand))

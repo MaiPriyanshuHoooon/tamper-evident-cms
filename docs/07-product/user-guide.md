@@ -483,7 +483,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 
 ### Validation record of the system
 Before the system is used for casework, you approve a validation record on paper. It is not a page of the system.
-1. The person who builds the release runs `make validation-record` on a clean copy of that version, on the build computer. It writes `validation/<version>/validation-record.html`. Open it in a browser and print it.
+1. The person who builds the release runs `make validation-record` on a clean copy of that version, on the build computer. It runs every test, the acceptance run and the load test, and takes about 45 minutes; do nothing else on that computer. It writes `validation/<version>/validation-record.html`. Open it in a browser and print it.
 2. A record marked **DRAFT** is not for signature.
 3. Read section 2 (summary), section 3 (what was not checked), section 4 (tests that did not pass), section 6 (known limits) and section 7 (open questions).
 4. In section 5, **Passed** means that every test that names the requirement passed. Any other wording says what is missing.

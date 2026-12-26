@@ -52,7 +52,8 @@ release-windows: release
 # The validation record of this system (FR-LAB-07, ADR-039): builds the release, runs every test on this commit
 # and writes validation/<commit>/validation-record.html, which is printed and signed. Ends with an error, after
 # writing the record, when a test did not pass.
-validation-record: release
+validation-record: release web/node_modules
+	cd web && npm run build
 	url=$$(tools/test-db.sh start) && CMS_TEST_DB_URL="$$url" python3 tools/validation_record.py run validation/$$(git rev-parse --short=12 HEAD)
 	python3 tools/validation_record.py record validation/$$(git rev-parse --short=12 HEAD)
 
