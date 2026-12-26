@@ -187,7 +187,24 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 | `VERSION`, `SHA256SUMS` | With the files |
 
 - `VERSION` must not end in `-dirty`. That means the copy had changes that are not in the release.
-- On each server, after copying: `sha256sum -c SHA256SUMS --ignore-missing`, in the folder that holds the copy. Expected: `OK` on every line.
+- **The release paper.** `SHA256SUMS` travels with the programs, so whoever exchanges a program can exchange the list too. Its own fingerprint therefore goes on paper. On the build computer, after `make release` (or `make release-windows`):
+```
+sha256sum dist/SHA256SUMS
+sha256sum dist/windows/SHA256SUMS     # only with make release-windows
+```
+  Print the form below, sign it, and hand it over apart from the removable media.
+
+| Release paper | Entry |
+|---|---|
+| Version (the line in `VERSION`) | |
+| SHA-256 of `SHA256SUMS` | |
+| SHA-256 of `windows/SHA256SUMS`, if built | |
+| Built by: name, signature, date | |
+| Checked on Server 1 by: name, signature, date | |
+| Checked on the Auditor server by: name, signature, date | |
+
+- On each server, after copying, the person of that server runs `sha256sum SHA256SUMS` in the folder that holds the copy. All 64 characters must be those of the signed paper. If not, use nothing from the media.
+- Then: `sha256sum -c SHA256SUMS --ignore-missing`, in the same folder. Expected: `OK` on every line. Keep the signed paper with the installation record.
 - The programs live in `/opt/cms/`. The service accounts must be able to read them, so do not copy them with a restrictive `umask`. On Server 1, from the folder that holds the copy:
 ```
 sudo install -d -m 0755 /opt/cms
@@ -435,7 +452,7 @@ Done in a maintenance window, with the person for the main server, the person fo
 - After the window, **Maintenance** shows the commands that the emergency account ran inside it. Read them.
 - A release that first brings the maintenance window cannot use it: update the Auditor server, then open the window, then update Server 1.
 
-1. Build the release (section 4), carry it to the servers and check `SHA256SUMS`. Run the commands below in the folder that holds the copy.
+1. Build the release (section 4), carry it to the servers and check `SHA256SUMS` against the signed release paper of this release (section 4). Run the commands below in the folder that holds the copy.
 2. **Back up both servers** (section 13): `sudo systemctl start cms-filecopy cms-backup` on Server 1, `sudo systemctl start cms-auditor-backup` on the Auditor server. See that no unit failed.
 3. **Auditor server first.** Stop, put the new program in place, prepare its database, start:
 ```
@@ -1187,6 +1204,7 @@ Put these beside them, on removable media:
 | `cms-setup.exe check` | Says `OK` or `NOT OK` for each part |
 | `cms-setup.exe remove` | Takes out what `install` put in. Run it from the media, not from the installed folder. The officers' `CMS Reports` folders stay. If the program folder is gone already, it says what may be left on the computer and where to look. |
 
+- Before `install`, on the first computer and each time the media were out of your hands: `certutil -hashfile SHA256SUMS SHA256` in the folder of the media. It must be the line for `windows/SHA256SUMS` on the signed release paper (section 4). Not tried on Windows.
 - `install` changes nothing if the settings are wrong or a program does not match the list.
 - The list comes on the same media as the programs. It finds a damaged or mixed-up copy. It does not protect against somebody who changes both: keep the media safe. The programs have no Windows code signature, so Windows may warn before it runs them.
 - To update to a new release, close the signing program on every account (or restart the computer), then run `install` from the new media.
@@ -1904,6 +1922,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 17 | The evidence files cross the network encrypted (section 3); the way is written here | [ ] | |
 | 18 | No private key on removable media or on the CA computer except `ca.key`; `/root/cms-keys` removed on each machine (section 11.4) | [ ] | |
 | 19 | Each server has its own export of the backup store; writing from one server to the other's is refused (section 13) | [ ] | |
+| 20 | The fingerprint of `SHA256SUMS` on each server is the one on the signed release paper (section 4) | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|

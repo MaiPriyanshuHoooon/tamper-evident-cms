@@ -41,6 +41,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Configuration file**: the file that tells a server program its addresses, folders, keys and certificates. Only the program's account can read it.
 - **Content Security Policy** [L 28]: the instruction a server sends with each page that limits what the page may load and call.
 - **Release**: the built programs and web pages of one version, with a list of their fingerprints (`make release`).
+- **Release paper**: the signed paper with the version and the fingerprint of the list of a release. It travels apart from the removable media.
 - **Account set-up** [L 30]: what an officer does once before the first sign-in: proves who they are with the DSC, sets a password and adds the authenticator device.
 - **Installation (first users)** [L 22]: the one sitting in which the first Super Admin, Lab Manager and Auditor are registered. Once ended it can never be opened again.
 - **otpauth address** [L 30]: the standard text that hands an authenticator secret to an authenticator device. It holds the secret, so it is shown once and never written down by the system.
