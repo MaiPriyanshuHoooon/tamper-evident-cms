@@ -446,6 +446,7 @@ Done in a maintenance window, with the person for the main server, the person fo
 - `bootstrap` of step 5 is run as the PostgreSQL superuser. It raises command alerts also inside a window.
 - If a case is on hold when the planned start comes, the window does not start. Do not update; settle the hold first.
 - After the window, **Maintenance** shows the commands that the emergency account ran inside it. Read them.
+- A command shown as **Not fully readable** must be explained by the person who ran it. The commands of an update are not marked so. A command typed by hand that is longer than is kept also raises an alert inside the window.
 - A release that first brings the maintenance window cannot use it: update the Auditor server, then open the window, then update Server 1.
 
 1. Build the release (section 4), carry it to the servers and check `SHA256SUMS` against the signed release paper of this release (section 4). Run the commands below in the folder that holds the copy.

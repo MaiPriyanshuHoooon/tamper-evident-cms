@@ -7,7 +7,7 @@ import { alertTitle, caseName } from "../alerts";
 import { asApiError, request } from "../api";
 import { differenceWords, monthWords } from "../clockRecords";
 import { formatDate, formatDateTime } from "../format";
-import type { WindowCommand } from "../maintenance";
+import { NOT_FULL, notFullFirst, type WindowCommand } from "../maintenance";
 import type { Screen } from "../pages";
 import { Card, PageHead } from "../ui";
 
@@ -59,13 +59,14 @@ function Rows({ heads, rows, empty }: { heads: string[]; rows: ReactNode[][]; em
 
 /** The commands of a window that are of no migration of this release, and how many the server left out. */
 function Others({ commands = [], more }: { commands?: WindowCommand[]; more?: number }) {
-  const others = commands.filter((c) => !c.migration);
+  const others = notFullFirst(commands.filter((c) => !c.migration));
   if (others.length === 0 && !more) return "None";
   return (
     <>
       {others.map((c, i) => (
         <div key={i}>
           {formatDateTime(c.time)}: {c.command}
+          {c.not_full && <strong> {en(NOT_FULL)}</strong>}
           {c.unreadable && " A DO block that cannot be read."}
           {!!c.touches?.length && ` Names: ${c.touches.join(", ")}.`}
         </div>

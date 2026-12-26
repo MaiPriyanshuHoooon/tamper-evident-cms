@@ -157,25 +157,29 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		}
 		command := shape(l.statement)
 		l.Command = clean(command, maxCommand)
-		alert, notice := a.LogRules.judge(l.LogLine, l.statement, command, len(f) > dblog.Columns)
-		// The update inside an announced window is kept as a notice, not alerted.
+		cutMark := len(f) > dblog.Columns
+		alert, notice := a.LogRules.judge(l.LogLine, l.statement, command, cutMark)
+		notFull, cutShort := readInPart(l.statement, command, cutMark)
+		// The update inside an announced window is kept as a notice, not alerted. A command of it whose text was
+		// cut is kept with the window and alerted as well.
 		if alert && inWindow && expectedInWindow(window, l.LogLine) {
-			alert, notice, excused = false, true, true
+			alert, notice, excused = cutShort, true, true
 		}
 		var id int64
 		err = tx.QueryRowContext(ctx, `INSERT INTO public.db_log
 			(received_at, time, account, address, session, line, program, result, command, notice, migration, touches,
-				unreadable)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
+				unreadable, not_full)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
 			now, l.Time, l.Account, l.Address, l.session, l.number, l.Program, l.SQLState, l.Command, notice,
-			db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command)).Scan(&id)
+			db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command), notFull).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) { // sent again: it must be what is kept, as with a recording (takePart)
 			var same bool
 			if err := tx.QueryRowContext(ctx, `SELECT account = $4 AND address = $5 AND program = $6 AND result = $7
 					AND command = $8 AND migration = $9 AND touches = $10 AND unreadable = $11
+					AND not_full = $12
 				FROM public.db_log WHERE session = $1 AND line = $2 AND time = $3`,
 				l.session, l.number, l.Time, l.Account, l.Address, l.Program, l.SQLState, l.Command,
-				db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command)).Scan(&same); err != nil {
+				db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command), notFull).Scan(&same); err != nil {
 				return fmt.Errorf("auditor: compare a log line: %w", err)
 			}
 			if same {

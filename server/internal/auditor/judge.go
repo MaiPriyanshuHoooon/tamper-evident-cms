@@ -4,9 +4,11 @@ package auditor
 
 import (
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 )
@@ -86,6 +88,25 @@ func touched(statement string) []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// makesCode is the start of a command that creates or replaces what the database runs later: the record shows
+// neither what such code does, as its body is a literal, nor when it runs.
+var makesCode = regexp.MustCompile(`\bcreate (or replace )?(constraint |event )?(function|procedure|trigger|rule)\b`)
+
+// readInPart tells what the record of a command does not show (FR-AUD-10). cutShort: a part of the text is not
+// kept. notFull: that, or what is kept does not say all that the command does, because it could be read in two
+// ways (a name written with codes among them) or it makes code. A migration of this release is known in full.
+//
+// limit: a change made through a function that was there before, or through a text run as SQL (query_to_xml and
+// the like), is not marked. The check of the catalog (db.Unprotected) and the comparison are the controls.
+func readInPart(statement, command string, cutMark bool) (notFull, cutShort bool) {
+	if db.IsMigration(statement) {
+		return false, false
+	}
+	cutShort = cutMark || utf8.RuneCountInString(command) > maxCommand
+	text, certain := scan(statement, true)
+	return cutShort || !certain || makesCode.MatchString(strings.ToLower(text)), cutShort
 }
 
 // hasBlock tells whether a command, as shape leaves it, runs a DO block: what such a block does is not read.

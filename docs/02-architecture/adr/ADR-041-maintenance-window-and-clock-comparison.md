@@ -15,6 +15,7 @@
 - Inside the window the main server saves no case action. A change made through the program during an update could not be told apart from a change made by hand. Opening a case saves nothing and is allowed.
 - Commands of the emergency account from Server 1 itself that are not refused, written from the start on, are shown with the window, not alerted. So that the list cannot hide anything:
   - A command that is not, byte for byte, a migration of this release as `migrate` sends it (the whole file) is marked, listed first, and shown with the tables and accounts it names. A DO block of such a command is marked as one that cannot be read. Only the shape of a command is kept, as before.
+  - Such a command is marked as not fully readable when the record does not show all that it does: longer than is kept, cut by the forwarder, not certain to read, or making a function, procedure, trigger, event trigger or rule. A command whose text was cut is alerted also inside the window (finding E1 of the security audit of the whole system).
   - At most 1000 commands of a window are shown. The pages and the report say how many are left out, and passing the limit raises an alert.
   A stopped log and a missing probe are kept as entries. Every other command alerts as before.
 - It ends by a second text signed by both, or by itself at the planned end. A full check is asked at once. The window is closed only by a full check that matches, and not by one during which the window opened or ended.

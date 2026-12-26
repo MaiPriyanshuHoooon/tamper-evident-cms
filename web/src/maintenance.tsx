@@ -175,9 +175,16 @@ export interface WindowCommand {
   migration?: boolean;
   /** A DO block of a command that is not a migration. */
   unreadable?: boolean;
+  /** The record does not show all that the command does (window.go). */
+  not_full?: boolean;
   /** The tables and accounts of the main database that the command names. */
   touches?: string[];
 }
+
+export const NOT_FULL = m("Not fully readable: the record does not show all that this command does.");
+
+/** Those that are not fully readable first; else the order of the server. */
+export const notFullFirst = (commands: WindowCommand[]) => [...commands].sort((a, b) => Number(!!b.not_full) - Number(!!a.not_full));
 
 const ENDED_BY = { "": "", signature: m("both signatures"), time: m("the planned end"), clock: m("the clock being put back"), hold: m("a hold that stood at its start") };
 
@@ -193,9 +200,10 @@ function Commands({ window: w }: { window: WindowRecord }) {
   if (!w.commands?.length) return "–";
   return (
     <>
-      {w.commands.map((c, i) => (
+      {notFullFirst(w.commands).map((c, i) => (
         <div key={i}>
           {formatDateTime(c.time)}: {c.command}
+          {c.not_full && <strong> {t(NOT_FULL)}</strong>}
           {!c.migration && <strong> {t("Not a statement of a migration of this release.")}</strong>}
           {c.unreadable && ` ${t("A DO block that cannot be read.")}`}
           {!!c.touches?.length && ` ${t("Names: {names}.", { names: c.touches.join(", ") })}`}

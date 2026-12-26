@@ -25,6 +25,8 @@ The screens can be read in English or in Hindi (F5.19, [ADR-055](../02-architect
 | hold; on hold | रोक; रोक पर |
 | ledger; block | लेजर; ब्लॉक |
 | fingerprint (SHA-256) | फ़िंगरप्रिंट |
+| command (of the database) | कमांड |
+| not fully readable | पूरा पढ़ा नहीं जा सकता |
 | record | रिकॉर्ड |
 | sign; signature | हस्ताक्षर करें; हस्ताक्षर |
 | release (a report) | जारी करना |

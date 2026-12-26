@@ -70,6 +70,8 @@ type WindowCommand struct {
 	Migration bool
 	// Unreadable is set for a DO block that is not a migration's: what it does is not read.
 	Unreadable bool
+	// NotFull is set when the record does not show all that the command does (readInPart).
+	NotFull bool
 	// Touches are the tables and accounts of the main database that the command names.
 	Touches []string
 }
@@ -500,7 +502,8 @@ const inWindowOf = `FROM public.db_log
 	WHERE notice AND account = 'cms_emergency' AND time >= $1 AND received_at >= $1 AND received_at < $2`
 
 // windowCommands reads those commands. A command that is not a migration of this release comes first, and of those
-// one that names something or cannot be read. more is how many are left out.
+// one that names something, cannot be read or is not fully readable. When some are left out, those not fully
+// readable are kept before the others. more is how many are left out.
 //
 // limit: at most maxLines of one window are returned; all are in db_log. Upgrade path: pages.
 func (a *Auditor) windowCommands(ctx context.Context, w Window) (out []WindowCommand, more int, err error) {
@@ -515,7 +518,7 @@ func (a *Auditor) windowCommands(ctx context.Context, w Window) (out []WindowCom
 		var block bool
 		var touches string
 		if err := rows.Scan(&c.Time, &c.Account, &c.Address, &c.Program, &c.SQLState, &c.Command, &c.Migration,
-			&touches, &block, &total); err != nil {
+			&touches, &block, &c.NotFull, &total); err != nil {
 			return err
 		}
 		c.Time = c.Time.UTC()
@@ -523,8 +526,10 @@ func (a *Auditor) windowCommands(ctx context.Context, w Window) (out []WindowCom
 		c.Touches = strings.Fields(touches)
 		out = append(out, c)
 		return nil
-	}, `SELECT time, account, address, program, result, command, migration, touches, unreadable, count(*) OVER () `+
-		inWindowOf+` ORDER BY migration, (touches = '' AND NOT unreadable), time, id LIMIT `+strconv.Itoa(maxLines),
+	}, `SELECT time, account, address, program, result, command, migration, touches, unreadable, not_full, total
+		FROM (SELECT *, count(*) OVER () AS total `+inWindowOf+`
+			ORDER BY migration, NOT not_full, (touches = '' AND NOT unreadable), time, id LIMIT `+strconv.Itoa(maxLines)+`) l
+		ORDER BY migration, (touches = '' AND NOT unreadable AND NOT not_full), time, id`,
 		w.From, end); err != nil {
 		return nil, 0, fmt.Errorf("auditor: read the commands of a maintenance window: %w", err)
 	}
