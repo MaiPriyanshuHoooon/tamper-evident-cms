@@ -14,6 +14,7 @@ A seal with the right number can be broken when the analyst receives the item. T
 ## Consequences
 - No migration.
 - A receipt that records a broken seal without a note and a photograph is refused, also by the Auditor. Nothing is in use yet, so no stored record is affected.
+- Ledgers from versions before 1.0 are not supported, and from the first real ledger on, a new stricter rule needs a mark in the record or a starting point.
 
 ## Alternatives rejected
 - Recording it as a mismatch: a mismatch means the handover is refused, and no decision could let work go on.

@@ -21,6 +21,7 @@
 
 ## Consequences
 - An amended report cannot be taken back. A wrong reopening ends only with a new report and release.
+- The rules of the review after a correction (F4.19) and of who does not review a case (F4.20, also an analyst named in a reopened case) refuse records that were accepted before. Ledgers from versions before 1.0 are not supported, and from the first real ledger on, a new stricter rule needs a mark in the record or a starting point.
 - After the amended release, the item's analyst re-seals a device that is not yet re-sealed. If that analyst is absent again, the Team Lead names another officer again.
 - If the analyst of a reopened item can no longer sign, the Team Lead names another, with the reason (D-77).
 - The system does not record what an amended examination worked from. For a returned item, the laboratory decides and says so in the report.

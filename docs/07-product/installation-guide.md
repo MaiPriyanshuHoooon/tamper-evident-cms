@@ -480,6 +480,7 @@ sudo systemctl start cms-gatewaylog
 
 - `cms-server` does not start on a database that is not up to date. A release may add entries to a configuration file: the program names a missing entry.
 - There is no step back to the release before. If an update fails, restore the backups of step 2 (section 13).
+- Ledgers from versions before 1.0 are not supported, and from the first real ledger on, a new stricter rule needs a mark in the record or a starting point.
 
 ## 7. The emergency account, sealed in two halves
 
