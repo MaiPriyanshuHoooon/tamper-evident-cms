@@ -179,6 +179,13 @@ func routeTable() []routeRow {
 			other: func(w *world, _ string) shot {
 				return shot{method: "POST", path: "/api/uploads/" + w.partWaits(uIO2, 3) + "/finish"}
 			}},
+		{route: "POST /api/uploads/{id}/stop", roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst},
+			own: func(w *world, who string) shot {
+				return shot{method: "POST", path: "/api/uploads/" + w.partWaits(who, 3) + "/stop"}
+			},
+			other: func(w *world, _ string) shot {
+				return shot{method: "POST", path: "/api/uploads/" + w.partWaits(uIO2, 3) + "/stop"}
+			}},
 		{route: "POST /api/drafts", roles: []auth.Role{auth.IO},
 			own: func(w *world, _ string) shot { return sendJSON(w.t, "POST", "/api/drafts", draftOf(w, "78/2026")) }},
 		{route: "PUT /api/drafts/{id}", roles: []auth.Role{auth.IO},

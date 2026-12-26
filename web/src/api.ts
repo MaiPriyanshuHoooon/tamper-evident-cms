@@ -518,6 +518,9 @@ export const sendUploadPart = (id: string, offset: number, part: Blob, signal: A
 export const finishUpload = (id: string, signal: AbortSignal) =>
   request<Stored>("POST", `/api/uploads/${encodeURIComponent(id)}/finish`, undefined, signal);
 
+/** Drops an unfinished upload of the officer. */
+export const stopUpload = (id: string) => request<object>("POST", `/api/uploads/${encodeURIComponent(id)}/stop`);
+
 /** Removes an own draft, with the device lock PINs it holds. */
 export const deleteDraft = (id: string) => request<unknown>("POST", `/api/drafts/${encodeURIComponent(id)}/delete`);
 export const createDraft = (draft: unknown) => request<{ id: string }>("POST", "/api/drafts", draft);

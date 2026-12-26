@@ -304,8 +304,8 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 **A large file and a lost connection.** A file larger than 8 MB is sent in parts. The page shows how much has been sent.
 - If the connection breaks, the page says that it waits, and goes on by itself. Leave the page open.
 - If the page was loaded again, or you had to sign in again, open the same page of the same case or draft, and pick the same file again. It goes on from where it stopped. For a new case that is not saved as a draft, open **New case** again.
-- **Stop sending** stops it. Picking the same file again goes on.
-- A half-sent file is removed after one day without a new part. You can have five half-sent files at one time.
+- **Stop sending** stops it and removes the half-sent file from the server. Picking the same file again sends it from the start.
+- A half-sent file is removed after one day without a new part, and after one hour if none of it has arrived. You can have five half-sent files at one time.
 - If a case is put on hold while a file is being sent, the page says so and stops.
 - Another officer cannot go on with your half-sent file, and nobody can open it.
 

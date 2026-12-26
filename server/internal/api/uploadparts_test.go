@@ -359,6 +359,55 @@ func TestUploadParts_NothingCanBeReadBack(t *testing.T) {
 	}
 }
 
+// An upload of which nothing has arrived holds its room for one hour only, so that sizes stated and never sent do
+// not fill the folder's limit for everybody.
+func TestUploadParts_AnUploadWithNothingSentEndsAfterAnHour(t *testing.T) {
+	w := newWorld(t)
+	sent := w.partWaits(uIO, 3)
+	empty := w.began(uIO, sending{"", "a.dd", 100, shaABC}).ID
+	waits := func(id string) bool {
+		_, err := w.parts.Get(id)
+		return err == nil
+	}
+	w.advance(59 * time.Minute)
+	clear(w.logins)
+	w.began(uIO2, sending{"", "b.dd", 100, shaABC})
+	if !waits(empty) {
+		t.Fatal("removed before the hour")
+	}
+	w.advance(time.Minute)
+	w.began(uIO2, sending{"", "b.dd", 100, shaABC})
+	if waits(empty) || !waits(sent) {
+		t.Errorf("after the hour: nothing sent still waits %v, one with bytes waits %v", waits(empty), waits(sent))
+	}
+}
+
+// The page's Stop drops the upload of the officer, and only that.
+func TestUploadParts_StopDropsTheOfficersOwnUpload(t *testing.T) {
+	w, data := bigWorld(t)
+	b := w.began(uIO, sendingOf("", data))
+	w.json(w.part(uIO, b.ID, 0, bytes.NewReader(data[:partSize])), &struct{}{}, "the first part")
+	stop := func(who string) *httptest.ResponseRecorder {
+		return w.call(who, "POST", "/api/uploads/"+b.ID+"/stop", nil)
+	}
+	w.wantError(stop(uIO2), http.StatusNotFound, "upload_gone", "another officer stops it")
+	if len(w.waiting()) != 2 {
+		t.Fatal(w.waiting())
+	}
+	entries := `SELECT count(*) FROM audit_queue`
+	before := w.count(entries)
+	if rec := stop(uIO); rec.Code != http.StatusOK {
+		t.Fatal(rec.Code, rec.Body)
+	}
+	if n := w.count(entries) - before; n != 1 {
+		t.Errorf("%d entries of the audit log", n)
+	}
+	if len(w.waiting()) != 0 {
+		t.Errorf("left: %v", w.waiting())
+	}
+	w.wantError(stop(uIO), http.StatusNotFound, "upload_gone", "stopped twice")
+}
+
 // partWaits puts an unfinished upload of who, of the bytes xyz, of which sent have arrived.
 func (w *world) partWaits(who string, sent int) string {
 	w.t.Helper()

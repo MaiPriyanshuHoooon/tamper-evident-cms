@@ -66,6 +66,7 @@ var roleWords = map[string]string{
 	"POST /api/uploads":                      "Upload files for a case",
 	"POST /api/uploads/{id}/part":            "Upload files for a case",
 	"POST /api/uploads/{id}/finish":          "Upload files for a case",
+	"POST /api/uploads/{id}/stop":            "Upload files for a case",
 	"POST /api/drafts":                       "Keep unfinished cases as drafts",
 	"GET /api/drafts":                        "Keep unfinished cases as drafts",
 	"GET /api/drafts/{id}":                   "Keep unfinished cases as drafts",

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readingWords } from "./files";
 import type { Progress } from "./signer";
-import { uploadInParts } from "./upload";
+import { DROP, uploadInParts } from "./upload";
 
 type Call = { method: string; url: string; body?: unknown };
 type Reply = "down" | { status?: number; code?: string; json?: unknown };
@@ -86,5 +86,16 @@ describe("a large file in parts", () => {
     stop.abort();
     await result;
     expect(calls).toHaveLength(2);
+  });
+
+  it("drops the half-sent file on the server when the officer presses Stop, also while the server still has it", async () => {
+    const stop = new AbortController();
+    script = [began(0), () => "down", () => ({ status: 409, code: "upload_busy" }), () => ({ json: {} })];
+    const result = expect(send(stop.signal)).rejects.toThrow(/^Stopped\. No file was taken\.$/);
+    await vi.advanceTimersByTimeAsync(10);
+    stop.abort(DROP);
+    await vi.runAllTimersAsync();
+    await result;
+    expect(calls.slice(2)).toEqual(["POST /api/uploads/u1/stop", "POST /api/uploads/u1/stop"]);
   });
 });

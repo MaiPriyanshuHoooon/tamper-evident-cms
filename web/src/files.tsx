@@ -9,7 +9,7 @@ import { parseHash } from "./nav";
 import type { Attached } from "./intakeData";
 import { ensureSitting, failureText, useLeaveSignal } from "./sign";
 import { fileBytes, pickFile, type OnProgress, type Progress } from "./signer";
-import { PART_SIZE, uploadInParts } from "./upload";
+import { DROP, PART_SIZE, uploadInParts } from "./upload";
 
 /**
  * Opens the pick in the signing program. The question to the server first makes the sign-in's idle time count
@@ -97,7 +97,7 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
         // Left the screen: nothing to show. Cancelled on the page: the button works again.
         if (left.aborted) return;
         setBusy(false);
-        // Stopping while the file is sent says that picking it again goes on.
+        // A stop while the file is sent says what became of the half-sent file.
         setError(controller.signal.aborted && !(e instanceof ApiError) ? t("Stopped. No file was taken.") : failureText(e));
       },
     );
@@ -112,7 +112,7 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
       {busy && progress && (
         <>
           <progress value={progress.read} max={progress.of || 1} aria-label={progress.sending ? t("Sending the file") : t("Reading the file")} />
-          <button type="button" className="btn" onClick={() => stop.current?.abort()}>{progress.sending ? t("Stop sending") : t("Cancel reading")}</button>
+          <button type="button" className="btn" onClick={() => stop.current?.abort(DROP)}>{progress.sending ? t("Stop sending") : t("Cancel reading")}</button>
         </>
       )}
     </span>

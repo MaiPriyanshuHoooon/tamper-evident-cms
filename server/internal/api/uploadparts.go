@@ -1,7 +1,8 @@
 package api
 
 // A large file in parts, which goes on where it stopped (F5.20, ADR-050). The page states the file (POST
-// /api/uploads), sends what the server does not have (POST …/part) and asks for the end (POST …/finish). The parts
+// /api/uploads), sends what the server does not have (POST …/part) and asks for the end (POST …/finish), or drops
+// it (POST …/stop). The parts
 // wait in a folder that is not evidence (package partial). The write-once store gets the file only at the end, and
 // the checks of POST /api/files are made then; who may, and a hold, are checked at every step.
 
@@ -37,6 +38,7 @@ func (u *uploads) routes() []Route {
 		// Every part gives an entry of the audit log (FR-LOG-01): about 130 for each GiB.
 		{Method: "POST", Path: "/api/uploads/{id}/part", Acting: true, Roles: roles, Handle: u.part},
 		{Method: "POST", Path: "/api/uploads/{id}/finish", Acting: true, Roles: roles, Handle: u.finish},
+		{Method: "POST", Path: "/api/uploads/{id}/stop", Acting: true, Roles: roles, Handle: u.stop},
 	}
 }
 
@@ -189,6 +191,24 @@ func (u *uploads) finish(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 	default:
 		refuse(w, err)
 	}
+}
+
+// stop drops an unfinished upload of the officer, as the page's Stop asks: its room is free again.
+func (u *uploads) stop(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	if !u.ready(w) {
+		return
+	}
+	up, unlock, err := u.own(r, sess)
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	defer unlock()
+	if err := u.cfg.Parts.Remove(up.ID()); err != nil {
+		fail(w, "upload", err)
+		return
+	}
+	writeJSON(w, map[string]string{})
 }
 
 // own takes the upload of the address for this request. It must be the officer's own, of a case not on hold.

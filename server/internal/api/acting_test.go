@@ -347,6 +347,7 @@ func TestActing_EveryRouteOfTheRoleActedInIsOpenedOrKeptClosed_FR_AUTH_06_FR_AUT
 			"POST /api/uploads":                   {"/api/uploads", true},
 			"POST /api/uploads/{id}/part":         {"/api/uploads/" + strings.Repeat("0", 64) + "/part?offset=0", true},
 			"POST /api/uploads/{id}/finish":       {"/api/uploads/" + strings.Repeat("0", 64) + "/finish", true},
+			"POST /api/uploads/{id}/stop":         {"/api/uploads/" + strings.Repeat("0", 64) + "/stop", true},
 			"POST /api/users/changes/prepare":     {"/api/users/changes/prepare", false},
 			"POST /api/users/changes/commit":      {"/api/users/changes/commit", false},
 			"GET /api/alerts":                     {"/api/alerts", false},

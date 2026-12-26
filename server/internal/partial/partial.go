@@ -28,11 +28,13 @@ const (
 	// PartSize is the size of every part but the last.
 	PartSize = 8 << 20
 	// MaxPerUser is how many unfinished uploads one officer may have, MaxTotal how large all of them may be
-	// together, by their stated sizes. MaxAge after its last part an upload is removed.
+	// together, by their stated sizes. MaxAge after its last part an upload is removed; one of which nothing has
+	// arrived already after EmptyAge, as it takes room from everybody by a stated size alone.
 	// limit: fixed ceilings; raise them here if the laboratory needs more.
 	MaxPerUser = 5
 	MaxTotal   = 100 << 30
 	MaxAge     = 24 * time.Hour
+	EmptyAge   = time.Hour
 )
 
 var (
@@ -274,7 +276,7 @@ func (s *Store) Remove(id string) error {
 	return nil
 }
 
-// Sweep removes the uploads that no part has reached for MaxAge. One that is in use stays.
+// Sweep removes the uploads that no part has reached for MaxAge, or for EmptyAge when nothing has arrived. One that is in use stays.
 func (s *Store) Sweep(now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -297,7 +299,11 @@ func (s *Store) Sweep(now time.Time) error {
 		case err != nil:
 			return err
 		}
-		if now.Sub(u.Touched) >= MaxAge {
+		age := MaxAge
+		if u.Received == 0 {
+			age = EmptyAge
+		}
+		if now.Sub(u.Touched) >= age {
 			if err := s.Remove(id); err != nil {
 				return err
 			}

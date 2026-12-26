@@ -948,7 +948,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/actions/prepare` | IO, Lab Manager, Team Lead, Analyst | `{action, case_ref, data}` gives `{id, content}`, the bytes to sign |
 | `POST /api/actions/commit` | the same | `{actions: [{id, chain, signature}]}` gives `{blocks: [{block, code}]}`; all or none. Only assignments go together |
 | `POST /api/actions/{id}/reveal` | the same | Saves the signed reveal and answers the secret once |
-| `POST /api/uploads?case=`, `POST /api/uploads/{id}/part?offset=`, `POST /api/uploads/{id}/finish` | IO, Lab Manager, Analyst | A large file in parts of 8 MiB (ADR-050). Start takes `{name, size, sha256, type}` and gives `{id, received, part_size}`, or `{sha256, alg}` when the server already has this file from this officer. Finish gives what `POST /api/files` gives |
+| `POST /api/uploads?case=`, `POST /api/uploads/{id}/part?offset=`, `POST /api/uploads/{id}/finish`, `POST /api/uploads/{id}/stop` | IO, Lab Manager, Analyst | A large file in parts of 8 MiB (ADR-050). Start takes `{name, size, sha256, type}` and gives `{id, received, part_size}`, or `{sha256, alg}` when the server already has this file from this officer. Finish gives what `POST /api/files` gives |
 | `POST /api/files` | IO, Lab Manager, Analyst | Form with `file` and, after it, an optional `sha256`; a file that does not match is not stored. At most 20 GiB and one hour |
 | `POST /api/drafts`, `PUT /api/drafts/{id}`, `PUT …/items/{mark}/lock` | IO | Own drafts; the lock secret is never sent back |
 | `POST /api/drafts/{id}/delete` | IO | Own draft, removed with its lock secrets. No ledger block; in the audit log |
