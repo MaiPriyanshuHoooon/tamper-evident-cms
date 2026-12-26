@@ -64,6 +64,10 @@ type running struct {
 	lock       *os.File
 	failed     context.CancelCauseFunc // a program of the demo ended by itself
 	stops      []func() error          // run last first
+	// For the acceptance run only; the demo sets neither. statements are run in the main database before its
+	// command log is on, as at an installation, and admins is that entry of the Auditor's configuration.
+	statements []string
+	admins     map[string]string
 }
 
 func (r *running) path(parts ...string) string {
@@ -358,6 +362,7 @@ type installation struct {
 	auditorPin  [32]byte // the fingerprint of the Auditor's certificate
 	main        *cluster
 	auditorDB   *cluster
+	stopAuditor func() error // the acceptance run switches the Auditor server off and on
 }
 
 // install starts the two PostgreSQL clusters and both servers.
@@ -448,6 +453,9 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 		"ALTER ROLE cms_auditor_ro PASSWORD '"+readPassword+"'"); err != nil {
 		return nil, err
 	}
+	if err := in.main.exec(ctx, "cms", r.statements...); err != nil {
+		return nil, err
+	}
 	if err := in.main.stop(); err != nil {
 		return nil, err
 	}
@@ -496,6 +504,9 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 	if err != nil {
 		return nil, err
 	}
+	if r.admins == nil {
+		r.admins = map[string]string{}
+	}
 	keys := map[string]string{}
 	for _, name := range []string{"server/totp.key", "server/lock.key", "auditor/totp.key"} {
 		key := make([]byte, 32)
@@ -526,7 +537,7 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 		"signing_key": signingFile, "tls_cert": auditorCrt, "tls_key": auditorKey, "main_fingerprint": mainPin, "roots": roots,
 		"main_database": "postgres://cms_auditor_ro:" + readPassword + "@127.0.0.1:" + strconv.Itoa(mainDBPort) +
 			"/cms?sslmode=verify-full&sslrootcert=" + url.QueryEscape(in.caFile),
-		"crl_dir": filepath.Dir(list), "auditor_address": "127.0.0.1", "admins": map[string]string{}, "storage": storage,
+		"crl_dir": filepath.Dir(list), "auditor_address": "127.0.0.1", "admins": r.admins, "storage": storage,
 		"screens_listen": auditorAddr, "screens_origin": "https://" + auditorAddr, "totp_key": keys["auditor/totp.key"],
 		"web": auditorPages, "dblog_listen": logAddr, "dblog_fingerprint": logPin,
 	})
@@ -557,8 +568,12 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 		{"cms-server", "serve", serverConfig, []string{mainAddr}},
 		{"cms-server", "dblog", logConfig, nil},
 	} {
-		if _, err := r.keep(exec.Command(r.path("bin", p.program), p.command, "-config", p.config), syscall.SIGTERM); err != nil {
+		stop, err := r.keep(exec.Command(r.path("bin", p.program), p.command, "-config", p.config), syscall.SIGTERM)
+		if err != nil {
 			return nil, err
+		}
+		if p.program == "cms-auditor" {
+			in.stopAuditor = stop
 		}
 		for _, address := range p.addresses {
 			if err := listening(ctx, address); err != nil {

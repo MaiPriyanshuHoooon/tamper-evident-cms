@@ -1,5 +1,5 @@
 # One command runs every test: make test (CLAUDE.md §3, docs/06-process/tdd.md).
-.PHONY: test test-go test-web test-docs test-gateway build release release-windows validation-record test-db-stop demo demo-stop
+.PHONY: test test-go test-web test-docs test-gateway build release release-windows validation-record test-db-stop demo demo-stop acceptance load-test
 
 test: test-go test-web test-docs
 
@@ -70,3 +70,17 @@ demo: web/node_modules
 
 demo-stop:
 	cd server && go run ./internal/demo stop
+
+# The two runs with which the finished system is accepted; neither is part of "make test". Both start the built
+# programs as the demo does, on its addresses (stop a demo first), and remove everything at the end. The lines
+# are written to validation/<commit>/ too.
+# The acceptance run: the thirteen steps of docs/05-delivery/mvp.md §3. About ten minutes, five of them waiting.
+acceptance: web/node_modules
+	cd web && npm run build
+	cd server && CMS_ACCEPTANCE_OUT="$(CURDIR)/validation/$$(git rev-parse --short=12 HEAD)/acceptance.txt" go test -tags acceptance -run TestAcceptance -count=1 -timeout 30m -v ./internal/demo
+
+# The load test of NFR-PERF-01: 50 officers at once. LOAD_CASES and the other settings are at the head of
+# server/internal/demo/load_test.go. Run it on a machine that does nothing else.
+load-test: web/node_modules
+	cd web && npm run build
+	cd server && LOAD_OUT="$(CURDIR)/validation/$$(git rev-parse --short=12 HEAD)/load-test.txt" go test -tags loadtest -run TestLoad -count=1 -timeout 120m -v ./internal/demo
