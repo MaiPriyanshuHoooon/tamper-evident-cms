@@ -84,6 +84,20 @@ func (s *Store) meta(id string) string { return filepath.Join(s.Dir, id+".json")
 // data is where the bytes of the upload are.
 func (s *Store) data(id string) string { return filepath.Join(s.Dir, id+".part") }
 
+// Usable reports why the folder cannot be written, or, while there is none yet, why it cannot be made. It leaves
+// nothing behind.
+func (s *Store) Usable() error {
+	dir := s.Dir
+	for _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) && dir != filepath.Dir(dir); _, err = os.Stat(dir) {
+		dir = filepath.Dir(dir) // Start makes what is missing
+	}
+	f, err := os.CreateTemp(dir, ".usable-*")
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Close(), os.Remove(f.Name()))
+}
+
 // Lock takes the upload for one request at a time. A second one gets ErrBusy at once.
 func (s *Store) Lock(id string) (unlock func(), err error) {
 	s.mu.Lock()

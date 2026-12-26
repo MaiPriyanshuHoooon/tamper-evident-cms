@@ -51,6 +51,10 @@ func (s *server) serve(ctx context.Context) error {
 	if err := cfg.Files.Mark(ctx); err != nil {
 		return fmt.Errorf("configuration: storage: %w", err)
 	}
+	// Said now, not first when an officer sends a large file. Everything else works without it.
+	if err := cfg.Parts.Usable(); err != nil {
+		slog.Warn("cms-server: upload_folder cannot be made or written, so large files cannot be received", "folder", s.UploadFolder, "err", err)
+	}
 	routes := slices.Concat(api.Routes(cfg), api.SetupRoutes(cfg))
 	endpoints, err := api.New(routes, auth.Sessions{DB: s.db})
 	if err != nil {

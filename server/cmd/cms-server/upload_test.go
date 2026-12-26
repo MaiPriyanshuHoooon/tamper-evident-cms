@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // The running program gives the API its storage folder (F5.7, SDS 5.1).
@@ -64,5 +65,22 @@ func TestServe_AnOfficerUploadsAFileIntoTheStorageFolder_FR_CASE_02(t *testing.T
 		return err
 	}); err != nil || !found {
 		t.Errorf("the file is not in the storage folder: %v", err)
+	}
+}
+
+// A folder for large files that cannot be written is said at the start, not first when an officer sends a file.
+func TestServe_WarnsAtTheStartOfAnUploadFolderThatCannotBeWritten(t *testing.T) {
+	for folder, warnings := range map[string]int{"/proc/sys": 1, t.TempDir(): 0} { // nobody can write into /proc/sys
+		s := newSite(t)
+		s.config["upload_folder"] = folder
+		p := s.start(t)
+		p.signal(t)
+		p.wantStopped(t, 20*time.Second)
+		if got := p.out.lines("upload_folder cannot be made or written"); got != warnings {
+			t.Errorf("%s: %d warnings, want %d\n%s", folder, got, warnings, p.out)
+		}
+		if left, err := os.ReadDir(folder); warnings == 0 && (err != nil || len(left) != 0) {
+			t.Errorf("left in the folder: %v %v", left, err)
+		}
 	}
 }
