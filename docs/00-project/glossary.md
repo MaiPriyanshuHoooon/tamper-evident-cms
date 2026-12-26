@@ -65,7 +65,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Inclusion proof** [L 04]: about log₂ n hashes proving one block is in the ledger tree.
 - **Integrity alert / on hold**: what a mismatch causes. The Lab Manager and Auditor are alerted in the application, and the Auditor holds the case. Work stops until the incident is released.
 - **Internal address** [L 20]: an address of the organisation's own network: this machine, the private IPv4 ranges or IPv6 unique local addresses. The programs may connect only to these.
-- **Kept**: an item the laboratory holds instead of returning it. The Lab Manager signs the reason.
+- **Kept**: an item the laboratory holds instead of returning it. The Lab Manager signs the reason. An uploaded file is recorded as kept by the release itself.
+- **Legal details of a case**: the FIR, General Diary and court-order number and date, the sections of law, the forwarding court and the police station. They are corrected with two signatures.
 - **Live alert**: an alert within 60 seconds when the database's own command log shows a sign-in or command that is not from a service account.
 - **Live standby** [L 08]: a second server that copies every change and takes over if the main server fails.
 - **Long table**: a table with more than 50 rows. The first 50 are drawn, with every row on hold or with a problem; the rest on request.
