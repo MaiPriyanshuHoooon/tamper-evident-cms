@@ -186,15 +186,19 @@ func (s *stack) install(officers []*officer, admin, manager, auditor *officer) e
 		by.commit("/api/users/changes/commit", made, one)
 		return made.ID
 	}
-	// A change of a Super Admin is proposed by the Lab Manager and confirmed by the Auditor.
+	// A change of a Super Admin is proposed by the Lab Manager, any other by the Super Admin; the Auditor confirms
+	// that of a Super Admin or Lab Manager, the Lab Manager any other.
 	au := sd.setUp(auditor, mainAddr, &auditor.totp)
 	var rest []*officer
 	for _, o := range officers {
 		if o != admin && o != manager && o != auditor {
 			rest = append(rest, o)
 			by, then := sa, lm
-			if o.role == auth.SuperAdmin {
+			switch o.role {
+			case auth.SuperAdmin:
 				by, then = lm, au
+			case auth.LabManager:
+				then = au
 			}
 			id := change(by, map[string]any{"action": "user.proposed", "record": map[string]any{"user_id": o.id,
 				"name": o.name, "role": o.role, "chain": [][]byte{o.cert.Raw, s.in.dscRoot.cert.Raw}, "active": true}})
