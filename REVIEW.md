@@ -1238,8 +1238,9 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] Features added after the module reviews — code review: four blocking findings, being fixed; security audit: next (2026-12-26)
+### [ ] Features added after the module reviews — code review: four blocking findings, fixed; security audit: two blocking findings, fixed (2026-12-26)
 - **Blocking:** A1, a replaced analyst could review a reopened case; A2, a lawful erasure after a hold that ended by itself was taken for missing files; B1, the demo used the upload folder of the real system; B2, a receipt said "corrected afterwards" of an earlier correction.
+- **Security audit:** S1, a stolen Auditor key could bring in a foreign key; S2, the restore drill passed a backup rewritten with a foreign key. Both were in the new change of the Auditor's key, before it was merged.
 - **Full record:** [`docs/08-reviews/added-features.md`](docs/08-reviews/added-features.md)
 
 ### [ ] M8 Court package (F8.1–F8.7) — code review: three blocking findings, fixed; security audit: one blocking finding, fixed (2026-12-24)
