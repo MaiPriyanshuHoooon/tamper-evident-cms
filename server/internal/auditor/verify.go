@@ -140,7 +140,7 @@ func (a *Auditor) runVerification(ctx context.Context, main *sql.DB) {
 	}
 }
 
-// verify runs every part of v, ends it and writes it to the audit log.
+// verify runs every part of v, writes it to the audit log and ends it.
 func (a *Auditor) verify(ctx context.Context, main *sql.DB, v *Verification) error {
 	err := a.verifyParts(ctx, main, v)
 	at := a.now().UTC().Truncate(time.Second)
@@ -152,15 +152,18 @@ func (a *Auditor) verify(ctx context.Context, main *sql.DB, v *Verification) err
 			}
 		}
 		differences = len(v.Differences)
-		v.Failed, v.Finished = err != nil, &at
 	})
 	result := "ok"
 	if err != nil {
 		result = "failed"
 	}
-	return errors.Join(err, a.noteVerification(context.WithoutCancel(ctx), auditlog.Event{UserID: v.By,
+	// The entry first: who sees a finished check finds it in the audit log. Without the entry the check is shown
+	// as one that could not be finished.
+	noted := a.noteVerification(context.WithoutCancel(ctx), auditlog.Event{UserID: v.By,
 		Role: string(auth.Auditor), Target: v.Case, Result: result,
-		Action: fmt.Sprintf("case.verified differences=%d not_checked=%d", differences, notChecked)}))
+		Action: fmt.Sprintf("case.verified differences=%d not_checked=%d", differences, notChecked)})
+	a.set(v, func() { v.Failed, v.Finished = err != nil || noted != nil, &at })
+	return errors.Join(err, noted)
 }
 
 func (a *Auditor) noteVerification(ctx context.Context, e auditlog.Event) error {

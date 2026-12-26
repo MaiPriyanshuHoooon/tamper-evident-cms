@@ -224,6 +224,25 @@ func TestVerifyCase_ACaseThatIsNotHeldHereIsRefused_F6_19(t *testing.T) {
 	}
 }
 
+// The page shows a check as finished when its entry is stored. When it cannot be stored, the page says so.
+func TestVerifyCase_ACheckWhoseEntryCannotBeStoredIsNotShownAsGood_F6_19_FR_LOG_01(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.storeOf(t)
+	if _, err := s.admin.Exec(`CREATE FUNCTION refuse_entry() RETURNS trigger LANGUAGE plpgsql AS
+		$$ BEGIN RAISE EXCEPTION 'the entry is refused'; END $$;
+		CREATE TRIGGER refuse_entry BEFORE INSERT ON public.audit_log FOR EACH ROW EXECUTE FUNCTION refuse_entry()`); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.aud.VerifyCase(context.Background(), s.ro, audittest.AU.ID, caseA)
+	if err == nil {
+		t.Fatal("no error for an entry that was not stored")
+	}
+	if v.Finished == nil || !v.Failed {
+		t.Errorf("finished %v, failed %v: the page shows a finished check without its entry", v.Finished, v.Failed)
+	}
+}
+
 func TestVerifyPage_OneCheckAtATimeForTheAuditorOnlyAndOnRecord_F6_19_FR_LOG_01(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
