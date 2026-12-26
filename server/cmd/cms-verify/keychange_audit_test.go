@@ -217,3 +217,20 @@ func TestKeyChange_NoPlannedChangeWhileARecordWaits_F6_21(t *testing.T) {
 	propose(t, s, ledger.KeyPlanned, audittest.AU, audittest.LM)
 	take(t, s)
 }
+
+// A record that has not reached the Auditor server yet can be held when it does. A planned change saved after it
+// would be refused there, and nothing after the change, the release of the hold among it, could arrive.
+func TestKeyChange_APlannedChangeIsSavedOnlyAfterEveryEarlierRecordIsReceipted_F6_21(t *testing.T) {
+	s := courttest.New(t)
+	ctx := context.Background()
+	first, second := firstKey(s), newAuditorKey(t)
+	restart(t, s, second, &first, nil)
+	propose(t, s, ledger.KeyPlanned, audittest.AU, audittest.LM)
+	s.Comment(t, courttest.CaseA, "not sent yet")
+
+	if saved, err := s.Guard.SyncKey(ctx); saved || err == nil || !strings.Contains(err.Error(), "no receipt") {
+		t.Fatalf("SyncKey before the record was sent: saved %v, %v", saved, err)
+	}
+	s.Deliver(t)
+	take(t, s)
+}

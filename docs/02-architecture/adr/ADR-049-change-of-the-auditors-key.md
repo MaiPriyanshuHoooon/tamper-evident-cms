@@ -8,7 +8,7 @@ The Auditor server signs receipts, checkpoints, signed counts and statements of 
 ## Decision
 - A new key counts only by a block `auditor.key_changed`, of no case, signed by an Auditor and then by the Lab Manager. It names the old key, the new key, the reason (`planned`, `lost` or `stolen`), and the first record of the new key.
 - The new private key is made on the Auditor server (`cms-auditor new-key`) and never leaves it. The ledger and the main server hold public keys only.
-- **Planned:** the old key also signs the new one. The new key counts from the block's own number. It is refused, when it is prepared and when it arrives, while any record waits for its receipt: once the old private key is destroyed, a record of it that waits would never get one.
+- **Planned:** the old key also signs the new one. The new key counts from the block's own number. It is refused, when it is prepared and when it arrives, while any record waits for its receipt: once the old private key is destroyed, a record of it that waits would never get one. The main server saves a planned change only when every record saved before it has its receipt. Without this, a record that the Auditor server held on arrival, followed by the change, would stop the ledger: the change would be refused, and the release of the hold, saved after it, could not arrive.
 - **Lost or stolen:** the old key signs nothing new. The new key counts from the record after the newest receipted one. Records below that without a receipt are listed in the block and are receipted by the new key. Until the change is signed, the Auditor server stores records and signs nothing.
 - **Which key is taken:**
   - A receipt: exactly the key that counts at its record number.

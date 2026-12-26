@@ -161,8 +161,10 @@ func (g Guard) SyncHolds(ctx context.Context) (int, error) {
 	return saved, nil
 }
 
-// checkKeyChange refuses a change of key that does not replace the key this server takes now.
-func (g Guard) checkKeyChange(ctx context.Context, next ledger.Block) error {
+// checkKeyChange refuses a change of key that does not replace the key this server takes now. A planned change is
+// also refused while an earlier record has no receipt: if the Auditor server then held that record, it would refuse
+// the change, and nothing saved after the change could reach it, the release of the hold among it.
+func (g Guard) checkKeyChange(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 	change, err := ledger.ReadKeyChange(next.Envelope)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrWrongKind, err)
@@ -173,6 +175,16 @@ func (g Guard) checkKeyChange(ctx context.Context, next ledger.Block) error {
 	}
 	if !change.Old.Equal(keys.Last()) {
 		return fmt.Errorf("%w: the change of key does not replace the key that counts now", ErrWrongKind)
+	}
+	if change.Reason == ledger.KeyPlanned {
+		var waits bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_blocks b
+			WHERE NOT EXISTS (SELECT 1 FROM receipts r WHERE r.n = b.n))`).Scan(&waits); err != nil {
+			return err
+		}
+		if waits {
+			return fmt.Errorf("%w: a planned change of key waits while a record has no receipt of the Auditor", ErrWrongKind)
+		}
 	}
 	return nil
 }
@@ -279,7 +291,7 @@ func (g Guard) saveHoldBlock(ctx context.Context, lists *auth.RevocationLists, s
 			}
 		}
 		if c.Action == ledger.ActionKeyChanged {
-			if err := g.checkKeyChange(ctx, next); err != nil {
+			if err := g.checkKeyChange(ctx, tx, next); err != nil {
 				return err
 			}
 		}
