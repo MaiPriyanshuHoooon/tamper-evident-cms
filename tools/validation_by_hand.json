@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-24",
+ "checked": "2026-12-26",
  "not_validated": [
   "A real DSC USB token and its driver, and a certificate of a real certifying authority. All tests use software tokens and test certificates.",
   "A real list of cancelled certificates of the authority.",
@@ -10,18 +10,17 @@
   "An installation from the installation guide on a clean machine, on the hardware of the installation.",
   "Load: 50 officers at the same time.",
   "An outside network test of the installed system.",
-  "The acceptance scenario of the first release (docs/05-delivery/mvp.md) in one run on the installed system.",
+  "The acceptance scenario of the first release (docs/05-delivery/mvp.md) in one run on the installed system, with real tokens.",
   "A pilot with real cases.",
   "Printing the certificate on paper, and a matter under section 65B in the browser."
  ],
  "limits": [
   "The system is tamper-evident. It detects a change; it cannot stop a person who has full control of a server from making one.",
-  "Code review and security audit are not finished for every module. The records are in docs/08-reviews/ and the module files in phases/.",
+  "One finding of a security audit is accepted as a risk, with an alert on the Auditor server (REVIEW.md, question Q40). The records of the reviews and audits are in docs/08-reviews/.",
   "An evidence file that was changed is found at its turn, within 30 days, or when it is needed for a release.",
-  "The legal wording of the certificate for the court is blank.",
+  "The certificate for the court is a draft in the words of the Schedule, and says so. No law officer has approved it.",
   "A person at the console of a server, or with root on the access gateway, is not recorded.",
-  "Nobody is told in the application when a nightly backup or file copy fails.",
-  "The screens \"Verify a case\" and \"Audit reports\" are not built."
+  "No alert is raised when a nightly backup or file copy fails. The Super Admin sees it on the Backups page. The Auditor server's own backup is not shown there."
  ],
  "entries": [
   {
@@ -101,7 +100,7 @@
    ],
    "kind": "trial",
    "date": "2026-12-22",
-   "what": "A full check of 100,000 blocks took 1 minute 14 seconds on 4 shared processor cores, not on the hardware of the installation.",
+   "what": "A full check of 100,000 blocks took 1 minute 14 seconds on 2026-12-22 and 1 minute 42 seconds on 2026-12-26, on 4 shared processor cores, not on the hardware of the installation.",
    "where": "phases/P1-mvp/M6-auditor.md, Notes, F6.3 to F6.5"
   },
   {
@@ -198,10 +197,10 @@
    "ids": [
     "NFR-SEC-01"
    ],
-   "kind": "open",
-   "date": "2026-12-24",
-   "what": "The SRS asks for a review as well as a test. Not every module has had its security audit.",
-   "where": "docs/08-reviews/ and the Module review lines in phases/"
+   "kind": "reading",
+   "date": "2026-12-26",
+   "what": "The SRS asks for a review as well as a test. Each module, and the features added later, had a security audit. One finding is accepted as a risk (question Q40).",
+   "where": "docs/08-reviews/; REVIEW.md, Module reviews"
   },
   {
    "ids": [
@@ -244,8 +243,8 @@
     "FR-CRT-02"
    ],
    "kind": "open",
-   "date": "2026-12-24",
-   "what": "The approved legal wording of the certificate is not known. The certificate is a draft with marked blanks.",
+   "date": "2026-12-26",
+   "what": "The SRS asks for approved wording. The certificate is a draft in the words of the Schedule, marked as a draft to be looked at by a law officer. No law officer has approved it.",
    "where": "REVIEW.md, question Q21"
   },
   {
@@ -277,24 +276,6 @@
   },
   {
    "ids": [
-    "FR-ITEM-04"
-   ],
-   "kind": "open",
-   "date": "2026-12-24",
-   "what": "The SRS asks for a test that every certificate field has a source. No test named for this requirement makes that check: the tests check what a registration accepts.",
-   "where": "server/internal/courtpkg/certificate_test.go"
-  },
-  {
-   "ids": [
-    "FR-ITEM-05"
-   ],
-   "kind": "open",
-   "date": "2026-12-24",
-   "what": "The SRS asks for a test that no export contains a lock PIN, password or pattern. The tests check the roles, the log and the block. No test looks for the secret in a court package.",
-   "where": "server/internal/courtpkg/export_test.go"
-  },
-  {
-   "ids": [
     "FR-LAB-07"
    ],
    "kind": "open",
@@ -310,6 +291,51 @@
    "date": "2026-12-24",
    "what": "The software deletes the files. The clearing or destruction of the media, and deletion on real write-once storage, were not tried.",
    "where": "phases/P3-retention/M11-retention.md"
+  },
+  {
+   "ids": [
+    "FR-CASE-05"
+   ],
+   "kind": "open",
+   "date": "2026-12-26",
+   "what": "The legal due date is not shown on every queue: the Team Lead's assignment, review, change of analyst and re-sealing queues, and the lists of cases on the menu pages, have no date.",
+   "where": "docs/08-reviews/traceability.md"
+  },
+  {
+   "ids": [
+    "FR-AUD-06"
+   ],
+   "kind": "open",
+   "date": "2026-12-26",
+   "what": "The words \"Signed, awaiting Auditor\" are not shown. The custody history says \"Awaiting\" under the Auditor's receipt.",
+   "where": "docs/08-reviews/traceability.md"
+  },
+  {
+   "ids": [
+    "FR-AUD-13"
+   ],
+   "kind": "not_built",
+   "date": "2026-12-26",
+   "what": "The head of the Auditor's log is not sent to the main server.",
+   "where": "docs/03-design/SDS.md, section 6"
+  },
+  {
+   "ids": [
+    "NFR-INT-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-26",
+   "what": "Two stored fingerprints have no algorithm name beside them: the certificate of a sign-in, and the file named by a run of the nightly file check.",
+   "where": "docs/08-reviews/traceability.md"
+  },
+  {
+   "ids": [
+    "NFR-USE-01"
+   ],
+   "kind": "open",
+   "date": "2026-12-26",
+   "what": "An overdue case and an ended certificate are shown in red among the reminders. The SRS keeps red for refused, mismatch and on hold.",
+   "where": "web/src/reminders.tsx"
   }
  ]
 }
