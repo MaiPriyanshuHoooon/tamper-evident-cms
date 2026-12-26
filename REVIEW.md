@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** work goes on since 2026-12-25. All features that can be built here are built. The fixes of the code review of the added features are in work. Then: the security audit of these parts; M9 F9.3 load test and the security audit of M9; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
+- **Next feature:** work goes on since 2026-12-25. All features that can be built here are built. The reviews and audits are done and their findings fixed. Then: M9 F9.3 load test; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -1273,7 +1273,7 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Open by choice:** the Super Admin and the Lab Manager together can take over the Auditor's account. An alert is raised on the Auditor server; whoever has taken over the account can read it too.
 - **Full record:** [`docs/08-reviews/M2-identity.md`](docs/08-reviews/M2-identity.md), last part
 
-### [ ] M9 (F9.1, F9.2, F9.4, F9.5) — code review: all 11 findings fixed (2026-12-24); security audit not run
+### [ ] M9 (F9.1, F9.2, F9.4, F9.5) — code review: all 11 findings fixed (2026-12-24); security audit: one blocking and 14 other findings, fixed (2026-12-26)
 - **Blocking, fixed:** C1, `cms-server put-back` could record a file with size 0 for good although the second store holds it. It now refuses first.
 - **Full record:** [`docs/08-reviews/M9-operations.md`](docs/08-reviews/M9-operations.md)
 

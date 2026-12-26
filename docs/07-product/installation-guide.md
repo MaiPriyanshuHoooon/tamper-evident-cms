@@ -188,7 +188,7 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 | `gateway/` | The gateway, and the settings it needs on the servers (section 15) |
 | `VERSION`, `SHA256SUMS` | With the files |
 
-- `VERSION` must not end in `-dirty`. That means the copy had changes that are not in the release.
+- `make release` stops when the copy has changes that are in no commit. `VERSION` must not end in `-dirty`.
 - **The release paper.** `SHA256SUMS` travels with the programs, so whoever exchanges a program can exchange the list too. Its own fingerprint therefore goes on paper. On the build computer, after `make release` (or `make release-windows`):
 ```
 sha256sum dist/SHA256SUMS
