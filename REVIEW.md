@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** work goes on since 2026-12-25. Being worked on, each in its own worktree: M6 F6.21. The fixes of the code review of the added features are in work. Then: the security audit of these parts; M9 F9.3 load test and the security audit of M9; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
+- **Next feature:** work goes on since 2026-12-25. All features that can be built here are built. The fixes of the code review of the added features are in work. Then: the security audit of these parts; M9 F9.3 load test and the security audit of M9; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -119,6 +119,13 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Read first:** installation guide 0.2 (what was tried), 6.4, 13
 - **Check this:** the corrected commands of 10.2 to 10.5 and 6.4 were not repeated word for word on a second empty system. Records saved after a backup cannot be brought back yet: new row F9.5, Q36.
 - **Not done:** real machines, disk encryption, write-once storage, Windows, real tokens (F9.4).
+
+### [ ] M6 · F6.21 — `feat(auditor): change the Auditor server's key by a ledger block of two persons (F6.21, FR-AUD-01, ADR-049)`
+- **What:** the Auditor server gets a new key by a ledger block that the Auditor and the Lab Manager both sign. Reasons: planned, lost or stolen. Old receipts stay valid under the old key.
+- **After a planned change** the officers' computers need nothing. **After a loss or theft** every signing program needs the new key, and until the change is signed records are saved without receipts.
+- **Known (ADR-049):** whoever stole the old key can still sign for records and dates before the change. The Auditor's own copy finds the difference. The paper with the fingerprints must say from which date the old key is no longer trusted.
+- **Not tried:** a whole change of key with the running programs.
+- **To decide by the organisation:** how often a planned change is made. The guide leaves it blank.
 
 ### [ ] M5 · F5.19 — `feat(web): screens in Hindi as well as in English (F5.19)`
 - **What:** a switch English / हिन्दी at the top of every page, on both servers. What is signed or recorded stays in English. The printed receipt and the monthly report follow the chosen language.

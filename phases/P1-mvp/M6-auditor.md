@@ -36,7 +36,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F6.18 | Monthly comparison of the Auditor's clock with Indian Standard Time, recorded; a reminder when it is missing | FR-AUD-08 | The month's comparison is on record; a missing one is shown | `feat(auditor): the Auditor records and signs the monthly comparison of the clock (F6.18)` |
 | ✅ | F6.19 | Verify a case: the Auditor starts the full check of one case and sees each result | — | A changed record or file of the case is named on the page | `feat(auditor): the Auditor checks one case on demand and sees each result (F6.19)` |
 | ✅ | F6.20 | Audit reports: a printable report of a period: checks, alerts, holds, incidents, clock and maintenance | — | The figures agree with the stored entries; a gap is stated | `feat(auditor): the Auditor gets a printable report of a chosen period (F6.20)` |
-| ⬜ | F6.21 | Change of the Auditor server's key (I9, Q25, D-80) | — | Old receipts, checkpoints and court packages still pass; a key that was not brought in by two persons is refused | — |
+| ✅ | F6.21 | Change of the Auditor server's key (I9, Q25, D-80) | — | Old receipts, checkpoints and court packages still pass; a key that was not brought in by two persons is refused | `feat(auditor): change the Auditor server's key by a ledger block of two persons (F6.21, FR-AUD-01, ADR-049)` |
 
 ## Module review
 - Code review: four blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)

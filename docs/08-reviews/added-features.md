@@ -9,11 +9,13 @@ F6.21 (change of the Auditor's key) and F5.19 (screens in Hindi) were not built 
 ### Part A: evidence
 | ID | Severity | Where | Finding | How | Fixed in |
 |---|---|---|---|---|---|
-| A1 | **Blocking** | `workflow/review.go` | In a reopened case an analyst who was replaced before the report could review the case: such an analyst signs no receipt, and only receipts were looked at. | Run | — |
-| A2 | **Blocking** | `auditor/filecheck.go` | After a hold that ended by itself, a lawful erasure was reported as missing files, and the cases were held again. | Run | — |
-| A3 | Minor | `auditor/verify.go` | A check of one case is shown as finished before its entry is stored. Likely cause of the F6.19 test that failed once. | Read | — |
-| A4 | Minor | F4.19, F4.20, F4.21 | Stricter rules carry no mark, so a ledger from an older version can be refused. No real ledger exists yet. | Read | — |
-| A5 | Minor | `courtpkg/certificate.go` | A second broken seal of the same item replaces the first one in the certificate. The ledger keeps both. | Read | — |
+| A1 | **Blocking** | `workflow/review.go` | In a reopened case an analyst who was replaced before the report could review the case: such an analyst signs no receipt, and only receipts were looked at. | Run | `fix(workflow): whoever was named analyst of a reopened item does not review the case` |
+| A2 | **Blocking** | `auditor/filecheck.go` | After a hold that ended by itself, a lawful erasure was reported as missing files, and the cases were held again. | Run | `fix(auditor): a hold that ended by itself does not make a lawful erasure a loss of files` |
+| A3 | Minor | `auditor/verify.go` | A check of one case is shown as finished before its entry is stored. Likely cause of the F6.19 test that failed once. | Read | `fix(auditor): a check of one case is shown as finished only after its entry is stored` |
+| A4 | Minor | F4.19, F4.20, F4.21 | Stricter rules carry no mark, so a ledger from an older version can be refused. No real ledger exists yet. | Read | `docs(adr): ledgers from versions before 1.0 are not supported after the stricter rules` |
+| A5 | Minor | `courtpkg/certificate.go` | A second broken seal of the same item replaces the first one in the certificate. The ledger keeps both. | Read | `fix(courtpkg): the certificate keeps every broken seal of an item with its decision` |
+
+- A1: `cms-verify` does not judge who may review, neither before nor after the fix. The main server and the Auditor do. The text of FR-WF-11 in the SRS now names this case.
 
 ### Part B: access, screens and tools
 | ID | Severity | Where | Finding | How | Fixed in |
