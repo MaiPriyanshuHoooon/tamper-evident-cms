@@ -156,7 +156,8 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 	if err := ledger.CheckTable(ctx, conn, "public."+d.Blocks); err != nil {
 		return err
 	}
-	// The changes of key are in the restored ledger itself (ADR-049).
+	// The changes of key are in the restored ledger itself (ADR-049). The officers' signatures of a change are not
+	// checked here, so none for a lost or stolen key is followed: the drill is given the new key.
 	query := ledger.MainKeys
 	if d.Blocks == "blocks" {
 		query = ledger.AuditorKeys
@@ -164,7 +165,7 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 	changes, err := ledger.ReadKeyChanges(ctx, conn, query)
 	var keys ledger.Keys
 	if err == nil {
-		keys, err = ledger.KeysFrom(auditorKey, changes, true)
+		keys, err = ledger.KeysFrom(auditorKey, changes, false)
 	}
 	if err != nil {
 		return err

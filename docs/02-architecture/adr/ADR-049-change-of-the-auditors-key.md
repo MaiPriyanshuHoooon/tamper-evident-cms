@@ -20,6 +20,7 @@ The Auditor server signs receipts, checkpoints, signed counts and statements of 
 | `cms-auditor` | `signing_key`, and `old_signing_key` or `old_public_key` | A change to a key that its own configuration names, and no other |
 | `cms-server` | `auditor_key` (the first key; it need not be changed) | Changes in its own ledger. It saves one only after both officers' signatures, roles and certificates pass |
 | Signing program | `-auditor-key` | It asks the Auditor for the changes when an answer does not verify. From its key it follows planned changes, and older keys behind a newer one |
+| `cms-server restore-drill`, `cms-auditor restore-drill` | `auditor_key` of `drill.json` | Planned changes from it, and older keys behind a newer one. It does not check the officers' signatures, so after a loss or theft it must be the new key |
 | `cms-verify` | the fingerprint of `-auditor` | The package carries each change block and its receipt under `keys/`. Both officers' signatures are checked |
 
 - **The signing programs need no visit after a planned change.** After a loss or theft each computer needs the new key: it warns and accepts nothing from the new key.

@@ -650,6 +650,7 @@ Change the configuration of `cms-auditor`:
 - After a planned change is recorded, replace `old_signing_key` by `old_public_key`, and destroy or seal the old private key.
 - After a second change, the entry names only the key before the newest.
 - `auditor_key` of `cms-server` stays the **first** key. Do not change it, with one exception: to run `put-back` after a change for a lost or stolen key, set it to the **new** public key.
+- After a change for a lost or stolen key, `auditor_key` of `drill.json` (section 13.1) must name the **new** public key. With the old one the drill fails.
 - **Never remove the entry for the key before.** Without it `cms-auditor` refuses to start on records of that key.
 - Add a new line to the paper of fingerprints, with the date. Keep the old line. After a theft, write beside the old line the date from which it is no longer to be trusted.
 - Officers' computers: after a planned change nothing is needed. After a loss or theft carry the new public key to each computer and give it with `-auditor-key`.
@@ -1283,6 +1284,8 @@ sudo -u postgres psql -c "CREATE DATABASE drill OWNER cms_drill"
   "auditor_key": "<path>/auditor-signing.pub"
 }
 ```
+`auditor_key` is the first key of the Auditor server, or a later one. After a change for a lost or stolen key it must be the **new** public key (section 9a).
+
 4. Run it. Use a new report name each time; a report is never replaced.
 ```
 /opt/cms/cms-server  restore-drill -config drill.json -key backup.key -in cms-<UTC time>.dump.enc -report drill-<date>.txt

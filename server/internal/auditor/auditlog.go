@@ -329,7 +329,7 @@ func CheckRestoredAuditLog(ctx context.Context, conn *sql.DB, key *ecdsa.PublicK
 	changes, err := ledger.ReadKeyChanges(ctx, conn, ledger.AuditorKeys)
 	var keys ledger.Keys
 	if err == nil {
-		keys, err = ledger.KeysFrom(key, changes, true)
+		keys, err = ledger.KeysFrom(key, changes, false)
 	}
 	if err != nil {
 		return "", fmt.Errorf("the restored audit log: %w", err)
