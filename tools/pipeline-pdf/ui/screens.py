@@ -10,8 +10,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 OUT = os.path.join(ROOT, "docs/04-ui/mockups")
 WIDTH = 1440
 # limit: the icon font comes from the internet at capture time (drawing tool only, never the product); measure() stops if it did not load.
-ICON = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">'
-CSS = '''*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;background:#f5f5f7;color:#1d1d1f;font-size:14px;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+# Without it: unpack the npm package @tabler/icons-webfont and set TABLER_CSS=file:///.../dist/tabler-icons.min.css
+ICON = f'<link rel="stylesheet" href="{os.environ.get("TABLER_CSS", "https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css")}">'
+CSS = '''*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"SF Pro Text",Inter,system-ui,sans-serif;background:#f5f5f7;color:#1d1d1f;font-size:14px;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .top{height:58px;background:#0f2a4a;color:#fff;display:flex;align-items:center;padding:0 24px;gap:14px}
 .emb{width:34px;height:34px;border:1.5px solid #c9a227;border-radius:50%;display:grid;place-items:center;color:#c9a227;font-size:17px}
 .pn{font-weight:600;font-size:15.5px;letter-spacing:-.01em}.pn small{display:block;font-weight:400;font-size:11.5px;opacity:.7;margin-top:1px}
@@ -281,7 +282,7 @@ def filters(*fs): return '<div style="display:flex;gap:10px;margin-bottom:14px">
 foot = lambda t: f'<div class="cs" style="padding:12px 18px;border-top:1px solid rgba(0,0,0,.05)">{t}</div>'
 page("audit-log", "NJ", "Audit log", "Oversight › Audit log", "Audit log", READONLY,
 filters(("Date", "09 Dec 2026"), ("Role", "All roles"), ("Result", "Refused, alerts and incidents")) +
-f'''<div class="grid" style="grid-template-columns:minmax(0,1fr) 330px"><div class="card" style="overflow:hidden">{log(al, 1)}{foot("Latest entries first")}</div>
+f'''<div class="grid" style="grid-template-columns:minmax(0,1fr) 330px"><div class="card tight" style="overflow:hidden">{log(al, 1)}{foot("Latest entries first")}</div>
 <div class="card"><div class="ch"><div class="ct">Event details</div><div class="cs">EVT-2026-120914</div></div>{dl([("Date and time", mono("09 Dec 2026 11:47:12")), ("User", "V. Kapoor · Super Admin"), ("IP address", mono("10.20.4.15")), ("Requested", "Open case 311/2026"), ("Result", st("ref", "Refused")), ("Reason", "Admin accounts cannot see case records"), ("Shown to user", "Nothing from the case"), ("Recorded on", "Auditor server")])}
 {note("ti-lock", "Stored on the Auditor server. Admin accounts have no access.")}
 <div class="ch" style="border-top:1px solid rgba(0,0,0,.06)"><div class="ct">Also by this user</div></div>{row("ti-ban", "Open own activity log", "12:05:31 · EVT-2026-121003", st("ref", "Refused"))}</div></div>''')

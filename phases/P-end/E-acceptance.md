@@ -20,7 +20,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | E.2 | Full MVP acceptance scenario re-run end to end | — | All 13 steps pass | — |
 | ⬜ | E.3 | Whole-system code review and security audit | — | No open blocking finding | — |
 | ⬜ | E.4 | Documents true: technical specification all shipped, user guide, glossary, `learn/` | — | `tools/check_gaps.py` passes | — |
-| ⬜ | E.5 | Reference PDFs rebuilt with the new name (needs the user's approval first) | — | Logged in *Decisions to confirm* | — |
+| ✅ | E.5 | Reference PDFs rebuilt with the new name (needs the user's approval first) | — | Logged in *Decisions to confirm* | `docs(reference): the PDFs and the screen pictures carry the name of the system` |
 | ⬜ | E.6 | Install from the guide on a clean machine; tag `v1.0` | — | Tag pushed | — |
 | ⬜ | E.7 | Priyanshu's final review of `REVIEW.md` | — | Every entry ticked | — |
 

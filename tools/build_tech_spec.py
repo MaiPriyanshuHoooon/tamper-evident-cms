@@ -33,7 +33,9 @@ def parse(text):
 
 
 def render(title, subtitle, sections, remarks):
-    e = html.escape
+    def e(t):  # the source is markdown: **bold**, *italic* and `code`
+        t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(t))
+        return re.sub(r"`(.+?)`", r"\1", re.sub(r"\*(\S.*?)\*", r"<i>\1</i>", t))
     rows = []
     for no, param, clauses in sections:
         for i, c in enumerate(clauses):

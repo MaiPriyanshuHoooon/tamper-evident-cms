@@ -94,7 +94,7 @@ Step by step, in plain words:
 - **Why it is needed:** browsers are not allowed to talk to USB tokens.
 - The web page sends it "please sign this". The program opens its own window, **shows exactly what will be signed**, and the officer clicks "Sign". The token does the signing; the key never leaves the token.
 - Indian government portals (Income Tax, MCA, GeM) work the same way with their own DSC utilities.
-- **Which program we use is not decided yet.** It is chosen by an ADR in build step B1.
+- **It is our own small program,** `cms-signer` (ADR-017). It has been tried with software tokens only, not yet with a real USB token.
 
 ### A normal day
 ```mermaid
@@ -263,9 +263,9 @@ flowchart TD
 **Three programs, built from one code base:**
 - `cms-server`: runs on Server 1. Screens, workflow, ledger.
 - `cms-auditor`: runs on the Auditor server.
-- `cms-verify` (Phase 2): runs on any PC, offline, to check a court package.
+- `cms-verify`: runs on any PC, offline, to check a court package.
 
-**Not decided yet:** the signing program, the Argon2id library and the PostgreSQL driver (each needs an ADR and your approval in B1); the server operating system.
+**Decided since:** our own signing program `cms-signer` (ADR-017), the Go project's own library for Argon2id, and the PostgreSQL driver `pgx`. The installation guide is written for Debian and Ubuntu servers.
 
 ---
 
@@ -283,7 +283,7 @@ flowchart TD
 Sizes in the hardware PDF are **planning assumptions** (for example 120 users, 2,000 cases a year), to be replaced with the laboratory's real numbers. **No GPU** and **no outside network**. Officers need no new computer, only a Class 3 DSC token. Full device images stay on the laboratory's existing forensic storage; we keep only their fingerprints.
 
 ### What we do on site (proposed order)
-This is our plan; the written install guide is a Phase 2 deliverable (B6).
+This is the plan in short. The full steps are in `docs/07-product/installation-guide.md`; it has not been followed on clean machines yet.
 
 1. **Rooms and people.** Server 1 in the data centre; the Auditor server in a separate room. Name the Auditor server's administrator (not from the lab's IT staff).
 2. **Install the servers.** Operating system, PostgreSQL, then copy our program files. Everything comes on removable media: there is no internet.
@@ -313,7 +313,7 @@ This is our plan; the written install guide is a Phase 2 deliverable (B6).
 | **2. Court and pilot** | B5 court package, B6 operations and pilot | Section 63 certificate (Part A and B) and court package with offline checker; access gateway; backup drill; acting officers; amended reports; pilot |
 | **3. Retention** | B7 | Retention periods and court-ordered erasure, with two signatures |
 
-Each feature is built test-first and stops for review; each module gets a code review and a security audit. **No software has been built yet.** B0 starts after approval.
+Each feature is built test-first and stops for review; each module gets a code review and a security audit. **The software of all three phases is built and tested with made-up cases.** The installation on real machines, the test with real DSC tokens and the pilot are still to be done.
 
 ---
 
@@ -365,4 +365,4 @@ They stay on the laboratory's forensic storage. The system stores their SHA-256 
 No. The IO's signing program checks the downloaded report against the fingerprint in the release record, fetched directly from the Auditor. A change later needs an amended report (Phase 2), which keeps the original.
 
 **"How long will it take to build?"**
-Answer by phase, not by date: Phase 1 is B0 to B4, each feature built test-first and reviewed. Do not give a date until B0 is under way.
+It is built. What remains is the installation on the laboratory's machines, the test with real DSC tokens and the pilot.
