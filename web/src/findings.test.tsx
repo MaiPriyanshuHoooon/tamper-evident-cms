@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { TeamLeadDashboard, Timeline } from "./api";
 import { TeamLeadDashboardView } from "./dashboards";
+import { RemindersView } from "./reminders";
 import { TimelineView } from "./timeline";
 
 const html = (el: React.ReactElement) => renderToString(el).replaceAll("<!-- -->", "");
@@ -15,6 +16,15 @@ describe("legal due date on the Team Lead's assignment queue (FR-CASE-05)", () =
         items: [{ mark: "A", type: "computer", description: "Laptop" }] }],
     } as unknown as TeamLeadDashboard;
     expect(html(<TeamLeadDashboardView data={data} picks={{}} onPick={() => {}} />)).toContain("05 Feb 2027");
+  });
+});
+
+describe("status colours (NFR-USE-01)", () => {
+  it("does not use red for an overdue case, which is not refused, a mismatch or on hold", () => {
+    const page = html(<RemindersView data={{ due: [{ case_ref: "318/2026", due_date: "2026-12-05", overdue: true, step: "accept" }], seals: [], certificates: [] }}
+      now={new Date("2026-12-09T05:00:00Z")} />);
+    expect(page).toContain("Overdue");
+    expect(page).not.toContain("status problem");
   });
 });
 

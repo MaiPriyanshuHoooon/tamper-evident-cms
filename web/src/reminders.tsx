@@ -31,7 +31,7 @@ export function RemindersView({ data, now }: { data: Reminders; now: Date }) {
                 {tx("Case {ref} · {words}", { ref: <span className="mono">{d.case_ref}</span>, words: t(words) })}
                 <span className="sub">{t("Legal due date {date}", { date: formatDate(d.due_date) })}</span>
               </span>
-              <Status kind={d.overdue ? "mismatch" : "waiting"} label={d.overdue ? t("Overdue") : t("Due soon")} />
+              <Status kind="waiting" label={d.overdue ? t("Overdue") : t("Due soon")} />
               <a href={href(page, d.case_ref)}>{t("Open")}<span className="sr-only">{" "}{t("case {ref}", { ref: d.case_ref })}</span></a>
             </li>
           );
@@ -55,7 +55,7 @@ export function RemindersView({ data, now }: { data: Reminders; now: Date }) {
                   : t(ended ? "DSC certificate of {name} ended on {date}" : "DSC certificate of {name} ends on {date}", { name: c.name, date: formatDateTime(c.until).slice(0, 11) })}
                 <span className="sub">{t("A new certificate is registered by two persons.")}</span>
               </span>
-              <Status kind={ended ? "mismatch" : "waiting"} label={ended ? t("Ended") : t("Ends soon")} />
+              <Status kind="waiting" label={ended ? t("Ended") : t("Ends soon")} />
             </li>
           );
         })}
