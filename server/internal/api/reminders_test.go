@@ -94,6 +94,47 @@ func TestReminders_OverdueFromTheDayAfterInISTAndAHeldCaseIsLeftOut(t *testing.T
 	w.remindedOf("on hold", nil)
 }
 
+// Nobody is reminded of a review that the server would refuse to him or her (FR-WF-11), for work that the list of
+// the items no longer shows.
+func TestReminders_NoReviewForAnOfficerWhoMayNotTakeIt_FR_WF_11(t *testing.T) {
+	w := newWorld(t)
+	due := w.istDate(5)
+	one := func(ref, step string) dueReminder { return dueReminder{ref, due, false, step} }
+	// u-an received both items of case A, which u-an2 then examined. Nobody did that in case B.
+	w.register(caseA, uIO, caseOpts{due: due})
+	w.accept(caseA, "urgent")
+	w.assign(caseA, uAN, uAN)
+	w.receive(caseA, "M-1", uAN)
+	w.receive(caseA, "M-2", uAN)
+	w.apply(caseA, "item.reassigned", map[string]any{"items": []any{"M-1", "M-2"}, "analyst": uAN2}, uTL, uAN, uAN2)
+	w.examine(caseA, "M-1", uAN2)
+	w.examine(caseA, "M-2", uAN2)
+	w.register(caseB, uIO2, caseOpts{due: due, offence: offenceB})
+	w.accept(caseB, "urgent")
+	w.assign(caseB, uAN2, uAN2)
+	w.examine(caseB, "M-1", uAN2)
+	w.examine(caseB, "M-2", uAN2)
+
+	w.appoint(uAN, uTL)
+	from, _ := w.actingTimes(w.now)
+	w.at(from)
+	w.remindedOf("the former analyst acts as Team Lead", map[string][]dueReminder{
+		uTL: {one(caseA, "technical_review"), one(caseB, "technical_review")},
+		uAN: {one(caseB, "technical_review")},
+	})
+
+	// u-tl approved the technical review of case B and then acts as Lab Manager.
+	w.at(from.AddDate(0, 0, 3)) // the first appointment is over
+	w.apply(caseB, "review.approved", releaseList(), uTL)
+	w.appoint(uTL, uLM)
+	from, _ = w.actingTimes(w.now)
+	w.at(from)
+	w.remindedOf("the technical reviewer acts as Lab Manager", map[string][]dueReminder{
+		uLM: {one(caseB, "final_review")},
+		uTL: {one(caseA, "technical_review")},
+	})
+}
+
 func TestReminders_AReturnedCaseIsToldToItsIO(t *testing.T) {
 	w := newWorld(t)
 	due := w.istDate(2)

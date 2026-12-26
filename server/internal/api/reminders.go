@@ -79,7 +79,8 @@ func caseReminders(ctx context.Context, tx *sql.Tx, userID string, roles []auth.
 	if err != nil {
 		return nil, nil, err
 	}
-	due, seals := []dueCase{}, []sealWaiting{}
+	due, seals, pending := []dueCase{}, []sealWaiting{}, []*listedCase{}
+	reviews := map[string]workflow.CaseState{} // the cases of pending that wait for a review this role takes
 	for _, c := range list {
 		if c.onHold { // no step can be taken
 			continue
@@ -95,7 +96,19 @@ func caseReminders(ctx context.Context, tx *sql.Tx, userID string, roles []auth.
 		if c.due == "" || c.due > soon || c.reopened != nil {
 			continue
 		}
-		if step := stepOf(c, userID, roles); step != "" {
+		pending = append(pending, c)
+		switch state := workflow.CaseState(c.status); {
+		case state == workflow.CaseTechReview && slices.Contains(roles, auth.TeamLead),
+			state == workflow.CaseFinalReview && slices.Contains(roles, auth.LabManager):
+			reviews[c.ref] = state
+		}
+	}
+	mayReview, err := workflow.MayReview(ctx, tx, userID, reviews)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range pending {
+		if step := stepOf(c, userID, roles, mayReview[c.ref]); step != "" {
 			due = append(due, dueCase{c.ref, c.due, c.due < today.Format(time.DateOnly), step})
 		}
 	}
@@ -104,10 +117,9 @@ func caseReminders(ctx context.Context, tx *sql.Tx, userID string, roles []auth.
 }
 
 // stepOf is the step on a case that is this officer's to take, "" for none. A case whose report is released has none.
-func stepOf(c *listedCase, userID string, roles []auth.Role) string {
+// mayReview says that the case waits for a review that the officer may take (FR-WF-11).
+func stepOf(c *listedCase, userID string, roles []auth.Role, mayReview bool) string {
 	has := func(r auth.Role) bool { return slices.Contains(roles, r) }
-	// Nobody reviews the own work.
-	own := slices.ContainsFunc(c.items, func(i listedItem) bool { return i.analyst == userID })
 	switch workflow.CaseState(c.status) {
 	case workflow.CaseRejected:
 		if has(auth.IO) {
@@ -134,11 +146,11 @@ func stepOf(c *listedCase, userID string, roles []auth.Role) string {
 		}
 		return step
 	case workflow.CaseTechReview:
-		if has(auth.TeamLead) && !own {
+		if mayReview {
 			return "technical_review"
 		}
 	case workflow.CaseFinalReview:
-		if has(auth.LabManager) && !own {
+		if mayReview {
 			return "final_review"
 		}
 	}
