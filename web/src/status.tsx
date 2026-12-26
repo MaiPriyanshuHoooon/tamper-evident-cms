@@ -5,6 +5,8 @@ import { Icon, type IconName } from "./icons";
 
 /** What is said of a signed step until the Auditor's receipt for its block is there (FR-AUD-06). */
 export const AWAITING_AUDITOR = m("Signed, awaiting Auditor");
+/** The same for a step recorded without a DSC signature (a session action, ADR-014). */
+export const RECORDED_AWAITING_AUDITOR = m("Recorded, awaiting Auditor");
 /** The words after a signature that has just been saved: no receipt is there yet. */
 export const awaitingAuditor = (saved: string) => `${saved} ${t(AWAITING_AUDITOR)}`;
 

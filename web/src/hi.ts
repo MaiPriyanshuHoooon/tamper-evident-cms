@@ -1600,6 +1600,7 @@ export const HI: Record<string, string> = {
   "You have another saved draft of this case. It was not signed and is kept: see My cases.": "इस केस का आपका एक और सेव किया ड्राफ़्ट है। उस पर हस्ताक्षर नहीं हुए और वह रखा गया है: ‘मेरे केस’ देखें।",
   "Saved as block {n}.": "ब्लॉक {n} के रूप में सेव हो गया।",
   "Signed, awaiting Auditor": "हस्ताक्षर हो गए, ऑडिटर की प्रतीक्षा है",
+  "Recorded, awaiting Auditor": "दर्ज हो गया, ऑडिटर की प्रतीक्षा है",
   "It is not known whether this was saved. Check the custody history before you sign again.": "पता नहीं कि यह सेव हुआ या नहीं। दोबारा हस्ताक्षर से पहले कस्टडी इतिहास देखें।",
   "Stopped.": "रोक दिया गया।",
   "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.": "साइनिंग प्रोग्राम जवाब नहीं दे रहा। इस कंप्यूटर पर CMS Signing Program शुरू करें, फिर कोशिश करें। यदि वह चल रहा है, तो अपने एडमिनिस्ट्रेटर से ब्राउज़र की सेटिंग जाँचने को कहें।",

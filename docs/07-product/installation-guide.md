@@ -1657,6 +1657,7 @@ sudo systemctl start cms-gatewaylog
 - `refused (check 1)`, "block ... does not follow block ...": the first block that was ahead of the restored copy. After it the lost blocks are sent.
 - `no comparison`: the time the Auditor was off.
 - `audit_log`, "entries ... are missing": the audit log entries that Server 1 had sent after the backup. **They cannot be got back.** Server 1 removes an entry once the Auditor has stored it. The text of the alert says they were removed on Server 1 before they were sent; after a restore that is not the reason.
+- `audit_log`, "the main server found that this server no longer holds what it stated before": Server 1 keeps, each hour, the number of the last entry of the audit log and of the alerts. After a restore these numbers are lower. It comes once, within about an hour. **Without a restore before it, it means that the Auditor's database was changed:** treat it as an incident of the Auditor server.
 - An alert `refused` for a block that "is not the block that this server gave a receipt for" means the ledger on Server 1 was changed. Do not release the hold; treat it as an incident of Server 1.
 
 ## 14. Checks after installation
