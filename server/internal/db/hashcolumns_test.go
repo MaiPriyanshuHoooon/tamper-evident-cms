@@ -12,7 +12,8 @@ import (
 
 // NFR-INT-01: the same as algnames_test.go, for a column of any name that says it holds a hash, so that a later
 // table cannot keep one without its algorithm. Exempt: file_uploads.sha256 is a reference to files, where the name
-// is kept, and a password hash names its algorithm in its own text.
+// is kept; a password hash names its algorithm in its own text; and sessions.id_hash is the key of a live session,
+// removed at sign-out, in a table whose columns SDS §2.1 fixes (auth/session_test.go).
 func TestSchema_AColumnNamedAsAHashHasItsAlgorithmName_NFR_INT_01(t *testing.T) {
 	for name, migrations := range map[string]fs.FS{"main": db.Migrations, "Auditor": auditor.Migrations} {
 		_, conn := dbtest.New(t)
@@ -25,6 +26,7 @@ func TestSchema_AColumnNamedAsAHashHasItsAlgorithmName_NFR_INT_01(t *testing.T) 
 			  AND c.column_name ~ '(sha256|hash|code|root)'
 			  AND c.column_name <> 'password_hash'
 			  AND NOT (c.table_name = 'file_uploads' AND c.column_name = 'sha256')
+			  AND NOT (c.table_name = 'sessions' AND c.column_name = 'id_hash')
 			  AND NOT EXISTS (SELECT 1 FROM information_schema.columns a WHERE a.table_schema = c.table_schema
 			      AND a.table_name = c.table_name AND a.column_name IN ('alg', 'cert_alg'))
 			ORDER BY 1`)
