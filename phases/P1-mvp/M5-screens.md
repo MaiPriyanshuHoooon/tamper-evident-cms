@@ -30,10 +30,10 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.12 | Roles: what each role may and may never do, for the Super Admin, read only | — | The list agrees with the roles of the endpoints | `feat(api): the Super Admin sees what each role may and may never do` |
 | ✅ | F5.13 | System health for the Super Admin: figures only, no case data | — | No case reference or name is shown | `feat(api): system health figures for the Super Admin, without case data` |
 | ✅ | F5.14 | Backups for the Super Admin: when the last backup and nightly file copy ended, and whether one is missing | — | A missed or failed backup is seen on the page | `feat(api): the Super Admin sees when the last backup and file copy ended and how` |
-| ⬜ | F5.15 | Search and filter of cases by FIR number, police station, item and officer; long lists in pages (I1, D-80) | — | Nobody finds a case that he or she may not see, and a number of hits does not tell of one | — |
+| ✅ | F5.15 | Search and filter of cases by FIR number, police station, item and officer; long lists in pages (I1, D-80) | — | Nobody finds a case that he or she may not see, and a number of hits does not tell of one | `feat(search): the officers find and filter the cases they may open, in pages (F5.15)` |
 | ⬜ | F5.16 | Reminders: case overdue, signature waiting, DSC certificate about to expire (I5, D-80) | — | Each officer is reminded only of what he or she can act on | — |
 | ⬜ | F5.17 | Charts on the Lab Manager's figures and a monthly report to print (I7, D-80) | — | The charts show the same numbers as the tables; no new dependency | — |
-| ⬜ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | — | Same rows as the lists they come from | — |
+| ✅ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | — | Same rows as the lists they come from | `feat(web): pages of their own for the priority queue, the items to collect and the analysts' open items (F5.18)` |
 | ⬜ | F5.19 | Screens in Hindi as well as in English (I6, D-80) | — | No text is missing in Hindi; what is signed stays the same text in both; a Hindi speaker of the organisation still has to read it | — |
 | ⬜ | F5.20 | An upload goes on after the connection breaks (I8, D-80) | — | The fingerprint of the whole file is checked at the end; a part of another file or officer is refused | — |
 
