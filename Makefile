@@ -1,5 +1,5 @@
 # One command runs every test: make test (CLAUDE.md §3, docs/06-process/tdd.md).
-.PHONY: test test-go test-web test-docs test-gateway build release validation-record test-db-stop
+.PHONY: test test-go test-web test-docs test-gateway build release validation-record test-db-stop demo demo-stop
 
 test: test-go test-web test-docs
 
@@ -51,3 +51,11 @@ web/node_modules: web/package-lock.json
 
 test-db-stop:
 	tools/test-db.sh stop
+
+# The demo on one computer: its own database and servers with made-up officers and cases (walkthrough M10 F10.9).
+demo: web/node_modules
+	cd web && npm run build
+	cd server && go run ./internal/demo start -web ../web/dist -web-auditor ../web/dist-auditor
+
+demo-stop:
+	cd server && go run ./internal/demo stop

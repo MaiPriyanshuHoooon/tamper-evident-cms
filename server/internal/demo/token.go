@@ -1,0 +1,310 @@
+package main
+
+// The signing program of the demo: package signer, as cms-signer runs it, with tokens that are keys in memory in
+// place of a DSC token. cms-signer itself takes a PKCS#11 driver only and is not changed (ADR-048). The demo's own
+// page puts one officer's token in at a time, as a person does with real tokens.
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"crypto/x509"
+	"encoding/base32"
+	"errors"
+	"html/template"
+	"log/slog"
+	"net"
+	"net/http"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/signer"
+)
+
+// Not those of package token: it needs a C compiler and a PKCS#11 driver, and the demo neither.
+var (
+	errNoToken  = errors.New("no token is inserted: put one in on the demo's page")
+	errWrongPIN = errors.New("wrong PIN")
+	errLocked   = errors.New("the token is locked: enter the PIN")
+)
+
+// tokens is the reader of the demo with the tokens of all officers beside it. It is safe for concurrent use.
+type tokens struct {
+	root *x509.Certificate
+
+	mu       sync.Mutex
+	in, used *officer // the token that is in, and the one that was unlocked
+	unlocked bool
+	window   string // the address of the newest window of the signing program
+}
+
+func (t *tokens) insert(o *officer) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if o != t.in {
+		t.in, t.unlocked = o, false
+	}
+}
+
+// Present is false also when another token took the place of the one that was unlocked, as of a real token.
+func (t *tokens) Present() (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.in != nil && (t.used == nil || t.used == t.in), nil
+}
+
+func (t *tokens) Unlock(pin []byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.unlocked = false
+	if t.in == nil {
+		return errNoToken
+	}
+	if subtle.ConstantTimeCompare(pin, []byte(t.in.pin)) != 1 {
+		return errWrongPIN
+	}
+	t.used, t.unlocked = t.in, true
+	return nil
+}
+
+func (t *tokens) Lock() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.unlocked = false
+	return nil
+}
+
+func (t *tokens) Chain() ([]*x509.Certificate, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.in == nil {
+		return nil, errNoToken
+	}
+	return []*x509.Certificate{t.in.cert, t.root}, nil
+}
+
+func (t *tokens) Sign(msg []byte) ([]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch {
+	case t.in == nil:
+		return nil, errNoToken
+	case !t.unlocked || t.used != t.in:
+		return nil, errLocked
+	}
+	digest := sha256.Sum256(msg)
+	return ecdsa.SignASN1(rand.Reader, t.in.key, digest[:])
+}
+
+// open shows a window of the signing program. A computer without a browser to start has the link on the demo's page.
+func (t *tokens) open(address string) error {
+	t.mu.Lock()
+	t.window = address
+	t.mu.Unlock()
+	name := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		name = "open"
+	}
+	cmd := exec.Command(name, address)
+	if err := cmd.Start(); err != nil {
+		slog.Warn("demo: no browser was started; use the link on the demo's page", "err", err)
+		return nil
+	}
+	go func() {
+		if err := cmd.Wait(); err != nil {
+			slog.Warn("demo: no browser was started; use the link on the demo's page", "err", err)
+		}
+	}()
+	return nil
+}
+
+// signingProgram serves the signing program and the demo's page until the demo stops.
+func (in *installation) signingProgram(ctx context.Context, r *running, failed context.CancelCauseFunc) error {
+	t := &tokens{root: in.dscRoot.cert}
+	p, err := signer.New(signer.Config{Token: t, Origin: "https://" + mainAddr, AuditorOrigin: "https://" + auditorAddr,
+		Addr: signerAddr, Now: func() time.Time { return time.Now().Round(0) }, Open: t.open,
+		Auditor: &signer.AuditorLink{URL: "https://" + officersAddr, Fingerprint: in.auditorPin, Key: in.auditorKey,
+			Folder: filepath.Join(r.dir, "reports")}})
+	if err != nil {
+		return err
+	}
+	for _, s := range []struct {
+		address string
+		handler http.Handler
+	}{{signerAddr, withBand(p.Handler())}, {deskAddr, desk(t, in.officers)}} {
+		l, err := net.Listen("tcp4", s.address)
+		if err != nil {
+			return err
+		}
+		srv := &http.Server{Handler: s.handler, ReadHeaderTimeout: 5 * time.Second}
+		go func() {
+			if err := srv.Serve(l); !errors.Is(err, http.ErrServerClosed) {
+				failed(err)
+			}
+		}()
+		r.stops = append(r.stops, srv.Close)
+	}
+	r.stops = append(r.stops, func() error { p.Close(); return nil })
+	go func() {
+		every := time.NewTicker(time.Second)
+		defer every.Stop()
+		last := ""
+		for {
+			select {
+			case now := <-every.C:
+				msg := ""
+				if err := p.Tick(now); err != nil {
+					msg = err.Error()
+				}
+				if msg != "" && msg != last {
+					slog.Error("demo: signing program", "err", msg)
+				}
+				last = msg
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	go func() {
+		for pause(ctx, time.Second) == nil {
+			p.CheckReceipts()
+		}
+	}()
+	return nil
+}
+
+// withBand puts the demo's band into the pages of the signing program's window, which cms-signer serves without it.
+func withBand(program http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/" && r.URL.Path != "/style.css" {
+			program.ServeHTTP(w, r)
+			return
+		}
+		page := &held{ResponseWriter: w, status: http.StatusOK}
+		program.ServeHTTP(page, r)
+		body := page.body.Bytes()
+		if r.URL.Path == "/style.css" {
+			body = append(body, bandStyle...)
+		} else {
+			body = bytes.Replace(body, []byte("</body>"), []byte(`<div class="demo-band" role="note">`+bandWords+`</div></body>`), 1)
+		}
+		w.Header().Del("Content-Length")
+		w.WriteHeader(page.status)
+		if _, err := w.Write(body); err != nil {
+			slog.Warn("demo: the window did not reach the browser", "err", err)
+		}
+	})
+}
+
+// held keeps an answer back until the band is in it. The program's windows and style are small.
+type held struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (h *held) WriteHeader(status int)      { h.status = status }
+func (h *held) Write(b []byte) (int, error) { return h.body.Write(b) }
+
+var deskPage = template.Must(template.New("desk").Parse(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="5">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO desk</title><link rel="stylesheet" href="/desk.css"></head><body>
+<div class="demo-band">` + bandWords + `</div>
+<h1>Demo desk</h1>
+<p>This page stands for the officers' desks: their DSC tokens and authenticator devices. An installation has no
+such page.</p>
+<p><a href="https://` + mainAddr + `" target="_blank" rel="noopener">Main server</a> ·
+<a href="https://` + auditorAddr + `" target="_blank" rel="noopener">Auditor server</a>
+{{if .Window}} · <a href="{{.Window}}" target="_blank" rel="noopener">Signing program window</a>{{end}}</p>
+<p><strong>Token in the reader: {{if .In}}{{.In}}{{else}}none{{end}}.</strong> Taking it out, or putting another in,
+signs the officer out.</p>
+<table><tr><th>Officer</th><th>User ID</th><th>Password</th><th>Token PIN</th><th>Code now</th><th>Code, Auditor server</th><th></th></tr>
+{{range .Officers}}<tr><td>{{.Name}}</td><td><code>{{.ID}}</code></td><td><code>{{.Password}}</code></td>
+<td><code>{{.PIN}}</code></td><td class="code">{{.Code}}</td><td class="code">{{.AuditorCode}}</td>
+<td><form method="post" action="/token"><button name="officer" value="{{.ID}}">Put this token in</button></form></td></tr>
+{{end}}</table>
+<form method="post" action="/token"><button name="officer" value="">Take the token out</button></form>
+</body></html>
+`))
+
+const deskStyle = bandStyle + `body{font:15px/1.5 system-ui,sans-serif;margin:24px}table{border-collapse:collapse}
+td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}.code{font:700 18px monospace}button{padding:4px 10px}
+`
+
+// limit: every account on this computer can open the page and read the made-up passwords and codes. The demo is
+// for one person's computer and holds nothing real.
+//
+// desk is the demo's own page. It answers only under its own address, so that no other page reads it through a
+// name of its own, and takes a form only from itself.
+func desk(t *tokens, officers []*officer) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /desk.css", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/css")
+		if _, err := w.Write([]byte(deskStyle)); err != nil {
+			slog.Warn("demo: the style did not reach the page", "err", err)
+		}
+	})
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		type row struct{ Name, ID, Password, PIN, Code, AuditorCode string }
+		var page struct {
+			In       string
+			Window   string
+			Officers []row
+		}
+		t.mu.Lock()
+		if t.in != nil {
+			page.In = t.in.name
+		}
+		page.Window = t.window
+		t.mu.Unlock()
+		now := time.Now()
+		code := func(key []byte) string {
+			if key == nil {
+				return ""
+			}
+			return auth.TOTPCode(key, now)
+		}
+		for _, o := range officers {
+			page.Officers = append(page.Officers, row{o.name, o.id, o.password, o.pin, code(o.totp), code(o.auditorTOTP)})
+		}
+		if err := deskPage.Execute(w, page); err != nil {
+			slog.Warn("demo: the page did not reach the browser", "err", err)
+		}
+	})
+	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") != "http://"+deskAddr {
+			http.Error(w, "wrong origin", http.StatusForbidden)
+			return
+		}
+		var chosen *officer
+		for _, o := range officers {
+			if o.id == r.PostFormValue("officer") {
+				chosen = o
+			}
+		}
+		t.insert(chosen)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != deskAddr {
+			http.Error(w, "wrong host", http.StatusForbidden)
+			return
+		}
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+var totpText = base32.StdEncoding.WithPadding(base32.NoPadding)

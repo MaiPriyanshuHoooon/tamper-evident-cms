@@ -153,3 +153,4 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Time comparison**: the monthly record, signed by the Auditor, of the Auditor server's clock against Indian Standard Time.
 - **Reset of sign-in** [L 63]: two persons let an officer set a new password or authenticator device. It is a change of the user in the ledger. Neither of the two sees or chooses any secret.
 - **Renewal of one factor** [L 69]: an officer sets a new password or a new authenticator device alone, with the DSC and the one that is kept. It is a ledger block (`account.renewed`) on the main system.
+- **Demo**: the system started on one computer with made-up officers and cases, by a program that is not part of an installation. **Demo desk**: its page that stands for the officers' tokens and authenticator devices.

@@ -9,6 +9,8 @@ A case management system for digital evidence. It records every step of evidence
 **Status:** Phase 1 (MVP) is being built. Progress by phase and module: [phases/README.md](phases/README.md). The latest work, decisions and open problems: [REVIEW.md](REVIEW.md).
 
 ## Where to start
+To see the system running, follow [Try the demo](docs/07-product/try-the-demo.md).
+
 | You are | Read |
 |---|---|
 | New to the project | [docs/00-project/vision-and-scope.md](docs/00-project/vision-and-scope.md), then [docs/02-architecture/architecture.md](docs/02-architecture/architecture.md) |
@@ -47,5 +49,6 @@ Makefile                 make test, make build
 ## Build and test
 Needs Go 1.26 or later, Node 22, PostgreSQL 16 (or Docker) `strace` (Linux; used by the network test), and a C compiler with the `softhsm2` and `opensc` packages (a software token for the signing program's tests).
 - `make test` starts a throwaway test database (`tools/test-db.sh`) and runs every Go and web test. It exits non-zero if any test fails.
+- `make demo` starts the system with made-up data on one computer; `make demo-stop` removes it.
 - `make build` builds the Go programs and the web app.
 - `make test-db-stop` stops the test database.

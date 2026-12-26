@@ -2,6 +2,8 @@
 
 <!-- Maintainers: describe only what is shipped. A section stays "Planned" until its feature is built and approved; then replace the note with the real steps in the same commit. Items marked P2 or P3 are in later phases (see ../05-delivery/build-phases.md). -->
 
+To try the system on your own computer with made-up data, see [Try the demo](try-the-demo.md).
+
 ## 1.0 Your first password and authenticator device
 You can do this once your user record has been proposed and confirmed by two people.
 1. Do it alone. Nobody else should see the screen.
