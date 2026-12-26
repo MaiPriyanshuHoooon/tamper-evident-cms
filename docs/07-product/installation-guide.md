@@ -592,6 +592,7 @@ sudo systemctl reload postgresql
 - A person with full control of Server 1 can change this file back. The system cannot stop that. The Auditor's checks are there to detect changes.
 - Some operating system tools sign in to PostgreSQL as `postgres`. They stop working.
 - On Debian and Ubuntu, the package's own start script tries to sign in as `postgres` after each start of PostgreSQL, about ten times, to see that the server answers. PostgreSQL starts all the same, a few seconds later. Each refused try is an **alert** on the Auditor server once section 10.4 runs. So every start or restart of PostgreSQL on Server 1 gives a group of such alerts (`postgres`, from `[local]`, refused). Check that the time is that of a start you know of, and note it.
+- Do not point a monitoring tool, or `pg_isready`, at the database of Server 1. Asked while PostgreSQL starts, it is refused, the log records this under the account that asked, and the Auditor raises a command **alert** for that account. Watch the service with `systemctl is-active` (section 14.6) and the page **System health**.
 - Keep the operating system's administrator access to the named person.
 
 ## 9. Keys and certificates
