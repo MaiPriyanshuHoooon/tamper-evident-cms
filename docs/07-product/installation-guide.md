@@ -141,7 +141,7 @@ Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show t
 | Auditor server | Server 1, PostgreSQL | Checks, as `cms_auditor_ro`, read only |
 | Server 1 | Evidence storage | Writing evidence files once |
 | Server 1 | Second store | The nightly copy of the files |
-| Server 1 and Auditor server | Backup store, if it is on another machine | The nightly backups |
+| Server 1 and Auditor server | Backup store, if it is on another machine | The nightly backups, each server into its own export (section 13) |
 | Auditor server | Second store | Nightly file check, read only |
 | Auditor server | Evidence storage | Nightly file check, read only |
 | Administrators' computers | Gateway, SSH | The only way to the servers and the database (section 15) |
@@ -856,7 +856,7 @@ Expected: `listening on` the address of `listen`, and the lists `revocation list
 
 **The backup account and the nightly backup.** `cms-auditor install` also makes the database account `cms_auditor_backup`. It can read every table of the Auditor's database and change nothing. It has no right on the main server.
 1. Its password and its sign-in line are set in steps 3 and 4 above.
-2. Make an operating system account with no login. It must be able to **write** the backup store and nothing else. It must not read the keys or the configuration of `cms-auditor`.
+2. Make an operating system account with no login. It must be able to **write** its own place on the backup store (section 13, "A place for each server") and nothing else. It must not read the keys or the configuration of `cms-auditor`.
 ```
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms-auditor-backup
 sudo install -d -m 0755 /etc/cms-auditor-backup
@@ -1000,7 +1000,7 @@ Expected: `sending the database log`.
 ### 10.5 Nightly copy to the second store (`cms-server filecopy`)
 Do this on Server 1.
 
-1. Make an account with no login. It must be able to **read** the folder of `storage` (the group of section 10.1 gives this) and to **write** the second store. It must not be able to change the files of `storage`. Make the folders:
+1. Make an account with no login. It must be able to **read** the folder of `storage` (the group of section 10.1 gives this) and to **write** the second store. It must not be able to change the files of `storage`. The `<folder of the backup store>` is Server 1's own place (section 13, "A place for each server"). Make the folders:
 ```
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin cms-backup
 sudo usermod -aG cms-evidence cms-backup
@@ -1246,6 +1246,26 @@ Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
   "dir": "<folder of the backup store>"
 }
 ```
+
+**A place for each server.** A backup store that both servers use has **one export for each server**. A network file system compares account numbers, not names: the backup account of Server 1 may have the same number as the backup account of the Auditor server. A shared folder, or one export for both, would then let Server 1 change the Auditor's backups.
+- Make two folders on the store, one for each server. Export each one to the address of that server only. Export no folder above the two.
+- Never mount the export of one server on the other.
+- Each folder belongs to the number of the backup account of its server (`id -u cms-backup` on Server 1, `id -u cms-auditor-backup` on the Auditor server). Set the owner and mode 0700 **on the store**; a server usually cannot do it over the network.
+- A disk of one server is not used as the backup store of the other.
+
+On a store that runs Linux with NFS, `/etc/exports` has these two lines. Then run `sudo exportfs -ra` and `sudo exportfs -v`. On a storage appliance, set the same in its own settings.
+```
+<folder on the store>/server1   <Server 1 address>(rw,sync,no_subtree_check,root_squash)
+<folder on the store>/auditor   <Auditor server address>(rw,sync,no_subtree_check,root_squash)
+```
+**Check it, before the first backup.** On Server 1, try to reach the Auditor's place:
+```
+sudo mkdir /mnt/check
+sudo mount -t nfs4 <backup store>:<folder on the store>/auditor /mnt/check
+```
+Expected: the mount is **refused**, so nothing can be written there from Server 1. If it succeeds, run `sudo umount /mnt/check`, correct the exports and try again. Do not go on until it is refused. Do the same on the Auditor server with the export of Server 1. Then `sudo rmdir /mnt/check` on both.
+- These lines and this check were **not tried** here: no network file system was available. The path that a client gives can differ on your store.
+- `limit:` the store knows a server by its address. A person with full control of one server can take the other's address. Kerberos on the store would close this; this guide does not set it up.
 
 **The units.** The release holds them in the folder `systemd/`. They need no change. Copy them from `systemd/` of the release. The folder that a job writes to is the site's own, so it is added in a drop-in.
 
@@ -1883,6 +1903,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 16 | Access gateway in place; checks of section 15.7 passed; holder of each console named | [ ] | |
 | 17 | The evidence files cross the network encrypted (section 3); the way is written here | [ ] | |
 | 18 | No private key on removable media or on the CA computer except `ca.key`; `/root/cms-keys` removed on each machine (section 11.4) | [ ] | |
+| 19 | Each server has its own export of the backup store; writing from one server to the other's is refused (section 13) | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|
