@@ -1082,6 +1082,8 @@ func (r *scenario) selfReview() {
 		must(err)
 		added := r.blocks() - before
 		r.rao.role, r.an2.csrf = auth.TeamLead, ""
+		// A change of a user ends the sign-ins and uses up one code step, so the next code is the one after.
+		r.an2.step++
 		return fmt.Sprintf("%d new blocks", added), added == 2
 	})
 	r.line("3", "P. Rao, now Team Lead, opens the technical review of item C's report", "refused: A and B have no report",
@@ -1155,6 +1157,7 @@ func (r *scenario) twoPersons() {
 			must(err)
 			added := r.blocks() - before
 			r.khan.key, r.khan.cert, r.an.csrf = fresh.key, fresh.cert, ""
+			r.an.step++ // as for any change of a user
 			if r.atSigner == r.an {
 				r.atSigner = nil
 			}
