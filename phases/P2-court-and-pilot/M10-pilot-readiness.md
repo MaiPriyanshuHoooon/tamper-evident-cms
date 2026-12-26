@@ -24,7 +24,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | 🟡 | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | — | The new analyst signs the amended report in his or her own name | — |
 | ✅ | F10.7 | An acting officer can start the same day, and the Lab Manager can correct an acceptance that an acting officer signed (Q28) | — | Both work with two persons for the appointment as before; no rights before the confirmation | `feat(acting): an absence may start the same day, and the rights begin when the second person confirms`, `feat(acting): the Lab Manager corrects an acceptance that an acting officer signed, after the dates` |
 | ⬜ | F10.8 | One set-up program for the officers' Windows computers; the signing program starts by itself (I2, D-80) | — | Built here; to be tried on a Windows computer | — |
-| ⬜ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | — | Every page says that it is a demo; it cannot be started on a real installation | — |
+| ✅ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | — | Every page says that it is a demo; it cannot be started on a real installation | `feat(demo): start the whole system on one computer with made-up officers and cases (F10.9)` |
 
 ## Module review
 - Code review: 2026-12-24, all 9 findings fixed ([record](../../docs/08-reviews/M10-lab-processes.md))

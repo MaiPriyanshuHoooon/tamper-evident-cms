@@ -156,7 +156,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | 🟡 | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | not built |
 | ✅ | F10.7 | An acting officer can start the same day, and the Lab Manager can correct an acceptance that an acting officer signed (Q28) | [F10.7-same-day-and-correction.md](P2-court-and-pilot/M10-pilot-readiness/F10.7-same-day-and-correction.md) |
 | ⬜ | F10.8 | One set-up program for the officers' Windows computers; the signing program starts by itself (I2, D-80) | not built |
-| ⬜ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | [F10.9-demo-mode.md](P2-court-and-pilot/M10-pilot-readiness/F10.9-demo-mode.md) |
+| ✅ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | [F10.9-demo-mode.md](P2-court-and-pilot/M10-pilot-readiness/F10.9-demo-mode.md) |
 
 ## P2-court-and-pilot / M8-court-package
 
