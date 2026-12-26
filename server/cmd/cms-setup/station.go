@@ -298,6 +298,7 @@ func (s *station) remove() error {
 	}
 	if _, err := os.Stat(s.dir); errors.Is(err, fs.ErrNotExist) {
 		s.say("Nothing is installed in %s.", s.dir)
+		s.leftovers()
 		return nil
 	}
 	if err := s.withdraw(&st, nil); err != nil {
@@ -319,6 +320,16 @@ func (s *station) remove() error {
 	}
 	s.say("Removed %s. The CMS Reports folders of the officers were not touched.", s.dir)
 	return nil
+}
+
+// leftovers says where to look when the program folder is gone: with it went the record of what install added.
+func (s *station) leftovers() {
+	s.say("If it was set up here and the folder was deleted by hand, this may be left, and nothing says which was added:")
+	s.say("- The certificate of the laboratory's servers: run certlm.msc and look under Trusted Root Certification Authorities, Certificates.")
+	for _, b := range browsers {
+		s.say("- The browser setting of %s: run regedit and look in %s.", b.name, b.key)
+	}
+	s.say("Remove only what belongs to the CMS. Installing again does not take these out: what is there already stays.")
 }
 
 // command is the signing program and its settings for the Windows account that runs this: the reports folder is

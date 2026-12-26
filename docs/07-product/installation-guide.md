@@ -1125,7 +1125,7 @@ Put these beside them, on removable media:
 |---|---|
 | `cms-setup.exe install` | Sets up, or brings up to date. Safe to run again. Ends with a check. |
 | `cms-setup.exe check` | Says `OK` or `NOT OK` for each part |
-| `cms-setup.exe remove` | Takes out what `install` put in. Run it from the media, not from the installed folder. The officers' `CMS Reports` folders stay. |
+| `cms-setup.exe remove` | Takes out what `install` put in. Run it from the media, not from the installed folder. The officers' `CMS Reports` folders stay. If the program folder is gone already, it says what may be left on the computer and where to look. |
 
 - `install` changes nothing if the settings are wrong or a program does not match the list.
 - The list comes on the same media as the programs. It finds a damaged or mixed-up copy. It does not protect against somebody who changes both: keep the media safe. The programs have no Windows code signature, so Windows may warn before it runs them.

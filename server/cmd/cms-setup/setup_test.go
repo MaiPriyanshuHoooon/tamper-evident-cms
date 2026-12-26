@@ -328,6 +328,24 @@ func TestInstall_TheRecordIsWrittenWholeOrNotAtAll_F10_8(t *testing.T) {
 	}
 }
 
+// Without the program folder nothing says what was added, so remove says what may be left and where to look.
+func TestRemove_WithoutTheProgramFolderSaysWhatMayBeLeft_F10_8(t *testing.T) {
+	m := newMachine(t)
+	m.mustInstall()
+	if err := os.RemoveAll(m.s.dir); err != nil {
+		t.Fatal(err)
+	}
+	m.out.Reset()
+	if err := m.s.remove(); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Nothing is installed", "certlm.msc", "Trusted Root Certification Authorities", chrome, edge} {
+		if !strings.Contains(m.out.String(), want) {
+			t.Errorf("no %q in:\n%s", want, m.out)
+		}
+	}
+}
+
 func TestCheck_SaysWhatIsNotAsItShouldBe_F10_8(t *testing.T) {
 	m := newMachine(t)
 	m.mustInstall()
