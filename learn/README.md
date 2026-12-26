@@ -79,3 +79,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 82 | [One list in two places](82-one-list-two-places.md) | FR-DASH-01 |
 | 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
 | 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
+| 87 | [Reminders that are worked out when the page is read](87-reminders-worked-out-when-read.md) | FR-DASH-01 |

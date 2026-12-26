@@ -98,6 +98,8 @@ No mockup. Built from the cards, tables and buttons of the approved screens. To 
 - The answer says whether the action was saved, with its block number, or whom it waits for and until when.
 - An action that has ended shows that it is no longer waiting.
 
+**Reminders (F5.16, no mockup).** A card "Reminders" above "Waiting for your signature" on the first page of each role (Users for the Super Admin, "Integrity checks" for the Auditor). Each row: the case and the next step, or the broken seal, or the certificate and its date; a status "Overdue", "Due soon", "Ended" or "Ends soon" with its icon; a link "Open" where there is a page. Admin and Auditor accounts see certificates only. The card is not shown when there is nothing to tell. The waiting list also shows, to the Lab Manager, the release of a hold and a new list of cancelled certificates.
+
 ### 4.4 Action screens with no mockup (F5.3)
 No mockup. Each is a plain page from the cards, tables, fields and buttons of the approved screens. To be approved by the user.
 

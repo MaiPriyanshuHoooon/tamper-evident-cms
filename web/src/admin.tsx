@@ -1,7 +1,9 @@
 // Super Admin screens (ui-spec §4.1: superadmin, sa-log). No case content.
+import type { ReactNode } from "react";
 import type { UsersPage } from "./api";
 import { Icon } from "./icons";
 import { ROLE_NAMES } from "./nav";
+import { RemindersPanel } from "./reminders";
 import { Status } from "./status";
 import { Banner, Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
@@ -16,12 +18,13 @@ const PERMISSIONS: [boolean, string][] = [
   [false, "View own activity log"],
 ];
 
-export function UsersView({ data }: { data: UsersPage }) {
+export function UsersView({ data, reminders }: { data: UsersPage; reminders?: ReactNode }) {
   const waiting = data.waiting ?? [];
   const of = (id: string) => waiting.filter((w) => w.user_id === id);
   return (
     <>
       <PageHead trail="Administration › Users" title="Users" />
+      {reminders}
       <div className="columns">
         <Card title="Users" note="Every change needs two people">
           <Table
@@ -83,7 +86,7 @@ export function UsersView({ data }: { data: UsersPage }) {
 
 export function UsersScreen() {
   const [load, retry] = useLoad<UsersPage>("/api/users");
-  return <Loaded load={load} retry={retry}>{(d) => <UsersView data={d} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <UsersView data={d} reminders={<RemindersPanel />} />}</Loaded>;
 }
 
 export function ActivityScreen() {

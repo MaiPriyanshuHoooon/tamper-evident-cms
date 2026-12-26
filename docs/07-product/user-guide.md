@@ -214,6 +214,14 @@ The screens show the records of the system. The dashboards list every case you m
 - Lab Manager: **Priority queue** and **Analysts' open items** in the menu. An acting Lab Manager has **Priority queue**.
 - Investigating Officer: **Items to collect** in the menu.
 
+**Reminders.** A card above your lists. It shows only what you can act on, and it is not there when there is nothing to tell. Nothing is sent by e-mail or message.
+- **A case that is overdue, or due within 7 days.** It is shown to the officer whose step is next. "Overdue" means that the legal due date is before today (IST) and no report is released. A case that was sent back is shown to its Investigating Officer. A case on hold, or reopened for an amended report, is not listed.
+- **A broken seal** that waits for the Lab Manager.
+- **Your DSC certificate**, from 30 days before it ends. The Super Admin sees the names and dates of all users, and no case data. A certificate under which nothing has been signed yet is not known to the server, so it is not listed.
+- The Super Admin sees the reminders on **Users**, the Auditor on **Integrity checks** of the main system.
+
+**Waiting for your signature** also lists, for the Lab Manager, a release of a hold that the Auditor has signed and a new list of cancelled certificates.
+
 **Custody history.** Enter the case reference and select **Open**.
 - **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
 - A long timeline shows its first 50 steps and every step still awaiting the Auditor. The number of steps is written above it. Select **Show all** to see the whole.

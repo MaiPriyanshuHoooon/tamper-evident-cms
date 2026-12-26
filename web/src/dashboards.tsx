@@ -9,7 +9,7 @@ import { HeldPin, RevealPin } from "./reveal";
 import { downloadReport, SignButton, useLeaveSignal, type Signable } from "./sign";
 import { caseStatus, isProblem, itemStatus, Status } from "./status";
 import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
-import { WaitingPanel } from "./waiting";
+import { HomePanels } from "./reminders";
 
 const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
 export const priority = (p?: Priority) => (p ? PRIORITY[p] : "—");
@@ -387,24 +387,24 @@ export function AnalystDashboardView({ data, now, waiting }: { data: AnalystDash
 
 export function IoDashboardScreen() {
   const [load, retry] = useLoad<IoDashboard>("/api/dashboard");
-  return <Loaded load={load} retry={retry}>{(d) => <IoDashboardView data={d} waiting={<WaitingPanel />} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <IoDashboardView data={d} waiting={<HomePanels />} />}</Loaded>;
 }
 export function LabManagerDashboardScreen() {
   const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
-  return <Loaded load={load} retry={retry}>{(d) => <LabManagerDashboardView data={d} now={new Date()} waiting={<WaitingPanel />} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <LabManagerDashboardView data={d} now={new Date()} waiting={<HomePanels />} />}</Loaded>;
 }
 export function TeamLeadDashboardScreen({ path = "/api/dashboard" }: { path?: string }) {
   const [load, retry] = useLoad<TeamLeadDashboard>(path);
   const [picks, setPicks] = useState<Picks>({});
   return (
     <Loaded load={load} retry={retry}>
-      {(d) => <TeamLeadDashboardView data={d} picks={picks} onPick={(k, a) => setPicks((p) => ({ ...p, [k]: a }))} waiting={<WaitingPanel />} />}
+      {(d) => <TeamLeadDashboardView data={d} picks={picks} onPick={(k, a) => setPicks((p) => ({ ...p, [k]: a }))} waiting={<HomePanels />} />}
     </Loaded>
   );
 }
 export function AnalystDashboardScreen() {
   const [load, retry] = useLoad<AnalystDashboard>("/api/dashboard");
-  return <Loaded load={load} retry={retry}>{(d) => <AnalystDashboardView data={d} now={new Date()} waiting={<WaitingPanel />} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <AnalystDashboardView data={d} now={new Date()} waiting={<HomePanels />} />}</Loaded>;
 }
 
 export function CollectScreen() {

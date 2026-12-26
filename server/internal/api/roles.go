@@ -55,6 +55,7 @@ var roleWords = map[string]string{
 	"GET /api/maintenance":                   "See whether a maintenance window is open",
 	"GET /api/dashboard":                     "See the dashboard of the own role",
 	"GET /api/waiting":                       "See what waits for your signature",
+	"GET /api/reminders":                     "See your reminders",
 	"POST /api/actions/prepare":              "Prepare and save records",
 	"POST /api/actions/commit":               "Prepare and save records",
 	"POST /api/actions/{id}/refuse":          "Refuse to sign what waits for you",

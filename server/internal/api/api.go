@@ -98,6 +98,7 @@ func Routes(cfg Config) []Route {
 		{Method: "POST", Path: "/api/actions/commit", Roles: officers, Handle: a.commit},
 		{Method: "POST", Path: "/api/actions/{id}/reveal", Roles: []auth.Role{auth.Analyst}, Handle: a.reveal},
 		{Method: "POST", Path: "/api/actions/{id}/refuse", Roles: officers, Handle: a.refuseSigning},
+		{Method: "GET", Path: "/api/reminders", Quiet: true, Roles: auth.Roles(), Handle: l.reminders},
 		{Method: "GET", Path: "/api/waiting", Quiet: true, Roles: append(slices.Clone(officers), auth.Auditor), Handle: a.waitingList},
 		{Method: "POST", Path: "/api/users/changes/prepare", Roles: userChangers, Handle: a.prepareUserChange},
 		{Method: "POST", Path: "/api/users/changes/commit", Roles: userChangers, Handle: a.commitUserChange},

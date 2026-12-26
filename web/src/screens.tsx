@@ -23,6 +23,7 @@ import { ProposeUser, ResetForm } from "./userChange";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
 import { PageHead } from "./ui";
+import { HomePanels } from "./reminders";
 import { CosignScreen, userChangesOnly, WaitingPanel } from "./waiting";
 import { NotBuilt, type Screen } from "./pages";
 
@@ -68,5 +69,5 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
   "user-changes": () => <><PageHead trail="Home" title="User changes" /><WaitingPanel only={userChangesOnly} /><ResetForm /></>,
   // The Auditor has no dashboard yet and confirms some user changes, so the list is on the first page.
-  checks: () => <><NotBuilt title="Integrity checks" /><WaitingPanel /></>,
+  checks: () => <><NotBuilt title="Integrity checks" /><HomePanels /></>,
 };

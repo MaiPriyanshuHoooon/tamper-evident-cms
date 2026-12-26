@@ -83,27 +83,35 @@ func (a *actions) revocationLists(w http.ResponseWriter, r *http.Request, _ *aut
 		shown = append(shown, shownList{l.CRL.Issuer.String() + auth.KindWords(l.CRL), number, l.CRL.ThisUpdate.UTC().Format(stamp),
 			l.CRL.NextUpdate.UTC().Format(stamp), hex.EncodeToString(l.SHA256[:])})
 	}
-	err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
-		return rows(ctx, tx, func(r *sql.Rows) error {
-			var item waitingList
-			var expires time.Time
-			if err := r.Scan(&item.ID, &item.Content, &item.StartedBy, &expires); err != nil {
-				return err
-			}
-			item.ExpiresAt = expires.UTC().Format(stamp)
-			waiting = append(waiting, item)
-			return nil
-		}, `SELECT p.id, p.content, u.name, p.expires_at FROM pending_actions p
-			JOIN pending_lists l ON l.action_id = p.id
-			JOIN users u ON u.user_id = p.user_id
-			JOIN pending_signatures s ON s.action_id = p.id AND s.position = 0
-			WHERE p.expires_at > $1 ORDER BY p.expires_at, p.id`, a.now())
+	err = readTx(ctx, a.cfg.DB, func(tx *sql.Tx) (err error) {
+		waiting, err = waitingImports(ctx, tx, a.now())
+		return err
 	})
 	if err != nil {
 		fail(w, "read the waiting imports", err)
 		return
 	}
 	writeJSON(w, map[string]any{"lists": shown, "waiting": waiting})
+}
+
+// waitingImports are the imports that the Super Admin has signed and a Lab Manager has not.
+func waitingImports(ctx context.Context, tx *sql.Tx, now time.Time) ([]waitingList, error) {
+	waiting := []waitingList{}
+	err := rows(ctx, tx, func(r *sql.Rows) error {
+		var item waitingList
+		var expires time.Time
+		if err := r.Scan(&item.ID, &item.Content, &item.StartedBy, &expires); err != nil {
+			return err
+		}
+		item.ExpiresAt = expires.UTC().Format(stamp)
+		waiting = append(waiting, item)
+		return nil
+	}, `SELECT p.id, p.content, u.name, p.expires_at FROM pending_actions p
+		JOIN pending_lists l ON l.action_id = p.id
+		JOIN users u ON u.user_id = p.user_id
+		JOIN pending_signatures s ON s.action_id = p.id AND s.position = 0
+		WHERE p.expires_at > $1 ORDER BY p.expires_at, p.id`, now)
+	return waiting, err
 }
 
 // prepareList judges the list and keeps it with the bytes that both officers sign.

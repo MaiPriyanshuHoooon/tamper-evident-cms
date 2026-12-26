@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -256,6 +257,11 @@ type waitingAction struct {
 func (a *actions) waitingList(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
 	ctx := r.Context()
 	toSign, mine, changes := []waitingAction{}, []waitingAction{}, []userChangeRow{}
+	// A Lab Manager also signs second the release of a hold and a new list of cancelled certificates.
+	imports, releases, unknown := []waitingList{}, []waitingRelease{}, false
+	if sess.Role == auth.LabManager {
+		releases, unknown = a.releasesToSign(ctx)
+	}
 	err := readTx(ctx, a.cfg.DB, func(tx *sql.Tx) error {
 		_, names, _, err := people(ctx, tx)
 		if err != nil {
@@ -295,13 +301,39 @@ func (a *actions) waitingList(w http.ResponseWriter, r *http.Request, sess *auth
 			return err
 		}
 		changes, err = changesToConfirm(ctx, tx, sess, names, a.now())
+		if err == nil && sess.Role == auth.LabManager {
+			imports, err = waitingImports(ctx, tx, a.now())
+		}
 		return err
 	})
 	if err != nil {
 		refuse(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"to_sign": toSign, "mine": mine, "user_changes": changes})
+	writeJSON(w, map[string]any{"to_sign": toSign, "mine": mine, "user_changes": changes,
+		"lists": imports, "releases": releases, "releases_unknown": unknown})
+}
+
+type waitingRelease struct {
+	Alert   int64  `json:"alert"`
+	CaseRef string `json:"case_ref"` // "" is the whole ledger
+}
+
+// releasesToSign are the releases that the Auditor has signed, one for each alert. unknown is true when the Auditor
+// server cannot be asked.
+func (a *actions) releasesToSign(ctx context.Context) (out []waitingRelease, unknown bool) {
+	out = []waitingRelease{}
+	incidents, err := a.cfg.Auditor.Incidents(ctx)
+	if err != nil {
+		slog.Warn("api: the holds could not be asked", "err", err)
+		return out, true
+	}
+	for _, i := range incidents {
+		if len(i.Content) > 0 && !slices.ContainsFunc(out, func(r waitingRelease) bool { return r.Alert == i.Alert }) {
+			out = append(out, waitingRelease{i.Alert, i.CaseRef})
+		}
+	}
+	return out, false
 }
 
 // ---------- refuse and withdraw ----------

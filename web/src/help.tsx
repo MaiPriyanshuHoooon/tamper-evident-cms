@@ -24,6 +24,11 @@ const EVERYONE: Topic[] = [
   ]],
 ];
 
+const REMINDERS: Topic = ["Reminders", [
+  "The card Reminders on your first page lists only what you can act on: cases overdue or due within 7 days, broken seals and DSC certificates that end within 30 days.",
+  "Nothing is sent to you. Look at your first page when you sign in.",
+]];
+
 const SIGNING: Topic = ["Sign a record", [
   "Read every field in the signing program's window. Then select Sign there.",
   "While the program has not answered, the page is locked. To stop, select Cancel in the program.",
@@ -165,7 +170,7 @@ const HELP: Record<Role, Topic[]> = {
 };
 
 export function HelpView({ role }: { role: Role }) {
-  const topics = [...HELP[role], ...(role === "super_admin" ? [] : [SIGNING]), ...EVERYONE];
+  const topics = [...HELP[role], ...(role === "super_admin" ? [] : [SIGNING]), REMINDERS, ...EVERYONE];
   return (
     <>
       <PageHead trail="Support › Help" title="Help" />

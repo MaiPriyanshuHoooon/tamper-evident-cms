@@ -81,13 +81,16 @@ const Withdraw = ({ id }: { id: string }) => <ActionButton once act={() => drop(
 const stillToSign = (item: WaitingAction) => item.signers.filter((s) => !s.signed).map((s) => s.name).join(", then ");
 
 export function WaitingView({ data, onRefresh }: { data: Waiting; onRefresh?: () => void }) {
+  const { lists = [], releases = [], releases_unknown: unknown } = data;
+  const count = data.to_sign.length + data.user_changes.length + lists.length + releases.length;
   return (
     <div className="stack waiting-list">
       <Card
         title="Waiting for your signature"
         action={onRefresh && <button type="button" className="btn" onClick={onRefresh}>Refresh</button>}
       >
-        {data.to_sign.length + data.user_changes.length === 0 && <p className="empty">Nothing is waiting for your signature.</p>}
+        {count === 0 && !unknown && <p className="empty">Nothing is waiting for your signature.</p>}
+        {unknown && <p className="empty">The Auditor server cannot be reached, so whether the release of a hold waits for you cannot be asked.</p>}
         <ul>
           {data.to_sign.map((i) => (
             <li className="row" key={i.id}>
@@ -107,6 +110,24 @@ export function WaitingView({ data, onRefresh }: { data: Waiting; onRefresh?: ()
                 <span className="sub">Proposed by {c.proposed_by}{c.active ? "" : " · the account is to be closed"}</span>
               </span>
               <a className="btn primary" href={href("cosign", c.proposal)}>Open</a>
+            </li>
+          ))}
+          {releases.map((r) => (
+            <li className="row" key={r.alert}>
+              <span className="grow">
+                Release of a hold · {r.case_ref ? <>Case <span className="mono">{r.case_ref}</span></> : "the whole ledger"}
+                <span className="sub">The Auditor has signed. You sign second.</span>
+              </span>
+              <a className="btn primary" href={href("alerts")}>Open</a>
+            </li>
+          ))}
+          {lists.map((l) => (
+            <li className="row" key={l.id}>
+              <span className="grow">
+                New list of cancelled certificates
+                <span className="sub">Brought in by {l.started_by} · {before(l.expires_at)}</span>
+              </span>
+              <a className="btn primary" href={href("revocation-lists")}>Open</a>
             </li>
           ))}
         </ul>
@@ -324,7 +345,8 @@ export function useRefreshed<T>(path: string, everyMs: number) {
 }
 
 /** The proposals to confirm alone, for the page User changes. */
-export const userChangesOnly = (d: Waiting): Waiting => ({ ...d, to_sign: [], mine: [] });
+export const userChangesOnly = (d: Waiting): Waiting =>
+  ({ ...d, to_sign: [], mine: [], lists: [], releases: [], releases_unknown: false });
 
 /** The list on a dashboard, read again quietly: the rows change in place. */
 export function WaitingPanel({ only = (d: Waiting) => d }: { only?: (d: Waiting) => Waiting }) {

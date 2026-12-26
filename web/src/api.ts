@@ -304,6 +304,17 @@ export interface Waiting {
   to_sign: WaitingAction[];
   mine: WaitingAction[];
   user_changes: UserChange[];
+  /** The second signatures of a Lab Manager that are no action of a case: a list of cancelled DSCs, a release. */
+  lists?: { id: string; started_by: string; content: string; expires_at: string }[];
+  releases?: { alert: number; case_ref: string }[];
+  /** The Auditor server could not be asked, so a release may wait. */
+  releases_unknown?: boolean;
+}
+export type ReminderStep = "returned" | "accept" | "assign" | "receive" | "examine" | "technical_review" | "final_review";
+export interface Reminders {
+  due: { case_ref: string; due_date: string; overdue: boolean; step: ReminderStep }[];
+  seals: { case_ref: string; mark: string; description: string }[];
+  certificates: { name: string; until: string; own: boolean }[];
 }
 /** The officer whose turn it is refuses, or the first one withdraws. */
 export const refuseAction = (id: string) => request<object>("POST", `/api/actions/${encodeURIComponent(id)}/refuse`);

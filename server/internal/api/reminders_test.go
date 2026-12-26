@@ -1,0 +1,198 @@
+package api_test
+
+// F5.16 (D-80): reminders inside the application. Computed when read, nothing stored.
+//
+//	GET /api/reminders   every signed-in role
+//	200 {"due": [{"case_ref", "due_date", "overdue", "step"}],  soonest date first; step is one of "returned",
+//	             "accept", "assign", "receive", "examine",
+//	             "technical_review", "final_review"
+//	     "seals": [{"case_ref", "mark", "description"}],         the Lab Manager only
+//	     "certificates": [{"name", "until", "own"}]}            own; the Super Admin also those of all users
+
+import (
+	"net/http"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+)
+
+type dueReminder struct {
+	CaseRef string `json:"case_ref"`
+	DueDate string `json:"due_date"`
+	Overdue bool   `json:"overdue"`
+	Step    string `json:"step"`
+}
+
+type reminders struct {
+	Due   []dueReminder `json:"due"`
+	Seals []struct {
+		CaseRef string `json:"case_ref"`
+		Mark    string `json:"mark"`
+	} `json:"seals"`
+	Certificates []struct {
+		Name  string `json:"name"`
+		Until string `json:"until"`
+		Own   bool   `json:"own"`
+	} `json:"certificates"`
+}
+
+func (w *world) reminders(who string) (got reminders) {
+	w.t.Helper()
+	w.get(who, "/api/reminders", "reminders", &got)
+	return got
+}
+
+// remindedOf checks the due cases each officer is reminded of; an officer who is not named is reminded of none.
+func (w *world) remindedOf(what string, want map[string][]dueReminder) {
+	w.t.Helper()
+	for _, who := range []string{uSA, uLM, uAU, uIO, uIO2, uTL, uAN, uAN2} {
+		got := w.reminders(who).Due
+		if (len(got) > 0 || len(want[who]) > 0) && !reflect.DeepEqual(got, want[who]) {
+			w.t.Errorf("%s: %s is reminded of %+v, want %+v", what, who, got, want[who])
+		}
+	}
+}
+
+func TestReminders_ADueCaseIsToldToTheOfficerWhoseStepItIs(t *testing.T) {
+	w := newWorld(t)
+	due := w.istDate(3)
+	one := func(step string) []dueReminder { return []dueReminder{{caseA, due, false, step}} }
+	w.register(caseA, uIO, caseOpts{due: due})
+	w.register(caseB, uIO2, caseOpts{due: w.istDate(8), offence: offenceB}) // more than 7 days away
+	w.remindedOf("submitted", map[string][]dueReminder{uLM: one("accept")})
+	w.accept(caseA, "urgent")
+	w.remindedOf("accepted", map[string][]dueReminder{uTL: one("assign")})
+	w.assign(caseA, uAN, uAN)
+	w.remindedOf("assigned", map[string][]dueReminder{uAN: one("receive")})
+	w.receive(caseA, "M-1", uAN)
+	w.receive(caseA, "M-2", uAN)
+	w.remindedOf("received", map[string][]dueReminder{uAN: one("examine")})
+	for _, mark := range []string{"M-1", "M-2"} {
+		w.apply(caseA, "item.imaged", map[string]any{"items": []any{mark}, "imaged": photo(shaABC), "verified": photo(shaABC)}, uAN)
+		w.apply(caseA, "report.signed", map[string]any{"items": []any{mark}, "reports": []any{map[string]any{
+			"mark": mark, "report": photo(shaReport), "log": photo(shaABCD), "tool": "Cellebrite", "tool_version": "7.6"}}}, uAN)
+	}
+	w.remindedOf("technical review", map[string][]dueReminder{uTL: one("technical_review")})
+	w.apply(caseA, "review.approved", releaseList(), uTL)
+	w.remindedOf("final review", map[string][]dueReminder{uLM: one("final_review")})
+	w.release(caseA)
+	w.remindedOf("released", nil)
+	w.reopen(caseA) // a reopened case is not reminded of
+	w.remindedOf("reopened", nil)
+}
+
+func TestReminders_OverdueFromTheDayAfterInISTAndAHeldCaseIsLeftOut(t *testing.T) {
+	w := newWorld(t)
+	due := w.istDate(1)
+	w.register(caseA, uIO, caseOpts{due: due})
+	w.advance(24 * time.Hour)
+	w.remindedOf("on the due date", map[string][]dueReminder{uLM: {{caseA, due, false, "accept"}}})
+	w.advance(24 * time.Hour)
+	w.remindedOf("the day after", map[string][]dueReminder{uLM: {{caseA, due, true, "accept"}}})
+	w.hold(caseA)
+	w.remindedOf("on hold", nil)
+}
+
+func TestReminders_AReturnedCaseIsToldToItsIO(t *testing.T) {
+	w := newWorld(t)
+	due := w.istDate(2)
+	w.register(caseA, uIO, caseOpts{due: due})
+	w.apply(caseA, "case.rejected", map[string]any{"reason": "Seal photograph missing"}, uLM)
+	w.remindedOf("returned", map[string][]dueReminder{uIO: {{caseA, due, false, "returned"}}})
+}
+
+func TestReminders_ABrokenSealWaitsForTheLabManager_F4_21(t *testing.T) {
+	w := newWorld(t)
+	w.register(caseA, uIO, caseOpts{})
+	w.accept(caseA, "urgent")
+	w.assign(caseA, uAN, uAN)
+	data := receiptOf("M-1")
+	data["receipts"] = []any{map[string]any{"mark": "M-1", "seal": map[string]any{"intact": false,
+		"seen": sealOf["M-1"], "registered": sealOf["M-1"], "note": "Tape cut", "photographs": []any{photo(shaABC)}}}}
+	w.apply(caseA, "items.received", data, uAN)
+	got := w.reminders(uLM)
+	if len(got.Seals) != 1 || got.Seals[0].CaseRef != caseA || got.Seals[0].Mark != "M-1" {
+		t.Errorf("the Lab Manager: %+v", got.Seals)
+	}
+	for _, who := range []string{uSA, uAU, uIO, uTL, uAN} {
+		if s := w.reminders(who).Seals; len(s) > 0 {
+			t.Errorf("%s is told of a broken seal: %+v", who, s)
+		}
+	}
+}
+
+// The server holds a certificate only in what its officer has signed.
+func TestReminders_ADSCThatExpiresWithin30Days(t *testing.T) {
+	w := newWorld(t) // every certificate ends in 1000 hours, about 41 days
+	for _, who := range []string{uSA, uLM} {
+		if c := w.reminders(who).Certificates; len(c) > 0 {
+			t.Errorf("more than 30 days before, %s: %+v", who, c)
+		}
+	}
+	w.advance(15 * 24 * time.Hour)
+	w.logins = map[string]*login{}
+	until := w.ca.NotAfter.UTC().Format("2006-01-02T15:04:05Z")
+
+	own := w.reminders(uLM).Certificates
+	if len(own) != 1 || !own[0].Own || own[0].Name != "Manager Meera" || own[0].Until != until {
+		t.Errorf("own: %+v", own)
+	}
+	if c := w.reminders(uIO).Certificates; len(c) > 0 {
+		t.Errorf("an officer who has signed nothing: %+v", c)
+	}
+	var names []string
+	for _, c := range w.reminders(uSA).Certificates {
+		names = append(names, c.Name)
+		if c.Own != (c.Name == "Super Admin Sen") || c.Until != until {
+			t.Errorf("super admin: %+v", c)
+		}
+	}
+	for _, name := range []string{"Super Admin Sen", "Manager Meera", "Auditor Anand"} {
+		if !slices.Contains(names, name) {
+			t.Errorf("super admin is not told of %s: %v", name, names)
+		}
+	}
+	if slices.Contains(names, "Inspector Sharma") {
+		t.Errorf("a certificate that signed nothing is listed: %v", names)
+	}
+}
+
+func TestReminders_NoSession(t *testing.T) {
+	w := newWorld(t)
+	if rec := w.call("", "GET", "/api/reminders", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("%d, want 401", rec.Code)
+	}
+}
+
+// The second signatures that no other list told: a list of cancelled DSCs and the release of a hold.
+func TestWaiting_AListOfCancelledDSCsAndAReleaseWaitForTheLabManager(t *testing.T) {
+	type waiting struct {
+		Lists []struct {
+			StartedBy string `json:"started_by"`
+		} `json:"lists"`
+		Releases []struct {
+			CaseRef string `json:"case_ref"`
+		} `json:"releases"`
+		Unknown bool `json:"releases_unknown"`
+	}
+	w := heldWorld(t)
+	read := func(who string) (got waiting) {
+		w.get(who, "/api/waiting", "waiting", &got)
+		return got
+	}
+	if got := read(uLM); len(got.Releases) != 0 || len(got.Lists) != 0 || got.Unknown {
+		t.Errorf("before the Auditor signed: %+v", got)
+	}
+	w.auditorSigns()
+	w.firstSignature(w.prepareList(w.newer(2)))
+	got := read(uLM)
+	if len(got.Releases) != 1 || got.Releases[0].CaseRef != caseA || len(got.Lists) != 1 || got.Lists[0].StartedBy != "Super Admin Sen" {
+		t.Errorf("the Lab Manager: %+v", got)
+	}
+	for _, who := range []string{uIO, uTL, uAN, uAU} {
+		if got := read(who); len(got.Releases)+len(got.Lists) != 0 {
+			t.Errorf("%s: %+v", who, got)
+		}
+	}
+}
