@@ -168,8 +168,8 @@ export const shownState = (state: ButtonState, resetKey: string): ButtonState =>
 /** `signs`: the act signs with the DSC, so the page cannot be changed while it runs. */
 export function ActionButton({ act, resetKey = "", once, signs, onDone, ...view }: {
   act: () => Promise<Outcome>;
-  /** Called when the server has confirmed the action. */
-  onDone?: () => void;
+  /** Called when the server has confirmed the action, with the words of its answer. */
+  onDone?: (message: string) => void;
   resetKey?: string;
   once?: boolean;
   signs?: boolean;
@@ -194,7 +194,7 @@ export function ActionButton({ act, resetKey = "", once, signs, onDone, ...view 
         runAction(signs ? () => whileSigning(act) : act, (phase, message) => {
           // What was typed in the card of a Sign button is in the record now.
           if (signs && phase === "done") markSaved(button);
-          if (phase === "done") onDone?.();
+          if (phase === "done") onDone?.(message);
           setState(settled(phase, message, started, latest.current));
         });
       }}

@@ -202,7 +202,7 @@ export function useLeaveSignal(): () => AbortSignal {
 }
 
 export function SignButton({ actions, disabled, wide, onDone }: {
-  onDone?: () => void;
+  onDone?: (message: string) => void;
   actions: Signable[];
   disabled?: boolean;
   wide?: boolean;

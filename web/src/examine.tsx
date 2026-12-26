@@ -2,7 +2,7 @@
 // imaging fingerprints, the report of each item and re-sealing. No mockup
 // exists: one card for each item, by the state it is in.
 import { t, tx } from "./i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AnalystDashboard } from "./api";
 import { readFingerprint } from "./files";
 import { Area, CaseList, ConditionFields, conditionErrors, FilePick, HeldBanner, print, SignForm, type Errors } from "./forms";
@@ -12,7 +12,7 @@ import { href } from "./nav";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
 import { SignButton, type Signable } from "./sign";
 import { itemStatus, Status } from "./status";
-import { Card, Hash, Loaded, Note, PageHead, useLoad } from "./ui";
+import { Banner, Card, Hash, Loaded, Note, PageHead, useLoad } from "./ui";
 
 export interface Images {
   image?: Attached;
@@ -99,9 +99,11 @@ interface Step {
   set: (f: Work) => void;
   shown: boolean;
   onShow: () => void;
+  /** A signature on this item was saved. */
+  onDone: (message: string) => void;
 }
 
-function Imaging({ data, item, form, set }: Step) {
+function Imaging({ data, item, form, set, onDone }: Step) {
   const images = form.images[item.mark] ?? {};
   const action = imagingAction(data.case_ref, item.mark, images);
   const pick = (key: keyof Images) => (f: Attached) => set({ ...form, images: { ...form.images, [item.mark]: { ...images, [key]: f } } });
@@ -120,14 +122,14 @@ function Imaging({ data, item, form, set }: Step) {
       )}
       {differ && <Status kind="mismatch" label={t("The two fingerprints differ. Record the mismatch and tell the Lab Manager.")} />}
       <div className="card-foot">
-        <SignButton disabled={!action} actions={action ? [action] : []} />
+        <SignButton disabled={!action} actions={action ? [action] : []} onDone={onDone} />
         <span className="sub">{differ ? t("You sign the two values as a mismatch.") : t("Read both files, then sign the two fingerprints.")}</span>
       </div>
     </div>
   );
 }
 
-function Report({ data, item, form, set, shown, onShow }: Step) {
+function Report({ data, item, form, set, shown, onShow, onDone }: Step) {
   const report = form.reports[item.mark] ?? NO_REPORT;
   const change = (patch: Partial<ReportForm>) => set({ ...form, reports: { ...form.reports, [item.mark]: { ...report, ...patch } } });
   const errors = reportErrors(item.mark, report, item.reopened);
@@ -142,14 +144,14 @@ function Report({ data, item, form, set, shown, onShow }: Step) {
         <Area label={t("What changed in this version")} value={report.changes ?? ""} set={(changes) => change({ changes })} error={see("changes")} />
       )}
       <div className="card-foot">
-        <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "report.signed", case_ref: data.case_ref, data: reportData(item.mark, report) }]} />
+        <SignForm errors={errors} onShow={onShow} onDone={onDone} actions={() => [{ action: "report.signed", case_ref: data.case_ref, data: reportData(item.mark, report) }]} />
         <span className="sub">{t(item.reopened ? "You sign the fingerprints of both files, the tool and its version, and what changed." : "You sign the fingerprints of both files, the tool and its version.")}</span>
       </div>
     </div>
   );
 }
 
-function Reseal({ data, item, form, set, shown, onShow }: Step) {
+function Reseal({ data, item, form, set, shown, onShow, onDone }: Step) {
   const reseal = form.reseals[item.mark] ?? NO_RESEAL;
   const change = (patch: Partial<ResealForm>) => set({ ...form, reseals: { ...form.reseals, [item.mark]: { ...reseal, ...patch } } });
   const errors = resealErrors(item.mark, item.seal_no, reseal);
@@ -162,20 +164,36 @@ function Reseal({ data, item, form, set, shown, onShow }: Step) {
       <h3>{t("Condition at re-sealing")}</h3>
       <ConditionFields at={item.mark} mark={item.mark} type={item.type} value={reseal.condition} set={(condition) => change({ condition })} errors={see} />
       <div className="card-foot">
-        <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "items.resealed", case_ref: data.case_ref, data: resealData(item.mark, reseal) }]} />
+        <SignForm errors={errors} onShow={onShow} onDone={onDone} actions={() => [{ action: "items.resealed", case_ref: data.case_ref, data: resealData(item.mark, reseal) }]} />
         <span className="sub">{t("You sign the new seal number, its impression and the condition.")}</span>
       </div>
     </div>
   );
 }
 
-function ItemWork(step: Step) {
+/** The answer to a signature, which the button that signed no longer shows once the next step is on the page. */
+export interface Said {
+  message: string;
+  /** The state of the item when it was signed. */
+  from: string;
+}
+
+/** Takes the officer to the words, so that they are seen and read out. */
+function Answer({ message }: { message: string }) {
+  const at = useRef<HTMLParagraphElement>(null);
+  useEffect(() => at.current?.focus(), [message]);
+  return <p ref={at} tabIndex={-1} className="action-message" role="status">{message}</p>;
+}
+
+function ItemWork({ said, ...step }: Step & { said?: Said }) {
   const { data, item } = step;
   const back = data.returned.find((r) => r.mark === item.mark);
   const toReseal = data.status === "released" && (item.status === "reported" || item.status === "not_examined") && !data.on_hold;
   return (
     <Card title={t("Item {mark} · {description}", { mark: item.mark, description: item.description })} note={t("Seal {no}", { no: item.seal_no })}>
       <p><Status {...itemStatus(item.status, data.on_hold)} /></p>
+      {/* Until the case is read again the button shows the answer itself. */}
+      {said && said.from !== item.status && <Answer message={said.message} />}
       {item.status === "assigned" && <p>{tx("{receive} before any other step.", { receive: <a href={href("receive", data.case_ref)}>{t("Receive this item")}</a> })}</p>}
       {item.status === "mismatch" && <Note icon="warning">{t("A mismatch is recorded. No further step can be taken until the Lab Manager decides.")}</Note>}
       {item.status === "seal_broken" && <Note icon="warning">{t("The seal is recorded as broken. No further step can be taken until the Lab Manager decides.")}</Note>}
@@ -196,13 +214,16 @@ function ItemWork(step: Step) {
   );
 }
 
-export function WorkView({ data, form, set, shown, onShow }: {
+export function WorkView({ data, form, set, shown, onShow, said = {}, onDone = () => {} }: {
   data: CaseRecord;
   form: Work;
   set: (f: Work) => void;
   /** Which item marks show their messages. */
   shown: Record<string, boolean>;
   onShow: (mark: string) => void;
+  /** The answers to what was signed here, by item mark. */
+  said?: Record<string, Said>;
+  onDone?: (mark: string, said: Said) => void;
 }) {
   const items = data.items.filter((i) => i.mine);
   return (
@@ -214,7 +235,8 @@ export function WorkView({ data, form, set, shown, onShow }: {
       <div className="stack">
         {items.length === 0 && <Card title={t("Your items")}><p className="empty">{t("No item of this case is assigned to you.")}</p></Card>}
         {items.map((item) => (
-          <ItemWork key={item.mark} data={data} item={item} form={form} set={set} shown={shown[item.mark] === true} onShow={() => onShow(item.mark)} />
+          <ItemWork key={item.mark} data={data} item={item} form={form} set={set} shown={shown[item.mark] === true} onShow={() => onShow(item.mark)}
+            said={said[item.mark]} onDone={(message) => onDone(item.mark, { message, from: item.status })} />
         ))}
       </div>
     </>
@@ -222,12 +244,24 @@ export function WorkView({ data, form, set, shown, onShow }: {
 }
 
 function Case({ caseRef }: { caseRef: string }) {
-  const [load, retry] = useRecord(caseRef);
+  const [load, retry, reread] = useRecord(caseRef);
   const [form, set] = useState(emptyWork);
   const [shown, setShown] = useState<Record<string, boolean>>({});
+  const [said, setSaid] = useState<Record<string, Said>>({});
+  const [old, setOld] = useState("");
+  // A signature changes the state of the item, and so which step is next.
+  const signed = (mark: string, answer: Said) => {
+    setSaid((all) => ({ ...all, [mark]: answer }));
+    reread().then(() => setOld(""), () => setOld(answer.message));
+  };
   return (
     <Loaded load={load} retry={retry}>
-      {(d) => <WorkView data={d} form={form} set={set} shown={shown} onShow={(mark) => setShown((s) => ({ ...s, [mark]: true }))} />}
+      {(d) => (
+        <>
+          {old && <Banner icon="warning" title={t("This page could not be read again. What it shows may be out of date.")}>{old}</Banner>}
+          <WorkView data={d} form={form} set={set} shown={shown} onShow={(mark) => setShown((s) => ({ ...s, [mark]: true }))} said={said} onDone={signed} />
+        </>
+      )}
     </Loaded>
   );
 }

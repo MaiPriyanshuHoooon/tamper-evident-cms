@@ -59,8 +59,8 @@ function showFirst(ev: MouseEvent<HTMLButtonElement>) {
 }
 
 /** While something is missing, the button shows the messages. When nothing is, it signs. */
-export function SignForm({ errors, actions, onShow }: { errors: Errors; actions: () => Signable[]; onShow: () => void }) {
-  if (Object.keys(errors).length === 0) return <SignButton actions={actions()} />;
+export function SignForm({ errors, actions, onShow, onDone }: { errors: Errors; actions: () => Signable[]; onShow: () => void; onDone?: (message: string) => void }) {
+  if (Object.keys(errors).length === 0) return <SignButton actions={actions()} onDone={onDone} />;
   return (
     <span className="action">
       <button type="button" className="btn primary" onClick={(ev) => { onShow(); showFirst(ev); }}>{t("Sign")}</button>

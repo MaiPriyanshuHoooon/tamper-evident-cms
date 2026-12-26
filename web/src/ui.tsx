@@ -241,7 +241,8 @@ export function Choice<V extends string>({ legend, name, options, value, onChang
 
 export type Load<T> = { state: "loading" } | { state: "error"; error: ApiError } | { state: "ok"; data: T };
 
-export function useLoad<T>(path: string): [Load<T>, () => void] {
+/** `retry` shows the page as loading again. `reread` keeps what is shown until the new answer has arrived. */
+export function useLoad<T>(path: string): [Load<T>, () => void, () => Promise<void>] {
   const [load, setLoad] = useState<Load<T>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -255,7 +256,8 @@ export function useLoad<T>(path: string): [Load<T>, () => void] {
       current = false;
     };
   }, [path, attempt]);
-  return [load, () => setAttempt((n) => n + 1)];
+  const reread = () => request<T>("GET", path).then((data) => setLoad({ state: "ok", data }));
+  return [load, () => setAttempt((n) => n + 1), reread];
 }
 
 export function Loaded<T>({ load, retry, children }: { load: Load<T>; retry: () => void; children: (data: T) => ReactNode }) {
