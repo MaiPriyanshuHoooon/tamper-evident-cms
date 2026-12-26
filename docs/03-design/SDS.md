@@ -891,7 +891,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 
 - An IO acts only on their own cases, and an analyst only on their own items (FR-AUTH-03).
 - Whoever registered a case, or was its IO, may not accept, reject, review or release it, even after a change of role (FR-WF-11).
-- Whoever was ever the analyst of an item of the case, that is, signed its `items.received`, does neither review (`review.*`, `final.returned`, `report.released`), also after a change of analyst and as an acting officer. Who was only assigned and never received it is not barred. A review is of the whole case, so the bar is for the whole case. Where the only Team Lead is barred, an analyst with no part in the case is appointed to act as Team Lead (§3.8).
+- Whoever was ever the analyst of an item of the case, that is, signed its `items.received` or was named by an `item.reassigned` after a `case.reopened` (no receipt follows there), does neither review (`review.*`, `final.returned`, `report.released`), also after a change of analyst and as an acting officer. Who was only assigned and never received it is not barred. A review is of the whole case, so the bar is for the whole case. Where the only Team Lead is barred, an analyst with no part in the case is appointed to act as Team Lead (§3.8).
 - The signed time of an action may not be earlier than the case's last block, nor more than 11 minutes before or 60 seconds after the time of saving (§3.6).
 - A case **on hold** refuses every action except the three hold actions (FR-WF-10).
 - The Auditor checks role, case, state and time for every action (FR-AUD-11). For a session action there is no signature to check; a block marked "session" for a DSC action is refused (§3.6).

@@ -49,3 +49,26 @@ func TestRecord_SaysWhichItemsTheOfficerHeld_FR_WF_11(t *testing.T) {
 		}
 	}
 }
+
+// In a reopened case a new analyst signs no receipt: whoever a change of analyst named has held the item.
+func TestRecord_SaysWhoHeldAReopenedItem_FR_WF_11_FR_WF_16(t *testing.T) {
+	w := newWorld(t)
+	w.addAnalyst()
+	w.toFinalReview(caseA, uIO)
+	w.release(caseA)
+	w.reopen(caseA)
+	for _, p := range [][2]string{{uAN, uAN3}, {uAN3, uAN2}} {
+		w.apply(caseA, "item.reassigned", map[string]any{"items": []any{"M-1"}, "analyst": p[1]}, uTL, p[0], p[1])
+	}
+	w.appoint(uAN3, uTL) // the one replaced reads the record as acting Team Lead
+	w.during()
+	var out struct {
+		Items []struct {
+			Held bool `json:"held_by_you"`
+		} `json:"items"`
+	}
+	w.json(w.call(uAN3, "GET", "/api/cases/record"+q(caseA), nil), &out, "record")
+	if len(out.Items) != 2 || !out.Items[0].Held || out.Items[1].Held {
+		t.Errorf("held_by_you for the analyst in the middle: %+v", out.Items)
+	}
+}

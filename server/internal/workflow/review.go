@@ -29,7 +29,8 @@ var ErrSelfReview = errors.New("workflow: a person may not review work of the ca
 // Whoever registered the case or was its IO may not accept, reject, review or release it. The technical review is
 // also refused to an author of a report and to whoever signed a mismatch in the case, and the final review to an
 // author and to a technical reviewer. Both are refused to whoever was ever the analyst of an item, that is, signed
-// its receipt, also when the item was then given to another analyst (D-77). "Not
+// its receipt, or was named by a change of analyst in a reopened case (AnalystBy), also when the item was then given to
+// another analyst (D-77). "Not
 // examined", and "work goes on" after a broken seal, are refused to an author of a report, to whoever signed a
 // mismatch of one of the items and to whoever recorded its broken seal. An erasure
 // removes the files of the examination, so neither of its two signers may have taken part in it; the Lab Manager
@@ -69,8 +70,20 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 			}
 		}
 	}
+	reopened := false
 	for _, b := range prior.Blocks {
 		p := b.Content
+		reopened = reopened || p.Action == actionReopened
+		// The Team Lead signs a change of analyst, so the actor of the block says nothing of who was named.
+		if p.Action == actionReassigned && slices.Contains(barred, actionReceived) {
+			who, _, err := AnalystBy(p, reopened)
+			if err != nil {
+				return damaged(b.N, err)
+			}
+			if who != "" && (who == c.Actor || who == second) {
+				return fmt.Errorf("%w: %q was named analyst of an item of the reopened case in block %d", ErrSelfReview, who, b.N)
+			}
+		}
 		if p.Actor != c.Actor && p.Actor != second {
 			continue
 		}
@@ -95,6 +108,22 @@ func checkSelfReview(c cases.Content, prior *cases.Log) error {
 		}
 	}
 	return nil
+}
+
+// AnalystBy tells whom block c made the analyst of which items, so that he or she reviews nothing of the case
+// (FR-WF-11, D-77): the signer of items.received, and, in a reopened case, whom item.reassigned named, because the
+// item keeps its state there and no receipt follows. reopened says whether a case.reopened block is among c and the
+// blocks before it. "" for any other block.
+func AnalystBy(c cases.Content, reopened bool) (analyst string, marks []string, err error) {
+	switch {
+	case c.Action == actionReceived:
+		a, err := actionOf(c)
+		return c.Actor, a.Items, err
+	case c.Action == actionReassigned && reopened:
+		r, err := parseReassignment(c.Data)
+		return r.analyst, r.marks, err
+	}
+	return "", nil, nil
 }
 
 // parseReleaseList reads the data of report.released, review.approved and report.downloaded: exactly

@@ -103,7 +103,7 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 	returned := []returnReason{}
 	corrections := []recordCorrection{}
 	var reopened *reopening
-	held := map[string]bool{}        // the items that the officer asking received as their analyst, so may not review (FR-WF-11)
+	held := map[string]bool{}        // the items that the officer asking was analyst of, so may not review (FR-WF-11)
 	sealNotes := map[string]string{} // what the analyst noted on a broken seal, by item mark (FR-WF-05)
 	for _, b := range opened.Blocks {
 		read, err := cases.ReadBlock(b)
@@ -118,6 +118,14 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 			corrections = append(corrections, recordCorrection{row, names[read.Content.Actor], read.Envelope.SavedAt.UTC().Format(stamp)})
 		}
 		log.Add(read)
+		// No change of analyst follows a release without a new reopening, so reopened tells what AnalystBy asks.
+		analyst, marks, err := workflow.AnalystBy(read.Content, reopened != nil)
+		if err != nil {
+			return nil, fmt.Errorf("block %d: %w", b.N, err)
+		}
+		for _, mark := range marks {
+			held[mark] = held[mark] || analyst == sess.UserID
+		}
 		var d struct {
 			Items    []string `json:"items"`
 			Receipts []struct {
@@ -155,9 +163,6 @@ func recordOf(ctx context.Context, tx *sql.Tx, cfg Config, sess *auth.Session, a
 		case "items.received":
 			if err := json.Unmarshal(read.Content.Data, &d); err != nil {
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
-			}
-			for _, mark := range d.Items {
-				held[mark] = held[mark] || read.Content.Actor == sess.UserID
 			}
 			for _, r := range d.Receipts {
 				sealNotes[r.Mark] = r.Seal.Note

@@ -45,3 +45,33 @@ func TestReceive_RefusesAReviewByAnEarlierAnalystOfAnItem_FR_WF_11_FR_AUD_11(t *
 	c.Push(c.DSC(audittest.TL, caseA, "review.approved", audittest.ReleaseData()))
 	e.load(t, c)
 }
+
+// In a reopened case the new analyst signs no receipt: whoever a change of analyst named reviews nothing, also when
+// replaced again.
+func TestReceive_RefusesAReviewByAnAnalystOfAReopenedItem_FR_WF_11_FR_AUD_11(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	c := e.chain(t)
+	third := audittest.Actor{ID: "u-an3", Role: audittest.AN.Role, Cert: 36}
+	c.AddUser(third)
+	c.Case(caseA, audittest.Released)
+	c.Push(c.DSC(audittest.LM, caseA, "case.reopened", map[string]any{"items": []any{"M-1"}, "reason": "The court asked for more."}))
+	for _, p := range [][2]audittest.Actor{{audittest.AN, third}, {third, audittest.AN2}} {
+		c.Push(c.DSC(audittest.TL, caseA, "item.reassigned", map[string]any{"items": []any{"M-1"}, "analyst": p[1].ID},
+			p[0], p[1]))
+	}
+	hash := func(h string) map[string]any { return map[string]any{"alg": "SHA-256", "sha256": h} }
+	const second = "4300261ea7d3fcd16b37c9d46532e99d5e2b662fd8bcf7d57a53141bd408020d"
+	c.Push(c.DSC(audittest.AN2, caseA, "report.signed", map[string]any{"items": []any{"M-1"}, "reports": []any{map[string]any{
+		"mark": "M-1", "report": hash(second), "log": hash(audittest.LogSHA1), "tool": "Autopsy", "tool_version": "4.21.0",
+		"changes": "Adds the deleted messages."}}}))
+	thirdTL := audittest.Actor{ID: third.ID, Role: audittest.TL.Role, Cert: third.Cert}
+	c.Confirm(audittest.LM, c.Propose(audittest.SA, thirdTL, thirdTL.ID, true))
+	e.load(t, c)
+
+	list := map[string]any{"items": []any{map[string]any{"mark": "M-1", "report": hash(second)},
+		map[string]any{"mark": "M-2", "report": hash(audittest.RepSHA2)}}}
+	e.refused(t, c.Make(c.DSC(thirdTL, caseA, "review.approved", list)).Envelope)
+	c.Push(c.DSC(audittest.TL, caseA, "review.approved", list))
+	e.load(t, c)
+}
