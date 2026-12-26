@@ -24,7 +24,7 @@ func writeDecision(ctx context.Context, tx *sql.Tx, c cases.Content, savedAt tim
 	after State) error {
 	switch c.Action {
 	case actionCorrected:
-		return writeCorrection(ctx, tx, c, n, prior)
+		return writeCorrection(ctx, tx, c, n, prior, after)
 	case actionResubmitted:
 		d, err := cases.ParseData(c.Data, savedAt)
 		if err != nil {

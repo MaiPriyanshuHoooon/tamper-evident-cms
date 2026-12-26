@@ -5,7 +5,7 @@ import { useState } from "react";
 import { formatDateTime } from "./format";
 import { Area, Pickone, SignForm, YES_NO, type Errors } from "./forms";
 import { Field, FieldError } from "./intake";
-import { RECORD_FIELDS } from "./labels";
+import { RECORD_FIELDS, SENT_BACK } from "./labels";
 import type { CaseRecord } from "./record";
 import { Card } from "./ui";
 
@@ -169,6 +169,7 @@ export function CorrectionsCard({ data }: { data: CaseRecord }) {
             </span>
           ))}
           <span className="sub">{c.by}, {formatDateTime(c.at)}. Reason: {c.reason}</span>
+          {c.sent_back && <span className="sub"><b>{SENT_BACK}</b></span>}
         </p>
       ))}
     </Card>

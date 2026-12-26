@@ -18,6 +18,9 @@ export const LEGAL_NAMES: Record<string, string> = {
   court: "Forwarding court", police_station: "Police station",
 };
 
+/** Said of a correction that sent its case back (D-77). */
+export const SENT_BACK = "This correction sent the case back to the Team Lead. A new technical review is needed before release.";
+
 export const RECORD_FIELDS: Record<string, string> = {
   offence: "Nature of offence", exam_required: "Examination required", priority_reason: "Reason for the priority",
   due_reason: "Reason for the legal due date", pending_before_2024_07_01: "Pending before 1 July 2024", notes: "Acceptance notes",

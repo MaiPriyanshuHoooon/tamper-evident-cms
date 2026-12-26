@@ -363,6 +363,7 @@ No other block can be corrected.
 - A value is only replaced. A field the block left out cannot be added, and none can be removed.
 - The corrected data must pass the same checks as the first data: the parser of the registration or of the acceptance reads it. So a corrected number is not empty, a corrected date is not after the registration day, and at least one section stays.
 - **Legal details (D-76).** A number and its date are two fields of one reference of the case form (`fir`, `gd`, `order`). A reference that the registration did not hold cannot be added. The case reference, the unit, the IO and the registration day are never corrected. No rule of the form ties the sections to 1 July 2024: which law the certificate follows is the recorded answer `pending_before_2024_07_01` (FR-CRT-02), corrected as its own field.
+- **Back to the technical review (D-77, Q10).** A correction of what identifies a device (the identity item fields above) or of `exam_required`, made while the case is in final review, puts the case back in technical review. The reports and item states stay. The technical review no longer counts: no release before the Team Lead has approved again, or returned items. Every other correction, the legal details included, changes no state. It is worked out from the correction block alone, without a further signature, by the same code on the main server, on the Auditor and at rebuild. The record and the timeline mark that correction and show its old and new value. Who may review or release does not change. Before the technical review there is nothing to undo; after release no record is corrected.
 - **Where old and new value show.** The timeline and the record of the case (all corrections) and the pages that draw them. For the legal details also the court package: `timeline.txt` and the certificate. A package with no such correction reads byte for byte as before.
 - A value that already counts is refused. A MAC address is compared and stored in lower case.
 - A correction is never itself named. To correct it, a new correction names the first block again. The latest counts.
@@ -838,6 +839,7 @@ stateDiagram-v2
   InExamination --> TechReview: every item reported (7)
   TechReview --> InExamination: Team Lead returns items
   TechReview --> FinalReview: Team Lead approves (8)
+  FinalReview --> TechReview: correction of a device's identity or of the examination asked
   FinalReview --> InExamination: Lab Manager returns items
   FinalReview --> Released: Lab Manager releases (9-10)
   Released --> Resealed: every item re-sealed or kept (11)
@@ -872,7 +874,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | any | `case.io_changed` | DSC | Lab Manager and the new IO | The reason. The old IO loses access |
 | any | `secret.revealed` | DSC | The item's analyst | One item, received or verified. §9 |
 | any | `comment.added` | session | Any officer on the case | Free text; changes no record |
-| any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields then any active Lab Manager, named in the data | §3.5. From acceptance until release. No change of state |
+| any | `record.corrected` | DSC | The officer who signed the earlier block; for identity fields then any active Lab Manager, named in the data | §3.5. From acceptance until release. No change of state, but one: in final review, a correction of a device's identity or of `exam_required` puts the case back in technical review |
 | any | `case.reopened` | DSC | Lab Manager | Amended report (FR-WF-16). `{items, reason}`. Released or closed, not on hold; each item had a released report and is reported, re-sealed, returned or kept. The items go to Verified, the case to In examination |
 | — | `case.retention_set` | DSC | Lab Manager | Retention period of a case, from acceptance on; never shortened |
 | — | `erasure.ordered` | DSC, two signatures | Lab Manager, then a Team Lead | Closed case, not on hold; the case becomes erased (section 10.4) |

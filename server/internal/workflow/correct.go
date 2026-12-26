@@ -82,8 +82,9 @@ func correctionSigners(c cases.Content) ([]string, error) {
 }
 
 // writeCorrection writes the new values to the columns the block n changes, and no other, and sets the last block
-// of the case and of each changed item. The notes of the acceptance are in no row.
-func writeCorrection(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, prior *cases.Log) error {
+// of the case and of each changed item. The case takes the state the block leads to, which a correction can change
+// (D-77). The notes of the acceptance are in no row.
+func writeCorrection(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, prior *cases.Log, after State) error {
 	corr, err := cases.ParseCorrection(c.Data)
 	if err != nil {
 		return invalid(err)
@@ -121,8 +122,5 @@ func writeCorrection(ctx context.Context, tx *sql.Tx, c cases.Content, n int64, 
 			return fmt.Errorf("workflow: write correction of %s in case %s: %w", ch.Field, c.Case, err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE cases SET last_block = $2 WHERE case_ref = $1`, c.Case, n); err != nil {
-		return fmt.Errorf("workflow: write case %s: %w", c.Case, err)
-	}
-	return nil
+	return writeCase(ctx, tx, c.Case, n, after)
 }

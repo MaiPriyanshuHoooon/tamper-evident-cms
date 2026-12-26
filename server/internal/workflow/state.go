@@ -71,6 +71,8 @@ type Action struct {
 	Broken []string // the items of a receipt whose seal is broken
 	// Kept are the uploaded files that a release keeps (D-76).
 	Kept []string
+	// Reviewed is true for a correction of what the technical review judged (cases.Correction.Reviewed).
+	Reviewed bool
 }
 
 // Kind tells how the block of an action is made (FR-WF-09, ADR-014).
@@ -359,6 +361,9 @@ func Next(s State, a Action) (State, error) {
 		out.Case = r.toCase
 	}
 	switch {
+	case a.Name == actionCorrected && a.Reviewed && s.Case == CaseFinalReview:
+		// The technical review no longer counts: the Team Lead reviews again before any release (D-77).
+		out.Case = CaseTechReview
 	case a.Name == actionReopened:
 		out.Reopened = make(map[string]ItemState, len(a.Items))
 		for _, m := range a.Items {

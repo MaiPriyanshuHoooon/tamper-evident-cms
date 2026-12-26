@@ -83,7 +83,7 @@ export interface CaseRecord {
   /** Whom an action of several signers may name: an IO for the Lab Manager, a Lab Manager for the IO. */
   officers?: { user_id: string; name: string }[];
   /** Each correction of the record, oldest first, with the values before and after. */
-  corrections?: { corrects: number; reason: string; by: string; at: string; changes: { field: string; mark?: string; old: string; new: string }[] }[];
+  corrections?: { corrects: number; reason: string; by: string; at: string; sent_back?: boolean; changes: { field: string; mark?: string; old: string; new: string }[] }[];
   /** The registration as it counts now, with its corrections. */
   registration: { block: number; mine: boolean; data: { case: SignedCase; documents?: SignedDocument[]; items?: SignedItem[] } };
   /** may_correct: an acting officer signed it and this Lab Manager may now correct it. */

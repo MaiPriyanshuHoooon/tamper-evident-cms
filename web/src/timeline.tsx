@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import type { CheckResult, Timeline } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
-import { LEGAL_NAMES } from "./labels";
+import { LEGAL_NAMES, SENT_BACK } from "./labels";
 import { MAX_ROWS } from "./motion";
 import { href, ROLE_NAMES, type PageId } from "./nav";
 import { Status, type StatusValue } from "./status";
@@ -68,6 +68,7 @@ export function TimelineView({ data }: { data: Timeline }) {
                     {s.correction && (
                       <>
                         <span className="sub">Corrects block #{s.correction.corrects}. Reason: {s.correction.reason}</span>
+                        {s.correction.sent_back && <span className="sub"><b>{SENT_BACK}</b></span>}
                         {s.correction.changes.map((c) => (
                           <span className="sub" key={`${c.mark ?? ""} ${c.field}`}>
                             {c.mark ? `Item ${c.mark}, ` : ""}{LEGAL_NAMES[c.field] ?? c.field.replaceAll("_", " ")}: was <q>{c.old || "empty"}</q>, now <q>{c.new || "empty"}</q>

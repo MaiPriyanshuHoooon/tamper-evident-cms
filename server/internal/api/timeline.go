@@ -65,6 +65,7 @@ type correctionRow struct {
 	Corrects int64       `json:"corrects"`
 	Reason   string      `json:"reason"`
 	Changes  []changeRow `json:"changes"`
+	SentBack bool        `json:"sent_back,omitempty"` // it sent the case back to the technical review (D-77)
 }
 
 type stepRow struct {
@@ -317,7 +318,8 @@ func correctionOf(content blockContent, prior *cases.Log) (*correctionRow, error
 	if err != nil {
 		return nil, err
 	}
-	out := &correctionRow{Corrects: corr.Block, Reason: corr.Reason}
+	out := &correctionRow{Corrects: corr.Block, Reason: corr.Reason,
+		SentBack: workflow.SentBack(cases.Content{Action: "record.corrected", Data: content.Data}, prior)}
 	for n, ch := range corr.Changes {
 		out.Changes = append(out.Changes, changeRow{Field: ch.Field, Mark: ch.Mark, Old: cases.Shown(old[n]), New: cases.Shown(ch.Value)})
 	}

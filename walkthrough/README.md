@@ -76,7 +76,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.16 | Lock PIN shown only through a signed `secret.revealed` block, by the item's analyst | [F4.16-reveal-lock-pin.md](P1-mvp/M4-workflow/F4.16-reveal-lock-pin.md) |
 | 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | [F4.17-uploaded-files-kept.md](P1-mvp/M4-workflow/F4.17-uploaded-files-kept.md) |
 | 🟡 | F4.18 | FIR number, dates, sections, court and police station can be corrected with the second signature of the Lab Manager (Q8, D-76) | [F4.18-correct-legal-details.md](P1-mvp/M4-workflow/F4.18-correct-legal-details.md) |
-| 🟡 | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | not built |
+| 🟡 | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | [F4.19-correction-sends-back.md](P1-mvp/M4-workflow/F4.19-correction-sends-back.md) |
 | ✅ | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | [F4.20-no-review-by-an-earlier-analyst.md](P1-mvp/M4-workflow/F4.20-no-review-by-an-earlier-analyst.md) |
 | ✅ | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | [F4.21-broken-seal.md](P1-mvp/M4-workflow/F4.21-broken-seal.md) |
 | ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | not built |

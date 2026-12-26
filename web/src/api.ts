@@ -442,7 +442,7 @@ export interface Timeline {
     receipt: boolean;
     fingerprint?: string;
     /** On a correction: the block it corrects, why, and each value before and after. */
-    correction?: { corrects: number; reason: string; changes: { field: string; mark?: string; old: string; new: string }[] };
+    correction?: { corrects: number; reason: string; sent_back?: boolean; changes: { field: string; mark?: string; old: string; new: string }[] };
     /** On a reopening: why. On an amended report: what changed. */
     reason?: string;
     changes?: { mark: string; changes: string }[];

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -82,6 +83,14 @@ func init() {
 	for field := range legalFields {
 		identityFields[field] = true
 	}
+}
+
+// Reviewed tells whether any change is of what the technical review judged the reports against: what identifies a
+// device, or the examination asked (D-77).
+func (c Correction) Reviewed() bool {
+	return slices.ContainsFunc(c.Changes, func(ch Change) bool {
+		return ch.Mark != "" && identityFields[ch.Field] || ch.Mark == "" && ch.Field == "exam_required"
+	})
 }
 
 // Identity tells whether any change is of an identity field.

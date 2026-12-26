@@ -47,6 +47,11 @@ func actionOf(c cases.Content) (Action, error) {
 		}
 	}
 	registration := c.Action == actionRegistered || c.Action == actionResubmitted
+	if c.Action == actionCorrected {
+		// Data that cannot be read sends nothing back: checkContent reads it and refuses it.
+		corr, err := cases.ParseCorrection(c.Data)
+		a.Reviewed = err == nil && corr.Reviewed()
+	}
 	if c.Action == actionReleased {
 		for _, raw := range d.Items {
 			var it struct {
@@ -112,6 +117,27 @@ func holdStep(s State, c cases.Content, e ledger.Envelope) (State, bool) {
 		return s, false
 	}
 	return s, true
+}
+
+// SentBack tells whether the block of c, which follows the blocks of prior, is a correction that sent its case back
+// to the Team Lead (D-77): it corrects what the technical review judged, and that review was standing.
+func SentBack(c cases.Content, prior *cases.Log) bool {
+	reviewed := func(c cases.Content) bool {
+		a, err := actionOf(c)
+		return err == nil && a.Reviewed
+	}
+	if !reviewed(c) {
+		return false
+	}
+	for i := len(prior.Blocks) - 1; i >= 0; i-- {
+		switch c := prior.Blocks[i].Content; {
+		case c.Action == actionReviewApproved:
+			return true
+		case c.Action == actionFinalReturned || c.Action == actionReleased || reviewed(c):
+			return false
+		}
+	}
+	return false
 }
 
 // advance moves the state of a case on by one stored block. held is true for a hold block.

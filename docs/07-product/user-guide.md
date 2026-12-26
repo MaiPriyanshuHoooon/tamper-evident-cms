@@ -326,6 +326,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 
 - Nothing else can be corrected. This includes the case reference, the unit, the IO, the registration day, other dates, names, seal numbers, item marks, photographs, fingerprints, priority, decisions and assignments.
 - The old and the new value stay visible: on the case's timeline, on the review pages, and in the court package.
+- **After the technical review:** if you correct what identifies a device, or the examination asked, the case goes back to the Team Lead. It cannot be released until the Team Lead has approved the reports again, or returned them. Other corrections change nothing.
 - You can only replace a value. You cannot add a value that was left empty, or remove one.
 - The new value follows the same rules as at first entry, for example the check digit of an IMEI.
 - To correct a correction, correct the first record again.
@@ -355,6 +356,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
   - **Return for changes:** tick the items, give a reason for each, and sign.
   - You cannot do the final review if you did the technical review.
   - You cannot do it either if you were ever the analyst of an item of the case (you signed its receipt). The page says so and offers no signature. Another Lab Manager, or an officer acting as Lab Manager, does the review.
+  - A case can leave your list and go back to the technical review: the record of a device, or the examination asked, was corrected. The case's timeline shows the old and the new value. It returns to you after the Team Lead has approved again.
   - Under **Files**, select **Report** or **Log** to get a copy of the file of an item. The system checks it against its fingerprint before it gives it to you. The files cannot be opened while the case is on hold.
 - **Court package:** **Court packages** → type the case reference → **Open**. The case's Investigating Officer has the same page.
   - The package is made after the reports are released, and never while the case is on hold.

@@ -31,6 +31,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Checkpoint** [L 05]: the Auditor's signed statement every hour of (number of blocks, Merkle root, time, and the state of its audit log). It also proves the time of a signature [L 12].
 - **Consistency proof** [L 04]: a short proof that a newer ledger tree contains an older one unchanged, i.e. only added to.
 - **Correction**: a new signed record that names an earlier record, gives a new value and states the reason. The earlier record is not changed.
+- **Sent back**: what a correction of a device's identity or of the examination asked does after the technical review. The case goes to the Team Lead again before any release.
 - **Case statement**: what the Auditor signs for one case at an export: the number of blocks, the newest code, the case root, the time and every incident.
 - **Court package**: the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **Draft certificate** (`certificate.txt`): the certificate as the system fills it in from the signed records. What the records do not state is left marked. It is not a certificate until a person completes and signs it.

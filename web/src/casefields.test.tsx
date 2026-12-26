@@ -28,4 +28,11 @@ describe("correcting the legal details", () => {
     for (const want of ["FIR number: was <q>31</q>, now <q>32</q>", "Item A, Model: was <q>X1</q>, now <q>X2</q>", "Misread", "SI Rao"]) expect(page).toContain(want);
     expect(renderToString(<CorrectionsCard data={data} />)).toBe("");
   });
+
+  it("says which correction sent the case back to the Team Lead (D-77)", () => {
+    const one = { corrects: 7, reason: "Misread", by: "SI Rao", at: "2026-12-09T05:00:00Z", changes: [{ field: "exam_required", old: "a", new: "b" }] };
+    const show = (sent_back: boolean) => renderToString(<CorrectionsCard data={{ ...data, corrections: [{ ...one, sent_back }] }} />);
+    expect(show(true)).toContain("sent the case back to the Team Lead");
+    expect(show(false)).not.toContain("sent the case back");
+  });
 });
