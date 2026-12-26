@@ -169,7 +169,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F8.5 | Court wording: “hash-chained, add-only ledger with an independent auditor”, nothing more | [F8.5-court-wording.md](P2-court-and-pilot/M8-court-package/F8.5-court-wording.md) |
 | ✅ | F8.6 | Revocation lists brought in on removable media as a two-person step | [F8.6-revocation-list-import.md](P2-court-and-pilot/M8-court-package/F8.6-revocation-list-import.md) |
 | ✅ | F8.7 | `cms-verify`: offline verifier, one program file | [F8.7-offline-verifier.md](P2-court-and-pilot/M8-court-package/F8.7-offline-verifier.md) |
-| 🟡 | F8.8 | The certificate takes the wording of the Schedule of the Act (section 63, Parts A and B) and of section 65B (D-79) | [F8.8-certificate-words.md](P2-court-and-pilot/M8-court-package/F8.8-certificate-words.md) |
+| ✅ | F8.8 | The certificate takes the wording of the Schedule of the Act (section 63, Parts A and B) and of section 65B (D-79) | [F8.8-certificate-words.md](P2-court-and-pilot/M8-court-package/F8.8-certificate-words.md) |
 | ✅ | F8.9 | Lists of cancelled DSCs of the kinds that the rules for Indian authorities allow are taken; a list for one kind of certificate is never used for the other (Q31, D-79) | [F8.9-lists-of-one-kind.md](P2-court-and-pilot/M8-court-package/F8.9-lists-of-one-kind.md) |
 
 ## P2-court-and-pilot / M9-operations
