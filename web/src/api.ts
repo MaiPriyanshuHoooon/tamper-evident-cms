@@ -70,13 +70,15 @@ export interface Me {
 type ErrorKind = "unreachable" | "signed_out" | "refused" | "not_found" | "rejected" | "server";
 
 export class ApiError extends Error {
+  /** `words` as a function words the message each time it is read, so that it follows the chosen language. */
   constructor(
     readonly kind: ErrorKind,
-    message: string,
+    words: string | (() => string),
     /** The server's fixed code for a refusal of a case endpoint (Cms-Error). */
     readonly code = "",
   ) {
-    super(message);
+    super();
+    Object.defineProperty(this, "message", typeof words === "function" ? { get: words } : { value: words });
   }
 }
 
@@ -141,7 +143,7 @@ export function errorFor(status: number, detail = "", retryAfter: string | null 
   const known = Object.hasOwn(codes, code) ? codes[code] : undefined;
   if (status === 429 && !known) {
     const wait = retryAfter && /^\d+$/.test(retryAfter) ? retryAfter : "";
-    return new ApiError("rejected", wait ? t("Too many tries. Try again after {n} seconds.", { n: wait }) : t("Too many tries. Try again later."));
+    return new ApiError("rejected", () => (wait ? t("Too many tries. Try again after {n} seconds.", { n: wait }) : t("Too many tries. Try again later.")));
   }
   const kind: ErrorKind =
     status === 401 ? "signed_out"
@@ -150,14 +152,13 @@ export function errorFor(status: number, detail = "", retryAfter: string | null 
     : status >= 500 ? "server"
     : "rejected";
   // The server says which field or item it is.
-  if ((code === "draft_lock" || code === "invalid") && detail.trim()) return new ApiError(kind, serverSentence(detail.trim()), code);
-  if (known) return new ApiError(kind, t(known), code);
-  const text = kind === "rejected" && detail.trim() ? `${t(messages.rejected)} ${serverSentence(detail.trim())}` : t(messages[kind]);
-  return new ApiError(kind, text);
+  if ((code === "draft_lock" || code === "invalid") && detail.trim()) return new ApiError(kind, () => serverSentence(detail.trim()), code);
+  if (known) return new ApiError(kind, () => t(known), code);
+  return new ApiError(kind, () => (kind === "rejected" && detail.trim() ? `${t(messages.rejected)} ${serverSentence(detail.trim())}` : t(messages[kind])));
 }
 
 export function asApiError(e: unknown): ApiError {
-  return e instanceof ApiError ? e : new ApiError("unreachable", t(messages.unreachable));
+  return e instanceof ApiError ? e : new ApiError("unreachable", () => t(messages.unreachable));
 }
 
 let csrfToken = "";
@@ -182,7 +183,7 @@ export const stopRequests = () => {
 };
 export const requestsStopped = () => stopped;
 function checkStopped() {
-  if (stopped) throw new ApiError("signed_out", t(messages.signed_out));
+  if (stopped) throw new ApiError("signed_out", () => t(messages.signed_out));
 }
 
 export async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
@@ -203,7 +204,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
       signal,
     });
   } catch {
-    throw new ApiError("unreachable", t(messages.unreachable));
+    throw new ApiError("unreachable", () => t(messages.unreachable));
   }
   checkStopped();
   if (res.status === 401 && !MAY_BE_SIGNED_OUT.test(path)) sessionEnded();
@@ -212,7 +213,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   if (res.status === 204) return (res.headers.get("Cms-Lock") ?? undefined) as T;
   // A page that is not JSON means the endpoint is not there.
   if (!res.headers.get("Content-Type")?.includes("application/json")) {
-    throw new ApiError("not_found", t(messages.not_found));
+    throw new ApiError("not_found", () => t(messages.not_found));
   }
   return (await res.json()) as T;
 }
@@ -230,7 +231,7 @@ export async function reportBytes(caseRef: string, mark: string, signal: AbortSi
     res = await fetch(path, { credentials: "same-origin", cache: "no-store", signal });
     if (res.ok) bytes = await res.blob();
   } catch {
-    throw new ApiError("unreachable", t(messages.unreachable));
+    throw new ApiError("unreachable", () => t(messages.unreachable));
   }
   checkStopped();
   if (bytes) return bytes;

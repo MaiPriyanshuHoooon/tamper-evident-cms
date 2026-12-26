@@ -6,6 +6,7 @@ import type { CheckResult, Timeline } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
 import { LEGAL_NAMES, SENT_BACK } from "./labels";
+import { serverSentence } from "./serverWords";
 import { MAX_ROWS } from "./motion";
 import { href, ROLE_NAMES, type PageId } from "./nav";
 import { Status, type StatusValue } from "./status";
@@ -120,7 +121,7 @@ export function TimelineView({ data }: { data: Timeline }) {
             rowKey={(r) => `${r.step} ${r.action}`}
             columns={[
               { head: t("Step"), cell: (r) => r.step },
-              { head: t("Action"), cell: (r) => r.action },
+              { head: t("Action"), cell: (r) => serverSentence(r.action) },
               { head: t("Status"), cell: (r) => (r.state === "progress" ? <Status kind="progress" label={t("In progress")} /> : <Status kind="waiting" label={t("Awaiting")} />) },
             ]}
           />

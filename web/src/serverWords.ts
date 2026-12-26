@@ -44,6 +44,15 @@ export const SERVER_SENTENCES = [
   m("flight mode"),
   m("shielded bag"),
   m("none"),
+  // Refusals shown after "The server did not accept this." (refuse.go, setup.go).
+  m("A maintenance window is open. No action can be saved until it ends."),
+  m("This list has the Super Admin's signature. A Lab Manager must confirm it."),
+  m("give user.proposed with a record, or user.confirmed with a proposal"),
+  m("this step has expired or was already sent; prepare it again"),
+  // The steps still ahead of a case in its custody history (timeline.go).
+  m("Correct the case and submit it again"), m("Acceptance by the Lab Manager"), m("Assignment to an analyst"),
+  m("Receipt and imaging of the items"), m("Examination report"), m("Final review and release"), m("Download of the report"),
+  m("Re-sealing of the items"), m("Return of the items to the officer"),
   // The change of the Auditor server's key (keychange.go).
   m("Records wait for their receipts. Release the holds first, then prepare the change."),
   // The checks of one case on the Auditor server (verify.go).
@@ -138,6 +147,7 @@ export const SERVER_SENTENCES = [
 
 /** Sentences with a changing part, by the names their blanks have in the Hindi text. */
 const PATTERNS: [RegExp, string, string[]][] = [
+  [/^the password must have at least (\d+) characters and at most (\d+) bytes$/, m("the password must have at least {min} characters and at most {max} bytes"), ["min", "max"]],
   [/^Work goes on, signatures missing\. Incidents open: (\d+)\. See Alerts\.$/, m("Work goes on, signatures missing. Incidents open: {n}. See Alerts."), ["n"]],
   [/^On hold since (.+) IST\. Incidents open: (\d+)\. See Alerts\.$/, m("On hold since {time} IST. Incidents open: {n}. See Alerts."), ["time", "n"]],
   [/^Re-sealed, seal no\. (.+)\. Collect it from the laboratory\.$/, m("Re-sealed, seal no. {seal}. Collect it from the laboratory."), ["seal"]],

@@ -18,6 +18,6 @@ Priyanshu approved screens in Hindi as well as in English (I6, D-80). Signed and
 - A new text in a page needs its Hindi in the same change, or the test fails.
 - A change of the English text changes the key: its Hindi moves with it.
 - A sentence that the server changes or adds is shown in English until it is added to `serverWords.ts`.
-- A message that is already on the screen keeps its language until the page makes it again.
+- A message under a button keeps its language until the page makes it again. A refusal that fills the page follows the switch of language.
 - The Hindi of all pages is loaded with them, also for a reader of English.
 - A third language would need a list of languages instead of the one file.
