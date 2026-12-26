@@ -124,7 +124,8 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **What:** a file larger than 8 MiB is sent in parts and goes on where it stopped, also after the page is opened again. The parts wait in a folder that is not evidence (`upload_folder`). The write-once store gets the file only when it is complete and its fingerprint matches.
 - **Limits (ADR-050):** 5 unfinished uploads for an officer, 100 GiB for all together, removed 24 hours after the last part.
 - **Seen to work:** a file of 300 MB in Chromium, with the connection cut once and the page loaded again once.
-- **For the review:** a part that arrived is not in the audit log; start, end and every refusal are. Parts of an erased case stay until they are a day old.
+- **Audit log:** every part gives an entry (FR-LOG-01), about 130 for each GiB. It was left out at first; an existing test found it.
+- **For the review:** parts of an erased case stay until they are a day old.
 - **At an update of a site:** the new `cms-server.service` must be copied, or large uploads fail (installation guide).
 
 ### [ ] M5 · F5.16 and F5.17 — `feat(reminders): tell each officer on the first page what waits and can be acted on`, `feat(figures): charts on the figures of a month and a monthly report to print`

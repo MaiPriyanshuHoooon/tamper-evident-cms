@@ -34,8 +34,8 @@ func (u *uploads) routes() []Route {
 	roles := []auth.Role{auth.IO, auth.LabManager, auth.Analyst} // those of POST /api/files
 	return []Route{
 		{Method: "POST", Path: "/api/uploads", Acting: true, Roles: roles, Handle: u.start},
-		// Quiet: a part changes no record and a large file has thousands of them. A refused part is in the audit log.
-		{Method: "POST", Path: "/api/uploads/{id}/part", Quiet: true, Acting: true, Roles: roles, Handle: u.part},
+		// Every part gives an entry of the audit log (FR-LOG-01): about 130 for each GiB.
+		{Method: "POST", Path: "/api/uploads/{id}/part", Acting: true, Roles: roles, Handle: u.part},
 		{Method: "POST", Path: "/api/uploads/{id}/finish", Acting: true, Roles: roles, Handle: u.finish},
 	}
 }

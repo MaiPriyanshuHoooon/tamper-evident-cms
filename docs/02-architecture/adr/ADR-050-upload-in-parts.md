@@ -25,7 +25,7 @@ An officer's file can be many GiB. It was sent in one request. A broken connecti
 | The disk is full | A plain message. The parts already safe stay |
 
 ## Consequences
-- A successful part is not in the audit log: it changes no record, and one file has thousands of parts. The start, the end and every refusal are.
+- Every part gives an entry of the audit log, like every request that acts (FR-LOG-01): about 130 for each GiB.
 - A small file is sent in one request, as before, and that request does not look at holds. The action that would name the file is refused.
 - The locks are in the memory of one `cms-server`. `limit:` one server process for one folder.
 - The folder holds evidence bytes for a short time. It needs the same disk encryption as the server.
