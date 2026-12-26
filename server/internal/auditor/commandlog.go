@@ -173,13 +173,13 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 			now, l.Time, l.Account, l.Address, l.session, l.number, l.Program, l.SQLState, l.Command, notice,
 			db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command), notFull).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) { // sent again: it must be what is kept, as with a recording (takePart)
+			// Only what comes from the line is compared. The marks are worked out here, and a later release, or
+			// one that adds a mark, can work them out otherwise.
 			var same bool
 			if err := tx.QueryRowContext(ctx, `SELECT account = $4 AND address = $5 AND program = $6 AND result = $7
-					AND command = $8 AND migration = $9 AND touches = $10 AND unreadable = $11
-					AND not_full = $12
+					AND command = $8
 				FROM public.db_log WHERE session = $1 AND line = $2 AND time = $3`,
-				l.session, l.number, l.Time, l.Account, l.Address, l.Program, l.SQLState, l.Command,
-				db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command), notFull).Scan(&same); err != nil {
+				l.session, l.number, l.Time, l.Account, l.Address, l.Program, l.SQLState, l.Command).Scan(&same); err != nil {
 				return fmt.Errorf("auditor: compare a log line: %w", err)
 			}
 			if same {
