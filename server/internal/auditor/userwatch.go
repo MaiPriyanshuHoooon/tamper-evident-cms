@@ -6,6 +6,7 @@ package auditor
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"slices"
@@ -20,16 +21,21 @@ import (
 // AlertAuditorChanged is a change to the record of a user who is, or was, an Auditor.
 const AlertAuditorChanged = "auditor_changed"
 
-// AlertCertificateAndReset is one account with a new certificate and a reset of its sign-in within 7 days.
+// AlertCertificateAndReset is one account with a new certificate and, within 7 days, a reset of its sign-in (either
+// first) or a new password or authenticator set by its officer (after the certificate).
 const AlertCertificateAndReset = "certificate_and_reset"
 
 // AlertSecondSetUp is a password and authenticator set up again with no reset between.
 const AlertSecondSetUp = "second_setup"
 
-// takeoverWindow is how close a new certificate and a reset of one account are to be an alert.
+// takeoverWindow is how close a new certificate and new sign-in secrets of one account are to be an alert.
 const takeoverWindow = 7 * 24 * time.Hour
 
-// userAlerts raises the alerts of block b, which tx has just stored, if it confirms a change of a user.
+// actionRenewed is the block of an officer's own new password or authenticator.
+const actionRenewed = "account.renewed"
+
+// userAlerts raises the alerts of block b, which tx has just stored, if it confirms a change of a user or says that
+// an officer set a new password or authenticator.
 //
 // limit: every block of no case is read again for each of them. They are few.
 func (a *Auditor) userAlerts(ctx context.Context, tx *sql.Tx, b ledger.Block) error {
@@ -45,7 +51,7 @@ func (a *Auditor) userAlerts(ctx context.Context, tx *sql.Tx, b ledger.Block) er
 		return err
 	}
 	if len(changes) == 0 || changes[len(changes)-1].Block != b.N {
-		return nil // the block confirms no change of a user
+		return a.renewalAlert(ctx, tx, b, changes)
 	}
 	c, earlier := changes[len(changes)-1], changes[:len(changes)-1]
 	auditor := string(auth.Auditor)
@@ -63,6 +69,39 @@ func (a *Auditor) userAlerts(ctx context.Context, tx *sql.Tx, b ledger.Block) er
 	}
 	if slices.ContainsFunc(earlier, other) {
 		return a.changeAlert(ctx, tx, AlertCertificateAndReset, c, "a new certificate and a reset of sign-in within 7 days")
+	}
+	return nil
+}
+
+// renewalAlert raises the alert of block b if it is account.renewed of a user whose certificate was replaced no
+// more than takeoverWindow before: whoever holds the new token sets the next secret with it.
+func (a *Auditor) renewalAlert(ctx context.Context, tx *sql.Tx, b ledger.Block, changes []users.Change) error {
+	e, err := ledger.ParseEnvelope(b.Envelope)
+	if err != nil {
+		return fmt.Errorf("auditor: read block %d: %w", b.N, err)
+	}
+	var c struct {
+		Action, Actor string
+		Data          struct {
+			Factor string `json:"factor"`
+		}
+	}
+	if err := json.Unmarshal(e.Content, &c); err != nil {
+		return fmt.Errorf("auditor: read block %d: %w", b.N, err)
+	}
+	if c.Action != actionRenewed {
+		return nil
+	}
+	for _, earlier := range slices.Backward(changes) {
+		if earlier.UserID == c.Actor && earlier.NewCertSHA256 != "" && e.SavedAt.Sub(earlier.At) <= takeoverWindow {
+			reason := fmt.Sprintf("a new certificate in block %d and a new %s set in block %d within 7 days: user %s, role %s",
+				earlier.Block, c.Data.Factor, b.N, earlier.UserID, earlier.Role)
+			if _, err := a.raise(ctx, tx, AlertCertificateAndReset, nil, reason); err != nil {
+				return err
+			}
+			log.Printf("cms-auditor: alert: %s", reason)
+			return nil
+		}
 	}
 	return nil
 }

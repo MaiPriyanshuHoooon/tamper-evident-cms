@@ -184,7 +184,7 @@ export const HI: Record<string, string> = {
   "A record waited too long for its receipt": "एक रिकॉर्ड को रसीद के लिए बहुत देर प्रतीक्षा करनी पड़ी",
   "The stored files have not been checked": "रखी गई फ़ाइलों की जाँच नहीं हुई है",
   "The record of an Auditor was changed": "किसी ऑडिटर का रिकॉर्ड बदला गया",
-  "A new certificate and a reset of sign-in within 7 days": "7 दिनों के भीतर नया सर्टिफ़िकेट और साइन-इन का रीसेट",
+  "A new certificate and a reset or change of sign-in within 7 days": "7 दिनों के भीतर नया सर्टिफ़िकेट और साइन-इन का रीसेट या बदलाव",
   "A password was set up again without a reset": "बिना रीसेट के पासवर्ड दोबारा सेट किया गया",
   "Alert": "अलर्ट",
   "Whole ledger": "पूरा लेजर",

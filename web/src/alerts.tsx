@@ -34,7 +34,7 @@ const KINDS: Record<string, string> = {
   receipt_overdue: m("A record waited too long for its receipt"),
   files_overdue: m("The stored files have not been checked"),
   auditor_changed: m("The record of an Auditor was changed"),
-  certificate_and_reset: m("A new certificate and a reset of sign-in within 7 days"),
+  certificate_and_reset: m("A new certificate and a reset or change of sign-in within 7 days"),
   second_setup: m("A password was set up again without a reset"),
 };
 
