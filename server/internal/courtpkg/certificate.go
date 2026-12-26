@@ -203,8 +203,9 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 			}
 			for _, r := range d.Receipts {
 				if it := byMark[r.Mark]; it != nil && r.Seal.Intact != nil && !*r.Seal.Intact {
-					it.seal = fmt.Sprintf("Seal found broken at receipt, with the registered number (block %d of the case). "+
-						"Note of the analyst: %s.", b.CaseSeq, strings.TrimSuffix(Clean(r.Seal.Note), "."))
+					// A later analyst can find it broken again: what was found and decided before stays.
+					it.seal = strings.TrimSpace(it.seal + fmt.Sprintf(" Seal found broken at receipt, with the registered number "+
+						"(block %d of the case). Note of the analyst: %s.", b.CaseSeq, strings.TrimSuffix(Clean(r.Seal.Note), ".")))
 				}
 				if it := byMark[r.Mark]; it != nil && r.Fingerprint != nil {
 					it.hash = r.Fingerprint.Computed.SHA256
