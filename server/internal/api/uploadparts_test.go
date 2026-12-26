@@ -260,10 +260,24 @@ func TestUploadParts_AllUnfinishedUploadsTogetherHaveALimit(t *testing.T) {
 	cfg := w.config()
 	cfg.MaxUpload = 0
 	w.serve(cfg)
-	for i := range 5 { // 100 GiB are spoken for
-		w.began(uIO, sending{"", strconv.Itoa(i), 20 << 30, shaABC})
+	for i, who := range []string{uIO, uIO, uAN, uAN, uLM} { // 100 GiB are spoken for
+		w.began(who, sending{"", strconv.Itoa(i), 20 << 30, shaABC})
 	}
 	w.wantError(w.begin(uIO2, sending{"", "one more", 100, shaABC}), http.StatusInsufficientStorage, "uploads_full", "over the total")
+}
+
+// One officer cannot take the whole room by stating sizes: 40 GiB together, two of the largest files (D-83).
+func TestUploadParts_OneOfficersUnfinishedUploadsHaveALimit(t *testing.T) {
+	w := newWorld(t)
+	cfg := w.config()
+	cfg.MaxUpload = 0
+	w.serve(cfg)
+	for _, name := range []string{"a.dd", "b.dd"} {
+		w.began(uIO, sending{"", name, 20 << 30, shaABC})
+	}
+	w.wantError(w.begin(uIO, sending{"", "c.dd", 1, shaABC}), http.StatusTooManyRequests, "uploads_own_full", "over the officer's limit")
+	w.began(uIO, sending{"", "a.dd", 20 << 30, shaABC}) // one of them goes on
+	w.began(uIO2, sending{"", "c.dd", 1, shaABC})       // another officer is not held back
 }
 
 func TestUploadParts_TwoTabsAtOnce(t *testing.T) {

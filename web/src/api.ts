@@ -119,6 +119,7 @@ const codes: Record<string, string> = {
   upload_incomplete: m("The file is not complete on the server. Attach it again."),
   too_many_uploads: m("Too many files are waiting half sent. Pick one of them again to finish it. A half-sent file is removed after one day."),
   uploads_full: m("The server has no room for more half-sent files now. Try again later, or tell your administrator."),
+  uploads_own_full: m("Your half-sent files leave no room for this one. Pick one of them again to finish it. A half-sent file is removed after one day."),
   disk_full: m("The server's disk is full, so the file was not taken. Tell your administrator."),
   check_failed: m("This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager."),
   no_auditor: m("The Auditor server cannot be reached. Reports, court packages, alerts and releases of a hold need it. Try again later."),

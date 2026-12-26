@@ -73,6 +73,7 @@ var (
 	uploadIncomplete = refusal{http.StatusConflict, "upload_incomplete", "The file is not complete on the server."}
 	uploadsMany      = refusal{http.StatusTooManyRequests, "too_many_uploads", "Too many files are waiting half sent."}
 	uploadsFull      = refusal{http.StatusInsufficientStorage, "uploads_full", "The server has no room for more half-sent files now."}
+	uploadsOwnFull   = refusal{http.StatusTooManyRequests, "uploads_own_full", "The officer's half-sent files leave no room for this one."}
 	diskFull         = refusal{http.StatusInsufficientStorage, "disk_full", "The server's disk is full. Tell your administrator."}
 	noList           = refusal{http.StatusUnprocessableEntity, "revocation_list", "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."}
 )
@@ -91,6 +92,7 @@ var refusals = []struct {
 	{partial.ErrLong, tooLarge},
 	{partial.ErrMany, uploadsMany},
 	{partial.ErrFull, uploadsFull},
+	{partial.ErrLarge, uploadsOwnFull},
 	{workflow.ErrCheckFailed, checkFailed},
 	{workflow.ErrHeld, caseOnHold},
 	{workflow.ErrWindow, inMaintenance},

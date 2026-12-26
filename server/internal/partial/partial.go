@@ -27,14 +27,16 @@ import (
 const (
 	// PartSize is the size of every part but the last.
 	PartSize = 8 << 20
-	// MaxPerUser is how many unfinished uploads one officer may have, MaxTotal how large all of them may be
-	// together, by their stated sizes. MaxAge after its last part an upload is removed; one of which nothing has
+	// MaxPerUser is how many unfinished uploads one officer may have, MaxPerOfficer how large they may be together
+	// (two of the largest files, so that one officer cannot take the room of all), MaxTotal how large all uploads
+	// of all officers may be, each by the stated sizes. MaxAge after its last part an upload is removed; one of which nothing has
 	// arrived already after EmptyAge, as it takes room from everybody by a stated size alone.
 	// limit: fixed ceilings; raise them here if the laboratory needs more.
-	MaxPerUser = 5
-	MaxTotal   = 100 << 30
-	MaxAge     = 24 * time.Hour
-	EmptyAge   = time.Hour
+	MaxPerUser    = 5
+	MaxPerOfficer = 40 << 30
+	MaxTotal      = 100 << 30
+	MaxAge        = 24 * time.Hour
+	EmptyAge      = time.Hour
 )
 
 var (
@@ -45,6 +47,7 @@ var (
 	ErrLong   = errors.New("partial: the part is longer than it may be")
 	ErrMany   = errors.New("partial: the officer has too many unfinished uploads")
 	ErrFull   = errors.New("partial: the unfinished uploads are too large together")
+	ErrLarge  = errors.New("partial: the officer's unfinished uploads are too large together")
 )
 
 // Info says which upload it is. SHA256 is what the officer's side states; the store proves it at the end.
@@ -203,7 +206,7 @@ func (s *Store) room(info Info) error {
 	if err != nil {
 		return err
 	}
-	own, total := 0, info.Size
+	own, ownSize, total := 0, info.Size, info.Size
 	for _, id := range ids {
 		u, err := s.Get(id)
 		if errors.Is(err, ErrGone) {
@@ -214,12 +217,15 @@ func (s *Store) room(info Info) error {
 		}
 		if u.User == info.User {
 			own++
+			ownSize += u.Size
 		}
 		total += u.Size
 	}
 	switch {
 	case own >= MaxPerUser:
 		return ErrMany
+	case ownSize > MaxPerOfficer:
+		return ErrLarge
 	case total > MaxTotal:
 		return ErrFull
 	}

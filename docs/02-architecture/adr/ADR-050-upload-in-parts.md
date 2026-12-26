@@ -12,7 +12,7 @@ An officer's file can be many GiB. It was sent in one request. A broken connecti
 - The server says how much it has. A part must start there and have exactly the expected length.
 - At the end the store reads the whole file, works out SHA-256 and takes it only if it is the stated one. The role and a hold are checked at every step; size, kind and fingerprint at the end.
 - **No running fingerprint.** The store hashes the whole file anyway, so no hash state is saved between parts. Cost: the end of a large upload takes as long as reading and copying the file, and the disk holds it twice for that time.
-- Limits: 5 unfinished uploads for one officer, 100 GiB together by stated size, removed one day after the last part, and after one hour when nothing of it has arrived.
+- Limits: 5 unfinished uploads and 40 GiB for one officer (two of the largest files), 100 GiB for all together by stated size, removed one day after the last part, and after one hour when nothing of it has arrived.
 - The page's Stop drops the officer's own upload (`POST /api/uploads/{id}/stop`), so it holds no room.
 - One request at a time works on one upload; another gets "busy" and tries again.
 
