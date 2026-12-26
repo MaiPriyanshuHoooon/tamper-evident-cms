@@ -26,7 +26,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: 2026-12-24, all 11 findings fixed ([record](../../docs/08-reviews/M9-operations.md))
-- Security audit: not run
+- Security audit: 2026-12-26, blocked by its blocking findings, which are fixed; no second audit is recorded ([record](../../docs/08-reviews/M9-operations.md))
 
 ## Notes
 - **F9.5 was added on 2026-12-24:** the trial installation restored an older backup. The Auditor had every later record, named them as missing and held the ledger, but nothing could bring them back (G-04, G-05 ask for a restore from the Auditor's copy).

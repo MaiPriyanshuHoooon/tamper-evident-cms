@@ -25,8 +25,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ⬜ | E.7 | Priyanshu's final review of `REVIEW.md` | — | Every entry ticked | — |
 
 ## Module review
-- Code review: not run
-- Security audit: not run
+- Code review (E.3, the whole system): 2026-12-26, PASS with no blocking finding ([record](../../docs/08-reviews/E-whole-system.md))
+- Security audit (E.3, the whole system): 2026-12-26, two blocking findings, fixed; the fixes were not audited a second time ([record](../../docs/08-reviews/E-whole-system.md))
 
 ## Notes
 _None yet._

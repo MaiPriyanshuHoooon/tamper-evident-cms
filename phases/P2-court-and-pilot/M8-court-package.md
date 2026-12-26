@@ -27,7 +27,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F8.9 | Lists of cancelled DSCs of the kinds that the rules for Indian authorities allow are taken; a list for one kind of certificate is never used for the other (Q31, D-79) | — | A list for user certificates only is taken for officers and never for an authority | `feat(revocation): a list for user certificates or authority certificates only is taken and used for its own kind (F8.9)` |
 
 ## Module review
-- Code review: three blocking findings, being fixed (`docs/08-reviews/M8-court-package.md`)
+- Code review: three blocking findings, fixed (`docs/08-reviews/M8-court-package.md`)
 - Security audit: one blocking finding, fixed; PASS (`docs/08-reviews/M8-court-package.md`)
 
 ## Notes

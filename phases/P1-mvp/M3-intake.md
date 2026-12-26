@@ -28,8 +28,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F3.10 | Submit with one DSC signature → one ledger block for the case and all its items | FR-CASE-03 | MVP scenario step 1 passes | `feat(cases): submit a case and all items as one signed block; case tables rebuilt from blocks` |
 
 ## Module review
-- Code review: not run
-- Security audit: not run
+- Code review: 2026-12-15, FAIL with 2 blocking findings (B1, B2), both fixed ([record](../../docs/08-reviews/M3-intake.md))
+- Security audit: 2026-12-15, FAIL with 3 blocking findings (S1 to S3), fixed; PASS after the re-audit ([record](../../docs/08-reviews/M3-intake.md))
 
 ## Notes
 - F3.1: the 256 MiB memory test runs in `make test`; the SRS 10 GB test is run by hand before a release. FR-ITEM-03 stays *planned* in the technical specification until the upload endpoint uses the store. True write-once (no delete even by an administrator) is the NAS (ADR-012).

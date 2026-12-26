@@ -39,7 +39,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: 2026-12-24, all 24 findings fixed ([record](../../docs/08-reviews/M5-screens.md))
-- F5.10 to F5.14 were added on 2026-12-25 and are reviewed and audited together when built
+- F5.10 to F5.20 were added later and were reviewed and audited together: blocking findings, fixed ([record](../../docs/08-reviews/added-features.md))
 - Security audit: passed 2026-12-24, no blocking finding; its 8 smaller ones fixed
 
 ## Notes

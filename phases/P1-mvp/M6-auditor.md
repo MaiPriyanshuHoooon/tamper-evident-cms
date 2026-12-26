@@ -40,8 +40,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: four blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)
-- F6.19 and F6.20 were added on 2026-12-25 and are reviewed and audited together when built
-- Security audit: three blocking findings, fixed; PASS for F6.1 to F6.16. F6.17 and F6.18 are looked at when they are built (`docs/08-reviews/M6-auditor.md`)
+- F6.19 to F6.21 were added later and were reviewed and audited together: blocking findings, fixed (`docs/08-reviews/added-features.md`)
+- Security audit: three blocking findings, fixed; PASS for F6.1 to F6.16. F6.17 and F6.18: three blocking findings, fixed (`docs/08-reviews/M6-auditor.md`)
 
 ## Notes
 - From the M4 audit: S12 (recalculate the fingerprints of the released reports, and of an uploaded file at receipt) belongs to F6.8. S13 (compare the working rows with the ledger before each save, SDS §3.3 step 4) comes at the latest with F6.3.

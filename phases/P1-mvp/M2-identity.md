@@ -29,7 +29,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 ## Module review
 - Code review: first parts passed (`docs/08-reviews/M2-identity.md`); the finished module: one blocking finding, fixed; PASS
-- Security audit: 2026-12-24, one blocking finding, accepted as a risk with an alert (Q40); the others fixed on 2026-12-25 ([record](../../docs/08-reviews/M2-identity.md)). F2.10 is audited with the other new parts
+- Security audit: 2026-12-24, one blocking finding, accepted as a risk with an alert (Q40); the others fixed on 2026-12-25 ([record](../../docs/08-reviews/M2-identity.md)). F2.10 was reviewed and audited with the features added later ([record](../../docs/08-reviews/added-features.md))
 
 ## Notes
 - The officer is told of a change of the own account at the next sign-in, and the Auditor sees every change of a user (FR-ADM-04).
