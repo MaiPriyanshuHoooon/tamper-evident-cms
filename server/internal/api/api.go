@@ -20,6 +20,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/partial"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 )
@@ -31,7 +32,7 @@ const CookieName = "__Host-cms_session"
 // lookupWait is how long the look-up of a session may take.
 const lookupWait = 10 * time.Second
 
-// Route is one endpoint. A route is either Public or lists the roles allowed. A Quiet route changes nothing and
+// Route is one endpoint. A route is either Public or lists the roles allowed. A Quiet route changes no record and
 // shows no case: its use is not in the audit log. A refusal on it is.
 type Route struct {
 	Method string
@@ -60,6 +61,8 @@ type Config struct {
 	// built-in limit.
 	Files     *storage.Store
 	MaxUpload int64
+	// Parts holds the large files that are on their way in parts. Without it they are not taken.
+	Parts *partial.Store
 	// LockKey seals and opens device lock PINs. AuditorKey checks the Auditor's receipts.
 	LockKey    secrets.Key
 	AuditorKey *ecdsa.PublicKey
@@ -122,6 +125,7 @@ func Routes(cfg Config) []Route {
 		{Method: "GET", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.list},
 		{Method: "GET", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.read},
 	}...)
+	routes = append(routes, up.routes()...)
 	routes = append(routes, l.filesRoutes()...)
 	routes = append(routes, a.listRoutes()...)
 	routes = append(routes, l.courtRoutes()...)

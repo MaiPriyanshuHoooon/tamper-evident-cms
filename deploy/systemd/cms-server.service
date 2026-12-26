@@ -9,6 +9,9 @@ Wants=network-online.target
 [Service]
 User=cms
 ExecStart=/opt/cms/cms-server serve -config /etc/cms/cms-server.json
+# Where large files wait until they are complete: /var/lib/cms-uploads. Nobody but the server reads them.
+StateDirectory=cms-uploads
+StateDirectoryMode=0700
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=60

@@ -1,0 +1,61 @@
+// A large file goes up in parts (F5.20, ADR-050). When the connection breaks, the page waits and goes on by itself.
+// After the page is loaded again, picking the same file goes on too: the server says what it already has.
+import { ApiError, finishUpload, sendUploadPart, startUpload } from "./api";
+import type { OnProgress } from "./signer";
+
+/** A file of this size or less is sent in one request. It is the size of one part (server/internal/partial). */
+export const PART_SIZE = 8 << 20;
+
+// How long one part, and the last step, may take before the connection is taken to be dead.
+const PART_MS = 5 * 60 * 1000;
+const FINISH_MS = 60 * 60 * 1000;
+// A fault of the server with no words of its own is tried this often: a restart is over long before.
+const FAULTS = 20;
+
+const stopped = () => new ApiError("rejected", "Stopped. No file was taken. Pick the same file again to go on.");
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      globalThis.removeEventListener?.("online", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done);
+    globalThis.addEventListener?.("online", done);
+  });
+}
+
+export async function uploadInParts(ref: string, name: string, bytes: Blob, sha256: string, signal: AbortSignal, onProgress?: OnProgress) {
+  const file = { name, size: bytes.size, sha256, type: bytes.type || "application/octet-stream" };
+  const within = (ms: number) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+  const at = (sent: number, waiting?: boolean) => onProgress?.({ read: sent, of: bytes.size, sending: true, waiting });
+  let sent = 0;
+  let failed = 0;
+  let faults = 0;
+  for (;;) {
+    if (signal.aborted) throw stopped();
+    try {
+      const upload = await startUpload(ref, file, within(FINISH_MS));
+      if (upload.sha256) return { sha256: upload.sha256 };
+      for (sent = upload.received; sent < bytes.size; ) {
+        at(sent);
+        sent = (await sendUploadPart(upload.id, sent, bytes.slice(sent, sent + upload.part_size), within(PART_MS))).received;
+        failed = faults = 0;
+      }
+      at(sent);
+      return await finishUpload(upload.id, within(FINISH_MS));
+    } catch (e) {
+      if (signal.aborted) throw stopped();
+      if (!(e instanceof ApiError)) throw e;
+      // Another window, or an upload that was removed or finished meanwhile: ask again what the server has.
+      const elsewhere = e.code === "upload_busy" || e.code === "upload_offset" || e.code === "upload_gone";
+      const lost = e.kind === "unreachable" || (e.kind === "server" && !e.code && ++faults <= FAULTS);
+      if (!elsewhere && !lost) throw e;
+      if (lost) at(sent, true);
+      await pause(lost ? Math.min(2000 * 2 ** failed++, 15000) : 1000, signal);
+    }
+  }
+}

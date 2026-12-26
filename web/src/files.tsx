@@ -4,9 +4,11 @@ import { useRef, useState, type MouseEvent } from "react";
 import { ApiError, request, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { markTyped } from "./leave";
+import { parseHash } from "./nav";
 import type { Attached } from "./intakeData";
 import { ensureSitting, failureText, useLeaveSignal } from "./sign";
 import { fileBytes, pickFile, type OnProgress, type Progress } from "./signer";
+import { PART_SIZE, uploadInParts } from "./upload";
 
 /**
  * Opens the pick in the signing program. The question to the server first makes the sign-in's idle time count
@@ -20,7 +22,11 @@ async function pickInProgram(signal: AbortSignal, onProgress?: OnProgress) {
 
 export async function attachFile(signal: AbortSignal, onProgress?: OnProgress): Promise<Attached> {
   const picked = await pickInProgram(signal, onProgress);
-  const stored = await uploadFile(picked.name, await fileBytes(picked, signal), picked.sha256);
+  const bytes = await fileBytes(picked, signal);
+  // The case or draft of the page; a case that is not saved yet has none.
+  const stored = bytes.size > PART_SIZE
+    ? await uploadInParts(parseHash(globalThis.location?.hash ?? "").ref ?? "", picked.name, bytes, picked.sha256, signal, onProgress)
+    : await uploadFile(picked.name, bytes, picked.sha256);
   if (stored.sha256 !== picked.sha256) {
     throw new ApiError("rejected", "The server's fingerprint differs from the one on this computer. The file was not attached.");
   }
@@ -48,9 +54,12 @@ export function RemoveFile({ name, onRemove }: { name: string; onRemove: () => v
   );
 }
 
-/** What stands beside the button while a file is picked and read. */
+/** What stands beside the button while a file is picked, read and sent. */
 export const readingWords = (p: Progress | null) =>
-  p ? `Reading the file: ${fileSize(p.read)} of ${fileSize(p.of)}.` : "Pick the file in the signing program's window.";
+  !p ? "Pick the file in the signing program's window."
+  : p.waiting ? `Waiting for the connection. ${fileSize(p.read)} of ${fileSize(p.of)} sent. It goes on by itself.`
+  : p.sending && p.read >= p.of ? "Sent. The server is checking the file."
+  : `${p.sending ? "Sending" : "Reading"} the file: ${fileSize(p.read)} of ${fileSize(p.of)}.`;
 
 /** `text` is the short visible word; `label` still names the button for screen readers. */
 export function PickFile({ label, text, read = attachFile, onPicked }: {
@@ -87,7 +96,8 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
         // Left the screen: nothing to show. Cancelled on the page: the button works again.
         if (left.aborted) return;
         setBusy(false);
-        setError(controller.signal.aborted ? "Stopped. No file was taken." : failureText(e));
+        // Stopping while the file is sent says that picking it again goes on.
+        setError(controller.signal.aborted && !(e instanceof ApiError) ? "Stopped. No file was taken." : failureText(e));
       },
     );
   };
@@ -100,8 +110,8 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
       <span className="action-message" role="status">{busy ? readingWords(progress) : error}</span>
       {busy && progress && (
         <>
-          <progress value={progress.read} max={progress.of || 1} aria-label="Reading the file" />
-          <button type="button" className="btn" onClick={() => stop.current?.abort()}>Cancel reading</button>
+          <progress value={progress.read} max={progress.of || 1} aria-label={progress.sending ? "Sending the file" : "Reading the file"} />
+          <button type="button" className="btn" onClick={() => stop.current?.abort()}>{progress.sending ? "Stop sending" : "Cancel reading"}</button>
         </>
       )}
     </span>

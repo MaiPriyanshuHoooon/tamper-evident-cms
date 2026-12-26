@@ -132,6 +132,8 @@ func TestConfig_WrongEntryIsRefusedByName(t *testing.T) {
 		{"storage that is absent", "storage", filepath.Join(s.dir, "no-storage"), nil},
 		{"storage that is a file", "storage", plain, nil},
 		{"storage inside the served folder", "storage", filepath.Join(s.web, "assets"), nil},
+		{"upload folder that is absent", "upload_folder", filepath.Join(s.dir, "no-uploads"), nil},
+		{"upload folder inside the storage", "upload_folder", filepath.Join(s.config["storage"].(string), "waiting"), nil},
 		{"web folder that is absent", "web", filepath.Join(s.dir, "no-web"), nil},
 		{"web folder without the index page", "web", noIndex, nil},
 		{"Auditor over http", "auditor_url", "http://127.0.0.1:1", nil},

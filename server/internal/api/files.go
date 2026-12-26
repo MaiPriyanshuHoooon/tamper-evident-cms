@@ -40,18 +40,9 @@ func (u *uploads) upload(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 		fail(w, "upload", errors.New("no file store is configured"))
 		return
 	}
-	// The router has checked who asks. A test recorder or another wrapper may not support deadlines.
-	rc := http.NewResponseController(w)
-	until := time.Now().Add(uploadTime)
-	for _, err := range []error{rc.SetReadDeadline(until), rc.SetWriteDeadline(until)} {
-		if err != nil && !errors.Is(err, http.ErrNotSupported) {
-			slog.Warn("api: the time limit of an upload was not extended", "err", err)
-		}
-	}
-	limit := u.cfg.MaxUpload
-	if limit == 0 {
-		limit = maxUpload
-	}
+	// The router has checked who asks.
+	longTime(w)
+	limit := u.limit()
 	r.Body = http.MaxBytesReader(w, r.Body, limit+uploadOverhead)
 
 	f, err := u.store(context.WithoutCancel(r.Context()), r, limit, sess.UserID)
@@ -72,6 +63,26 @@ func (u *uploads) upload(w http.ResponseWriter, r *http.Request, sess *auth.Sess
 	default:
 		refuse(w, err)
 	}
+}
+
+// longTime gives an upload more time than the server's ordinary limits. A test recorder or another wrapper may not
+// support deadlines.
+func longTime(w http.ResponseWriter) {
+	rc := http.NewResponseController(w)
+	until := time.Now().Add(uploadTime)
+	for _, err := range []error{rc.SetReadDeadline(until), rc.SetWriteDeadline(until)} {
+		if err != nil && !errors.Is(err, http.ErrNotSupported) {
+			slog.Warn("api: the time limit of an upload was not extended", "err", err)
+		}
+	}
+}
+
+// limit is the largest file that is taken.
+func (u *uploads) limit() int64 {
+	if u.cfg.MaxUpload == 0 {
+		return maxUpload
+	}
+	return u.cfg.MaxUpload
 }
 
 // badUpload marks an error of reading the request, as opposed to one of the server.
@@ -107,11 +118,19 @@ func (u *uploads) store(ctx context.Context, r *http.Request, limit int64, userI
 	if err != nil {
 		return none, err
 	}
-	if _, err := u.cfg.DB.ExecContext(ctx, `INSERT INTO file_uploads (sha256, user_id, uploaded_at)
-		VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, f.SHA256[:], userID, u.cfg.Now()); err != nil {
-		return none, fmt.Errorf("record the uploader: %w", err)
+	if err := u.record(ctx, f, userID); err != nil {
+		return none, err
 	}
 	return f, nil
+}
+
+// record says who uploaded the file.
+func (u *uploads) record(ctx context.Context, f storage.File, userID string) error {
+	if _, err := u.cfg.DB.ExecContext(ctx, `INSERT INTO file_uploads (sha256, user_id, uploaded_at)
+		VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, f.SHA256[:], userID, u.cfg.Now()); err != nil {
+		return fmt.Errorf("record the uploader: %w", err)
+	}
+	return nil
 }
 
 // filePart is the file of the form. It gives io.EOF, which lets the store keep the file, only after the rest of

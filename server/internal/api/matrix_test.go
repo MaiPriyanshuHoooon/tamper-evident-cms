@@ -161,6 +161,24 @@ func routeTable() []routeRow {
 			other: func(w *world, _ string) shot { return get("/api/drafts/" + made(w, uIO2)) }},
 		{route: "POST /api/files", roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst},
 			own: func(w *world, _ string) shot { return uploadShot(w.t) }},
+		{route: "POST /api/uploads", roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst},
+			own: func(w *world, _ string) shot {
+				return sendJSON(w.t, "POST", "/api/uploads", map[string]any{"name": "a.dd", "size": 3, "sha256": shaABC, "type": "application/pdf"})
+			}},
+		{route: "POST /api/uploads/{id}/part", roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst},
+			own: func(w *world, who string) shot {
+				return shot{"POST", "/api/uploads/" + w.partWaits(who, 0) + "/part?offset=0", "application/octet-stream", []byte("xyz")}
+			},
+			other: func(w *world, _ string) shot {
+				return shot{"POST", "/api/uploads/" + w.partWaits(uIO2, 0) + "/part?offset=0", "application/octet-stream", []byte("xyz")}
+			}},
+		{route: "POST /api/uploads/{id}/finish", roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst},
+			own: func(w *world, who string) shot {
+				return shot{method: "POST", path: "/api/uploads/" + w.partWaits(who, 3) + "/finish"}
+			},
+			other: func(w *world, _ string) shot {
+				return shot{method: "POST", path: "/api/uploads/" + w.partWaits(uIO2, 3) + "/finish"}
+			}},
 		{route: "POST /api/drafts", roles: []auth.Role{auth.IO},
 			own: func(w *world, _ string) shot { return sendJSON(w.t, "POST", "/api/drafts", draftOf(w, "78/2026")) }},
 		{route: "PUT /api/drafts/{id}", roles: []auth.Role{auth.IO},

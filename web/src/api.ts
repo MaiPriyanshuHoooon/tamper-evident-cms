@@ -111,6 +111,13 @@ const codes: Record<string, string> = {
   fingerprint: "The file arrived changed: its fingerprint is not the one your computer made. Attach it again.",
   file_type: "Only PDF, JPEG, PNG and raw image files are taken.",
   file_stored: "The server holds a different record of this file and cannot take it. Tell your administrator.",
+  upload_gone: "The half-sent file is no longer on the server. Attach it again.",
+  upload_busy: "This file is being sent from another window.",
+  upload_offset: "This file is being sent from another window.",
+  upload_incomplete: "The file is not complete on the server. Attach it again.",
+  too_many_uploads: "Too many files are waiting half sent. Pick one of them again to finish it. A half-sent file is removed after one day.",
+  uploads_full: "The server has no room for more half-sent files now. Try again later, or tell your administrator.",
+  disk_full: "The server's disk is full, so the file was not taken. Tell your administrator.",
   check_failed: "This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager.",
   no_auditor: "The Auditor server cannot be reached. Reports, court packages, alerts and releases of a hold need it. Try again later.",
   release_refused: "The Auditor server did not take this signature. Open the page again.",
@@ -175,11 +182,12 @@ function checkStopped() {
   if (stopped) throw new ApiError("signed_out", messages.signed_out);
 }
 
-export async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = {};
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
-  const form = body instanceof FormData;
-  if (body !== undefined && !form) headers["Content-Type"] = "application/json";
+  // A form and the bytes of a part are sent as they are.
+  const raw = body instanceof FormData || body instanceof Blob;
+  if (body !== undefined && !(body instanceof FormData)) headers["Content-Type"] = raw ? "application/octet-stream" : "application/json";
 
   checkStopped();
   let res: Response;
@@ -188,7 +196,8 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+      signal,
     });
   } catch {
     throw new ApiError("unreachable", messages.unreachable);
@@ -497,6 +506,16 @@ export function uploadFile(name: string, bytes: Blob, sha256: string) {
   form.append("sha256", sha256);
   return request<Stored>("POST", "/api/files", form);
 }
+// A large file goes up in parts and goes on where it stopped (F5.20, ADR-050). The server says what it has.
+
+/** Begins the upload, or finds it. With `sha256` in the answer the server has the whole file already. */
+export const startUpload = (ref: string, file: { name: string; size: number; sha256: string; type: string }, signal: AbortSignal) =>
+  request<{ id: string; received: number; part_size: number; sha256?: string }>("POST", `/api/uploads?case=${encodeURIComponent(ref)}`, file, signal);
+export const sendUploadPart = (id: string, offset: number, part: Blob, signal: AbortSignal) =>
+  request<{ received: number }>("POST", `/api/uploads/${encodeURIComponent(id)}/part?offset=${offset}`, part, signal);
+export const finishUpload = (id: string, signal: AbortSignal) =>
+  request<Stored>("POST", `/api/uploads/${encodeURIComponent(id)}/finish`, undefined, signal);
+
 /** Removes an own draft, with the device lock PINs it holds. */
 export const deleteDraft = (id: string) => request<unknown>("POST", `/api/drafts/${encodeURIComponent(id)}/delete`);
 export const createDraft = (draft: unknown) => request<{ id: string }>("POST", "/api/drafts", draft);

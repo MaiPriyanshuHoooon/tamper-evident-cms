@@ -15,6 +15,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/partial"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
@@ -22,6 +23,11 @@ import (
 const (
 	// Where the nightly jobs record how they ended: the StateDirectory of their units.
 	jobRecords = "/var/lib/cms-jobs"
+	// Where large files wait until they are complete, unless upload_folder names another folder: the
+	// StateDirectory of cms-server.service.
+	uploadFolder = "/var/lib/cms-uploads"
+	// How often the unfinished uploads that are too old are removed.
+	sweepEvery = time.Hour
 
 	// The time a running request has to finish when the server is told to stop.
 	stopWait = 30 * time.Second
@@ -41,7 +47,7 @@ func (s *server) serve(ctx context.Context) error {
 	}
 	cfg := api.Config{DB: s.db, Secrets: auth.Secrets{Key: s.totpKey}, Roots: s.roots, Origin: s.Origin, Now: time.Now,
 		Files: &storage.Store{Dir: s.Storage, DB: s.db}, LockKey: s.lockKey, AuditorKey: s.auditorKey, Auditor: sender,
-		DatabaseFolder: s.DatabaseFolder, JobRecords: jobRecords}
+		DatabaseFolder: s.DatabaseFolder, JobRecords: jobRecords, Parts: &partial.Store{Dir: s.UploadFolder}}
 	if err := cfg.Files.Mark(ctx); err != nil {
 		return fmt.Errorf("configuration: storage: %w", err)
 	}
@@ -80,6 +86,7 @@ func (s *server) serve(ctx context.Context) error {
 	running.Go(func() { watchReceipts(background, sender) })
 	running.Go(func() { sendEvents(background, sender) })
 	running.Go(func() { watchClock(background, sender) })
+	running.Go(func() { sweepUploads(background, cfg.Parts) })
 	holds := workflow.Guard{DB: s.db, Auditor: sender, Roots: s.roots, Lists: store, Now: time.Now}
 	running.Go(func() { syncHolds(background, holds) })
 
@@ -110,6 +117,15 @@ func wait(ctx context.Context, d time.Duration) bool {
 		return false
 	case <-time.After(d):
 		return true
+	}
+}
+
+// sweepUploads removes the unfinished uploads that are too old, until ctx ends.
+func sweepUploads(ctx context.Context, parts *partial.Store) {
+	for pause := time.Duration(0); wait(ctx, pause); pause = sweepEvery {
+		if err := parts.Sweep(time.Now()); err != nil {
+			slog.Error("cms-server: old unfinished uploads could not be removed", "err", err)
+		}
 	}
 }
 

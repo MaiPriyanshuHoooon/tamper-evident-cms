@@ -49,6 +49,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/partial"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
@@ -95,6 +96,7 @@ type world struct {
 	now        time.Time // the clock of the server
 	dir        string    // the storage folder
 	store      *storage.Store
+	parts      *partial.Store
 	lockKey    secrets.Key
 	auditor    *ecdsa.PrivateKey
 	lists      *auth.RevocationLists
@@ -152,6 +154,7 @@ func newWorldAt(t *testing.T, start time.Time) *world {
 		auditor: newKeyPair(t), lists: &auth.RevocationLists{DB: app}, caKey: newKeyPair(t),
 		officers: map[string]*officerID{}, logins: map[string]*login{}}
 	w.store = &storage.Store{Dir: w.dir, DB: app}
+	w.parts = &partial.Store{Dir: t.TempDir()}
 
 	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "API Test Root"},
 		NotBefore: w.now.Add(-24 * time.Hour), NotAfter: w.now.Add(1000 * time.Hour),
@@ -220,7 +223,7 @@ func newWorldAt(t *testing.T, start time.Time) *world {
 // config is the configuration of the server under test. Uploads are limited to 1 MiB here.
 func (w *world) config() api.Config {
 	return api.Config{DB: w.app, Roots: w.roots, Origin: origin, Now: func() time.Time { return w.now },
-		Files: w.store, MaxUpload: 1 << 20, LockKey: w.lockKey, AuditorKey: &w.auditor.PublicKey}
+		Files: w.store, Parts: w.parts, MaxUpload: 1 << 20, LockKey: w.lockKey, AuditorKey: &w.auditor.PublicKey}
 }
 
 func (w *world) serve(cfg api.Config) {

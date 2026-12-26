@@ -444,7 +444,7 @@ sudo install -m 0644 VERSION /opt/cms/ && sudo chmod -R a+rX /opt/cms
 sudo cp systemd/cms-server.service systemd/cms-dblog.service systemd/cms-filecopy.service systemd/cms-filecopy.timer systemd/cms-backup.service systemd/cms-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 ```
-Your drop-ins stay.
+Your drop-ins stay. A newer `cms-server.service` can ask systemd for a new folder, for example `/var/lib/cms-uploads` for large files (section 10.3).
 
 5. **Run `bootstrap` again.** It needs the PostgreSQL superuser, which section 8 closed. Open it for this one command, at the console, and close it again:
 ```
@@ -837,7 +837,11 @@ sudo install -d -o cms -g cms-evidence -m 2750 <folder on the write-once storage
 }
 ```
 
-- Every entry but `second_storage` and `database_folder` is required. No other entry is allowed.
+- Every entry but `second_storage`, `database_folder` and `upload_folder` is required. No other entry is allowed.
+- **Large files wait in `/var/lib/cms-uploads` until they are complete.** `cms-server.service` makes this folder (`StateDirectory`), for the account `cms` only. It is not evidence, it is not backed up, and half-sent files are removed after one day.
+  - All half-sent files together can take up to 100 GiB. Give the disk of the folder that much free room, or expect the message that the server's disk is full.
+  - To use another disk, make a folder there with `sudo install -d -o cms -g cms -m 0700 <folder>`, add the entry `"upload_folder": "<folder>"`, and add a second `ReadWritePaths=<folder>` line to the drop-in of step 6. It must not be inside the storage folder or the `web` folder.
+  - The disk of this folder holds evidence files for a short time: encrypt it like the server's other disks (section 2.1).
 - `database_folder` is a folder on the disk that holds the database. **System health** shows the free space of that disk. `/var/lib/postgresql` is its place on Debian and Ubuntu; give the right one if the database was moved. Without the entry the page says "Not known".
 - `second_storage` is the folder of the second store (section 10.5). `cms-server` itself does not use it, and starts when that disk is off. `put-back` (section 13) and `erase` (section 10.6) need it. The account `cms` must be able to read the folder: the group of section 10.1 gives this.
 - `origin` is the address officers type in the browser, in small letters, with no `/` at the end and without `:443`. The signing program's `-origin` must be exactly the same.

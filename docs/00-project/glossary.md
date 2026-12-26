@@ -62,6 +62,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Hold that ended by itself**: a hold for records lost at the end of the ledger, as after a restore, that stopped refusing work because every record is back and matches. It is not a release: the incident stays open until both officers have signed.
 - **Hourly check** [L 05]: the Auditor recalculates the chain, the Merkle root and every new signature, compares the case tables with the ledger, and compares all with its own copy.
 - **Quick comparison** [L 17]: every 30 seconds the Auditor compares the block codes and case tables of the main server with its own copy.
+- **Upload in parts** [L 85]: a large file is sent to the server in pieces, so that after a break it goes on where it stopped. The pieces are not evidence; the write-once store gets only the complete file (ADR-050).
 - **Waiting block** [L 11]: a block on the main server that the Auditor has not received yet. It is judged before its rows are expected.
 - **Incident record**: what changed, when, by which account, the cause and how it was restored. The Auditor writes it. The Auditor and the Lab Manager sign to release the hold. Printed in the court package (P2).
 - **Inclusion proof** [L 04]: about log₂ n hashes proving one block is in the ledger tree.

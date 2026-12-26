@@ -81,3 +81,5 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 88 | [A chart that does not need colour](88-a-chart-that-does-not-need-colour.md) | FR-DASH-04 |
 | 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
 | 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
+| 85 | [Sending a large file in parts](85-sending-a-large-file-in-parts.md) | FR-ITEM-03 |
+| 86 | [A name that comes from what it names](86-a-name-worked-out-from-the-content.md) | FR-AUTH-03 |

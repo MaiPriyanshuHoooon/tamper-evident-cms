@@ -90,10 +90,14 @@ interface Answer {
   state: "waiting" | "cancelled" | "done";
 }
 
-/** How far the program is with reading a file, in bytes. */
+/** How far the program is with reading a file, or the page with sending it, in bytes. */
 export interface Progress {
   read: number;
   of: number;
+  /** The file is being sent to the server, not read. */
+  sending?: boolean;
+  /** Sending waits for the connection and goes on by itself. */
+  waiting?: boolean;
 }
 export type OnProgress = (p: Progress | null) => void;
 

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -23,7 +24,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/secrets"
 )
 
-// config is the configuration file. Every entry but second_storage and database_folder is required.
+// config is the configuration file. Every entry but second_storage, database_folder and upload_folder is required.
 type config struct {
 	Listen             string `json:"listen"`              // host:port
 	Origin             string `json:"origin"`              // address of the pages: https://host[:port]
@@ -41,6 +42,7 @@ type config struct {
 	AuditorKey         string `json:"auditor_key"`         // PEM, the Auditor's public signing key
 	SecondStorage      string `json:"second_storage"`      // optional: the second store, which erase and put-back use
 	DatabaseFolder     string `json:"database_folder"`     // optional: a folder on the disk of the database, for its free space
+	UploadFolder       string `json:"upload_folder"`       // optional: where large files wait until they are complete
 }
 
 // dbConns is the most connections this server holds open to its database. PostgreSQL takes 100 as installed, and
@@ -127,6 +129,9 @@ func load(ctx context.Context, path string) (_ *server, err error) {
 	}
 	if s.lockKey, err = secrets.LoadKey(c.LockKey); err != nil {
 		return nil, wrong("lock_key", err)
+	}
+	if c.UploadFolder == "" {
+		c.UploadFolder = uploadFolder // made when the first large file arrives
 	}
 	if err := checkFolders(path, c); err != nil {
 		return nil, err
@@ -220,6 +225,16 @@ func checkFolders(configPath string, c *config) error {
 	// The server does not use the second store, so it starts also when that disk is off; erase checks it itself.
 	if _, err := os.Stat(c.SecondStorage); err == nil {
 		private = append(private, settings.Entry{Name: "second_storage", Path: c.SecondStorage})
+	}
+	// Unfinished uploads are removed again, which a write-once store does not allow.
+	if rel, err := filepath.Rel(c.Storage, c.UploadFolder); err == nil && filepath.IsLocal(rel) {
+		return fmt.Errorf("configuration: upload_folder: %s is inside the storage folder", c.UploadFolder)
+	}
+	if c.UploadFolder != uploadFolder {
+		if fi, err := os.Stat(c.UploadFolder); err != nil || !fi.IsDir() {
+			return fmt.Errorf("configuration: upload_folder: %s must be an existing folder", c.UploadFolder)
+		}
+		private = append(private, settings.Entry{Name: "upload_folder", Path: c.UploadFolder})
 	}
 	return settings.NotServed(c.Web, private)
 }
