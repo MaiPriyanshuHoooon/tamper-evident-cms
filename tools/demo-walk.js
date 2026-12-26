@@ -39,6 +39,9 @@ async function code(id, secret) {
   const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
   const name = `${id} ${secret}`;
   const now = () => Math.floor(Date.now() / 30000);
+  // The start of the demo signs the officers in itself, and a code counts once: the first one here is made a minute
+  // after the start.
+  while (Date.now() - fs.statSync(path.join(demo, 'demo.json')).mtimeMs < 60000) await sleep(500);
   const step = Math.max(now(), (steps.get(name) || 0) + 1);
   while (step > now() + 1) await sleep(500);
   steps.set(name, step);
@@ -280,7 +283,7 @@ async function walk() {
     await sign(p, an.o);
     // The same page goes on to the report, with the words of the answer.
     await p.getByRole('button', { name: 'Attach the report of item A', exact: true }).waitFor();
-    await p.getByText(/^Signed and saved as block/).waitFor();
+    await p.getByText(/^Saved as block \d+\. Signed, awaiting Auditor/).waitFor();
     await shot(p, 'imaging-signed');
     await attach(p, 'Attach the report of item A', 'report');
     await attach(p, "Attach the tool's log for item A", 'tool-log');

@@ -22,16 +22,16 @@ On 2026-12-26, with the new tests in place:
 - **test; by hand:** the software part has a test. A part that needs real equipment or a person is not proven. The note says who proves it and when.
 - **by hand:** only an inspection, review or trial can prove it. It was not done.
 - **open:** a part of the requirement is not built, not shown by the product, or not tested.
-- **acceptance run:** added to a kind where steps of the automated acceptance run also show the requirement. It was not run for this table. See the last section.
+- **acceptance run:** added to a kind where steps of the automated acceptance run also show the requirement. It passed on 2026-12-26. See its section below.
 
 ## Count
 
 | Kind | Requirements |
 |---|---|
 | test | 70 |
-| test; by hand | 19 |
+| test; by hand | 21 |
 | by hand | 6 |
-| open | 2 |
+| open | 0 |
 | all | 97 |
 
 Of these, 28 are also shown by the acceptance run.
@@ -53,7 +53,7 @@ Of these, 28 are also shown by the acceptance run.
 | FR-CASE-05 | Legal due date and reason; on every queue; sorted within priority | `cases/queue_test.go: TestQueue_SortsByPriorityThenDueDateNilLast_FR_CASE_05`<br>`cases/queue_test.go: TestQueue_DueDateAndReasonReturnedNeverCalculated_FR_CASE_05`<br>`cases/details_test.go: TestParseDetails_DueDateAndReasonTogether_FR_CASE_05`<br>`api/lists_test.go: TestDashboard_LabManagerSeesEveryCaseInQueueOrder_FR_CASE_05_FR_WF_03`<br>`web/src/traceability.test.tsx: "on the Lab Manager"`<br>`web/src/traceability.test.tsx: "is on the analyst"`<br>`api/duedate_queue_test.go: TestDashboard_TeamLeadQueuesCarryTheLegalDueDate_FR_CASE_05`<br>`web/src/findings.test.tsx: "shows the date of each case to be assigned"` | test | Finding F1, corrected. |
 | FR-ITEM-01 | Eight types of evidence item | `cases/items_test.go: TestParseItems_AllEightTypesAccepted_FR_ITEM_01`<br>`cases/items_test.go: TestParseItems_UnknownTypeRefused_FR_ITEM_01`<br>`db/items_test.go: TestItems_TypeChecked_FR_ITEM_01` | test | - |
 | FR-ITEM-02 | Mark, seal, seizure, photographs and type fields of each item | `cases/items_test.go: TestParseItems_FullItemGivesTheValues_FR_ITEM_02`<br>`cases/items_test.go: TestParseItems_TextFieldsRules_FR_ITEM_02`<br>`cases/items_test.go: TestParseItems_TypeFieldsRules_FR_ITEM_02`<br>`cases/items_test.go: TestParseCondition_PhotographsRequired_FR_ITEM_06` | test | - |
-| FR-ITEM-03 | Uploaded file fingerprinted while streamed, stored write-once; 10 GB | `storage/storage_test.go: TestPut_NamedByFingerprintDirectlyUnderDir_ReadOnly_FR_ITEM_03`<br>`storage/storage_test.go: TestPut_NeverReplacesExistingFile_FR_ITEM_03`<br>`storage/storage_test.go: TestPut_StreamsLargeFileInBoundedMemory_NFR_PERF_03`<br>`api/files_test.go: TestUpload_ALargeFileIsStreamedNotHeldInMemory_NFR_PERF` | open | Run with 256 MiB and 64 MiB only. The 10 GB run is not done (the build computer had less than 10 GB free): IT staff on the installed servers, before casework. Deletion refused by real write-once storage: the same. |
+| FR-ITEM-03 | Uploaded file fingerprinted while streamed, stored write-once; 10 GB | `storage/storage_test.go: TestPut_NamedByFingerprintDirectlyUnderDir_ReadOnly_FR_ITEM_03`<br>`storage/storage_test.go: TestPut_NeverReplacesExistingFile_FR_ITEM_03`<br>`storage/storage_test.go: TestPut_StreamsLargeFileInBoundedMemory_NFR_PERF_03`<br>`api/files_test.go: TestUpload_ALargeFileIsStreamedNotHeldInMemory_NFR_PERF` | test; by hand | The tests use 256 MiB and 64 MiB. They were run once with 10 GB on 2026-12-26 and passed (see below). Deletion refused by real write-once storage: IT staff, before casework. |
 | FR-ITEM-04 | Every device field of the s.63 certificate has a source | `courtpkg/certificate_device_test.go: TestCertificate_EveryDeviceFieldHasASource_FR_ITEM_04` | test | - |
 | FR-ITEM-05 | Lock secret encrypted; only the assigned analyst; not in log, block or export; pattern grid | `secrets/secrets_test.go: TestSecrets_StoredCiphertextHasNoPlaintext_FR_ITEM_05`<br>`secrets/secrets_test.go: TestSecrets_EveryoneElseIsNotAllowed_FR_ITEM_05`<br>`api/actions_test.go: TestReveal_SavesTheSignedBlockThenShowsTheSecretOnce_FR_ITEM_05`<br>`api/lockexport_test.go: TestCourtPackage_HoldsNoLockSecret_FR_ITEM_05`<br>`web/src/traceability.test.tsx: "is a 3 by 3 grid"`<br>`web/src/traceability.test.tsx: "adds the pressed dot"`<br>acceptance run: `demo/acceptance_test.go`, steps 1 and 2 | test; by hand; acceptance run | The grid was not tried with a keyboard in a real browser: a person, in the screen review. |
 | FR-ITEM-06 | Condition at seizure and at arrival, with photographs | `cases/items_test.go: TestParseCondition_PhotographsRequired_FR_ITEM_06`<br>`cases/items_test.go: TestParseItems_ConditionSeizedRequiredAndChecked_FR_ITEM_06`<br>`workflow/accept_test.go: TestApply_AcceptRefusesAConditionWithNoPhotograph_FR_ITEM_06`<br>`workflow/priority_test.go: TestApply_AcceptWritesTheConditionOnArrivalOfEveryItem_FR_ITEM_06` | test | - |
@@ -130,7 +130,7 @@ Of these, 28 are also shown by the acceptance run.
 | NFR-SEC-02 | TLS on all internal traffic | `cms-server/serve_test.go: TestServe_TLS13Only_NFR_SEC_02`<br>`auditor/http_test.go: TestHandler_WithoutTLSRefuses_NFR_SEC_02`<br>`feed/feed_test.go: TestSend_VerifiesTheAuditorsCertificate_NFR_SEC_02` | by hand | Deployment test of the installed network, including the database connections: IT staff at installation. |
 | NFR-INT-01 | SHA-256; the algorithm name with each hash | `ledger/block_test.go: TestCode_FIPS180Vector_NFR_INT_01`<br>`ledger/block_test.go: TestBlock_AlgIsSHA256_NFR_INT_01`<br>`db/algnames_test.go: TestSchema_EveryStoredHashHasItsAlgorithmName_NFR_INT_01`<br>`db/hashcolumns_test.go: TestSchema_AColumnNamedAsAHashHasItsAlgorithmName_NFR_INT_01` | test | Finding F4, corrected. The second test knows a hash column by its name. The hash of a live session's token (`sessions.id_hash`) has no name beside it: an older test fixes the columns of that table. To confirm. |
 | NFR-INT-02 | Times stored in UTC, shown in IST | `ledger/block_test.go: TestBlock_TimesAreUTCWithZ_NFR_INT_02`<br>`storage/storage_test.go: TestPut_RecordsRowInFiles_FR_ITEM_03`<br>`web/src/dashboards.test.tsx: "never lets the browser save a report"` | test | - |
-| NFR-PERF-01 | Pages under 2 seconds for 50 users, with the check on opening | - | open | No load test at this commit, and no load measured here. A load test is on an unmerged branch. |
+| NFR-PERF-01 | Pages under 2 seconds for 50 users, with the check on opening | load test: `demo/load_test.go` (`make load-test`) | test; by hand | Measured on 2026-12-26 (see below). On the hardware of the installation: IT staff, before casework. |
 | NFR-PERF-02 | Full check of 100,000 blocks under 5 minutes | `auditor/fullcheck_test.go: TestCheck_100000BlocksInUnder5Minutes_NFR_PERF_02` | test | Run for this table with 100,004 blocks: the full check took 1 minute 42 seconds on 4 shared processor cores (CMS_PERF_BLOCKS=100000). make test alone uses 300 blocks. The hardware of the installation was not used: IT staff at installation. |
 | NFR-PERF-03 | File hashing streamed; memory does not grow | `storage/storage_test.go: TestPut_StreamsLargeFileInBoundedMemory_NFR_PERF_03`<br>`api/files_test.go: TestUpload_ALargeFileIsStreamedNotHeldInMemory_NFR_PERF` | test | - |
 | NFR-AVL-01 | Nightly encrypted backup; tested restore | `cms-server/drill_test.go: TestRestoreDrill_RestoresChecksAndComparesWithTheAuditor_NFR_AVL_01`<br>`cms-server/drill_test.go: TestRestoreDrill_FailsWhenTheRestoredLedgerIsWrong_NFR_AVL_01`<br>`cms-auditor/backup_test.go: TestRestoreDrill_PassesAndPlacesNoHold_NFR_AVL_01`<br>`cms-server/backup_test.go: TestBackup_NoPlainDumpOnDiskAndNoPasswordOnACommandLine_FR_ADM_03` | test; by hand | A restore drill and the nightly timers on the installed servers: IT staff at installation and then regularly. |
@@ -156,7 +156,22 @@ The first version of this table found five parts missing. All five were then cor
 - **D-88 (FR-ADM-04):** the root certificate of the authority is not a user's certificate. The person who has the server sets it in the server settings, during installation or a maintenance window.
 
 ## The acceptance run
-An automated run of the acceptance scenario of [the first release](../05-delivery/mvp.md) is in `server/internal/demo/acceptance_test.go`. `make acceptance` runs it; `make test` does not. It drives the built programs and writes PASS or FAIL for each line. It was not run for this table. The steps named in the table are the steps that look at the requirement; they are proof only when a run has passed them.
+An automated run of the acceptance scenario of [the first release](../05-delivery/mvp.md) is in `server/internal/demo/acceptance_test.go`. `make acceptance` runs it; `make test` does not. It drives the built programs and writes PASS or FAIL for each line. The steps named in the table are the steps that look at the requirement. **It was run at commit a0a796c on 2026-12-26 and every line passed.**
+- The same path was walked through the pages in a browser with `tools/demo-walk.js`: all 14 steps passed.
+- Both ran on one computer, with software tokens and made-up cases.
+
+## The load test and the 10 GB file
+- **Load (NFR-PERF-01):** `make load-test` at commit 132def3 on 2026-12-26, on one computer with 4 processor cores that also ran the 50 made-up officers. 1,000 cases, 9,269 blocks, small files; a pause of 5 seconds on average between two pages.
+
+| Page | Median | 95 of 100 within | Slowest |
+|---|---|---|---|
+| Case, with the check on opening | 60 ms | 92 ms | 130 ms |
+| Custody history | 61 ms | 96 ms | 139 ms |
+| Dashboard | 33 ms | 112 ms | 173 ms |
+| Search | 11 ms | 43 ms | 69 ms |
+
+  There were no errors. Sign-in is slower on purpose (password hashing): 163 ms alone, 2.3 seconds in the middle when 40 officers sign in at the same moment.
+- **10 GB file (FR-ITEM-03):** the tests `TestPut_StreamsLargeFileInBoundedMemory` and `TestUpload_ALargeFileIsStreamedNotHeldInMemory` were run with the size set to 10 GB. The fingerprint was right, and the program took less than 16 MiB and 24 MiB of memory.
 
 ## Not proven here
 | What | Who proves it | When |
@@ -164,8 +179,8 @@ An automated run of the acceptance scenario of [the first release](../05-deliver
 | A real DSC token, its driver and a real certificate and revocation list | IT staff of the laboratory | At installation |
 | The signing program and the verifier on Windows; a clean computer | IT staff | At installation, and before a package is first given to a court |
 | Two or more computers, firewalls, TLS and no outside connections on the installed network | IT staff | At installation |
-| Real write-once storage, a second store on another machine, a 10 GB file | IT staff | At installation |
+| Real write-once storage, a second store on another machine | IT staff | At installation |
 | Restore drill and nightly timers on the installed servers | IT staff | At installation, then regularly |
-| Load of 50 users | Open until it is measured | Before casework |
+| Load of 50 users on the hardware of the installation | IT staff | Before casework |
 | Inspections (FR-ADM-05, FR-ADM-06), review of screen texts and court documents, wording of the certificate | The laboratory and a law officer | Before casework |
 | The signed validation record (FR-LAB-07) | The laboratory | Before casework |
