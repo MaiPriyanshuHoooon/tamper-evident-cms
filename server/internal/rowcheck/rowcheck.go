@@ -134,7 +134,7 @@ func ReadRows(ctx context.Context, tx *sql.Tx, schema, table, caseColumn, keyCol
 		var r row
 		if err := json.Unmarshal(raw, &r.values); err != nil {
 			// A value nested deeper than can be read: the row is a difference, not the end of the comparison.
-			log.Printf("cms-auditor: a row of %s.%s cannot be read: %v", schema, table, err)
+			log.Printf("rowcheck: a row of %s.%s cannot be read: %v", schema, table, err)
 			s.unread++
 			return nil
 		}
@@ -253,7 +253,7 @@ func WriteUsers(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) (bad []l
 			return nil, err
 		}
 		if why != nil {
-			log.Printf("cms-auditor: the rows of record %d cannot be worked out: %v", b.N, why)
+			log.Printf("rowcheck: the rows of record %d cannot be worked out: %v", b.N, why)
 			bad = append(bad, b)
 			continue
 		}
@@ -276,7 +276,7 @@ func WriteCase(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, from int6
 			return nil, err
 		}
 		if why != nil {
-			log.Printf("cms-auditor: the rows of record %d cannot be worked out: %v", b.N, why)
+			log.Printf("rowcheck: the rows of record %d cannot be worked out: %v", b.N, why)
 			return blocks[i : i+1], nil
 		}
 		done = max(done, b.N)
