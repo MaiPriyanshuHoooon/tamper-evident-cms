@@ -19,6 +19,8 @@ table inet cms {
 		# With the access gateway (section 15): take this line into use, with the gateway's address.
 		# ip saddr 192.0.2.20 tcp dport 8447 accept # gateway_listen: the recordings
 		ip saddr { $server1, $storage } udp dport 123 accept    # time
+		# With the access gateway (section 15): take this line into use too, with the gateway's address.
+		# ip saddr 192.0.2.20 udp dport 123 accept  # time of the gateway
 		reject
 	}
 	chain output {

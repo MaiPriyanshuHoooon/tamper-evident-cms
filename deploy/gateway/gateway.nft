@@ -16,15 +16,15 @@ table inet cms_gateway {
         ct state established,related accept
         ip saddr $admin_computers tcp dport 22 accept
     }
-    # What each recording account may reach. The administrators' own accounts run nothing but the forced command.
+    # What the gateway itself may open: each recording account its own target, and the time. Every other
+    # connection that starts here is refused.
     chain output {
-        type filter hook output priority filter; policy accept;
+        type filter hook output priority filter; policy drop;
+        oifname "lo" accept
         ct state established,related accept
         meta skuid cms-gwssh ip daddr { $server1, $storage } tcp dport 22 accept
-        meta skuid cms-gwssh drop
         meta skuid cms-gwdb ip daddr $server1 tcp dport 5432 accept
-        meta skuid cms-gwdb drop
         meta skuid cms-gwlog ip daddr $auditor tcp dport $auditor_port accept
-        meta skuid cms-gwlog drop
+        ip daddr $auditor udp dport 123 accept
     }
 }

@@ -4,6 +4,7 @@
 define gateway = <gateway address>
 define file_clients = { <server 1 address>, <auditor server address> }
 define file_ports = 2049
+define auditor = <auditor server address>
 
 table inet cms_storage
 delete table inet cms_storage
@@ -14,5 +15,13 @@ table inet cms_storage {
         ct state established,related accept
         ip saddr $gateway tcp dport 22 accept
         ip saddr $file_clients tcp dport $file_ports accept
+    }
+    # What the storage itself may open: the time. Answers to the connections above go out. A file service that
+    # needs another connection of its own, for example to a key server for Kerberos, needs a line here.
+    chain output {
+        type filter hook output priority filter; policy drop;
+        oifname "lo" accept
+        ct state established,related accept
+        ip daddr $auditor udp dport 123 accept
     }
 }

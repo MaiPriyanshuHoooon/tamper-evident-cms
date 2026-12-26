@@ -105,7 +105,7 @@ Expected: the file systems that hold data sit under a line of type `crypt`.
 
 ### 2.3 Time
 - The Auditor server gives the time to all other servers, through the operating system's time service.
-- Set the Auditor server as the only time source of Server 1 and the storage.
+- Set the Auditor server as the only time source of Server 1, the storage and the gateway.
 - Every month, from the 1st to the 7th, the Auditor compares the Auditor server's clock with Indian Standard Time and records it. On the Auditor server's pages, open **Time comparison**:
   1. Write where the time was read, for example the name of the time signal that the laboratory uses. The system does not prescribe a source. The system has no outside connection, so a person reads it.
   2. Write the time read there, and at the same moment select **Note the server time now**.
@@ -118,14 +118,14 @@ One way is `chrony`, from the distribution's packages (it takes the place of `sy
 | Machine | Lines |
 |---|---|
 | Auditor server | `local stratum 10` and `allow <Server 1 address>` (one `allow` line for each machine that takes the time) |
-| Server 1, storage | `server <Auditor server address> iburst` |
+| Server 1, storage, gateway | `server <Auditor server address> iburst` |
 
 Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show the Auditor server with `^*` in front.
 
 ## 3. Network rules
 
 - No server, storage or officer's computer of this system connects to an outside network.
-- Everything not listed below is refused by the firewall.
+- Everything not listed below is refused by the firewall, incoming and outgoing. On a storage appliance this depends on its own settings.
 - The system's own programs and PostgreSQL use TLS on the network.
 - **The evidence files are not covered by this.** The programs read and write them in a folder. What crosses the network is the file service of the storage, and NFS 4 as usually mounted does not encrypt it. A person who can listen on the network can then read the files.
 - **The laboratory must encrypt that traffic** (NFR-SEC-02): use an encryption that the storage offers, for the storage and the second store, on Server 1 and on the Auditor server. For NFS this is RPC-with-TLS (`xprtsec=tls`) or Kerberos with privacy (`sec=krb5p`). Both need settings that this guide does not give. Neither was tried with this system. Until it is in place, this requirement is not met.
@@ -147,7 +147,7 @@ Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show t
 | Administrators' computers | Gateway, SSH | The only way to the servers and the database (section 15) |
 | Gateway | Server 1 and storage, SSH; Server 1, PostgreSQL | Recorded sessions; health figures for the Super Admin |
 | Gateway | Auditor server, port of `gateway_listen` | The recordings of the sessions |
-| Server 1 and storage | Auditor server | Time |
+| Server 1, storage and gateway | Auditor server | Time |
 
 - PostgreSQL uses port 5432 unless you change it. The ports of the two programs are set in their configuration files (`listen`).
 - The Auditor opens the Auditor server's pages from a computer on the internal network. The documents do not say which one. Decide this, and allow only that computer to reach the port of the pages.
@@ -1621,7 +1621,7 @@ Administrators reach Server 1, the storage and the database **only** through the
 
 **Keep the console of each machine at hand** while you do this. A mistake can lock you out of SSH.
 
-**What is needed:** `openssh-server`, `openssh-client`, `sudo`, `nftables` and PostgreSQL's client programs, all from the distribution. No other package.
+**What is needed:** `openssh-server`, `openssh-client`, `openssl`, `sudo`, `nftables` and PostgreSQL's client programs, all from the distribution. No other package.
 
 **The files** are in `gateway/` of the release (in the source: `deploy/gateway/`). Replace every word in `< >` with your value. Lines that start with `#` explain.
 
@@ -1689,11 +1689,12 @@ sudo ss -ltn                                 # port 22 listens on the address yo
 - Where `ssh.socket` is in use (Ubuntu 24.04), it holds the port: a change of the address or the port takes effect only after these two steps. Read in the package, **not run**.
 4. Load the firewall rules of the machine (`server1.nft`, `storage.nft`): make the folder `/etc/nftables.d/`, copy the file into it, add `include "/etc/nftables.d/*.nft"` at the end of `/etc/nftables.conf`, then `sudo systemctl enable --now nftables` and `sudo systemctl reload nftables`.
 - If the rules of section 3 are loaded, also change them as their own comments say. A connection is taken only when every table allows it: without this, the gateway is refused.
-- `storage.nft` is for a storage that runs Linux. On a storage appliance, limit its management pages and SSH to the gateway's address in its own settings.
+- `storage.nft` is for a storage that runs Linux. On a storage appliance, limit its management pages and SSH to the gateway's address in its own settings, and turn off every service of its own that connects outwards.
+- `storage.nft` and `gateway.nft` also refuse every connection that the machine itself starts, except those the file names. A file service that needs one of its own, for example to a key server for Kerberos, needs a line in `chain output`. After loading the rules, check that the evidence files can still be written and read.
 
 ### 15.4 The gateway itself
 1. Copy the files of the table above. Check: `sudo visudo -c` and `sudo sshd -t -f /etc/cms-gateway/sshd_config`.
-2. Load `gateway.nft` as in 15.3.
+2. Load `gateway.nft` as in 15.3. Set the gateway's time as in section 2.3, then run `chronyc sources`: the Auditor server has `^*` in front.
 3. Copy `systemd/cms-gateway-sshd.service` of the release to `/etc/systemd/system/`, then `sudo systemctl enable --now cms-gateway-sshd`.
 4. Make the folder of the recordings:
 ```
@@ -1709,7 +1710,7 @@ sudo install -d -o root -g cms-gwlog -m 0750 /var/log/cms-gateway
   "gateway_listen": "<Auditor server address>:8447",
   "gateway_fingerprint": "<openssl x509 -in gateway.crt -outform DER | sha256sum>"
 ```
-Open this port to the gateway only.
+Open this port to the gateway only. In `/etc/nftables.conf` of the Auditor server, take into use the two lines for the gateway (the recordings and the time), with the gateway's address. Then run `sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables`.
 3. On the gateway, make the folders with `sudo install -d -m 0755 /opt/cms` and `sudo install -d -m 0750 -o root -g cms-gwlog /etc/cms-gatewaylog`. Copy `cms-server` to `/opt/cms/`, and write `/etc/cms-gatewaylog/gatewaylog.json`, owner `cms-gwlog`, mode 0600, with its certificate and key beside it (key mode 0600, owner `cms-gwlog`):
 ```
 {
