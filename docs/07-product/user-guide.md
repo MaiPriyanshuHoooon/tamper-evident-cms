@@ -368,6 +368,7 @@ You can correct a mistake from the acceptance of the case until its release. The
 | The registration (IO) | FIR, General Diary and court-order number and date, sections of law, forwarding court, police station | You, then a Lab Manager |
 | The acceptance (Lab Manager) | Notes of the checks, damage seen on arrival | You |
 
+- An FIR number that was never recorded cannot be added by a correction: a correction only replaces a value.
 - Nothing else can be corrected. This includes the case reference, the unit, the IO, the registration day, other dates, names, seal numbers, item marks, photographs, fingerprints, priority, decisions and assignments.
 - The old and the new value stay visible: on the case's timeline, on the review pages, and in the court package.
 - **After the technical review:** if you correct what identifies a device, or the examination asked, the case goes back to the Team Lead. It cannot be released until the Team Lead has approved the reports again, or returned them. Other corrections change nothing.
