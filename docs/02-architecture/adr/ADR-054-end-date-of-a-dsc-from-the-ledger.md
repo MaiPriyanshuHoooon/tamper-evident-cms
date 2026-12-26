@@ -1,4 +1,4 @@
-# ADR-053: The end date of a DSC is read from the newest block its officer signed
+# ADR-054: The end date of a DSC is read from the newest block its officer signed
 
 **Status:** Proposed 2026-12-26.
 
