@@ -10,7 +10,7 @@
 - **What the Auditor has:** the refusal of a block that is ahead of its copy names the number it waits for. The main server sends from that number again. Once a minute it also sends its newest block, so no new record is needed to start this.
 - **The number is not signed.** It comes over TLS with the pinned certificate. A false number can only make blocks be sent again. An Auditor that has them answers with the receipts it gave.
 - **Each block goes with its receipt.** A receipt signed by the Auditor's key proves what that block number held. A block that differs is refused and raises an alert. The same block is stored with the old receipt, unchanged, also during a hold.
-- **No second judgement** of a block with its receipt: signatures, permission, times and holds were judged when the receipt was given.
+- **Times and holds are not judged again** for a block with its receipt. Signatures, permission and state are (changed 2026-12-26, ADR-049): a stolen key that still counts makes such a receipt too, and the receipt alone must not bring in a user, a certificate or a key.
 - **A forgotten `restored` command:** a receipt of its own for a block that the Auditor lacks holds the whole ledger, as the command does. A comparison does so at the second look; a lost block that is sent again does so at once.
 - **Blocks without a receipt** are new to the Auditor: all checks apply, and the hold keeps them without a receipt until the release.
 

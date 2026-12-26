@@ -127,8 +127,9 @@ func (a *Auditor) Receive(ctx context.Context, envelope []byte, mainClock time.T
 // restored from a backup, the blocks it lost come again with their receipts (SDS §7.4). A receipt that this
 // server's key signed proves that it had the block of that number, so the ledger is held if it was not already
 // (wentBack), and it proves what the block was: a block that differs is refused, and the same
-// block is stored with that receipt, as it was before the loss, also during a hold. Nothing new is stated, so it
-// is not judged or marked late a second time.
+// block is stored with that receipt, as it was before the loss, also during a hold. It passes checks 4 and 5 as any
+// block does, as whoever holds a stolen key that still counts can make such a receipt; its time and the holds are
+// not looked at again.
 func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.Time, old *ledger.Receipt) (ledger.Receipt, error) {
 	var none ledger.Receipt
 	if len(envelope) > MaxBlockBytes {
@@ -247,7 +248,8 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		return none, fmt.Errorf("auditor: receive block %d: read its one-time ID: %w", b.N, err)
 	}
 
-	if old != nil && old.N == b.N && old.Verify(keys.At(b.N)) == nil {
+	restoring := old != nil && old.N == b.N && old.Verify(keys.At(b.N)) == nil
+	if restoring {
 		if old.Code != b.Code {
 			return none, refuse(1, "block %d is not the block that this server gave a receipt for", b.N)
 		}
@@ -255,11 +257,6 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		if err := a.wentBack(ctx, tx, b.N); err != nil {
 			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
 		}
-		// The time of the first receipt, so that check 6 of a later block counts from it.
-		if err := a.storeBlock(ctx, tx, b, e, old.Time); err != nil {
-			return none, err
-		}
-		return a.keepReceipt(ctx, tx, b, *old)
 	}
 
 	// Checks 4 and 5: signers, permission and state, from what is stored now: what is kept from earlier records is
@@ -294,6 +291,18 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 	late, err := a.judge(ctx, tx, noCase, history, earlier, b, e, a.lists.In(tx))
 	if err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	// Its time and the holds were looked at when the receipt was made.
+	if restoring {
+		// The time of the first receipt, so that check 6 of a later block counts from it.
+		if err := a.storeBlock(ctx, tx, b, e, old.Time); err != nil {
+			return none, err
+		}
+		r, err := a.keepReceipt(ctx, tx, b, *old)
+		if err == nil {
+			a.keepCase(so, b)
+		}
+		return r, err
 	}
 	received := a.now().UTC().Truncate(time.Second)
 	// Check 6: time.

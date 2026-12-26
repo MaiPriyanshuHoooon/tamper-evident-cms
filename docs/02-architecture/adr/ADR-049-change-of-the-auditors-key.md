@@ -33,6 +33,7 @@ The old key can be copied. A change cannot take that back. Whoever holds it can 
 - court packages that look right to a person who checks them with the old fingerprint and leaves out the change.
 
 What limits it:
+- A record that the main server sends with such a receipt is judged as any other before it is stored: signatures, roles and state. A change of the key needs both officers' signatures and a key that the Auditor server's configuration names.
 - The Auditor server's own copy keeps the first content of every number, and its comparison finds another one.
 - A court package made after the change has its statement and checkpoint signed by the new key, over the Auditor's copy.
 - `cms-verify` with the new fingerprint fails a package in which the change is left out.
