@@ -1250,7 +1250,7 @@ Write `/etc/cms-backup/backup.json`, owner `cms-backup`, mode 0600:
 **A place for each server.** A backup store that both servers use has **one export for each server**. A network file system compares account numbers, not names: the backup account of Server 1 may have the same number as the backup account of the Auditor server. A shared folder, or one export for both, would then let Server 1 change the Auditor's backups.
 - Make two folders on the store, one for each server. Export each one to the address of that server only. Export no folder above the two.
 - Never mount the export of one server on the other.
-- Each folder belongs to the number of the backup account of its server (`id -u cms-backup` on Server 1, `id -u cms-auditor-backup` on the Auditor server). Set the owner and mode 0700 **on the store**; a server usually cannot do it over the network.
+- Each folder belongs to the number of the backup account of its server (`id -u cms-backup` on Server 1, `id -u cms-auditor-backup` on the Auditor server). Set the owner and mode 0700 **on the store**; a server usually cannot do it over the network. Where the store is another machine, mount the export on the server in place of the `install -d` line of section 10.2 or 10.5 for this folder.
 - A disk of one server is not used as the backup store of the other.
 
 On a store that runs Linux with NFS, `/etc/exports` has these two lines. Then run `sudo exportfs -ra` and `sudo exportfs -v`. On a storage appliance, set the same in its own settings.
