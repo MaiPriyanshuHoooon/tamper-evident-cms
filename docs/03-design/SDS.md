@@ -100,9 +100,10 @@ item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- loc
                                                              -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc, totp_last_step,
              password_reset, totp_reset)                    -- the reset block each was set under; 0 never (ADR-042)
-sign_ins(no, user_id, at, ip, cert_sha256, cert_not_after)  -- one row for each sign-in; add-only; the last two
-                                                             -- say which DSC and when it ends (ADR-054)
-sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
+sign_ins(no, user_id, at, ip, cert_sha256, cert_not_after,  -- one row for each sign-in; add-only; the DSC
+         cert_alg)                                           -- fingerprint and end date say which DSC (ADR-054)
+sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in, alg)
+-- every column that holds a hash has the name of its algorithm beside it (NFR-INT-01)
 audit_queue(id, event, no)                                  -- waiting to be sent to the Auditor; no is the entry's number
 audit_numbering(one, last)                                  -- the last number given; one row
 hold_lists(id, time, answer)                                 -- the Auditor's signed hold lists (§7.2); add-only
