@@ -166,7 +166,7 @@ sudo nft list ruleset
 - They refuse everything that is not in the table, in both directions, on the server itself. The console is how you look after the server. SSH comes only with the gateway (section 15).
 - The port for the storage in the examples is the one of NFS 4. Change it for your storage.
 - The examples open **one** storage address. If the second store or the backup store is another machine, add a line for it to `chain output` of each server that uses it. Without that line the nightly jobs and the file check fail.
-- The ports of the Auditor server in the examples are those of section 10.2: 8445, 8446 and 8448.
+- The ports of the Auditor server in the examples are those of section 10.2 (8445, 8446 and 8448) and of section 10.4 (8449).
 
 Check: from each machine, try a connection that is not in the table. Expected: refused.
 
@@ -1563,7 +1563,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 8. **The hold ends by itself** when every block of the Auditor's copy is back and a full check matches. The Auditor server asks for that check after its next comparison, so this takes a few minutes at most on a small ledger. The pages then say "Work goes on, signatures missing".
    - It does so only when nothing but missing records at the end was ever found. A changed or extra record or row, another hold, a restore of the Auditor server, or a refused or late block while it stood: the hold stays until the two signatures.
 9. **Sign the incident**, whether the hold ended or not, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released. The alert stays until then.
-9. After the release, if the output named files of erased cases, or an erasure was ordered after the backup, run `cms-server erase` (user guide, section 3).
+10. After the release, if the output named files of erased cases, or an erasure was ordered after the backup, run `cms-server erase` (user guide, section 3).
 
 **If `put-back` refuses, it changes nothing.** It names the block.
 
@@ -1703,8 +1703,10 @@ WHERE NOT t.tgisinternal ORDER BY 1, 2;
 Expected:
 - One row for each migration file of the release, each with `SHA-256`.
 - Every table is owned by `cms_owner`.
-- `ledger_blocks`, `receipts`, `revocation_lists`, `schema_migrations`, `files`, `case_files` and `item_secrets` each have an `_add_only` and a `_no_truncate` trigger.
+- `ledger_blocks`, `receipts`, `revocation_lists`, `schema_migrations`, `files`, `case_files`, `item_secrets`, `sign_ins`, `file_uploads`, `receipt_alerts`, `hold_lists` and `erased_files` each have an `_add_only` and a `_no_truncate` trigger.
 - `tgenabled` is `O` on every row. Any other letter means that a trigger is switched off.
+- The only other row is `audit_queue` with `audit_queue_number`.
+- The programs look at more than these commands show: rules, child tables, functions, settings and the like (section 10.3, what the program does at start).
 
 Close the `postgres` session when all checks pass.
 
