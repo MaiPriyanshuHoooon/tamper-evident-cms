@@ -337,6 +337,13 @@ printf '%s\r' "$password" >&7
 sleep 2
 printf "SELECT 'MARKER-' || 6*7;\r" >&7
 expect "the database answers" within 20 grep -q 'MARKER-42' "$work/db.out"
+# The session's account is shared: no command of psql may start a program under it (installation guide, section 15.8).
+printf '\\! echo ESCAPE-$((6*7))\r' >&7
+printf 'SELECT 1 \\g |echo PIPE-$((6*7))\r' >&7
+printf '\\echo `echo TICK-$((6*7))`\r' >&7
+printf "SELECT 'AFTER-' || 6*7;\r" >&7
+expect "psql goes on" within 20 grep -q 'AFTER-42' "$work/db.out"
+refuse "no program is started from psql" grep -Eq 'ESCAPE-42|PIPE-42|TICK-42' "$work/db.out"
 printf '\\q\r' >&7
 exec 7>&-
 ends $session
