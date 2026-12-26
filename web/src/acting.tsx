@@ -1,5 +1,6 @@
 // Acting officers (FR-AUTH-06, F10.1). The Super Admin proposes that an officer acts for another on given days, or
 // that an appointment ends early; a second officer confirms it, as a user change. The server judges the rules.
+import { t } from "./i18n";
 import { useState } from "react";
 import { prepareActing, prepareActingEnd, type Appointment, type Role, type UsersPage } from "./api";
 import { formatDateTime, lastDay } from "./format";
@@ -14,7 +15,7 @@ type Users = UsersPage["users"];
 /** Who may act for whom: the own role of the acting officer, by the role acted in. */
 const STAND_IN: Partial<Record<Role, Role>> = { lab_manager: "team_lead", team_lead: "analyst" };
 
-const days = (a: Appointment) => `${formatDateTime(a.from).slice(0, 11)} to ${lastDay(a.until)}`;
+const days = (a: Appointment) => t("{from} to {to}", { from: formatDateTime(a.from).slice(0, 11), to: lastDay(a.until) });
 
 function AppointForm({ users }: { users: Users }) {
   const leave = useLeaveSignal();
@@ -24,42 +25,40 @@ function AppointForm({ users }: { users: Users }) {
   const role = STAND_IN[active.find((u) => u.user_id === form.for)?.role ?? "io"];
   const acting = active.filter((u) => (role ? u.role === role : Object.values(STAND_IN).includes(u.role)));
   const options = (list: Users) =>
-    list.map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({ROLE_NAMES[u.role]})</option>);
+    list.map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({t(ROLE_NAMES[u.role])})</option>);
   const complete = acting.some((u) => u.user_id === form.user_id) && form.for && form.from && form.to;
   return (
-    <Card title="Appoint an acting officer" note="A second officer confirms it">
+    <Card title={t("Appoint an acting officer")} note={t("A second officer confirms it")}>
       <div className="form">
         <label className="field">
-          Officer who is away
+          {t("Officer who is away")}
           <select value={form.for} onChange={(ev) => set({ ...form, for: ev.target.value })}>
-            <option value="">Choose the officer</option>
+            <option value="">{t("Choose the officer")}</option>
             {options(absent)}
           </select>
         </label>
         <label className="field">
-          Acting officer
+          {t("Acting officer")}
           <select value={form.user_id} onChange={(ev) => set({ ...form, user_id: ev.target.value })}>
-            <option value="">Choose the officer</option>
+            <option value="">{t("Choose the officer")}</option>
             {options(acting)}
           </select>
         </label>
         <label className="field">
-          First day
+          {t("First day")}
           <input type="date" value={form.from} onChange={(ev) => set({ ...form, from: ev.target.value })} />
         </label>
         <label className="field">
-          Last day
+          {t("Last day")}
           <input type="date" value={form.to} onChange={(ev) => set({ ...form, to: ev.target.value })} />
         </label>
       </div>
       <Note>
-        A Team Lead acts for the Lab Manager; an Analyst acts for a Team Lead. The first day is today or later. The days are
-        days in India. The acting officer gets the rights when the second officer confirms, not earlier. The appointment
-        ends by itself.
+        {t("A Team Lead acts for the Lab Manager; an Analyst acts for a Team Lead. The first day is today or later. The days are days in India. The acting officer gets the rights when the second officer confirms, not earlier. The appointment ends by itself.")}
       </Note>
       <div className="card-foot">
         <ActionButton className="primary" icon="usb" signs once disabled={!complete} resetKey={JSON.stringify(form)}
-          act={() => signProposal(() => prepareActing(form), leave())}>Sign</ActionButton>
+          act={() => signProposal(() => prepareActing(form), leave())}>{t("Sign")}</ActionButton>
       </div>
     </Card>
   );
@@ -69,7 +68,7 @@ function EndEarly({ appointment }: { appointment: Appointment }) {
   const leave = useLeaveSignal();
   return (
     <ActionButton signs once act={() => signProposal(() => prepareActingEnd(appointment.proposal), leave())}>
-      End early<span className="sr-only">: {appointment.name} for {appointment.for_name}</span>
+      {t("End early")}<span className="sr-only">{t(": {name} for {other}", { name: appointment.name, other: appointment.for_name })}</span>
     </ActionButton>
   );
 }
@@ -84,41 +83,41 @@ export function ActingView({ role, data, users }: { role: Role; data: Acting; us
   const admin = role === "super_admin";
   return (
     <>
-      <PageHead trail="Home" title="Acting officers" />
+      <PageHead trail={t("Home")} title={t("Acting officers")} />
       <div className="stack">
-        <Card title="Appointments in force or to come">
+        <Card title={t("Appointments in force or to come")}>
           <Table
-            label="Appointments of acting officers"
-            empty="No officer is appointed to act for another."
+            label={t("Appointments of acting officers")}
+            empty={t("No officer is appointed to act for another.")}
             rows={data.appointments}
             rowKey={(a) => a.proposal}
             columns={[
-              { head: "Acting officer", cell: (a: Appointment) => <strong>{a.name}</strong> },
-              { head: "For", cell: (a) => a.for_name },
-              { head: "In the role", cell: (a) => ROLE_NAMES[a.role] ?? a.role },
-              { head: "Days", cell: days },
-              ...(admin ? [{ head: "Early end", cell: (a: Appointment) => <EndEarly appointment={a} /> }] : []),
+              { head: t("Acting officer"), cell: (a: Appointment) => <strong>{a.name}</strong> },
+              { head: t("For"), cell: (a) => a.for_name },
+              { head: t("In the role"), cell: (a) => (ROLE_NAMES[a.role] ? t(ROLE_NAMES[a.role]) : a.role) },
+              { head: t("Days"), cell: days },
+              ...(admin ? [{ head: t("Early end"), cell: (a: Appointment) => <EndEarly appointment={a} /> }] : []),
             ]}
           />
           <Note>
             {admin
-              ? "An early end takes effect when a second officer confirms it."
-              : "A proposal that waits for you is under Waiting for your signature, on your first page."}
+              ? t("An early end takes effect when a second officer confirms it.")
+              : t("A proposal that waits for you is under Waiting for your signature, on your first page.")}
           </Note>
         </Card>
         {!!data.waiting?.length && (
-          <Card title="Waiting for confirmation" note="Not in force until a second officer confirms it">
+          <Card title={t("Waiting for confirmation")} note={t("Not in force until a second officer confirms it")}>
             <Table
-              label="Proposals that wait for confirmation"
+              label={t("Proposals that wait for confirmation")}
               empty=""
               rows={data.waiting}
               rowKey={(a) => a.proposal}
               columns={[
-                { head: "Proposal", cell: (a) => (a.ends ? "Early end" : "New appointment") },
-                { head: "Acting officer", cell: (a) => <strong>{a.name}</strong> },
-                { head: "For", cell: (a) => a.for_name },
-                { head: "In the role", cell: (a) => ROLE_NAMES[a.role] ?? a.role },
-                { head: "Days", cell: days },
+                { head: t("Proposal"), cell: (a) => (a.ends ? t("Early end") : t("New appointment")) },
+                { head: t("Acting officer"), cell: (a) => <strong>{a.name}</strong> },
+                { head: t("For"), cell: (a) => a.for_name },
+                { head: t("In the role"), cell: (a) => (ROLE_NAMES[a.role] ? t(ROLE_NAMES[a.role]) : a.role) },
+                { head: t("Days"), cell: days },
               ]}
             />
           </Card>

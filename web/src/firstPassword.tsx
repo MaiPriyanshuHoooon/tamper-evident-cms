@@ -3,6 +3,7 @@
 //
 // The password lives only in the form and in the one call that sends it. The key of the authenticator is kept
 // in memory only while it is on the page, and is shown once, as a QR code drawn in the page and as text.
+import { m, t, tx, words } from "./i18n";
 import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { ApiError, request } from "./api";
 import { Icon } from "./icons";
@@ -18,13 +19,14 @@ const MAX_BYTES = 1024;
 /** "" or why the password may not be set. */
 export function passwordProblem(password: string): string {
   // By character, so that a letter of any script counts once.
-  if ([...password].length < MIN_CHARS) return `The password must have at least ${MIN_CHARS} characters.`;
-  if (new TextEncoder().encode(password).length > MAX_BYTES) return `The password is too long. At most ${MAX_BYTES} bytes are taken.`;
+  if ([...password].length < MIN_CHARS) return t("The password must have at least {n} characters.", { n: MIN_CHARS });
+  if (new TextEncoder().encode(password).length > MAX_BYTES) return t("The password is too long. At most {n} bytes are taken.", { n: MAX_BYTES });
   return "";
 }
 
-const REFUSED =
-  "Set-up was refused. Check your user ID, that your own DSC token is in the computer, and that you have not set a password before. After a reset: check what was reset and what you typed, and that the reset was confirmed less than 24 hours ago. Your user record must be proposed and confirmed by two people.";
+const REFUSED = m(
+  "Set-up was refused. Check your user ID, that your own DSC token is in the computer, and that you have not set a password before. After a reset: check what was reset and what you typed, and that the reset was confirmed less than 24 hours ago. Your user record must be proposed and confirmed by two people.",
+);
 
 /** What the officer sets: everything (the first time, or both were reset), or the one that was reset. */
 export type SetUpWhat = "first" | "password" | "authenticator";
@@ -45,7 +47,7 @@ async function withDSC<T>(userId: string, typed: { password: string; otp?: strin
     answer = await request<T>("POST", "/api/setup/account", { id, user_id: userId.trim(), ...typed, chain, signature });
   } catch (e) {
     // The server answers an unknown user, a wrong certificate and an account that is set up alike.
-    const words = e instanceof ApiError && e.kind === "signed_out" ? REFUSED : stepFailure(e);
+    const words = e instanceof ApiError && e.kind === "signed_out" ? t(REFUSED) : stepFailure(e);
     const warning = await lockToken();
     throw new Error(warning ? `${words} ${warning}` : words);
   }
@@ -71,17 +73,17 @@ export async function setNewPassword(who: { userId: string; password: string; ot
 export async function confirmSetUp(setupId: string, otp: string): Promise<{ ok: boolean; message: string }> {
   try {
     await request("POST", "/api/setup/account/confirm", { setup_id: setupId, otp });
-    return { ok: true, message: "Your password and authenticator device are saved." };
+    return { ok: true, message: t("Your password and authenticator device are saved.") };
   } catch (e) {
     if (e instanceof ApiError && e.kind === "signed_out") {
       return {
         ok: false,
         message:
-          "Set-up was refused. Check the code: type the newest code of the new entry on your device. If it is still refused, the key is too old or had too many wrong codes: start again.",
+          t("Set-up was refused. Check the code: type the newest code of the new entry on your device. If it is still refused, the key is too old or had too many wrong codes: start again."),
       };
     }
     const unknown = e instanceof ApiError && ["unreachable", "server"].includes(e.kind);
-    return { ok: false, message: `${unknown ? "It is not known whether this was saved. Try the next code, or try to sign in. " : ""}${failureText(e)}` };
+    return { ok: false, message: `${unknown ? `${t("It is not known whether this was saved. Try the next code, or try to sign in.")} ` : ""}${failureText(e)}` };
   }
 }
 
@@ -142,98 +144,94 @@ export function FirstPasswordView({ state, busy, userId, what = "first", onWhat,
   if (state.stage === "done") {
     return (
       <section className="card sign-in">
-        <h1>Set-up is finished</h1>
+        <h1>{t("Set-up is finished")}</h1>
         <Problem words={state.warning} />
-        <p>Your password and authenticator device are saved.</p>
-        <p>The code you typed here cannot be used again. Wait for the next code on your device before you sign in.</p>
-        <a className="btn primary wide" href="#/">Go to sign-in</a>
+        <p>{t("Your password and authenticator device are saved.")}</p>
+        <p>{t("The code you typed here cannot be used again. Wait for the next code on your device before you sign in.")}</p>
+        <a className="btn primary wide" href="#/">{t("Go to sign-in")}</a>
       </section>
     );
   }
   if (state.stage === "authenticator") {
     return (
       <form className={state.error ? "card sign-in shake" : "card sign-in"} onSubmit={confirm}>
-        <h1>Add your authenticator device</h1>
+        <h1>{t("Add your authenticator device")}</h1>
         <p className="sub">{state.userId}</p>
         <Problem words={state.error} />
-        <p>On your authenticator device, add a new account and scan this code with it.</p>
-        <QrCode text={state.otpauth} label="QR code of your authenticator key" />
+        <p>{t("On your authenticator device, add a new account and scan this code with it.")}</p>
+        <QrCode text={state.otpauth} label={t("QR code of your authenticator key")} />
         <p>
-          If the device cannot scan, type this key by hand. Choose a code that changes with time (TOTP), 6 digits, every
-          30 seconds.
+          {t("If the device cannot scan, type this key by hand. Choose a code that changes with time (TOTP), 6 digits, every 30 seconds.")}
         </p>
         <p className="mono secret">{(state.secret.match(/.{1,4}/g) ?? []).join(" ")}</p>
         <p>
-          If the authenticator is on this computer, <a href={state.otpauth}>open it with this link</a>.
+          {tx("If the authenticator is on this computer, {link}.", { link: <a href={state.otpauth}>{t("open it with this link")}</a> })}
         </p>
         <p className="muted">
-          This key is shown only once. It works for 10 minutes. After five wrong codes, or after that time, start again: you
-          get a new key, and the old entry on your device is to be removed.
+          {t("This key is shown only once. It works for 10 minutes. After five wrong codes, or after that time, start again: you get a new key, and the old entry on your device is to be removed.")}
         </p>
         <label>
-          Code shown by your device
-          <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title="Six digits" required autoFocus />
+          {t("Code shown by your device")}
+          <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title={t("Six digits")} required autoFocus />
         </label>
-        <button className="btn primary wide" disabled={busy}>{busy ? "Checking…" : "Confirm"}</button>
-        <button type="button" className="link" onClick={onRestart}>Start again</button>
+        <button className="btn primary wide" disabled={busy}>{busy ? t("Checking…") : t("Confirm")}</button>
+        <button type="button" className="link" onClick={onRestart}>{t("Start again")}</button>
       </form>
     );
   }
   if (busy) {
     return (
       <section className="card sign-in">
-        <h1>Set your password</h1>
+        <h1>{t("Set your password")}</h1>
         <p className="sub">{userId}</p>
-        <p>Type your PIN in the signing program&apos;s own window. This page never asks for the PIN.</p>
-        <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />Waiting for your DSC…</p>
-        <button type="button" className="link" onClick={onCancel}>Cancel and start again</button>
+        <p>{t("Type your PIN in the signing program's own window. This page never asks for the PIN.")}</p>
+        <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />{t("Waiting for your DSC…")}</p>
+        <button type="button" className="link" onClick={onCancel}>{t("Cancel and start again")}</button>
       </section>
     );
   }
   return (
     <form className={state.error ? "card sign-in shake" : "card sign-in"} onSubmit={begin}>
-      <h1>Set your password</h1>
-      <p className="sub">For an officer who has not signed in before, or whose sign-in was reset</p>
+      <h1>{t("Set your password")}</h1>
+      <p className="sub">{t("For an officer who has not signed in before, or whose sign-in was reset")}</p>
       <Problem words={state.error} />
       <p>
-        Do this alone. Put your DSC token in the computer and start CMS Signing Program. You type the PIN in its window.
-        After that you add your authenticator device.
+        {t("Do this alone. Put your DSC token in the computer and start CMS Signing Program. You type the PIN in its window. After that you add your authenticator device.")}
       </p>
       <label>
-        User ID
+        {t("User ID")}
         <input name="user_id" autoComplete="username" autoCapitalize="none" spellCheck={false} defaultValue={userId} required autoFocus />
       </label>
-      <Choice legend="What do you set?" name="what" value={what} onChange={(v) => onWhat?.(v)}
-        options={[["first", "My first set-up, or both were reset"], ["password", "Only my password was reset"], ["authenticator", "Only my authenticator device was reset"]]} />
+      <Choice legend={t("What do you set?")} name="what" value={what} onChange={(v) => onWhat?.(v)}
+        options={words([["first", m("My first set-up, or both were reset")], ["password", m("Only my password was reset")], ["authenticator", m("Only my authenticator device was reset")]])} />
       {what === "authenticator" ? (
         <label>
-          Your present password
+          {t("Your present password")}
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
       ) : (
         <>
           <label>
-            New password
+            {t("New password")}
             <input name="password" type="password" autoComplete="new-password" required />
           </label>
           <label>
-            Type the password again
+            {t("Type the password again")}
             <input name="again" type="password" autoComplete="new-password" required />
           </label>
         </>
       )}
       {what === "password" && (
         <label>
-          Code shown by your authenticator device
-          <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title="Six digits" required />
+          {t("Code shown by your authenticator device")}
+          <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title={t("Six digits")} required />
         </label>
       )}
       <p className="muted">
-        At least {MIN_CHARS} characters. A sentence that you can remember is a good password. A password cannot be replaced
-        without your own DSC token. If you forget it, or lose the device, use Forgot password or lost phone? on the sign-in page.
+        {t("At least {n} characters. A sentence that you can remember is a good password. A password cannot be replaced without your own DSC token. If you forget it, or lose the device, use Forgot password or lost phone? on the sign-in page.", { n: MIN_CHARS })}
       </p>
-      <button className="btn primary wide">Continue with your DSC</button>
-      <a href="#/">Back to sign-in</a>
+      <button className="btn primary wide">{t("Continue with your DSC")}</button>
+      <a href="#/">{t("Back to sign-in")}</a>
     </form>
   );
 }
@@ -253,7 +251,7 @@ export function FirstPasswordPage() {
 
   const begin = ({ userId: id, password, again, otp }: { userId: string; password: string; again: string; otp: string }) => {
     // Told before anything is sent.
-    const problem = passwordProblem(password) || (password === again ? "" : "The two passwords are not the same.");
+    const problem = passwordProblem(password) || (password === again ? "" : t("The two passwords are not the same."));
     setUserId(id.trim());
     if (problem) {
       dispatch({ type: "refused", message: problem });
@@ -317,7 +315,7 @@ export function FirstPasswordPage() {
           onRestart={() => dispatch({ type: "left" })}
           onCancel={() => attempt.current?.abort()}
         />
-        <p className="recorded"><Icon name="lock" size={15} />A set-up, and a refused one, is recorded.</p>
+        <p className="recorded"><Icon name="lock" size={15} />{t("A set-up, and a refused one, is recorded.")}</p>
       </main>
     </>
   );

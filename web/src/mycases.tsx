@@ -1,6 +1,7 @@
 // The IO's own cases (F5.3): open a saved draft again, correct and send again a
 // returned case, and correct a record. No mockup exists: a plain page from the
 // existing cards.
+import { m, t } from "./i18n";
 import { useState } from "react";
 import { deleteDraft, type IoDashboard, type Me } from "./api";
 import { Correction, correctable, CorrectionsCard } from "./correct";
@@ -22,11 +23,11 @@ type Row = Pick<IoDashboard["cases"][number], "case_ref" | "title" | "status" | 
 
 const AFTER_ACCEPTANCE = ["accepted", "assigned", "in_examination", "tech_review", "final_review"];
 const nextStep = (c: Row) =>
-  c.on_hold ? null : c.status === "rejected" ? "Correct and send again" : AFTER_ACCEPTANCE.includes(c.status) ? "Correct a record" : null;
+  c.on_hold ? null : c.status === "rejected" ? m("Correct and send again") : AFTER_ACCEPTANCE.includes(c.status) ? m("Correct a record") : null;
 
 /** Asks first. True when the draft was removed. */
 export async function askAndDelete(d: DraftRow, ask: (question: string) => boolean): Promise<boolean> {
-  if (!ask(`Delete the saved draft of case ${d.case_ref || "with no reference"}, saved ${formatDateTime(d.saved_at)}? What was typed, and any device lock PIN or pattern held with it, cannot be brought back.`)) return false;
+  if (!ask(t("Delete the saved draft of case {ref}, saved {time}? What was typed, and any device lock PIN or pattern held with it, cannot be brought back.", { ref: d.case_ref || t("with no reference"), time: formatDateTime(d.saved_at) }))) return false;
   await deleteDraft(d.id);
   return true;
 }
@@ -46,7 +47,7 @@ function DeleteDraft({ draft, onDeleted }: { draft: DraftRow; onDeleted: () => v
   };
   return (
     <>
-      <button type="button" className="btn" disabled={busy} onClick={run}>Delete<span className="sr-only"> draft {draft.case_ref}</span></button>
+      <button type="button" className="btn" disabled={busy} onClick={run}>{t("Delete")}<span className="sr-only">{" "}{t("draft {ref}", { ref: draft.case_ref })}</span></button>
       {problem && <span role="alert"> {problem}</span>}
     </>
   );
@@ -57,38 +58,38 @@ export function MyCasesView({ cases, drafts, onDeleted = () => {} }: { cases: Ro
   const returned = new Set(cases.filter((c) => c.status === "rejected").map((c) => c.case_ref));
   return (
     <>
-      <PageHead trail="Home › My cases" title="My cases" />
+      <PageHead trail={t("Home › My cases")} title={t("My cases")} />
       <div className="stack">
-        <Card title="Saved drafts" note="Not signed, so not yet part of the record">
+        <Card title={t("Saved drafts")} note={t("Not signed, so not yet part of the record")}>
           <Table
-            label="Saved drafts"
-            empty="You have no saved draft."
+            label={t("Saved drafts")}
+            empty={t("You have no saved draft.")}
             rows={drafts.filter((d) => !returned.has(d.case_ref))}
             rowKey={(d) => d.id}
             columns={[
-              { head: "Case reference", cell: (d) => <span className="mono">{d.case_ref || "Not entered"}</span> },
-              { head: "Saved (IST)", cell: (d) => formatDateTime(d.saved_at) },
-              { head: "Open", cell: (d) => <a href={href("new-case", d.id)}>Open draft<span className="sr-only"> {d.case_ref}</span></a> },
-              { head: "Delete", cell: (d) => <DeleteDraft draft={d} onDeleted={onDeleted} /> },
+              { head: t("Case reference"), cell: (d) => <span className="mono">{d.case_ref || t("Not entered")}</span> },
+              { head: t("Saved (IST)"), cell: (d) => formatDateTime(d.saved_at) },
+              { head: t("Open"), cell: (d) => <a href={href("new-case", d.id)}>{t("Open draft")}<span className="sr-only"> {d.case_ref}</span></a> },
+              { head: t("Delete"), cell: (d) => <DeleteDraft draft={d} onDeleted={onDeleted} /> },
             ]}
           />
         </Card>
-        <Card title="My cases">
+        <Card title={t("My cases")}>
           <Table
-            label="My cases"
-            empty="You have no cases."
+            label={t("My cases")}
+            empty={t("You have no cases.")}
             rows={cases}
             rowKey={(c) => c.case_ref}
             alert={(c) => c.on_hold}
             columns={[
-              { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
-              { head: "Title", cell: (c) => <strong>{c.title}</strong> },
-              { head: "Status", cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
+              { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
+              { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
+              { head: t("Status"), cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
               {
-                head: "Next step",
+                head: t("Next step"),
                 cell: (c) => {
                   const step = nextStep(c);
-                  return step ? <a href={href("my-cases", c.case_ref)}>{step}<span className="sr-only"> {c.case_ref}</span></a> : "—";
+                  return step ? <a href={href("my-cases", c.case_ref)}>{t(step)}<span className="sr-only"> {c.case_ref}</span></a> : "—";
                 },
               },
             ]}
@@ -154,18 +155,18 @@ function One({ me, caseRef }: { me: Me; caseRef: string }) {
   return (
     <Loaded load={load} retry={retry}>
       {(d) => {
-        if (d.on_hold) return <><PageHead trail="My cases" title={`Case ${d.case_ref}`} /><HeldBanner /></>;
+        if (d.on_hold) return <><PageHead trail={t("My cases")} title={t("Case {ref}", { ref: d.case_ref })} /><HeldBanner /></>;
         if (d.status === "rejected") return <Resend me={me} record={d} />;
         if (correctable(d) && d.registration.mine) {
           return (
             <>
-              <PageHead trail={`My cases › ${d.case_ref}`} title={`Correct a record · Case ${d.case_ref}`}><span>{d.title}</span></PageHead>
+              <PageHead trail={t("My cases › {ref}", { ref: d.case_ref })} title={t("Correct a record · Case {ref}", { ref: d.case_ref })}><span>{d.title}</span></PageHead>
               <Correction data={d} which="registration" />
               <CorrectionsCard data={d} />
             </>
           );
         }
-        return <NothingHere title={`Case ${d.case_ref}`}>There is nothing you can correct or send again in this case now.</NothingHere>;
+        return <NothingHere title={t("Case {ref}", { ref: d.case_ref })}>{t("There is nothing you can correct or send again in this case now.")}</NothingHere>;
       }}
     </Loaded>
   );

@@ -1,6 +1,7 @@
 // The pages of the Auditor server (FR-AUD-09, FR-DASH-03, FR-ALR-04), after
 // docs/04-ui/mockups checks, ledger, alert, incident and audit-log. Each *View
 // only draws what the server answered (server/internal/auditor/screens.go).
+import { m, SignedInEnglish, t } from "../i18n";
 import { useState, type FormEvent } from "react";
 import { alertTitle, caseName, DifferenceTable, type Difference } from "../alerts";
 import { asApiError, request, RESET_WORDS, type ResetWhat, type Role } from "../api";
@@ -109,7 +110,7 @@ export interface Entry {
   result: string;
 }
 
-const roleName = (code: string) => ROLE_NAMES[code as Role] ?? code;
+const roleName = (code: string) => (ROLE_NAMES[code as Role] ? t(ROLE_NAMES[code as Role]) : code);
 const when = (t: string | null) => (t ? formatDateTime(t) : "–");
 
 /** A card with one figure or word. It appears at once: it can tell of a mismatch or a hold. */
@@ -129,17 +130,17 @@ function Figures({ items }: { items: [label: string, value: React.ReactNode][] }
 const Mismatch = ({ children }: { children: React.ReactNode }) => (
   <span className="status problem"><Icon name="warning" size={16} />{children}</span>
 );
-const Match = () => <span className="status"><Icon name="check" size={16} />Match</span>;
+const Match = () => <span className="status"><Icon name="check" size={16} />{t("Match")}</span>;
 
 /** The time of one check and what it found. The full check and the comparison are shown apart: a comparison that
  * matched says nothing about what only the full check looks at. */
 const RunOf = ({ run }: { run?: Result | null }) =>
-  !run ? <>No check yet</> : <>{when(run.time)} {run.result === "match" ? <Match /> : <Mismatch>Mismatch</Mismatch>}</>;
+  !run ? <>{t("No check yet")}</> : <>{when(run.time)} {run.result === "match" ? <Match /> : <Mismatch>{t("Mismatch")}</Mismatch>}</>;
 
 const lastChecks = (state: State): [string, React.ReactNode][] => [
-  ["Last full check", <RunOf run={state.last_full} />],
-  ["Last comparison", <RunOf run={state.last_quick} />],
-  ["Last finished check of stored files", state.last_file_check ? when(state.last_file_check) : "No check yet"],
+  [t("Last full check"), <RunOf run={state.last_full} />],
+  [t("Last comparison"), <RunOf run={state.last_quick} />],
+  [t("Last finished check of stored files"), state.last_file_check ? when(state.last_file_check) : t("No check yet")],
 ];
 
 // ---- Integrity checks
@@ -147,43 +148,42 @@ const lastChecks = (state: State): [string, React.ReactNode][] => [
 export function ChecksView({ state, checks, onRun }: { state: State; checks: Check[]; onRun?: () => Promise<Outcome> }) {
   return (
     <>
-      <PageHead trail="Oversight › Integrity checks" title="Integrity checks">
-        <span>Records compared every 30 seconds · full check every hour · this page is read again every 30 seconds</span>
-        <ActionButton icon="progress" act={onRun ?? runCheck}>Run check now</ActionButton>
+      <PageHead trail={t("Oversight › Integrity checks")} title={t("Integrity checks")}>
+        <span>{t("Records compared every 30 seconds · full check every hour · this page is read again every 30 seconds")}</span>
+        <ActionButton icon="progress" act={onRun ?? runCheck}>{t("Run check now")}</ActionButton>
       </PageHead>
       <ComparisonReminder month={state.clock_missing ?? ""} />
       {!state.connected && (
-        <Banner icon="warning" title="The main server is not answering">
-          No record can be compared with it. Last comparison: {when(state.last_comparison)}. The pages show the
-          Auditor's own copy.
+        <Banner icon="warning" title={t("The main server is not answering")}>
+          {t("No record can be compared with it. Last comparison: {time}. The pages show the Auditor's own copy.", { time: when(state.last_comparison) })}
         </Banner>
       )}
       <Figures items={[
         ...lastChecks(state),
-        ["Next full check", when(state.next_full_check)],
-        ["Clock of the main server", !state.clock ? "Not yet reported"
-          : `Differs by ${Math.abs(state.clock.difference_ms) / 1000} s (${when(state.clock.time)})`],
-        ["Open incidents", state.open_incidents],
+        [t("Next full check"), when(state.next_full_check)],
+        [t("Clock of the main server"), !state.clock ? t("Not yet reported")
+          : t("Differs by {n} s ({time})", { n: Math.abs(state.clock.difference_ms) / 1000, time: when(state.clock.time) })],
+        [t("Open incidents"), state.open_incidents],
       ]} />
-      <Card title="Checks, the newest first" note="Run on the Auditor server: chain, signatures, case tables and Merkle root">
+      <Card title={t("Checks, the newest first")} note={t("Run on the Auditor server: chain, signatures, case tables and Merkle root")}>
         <Table
-          label="Integrity checks"
+          label={t("Integrity checks")}
           rows={checks}
           rowKey={(c) => `${c.time} ${c.type}`}
           alert={(c) => c.result !== "match"}
-          empty="No check has been run yet."
+          empty={t("No check has been run yet.")}
           columns={[
-            { head: "Time", cell: (c) => <span className="mono">{formatDateTime(c.time)}</span> },
-            { head: "Type", cell: (c) => (c.type === "full" ? "Full check" : "Comparison") },
-            { head: "Blocks", cell: (c) => c.blocks },
-            { head: "Root calculated", cell: (c) => <Hash value={c.root_calculated} /> },
-            { head: "Auditor's copy", cell: (c) => <Hash value={c.root_copy} /> },
+            { head: t("Time"), cell: (c) => <span className="mono">{formatDateTime(c.time)}</span> },
+            { head: t("Type"), cell: (c) => t(c.type === "full" ? "Full check" : "Comparison") },
+            { head: t("Blocks"), cell: (c) => c.blocks },
+            { head: t("Root calculated"), cell: (c) => <Hash value={c.root_calculated} /> },
+            { head: t("Auditor's copy"), cell: (c) => <Hash value={c.root_copy} /> },
             {
-              head: "Result",
+              head: t("Result"),
               cell: (c) =>
                 c.result === "match" ? <Match /> : (
                   <Mismatch>
-                    Mismatch{c.alert_no ? <> · <a href={href("alerts", String(c.alert_no))}>Alert {c.alert_no}</a></> : null}
+                    {t("Mismatch")}{c.alert_no ? <> · <a href={href("alerts", String(c.alert_no))}>{t("Alert {n}", { n: c.alert_no })}</a></> : null}
                   </Mismatch>
                 ),
             },
@@ -197,7 +197,7 @@ export function ChecksView({ state, checks, onRun }: { state: State; checks: Che
 async function runCheck(): Promise<Outcome> {
   try {
     await request("POST", "/api/checks/run");
-    return { ok: true, message: "A full check has been asked for. Its result appears here when it has finished." };
+    return { ok: true, message: t("A full check has been asked for. Its result appears here when it has finished.") };
   } catch (e) {
     return { ok: false, message: asApiError(e).message };
   }
@@ -225,43 +225,43 @@ const actionWords = (action: string) => ACTIONS[action] ?? action.replaceAll("."
 export function LedgerView({ state, blocks, onOlder }: { state: State; blocks: Block[]; onOlder?: () => void }) {
   return (
     <>
-      <PageHead trail="Oversight › Hash-chained ledger" title="Hash-chained ledger">
-        <span className="held"><Icon name="lock" size={15} />Add-only · a changed or removed block is detected</span>
+      <PageHead trail={t("Oversight › Hash-chained ledger")} title={t("Hash-chained ledger")}>
+        <span className="held"><Icon name="lock" size={15} />{t("Add-only · a changed or removed block is detected")}</span>
       </PageHead>
       <Figures items={[
-        ["Blocks in ledger", state.blocks],
-        ["Latest root", state.latest_root ? <Hash value={state.latest_root} /> : "–"],
+        [t("Blocks in ledger"), state.blocks],
+        [t("Latest root"), state.latest_root ? <Hash value={state.latest_root} /> : "–"],
         ...lastChecks(state),
-        ["Auditor receipts", state.blocks_without_receipt === 0 ? "All received"
-          : <Mismatch>{state.blocks_without_receipt} without a receipt</Mismatch>],
+        [t("Auditor receipts"), state.blocks_without_receipt === 0 ? t("All received")
+          : <Mismatch>{t("{n} without a receipt", { n: state.blocks_without_receipt })}</Mismatch>],
       ]} />
-      <Card title="Blocks, the newest first" note="Each block holds the code of the block before it">
+      <Card title={t("Blocks, the newest first")} note={t("Each block holds the code of the block before it")}>
         <Table
-          label="Ledger blocks"
+          label={t("Ledger blocks")}
           rows={blocks}
           rowKey={(b) => String(b.n)}
           problem={(b) => !b.received}
-          empty="Nothing is in the ledger copy yet."
+          empty={t("Nothing is in the ledger copy yet.")}
           columns={[
-            { head: "Block", cell: (b) => <span className="mono">#{b.n}</span> },
-            { head: "Time", cell: (b) => <span className="mono">{formatDateTime(b.time)}</span> },
-            { head: "Case", cell: (b) => <span className="mono">{b.case_ref || "–"}</span> },
+            { head: t("Block"), cell: (b) => <span className="mono">#{b.n}</span> },
+            { head: t("Time"), cell: (b) => <span className="mono">{formatDateTime(b.time)}</span> },
+            { head: t("Case"), cell: (b) => <span className="mono">{b.case_ref || "–"}</span> },
             {
-              head: "Action",
+              head: t("Action"),
               cell: (b) => (
                 <>
                   {actionWords(b.action)}
-                  {!b.received && <span className="sub">No receipt was given</span>}
+                  {!b.received && <span className="sub">{t("No receipt was given")}</span>}
                 </>
               ),
             },
-            { head: "Signed by", cell: (b) => (b.signed_by === "auditor-server" ? "Auditor server" : b.signed_by || "No DSC (session)") },
-            { head: "Previous code", cell: (b) => <Hash value={b.prev_code} /> },
-            { head: "Block code", cell: (b) => <Hash value={b.code} /> },
+            { head: t("Signed by"), cell: (b) => (b.signed_by === "auditor-server" ? t("Auditor server") : b.signed_by || t("No DSC (session)")) },
+            { head: t("Previous code"), cell: (b) => <Hash value={b.prev_code} /> },
+            { head: t("Block code"), cell: (b) => <Hash value={b.code} /> },
           ]}
         />
         {onOlder && blocks.length > 0 && blocks[blocks.length - 1]!.n > 1 && (
-          <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older blocks</button></div>
+          <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>{t("Show older blocks")}</button></div>
         )}
       </Card>
     </>
@@ -278,36 +278,36 @@ export function AlertsView({ alerts, incidents = [], onOlder }: {
   const open = incidents.filter((i) => !i.released);
   return (
     <>
-      <PageHead trail="Oversight › Alerts" title="Alerts" />
+      <PageHead trail={t("Oversight › Alerts")} title={t("Alerts")} />
       {open.length > 0 && (
-        <Card title="Open incidents" note="Both officers sign each incident">
+        <Card title={t("Open incidents")} note={t("Both officers sign each incident")}>
           {open.map((i) => (
             <div className="row" key={i.alert}>
               <Icon name="warning" />
               <span className="grow">
                 <strong>{caseName(i.case_ref)}</strong>{" "}
-                {i.ended ? "work goes on, signatures missing, since" : "on hold since"} {formatDateTime(i.ended ?? i.since)}
+                {i.ended ? t("work goes on, signatures missing, since") : t("on hold since")} {formatDateTime(i.ended ?? i.since)}
               </span>
-              <a className="btn" href={href("incident", String(i.alert))}>Incident of alert {i.alert}</a>
+              <a className="btn" href={href("incident", String(i.alert))}>{t("Incident of alert {n}", { n: i.alert })}</a>
             </div>
           ))}
         </Card>
       )}
-      <Card title="Alerts, the newest first">
+      <Card title={t("Alerts, the newest first")}>
         <Table
-          label="Alerts"
+          label={t("Alerts")}
           rows={alerts}
           rowKey={(a) => String(a.no)}
           alert={() => true}
-          empty="No alerts."
+          empty={t("No alerts.")}
           columns={[
-            { head: "Alert", cell: (a) => <a href={href("alerts", String(a.no))}>Alert {a.no}</a> },
-            { head: "Time", cell: (a) => <span className="mono">{formatDateTime(a.time)}</span> },
-            { head: "What happened", cell: (a) => <Mismatch>{alertTitle(a.kind)}</Mismatch> },
-            { head: "Case", cell: (a) => <span className="mono">{a.case_ref || "–"}</span> },
+            { head: t("Alert"), cell: (a) => <a href={href("alerts", String(a.no))}>{t("Alert {n}", { n: a.no })}</a> },
+            { head: t("Time"), cell: (a) => <span className="mono">{formatDateTime(a.time)}</span> },
+            { head: t("What happened"), cell: (a) => <Mismatch>{alertTitle(a.kind)}</Mismatch> },
+            { head: t("Case"), cell: (a) => <span className="mono">{a.case_ref || "–"}</span> },
           ]}
         />
-        {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older alerts</button></div>}
+        {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>{t("Show older alerts")}</button></div>}
       </Card>
     </>
   );
@@ -332,22 +332,22 @@ export interface UserChange {
 
 function UserChanges({ changes }: { changes: UserChange[] }) {
   return (
-    <Card title="Changes to users" note="Every confirmed change of a user, role or certificate, and every reset of a sign-in, the newest first.">
+    <Card title={t("Changes to users")} note={t("Every confirmed change of a user, role or certificate, and every reset of a sign-in, the newest first.")}>
       <Table
-        label="Changes to users"
+        label={t("Changes to users")}
         rows={changes}
         rowKey={(c) => String(c.block)}
-        empty="No changes."
+        empty={t("No changes.")}
         columns={[
-          { head: "Time", cell: (c) => <span className="mono">{formatDateTime(c.at)}</span> },
-          { head: "Block", cell: (c) => <span className="mono">#{c.block}</span> },
-          { head: "User", cell: (c) => <>{c.name}<span className="sub">{c.user_id}</span></> },
-          { head: "Role", cell: (c) => ROLE_NAMES[c.role] },
-          { head: "Account", cell: (c) => (c.active ? "Active" : "Deactivated") },
-          { head: "Certificate", cell: (c) => c.new_cert_sha256 && <>Certificate replaced<span className="sub mono">SHA-256 {c.new_cert_sha256}</span></> },
-          { head: "Reset of sign-in", cell: (c) => c.reset && <>Reset of {RESET_WORDS[c.reset]}<span className="sub">{c.reason}</span></> },
-          { head: "Proposed by", cell: (c) => c.proposed_by },
-          { head: "Confirmed by", cell: (c) => c.confirmed_by },
+          { head: t("Time"), cell: (c) => <span className="mono">{formatDateTime(c.at)}</span> },
+          { head: t("Block"), cell: (c) => <span className="mono">#{c.block}</span> },
+          { head: t("User"), cell: (c) => <>{c.name}<span className="sub">{c.user_id}</span></> },
+          { head: t("Role"), cell: (c) => t(ROLE_NAMES[c.role]) },
+          { head: t("Account"), cell: (c) => t(c.active ? "Active" : "Deactivated") },
+          { head: t("Certificate"), cell: (c) => c.new_cert_sha256 && <>{t("Certificate replaced")}<span className="sub mono">SHA-256 {c.new_cert_sha256}</span></> },
+          { head: t("Reset of sign-in"), cell: (c) => c.reset && <>{t("Reset of {what}", { what: t(RESET_WORDS[c.reset]) })}<span className="sub">{c.reason}</span></> },
+          { head: t("Proposed by"), cell: (c) => c.proposed_by },
+          { head: t("Confirmed by"), cell: (c) => c.confirmed_by },
         ]}
       />
     </Card>
@@ -359,20 +359,20 @@ export function NoticesView({ notices, changes, onOlder }: { notices: Notice[]; 
   return (
     <>
       {changes && <UserChanges changes={changes} />}
-      <Card title="Database notices" note="Expected database work of an administrator, the newest first. No alert was raised.">
+      <Card title={t("Database notices")} note={t("Expected database work of an administrator, the newest first. No alert was raised.")}>
         <Table
-          label="Database notices"
+          label={t("Database notices")}
           rows={notices}
           rowKey={(n) => String(n.id)}
-          empty="No notices."
+          empty={t("No notices.")}
           columns={[
-            { head: "Time", cell: (n) => <span className="mono">{formatDateTime(n.time)}</span> },
-            { head: "Account", cell: (n) => n.account },
-            { head: "From", cell: (n) => <>{n.address || "on the server itself"}<span className="sub">{n.program}</span></> },
-            { head: "Command", cell: (n) => <code className="command">{n.command}</code> },
+            { head: t("Time"), cell: (n) => <span className="mono">{formatDateTime(n.time)}</span> },
+            { head: t("Account"), cell: (n) => n.account },
+            { head: t("From"), cell: (n) => <>{n.address || t("on the server itself")}<span className="sub">{n.program}</span></> },
+            { head: t("Command"), cell: (n) => <code className="command">{n.command}</code> },
           ]}
         />
-        {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older notices</button></div>}
+        {onOlder && <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>{t("Show older notices")}</button></div>}
       </Card>
     </>
   );
@@ -382,26 +382,26 @@ export function NoticesView({ notices, changes, onOlder }: { notices: Notice[]; 
 export function AlertView({ alert, incident = true }: { alert: Alert; incident?: boolean }) {
   return (
     <>
-      <PageHead trail={`Oversight › Alerts › Alert ${alert.no}`} title={alertTitle(alert.kind)}>
-        {incident && <a className="btn primary" href={href("incident", String(alert.no))}>Open incident record</a>}
+      <PageHead trail={t("Oversight › Alerts › Alert {n}", { n: alert.no })} title={alertTitle(alert.kind)}>
+        {incident && <a className="btn primary" href={href("incident", String(alert.no))}>{t("Open incident record")}</a>}
       </PageHead>
-      <Banner icon="warning" title={`Alert ${alert.no} of ${formatDateTime(alert.time)}`}>
-        {alert.case_ref ? `Case ${alert.case_ref}. ` : ""}
-        {alert.reason ? alert.reason[0]!.toUpperCase() + alert.reason.slice(1) : "The Auditor server raised this alert."}
+      <Banner icon="warning" title={t("Alert {n} of {time}", { n: alert.no, time: formatDateTime(alert.time) })}>
+        {alert.case_ref ? `${t("Case {ref}", { ref: alert.case_ref })}. ` : ""}
+        {alert.reason ? alert.reason[0]!.toUpperCase() + alert.reason.slice(1) : t("The Auditor server raised this alert.")}
       </Banner>
       <div className="stack">
-        <Card title="Record that differs" note="The Auditor's copy against the main server">
+        <Card title={t("Record that differs")} note={t("The Auditor's copy against the main server")}>
           <DifferenceTable differences={alert.differences} />
         </Card>
         {alert.lines && alert.lines.length > 0 && (
-          <Card title="Linked activity" note="From the database command log">
+          <Card title={t("Linked activity")} note={t("From the database command log")}>
             {alert.lines.map((l, i) => (
               <div className="row" key={i}>
                 <Icon name="database" />
                 <span className="grow">
                   <code className="command">{l.command}</code>
                   <span className="sub">
-                    {formatDateTime(l.time)} · account {l.account} · {l.address || "on the server itself"} · {l.program}
+                    {formatDateTime(l.time)} · {t("account {account}", { account: l.account })} · {l.address || t("on the server itself")} · {l.program}
                   </span>
                 </span>
               </div>
@@ -425,9 +425,9 @@ export async function signIncident(alert: number, action: "hold.released", signa
     const { chain, signatures } = await sign([content], signal);
     sent = true;
     await request("POST", `${path}/sign`, { content, chain, signature: signatures[0] ?? "" });
-    return { ok: true, message: "Signed. The Lab Manager signs next, on the main server." };
+    return { ok: true, message: t("Signed. The Lab Manager signs next, on the main server.") };
   } catch (e) {
-    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again." : "Nothing was signed.";
+    const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Open the page again.") : t("Nothing was signed.");
     return { ok: false, message: `${saved} ${failureText(e)}` };
   }
 }
@@ -435,10 +435,10 @@ export async function signIncident(alert: number, action: "hold.released", signa
 // The third entry says which fields must be written. A changed file or a restored server has no database account
 // and no session: they stay empty, and the signed record says nothing in their place.
 const FIELDS = [
-  ["account", "Account used (leave empty when there was none)", false, false],
-  ["session", "Session (leave empty when there was none)", false, false],
-  ["cause", "Cause", true, true],
-  ["restoration", "Restoration: how the original was put back", true, true],
+  ["account", m("Account used (leave empty when there was none)"), false, false],
+  ["session", m("Session (leave empty when there was none)"), false, false],
+  ["cause", m("Cause"), true, true],
+  ["restoration", m("Restoration: how the original was put back"), true, true],
 ] as const;
 
 function RecordForm({ incident, onSaved }: { incident: Incident; onSaved?: () => void }) {
@@ -450,7 +450,7 @@ function RecordForm({ incident, onSaved }: { incident: Incident; onSaved?: () =>
     const record = Object.fromEntries(FIELDS.map(([name]) => [name, String(f.get(name)).trim()]));
     request("PUT", `/api/incidents/${incident.alert}/record`, record).then(
       () => {
-        setMessage("The record is saved.");
+        setMessage(t("The record is saved."));
         markSaved(form);
         onSaved?.();
       },
@@ -461,12 +461,12 @@ function RecordForm({ incident, onSaved }: { incident: Incident; onSaved?: () =>
     <form className="form one" onSubmit={save}>
       {FIELDS.map(([name, label, long, needed]) => (
         <label className="field" key={name}>
-          {label}
+          {t(label)}
           {long ? <textarea name={name} rows={3} required defaultValue={incident.record?.[name]} />
             : <input name={name} required={needed} defaultValue={incident.record?.[name]} />}
         </label>
       ))}
-      <button className="btn primary">Save the record</button>
+      <button className="btn primary">{t("Save the record")}</button>
       <p className="action-message" role="status">{message}</p>
     </form>
   );
@@ -476,63 +476,68 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
   const [read, setRead] = useState(false);
   const leave = useLeaveSignal();
   const signatureOf = (role: string) => incident.signatures.find((s) => s.action === "hold.released" && s.role === role);
-  const scope = incident.case_ref ? `case ${incident.case_ref}` : "the whole ledger";
+  const ref = incident.case_ref;
   const { record } = incident;
   return (
     <>
       <PageHead
-        trail={`Oversight › Alerts › Incident of alert ${incident.alert}`}
-        title={incident.released ? "Incident · Hold released" : incident.ended ? "Incident · Signatures missing" : "Incident · Release hold"}
+        trail={t("Oversight › Alerts › Incident of alert {n}", { n: incident.alert })}
+        title={incident.released ? t("Incident · Hold released") : incident.ended ? t("Incident · Signatures missing") : t("Incident · Release hold")}
       >
         <span className={incident.released ? "status" : "status problem"}>
           <Icon name={incident.released ? "check" : "warning"} size={16} />
-          {incident.released ? `The hold of ${scope} was released`
-            : incident.ended ? "Work goes on, signatures missing" : `${caseName(incident.case_ref)} is on hold`}
+          {incident.released ? (ref ? t("The hold of case {ref} was released", { ref }) : t("The hold of the whole ledger was released"))
+            : incident.ended ? t("Work goes on, signatures missing") : ref ? t("{ref} is on hold", { ref }) : t("Whole ledger is on hold")}
         </span>
-        {onChanged && <button type="button" className="btn" onClick={onChanged}>Refresh</button>}
+        {onChanged && <button type="button" className="btn" onClick={onChanged}>{t("Refresh")}</button>}
       </PageHead>
       <div className="columns">
         <div className="stack">
           <Card
-            title="What happened"
-            note={`On hold since ${formatDateTime(incident.since)}${incident.ended ? `. It ended by itself on ${formatDateTime(incident.ended)}` : ""}`}
+            title={t("What happened")}
+            note={incident.ended
+              ? t("On hold since {since}. It ended by itself on {end}", { since: formatDateTime(incident.since), end: formatDateTime(incident.ended) })
+              : t("On hold since {since}", { since: formatDateTime(incident.since) })}
           >
             <DifferenceTable differences={incident.differences} />
           </Card>
-          <Card title="After both have signed">
-            <Note icon="check">{incident.ended ? "The incident is closed." : `Work on ${scope} can continue.`}</Note>
-            <Note icon="link">The record and both signatures are added to the ledger as a new block.</Note>
+          <Card title={t("After both have signed")}>
+            <Note icon="check">{incident.ended ? t("The incident is closed.") : ref ? t("Work on case {ref} can continue.", { ref }) : t("Work on the whole ledger can continue.")}</Note>
+            <Note icon="link">{t("The record and both signatures are added to the ledger as a new block.")}</Note>
           </Card>
         </div>
         <div className="stack">
-          <Card title="Incident record" note="Written by the Auditor">
+          <Card title={t("Incident record")} note={t("Written by the Auditor")}>
             {record && (
-              <dl className="pairs">
-                <dt>Account</dt><dd>{record.account || "None"}</dd>
-                <dt>Session</dt><dd>{record.session || "None"}</dd>
-                <dt>Cause</dt><dd>{record.cause}</dd>
-                <dt>Restored</dt><dd>{record.restoration}</dd>
-              </dl>
+              <>
+                <SignedInEnglish />
+                <dl className="pairs" lang="en">
+                  <dt>Account</dt><dd>{record.account || "None"}</dd>
+                  <dt>Session</dt><dd>{record.session || "None"}</dd>
+                  <dt>Cause</dt><dd>{record.cause}</dd>
+                  <dt>Restored</dt><dd>{record.restoration}</dd>
+                </dl>
+              </>
             )}
             {!incident.released && (record ? (
               <details className="more pad">
-                <summary>Change the record</summary>
+                <summary>{t("Change the record")}</summary>
                 <RecordForm incident={incident} onSaved={onChanged} />
               </details>
             ) : (
               <RecordForm incident={incident} onSaved={onChanged} />
             ))}
           </Card>
-          <Card title="Signatures" note={`Both are needed for ${scope}`}>
-            {[["auditor", "Auditor"], ["lab_manager", "Lab Manager"]].map(([role, name]) => {
-              const s = signatureOf(role!);
+          <Card title={t("Signatures")} note={ref ? t("Both are needed for case {ref}", { ref }) : t("Both are needed for the whole ledger")}>
+            {([["auditor", m("Auditor")], ["lab_manager", m("Lab Manager")]] as const).map(([role, name]) => {
+              const s = signatureOf(role);
               return (
                 <div className="row" key={role}>
                   <span className="tile-icon"><Icon name={s ? "userCheck" : "id"} /></span>
-                  <span className="grow">{s ? `${s.user_id} · ${name}` : name}</span>
+                  <span className="grow">{s ? `${s.user_id} · ${t(name)}` : t(name)}</span>
                   <span className="status">
                     <Icon name={s || incident.released ? "check" : "clock"} size={16} />
-                    {s || incident.released ? "Signed" : "Awaiting"}
+                    {s || incident.released ? t("Signed") : t("Awaiting")}
                   </span>
                 </div>
               );
@@ -541,7 +546,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
               <div className="card-foot receipt">
                 <label className="confirm">
                   <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
-                  I have read this record. I agree that the original is restored and that work may continue.
+                  {t("I have read this record. I agree that the original is restored and that work may continue.")}
                 </label>
                 <ActionButton
                   className="primary wide"
@@ -552,7 +557,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
                   // Nothing is read again here: the answer stays on the screen until the Auditor selects "Refresh".
                   act={() => signIncident(incident.alert, "hold.released", leave())}
                 >
-                  {incident.ended ? "Sign with DSC" : "Sign with DSC and release the hold"}
+                  {incident.ended ? t("Sign with DSC") : t("Sign with DSC and release the hold")}
                 </ActionButton>
               </div>
             )}
@@ -575,9 +580,9 @@ const NO_FILTERS: Filters = { from: "", to: "", role: "", result: "" };
 
 function Result({ result }: { result: string }) {
   return result === "ok" ? (
-    <span className="status"><Icon name="check" size={16} />Completed</span>
+    <span className="status"><Icon name="check" size={16} />{t("Completed")}</span>
   ) : (
-    <span className="status problem"><Icon name="ban" size={16} />{result.startsWith("refused") ? "Refused" : result}</span>
+    <span className="status problem"><Icon name="ban" size={16} />{result.startsWith("refused") ? t("Refused") : result}</span>
   );
 }
 
@@ -590,71 +595,71 @@ export function AuditLogView({ entries, filters = NO_FILTERS, onFilter, onOlder 
   const [chosen, setChosen] = useState<number>();
   const shown = entries.find((e) => e.no === chosen) ?? entries[0];
   const set = (name: keyof Filters, value: string) => onFilter?.({ ...filters, [name]: value });
-  const user = (e: Entry) => e.user_id || "Not signed in";
+  const user = (e: Entry) => e.user_id || t("Not signed in");
   return (
     <>
-      <PageHead trail="Oversight › Audit log" title="Audit log">
-        <span className="held"><Icon name="lock" size={15} />Read only · entries cannot be edited or deleted</span>
+      <PageHead trail={t("Oversight › Audit log")} title={t("Audit log")}>
+        <span className="held"><Icon name="lock" size={15} />{t("Read only · entries cannot be edited or deleted")}</span>
       </PageHead>
       <div className="find filters">
-        <label>Date from<input type="date" value={filters.from} onChange={(e) => set("from", e.target.value)} /></label>
-        <label>Date to<input type="date" value={filters.to} onChange={(e) => set("to", e.target.value)} /></label>
+        <label>{t("Date from")}<input type="date" value={filters.from} onChange={(e) => set("from", e.target.value)} /></label>
+        <label>{t("Date to")}<input type="date" value={filters.to} onChange={(e) => set("to", e.target.value)} /></label>
         <label>
-          Role
+          {t("Role")}
           <select value={filters.role} onChange={(e) => set("role", e.target.value)}>
-            <option value="">All roles</option>
-            {Object.entries(ROLE_NAMES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            <option value="">{t("All roles")}</option>
+            {Object.entries(ROLE_NAMES).map(([code, name]) => <option key={code} value={code}>{t(name)}</option>)}
           </select>
         </label>
         <label>
-          Result
+          {t("Result")}
           <select value={filters.result} onChange={(e) => set("result", e.target.value)}>
-            <option value="">All results</option>
-            <option value="ok">Completed</option>
-            <option value="refused">Refused</option>
+            <option value="">{t("All results")}</option>
+            <option value="ok">{t("Completed")}</option>
+            <option value="refused">{t("Refused")}</option>
           </select>
         </label>
       </div>
       <div className="columns log">
-        <Card title="Entries, the newest first">
+        <Card title={t("Entries, the newest first")}>
           <Table
-            label="Audit log"
+            label={t("Audit log")}
             rows={entries}
             rowKey={(e) => String(e.no)}
             alert={(e) => e.result !== "ok"}
-            empty="No entries."
+            empty={t("No entries.")}
             columns={[
               {
-                head: "Date and time",
+                head: t("Date and time"),
                 cell: (e) => (
                   <button type="button" className="link mono" aria-pressed={e === shown} onClick={() => setChosen(e.no)}>
                     {formatDateTime(e.time)}
                   </button>
                 ),
               },
-              { head: "User", cell: (e) => <>{user(e)}<span className="sub">{roleName(e.role)}</span></> },
-              { head: "IP address", cell: (e) => <span className="mono">{e.ip || "–"}</span> },
-              { head: "Action", cell: (e) => <span className="command">{e.action}{e.target && ` · ${e.target}`}</span> },
-              { head: "Result", cell: (e) => <Result result={e.result} /> },
+              { head: t("User"), cell: (e) => <>{user(e)}<span className="sub">{roleName(e.role)}</span></> },
+              { head: t("IP address"), cell: (e) => <span className="mono">{e.ip || "–"}</span> },
+              { head: t("Action"), cell: (e) => <span className="command">{e.action}{e.target && ` · ${e.target}`}</span> },
+              { head: t("Result"), cell: (e) => <Result result={e.result} /> },
             ]}
           />
           {onOlder && entries.length > 0 && (
-            <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>Show older entries</button></div>
+            <div className="table-more"><span /><button type="button" className="btn" onClick={onOlder}>{t("Show older entries")}</button></div>
           )}
         </Card>
         {shown && (
-          <Card title="Event details" note={`Entry ${shown.no}`}>
+          <Card title={t("Event details")} note={t("Entry {n}", { n: shown.no })}>
             <dl className="pairs">
-              <dt>Date and time</dt><dd className="mono">{formatDateTime(shown.time)}</dd>
-              <dt>User</dt><dd>{user(shown)}{shown.role && ` · ${roleName(shown.role)}`}</dd>
-              <dt>IP address</dt><dd className="mono">{shown.ip || "–"}</dd>
-              <dt>Action</dt><dd className="command">{shown.action}</dd>
-              <dt>About</dt><dd>{shown.target || "–"}</dd>
-              <dt>Result</dt><dd><Result result={shown.result} /></dd>
-              {shown.result.startsWith("refused:") && <><dt>Reason</dt><dd>{shown.result.slice(8).replaceAll("_", " ")}</dd></>}
-              <dt>Recorded on</dt><dd>{shown.source === "auditor" ? "Auditor server" : "Main server"}</dd>
+              <dt>{t("Date and time")}</dt><dd className="mono">{formatDateTime(shown.time)}</dd>
+              <dt>{t("User")}</dt><dd>{user(shown)}{shown.role && ` · ${roleName(shown.role)}`}</dd>
+              <dt>{t("IP address")}</dt><dd className="mono">{shown.ip || "–"}</dd>
+              <dt>{t("Action")}</dt><dd className="command">{shown.action}</dd>
+              <dt>{t("About")}</dt><dd>{shown.target || "–"}</dd>
+              <dt>{t("Result")}</dt><dd><Result result={shown.result} /></dd>
+              {shown.result.startsWith("refused:") && <><dt>{t("Reason")}</dt><dd>{shown.result.slice(8).replaceAll("_", " ")}</dd></>}
+              <dt>{t("Recorded on")}</dt><dd>{shown.source === "auditor" ? t("Auditor server") : t("Main server")}</dd>
             </dl>
-            <Note icon="lock">A copy is stored on the Auditor server. Admin accounts have no access.</Note>
+            <Note icon="lock">{t("A copy is stored on the Auditor server. Admin accounts have no access.")}</Note>
           </Card>
         )}
       </div>
@@ -667,7 +672,7 @@ export function AuditLogView({ entries, filters = NO_FILTERS, onFilter, onOlder 
 /** The pages of the checks, the ledger and the alerts change by themselves and are read again. */
 const EVERY_MS = 30_000;
 const Old = ({ failed }: { failed: boolean }) =>
-  failed ? <p className="sub" role="status">This page could not be read again. What it shows may be out of date.</p> : null;
+  failed ? <p className="sub" role="status">{t("This page could not be read again. What it shows may be out of date.")}</p> : null;
 
 const ChecksPage: Screen = () => {
   const state = useRefreshed<State>("/api/state", EVERY_MS);
@@ -787,9 +792,9 @@ const AuditLogPage: Screen = () => {
 // Acting officers are appointments of the main system's officers (FR-AUTH-06); this server has no list of them.
 const ActingPage: Screen = () => (
   <>
-    <PageHead trail="Home" title="Acting officers" />
-    <Card title="Acting officers">
-      <Note>Appointments of acting officers are listed and confirmed on the main system.</Note>
+    <PageHead trail={t("Home")} title={t("Acting officers")} />
+    <Card title={t("Acting officers")}>
+      <Note>{t("Appointments of acting officers are listed and confirmed on the main system.")}</Note>
     </Card>
   </>
 );

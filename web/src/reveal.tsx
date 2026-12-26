@@ -1,6 +1,7 @@
 // A device's lock PIN, password or pattern (FR-ITEM-05, SDS §9): a signed
 // reveal, then the value once. It is held only in the state of RevealPin, and
 // never put in an address, a store, a log or an error text.
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { prepareAction, revealAction } from "./api";
@@ -32,9 +33,9 @@ export async function revealPin(caseRef: string, mark: string, signal: AbortSign
     const answer = await revealAction(prepared.id, chain, signatures[0] ?? "");
     const secret = decode(answer.secret);
     if (secret) return { ok: true, secret };
-    return { ok: false, message: `The reveal was saved as block ${answer.block}, but the lock PIN could not be read. Tell your administrator.` };
+    return { ok: false, message: t("The reveal was saved as block {n}, but the lock PIN could not be read. Tell your administrator.", { n: answer.block }) };
   } catch (e) {
-    const saved = outcomeUnknown(e, sent) ? "It is not known whether the reveal was saved. Check the custody history before you try again." : "Nothing was saved.";
+    const saved = outcomeUnknown(e, sent) ? t("It is not known whether the reveal was saved. Check the custody history before you try again.") : t("Nothing was saved.");
     return { ok: false, message: `${saved} ${failureText(e)}` };
   }
 }
@@ -57,10 +58,10 @@ export function PinShown({ secret, onHide }: { secret: string; onHide: () => voi
     <div className="row">
       <span className="grow">
         <strong className="secret mono">{secret}</strong>
-        <span className="sub">Shown once, for 60 seconds at most.</span>
-        <span className="sub">A pattern is shown as its dot numbers in the order drawn. The dots are numbered 1 to 9, row by row from the top left.</span>
+        <span className="sub">{t("Shown once, for 60 seconds at most.")}</span>
+        <span className="sub">{t("A pattern is shown as its dot numbers in the order drawn. The dots are numbered 1 to 9, row by row from the top left.")}</span>
       </span>
-      <button type="button" className="btn" onClick={onHide} autoFocus>Hide</button>
+      <button type="button" className="btn" onClick={onHide} autoFocus>{t("Hide")}</button>
     </div>
   );
 }
@@ -70,8 +71,8 @@ export function HeldPin() {
   return (
     <div className="row">
       <span className="grow">
-        <strong className="held"><Icon name="lock" size={16} />Held, hidden</strong>
-        <span className="sub">It can be revealed after you receive the item, until your report is signed, and not while the case is on hold.</span>
+        <strong className="held"><Icon name="lock" size={16} />{t("Held, hidden")}</strong>
+        <span className="sub">{t("It can be revealed after you receive the item, until your report is signed, and not while the case is on hold.")}</span>
       </span>
     </div>
   );
@@ -85,8 +86,8 @@ export function RevealPin({ caseRef, mark }: { caseRef: string; mark: string }) 
   return (
     <div className="row">
       <span className="grow">
-        <strong className="held"><Icon name="lock" size={16} />Held, hidden</strong>
-        <span className="sub">You can reveal it because this item is assigned to you. Each reveal is signed and recorded.</span>
+        <strong className="held"><Icon name="lock" size={16} />{t("Held, hidden")}</strong>
+        <span className="sub">{t("You can reveal it because this item is assigned to you. Each reveal is signed and recorded.")}</span>
       </span>
       <ActionButton
         icon="lock"
@@ -98,7 +99,7 @@ export function RevealPin({ caseRef, mark }: { caseRef: string; mark: string }) 
           return { ok: true, message: "" };
         }}
       >
-        Reveal lock PIN · Sign
+        {t("Reveal lock PIN · Sign")}
       </ActionButton>
     </div>
   );

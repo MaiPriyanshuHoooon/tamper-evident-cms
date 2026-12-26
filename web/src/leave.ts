@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // What the officer would lose by leaving the page (finding C12 of M5): the cards or forms in which something was
 // typed, chosen or attached and not yet signed or saved. A field that only looks something up (class "find")
 // holds nothing to lose.
@@ -19,4 +20,4 @@ export function markSaved(el?: Element) {
 export const hasUnsaved = () => [...typed].some((u) => u.isConnected);
 
 export const mayLeave = (ask: (question: string) => boolean) =>
-  !hasUnsaved() || ask("What you typed on this page is not saved and will be lost. Leave the page?");
+  !hasUnsaved() || ask(t("What you typed on this page is not saved and will be lost. Leave the page?"));

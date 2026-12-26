@@ -1,6 +1,7 @@
 // Motion, from the owner's SANGRAH design: CSS and small browser APIs, no
 // library. Only transform, opacity and stroke-dashoffset move. Every helper
 // does nothing when the officer asks for less motion.
+import { t } from "./i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { whileSigning } from "./busy";
@@ -98,7 +99,7 @@ export function withTransition(update: () => void) {
 export function Skeleton() {
   return (
     <div className="skeleton" role="status">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("Loading…")}</span>
       <div className="sk sk-title" />
       <div className="sk-row">
         <div className="sk" /><div className="sk" /><div className="sk" /><div className="sk" />

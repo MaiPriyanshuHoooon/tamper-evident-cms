@@ -1,5 +1,6 @@
 // The record of one case (GET /api/cases/record): what the next step on it is
 // taken on. The data of a signed block is read back into the forms here.
+import { t } from "./i18n";
 import { EMPTY_DETAILS, newItem, type Answer, type DetailsForm, type ItemForm, type ItemType } from "./intakeData";
 import { useLoad } from "./ui";
 
@@ -132,7 +133,7 @@ export function itemForm(i: Partial<SignedItem> & Pick<SignedItem, "mark" | "typ
     power: (c.power ?? "") as ItemForm["power"], isolation: (c.isolation ?? "") as ItemForm["isolation"],
     battery: c.battery === undefined ? "" : String(c.battery), damage: text(c.damage),
     sim_present: answer(c.sim_present), card_present: answer(c.card_present),
-    photographs: (c.photographs ?? []).map((p) => ({ name: "Photograph already recorded", size: 0, sha256: p.sha256 })),
+    photographs: (c.photographs ?? []).map((p) => ({ name: t("Photograph already recorded"), size: 0, sha256: p.sha256 })),
     lock_held: i.lock_held === true,
   };
 }

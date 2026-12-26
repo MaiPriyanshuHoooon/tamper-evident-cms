@@ -1,5 +1,6 @@
 // A large file goes up in parts (F5.20, ADR-050). When the connection breaks, the page waits and goes on by itself.
 // After the page is loaded again, picking the same file goes on too: the server says what it already has.
+import { t } from "./i18n";
 import { ApiError, finishUpload, sendUploadPart, startUpload } from "./api";
 import type { OnProgress } from "./signer";
 
@@ -12,7 +13,7 @@ const FINISH_MS = 60 * 60 * 1000;
 // A fault of the server with no words of its own is tried this often: a restart is over long before.
 const FAULTS = 20;
 
-const stopped = () => new ApiError("rejected", "Stopped. No file was taken. Pick the same file again to go on.");
+const stopped = () => new ApiError("rejected", t("Stopped. No file was taken. Pick the same file again to go on."));
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {

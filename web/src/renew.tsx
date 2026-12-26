@@ -2,6 +2,7 @@
 // ADR-042; user guide 1.0a). The same screen serves the Auditor server's own pages.
 //
 // The password lives only in the form and in the one call that sends it. The new key is shown once.
+import { m, t, tx, words } from "./i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, request } from "./api";
 import { passwordProblem } from "./firstPassword";
@@ -14,8 +15,9 @@ import { useLeavePage } from "./useLeavePage";
 
 export type Factor = "password" | "authenticator";
 
-const REFUSED =
-  "Refused. Check your user ID, that your own DSC token is in the computer, and the password or code you typed. If two officers have reset your sign-in, finish that on the first sign-in page instead.";
+const REFUSED = m(
+  "Refused. Check your user ID, that your own DSC token is in the computer, and the password or code you typed. If two officers have reset your sign-in, finish that on the first sign-in page instead.",
+);
 
 export interface Shown {
   renewId: string;
@@ -51,7 +53,7 @@ export async function beginRenewal(
       }
     }
   } catch (e) {
-    const words = e instanceof ApiError && e.kind === "signed_out" ? REFUSED : stepFailure(e);
+    const words = e instanceof ApiError && e.kind === "signed_out" ? t(REFUSED) : stepFailure(e);
     const warning = await lockToken();
     throw new Error(warning ? `${words} ${warning}` : words);
   }
@@ -62,13 +64,13 @@ export async function beginRenewal(
 export async function confirmRenewal(renewId: string, otp: string, signature: string): Promise<{ ok: boolean; message: string }> {
   try {
     await request("POST", "/api/setup/renew/confirm", { renew_id: renewId, otp, signature });
-    return { ok: true, message: "Your new authenticator is saved." };
+    return { ok: true, message: t("Your new authenticator is saved.") };
   } catch (e) {
     if (e instanceof ApiError && e.kind === "signed_out") {
-      return { ok: false, message: "Refused. Type the newest code of the new entry on your device. If it is still refused, start again." };
+      return { ok: false, message: t("Refused. Type the newest code of the new entry on your device. If it is still refused, start again.") };
     }
     const unknown = e instanceof ApiError && ["unreachable", "server"].includes(e.kind);
-    return { ok: false, message: `${unknown ? "It is not known whether this was saved. Try the next code, or try to sign in. " : ""}${failureText(e)}` };
+    return { ok: false, message: `${unknown ? `${t("It is not known whether this was saved. Try the next code, or try to sign in.")} ` : ""}${failureText(e)}` };
   }
 }
 
@@ -94,7 +96,7 @@ const Problem = ({ words }: { words?: string }) =>
 const Code = ({ label }: { label: string }) => (
   <label>
     {label}
-    <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title="Six digits" required />
+    <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title={t("Six digits")} required />
   </label>
 );
 
@@ -116,81 +118,80 @@ export function RenewView({ state, factor, busy, onFactor, onBegin, onConfirm, o
   if (state.stage === "done") {
     return (
       <section className="card sign-in">
-        <h1>Saved</h1>
+        <h1>{t("Saved")}</h1>
         <Problem words={state.warning} />
-        <p>Your open sign-ins have ended. Sign in again with what you have now.</p>
-        <p>The code you typed here cannot be used again. Wait for the next code on your device before you sign in.</p>
-        <a className="btn primary wide" href="#/">Go to sign-in</a>
+        <p>{t("Your open sign-ins have ended. Sign in again with what you have now.")}</p>
+        <p>{t("The code you typed here cannot be used again. Wait for the next code on your device before you sign in.")}</p>
+        <a className="btn primary wide" href="#/">{t("Go to sign-in")}</a>
       </section>
     );
   }
   if (state.stage === "authenticator") {
     return (
       <form className={state.error ? "card sign-in shake" : "card sign-in"} onSubmit={confirm}>
-        <h1>Add your new authenticator</h1>
+        <h1>{t("Add your new authenticator")}</h1>
         <Problem words={state.error} />
-        <p>On your authenticator device, add a new account and scan this code with it.</p>
-        <QrCode text={state.otpauth} label="QR code of your authenticator key" />
-        <p>If the device cannot scan, type this key by hand. Choose a code that changes with time (TOTP), 6 digits, every 30 seconds.</p>
+        <p>{t("On your authenticator device, add a new account and scan this code with it.")}</p>
+        <QrCode text={state.otpauth} label={t("QR code of your authenticator key")} />
+        <p>{t("If the device cannot scan, type this key by hand. Choose a code that changes with time (TOTP), 6 digits, every 30 seconds.")}</p>
         <p className="mono secret">{(state.secret.match(/.{1,4}/g) ?? []).join(" ")}</p>
-        <p className="muted">This key is shown only once. It works for 10 minutes. The old authenticator stops working when you confirm.</p>
-        <Code label="Code shown by your device" />
-        <button className="btn primary wide" disabled={busy}>{busy ? "Checking…" : "Confirm"}</button>
-        <button type="button" className="link" onClick={onRestart}>Start again</button>
+        <p className="muted">{t("This key is shown only once. It works for 10 minutes. The old authenticator stops working when you confirm.")}</p>
+        <Code label={t("Code shown by your device")} />
+        <button className="btn primary wide" disabled={busy}>{busy ? t("Checking…") : t("Confirm")}</button>
+        <button type="button" className="link" onClick={onRestart}>{t("Start again")}</button>
       </form>
     );
   }
   if (busy) {
     return (
       <section className="card sign-in">
-        <h1>Forgot password or lost phone?</h1>
-        <p>Use the signing program&apos;s own window: type your PIN there, then select Sign. This page never asks for the PIN.</p>
-        <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />Waiting for your DSC…</p>
-        <button type="button" className="link" onClick={onCancel}>Cancel and start again</button>
+        <h1>{t("Forgot password or lost phone?")}</h1>
+        <p>{t("Use the signing program's own window: type your PIN there, then select Sign. This page never asks for the PIN.")}</p>
+        <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />{t("Waiting for your DSC…")}</p>
+        <button type="button" className="link" onClick={onCancel}>{t("Cancel and start again")}</button>
       </section>
     );
   }
   return (
     <form className={state.error ? "card sign-in shake" : "card sign-in"} onSubmit={begin}>
-      <h1>Forgot password or lost phone?</h1>
+      <h1>{t("Forgot password or lost phone?")}</h1>
       <Problem words={state.error} />
-      <Choice legend="What happened?" name="factor" value={factor} onChange={(v) => onFactor?.(v)}
-        options={[["password", "I forgot my password"], ["authenticator", "I lost my phone (authenticator)"], ["both", "I have lost both"]]} />
+      <Choice legend={t("What happened?")} name="factor" value={factor} onChange={(v) => onFactor?.(v)}
+        options={words([["password", m("I forgot my password")], ["authenticator", m("I lost my phone (authenticator)")], ["both", m("I have lost both")]])} />
       <p>
-        If you lost one of the two, you set a new one here yourself, with your own DSC token and the other one. If you have
-        lost both, you cannot do it alone. Two other officers reset your sign-in: tell your Super Admin. Then you set new
-        ones on the <a href="#/first-password">first sign-in page</a>, within 24 hours.
+        {tx("If you lost one of the two, you set a new one here yourself, with your own DSC token and the other one. If you have lost both, you cannot do it alone. Two other officers reset your sign-in: tell your Super Admin. Then you set new ones on the {page}, within 24 hours.",
+          { page: <a href="#/first-password">{t("first sign-in page")}</a> })}
       </p>
       {(factor === "password" || factor === "authenticator") && (
         <>
-          <p className="muted">Put your DSC token in the computer and start CMS Signing Program.</p>
+          <p className="muted">{t("Put your DSC token in the computer and start CMS Signing Program.")}</p>
           <label>
-            User ID
+            {t("User ID")}
             <input name="user_id" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
           </label>
           {factor === "password" ? (
             <>
               <label>
-                New password
+                {t("New password")}
                 <input name="password" type="password" autoComplete="new-password" required />
               </label>
               <label>
-                Type the password again
+                {t("Type the password again")}
                 <input name="again" type="password" autoComplete="new-password" required />
               </label>
-              <Code label="Code shown by your authenticator device" />
-              <p className="muted">At least 12 characters, and not the old one.</p>
+              <Code label={t("Code shown by your authenticator device")} />
+              <p className="muted">{t("At least 12 characters, and not the old one.")}</p>
             </>
           ) : (
             <label>
-              Your present password
+              {t("Your present password")}
               <input name="password" type="password" autoComplete="current-password" required />
             </label>
           )}
-          <button className="btn primary wide">Continue with your DSC</button>
+          <button className="btn primary wide">{t("Continue with your DSC")}</button>
         </>
       )}
-      <a href="#/">Back to sign-in</a>
+      <a href="#/">{t("Back to sign-in")}</a>
     </form>
   );
 }
@@ -210,7 +211,7 @@ export function RenewPage() {
   const begin = ({ userId, password, again, otp }: { userId: string; password: string; again: string; otp: string }) => {
     if (factor !== "password" && factor !== "authenticator") return;
     if (password !== again) {
-      setState({ stage: "form", error: "The two passwords are not the same." });
+      setState({ stage: "form", error: t("The two passwords are not the same.") });
       return;
     }
     const controller = new AbortController();
@@ -249,7 +250,7 @@ export function RenewPage() {
       <main className="sign-in-page">
         <RenewView state={state} factor={factor} busy={busy} onFactor={setFactor} onBegin={begin} onConfirm={confirm}
           onRestart={() => setState({ stage: "form" })} onCancel={() => attempt.current?.abort()} />
-        <p className="recorded"><Icon name="lock" size={15} />A change, and a refused one, is recorded.</p>
+        <p className="recorded"><Icon name="lock" size={15} />{t("A change, and a refused one, is recorded.")}</p>
       </main>
     </>
   );

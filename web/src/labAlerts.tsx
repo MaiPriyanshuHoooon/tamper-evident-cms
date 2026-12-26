@@ -1,6 +1,7 @@
 // The Lab Manager's page "Alerts": what is on hold, what differs, and the second
 // signature of the release (FR-ALR-01, FR-ALR-04). The Auditor server places
 // and ends every hold; the main server passes on what it says.
+import { SignedInEnglish, t } from "./i18n";
 import { useState } from "react";
 import { alertTitle, caseName, DifferenceTable, type Difference } from "./alerts";
 import { request } from "./api";
@@ -39,11 +40,10 @@ export async function signRelease(incident: LabIncident, signal: AbortSignal): P
     const { chain, signatures } = await sign([content], signal);
     sent = true;
     await request("POST", `/api/incidents/${incident.alert}/release`, { content, chain, signature: signatures[0] ?? "" });
-    const next = incident.ended ? "The incident is closed" : "The hold ends";
-    return { ok: true, message: `Signed. ${next} when the block is saved, within a few seconds.` };
+    return { ok: true, message: incident.ended ? t("Signed. The incident is closed when the block is saved, within a few seconds.") : t("Signed. The hold ends when the block is saved, within a few seconds.") };
   } catch (e) {
-    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again."
-      : incident.ended ? "The signature is still missing." : "The hold stays.";
+    const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Open the page again.")
+      : incident.ended ? t("The signature is still missing.") : t("The hold stays.");
     return { ok: false, message: `${saved} ${failureText(e)}` };
   }
 }
@@ -57,38 +57,43 @@ function SignedRecord({ content }: { content: string }) {
     console.warn("the incident record could not be read", e);
   }
   if (!record?.cause || !record.restoration) {
-    return <p className="field-error">The record could not be shown here. Read it in the signing program before you sign.</p>;
+    return <p className="field-error">{t("The record could not be shown here. Read it in the signing program before you sign.")}</p>;
   }
   return (
-    <dl className="pairs">
+    <>
+      <SignedInEnglish />
+      <dl className="pairs" lang="en">
       <dt>Account</dt><dd>{record.account || "None"}</dd>
       <dt>Session</dt><dd>{record.session || "None"}</dd>
       <dt>Cause</dt><dd>{record.cause}</dd>
       <dt>Restored</dt><dd>{record.restoration}</dd>
-    </dl>
+      </dl>
+    </>
   );
 }
 
 function Incident({ incident }: { incident: LabIncident }) {
   const [read, setRead] = useState(false);
   const leave = useLeaveSignal();
-  const scope = incident.case_ref ? `Case ${incident.case_ref}` : "Whole ledger";
+  const scope = incident.case_ref ? t("Case {ref}", { ref: incident.case_ref }) : t("Whole ledger");
   return (
     <Card
-      title={`Alert ${incident.alert} · ${scope} ${incident.ended ? "· work goes on, signatures missing" : "on hold"}`}
-      note={`Since ${formatDateTime(incident.since)}${incident.ended ? `. The hold ended by itself on ${formatDateTime(incident.ended)}` : ""}`}
+      title={t(incident.ended ? "Alert {n} · {scope} · work goes on, signatures missing" : "Alert {n} · {scope} on hold", { n: incident.alert, scope })}
+      note={incident.ended
+        ? t("Since {since}. The hold ended by itself on {end}", { since: formatDateTime(incident.since), end: formatDateTime(incident.ended) })
+        : t("Since {since}", { since: formatDateTime(incident.since) })}
     >
       <DifferenceTable differences={incident.differences} />
       {incident.more_differences ? (
-        <p className="empty">{incident.more_differences} more differences are on the Auditor's pages.</p>
+        <p className="empty">{t("{n} more differences are on the Auditor's pages.", { n: incident.more_differences })}</p>
       ) : null}
       {incident.content ? (
         <div className="card-foot receipt">
-          <p>The Auditor has written the incident record and signed the release. Your token shows the record before it signs.</p>
+          <p>{t("The Auditor has written the incident record and signed the release. Your token shows the record before it signs.")}</p>
           <SignedRecord content={incident.content} />
           <label className="confirm">
             <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
-            I agree that the original is restored and that work may continue.
+            {t("I agree that the original is restored and that work may continue.")}
           </label>
           <ActionButton
             className="primary"
@@ -100,13 +105,12 @@ function Incident({ incident }: { incident: LabIncident }) {
             // Nothing is read again here: the answer stays on the screen until the officer selects "Refresh".
             act={() => signRelease(incident, leave())}
           >
-            {incident.ended ? "Sign with DSC" : "Sign with DSC and release the hold"}
+            {incident.ended ? t("Sign with DSC") : t("Sign with DSC and release the hold")}
           </ActionButton>
         </div>
       ) : (
         <p className="empty">
-          <Icon name="clock" size={15} /> Waiting for the Auditor to record the cause and sign the release. You sign after
-          the Auditor.
+          <Icon name="clock" size={15} /> {" "}{t("Waiting for the Auditor to record the cause and sign the release. You sign after the Auditor.")}
         </p>
       )}
     </Card>
@@ -116,25 +120,25 @@ function Incident({ incident }: { incident: LabIncident }) {
 export function LabAlertsView({ data, onChanged }: { data: LabAlerts; onChanged?: () => void }) {
   return (
     <>
-      <PageHead trail="Home › Alerts" title="Alerts">
-        {onChanged && <button type="button" className="btn" onClick={onChanged}>Refresh</button>}
+      <PageHead trail={t("Home › Alerts")} title={t("Alerts")}>
+        {onChanged && <button type="button" className="btn" onClick={onChanged}>{t("Refresh")}</button>}
       </PageHead>
       <div className="stack">
         {data.incidents.map((i) => (
           <Incident key={`${i.alert} ${i.case_ref}`} incident={i} />
         ))}
-        <Card title="Alerts, the newest first">
+        <Card title={t("Alerts, the newest first")}>
           <Table
-            label="Alerts"
+            label={t("Alerts")}
             rows={data.alerts}
             rowKey={(a) => String(a.no)}
             alert={() => true}
-            empty="No alerts."
+            empty={t("No alerts.")}
             columns={[
-              { head: "Alert", cell: (a) => `Alert ${a.no}` },
-              { head: "Time", cell: (a) => <span className="mono">{formatDateTime(a.time)}</span> },
-              { head: "What happened", cell: (a) => <span className="status problem"><Icon name="warning" size={16} />{alertTitle(a.kind)}</span> },
-              { head: "Case", cell: (a) => <span className="mono">{a.case_ref ? caseName(a.case_ref) : "–"}</span> },
+              { head: t("Alert"), cell: (a) => `Alert ${a.no}` },
+              { head: t("Time"), cell: (a) => <span className="mono">{formatDateTime(a.time)}</span> },
+              { head: t("What happened"), cell: (a) => <span className="status problem"><Icon name="warning" size={16} />{alertTitle(a.kind)}</span> },
+              { head: t("Case"), cell: (a) => <span className="mono">{a.case_ref ? caseName(a.case_ref) : "–"}</span> },
             ]}
           />
         </Card>

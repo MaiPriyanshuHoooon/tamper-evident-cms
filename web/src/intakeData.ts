@@ -1,3 +1,4 @@
+import { m, t } from "./i18n";
 // The registration form and how it becomes the data of case.registered. The
 // names and allowed values are those the server parses (server/internal/cases).
 
@@ -32,14 +33,14 @@ export const EMPTY_DETAILS: DetailsForm = {
 };
 
 export const ITEM_TYPES = [
-  ["mobile", "Mobile phone / tablet", "mobile"],
-  ["computer", "Computer / laptop", "laptop"],
-  ["storage_media", "Storage media", "card"],
-  ["cctv", "CCTV recorder", "cctv"],
-  ["drone", "Drone", "drone"],
-  ["sim", "SIM card", "chip"],
-  ["digital_files", "Digital files", "files"],
-  ["online_account", "Online account data", "cloud"],
+  ["mobile", m("Mobile phone / tablet"), "mobile"],
+  ["computer", m("Computer / laptop"), "laptop"],
+  ["storage_media", m("Storage media"), "card"],
+  ["cctv", m("CCTV recorder"), "cctv"],
+  ["drone", m("Drone"), "drone"],
+  ["sim", m("SIM card"), "chip"],
+  ["digital_files", m("Digital files"), "files"],
+  ["online_account", m("Online account data"), "cloud"],
 ] as const;
 export type ItemType = (typeof ITEM_TYPES)[number][0];
 
@@ -140,15 +141,15 @@ export function itemData(i: ItemForm) {
 }
 
 const REQUIRED: [keyof DetailsForm, string][] = [
-  ["registered_on", "Enter the date registered."],
-  ["unit", "Enter the unit."],
-  ["offence", "Enter the nature of the offence."],
-  ["exam_required", "Enter the examination required."],
-  ["priority_requested", "Choose the priority requested."],
-  ["priority_reason", "Enter the reason for the priority."],
-  ["police_station", "Enter the police station."],
-  ["court", "Enter the forwarding court."],
-  ["pending", "Say whether the matter was pending before 1 July 2024."],
+  ["registered_on", m("Enter the date registered.")],
+  ["unit", m("Enter the unit.")],
+  ["offence", m("Enter the nature of the offence.")],
+  ["exam_required", m("Enter the examination required.")],
+  ["priority_requested", m("Choose the priority requested.")],
+  ["priority_reason", m("Enter the reason for the priority.")],
+  ["police_station", m("Enter the police station.")],
+  ["court", m("Enter the forwarding court.")],
+  ["pending", m("Say whether the matter was pending before 1 July 2024.")],
 ];
 const REFS = [["fir_no", "fir_date"], ["gd_no", "gd_date"], ["order_no", "order_date"]] as const;
 
@@ -172,15 +173,15 @@ const imeiTaken = (s: string) =>
 export function detailsFieldProblems(f: DetailsForm): Partial<Record<keyof DetailsForm, string>> {
   const out: Partial<Record<keyof DetailsForm, string>> = {};
   const blank = (key: keyof DetailsForm) => !f[key].trim();
-  if (!caseRefTaken(f.case_ref)) out.case_ref = "Enter the case reference as number/year, for example 311/2026: no leading zero, and a year from 2000 to this year.";
-  for (const [key, message] of REQUIRED) if (blank(key)) out[key] = message;
-  if (!f.sections.split(";").some((s) => s.trim())) out.sections = "Enter at least one section of law.";
-  if (REFS.every(([no, date]) => blank(no) && blank(date))) out.fir_no = "Give the number and date of the FIR, the General Diary entry or the court order.";
+  if (!caseRefTaken(f.case_ref)) out.case_ref = t("Enter the case reference as number/year, for example 311/2026: no leading zero, and a year from 2000 to this year.");
+  for (const [key, message] of REQUIRED) if (blank(key)) out[key] = t(message);
+  if (!f.sections.split(";").some((s) => s.trim())) out.sections = t("Enter at least one section of law.");
+  if (REFS.every(([no, date]) => blank(no) && blank(date))) out.fir_no = t("Give the number and date of the FIR, the General Diary entry or the court order.");
   for (const [no, date] of REFS) {
-    if (blank(no) !== blank(date)) out[blank(no) ? no : date] = "Each FIR, General Diary entry or court order needs both its number and its date.";
+    if (blank(no) !== blank(date)) out[blank(no) ? no : date] = t("Each FIR, General Diary entry or court order needs both its number and its date.");
   }
-  if (f.due_date && blank("due_reason")) out.due_reason = "Give the reason for the legal due date.";
-  if (!f.due_date && !blank("due_reason")) out.due_date = "Give the legal due date for this reason, or clear the reason.";
+  if (f.due_date && blank("due_reason")) out.due_reason = t("Give the reason for the legal due date.");
+  if (!f.due_date && !blank("due_reason")) out.due_date = t("Give the legal due date for this reason, or clear the reason.");
   return out;
 }
 
@@ -190,14 +191,14 @@ export const detailsProblems = (f: DetailsForm) => [...new Set(Object.values(det
 export function itemFieldProblems(i: ItemForm): Partial<Record<keyof ItemForm, string>> {
   const out: Partial<Record<keyof ItemForm, string>> = {};
   const need = (keys: (keyof ItemForm)[], message: string) => keys.forEach((k) => i[k] || (out[k] = message));
-  need(["seal_no", "seized_by", "seized_at", "seized_place"], "Give the seal number, who seized the item, when and where.");
-  if (isDevice(i.type)) need(["make", "model"], "Give the make and model.");
-  need(["power", "isolation"], "Give the power state and how the item was isolated.");
-  if (i.seal_no && !sealForm.test(i.seal_no)) out.seal_no = "A seal number may have only letters, digits and - / . _ with no spaces.";
-  for (const k of ["serial_no", "uin", "cloud_id", "iccid"] as const) if (!plain.test(i[k])) out[k] = "A serial number, UIN, account ID or ICCID may have only plain letters, digits and signs.";
-  if (i.imei && !imeiTaken(i.imei)) out.imei = "The IMEI is 15 digits, and the last one is a check digit that must be right.";
-  if (i.battery && !/^(100|[1-9]?[0-9])$/.test(i.battery)) out.battery = "Battery level is a whole number from 0 to 100.";
-  if (i.photographs.length === 0) out.photographs = "Attach at least one photograph.";
+  need(["seal_no", "seized_by", "seized_at", "seized_place"], t("Give the seal number, who seized the item, when and where."));
+  if (isDevice(i.type)) need(["make", "model"], t("Give the make and model."));
+  need(["power", "isolation"], t("Give the power state and how the item was isolated."));
+  if (i.seal_no && !sealForm.test(i.seal_no)) out.seal_no = t("A seal number may have only letters, digits and - / . _ with no spaces.");
+  for (const k of ["serial_no", "uin", "cloud_id", "iccid"] as const) if (!plain.test(i[k])) out[k] = t("A serial number, UIN, account ID or ICCID may have only plain letters, digits and signs.");
+  if (i.imei && !imeiTaken(i.imei)) out.imei = t("The IMEI is 15 digits, and the last one is a check digit that must be right.");
+  if (i.battery && !/^(100|[1-9]?[0-9])$/.test(i.battery)) out.battery = t("Battery level is a whole number from 0 to 100.");
+  if (i.photographs.length === 0) out.photographs = t("Attach at least one photograph.");
   return out;
 }
 

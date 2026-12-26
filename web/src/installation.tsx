@@ -1,6 +1,7 @@
 // The screen of installation: the first three users of an empty system (D-9, FR-ADM-04; installation guide
 // §11.1; SDS §11). The officers use one computer in turn, each with their own DSC token. Nobody has a sign-in
 // yet, and the server says which step is next, so an interrupted installation goes on where it stopped.
+import { m, t } from "./i18n";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { asApiError, request, type Prepared, type Role } from "./api";
 import { Icon } from "./icons";
@@ -39,12 +40,12 @@ export async function installationOpen(): Promise<boolean> {
 
 // The order of the installation guide §11.1. `by` signs; `of` is whose record it is.
 const STEPS: { by: FirstRole; of: FirstRole; propose: boolean; words: string }[] = [
-  { by: "super_admin", of: "super_admin", propose: true, words: "The Super Admin proposes their own record" },
-  { by: "lab_manager", of: "lab_manager", propose: true, words: "The Lab Manager proposes their own record" },
-  { by: "super_admin", of: "auditor", propose: true, words: "The Super Admin proposes the Auditor" },
-  { by: "lab_manager", of: "auditor", propose: false, words: "The Lab Manager confirms the Auditor" },
-  { by: "auditor", of: "super_admin", propose: false, words: "The Auditor confirms the Super Admin" },
-  { by: "auditor", of: "lab_manager", propose: false, words: "The Auditor confirms the Lab Manager" },
+  { by: "super_admin", of: "super_admin", propose: true, words: m("The Super Admin proposes their own record") },
+  { by: "lab_manager", of: "lab_manager", propose: true, words: m("The Lab Manager proposes their own record") },
+  { by: "super_admin", of: "auditor", propose: true, words: m("The Super Admin proposes the Auditor") },
+  { by: "lab_manager", of: "auditor", propose: false, words: m("The Lab Manager confirms the Auditor") },
+  { by: "auditor", of: "super_admin", propose: false, words: m("The Auditor confirms the Super Admin") },
+  { by: "auditor", of: "lab_manager", propose: false, words: m("The Auditor confirms the Lab Manager") },
 ];
 
 const ofRole = <T extends SetupRecord>(records: T[], role: FirstRole) => records.find((r) => r.role === role);
@@ -83,7 +84,7 @@ export async function signStep(
 ): Promise<StepOutcome> {
   const at = state.open ? currentStep(state) : -1;
   const step = STEPS[at];
-  if (!state.open || !step) return { ok: false, message: "Installation has ended. Nothing was done." };
+  if (!state.open || !step) return { ok: false, message: t("Installation has ended. Nothing was done.") };
 
   const userId = (input.userId ?? "").trim();
   const name = (input.name ?? "").trim();
@@ -91,11 +92,11 @@ export async function signStep(
   const actor = step.propose && step.by === step.of ? userId : (ofRole(state.users, step.by) ?? ofRole(state.proposals, step.by))?.user_id;
   const proposal = step.propose ? undefined : ofRole(state.proposals, step.of)?.id;
   if (step.propose && step.by !== step.of && !input.chain?.length) {
-    return { ok: false, message: `Read the ${ROLE_NAMES[step.of]}'s certificate first. Nothing was done.` };
+    return { ok: false, message: t("Read the {role}'s certificate first. Nothing was done.", { role: t(ROLE_NAMES[step.of]) }) };
   }
-  if (step.propose && (!userId || !name)) return { ok: false, message: "Type the user ID and the name. Nothing was done." };
+  if (step.propose && (!userId || !name)) return { ok: false, message: t("Type the user ID and the name. Nothing was done.") };
   if (!actor || (!step.propose && !proposal)) {
-    return { ok: false, message: "A record that this step needs is missing. Load the page again. Nothing was done." };
+    return { ok: false, message: t("A record that this step needs is missing. Load the page again. Nothing was done.") };
   }
 
   let sent = false;
@@ -109,10 +110,10 @@ export async function signStep(
     const { chain, signatures } = await sign([prepared.content], signal);
     sent = true;
     await request("POST", `${PATH}/commit`, { id: prepared.id, chain, signature: signatures[0] ?? "" });
-    outcome = { ok: true, message: `Step ${at + 1} is signed and saved.` };
+    outcome = { ok: true, message: t("Step {n} is signed and saved.", { n: at + 1 }) };
   } catch (e) {
     const words = stepFailure(e);
-    outcome = { ok: false, message: outcomeUnknown(e, sent) ? `It is not known whether this step was saved. Look at the list of records. ${words}` : words };
+    outcome = { ok: false, message: outcomeUnknown(e, sent) ? `${t("It is not known whether this step was saved. Look at the list of records.")} ${words}` : words };
   }
   // The next officer uses the same computer, so the token is locked on every path.
   const warning = await lockToken();
@@ -121,7 +122,7 @@ export async function signStep(
   try {
     return { ...outcome, next: await readState() };
   } catch (e) {
-    return { ...outcome, message: `${outcome.message} The list could not be read again. Load the page again. ${asApiError(e).message}` };
+    return { ...outcome, message: `${outcome.message} ${t("The list could not be read again. Load the page again.")} ${asApiError(e).message}` };
   }
 }
 
@@ -135,28 +136,28 @@ function proposedBy(state: OpenState, userId: string) {
 
 function Records({ state }: { state: OpenState }) {
   const rows = [
-    ...state.users.map((r) => ({ ...r, id: "", proposer: "", state: "Confirmed" })),
-    ...state.proposals.map((r) => ({ ...r, state: "Proposed, not yet confirmed" })),
+    ...state.users.map((r) => ({ ...r, id: "", proposer: "", state: m("Confirmed") })),
+    ...state.proposals.map((r) => ({ ...r, state: m("Proposed, not yet confirmed") })),
   ];
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Records so far</h2>
-        <span className="card-note">Compare before you sign</span>
+        <h2>{t("Records so far")}</h2>
+        <span className="card-note">{t("Compare before you sign")}</span>
       </div>
       <Table
-        label="Records so far"
+        label={t("Records so far")}
         rows={rows}
         rowKey={(r) => r.id || r.user_id}
-        empty="No record yet."
+        empty={t("No record yet.")}
         columns={[
-          { head: "Role", cell: (r) => ROLE_NAMES[r.role] },
-          { head: "User ID", cell: (r) => <span className="mono">{r.user_id}</span> },
-          { head: "Name", cell: (r) => r.name },
-          { head: "Certificate fingerprint (SHA-256)", cell: (r) => <span className="mono full-hash">{r.cert_sha256}</span> },
-          { head: "One-time ID of the proposal", cell: (r) => (r.id ? <span className="mono full-hash">{r.id}</span> : "—") },
-          { head: "Proposed by", cell: (r) => (r.proposer ? proposedBy(state, r.proposer) : "—") },
-          { head: "State", cell: (r) => r.state },
+          { head: t("Role"), cell: (r) => t(ROLE_NAMES[r.role]) },
+          { head: t("User ID"), cell: (r) => <span className="mono">{r.user_id}</span> },
+          { head: t("Name"), cell: (r) => r.name },
+          { head: t("Certificate fingerprint (SHA-256)"), cell: (r) => <span className="mono full-hash">{r.cert_sha256}</span> },
+          { head: t("One-time ID of the proposal"), cell: (r) => (r.id ? <span className="mono full-hash">{r.id}</span> : "—") },
+          { head: t("Proposed by"), cell: (r) => (r.proposer ? proposedBy(state, r.proposer) : "—") },
+          { head: t("State"), cell: (r) => t(r.state) },
         ]}
       />
     </section>
@@ -179,8 +180,8 @@ interface ViewProps {
 
 function Step({ state, at, certificateRead, busy, onRead, onSign, onCancel }: ViewProps & { state: OpenState; at: number }) {
   const step = STEPS[at]!;
-  const signer = ROLE_NAMES[step.by];
-  const other = step.propose && step.by !== step.of ? ROLE_NAMES[step.of] : "";
+  const signer = t(ROLE_NAMES[step.by]);
+  const other = step.propose && step.by !== step.of ? t(ROLE_NAMES[step.of]) : "";
   const confirmed = step.propose ? undefined : ofRole(state.proposals, step.of);
   const submit = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -190,45 +191,44 @@ function Step({ state, at, certificateRead, busy, onRead, onSign, onCancel }: Vi
   const needsCertificate = other !== "" && !certificateRead;
   return (
     <form className="card sign-in" onSubmit={submit}>
-      <h2>Step {at + 1}: {step.words}</h2>
+      <h2>{t("Step {n}: {words}", { n: at + 1, words: t(step.words) })}</h2>
       {step.propose && (
         <>
           <label>
-            {other ? `User ID of the ${other}` : "Your user ID"}
+            {other ? t("User ID of the {role}", { role: other }) : t("Your user ID")}
             <input name="user_id" autoComplete="off" autoCapitalize="none" spellCheck={false} required />
           </label>
           <label>
-            {other ? `Name of the ${other}` : "Your name"}
+            {other ? t("Name of the {role}", { role: other }) : t("Your name")}
             <input name="name" autoComplete="off" required />
           </label>
         </>
       )}
       {confirmed && (
         <p>
-          You confirm {confirmed.name} ({confirmed.user_id}), proposed by {proposedBy(state, confirmed.proposer)}. The signing program shows the one-time ID of the proposal
-          (field &quot;proposal&quot;), the name, role and certificate fingerprint. Compare them with the list and with the note
-          of the owner.
+          {t("You confirm {name} ({id}), proposed by {proposer}. The signing program shows the one-time ID of the proposal (field \"proposal\"), the name, role and certificate fingerprint. Compare them with the list and with the note of the owner.",
+            { name: confirmed.name, id: confirmed.user_id, proposer: proposedBy(state, confirmed.proposer) })}
         </p>
       )}
       {needsCertificate ? (
-        <p>First the {other}&apos;s DSC token is needed, to read the certificate. Put the {other}&apos;s DSC token in the computer.</p>
+        <p>{t("First the {role}'s DSC token is needed, to read the certificate. Put the {role}'s DSC token in the computer.", { role: other })}</p>
       ) : (
         <p>
-          {other && `The ${other}'s certificate is read. Take that token out. `}
-          Put the {signer}&apos;s DSC token in the computer. The {signer} types the PIN in the signing program.
+          {other && `${t("The {role}'s certificate is read. Take that token out.", { role: other })} `}
+          {t("Put the {role}'s DSC token in the computer. The {role} types the PIN in the signing program.", { role: signer })}
         </p>
       )}
       {busy ? (
         <>
-          <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />Waiting for your DSC… Answer in the signing program.</p>
-          <button key="cancel" type="button" className="link" onClick={onCancel}>Cancel</button>
+          <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />{t("Waiting for your DSC… Answer in the signing program.")}</p>
+          <button key="cancel" type="button" className="link" onClick={onCancel}>{t("Cancel")}</button>
         </>
       ) : needsCertificate ? (
-        <button key="read" type="button" className="btn primary wide" onClick={onRead}><Icon name="usb" size={16} />Read the {other}&apos;s certificate</button>
+        <button key="read" type="button" className="btn primary wide" onClick={onRead}><Icon name="usb" size={16} />{t("Read the {role}'s certificate", { role: other })}</button>
       ) : (
         <>
-          <button key="sign" className="btn primary wide"><Icon name="usb" size={16} />Sign</button>
-          {other && <button key="again" type="button" className="link" onClick={onRead}>Read the certificate again</button>}
+          <button key="sign" className="btn primary wide"><Icon name="usb" size={16} />{t("Sign")}</button>
+          {other && <button key="again" type="button" className="link" onClick={onRead}>{t("Read the certificate again")}</button>}
         </>
       )}
     </form>
@@ -240,20 +240,19 @@ export function InstallationView(props: ViewProps) {
   if (!state.open) {
     return (
       <section className="card sign-in">
-        <h1>{finished ? "Installation is finished" : "Installation has ended"}</h1>
+        <h1>{finished ? t("Installation is finished") : t("Installation has ended")}</h1>
         {message && <p className="form-error" role="alert"><Icon name="ban" size={16} />{message}</p>}
         {finished ? (
           <>
             <p>
-              The three first users are saved. Each of them now sets a password and an authenticator device, alone,
-              with their own DSC token. The Auditor does this a second time on the Auditor server&apos;s own pages.
+              {t("The three first users are saved. Each of them now sets a password and an authenticator device, alone, with their own DSC token. The Auditor does this a second time on the Auditor server's own pages.")}
             </p>
-            <a className="btn primary wide" href="#/first-password">Set your password and authenticator</a>
+            <a className="btn primary wide" href="#/first-password">{t("Set your password and authenticator")}</a>
           </>
         ) : (
-          <p>These steps cannot be opened again.</p>
+          <p>{t("These steps cannot be opened again.")}</p>
         )}
-        <a href="#/">Go to sign-in</a>
+        <a href="#/">{t("Go to sign-in")}</a>
       </section>
     );
   }
@@ -262,23 +261,22 @@ export function InstallationView(props: ViewProps) {
     <>
       <div className="setup-grid">
         <section className="card sign-in">
-          <h1>Installation: the first users</h1>
+          <h1>{t("Installation: the first users")}</h1>
           <p>
-            The first Super Admin, Lab Manager and Auditor make these records together, on this computer, each with their
-            own DSC token. A step that is finished stays.
+            {t("The first Super Admin, Lab Manager and Auditor make these records together, on this computer, each with their own DSC token. A step that is finished stays.")}
           </p>
           <ol className="steps-list">
             {STEPS.map((s, i) => (
               <li key={s.words} className={i === at ? "now" : undefined} aria-current={i === at ? "step" : undefined}>
                 <Icon name={i === at ? "progress" : at < 0 || i < at ? "check" : "clock"} size={20} />
                 <div>
-                  {i + 1}. {s.words}
-                  <small>{at < 0 || i < at ? "Done" : i === at ? "Do this now" : "Later"}</small>
+                  {i + 1}. {t(s.words)}
+                  <small>{at < 0 || i < at ? t("Done") : i === at ? t("Do this now") : t("Later")}</small>
                 </div>
               </li>
             ))}
           </ol>
-          <a href="#/">Go to sign-in</a>
+          <a href="#/">{t("Go to sign-in")}</a>
         </section>
         <div className="stack">
           {done && <p className="card sign-in said" role="status">{done}</p>}
@@ -346,7 +344,7 @@ export function InstallationPage() {
       <TopBar />
       <main className="sign-in-page setup-page">
         {failed && (
-          <Banner icon="warning" title="This page could not be shown" right={<button type="button" className="btn" onClick={load}>Try again</button>}>
+          <Banner icon="warning" title={t("This page could not be shown")} right={<button type="button" className="btn" onClick={load}>{t("Try again")}</button>}>
             {failed}
           </Banner>
         )}
@@ -363,9 +361,9 @@ export function InstallationPage() {
             onCancel={() => attempt.current?.abort()}
           />
         ) : (
-          !failed && <p className="empty" role="status">Loading…</p>
+          !failed && <p className="empty" role="status">{t("Loading…")}</p>
         )}
-        <p className="recorded"><Icon name="lock" size={15} />Each record is signed with a DSC and kept in the ledger. A refused step is recorded too.</p>
+        <p className="recorded"><Icon name="lock" size={15} />{t("Each record is signed with a DSC and kept in the ledger. A refused step is recorded too.")}</p>
       </main>
     </>
   );

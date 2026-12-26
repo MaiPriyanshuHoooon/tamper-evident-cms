@@ -2,6 +2,7 @@
 // opened again, or a returned case that is sent again. The signing program signs
 // only the fingerprints of files picked in this sitting, so every file is
 // attached again, and a device lock the server does not hold is typed again.
+import { m, t } from "./i18n";
 import type { Doc } from "./intake";
 import { itemProblems, type DetailsForm, type ItemForm } from "./intakeData";
 import { detailsForm, itemForm, type CaseRecord, type SignedCase, type SignedDocument, type SignedItem } from "./record";
@@ -42,20 +43,20 @@ export interface Start {
 }
 
 const DOC_NAMES: Record<SignedDocument["kind"], string> = {
-  request_letter: "Request letter", seizure_list: "Seizure list", seal_impression: "Seal impression",
-  source_part_a: "Part A certificate", other: "Other document",
+  request_letter: m("Request letter"), seizure_list: m("Seizure list"), seal_impression: m("Seal impression"),
+  source_part_a: m("Part A certificate"), other: m("Other document"),
 };
 
 /** What a document is, and of which item. */
 export function documentName(d: { kind: SignedDocument["kind"]; mark?: string }) {
-  const what = d.kind === "other" && d.mark ? "Uploaded file" : DOC_NAMES[d.kind];
-  return d.mark ? `${what} of item ${d.mark}` : what;
+  const what = t(d.kind === "other" && d.mark ? m("Uploaded file") : DOC_NAMES[d.kind]);
+  return d.mark ? t("{what} of item {mark}", { what, mark: d.mark }) : what;
 }
 
 function filesOf(documents: Draft["documents"] = [], items: Draft["items"] = []): Again[] {
   return [
     ...documents.map((d) => ({ mark: d.mark, what: documentName(d), name: d.name ?? "", sha256: d.sha256 })),
-    ...items.flatMap((i) => (i.condition_seized?.photographs ?? []).map((p) => ({ mark: i.mark, what: `Photograph of item ${i.mark}`, name: "", sha256: p.sha256 }))),
+    ...items.flatMap((i) => (i.condition_seized?.photographs ?? []).map((p) => ({ mark: i.mark, what: t("Photograph of item {mark}", { mark: i.mark }), name: "", sha256: p.sha256 }))),
   ];
 }
 
@@ -102,8 +103,8 @@ export function removeItem({ items, docs, again }: { items: ItemForm[]; docs: Do
 /** What stops one item from being signed. */
 export function incomplete(item: ItemForm, docs: Doc[], locksToType: string[]): string[] {
   const out = itemProblems(item);
-  if (item.type === "digital_files" && !docs.some((d) => d.kind === "other" && d.mark === item.mark)) out.push("Attach the uploaded file.");
-  if (locksToType.includes(item.mark) && !item.lock_held) out.push("Type the device lock PIN or pattern again.");
+  if (item.type === "digital_files" && !docs.some((d) => d.kind === "other" && d.mark === item.mark)) out.push(t("Attach the uploaded file."));
+  if (locksToType.includes(item.mark) && !item.lock_held) out.push(t("Type the device lock PIN or pattern again."));
   return out;
 }
 

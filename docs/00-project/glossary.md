@@ -165,3 +165,4 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Settings file of a computer (`station.json`)**: what the IT staff prepare once for the set-up program: addresses, the token driver and the names of two public files. No secret.
 - **Reminder**: a row on an officer's first page about something that he or she can act on now. It is worked out when the page is read; nothing is stored or sent.
 - **Monthly report**: the Figures page of one month, printed by the browser. It is not signed.
+- **Key (of a text)** [L 91]: the English sentence of a screen, under which its Hindi is kept.

@@ -2,6 +2,7 @@
 // both servers show, the Lab Manager's signature on the main server and the
 // Auditor's page. The window and its texts are the Auditor server's
 // (server/internal/auditor/window.go).
+import { m, t } from "./i18n";
 import { useState } from "react";
 import { request, type Role } from "./api";
 import { formatDateTime } from "./format";
@@ -31,7 +32,7 @@ export interface WindowNow {
 const EVERY_MS = 30_000;
 
 function outcomeOfFailure(e: unknown, sent: boolean): Outcome {
-  const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again." : "Nothing was signed.";
+  const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Open the page again.") : t("Nothing was signed.");
   return { ok: false, message: `${saved} ${failureText(e)}` };
 }
 
@@ -43,7 +44,7 @@ export async function signWindow(content: string, signal: AbortSignal): Promise<
     const { chain, signatures } = await sign([content], signal);
     sent = true;
     await request("POST", "/api/incidents/0/release", { content, chain, signature: signatures[0] ?? "" });
-    return { ok: true, message: "Signed." };
+    return { ok: true, message: t("Signed.") };
   } catch (e) {
     return outcomeOfFailure(e, sent);
   }
@@ -61,17 +62,17 @@ export async function signAtAuditor(body: WindowRequest, signal: AbortSignal): P
     const { chain, signatures } = await sign([content], signal);
     sent = true;
     await request("POST", "/api/maintenance/sign", { content, chain, signature: signatures[0] ?? "" });
-    return { ok: true, message: "Signed. The Lab Manager signs next, on the main server." };
+    return { ok: true, message: t("Signed. The Lab Manager signs next, on the main server.") };
   } catch (e) {
     return outcomeOfFailure(e, sent);
   }
 }
 
 function title(w: WindowNow): string {
-  if (w.ended) return "Maintenance window has ended. A full check must match before it is closed.";
-  if (w.open) return "Maintenance window is open";
-  if ((w.signers?.length ?? 2) < 2) return "Maintenance window waits for the Lab Manager's signature";
-  return "Maintenance window is announced";
+  if (w.ended) return t("Maintenance window has ended. A full check must match before it is closed.");
+  if (w.open) return t("Maintenance window is open");
+  if ((w.signers?.length ?? 2) < 2) return t("Maintenance window waits for the Lab Manager's signature");
+  return t("Maintenance window is announced");
 }
 
 type ToSign = WindowNow & { content: string };
@@ -91,8 +92,8 @@ function LabSignature({ window: w, onSigned, onRefresh }: { window: ToSign; onSi
         <label className="confirm">
           <input type="checkbox" checked={read} onChange={(e) => setReadFor(e.target.checked ? w.content : "")} />
           {w.closing
-            ? "I agree that the maintenance work is finished and the window is closed now."
-            : "I agree to this maintenance window. No case action can be saved inside it."}
+            ? t("I agree that the maintenance work is finished and the window is closed now.")
+            : t("I agree to this maintenance window. No case action can be saved inside it.")}
         </label>
         <ActionButton
           className="primary"
@@ -108,9 +109,9 @@ function LabSignature({ window: w, onSigned, onRefresh }: { window: ToSign; onSi
             return outcome;
           }}
         >
-          Sign with DSC
+          {t("Sign with DSC")}
         </ActionButton>
-        {onRefresh && <button type="button" className="btn" onClick={onRefresh}>Refresh</button>}
+        {onRefresh && <button type="button" className="btn" onClick={onRefresh}>{t("Refresh")}</button>}
       </div>
     </section>
   );
@@ -124,11 +125,11 @@ export function MaintenanceView({ window: w, role, onChanged }: { window: Window
     <>
       {w && (
         <Banner icon="server" title={title(w)}>
-          From {formatDateTime(w.from)} until {formatDateTime(w.until)} at the latest (IST).
-          {w.workers ? ` Who works: ${w.workers}.` : ""}
-          {w.what ? ` For: ${w.what}.` : ""}
-          {w.versions ? ` Versions or migrations: ${w.versions}.` : ""}
-          {w.open ? " No case action can be saved until it ends." : ""}
+          {t("From {from} until {until} at the latest (IST).", { from: formatDateTime(w.from), until: formatDateTime(w.until) })}
+          {w.workers ? ` ${t("Who works: {names}.", { names: w.workers })}` : ""}
+          {w.what ? ` ${t("For: {work}.", { work: w.what })}` : ""}
+          {w.versions ? ` ${t("Versions or migrations: {versions}.", { versions: w.versions })}` : ""}
+          {w.open ? ` ${t("No case action can be saved until it ends.")}` : ""}
         </Banner>
       )}
       {role === "lab_manager" && toSign && (
@@ -144,7 +145,7 @@ export function MaintenanceStrip({ role }: { role: Role }) {
   const { load, again, failed } = useRefreshed<{ window: WindowNow | null }>("/api/maintenance", EVERY_MS);
   if (load.state === "loading") return null;
   if (load.state === "error" || failed) {
-    return <Note icon="warning">It could not be read whether a maintenance window is announced.</Note>;
+    return <Note icon="warning">{t("It could not be read whether a maintenance window is announced.")}</Note>;
   }
   return <MaintenanceView window={load.data.window} role={role} onChanged={again} />;
 }
@@ -164,14 +165,14 @@ export interface WindowRecord {
   commands?: { time: string; command: string }[];
 }
 
-const ENDED_BY = { "": "", signature: "both signatures", time: "the planned end", clock: "the clock being put back", hold: "a hold that stood at its start" };
+const ENDED_BY = { "": "", signature: m("both signatures"), time: m("the planned end"), clock: m("the clock being put back"), hold: m("a hold that stood at its start") };
 
 const FIELDS = [
-  ["what", "What the work is for", "text", true],
-  ["workers", "Who does the work", "text", true],
-  ["versions", "Versions or migrations (for an update)", "text", false],
-  ["from", "Planned start (IST)", "datetime-local", true],
-  ["until", "Planned end (IST), at most 4 hours later", "datetime-local", true],
+  ["what", m("What the work is for"), "text", true],
+  ["workers", m("Who does the work"), "text", true],
+  ["versions", m("Versions or migrations (for an update)"), "text", false],
+  ["from", m("Planned start (IST)"), "datetime-local", true],
+  ["until", m("Planned end (IST), at most 4 hours later"), "datetime-local", true],
 ] as const;
 
 const NOTHING = { what: "", workers: "", versions: "", from: "", until: "" };
@@ -184,18 +185,17 @@ function NewWindow() {
   const leave = useLeaveSignal();
   const complete = FIELDS.every(([name, , , required]) => !required || f[name].trim() !== "");
   return (
-    <Card title="Open a maintenance window" note="The Auditor signs first, then the Lab Manager, before the planned start">
+    <Card title={t("Open a maintenance window")} note={t("The Auditor signs first, then the Lab Manager, before the planned start")}>
       <form className="form one" onSubmit={(e) => e.preventDefault()}>
         {FIELDS.map(([name, label, type, required]) => (
           <label key={name} className="field">
-            <span>{label}</span>
+            <span>{t(label)}</span>
             <input type={type} value={f[name]} required={required} onChange={(e) => setF({ ...f, [name]: e.target.value })} />
           </label>
         ))}
       </form>
       <Note icon="shield">
-        Inside the window the main server is not compared with the Auditor's copy. Records, receipts, file checks and the
-        audit log go on. At its end a full check runs, and only a match closes the window.
+        {t("Inside the window the main server is not compared with the Auditor's copy. Records, receipts, file checks and the audit log go on. At its end a full check runs, and only a match closes the window.")}
       </Note>
       <ActionButton
         className="primary"
@@ -206,7 +206,7 @@ function NewWindow() {
         resetKey={JSON.stringify(f)}
         act={() => signAtAuditor({ ...f, from: ist(f.from), until: ist(f.until) }, leave())}
       >
-        Sign with DSC
+        {t("Sign with DSC")}
       </ActionButton>
     </Card>
   );
@@ -223,12 +223,12 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
   const [ending, setEnding] = useState(false);
   return (
     <>
-      <PageHead trail="Oversight › Maintenance" title="Maintenance window">
-        {onChanged && <button type="button" className="btn" onClick={() => { setEnding(false); onChanged(); }}>Refresh</button>}
+      <PageHead trail={t("Oversight › Maintenance")} title={t("Maintenance window")}>
+        {onChanged && <button type="button" className="btn" onClick={() => { setEnding(false); onChanged(); }}>{t("Refresh")}</button>}
       </PageHead>
       <div className="stack">
         {((agreed && !w.ended) || ending) && (
-          <Card title="End the window" note="Both sign. Without it the window ends at its planned end.">
+          <Card title={t("End the window")} note={t("Both sign. Without it the window ends at its planned end.")}>
             <ActionButton
               icon="usb"
               signs
@@ -239,31 +239,30 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
                 return outcome;
               }}
             >
-              Sign the end of the window with DSC
+              {t("Sign the end of the window with DSC")}
             </ActionButton>
           </Card>
         )}
         {w && !agreed && (
           <Note icon="clock">
-            A window from {formatDateTime(w.from)} is signed by the Auditor and waits for the Lab Manager, on the main server.
-            A new proposal takes its place.
+            {t("A window from {time} is signed by the Auditor and waits for the Lab Manager, on the main server. A new proposal takes its place.", { time: formatDateTime(w.from) })}
           </Note>
         )}
         {!agreed && <NewWindow />}
-        <Card title="Windows, the newest first">
+        <Card title={t("Windows, the newest first")}>
           <Table
-            label="Maintenance windows"
+            label={t("Maintenance windows")}
             rows={windows}
             rowKey={(r) => r.from}
-            empty="No maintenance window yet."
+            empty={t("No maintenance window yet.")}
             columns={[
-              { head: "Planned (IST)", cell: (r) => <span className="mono">{formatDateTime(r.from)} – {formatDateTime(r.until)}</span> },
-              { head: "Work", cell: (r) => [r.what, r.versions].filter(Boolean).join(" · ") },
-              { head: "Who works", cell: (r) => r.workers },
-              { head: "Ended", cell: (r) => (r.ended ? `${formatDateTime(r.ended)} by ${ENDED_BY[r.ended_by]}` : "Not ended") },
-              { head: "Full check matched", cell: (r) => (r.matched ? formatDateTime(r.matched) : "Not yet") },
-              { head: "Kept as entries", cell: (r) => r.entries.map((e) => `${formatDateTime(e.time)}: ${e.what}`).join("; ") || "–" },
-              { head: "Commands of the emergency account", cell: (r) => r.commands?.map((c) => `${formatDateTime(c.time)}: ${c.command}`).join("; ") || "–" },
+              { head: t("Planned (IST)"), cell: (r) => <span className="mono">{formatDateTime(r.from)} – {formatDateTime(r.until)}</span> },
+              { head: t("Work"), cell: (r) => [r.what, r.versions].filter(Boolean).join(" · ") },
+              { head: t("Who works"), cell: (r) => r.workers },
+              { head: t("Ended"), cell: (r) => (r.ended ? t("{time} by {cause}", { time: formatDateTime(r.ended), cause: ENDED_BY[r.ended_by] && t(ENDED_BY[r.ended_by]) }) : t("Not ended")) },
+              { head: t("Full check matched"), cell: (r) => (r.matched ? formatDateTime(r.matched) : t("Not yet")) },
+              { head: t("Kept as entries"), cell: (r) => r.entries.map((e) => `${formatDateTime(e.time)}: ${e.what}`).join("; ") || "–" },
+              { head: t("Commands of the emergency account"), cell: (r) => r.commands?.map((c) => `${formatDateTime(c.time)}: ${c.command}`).join("; ") || "–" },
             ]}
           />
         </Card>

@@ -2,6 +2,7 @@
 // step and the cases sent back, by unit. The server counts from the ledger; the
 // page shows. No mockup exists: a plain page from the existing cards. On paper it is the report of the month
 // (F5.17): the browser prints the page.
+import { t, tx } from "./i18n";
 import { useState } from "react";
 import type { Figures } from "./api";
 import { BarChart } from "./charts";
@@ -13,11 +14,11 @@ import { Card, Loaded, PageHead, Table, useLoad } from "./ui";
 /** `2 d 3 h`, `3 h 30 min` or `40 min`: the two largest units, the rest left off. */
 function duration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
-  if (minutes === 0) return "under 1 min";
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes === 0) return t("under 1 min");
+  if (minutes < 60) return t("{m} min", { m: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ${minutes % 60} min`;
-  return `${Math.floor(hours / 24)} d ${hours % 24} h`;
+  if (hours < 24) return t("{h} h {m} min", { h: hours, m: minutes % 60 });
+  return t("{d} d {h} h", { d: Math.floor(hours / 24), h: hours % 24 });
 }
 
 /** `November 2026`. */
@@ -28,49 +29,49 @@ export function FiguresView({ data, printed = new Date() }: { data: Figures; pri
   const { turnaround } = data;
   return (
     <>
-      <PageHead trail={`Figures › ${data.month}`} title={`Figures · ${data.month}`}>
-        <span>Counted from the ledger, by months of India Standard Time</span>
-        <button type="button" className="btn no-print" onClick={() => window.print()}>Print the monthly report</button>
+      <PageHead trail={t("Figures › {month}", { month: data.month })} title={t("Figures · {month}", { month: data.month })}>
+        <span>{t("Counted from the ledger, by months of India Standard Time")}</span>
+        <button type="button" className="btn no-print" onClick={() => window.print()}>{t("Print the monthly report")}</button>
       </PageHead>
       <div className="print-only">
-        <h2>Monthly report for {monthName(data.month)}</h2>
-        <p>Tamper-Evident Case Management System. Printed on {formatDateTime(printed.toISOString())} IST. This printed page is not signed.</p>
+        <h2>{t("Monthly report for {month}", { month: monthName(data.month) })}</h2>
+        <p>{t("Tamper-Evident Case Management System. Printed on {time} IST. This printed page is not signed.", { time: formatDateTime(printed.toISOString()) })}</p>
       </div>
       <div className="stack">
-        <Card title="Turnaround" note="From the submission that was accepted to the first release">
+        <Card title={t("Turnaround")} note={t("From the submission that was accepted to the first release")}>
           {turnaround.cases === 0 ? (
-            <p className="empty">No report was released in this month.</p>
+            <p className="empty">{t("No report was released in this month.")}</p>
           ) : (
             <p>
-              <strong>{duration(turnaround.average_seconds)}</strong> on average, over {turnaround.cases} {turnaround.cases === 1 ? "case" : "cases"}.
+              {tx(turnaround.cases === 1 ? "{time} on average, over {n} case." : "{time} on average, over {n} cases.", { time: <strong>{duration(turnaround.average_seconds)}</strong>, n: turnaround.cases })}
             </p>
           )}
         </Card>
-        <Card title="Time at each step" note="Stays that ended in this month">
+        <Card title={t("Time at each step")} note={t("Stays that ended in this month")}>
           <Table
-            label="Time at each step"
-            empty="No step was finished in this month."
+            label={t("Time at each step")}
+            empty={t("No step was finished in this month.")}
             rows={data.steps}
             rowKey={(s) => s.state}
             columns={[
-              { head: "Step", cell: (s) => <strong>{caseStatus(s.state, false).label}</strong> },
-              { head: "Times finished", cell: (s) => s.count },
-              { head: "Average time", cell: (s) => (s.count === 0 ? "—" : duration(s.average_seconds)) },
+              { head: t("Step"), cell: (s) => <strong>{caseStatus(s.state, false).label}</strong> },
+              { head: t("Times finished"), cell: (s) => s.count },
+              { head: t("Average time"), cell: (s) => (s.count === 0 ? "—" : duration(s.average_seconds)) },
             ]}
           />
           {data.steps.some((s) => s.count > 0) && (
             <BarChart
-              title="Average time at each step"
+              title={t("Average time at each step")}
               bars={data.steps.map((s) => ({ name: caseStatus(s.state, false).label, value: s.average_seconds, text: s.count === 0 ? "—" : duration(s.average_seconds) }))}
             />
           )}
         </Card>
-        <Card title="Cases sent back" note="By the unit that registered them">
-          {data.rejections.length === 0 && <p className="empty">No case was sent back in this month.</p>}
+        <Card title={t("Cases sent back")} note={t("By the unit that registered them")}>
+          {data.rejections.length === 0 && <p className="empty">{t("No case was sent back in this month.")}</p>}
           {data.rejections.length > 0 && (
             <BarChart
-              title="Cases sent back by unit"
-              bars={data.rejections.map((u) => ({ name: u.unit, value: u.count, text: `${u.count} ${u.count === 1 ? "case" : "cases"}` }))}
+              title={t("Cases sent back by unit")}
+              bars={data.rejections.map((u) => ({ name: u.unit, value: u.count, text: t(u.count === 1 ? "{n} case" : "{n} cases", { n: u.count }) }))}
             />
           )}
           {data.rejections.map((u) => (
@@ -106,10 +107,10 @@ export function FiguresScreen() {
     <>
       <form className="find no-print" onSubmit={(ev) => ev.preventDefault()}>
         <label>
-          Month
+          {t("Month")}
           <input type="month" value={month} onChange={(ev) => setMonth(ev.target.value)} />
         </label>
-        <span className="sub">Empty shows the present month.</span>
+        <span className="sub">{t("Empty shows the present month.")}</span>
       </form>
       <Month key={month} month={month} />
     </>

@@ -8,7 +8,7 @@ Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the 
 ## 1. Layout
 - **Top bar:** 58 px high, navy `#0f2a4a`.
   - Left: an emblem (a circle with a gold `#c9a227` ring) and "Tamper-Evident Case Management System", with the subtitle "Digital evidence and chain of custody".
-  - Right: alerts bell with count, the help icon, then user initials, name and role.
+  - Right: alerts bell with count, the help icon, then user initials, name and role. Before them, on every page and on the sign-in page, the switch **English / हिन्दी** ([hindi-terms.md](hindi-terms.md)).
 - **Left menu:** white, 228 px wide, items differ by role (§3). An entry is shown when its page is built (§4.12). Active item: background `rgba(15,42,74,.07)`, navy text, semibold. Counts are right-aligned, in a red pill only for alerts.
 - **Page:** background `#f5f5f7`. Breadcrumb (12.5 px, grey), then the page title (26 px, semibold) with actions on the right.
 - **Cards:** white, 1 px border `rgba(0,0,0,.07)`, radius 12, very light shadow. Card header: title 15 px semibold, note 12.5 px grey on the right.

@@ -1,5 +1,6 @@
 // The reminders on an officer's first page (F5.16): what waits and what he or she can act on. The server works them
 // out on every read. Nothing is shown when there is nothing to tell.
+import { m, t, tx } from "./i18n";
 import type { Reminders, ReminderStep } from "./api";
 import { formatDate, formatDateTime } from "./format";
 import { href, type PageId } from "./nav";
@@ -8,40 +9,40 @@ import { Banner, Card, useLoad } from "./ui";
 import { WaitingPanel } from "./waiting";
 
 const STEPS: Record<ReminderStep, [words: string, page: PageId]> = {
-  returned: ["Correct and send again", "my-cases"],
-  accept: ["Accept or reject", "incoming"],
-  assign: ["Assign an analyst", "assign"],
-  receive: ["Receive your items", "receive"],
-  examine: ["Examine your items", "examinations"],
-  technical_review: ["Technical review", "technical-review"],
-  final_review: ["Final review", "final-review"],
+  returned: [m("Correct and send again"), "my-cases"],
+  accept: [m("Accept or reject"), "incoming"],
+  assign: [m("Assign an analyst"), "assign"],
+  receive: [m("Receive your items"), "receive"],
+  examine: [m("Examine your items"), "examinations"],
+  technical_review: [m("Technical review"), "technical-review"],
+  final_review: [m("Final review"), "final-review"],
 };
 
 export function RemindersView({ data, now }: { data: Reminders; now: Date }) {
   if (data.due.length + data.seals.length + data.certificates.length === 0) return null;
   return (
-    <Card title="Reminders" note="Only what you can act on">
+    <Card title={t("Reminders")} note={t("Only what you can act on")}>
       <ul>
         {data.due.map((d) => {
           const [words, page] = STEPS[d.step];
           return (
             <li className="row" key={d.case_ref}>
               <span className="grow">
-                Case <span className="mono">{d.case_ref}</span> · {words}
-                <span className="sub">Legal due date {formatDate(d.due_date)}</span>
+                {tx("Case {ref} · {words}", { ref: <span className="mono">{d.case_ref}</span>, words: t(words) })}
+                <span className="sub">{t("Legal due date {date}", { date: formatDate(d.due_date) })}</span>
               </span>
-              <Status kind={d.overdue ? "mismatch" : "waiting"} label={d.overdue ? "Overdue" : "Due soon"} />
-              <a href={href(page, d.case_ref)}>Open<span className="sr-only"> case {d.case_ref}</span></a>
+              <Status kind={d.overdue ? "mismatch" : "waiting"} label={d.overdue ? t("Overdue") : t("Due soon")} />
+              <a href={href(page, d.case_ref)}>{t("Open")}<span className="sr-only">{" "}{t("case {ref}", { ref: d.case_ref })}</span></a>
             </li>
           );
         })}
         {data.seals.map((s) => (
           <li className="row" key={`${s.case_ref} ${s.mark}`}>
             <span className="grow">
-              Case <span className="mono">{s.case_ref}</span> · Item {s.mark} has a broken seal
-              <span className="sub">{s.description}. Its work waits for your decision.</span>
+              {tx("Case {ref} · Item {mark} has a broken seal", { ref: <span className="mono">{s.case_ref}</span>, mark: s.mark })}
+              <span className="sub">{t("{description}. Its work waits for your decision.", { description: s.description })}</span>
             </span>
-            <a href={href("case-items", s.case_ref)}>Open<span className="sr-only"> items of case {s.case_ref}</span></a>
+            <a href={href("case-items", s.case_ref)}>{t("Open")}<span className="sr-only">{" "}{t("items of case {ref}", { ref: s.case_ref })}</span></a>
           </li>
         ))}
         {data.certificates.map((c) => {
@@ -49,10 +50,12 @@ export function RemindersView({ data, now }: { data: Reminders; now: Date }) {
           return (
             <li className="row" key={`${c.name} ${c.until}`}>
               <span className="grow">
-                {c.own ? "Your DSC certificate" : `DSC certificate of ${c.name}`} {ended ? "ended" : "ends"} on {formatDateTime(c.until).slice(0, 11)}
-                <span className="sub">A new certificate is registered by two persons.</span>
+                {c.own
+                  ? t(ended ? "Your DSC certificate ended on {date}" : "Your DSC certificate ends on {date}", { date: formatDateTime(c.until).slice(0, 11) })
+                  : t(ended ? "DSC certificate of {name} ended on {date}" : "DSC certificate of {name} ends on {date}", { name: c.name, date: formatDateTime(c.until).slice(0, 11) })}
+                <span className="sub">{t("A new certificate is registered by two persons.")}</span>
               </span>
-              <Status kind={ended ? "mismatch" : "waiting"} label={ended ? "Ended" : "Ends soon"} />
+              <Status kind={ended ? "mismatch" : "waiting"} label={ended ? t("Ended") : t("Ends soon")} />
             </li>
           );
         })}
@@ -66,7 +69,7 @@ export function RemindersPanel() {
   if (load.state === "loading") return null;
   if (load.state === "error") {
     return (
-      <Banner icon="warning" title="The reminders could not be read" right={<button type="button" className="btn" onClick={retry}>Try again</button>}>
+      <Banner icon="warning" title={t("The reminders could not be read")} right={<button type="button" className="btn" onClick={retry}>{t("Try again")}</button>}>
         {load.error.message}
       </Banner>
     );

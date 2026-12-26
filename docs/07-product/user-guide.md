@@ -192,6 +192,15 @@ The screens show the records of the system. The dashboards list every case you m
 
 **Help.** Select the question mark in the top bar, or **Help** at the foot of the menu. It shows the steps of your role.
 
+**Language.** Select **English** or **हिन्दी** at the top of the page, or on the sign-in page. It works on the main system and on the Auditor server.
+- The choice is kept in this browser only. Your account does not change, and nothing is sent to a server.
+- Records, signed text, the signing program, file names, files and court packages do not change with the language. A record that was typed is shown as it was typed.
+- Where a page shows text that you sign word for word, it stays in English, with a line in Hindi that says so.
+- The action names in the ledger and the audit log, the Auditor's printed report, dates and times stay in English.
+- The printed receipt and the monthly report are printed in the chosen language.
+- A message from the server that the page does not know is shown in English.
+- The Hindi has not yet been read by a Hindi-speaking officer. If a word is unclear, use English and tell the person who looks after the system.
+
 **Menu and status.** The menu on the left depends on your role. A page that is not built says so. Status is an icon and words (section 8). Red marks only refused, mismatch, on hold and alerts.
 
 **Dashboard.** Your first page after sign-in.

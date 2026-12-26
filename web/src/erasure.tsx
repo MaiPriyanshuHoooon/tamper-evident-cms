@@ -1,5 +1,6 @@
 // The erasure of the files of a closed case (FR-RET-02). The Lab Manager fills the order and signs; the Team Lead
 // named in it signs next. The rules are the server's (server/internal/workflow/erasure.go).
+import { m, t, words } from "./i18n";
 import { useState } from "react";
 import { Area, FilePick, Pickone } from "./forms";
 import type { CaseRecord } from "./record";
@@ -36,56 +37,59 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
   const set = (change: Partial<ErasureForm>) => setForm((f) => ({ ...f, ...change }));
   const body = erasureData(form);
   return (
-    <Card title="Order erasure of the files" note="The record of the case and the fingerprints stay">
+    <Card title={t("Order erasure of the files")} note={t("The record of the case and the fingerprints stay")}>
       <div className="form one">
-        <Pickone legend="Ground" name="erasure-ground" value={form.ground} set={(ground) => set({ ground })}
-          options={[["period_over", "The retention period is over"], ["court_order", "Court order"]]} />
+        <Pickone legend={t("Ground")} name="erasure-ground" value={form.ground} set={(ground) => set({ ground })}
+          options={words([["period_over", m("The retention period is over")], ["court_order", m("Court order")]])} />
         {form.ground === "court_order" && (
           <>
             <label className="field">
-              Number of the court order
+              {t("Number of the court order")}
               <input type="text" value={form.orderNo} onChange={(ev) => set({ orderNo: ev.target.value })} />
             </label>
-            <FilePick label="Attach the court order" files={file ? [file] : []}
+            <FilePick label={t("Attach the court order")} files={file ? [file] : []}
               onPicked={(f) => { setFile(f); set({ order: f }); }}
               onRemove={() => { setFile(undefined); set({ order: null }); }} />
           </>
         )}
-        <Area label="Reason for the erasure" value={form.reason} set={(reason) => set({ reason })} />
-        <Pickone legend="What is to be done with the media (NIST SP 800-88)" name="erasure-method" value={form.method}
-          set={(method) => set({ method })} options={[["clear", "Clear"], ["purge", "Purge"], ["destroy", "Destroy"]]} />
+        <Area label={t("Reason for the erasure")} value={form.reason} set={(reason) => set({ reason })} />
+        <Pickone legend={t("What is to be done with the media (NIST SP 800-88)")} name="erasure-method" value={form.method}
+          set={(method) => set({ method })} options={words([["clear", m("Clear")], ["purge", m("Purge")], ["destroy", m("Destroy")]])} />
         <label className="field">
-          Who does it
+          {t("Who does it")}
           <input type="text" value={form.mediaBy} onChange={(ev) => set({ mediaBy: ev.target.value })} />
         </label>
-        <Pickone legend="Team Lead who signs after you" name="erasure-lead" value={form.teamLead} set={(teamLead) => set({ teamLead })}
+        <Pickone legend={t("Team Lead who signs after you")} name="erasure-lead" value={form.teamLead} set={(teamLead) => set({ teamLead })}
           options={(data.team_leads ?? []).map((t) => [t.user_id, t.name])} />
         <p className="sub">
-          The system deletes the files of this case from its two stores when the erasure command is run on the server.
-          It does not clear or destroy a disk: the person named above does that.
+          {t("The system deletes the files of this case from its two stores when the erasure command is run on the server. It does not clear or destroy a disk: the person named above does that.")}
         </p>
         <div className="card-foot">
           <SignButton disabled={!body} actions={body ? [{ action: "erasure.ordered", case_ref: data.case_ref, data: body }] : []} />
-          <span className="sub">This cannot be undone once the files are removed.</span>
+          <span className="sub">{t("This cannot be undone once the files are removed.")}</span>
         </div>
       </div>
     </Card>
   );
 }
 
+const METHODS: Record<string, string> = { clear: m("clear"), purge: m("purge"), destroy: m("destroy") };
+
 export function Erased({ erasure }: { erasure: NonNullable<CaseRecord["erasure"]> }) {
   const left = erasure.files_remaining;
   return (
-    <Card title={left === 0 ? "The files of this case are erased" : "The files of this case are ordered to be erased"}>
+    <Card title={left === 0 ? t("The files of this case are erased") : t("The files of this case are ordered to be erased")}>
       <p>
-        Ground: {erasure.order_no ? `court order ${erasure.order_no}` : "the retention period is over"}.
-        <span className="sub">Reason: {erasure.reason}</span>
-        <span className="sub">Ordered for the media: {erasure.method}, by {erasure.media_by}</span>
+        {t("Ground: {ground}.", { ground: erasure.order_no ? t("court order {no}", { no: erasure.order_no }) : t("the retention period is over") })}
+        <span className="sub">{t("Reason: {reason}", { reason: erasure.reason })}</span>
+        <span className="sub">{t("Ordered for the media: {method}, by {name}", { method: erasure.method in METHODS ? t(METHODS[erasure.method]!) : erasure.method, name: erasure.media_by })}</span>
       </p>
       <p>
-        {left === undefined ? "The number of files of the case that are still stored cannot be counted now. Tell the administrator."
-          : left === 0 ? "No file of the case is left in the storage."
-          : `${left} ${left === 1 ? "file is" : "files are"} still in the storage. A file that another case names stays until that case is erased too. The other files are removed when the erasure command is run on the server.`}
+        {left === undefined ? t("The number of files of the case that are still stored cannot be counted now. Tell the administrator.")
+          : left === 0 ? t("No file of the case is left in the storage.")
+          : t(left === 1
+              ? "{n} file is still in the storage. A file that another case names stays until that case is erased too. The other files are removed when the erasure command is run on the server."
+              : "{n} files are still in the storage. A file that another case names stays until that case is erased too. The other files are removed when the erasure command is run on the server.", { n: left })}
       </p>
     </Card>
   );

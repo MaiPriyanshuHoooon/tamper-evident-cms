@@ -1,3 +1,4 @@
+import { m, t } from "./i18n";
 // The client of cms-signer, the signing program on the officer's computer
 // (walkthrough M2 F2.5). The program never talks to the server: this page
 // carries data between them. []byte values are standard base64.
@@ -6,8 +7,9 @@ const BASE = "http://127.0.0.1:47615";
 const POLL_MS = 1000;
 const GIVE_UP_MS = 10 * 60 * 1000; // as the program's own request expiry, which waits while a file is read
 
-export const NO_ANSWER =
-  "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.";
+export const NO_ANSWER = m(
+  "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.",
+);
 
 export type SignerErrorKind = "unreachable" | "no_sitting" | "waiting" | "refused" | "cancelled" | "timeout" | "stopped" | "failed";
 
@@ -57,25 +59,25 @@ async function call(method: "GET" | "POST", path: string, body?: unknown, signal
       body: body === undefined ? undefined : bytes ? body : JSON.stringify(body),
     });
   } catch {
-    if (signal?.aborted) throw new SignerError("stopped", "Stopped.");
-    throw new SignerError("unreachable", NO_ANSWER);
+    if (signal?.aborted) throw new SignerError("stopped", t("Stopped."));
+    throw new SignerError("unreachable", t(NO_ANSWER));
   }
   if (res.ok) return res;
   const text = (await res.text()).trim();
   if (res.status === 401) {
     bearer = "";
-    throw new SignerError("no_sitting", "The signing program has no sitting for this page. Try again to unlock your token.");
+    throw new SignerError("no_sitting", t("The signing program has no sitting for this page. Try again to unlock your token."));
   }
-  if (res.status === 409) throw new SignerError("waiting", "A request is already waiting in the signing program. Answer it there first.");
-  if (res.status === 422) throw new SignerError("refused", `The signing program refused: ${text}`);
-  throw new SignerError("failed", `The signing program reported an error. ${text}`);
+  if (res.status === 409) throw new SignerError("waiting", t("A request is already waiting in the signing program. Answer it there first."));
+  if (res.status === 422) throw new SignerError("refused", t("The signing program refused: {text}", { text }));
+  throw new SignerError("failed", `${t("The signing program reported an error.")} ${text}`);
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const stop = () => {
       clearTimeout(timer);
-      reject(new SignerError("stopped", "Stopped."));
+      reject(new SignerError("stopped", t("Stopped.")));
     };
     const timer = setTimeout(() => {
       signal.removeEventListener("abort", stop);
@@ -115,7 +117,7 @@ async function until<T extends { state: string }>(path: string, signal: AbortSig
       if (answer.reading) end = Date.now() + GIVE_UP_MS;
       onProgress?.(answer.reading ? { read: answer.read ?? 0, of: answer.of ?? 0 } : null);
     }
-    throw new SignerError("timeout", "The signing program was not answered in time. Nothing was done. Try again.");
+    throw new SignerError("timeout", t("The signing program was not answered in time. Nothing was done. Try again."));
   } catch (e) {
     abandon(path);
     throw e;
@@ -125,7 +127,7 @@ async function until<T extends { state: string }>(path: string, signal: AbortSig
 async function answerTo<T extends Answer>(path: string, signal: AbortSignal, onProgress?: OnProgress): Promise<T> {
   const answer = await until<T>(path, signal, onProgress);
   open.delete(path.slice(path.lastIndexOf("/") + 1));
-  if (answer.state === "cancelled") throw new SignerError("cancelled", "You cancelled in the signing program. Nothing was done.");
+  if (answer.state === "cancelled") throw new SignerError("cancelled", t("You cancelled in the signing program. Nothing was done."));
   return answer;
 }
 
@@ -136,7 +138,7 @@ async function ask(path: string, body: unknown, signal: AbortSignal): Promise<st
   open.add(name);
   if (signal.aborted) {
     stop(name);
-    throw new SignerError("stopped", "Stopped.");
+    throw new SignerError("stopped", t("Stopped."));
   }
   return `${path}/${name}`;
 }
@@ -155,7 +157,7 @@ export async function pair(challenge: string, signal: AbortSignal): Promise<Sign
   } catch (e) {
     // A program of before the challenge named its server says only this to the current form.
     if (e instanceof SignerError && e.message.endsWith("this is not a sign-in challenge"))
-      throw new SignerError("refused", "The signing program on this computer is too old for this server. Install its current version, then try again.");
+      throw new SignerError("refused", t("The signing program on this computer is too old for this server. Install its current version, then try again."));
     throw e;
   }
   const a = await answerTo<Answer & Signed & { session: string }>(path, signal);
@@ -191,7 +193,7 @@ export async function fileBytes(file: PickedFile, signal: AbortSignal): Promise<
     // The program holds back the last byte of a file that has changed.
     return await res.blob();
   } catch {
-    throw new SignerError("failed", "The file could not be read in full. It may have changed. Pick it again.");
+    throw new SignerError("failed", t("The file could not be read in full. It may have changed. Pick it again."));
   }
 }
 

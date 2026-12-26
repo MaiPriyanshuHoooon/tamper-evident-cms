@@ -1,6 +1,7 @@
 // Signing: the server makes the content (prepare), the signing program shows
 // and signs it, the page sends the signature back (commit). The PIN is typed
 // only in the program.
+import { m, t } from "./i18n";
 import { useEffect, useRef } from "react";
 import { ApiError, asApiError, commitActions, getChallenge, getMe, prepareAction, reportBytes, request, setCsrfToken, signIn, signOut, type SignedDraft, type Signer } from "./api";
 import { formatDateTime } from "./format";
@@ -21,7 +22,7 @@ export const failureText = (e: unknown) => (e instanceof SignerError || e instan
 /** The words for a step without a sign-in that failed. The officer may have stopped it while the program waited. */
 export const stepFailure = (e: unknown) =>
   e instanceof SignerError && e.kind === "stopped"
-    ? "Stopped. Nothing was saved. Close the signing program's window if it is still open."
+    ? t("Stopped. Nothing was saved. Close the signing program's window if it is still open.")
     : failureText(e);
 
 /** Ends the signing sitting. Returns a warning if the token may still be unlocked. */
@@ -30,7 +31,7 @@ export async function lockToken(): Promise<string> {
     await endSitting();
     return "";
   } catch (e) {
-    return `${failureText(e)} Remove your DSC token.`;
+    return `${failureText(e)} ${t("Remove your DSC token.")}`;
   }
 }
 
@@ -54,23 +55,23 @@ export const outcomeUnknown = (e: unknown, sent: boolean) =>
 
 /** What an officer reads after a signature that is not the last one. */
 export function waitingWords(w: { expires_at: string; signers: Signer[] }) {
-  const next = w.signers.find((s) => !s.signed)?.name ?? "the next officer";
-  return `Signed. Waiting for ${next}. Nothing is saved until then. Tell ${next}: the signature is needed before ${formatDateTime(w.expires_at)} IST.`;
+  const next = w.signers.find((s) => !s.signed)?.name ?? t("the next officer");
+  return t("Signed. Waiting for {next}. Nothing is saved until then. Tell {next}: the signature is needed before {time} IST.", { next, time: formatDateTime(w.expires_at) });
 }
 
 /** Why the signing program took no report. None of these leaves a file behind. */
 const REFUSED: Record<string, string> = {
-  no_auditor: "The Auditor server cannot be reached. Nothing was saved. Try again later.",
-  bad_answer: "The answer of the Auditor server could not be trusted. Nothing was saved. Tell the Auditor.",
-  held: "The case is on hold. Nothing was saved.",
-  not_yours: "This is not your case on the Auditor server, or your certificate is not accepted there. Nothing was saved.",
-  not_released: "The report of this case is not released. Nothing was saved.",
-  mismatch: "A report that reached this computer differs from the released one. It was not saved. The signing program's window says whether the Auditor was told.",
+  no_auditor: m("The Auditor server cannot be reached. Nothing was saved. Try again later."),
+  bad_answer: m("The answer of the Auditor server could not be trusted. Nothing was saved. Tell the Auditor."),
+  held: m("The case is on hold. Nothing was saved."),
+  not_yours: m("This is not your case on the Auditor server, or your certificate is not accepted there. Nothing was saved."),
+  not_released: m("The report of this case is not released. Nothing was saved."),
+  mismatch: m("A report that reached this computer differs from the released one. It was not saved. The signing program's window says whether the Auditor was told."),
 };
 
 function refusal(answer: ReportState): Outcome {
-  if (answer.state === "cancelled") return { ok: false, message: "You cancelled in the signing program. Nothing was saved." };
-  return { ok: false, message: (answer.reason && REFUSED[answer.reason]) || "The signing program refused. Nothing was saved." };
+  if (answer.state === "cancelled") return { ok: false, message: t("You cancelled in the signing program. Nothing was saved.") };
+  return { ok: false, message: (answer.reason && REFUSED[answer.reason] && t(REFUSED[answer.reason]!)) || t("The signing program refused. Nothing was saved.") };
 }
 
 /**
@@ -112,17 +113,17 @@ export async function downloadReport(caseRef: string, signal: AbortSignal): Prom
     committed = true;
     // A session action: the sign-in stands for the officer, so nothing is signed.
     await request("POST", "/api/actions/commit", { actions: [{ id }] });
-    return { ok: true, message: "The report was checked with the Auditor server and saved on this computer. The download is recorded." };
+    return { ok: true, message: t("The report was checked with the Auditor server and saved on this computer. The download is recorded.") };
   } catch (e) {
     // Nothing more will be sent, so the program's window must not go on waiting for files.
     if (asked) abandon(asked);
     const known = saved
       ? outcomeUnknown(e, committed)
-        ? "The report is saved on this computer, but it is not known whether the download was recorded. Check the custody history."
-        : "The report is saved on this computer, but the download was not recorded. Try the download again."
+        ? t("The report is saved on this computer, but it is not known whether the download was recorded. Check the custody history.")
+        : t("The report is saved on this computer, but the download was not recorded. Try the download again.")
       : sentAll
-        ? "The download did not finish. The signing program's window says whether the report was saved."
-        : "Nothing was saved.";
+        ? t("The download did not finish. The signing program's window says whether the report was saved.")
+        : t("Nothing was saved.");
     return { ok: false, message: `${known} ${failureText(e)}` };
   }
 }
@@ -135,16 +136,16 @@ export async function signActions(actions: Signable[], signal: AbortSignal): Pro
     const prepared = [];
     for (const a of actions) prepared.push(await prepareAction(a.action, a.case_ref, a.data));
     const { chain, signatures } = await sign(prepared.map((p) => p.content), signal);
-    if (signatures.length !== prepared.length) throw new SignerError("failed", "The signing program did not sign every item.");
+    if (signatures.length !== prepared.length) throw new SignerError("failed", t("The signing program did not sign every item."));
     sent = true;
     const { blocks, waiting, other_drafts } = await commitActions(
       prepared.map((p, i) => ({ id: p.id, chain, signature: signatures[i] ?? "" })), actions[0]?.draft);
     if (waiting) return { ok: true, message: waitingWords(waiting) };
-    if (blocks.length !== prepared.length) throw new ApiError("server", "The server's answer was not complete.");
-    const left = other_drafts ? " You have another saved draft of this case. It was not signed and is kept: see My cases." : "";
-    return { ok: true, message: `Signed and saved as block ${blocks.map((b) => b.block).join(", ")}.${left}` };
+    if (blocks.length !== prepared.length) throw new ApiError("server", t("The server's answer was not complete."));
+    const left = other_drafts ? ` ${t("You have another saved draft of this case. It was not signed and is kept: see My cases.")}` : "";
+    return { ok: true, message: `${t("Signed and saved as block {n}.", { n: blocks.map((b) => b.block).join(", ") })}${left}` };
   } catch (e) {
-    const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Check the custody history before you sign again." : "Nothing was saved.";
+    const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Check the custody history before you sign again.") : t("Nothing was saved.");
     return { ok: false, message: `${saved} ${failureText(e)}` };
   }
 }
@@ -175,7 +176,7 @@ export async function signInWithToken(
       try {
         await endSitting();
       } catch (end) {
-        throw new SignerError("failed", `${failureText(e)} ${failureText(end)} Remove your DSC token.`);
+        throw new SignerError("failed", `${failureText(e)} ${failureText(end)} ${t("Remove your DSC token.")}`);
       }
       throw e;
     }
@@ -187,7 +188,7 @@ export async function signInWithToken(
   if (!signal.aborted) return;
   const warning = await locked;
   if (warning) throw new SignerError("failed", warning);
-  throw new SignerError("stopped", "Stopped.");
+  throw new SignerError("stopped", t("Stopped."));
 }
 
 /** A signal that fires when the officer leaves the page or screen, so that polling stops. */
@@ -218,7 +219,7 @@ export function SignButton({ actions, disabled, wide, onDone }: {
       onDone={onDone}
       act={() => signActions(actions, leave())}
     >
-      Sign
+      {t("Sign")}
     </ActionButton>
   );
 }

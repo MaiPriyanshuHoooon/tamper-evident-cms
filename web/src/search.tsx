@@ -1,4 +1,5 @@
 // Find cases (F5.15). The server searches only the cases that the officer may open. What is typed stays in the page: it is not put into the address of the page.
+import { t } from "./i18n";
 import { useState, type FormEvent } from "react";
 import type { LabManagerDashboard, Priority } from "./api";
 import { due, HoldsNotKnown, priority } from "./dashboards";
@@ -40,29 +41,29 @@ export function SearchResults({ data, onPage }: { data: Found; onPage: (page: nu
   return (
     <>
       <HoldsNotKnown alert={data.alert} />
-      <Card title="Cases" note={`${data.total} ${data.total === 1 ? "case" : "cases"}, sorted by priority, then legal due date`}>
+      <Card title={t("Cases")} note={t(data.total === 1 ? "{n} case, sorted by priority, then legal due date" : "{n} cases, sorted by priority, then legal due date", { n: data.total })}>
         <Table
-          label="Cases found"
-          empty="No case found."
+          label={t("Cases found")}
+          empty={t("No case found.")}
           rows={data.cases}
           rowKey={(c) => c.case_ref}
           alert={(c) => c.on_hold}
           columns={[
-            { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
-            { head: "Title", cell: (c) => <strong>{c.title}</strong> },
-            { head: "FIR number", cell: (c) => <span className="mono">{c.fir_no ?? "—"}</span> },
-            { head: "Police station", cell: (c) => c.police_station },
-            { head: "Investigating Officer", cell: (c) => c.officer },
-            { head: "Priority", cell: (c) => priority(c.priority) },
-            { head: "Legal due date", cell: (c) => <>{due(c.due_date)}{c.overdue && <span className="sub">Overdue</span>}</> },
-            { head: "Status", cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
+            { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
+            { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
+            { head: t("FIR number"), cell: (c) => <span className="mono">{c.fir_no ?? "—"}</span> },
+            { head: t("Police station"), cell: (c) => c.police_station },
+            { head: t("Investigating Officer"), cell: (c) => c.officer },
+            { head: t("Priority"), cell: (c) => priority(c.priority) },
+            { head: t("Legal due date"), cell: (c) => <>{due(c.due_date)}{c.overdue && <span className="sub">{t("Overdue")}</span>}</> },
+            { head: t("Status"), cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
           ]}
         />
         {pages > 1 && (
           <div className="table-more">
-            <span role="status">Page {data.page} of {pages}</span>
-            <button type="button" className="btn" disabled={data.page <= 1} onClick={() => onPage(data.page - 1)}>Previous</button>
-            <button type="button" className="btn" disabled={data.page >= pages} onClick={() => onPage(data.page + 1)}>Next</button>
+            <span role="status">{t("Page {n} of {total}", { n: data.page, total: pages })}</span>
+            <button type="button" className="btn" disabled={data.page <= 1} onClick={() => onPage(data.page - 1)}>{t("Previous")}</button>
+            <button type="button" className="btn" disabled={data.page >= pages} onClick={() => onPage(data.page + 1)}>{t("Next")}</button>
           </div>
         )}
       </Card>
@@ -86,25 +87,25 @@ export function SearchView() {
   };
   return (
     <>
-      <PageHead trail="Records › Find cases" title="Find cases" />
+      <PageHead trail={t("Records › Find cases")} title={t("Find cases")} />
       <div className="stack">
-        <Card title="Search" note="Among the cases that you may open">
+        <Card title={t("Search")} note={t("Among the cases that you may open")}>
           <form className="form" role="search" onSubmit={search}>
             <label className="field wide">
-              Case number, FIR number, police station, item or officer
+              {t("Case number, FIR number, police station, item or officer")}
               <input type="search" value={typed.q} maxLength={100} onChange={(e) => set({ q: e.target.value })} />
-              <span>Any part of a number, station, item or officer's name. With several words, all must be found.</span>
+              <span>{t("Any part of a number, station, item or officer's name. With several words, all must be found.")}</span>
             </label>
             <label className="field">
-              Status
+              {t("Status")}
               <select value={typed.status} onChange={(e) => set({ status: e.target.value })}>
-                <option value="">Any status</option>
+                <option value="">{t("Any status")}</option>
                 {STATUSES.map((s) => <option key={s} value={s}>{caseStatus(s).label}</option>)}
               </select>
             </label>
-            <label><input type="checkbox" checked={typed.hold} onChange={(e) => set({ hold: e.target.checked })} /> On hold only</label>
-            <label><input type="checkbox" checked={typed.overdue} onChange={(e) => set({ overdue: e.target.checked })} /> Overdue only</label>
-            <button type="submit" className="btn primary">Search</button>
+            <label><input type="checkbox" checked={typed.hold} onChange={(e) => set({ hold: e.target.checked })} /> {" "}{t("On hold only")}</label>
+            <label><input type="checkbox" checked={typed.overdue} onChange={(e) => set({ overdue: e.target.checked })} /> {" "}{t("Overdue only")}</label>
+            <button type="submit" className="btn primary">{t("Search")}</button>
           </form>
         </Card>
         <Results key={asked.run} path={searchPath(asked.criteria, asked.page)} onPage={(page) => setAsked((a) => ({ ...a, page }))} />

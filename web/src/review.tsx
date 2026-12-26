@@ -1,6 +1,7 @@
 // The technical review of the Team Lead (step 8) and the final review of the Lab
 // Manager (step 9), F5.3: approve, or return items with a reason. No mockup
 // exists: a plain page from the existing cards.
+import { m, t } from "./i18n";
 import { useState } from "react";
 import type { LabManagerDashboard, TeamLeadDashboard } from "./api";
 import { CorrectionsCard } from "./correct";
@@ -15,14 +16,14 @@ export type Stage = "technical" | "final";
 
 const STAGE = {
   technical: {
-    title: "Technical review", page: "technical-review", state: "tech_review",
-    approve: "review.approved", returns: "review.returned", sign: "Approve the reports",
-    other: "Another Team Lead, or an officer acting as Team Lead,",
+    title: m("Technical review"), page: "technical-review", state: "tech_review",
+    approve: "review.approved", returns: "review.returned", sign: m("Approve the reports"),
+    other: m("Another Team Lead, or an officer acting as Team Lead,"),
   },
   final: {
-    title: "Final review", page: "final-review", state: "final_review",
-    approve: "report.released", returns: "final.returned", sign: "Release the report",
-    other: "Another Lab Manager, or an officer acting as Lab Manager,",
+    title: m("Final review"), page: "final-review", state: "final_review",
+    approve: "report.released", returns: "final.returned", sign: m("Release the report"),
+    other: m("Another Lab Manager, or an officer acting as Lab Manager,"),
   },
 } as const;
 
@@ -53,8 +54,8 @@ const chosen = (f: ReviewForm) => Object.keys(f.back).filter((mark) => f.back[ma
 
 export function returnErrors(f: ReviewForm): Errors {
   const marks = chosen(f);
-  if (marks.length === 0) return { items: "Choose at least one item to return." };
-  return Object.fromEntries(marks.filter((m) => !f.reasons[m]?.trim()).map((m) => [m, "Give the reason for returning this item."]));
+  if (marks.length === 0) return { items: t("Choose at least one item to return.") };
+  return Object.fromEntries(marks.filter((m) => !f.reasons[m]?.trim()).map((m) => [m, t("Give the reason for returning this item.")]));
 }
 
 export const returnData = (f: ReviewForm) => ({
@@ -81,73 +82,73 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
     `/api/cases/file?case=${encodeURIComponent(data.case_ref)}&mark=${encodeURIComponent(mark)}&kind=${kind}`;
   return (
     <>
-      <PageHead trail={`${s.title} › ${data.case_ref}`} title={`${s.title} · Case ${data.case_ref}`}>
+      <PageHead trail={`${t(s.title)} › ${data.case_ref}`} title={t("{stage} · Case {ref}", { stage: t(s.title), ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}
       <div className="stack">
         <CorrectionsCard data={data} />
-        <Card title="Reports of this case" note="Every fingerprint below is part of what you sign">
+        <Card title={t("Reports of this case")} note={t("Every fingerprint below is part of what you sign")}>
           <Table<CaseItem>
-            label="Reports of this case"
-            empty="This case has no item."
+            label={t("Reports of this case")}
+            empty={t("This case has no item.")}
             rows={items}
             rowKey={(i) => i.mark}
             columns={[
-              { head: "Mark", cell: (i) => <span className="mono">{i.mark}</span> },
-              { head: "Item", cell: (i) => <strong>{i.description}</strong> },
-              { head: "Analyst", cell: (i) => i.report?.by ?? (i.analyst || "—") },
-              { head: "Tool", cell: (i) => (i.report ? `${i.report.tool} ${i.report.tool_version}` : "—") },
-              { head: "Report fingerprint (SHA-256)", cell: (i) => (i.report ? <span className="mono full-hash">{i.report.sha256}</span> : "—") },
+              { head: t("Mark"), cell: (i) => <span className="mono">{i.mark}</span> },
+              { head: t("Item"), cell: (i) => <strong>{i.description}</strong> },
+              { head: t("Analyst"), cell: (i) => i.report?.by ?? (i.analyst || "—") },
+              { head: t("Tool"), cell: (i) => (i.report ? `${i.report.tool} ${i.report.tool_version}` : "—") },
+              { head: t("Report fingerprint (SHA-256)"), cell: (i) => (i.report ? <span className="mono full-hash">{i.report.sha256}</span> : "—") },
               {
-                head: "Files",
+                head: t("Files"),
                 // A new window, so that a refusal does not take the place of this page.
                 cell: (i) => (i.report && i.status === "reported" && !data.on_hold ? (
                   <>
-                    <a href={file(i.mark, "report")} target="_blank" rel="noopener">Report<span className="sr-only"> of item {i.mark}</span></a>
+                    <a href={file(i.mark, "report")} target="_blank" rel="noopener">{t("Report")}<span className="sr-only">{" "}{t("of item {mark}", { mark: i.mark })}</span></a>
                     <br />
-                    <a href={file(i.mark, "log")} target="_blank" rel="noopener">Tool log<span className="sr-only"> of item {i.mark}</span></a>
+                    <a href={file(i.mark, "log")} target="_blank" rel="noopener">{t("Tool log")}<span className="sr-only">{" "}{t("of item {mark}", { mark: i.mark })}</span></a>
                   </>
                 ) : "—"),
               },
-              { head: "Status", cell: (i) => <Status {...itemStatus(i.status, data.on_hold)} /> },
+              { head: t("Status"), cell: (i) => <Status {...itemStatus(i.status, data.on_hold)} /> },
             ]}
           />
           {items.filter((i) => i.reopened && i.report?.changes).map((i) => (
-            <p className="note" key={i.mark}><strong>What changed in item {i.mark}: </strong><span>{i.report!.changes}</span></p>
+            <p className="note" key={i.mark}><strong>{t("What changed in item {mark}:", { mark: i.mark })}{" "}</strong><span>{i.report!.changes}</span></p>
           ))}
-          <Note>{data.on_hold ? "The report files cannot be opened while the case is on hold." : "A file is checked against its fingerprint before it is given to you."}</Note>
+          <Note>{data.on_hold ? t("The report files cannot be opened while the case is on hold.") : t("A file is checked against its fingerprint before it is given to you.")}</Note>
         </Card>
         {held.length > 0 && (
           <Note icon="warning">
-            {`You may not review this case: you were the analyst of item ${held.join(", ")}. ${s.other} does this review.`}
+            {t("You may not review this case: you were the analyst of item {marks}. {other} does this review.", { marks: held.join(", "), other: t(s.other) })}
           </Note>
         )}
         {!data.on_hold && held.length === 0 && (
           <div className="columns">
-            <Card title="Approve">
-              <Note icon="usb">You sign the list above: each item with its report, or as not examined.</Note>
+            <Card title={t("Approve")}>
+              <Note icon="usb">{t("You sign the list above: each item with its report, or as not examined.")}</Note>
               {keeps.length > 0 && (
-                <Note>{`Uploaded files are not returned. With this signature ${keeps.length > 1 ? "items" : "item"} ${keeps.join(", ")} ${keeps.length > 1 ? "are" : "is"} recorded as kept.`}</Note>
+                <Note>{t(keeps.length > 1 ? "Uploaded files are not returned. With this signature items {marks} are recorded as kept." : "Uploaded files are not returned. With this signature item {marks} is recorded as kept.", { marks: keeps.join(", ") })}</Note>
               )}
               <div className="card-foot">
                 <SignButton disabled={!approve} actions={approve ? [{ action: s.approve, case_ref: data.case_ref, data: approve }] : []} />
-                <span className="sub">{s.sign}</span>
+                <span className="sub">{t(s.sign)}</span>
               </div>
             </Card>
-            <Card title="Return for changes">
+            <Card title={t("Return for changes")}>
               <div className="form one" data-form>
                 <fieldset className="pick-field">
-                  <legend>Items to return</legend>
+                  <legend>{t("Items to return")}</legend>
                   {items.filter((i) => i.status === "reported").map((i) => (
                     <div className="receipt" key={i.mark}>
                       <label className="confirm">
                         <input type="checkbox" checked={form.back[i.mark] === true}
                           onChange={(ev) => set({ ...form, back: { ...form.back, [i.mark]: ev.target.checked } })} />
-                        Return item {i.mark}, {i.description}
+                        {t("Return item {mark}, {description}", { mark: i.mark, description: i.description })}
                       </label>
                       {form.back[i.mark] && (
-                        <Area label={`Reason for returning item ${i.mark}`} value={form.reasons[i.mark] ?? ""} error={see[i.mark]}
+                        <Area label={t("Reason for returning item {mark}", { mark: i.mark })} value={form.reasons[i.mark] ?? ""} error={see[i.mark]}
                           set={(reason) => set({ ...form, reasons: { ...form.reasons, [i.mark]: reason } })} />
                       )}
                     </div>
@@ -156,7 +157,7 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
                 </fieldset>
                 <div className="card-foot">
                   <SignForm errors={errors} onShow={onShow} actions={() => [{ action: s.returns, case_ref: data.case_ref, data: returnData(form) }]} />
-                  <span className="sub">The items go back to their analysts with these reasons.</span>
+                  <span className="sub">{t("The items go back to their analysts with these reasons.")}</span>
                 </div>
               </div>
             </Card>
@@ -178,7 +179,7 @@ function Review({ caseRef, stage }: { caseRef: string; stage: Stage }) {
         d.status === s.state ? (
           <ReviewView data={d} stage={stage} form={form} set={set} shown={shown} onShow={() => setShown(true)} />
         ) : (
-          <NothingHere title={`Case ${d.case_ref}`}>This case is not waiting for the {s.title.toLowerCase()}.</NothingHere>
+          <NothingHere title={t("Case {ref}", { ref: d.case_ref })}>{t(stage === "technical" ? "This case is not waiting for the technical review." : "This case is not waiting for the final review.")}</NothingHere>
         )
       }
     </Loaded>
@@ -190,8 +191,8 @@ function TechnicalList({ path }: { path: string }) {
   return (
     <Loaded load={load} retry={retry}>
       {(d) => (
-        <CaseList title="Technical review" page="technical-review" empty="No case is waiting for your review." open={() => "Review"}
-          rows={d.review ?? []} columns={[{ head: "Priority", cell: (c) => PRIORITY[c.priority] }]} />
+        <CaseList title={t("Technical review")} page="technical-review" empty={t("No case is waiting for your review.")} open={() => t("Review")}
+          rows={d.review ?? []} columns={[{ head: t("Priority"), cell: (c) => t(PRIORITY[c.priority]) }]} />
       )}
     </Loaded>
   );
@@ -202,7 +203,7 @@ function FinalList({ path }: { path: string }) {
   return (
     <Loaded load={load} retry={retry}>
       {(d) => (
-        <CaseList title="Final review" page="final-review" empty="No case is waiting for the final review." open={() => "Review"}
+        <CaseList title={t("Final review")} page="final-review" empty={t("No case is waiting for the final review.")} open={() => t("Review")}
           rows={d.cases.filter((c) => c.status === "final_review")} />
       )}
     </Loaded>

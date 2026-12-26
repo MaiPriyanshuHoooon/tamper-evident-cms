@@ -1,4 +1,5 @@
 // Shared parts of every screen.
+import { LanguageSwitch, m, t } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { asApiError, request, type ApiError, type Me } from "./api";
 import { useSigning } from "./busy";
@@ -8,35 +9,36 @@ import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
 import { HELP, href, menuFor, ROLE_NAMES, type PageId } from "./nav";
 
-const SYSTEM_NAME = "Tamper-Evident Case Management System";
+const SYSTEM_NAME = m("Tamper-Evident Case Management System");
 
 export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
   const name = me?.name ?? me?.user_id ?? "";
   // The number is given to these two only. Without it they are told so: no number would read as none.
   const unknown = me?.alerts === undefined && (me?.role === "lab_manager" || me?.role === "auditor");
-  const alerts = me?.alerts !== undefined ? `Alerts: ${me.alerts}` : unknown ? "Alerts: number not known" : "Alerts";
+  const alerts = me?.alerts !== undefined ? t("Alerts: {n}", { n: me.alerts }) : unknown ? t("Alerts: number not known") : t("Alerts");
   return (
     <header className="top">
       <span className="emblem"><Icon name="shield" size={18} /></span>
       <span className="system">
-        {SYSTEM_NAME}
-        <small>Digital evidence and chain of custody</small>
+        {t(SYSTEM_NAME)}
+        <small>{t("Digital evidence and chain of custody")}</small>
       </span>
+      <LanguageSwitch />
       {me && (
         <div className="top-right">
           <span className="bell" role="img" aria-label={alerts}>
             <Icon name="bell" />
             {me.alerts ? <b>{me.alerts}</b> : unknown ? <b>?</b> : null}
           </span>
-          <a className="bell" href={href("help")} aria-label="Help"><Icon name="help" /></a>
+          <a className="bell" href={href("help")} aria-label={t("Help")}><Icon name="help" /></a>
           <span className="who">
             <span className="avatar" aria-hidden="true">{initials(name)}</span>
             <span>
               {name}
-              <small>{ROLE_NAMES[me.role]}</small>
+              <small>{t(ROLE_NAMES[me.role])}</small>
             </span>
           </span>
-          {onSignOut && <button type="button" className="link" onClick={onSignOut}>Sign out</button>}
+          {onSignOut && <button type="button" className="link" onClick={onSignOut}>{t("Sign out")}</button>}
         </div>
       )}
     </header>
@@ -47,15 +49,15 @@ function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   const nav = useRef<HTMLElement>(null);
   useSlidingHighlight(nav, active);
   return (
-    <nav className="menu" aria-label="Main menu" ref={nav}>
+    <nav className="menu" aria-label={t("Main menu")} ref={nav}>
       <span className="highlight" aria-hidden="true" />
-      {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP].map((row) =>
+      {[...menuFor(me.role, me.acting?.role), { section: m("Support") }, HELP].map((row) =>
         "section" in row ? (
-          <div className="menu-section" key={row.section}>{row.section}</div>
+          <div className="menu-section" key={row.section}>{t(row.section)}</div>
         ) : (
           <a key={row.page} href={href(row.page)} className={row.page === active ? "on" : undefined} aria-current={row.page === active ? "page" : undefined}>
             <Icon name={row.icon} />
-            {row.label}
+            {t(row.label)}
             {/* The server counts the alerts, for the bell and the menu alike. */}
             {row.page === "alerts" && me.alerts ? <span className="count alert-count">{me.alerts}</span> : null}
           </a>
@@ -69,14 +71,14 @@ export function Layout({ me, active, onSignOut, children }: { me: Me; active: Pa
   const signing = useSigning();
   return (
     <>
-      <a className="skip" href="#content" onClick={(ev) => { ev.preventDefault(); document.getElementById("content")?.focus(); }}>Skip to content</a>
+      <a className="skip" href="#content" onClick={(ev) => { ev.preventDefault(); document.getElementById("content")?.focus(); }}>{t("Skip to content")}</a>
       <TopBar me={me} onSignOut={onSignOut} />
       <div className="wrap" inert={signing}>
         <Menu me={me} active={active} />
         <main id="content" tabIndex={-1} onChange={(ev) => markTyped(ev.target as Element)}>{children}</main>
       </div>
       <div className="signing-bar" role="status">
-        {signing && "Signing: the page is locked until the signing program has answered. To stop, select Cancel in the signing program."}
+        {signing && t("Signing: the page is locked until the signing program has answered. To stop, select Cancel in the signing program.")}
       </div>
     </>
   );
@@ -193,9 +195,9 @@ export function Table<T>({ label, columns, rows, rowKey, alert, problem, empty }
       </div>
       {shown.length < rows.length && (
         <div className="table-more">
-          <span role="status">Showing {shown.length} of {rows.length}{alert || problem ? ", with every row that has a problem" : ""}.</span>
-          <button type="button" className="btn" onClick={() => setLimit((n) => n + MAX_ROWS)}>Show more</button>
-          <button type="button" className="btn" onClick={() => setLimit(rows.length)}>Show all</button>
+          <span role="status">{t(alert || problem ? "Showing {n} of {total}, with every row that has a problem." : "Showing {n} of {total}.", { n: shown.length, total: rows.length })}</span>
+          <button type="button" className="btn" onClick={() => setLimit((n) => n + MAX_ROWS)}>{t("Show more")}</button>
+          <button type="button" className="btn" onClick={() => setLimit(rows.length)}>{t("Show all")}</button>
         </div>
       )}
     </>
@@ -260,7 +262,7 @@ export function Loaded<T>({ load, retry, children }: { load: Load<T>; retry: () 
   if (load.state === "loading") return <Skeleton />;
   if (load.state === "error") {
     return (
-      <Banner icon="warning" title="This page could not be shown" right={<button type="button" className="btn" onClick={retry}>Try again</button>}>
+      <Banner icon="warning" title={t("This page could not be shown")} right={<button type="button" className="btn" onClick={retry}>{t("Try again")}</button>}>
         {load.error.message}
       </Banner>
     );

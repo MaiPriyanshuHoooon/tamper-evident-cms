@@ -1,4 +1,5 @@
 // The built screens, by page id.
+import { t } from "./i18n";
 import { ActingScreen } from "./acting";
 import { dashboardPath } from "./api";
 import { LabAlertsPage } from "./labAlerts";
@@ -32,7 +33,7 @@ const Dashboard: Screen = ({ me }) => {
   if (me.role === "lab_manager") return <LabManagerDashboardScreen />;
   if (me.role === "team_lead") return <TeamLeadDashboardScreen />;
   if (me.role === "analyst") return <AnalystDashboardScreen />;
-  return <NotBuilt title="Dashboard" />;
+  return <NotBuilt title={t("Dashboard")} />;
 };
 
 export const SCREENS: Partial<Record<PageId, Screen>> = {
@@ -67,7 +68,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   receipt: ({ loc }) => <ReceiptScreen caseRef={loc.ref} />,
   "court-packages": ({ loc }) => <CourtPackageScreen caseRef={loc.ref} />,
   cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
-  "user-changes": () => <><PageHead trail="Home" title="User changes" /><WaitingPanel only={userChangesOnly} /><ResetForm /></>,
+  "user-changes": () => <><PageHead trail={t("Home")} title={t("User changes")} /><WaitingPanel only={userChangesOnly} /><ResetForm /></>,
   // The Auditor has no dashboard yet and confirms some user changes, so the list is on the first page.
-  checks: () => <><NotBuilt title="Integrity checks" /><HomePanels /></>,
+  checks: () => <><NotBuilt title={t("Integrity checks")} /><HomePanels /></>,
 };

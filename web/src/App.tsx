@@ -1,5 +1,6 @@
+import { m, t, tx, useLang } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, RESET_WORDS, setCsrfToken, signOut, type AccountChange, type ApiError, type Me } from "./api";
+import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, setCsrfToken, signOut, type AccountChange, type ApiError, type Me } from "./api";
 import { isSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
 import { newCaseTyped } from "./intake";
@@ -34,17 +35,23 @@ export async function signOutEverywhere(): Promise<string> {
 
 /** What is said when the page is left without a question: the server or the token ended the sign-in. */
 const lostWords = (newCase: boolean, typed: boolean) =>
-  newCase ? "What you typed in New case is lost." : typed ? "What you typed on this page and had not saved is lost." : "";
+  newCase ? t("What you typed in New case is lost.") : typed ? t("What you typed on this page and had not saved is lost.") : "";
 
 /** The words for the sign-in screen when the server says that the session has ended. */
 export async function endedSession(newCase: boolean, typed = false): Promise<string> {
   const lost = lostWords(newCase, typed);
-  return ["Your sign-in has ended. Sign in again.", lost, await lockToken()].filter(Boolean).join(" ");
+  return [t("Your sign-in has ended. Sign in again."), lost, await lockToken()].filter(Boolean).join(" ");
 }
 
+const RESET_DONE = {
+  password: m("Your password was reset on {at} IST"),
+  authenticator: m("Your authenticator was reset on {at} IST"),
+  both: m("Your password and authenticator was reset on {at} IST"),
+};
+
 export const tokenWords: Record<TokenEnd, string> = {
-  removed: "Your DSC token was removed, so you are signed out. Sign in again.",
-  unreadable: "Your DSC token could not be read, so you are signed out. Check that only one token is inserted, then sign in again.",
+  removed: m("Your DSC token was removed, so you are signed out. Sign in again."),
+  unreadable: m("Your DSC token could not be read, so you are signed out. Check that only one token is inserted, then sign in again."),
 };
 
 /**
@@ -94,9 +101,9 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
         <TopBar />
         <main className="sign-in-page">
           {session.state === "loading" ? (
-            <p className="empty" role="status">Loading…</p>
+            <p className="empty" role="status">{t("Loading…")}</p>
           ) : (
-            <Banner icon="warning" title="The system could not be opened" right={<button type="button" className="btn" onClick={onSignedIn}>Try again</button>}>
+            <Banner icon="warning" title={t("The system could not be opened")} right={<button type="button" className="btn" onClick={onSignedIn}>{t("Try again")}</button>}>
               {session.error.message}
             </Banner>
           )}
@@ -107,31 +114,31 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
   const { active, body } = resolve(session.me, hash, screens);
   return (
     <Layout me={session.me} active={active} onSignOut={onSignOut}>
-      {signOutError && <Banner icon="warning" title="You are still signed in">{signOutError}</Banner>}
+      {signOutError && <Banner icon="warning" title={t("You are still signed in")}>{signOutError}</Banner>}
       {session.me.acting && (
         <Note icon="userCheck">
-          Acting for <strong>{session.me.acting.name}</strong> as {ROLE_NAMES[session.me.acting.role]}, until the end of {lastDay(session.me.acting.until)}. What
-          you do for him or her is recorded and signed with your own DSC.
+          {tx("Acting for {name} as {role}, until the end of {day}. What you do for him or her is recorded and signed with your own DSC.",
+            { name: <strong>{session.me.acting.name}</strong>, role: t(ROLE_NAMES[session.me.acting.role]), day: lastDay(session.me.acting.until) })}
         </Note>
       )}
       <MaintenanceStrip role={session.me.role} />
       {accountChanges(session.me).map((c) => (
         <Note key={c.block ?? c.at} icon="userCheck">
           {c.reset
-            ? `Your ${RESET_WORDS[c.reset]} was reset on ${formatDateTime(c.at)} IST`
-            : `Your account was changed on ${formatDateTime(c.at)} IST: role ${ROLE_NAMES[c.role]}, ${c.active ? "active" : "deactivated"}`}
-          {c.block && ` (ledger block #${c.block})`}.{" "}
-          {c.new_cert && <>Your certificate was replaced. New SHA-256 fingerprint: <span className="mono">{c.new_cert}</span>.{" "}</>}
-          Proposed by {c.proposed_by}, confirmed by {c.confirmed_by}. If you did not expect this, tell the Auditor.
+            ? t(RESET_DONE[c.reset], { at: formatDateTime(c.at) })
+            : t("Your account was changed on {at} IST: role {role}, {state}", { at: formatDateTime(c.at), role: t(ROLE_NAMES[c.role]), state: c.active ? t("active") : t("deactivated") })}
+          {c.block && ` ${t("(ledger block #{n})", { n: c.block })}`}.{" "}
+          {c.new_cert && <>{tx("Your certificate was replaced. New SHA-256 fingerprint: {sha}.", { sha: <span className="mono">{c.new_cert}</span> })}{" "}</>}
+          {t("Proposed by {proposer}, confirmed by {confirmer}. If you did not expect this, tell the Auditor.", { proposer: c.proposed_by, confirmer: c.confirmed_by })}
         </Note>
       ))}
       {secretsChanged(session.me).map((c) => (
         <Note key={`${c.at} ${c.factor}`} icon="userCheck">
-          Your {c.factor === "password" ? "password" : "authenticator device"} was changed on {formatDateTime(c.at)} IST
-          {c.block && ` (ledger block #${c.block})`}. If you did not do this, tell the Auditor.
+          {t(c.factor === "password" ? "Your password was changed on {at} IST{block}. If you did not do this, tell the Auditor." : "Your authenticator device was changed on {at} IST{block}. If you did not do this, tell the Auditor.",
+            { at: formatDateTime(c.at), block: c.block ? ` ${t("(ledger block #{n})", { n: c.block })}` : "" })}
         </Note>
       ))}
-      {session.me.list_warning && <Banner icon="warning" title="The list of cancelled certificates is old">{session.me.list_warning}</Banner>}
+      {session.me.list_warning && <Banner icon="warning" title={t("The list of cancelled certificates is old")}>{session.me.list_warning}</Banner>}
       {body}
     </Layout>
   );
@@ -206,6 +213,7 @@ export function followPage(doc: { getElementById: (id: string) => { focus: () =>
 
 /** `screens` are the pages of the server that serves this build: the main server's unless the Auditor's. */
 export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId, Screen>>; accountsOnly?: boolean }) {
+  useLang(); // the whole page is drawn again when the language changes
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [signOutError, setSignOutError] = useState("");
   const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
@@ -297,7 +305,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
       const lost = lostWords(newCaseTyped(), hasUnsaved());
       try {
         const warning = await signOutEverywhere();
-        signedOut([tokenWords[why], lost, warning].filter(Boolean).join(" "));
+        signedOut([t(tokenWords[why]), lost, warning].filter(Boolean).join(" "));
       } catch (e) {
         setSignOutError(asApiError(e).message); // tried again in a few seconds
       }
@@ -316,7 +324,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
 
   const leave = () => {
     const ask = (question: string) => window.confirm(question);
-    if (isSigning() ? !ask("Something is being signed. If you sign out now, you may not learn whether it was saved. Sign out?") : !mayLeave(ask)) return;
+    if (isSigning() ? !ask(t("Something is being signed. If you sign out now, you may not learn whether it was saved. Sign out?")) : !mayLeave(ask)) return;
     signOutEverywhere().then(signedOut, (e) => setSignOutError(asApiError(e).message));
   };
 

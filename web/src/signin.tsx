@@ -1,5 +1,6 @@
 // Sign in (ui-spec §4.1: login, login-dsc). The DSC token PIN is typed in the
 // signing program on the officer's computer. This page never asks for it.
+import { t } from "./i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "./api";
 import { Icon } from "./icons";
@@ -29,33 +30,32 @@ export function SignInForm({ error, refused, userId, installationOpen, onSubmit 
   };
   return (
     <form className={refused ? "card sign-in shake" : "card sign-in"} onSubmit={submit}>
-      <h1>Sign in</h1>
-      <p className="sub">Authorised users only</p>
+      <h1>{t("Sign in")}</h1>
+      <p className="sub">{t("Authorised users only")}</p>
       {error && <p className="form-error" role="alert"><Icon name="ban" size={16} />{error}</p>}
       <label>
-        User ID
+        {t("User ID")}
         <input name="user_id" autoComplete="username" defaultValue={userId} required autoFocus />
       </label>
       <label>
-        Password
+        {t("Password")}
         <input name="password" type="password" autoComplete="current-password" required />
       </label>
       <label>
-        One-time code (from your authenticator)
-        <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title="Six digits" required />
+        {t("One-time code (from your authenticator)")}
+        <input name="otp" className="otp mono" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} title={t("Six digits")} required />
       </label>
       <div className="dsc-box">
         <Icon name="usb" />
         <p>
-          <strong>Digital Signature Certificate (DSC)</strong>
-          Plug in your token and start CMS Signing Program. DSC token: PIN entered in the signing program, once per sitting;
-          locks after 30 minutes idle.
+          <strong>{t("Digital Signature Certificate (DSC)")}</strong>
+          {t("Plug in your token and start CMS Signing Program. DSC token: PIN entered in the signing program, once per sitting; locks after 30 minutes idle.")}
         </p>
       </div>
-      <button className="btn primary wide">Sign in</button>
-      <a href="#/forgot">Forgot password or lost phone?</a>
-      <a href="#/first-password">First sign-in? Set your password and authenticator</a>
-      {installationOpen && <a href="#/installation">The system has no users yet: start the installation</a>}
+      <button className="btn primary wide">{t("Sign in")}</button>
+      <a href="#/forgot">{t("Forgot password or lost phone?")}</a>
+      <a href="#/first-password">{t("First sign-in? Set your password and authenticator")}</a>
+      {installationOpen && <a href="#/installation">{t("The system has no users yet: start the installation")}</a>}
     </form>
   );
 }
@@ -73,16 +73,16 @@ export function SignInWaiting({ userId, checking, onCancel }: { userId: string; 
   );
   return (
     <section className="card sign-in">
-      <h1>Sign in</h1>
+      <h1>{t("Sign in")}</h1>
       <p className="sub">{userId}</p>
       <ol className="steps-list">
         {checking
-          ? step("DSC token", "Unlocked in the signing program", "done")
-          : step("DSC token: type your PIN in the signing program", "The signing program opens its own window. This page never asks for the PIN.", "now")}
-        {step("Password, one-time code and certificate", checking ? "Being checked by the server" : "Checked next", checking ? "now" : "next")}
+          ? step(t("DSC token"), t("Unlocked in the signing program"), "done")
+          : step(t("DSC token: type your PIN in the signing program"), t("The signing program opens its own window. This page never asks for the PIN."), "now")}
+        {step(t("Password, one-time code and certificate"), checking ? t("Being checked by the server") : t("Checked next"), checking ? "now" : "next")}
       </ol>
-      <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />{checking ? "Checking…" : "Waiting for your DSC…"}</p>
-      <button type="button" className="link" onClick={onCancel}>Cancel and start again</button>
+      <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />{checking ? t("Checking…") : t("Waiting for your DSC…")}</p>
+      <button type="button" className="link" onClick={onCancel}>{t("Cancel and start again")}</button>
     </section>
   );
 }
@@ -90,7 +90,7 @@ export function SignInWaiting({ userId, checking, onCancel }: { userId: string; 
 /** The words for a failed sign-in. The server refuses every wrong detail alike. */
 export function signInFailure(e: unknown): { message: string; refused: boolean } {
   const refused = e instanceof ApiError && (e.kind === "signed_out" || e.kind === "refused");
-  return { refused, message: refused ? "Sign-in was refused. Check your details and try again." : failureText(e) };
+  return { refused, message: refused ? t("Sign-in was refused. Check your details and try again.") : failureText(e) };
 }
 
 export function SignIn({ notice, onSignedIn, accountsOnly }: { notice?: string; onSignedIn: () => void; accountsOnly?: boolean }) {
@@ -132,7 +132,7 @@ export function SignIn({ notice, onSignedIn, accountsOnly }: { notice?: string; 
         ) : (
           <SignInWaiting userId={userId} checking={stage === "checking"} onCancel={cancel} />
         )}
-        <p className="recorded"><Icon name="lock" size={15} />Every sign-in, including failed attempts, is recorded.</p>
+        <p className="recorded"><Icon name="lock" size={15} />{t("Every sign-in, including failed attempts, is recorded.")}</p>
       </main>
     </>
   );

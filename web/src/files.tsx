@@ -1,5 +1,6 @@
 // Files are picked in the signing program's own window (never a file input on
 // the page), so that it fingerprints what the officer chose.
+import { t } from "./i18n";
 import { useRef, useState, type MouseEvent } from "react";
 import { ApiError, request, uploadFile } from "./api";
 import { Icon } from "./icons";
@@ -28,7 +29,7 @@ export async function attachFile(signal: AbortSignal, onProgress?: OnProgress): 
     ? await uploadInParts(parseHash(globalThis.location?.hash ?? "").ref ?? "", picked.name, bytes, picked.sha256, signal, onProgress)
     : await uploadFile(picked.name, bytes, picked.sha256);
   if (stored.sha256 !== picked.sha256) {
-    throw new ApiError("rejected", "The server's fingerprint differs from the one on this computer. The file was not attached.");
+    throw new ApiError("rejected", t("The server's fingerprint differs from the one on this computer. The file was not attached."));
   }
   return { name: picked.name, size: picked.size, sha256: picked.sha256 };
 }
@@ -40,7 +41,7 @@ export async function readFingerprint(signal: AbortSignal, onProgress?: OnProgre
 }
 
 export const fileSize = (bytes: number) =>
-  bytes < 1024 ? `${bytes} bytes`
+  bytes < 1024 ? t("{n} bytes", { n: bytes })
   : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)} KB`
   : bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
   : `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -48,18 +49,18 @@ export const fileSize = (bytes: number) =>
 /** Takes a picked file out of the form again, before anything is signed. */
 export function RemoveFile({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
-    <button type="button" className="link" aria-label={`Remove ${name}`} onClick={onRemove}>
-      Remove
+    <button type="button" className="link" aria-label={t("Remove {name}", { name })} onClick={onRemove}>
+      {t("Remove")}
     </button>
   );
 }
 
 /** What stands beside the button while a file is picked, read and sent. */
 export const readingWords = (p: Progress | null) =>
-  !p ? "Pick the file in the signing program's window."
-  : p.waiting ? `Waiting for the connection. ${fileSize(p.read)} of ${fileSize(p.of)} sent. It goes on by itself.`
-  : p.sending && p.read >= p.of ? "Sent. The server is checking the file."
-  : `${p.sending ? "Sending" : "Reading"} the file: ${fileSize(p.read)} of ${fileSize(p.of)}.`;
+  !p ? t("Pick the file in the signing program's window.")
+  : p.waiting ? t("Waiting for the connection. {read} of {of} sent. It goes on by itself.", { read: fileSize(p.read), of: fileSize(p.of) })
+  : p.sending && p.read >= p.of ? t("Sent. The server is checking the file.")
+  : t(p.sending ? "Sending the file: {read} of {of}." : "Reading the file: {read} of {of}.", { read: fileSize(p.read), of: fileSize(p.of) });
 
 /** `text` is the short visible word; `label` still names the button for screen readers. */
 export function PickFile({ label, text, read = attachFile, onPicked }: {
@@ -97,7 +98,7 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
         if (left.aborted) return;
         setBusy(false);
         // Stopping while the file is sent says that picking it again goes on.
-        setError(controller.signal.aborted && !(e instanceof ApiError) ? "Stopped. No file was taken." : failureText(e));
+        setError(controller.signal.aborted && !(e instanceof ApiError) ? t("Stopped. No file was taken.") : failureText(e));
       },
     );
   };
@@ -110,8 +111,8 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
       <span className="action-message" role="status">{busy ? readingWords(progress) : error}</span>
       {busy && progress && (
         <>
-          <progress value={progress.read} max={progress.of || 1} aria-label={progress.sending ? "Sending the file" : "Reading the file"} />
-          <button type="button" className="btn" onClick={() => stop.current?.abort()}>{progress.sending ? "Stop sending" : "Cancel reading"}</button>
+          <progress value={progress.read} max={progress.of || 1} aria-label={progress.sending ? t("Sending the file") : t("Reading the file")} />
+          <button type="button" className="btn" onClick={() => stop.current?.abort()}>{progress.sending ? t("Stop sending") : t("Cancel reading")}</button>
         </>
       )}
     </span>

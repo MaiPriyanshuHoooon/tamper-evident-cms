@@ -1,5 +1,6 @@
 // The lists of cancelled certificates (ui-spec §4.5, FR-SIG-03). A new list comes on removable media: the Super
 // Admin brings it and signs, a Lab Manager signs the same record, and only then is the list stored and used.
+import { t } from "./i18n";
 import { useState } from "react";
 import { commitList, ME_CHANGED, prepareList, type RevocationLists, type Role } from "./api";
 import { formatDateTime } from "./format";
@@ -21,7 +22,7 @@ function base64(bytes: Uint8Array): string {
 }
 
 const numbered = (number?: string) =>
-  number ? <>Number <span className="mono">{number}</span></> : "A list without a number";
+  number ? <>{t("Number")}{" "} <span className="mono">{number}</span></> : t("A list without a number");
 
 /** What the officers sign about the list. */
 function signedData(content: string): Record<string, string> {
@@ -30,7 +31,7 @@ function signedData(content: string): Record<string, string> {
 }
 
 const failed = (e: unknown, sent: boolean): Outcome => {
-  const saved = outcomeUnknown(e, sent) ? "It is not known whether this was saved. Open the page again before you sign." : "Nothing was saved.";
+  const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Open the page again before you sign.") : t("Nothing was saved.");
   return { ok: false, message: `${saved} ${failureText(e)}` };
 };
 
@@ -43,7 +44,7 @@ async function bring(list: string, issuer: string, signal: AbortSignal): Promise
     const { chain, signatures } = await sign([prepared.content], signal);
     sent = true;
     await commitList({ id: prepared.id, chain, signature: signatures[0] ?? "" });
-    return { ok: true, message: "Signed. Tell a Lab Manager to confirm it within 10 minutes. The list is not used until then." };
+    return { ok: true, message: t("Signed. Tell a Lab Manager to confirm it within 10 minutes. The list is not used until then.") };
   } catch (e) {
     return failed(e, sent);
   }
@@ -58,7 +59,7 @@ async function confirm(item: Waiting, signal: AbortSignal): Promise<Outcome> {
     sent = true;
     const { block } = await commitList({ id: item.id, chain, signature: signatures[0] ?? "" });
     window.dispatchEvent(new Event(ME_CHANGED)); // the warning of an old list goes
-    return { ok: true, message: `Signed and saved as block ${block}. The new list is now in use.` };
+    return { ok: true, message: t("Signed and saved as block {n}. The new list is now in use.", { n: String(block) }) };
   } catch (e) {
     return failed(e, sent);
   }
@@ -71,31 +72,31 @@ function BringForm() {
   const [problem, setProblem] = useState("");
   const bytesOf = async (file?: File) => new Uint8Array(file ? await file.arrayBuffer() : new ArrayBuffer(0));
   return (
-    <Card title="Bring in a new list" note="A Lab Manager confirms it">
+    <Card title={t("Bring in a new list")} note={t("A Lab Manager confirms it")}>
       <div className="form">
         <label className="field">
-          The new list (.crl file) from the removable media
+          {t("The new list (.crl file) from the removable media")}
           <input type="file" accept=".crl" onChange={(ev) => void bytesOf(ev.target.files?.[0]).then((b) => setList(base64(b)))} />
         </label>
         <label className="field">
-          Certificate of the authority that signed the list
+          {t("Certificate of the authority that signed the list")}
           <input
             type="file"
             accept=".cer,.crt,.der,.pem"
             onChange={(ev) => void bytesOf(ev.target.files?.[0]).then((b) => {
               // One DER certificate after another, the signer of the list first.
               const chain = certChain(b);
-              setProblem(b.length && chain.length === 0 ? "This file is not a certificate." : "");
+              setProblem(b.length && chain.length === 0 ? t("This file is not a certificate.") : "");
               setIssuer(btoa(chain.map((c) => atob(c)).join("")));
             })}
           />
         </label>
       </div>
       {problem && <p className="sub" role="alert">{problem}</p>}
-      <Note icon="usb">Your signing program shows what you sign, with the fingerprint of the list.</Note>
+      <Note icon="usb">{t("Your signing program shows what you sign, with the fingerprint of the list.")}</Note>
       <div className="card-foot">
         <ActionButton className="primary" icon="usb" signs once disabled={!list || !issuer} resetKey={`${list.length}:${list.slice(-64)}:${issuer.slice(-64)}`} act={() => bring(list, issuer, leave())}>
-          Sign
+          {t("Sign")}
         </ActionButton>
       </div>
     </Card>
@@ -106,18 +107,18 @@ function ConfirmCard({ item }: { item: Waiting }) {
   const leave = useLeaveSignal();
   const d = signedData(item.content);
   return (
-    <Card title="Confirm a new list" note={`Sign before ${ist(item.expires_at)}`}>
+    <Card title={t("Confirm a new list")} note={t("Sign before {time}", { time: ist(item.expires_at) })}>
       <dl className="pairs">
-        <dt>Brought by</dt><dd>{item.started_by}</dd>
-        <dt>Authority</dt><dd>{d.issuer}</dd>
-        <dt>Number of the list</dt><dd className="mono">{d.number ?? "The list has no number"}</dd>
-        <dt>Issued</dt><dd className="mono">{ist(d.this_update ?? "")}</dd>
-        <dt>Next list due</dt><dd className="mono">{ist(d.next_update ?? "")}</dd>
-        <dt>Fingerprint of the list (SHA-256)</dt><dd className="mono">{d.sha256}</dd>
+        <dt>{t("Brought by")}</dt><dd>{item.started_by}</dd>
+        <dt>{t("Authority")}</dt><dd>{d.issuer}</dd>
+        <dt>{t("Number of the list")}</dt><dd className="mono">{d.number ?? t("The list has no number")}</dd>
+        <dt>{t("Issued")}</dt><dd className="mono">{ist(d.this_update ?? "")}</dd>
+        <dt>{t("Next list due")}</dt><dd className="mono">{ist(d.next_update ?? "")}</dd>
+        <dt>{t("Fingerprint of the list (SHA-256)")}</dt><dd className="mono">{d.sha256}</dd>
       </dl>
-      <Note>Check the authority, the number and the dates before you sign. If anything is wrong, do not sign.</Note>
+      <Note>{t("Check the authority, the number and the dates before you sign. If anything is wrong, do not sign.")}</Note>
       <div className="card-foot">
-        <ActionButton className="primary" icon="usb" signs once act={() => confirm(item, leave())}>Sign</ActionButton>
+        <ActionButton className="primary" icon="usb" signs once act={() => confirm(item, leave())}>{t("Sign")}</ActionButton>
       </div>
     </Card>
   );
@@ -126,18 +127,18 @@ function ConfirmCard({ item }: { item: Waiting }) {
 export function RevocationListsView({ role, data, onRefresh }: { role: Role; data: RevocationLists; onRefresh?: () => void }) {
   return (
     <>
-      <PageHead trail="Home" title="Cancelled certificates">
-        <span>Lists of cancelled DSCs, as the certifying authorities publish them</span>
+      <PageHead trail={t("Home")} title={t("Cancelled certificates")}>
+        <span>{t("Lists of cancelled DSCs, as the certifying authorities publish them")}</span>
       </PageHead>
       <div className="stack">
-        <Card title="Lists in use" action={onRefresh && <button type="button" className="btn" onClick={onRefresh}>Refresh</button>}>
-          {data.lists.length === 0 && <p className="empty">No list is stored.</p>}
+        <Card title={t("Lists in use")} action={onRefresh && <button type="button" className="btn" onClick={onRefresh}>{t("Refresh")}</button>}>
+          {data.lists.length === 0 && <p className="empty">{t("No list is stored.")}</p>}
           <ul>
             {data.lists.map((l) => (
               <li className="row" key={l.sha256}>
                 <span className="grow">
-                  {l.issuer} · {l.number ? <>number <span className="mono">{l.number}</span></> : "no number"}
-                  <span className="sub">Issued {ist(l.this_update)} · next list due {ist(l.next_update)}</span>
+                  {l.issuer} · {l.number ? <>{t("number")}{" "} <span className="mono">{l.number}</span></> : t("no number")}
+                  <span className="sub">{t("Issued {issued} · next list due {next}", { issued: ist(l.this_update), next: ist(l.next_update) })}</span>
                   <span className="sub mono">SHA-256 {l.sha256}</span>
                 </span>
               </li>
@@ -146,16 +147,16 @@ export function RevocationListsView({ role, data, onRefresh }: { role: Role; dat
         </Card>
         {role === "lab_manager" && data.waiting.map((i) => <ConfirmCard key={i.id} item={i} />)}
         {role === "lab_manager" && data.waiting.length === 0 && (
-          <Card title="Confirm a new list"><p className="empty">No list is waiting for your signature.</p></Card>
+          <Card title={t("Confirm a new list")}><p className="empty">{t("No list is waiting for your signature.")}</p></Card>
         )}
         {role === "super_admin" && data.waiting.length > 0 && (
-          <Card title="Waiting for a Lab Manager">
+          <Card title={t("Waiting for a Lab Manager")}>
             <ul>
               {data.waiting.map((i) => (
                 <li className="row" key={i.id}>
                   <span className="grow">
-                    {numbered(signedData(i.content).number)} · brought by {i.started_by}
-                    <span className="sub">Sign before {ist(i.expires_at)}. Nothing is stored until then.</span>
+                    {numbered(signedData(i.content).number)} · {t("brought by {name}", { name: i.started_by })}
+                    <span className="sub">{t("Sign before {time}. Nothing is stored until then.", { time: ist(i.expires_at) })}</span>
                   </span>
                 </li>
               ))}

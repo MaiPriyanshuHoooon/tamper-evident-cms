@@ -1,6 +1,8 @@
 // Signing screens: receiving items (step 6, sp-sign) and the IO's receipt for
 // returned items (step 12, item-return). The signing program's window shows
 // what is signed.
+import { m, t, words } from "./i18n";
+import { serverSentence } from "./serverWords";
 import { useState } from "react";
 import type { Receiving, Returning } from "./api";
 import { formatDateTime } from "./format";
@@ -42,9 +44,9 @@ export function BrokenSeal({ mark, seen, onSeen }: { mark: string; seen: Seen; o
   const photos = seen.photos ?? [];
   return (
     <div className="form one">
-      <Note icon="warning">The seal of item {mark} is broken. Say what you see and attach a photograph. The work on this item waits until the Lab Manager decides.</Note>
-      <Area label={`What you see on the seal of item ${mark}`} value={seen.note ?? ""} set={(note) => onSeen({ ...seen, note })} />
-      <FilePick label={`Attach photograph of the seal of item ${mark}`} files={photos}
+      <Note icon="warning">{t("The seal of item {mark} is broken. Say what you see and attach a photograph. The work on this item waits until the Lab Manager decides.", { mark })}</Note>
+      <Area label={t("What you see on the seal of item {mark}", { mark })} value={seen.note ?? ""} set={(note) => onSeen({ ...seen, note })} />
+      <FilePick label={t("Attach photograph of the seal of item {mark}", { mark })} files={photos}
         onPicked={(f) => onSeen({ ...seen, photos: [...photos.filter((p) => p.sha256 !== f.sha256), f] })}
         onRemove={(sha256) => onSeen({ ...seen, photos: photos.filter((p) => p.sha256 !== sha256) })} />
     </div>
@@ -69,46 +71,46 @@ export function ReceiveView({ data, seen, onSeen }: { data: Receiving; seen: See
   const of = (mark: string) => seen[mark] ?? NOT_SEEN;
   return (
     <>
-      <PageHead trail={`Examinations › ${data.case_ref}`} title={`Receive items · Case ${data.case_ref}`}>
-        <span>{data.title} · priority {data.priority}</span>
+      <PageHead trail={t("Examinations › {ref}", { ref: data.case_ref })} title={t("Receive items · Case {ref}", { ref: data.case_ref })}>
+        <span>{data.title} · {t("priority {priority}", { priority: t(data.priority) })}</span>
       </PageHead>
-      {(items.length > 0 || data.items.length === 0) && <Card title="Items handed to you" note={`Handed over by ${data.handed_over_by}`}>
+      {(items.length > 0 || data.items.length === 0) && <Card title={t("Items handed to you")} note={t("Handed over by {name}", { name: data.handed_over_by })}>
         <Table
-          label="Items handed to you"
-          empty="No item is waiting to be received."
+          label={t("Items handed to you")}
+          empty={t("No item is waiting to be received.")}
           rows={items}
           rowKey={(i) => i.mark}
           problem={(i) => seenDiffers(i.seal_no, of(i.mark))}
           columns={[
-            { head: "Mark", cell: (i) => <span className="mono">{i.mark}</span> },
-            { head: "Item", cell: (i) => <strong>{i.description}</strong> },
-            { head: "Registered seal", cell: (i) => <span className="mono">{i.seal_no}</span> },
+            { head: t("Mark"), cell: (i) => <span className="mono">{i.mark}</span> },
+            { head: t("Item"), cell: (i) => <strong>{i.description}</strong> },
+            { head: t("Registered seal"), cell: (i) => <span className="mono">{i.seal_no}</span> },
             {
-              head: "Seal number on the item",
-              cell: (i) => <input className="mono" aria-label={`Seal number on item ${i.mark}`} value={of(i.mark).seal} onChange={(ev) => onSeen(i.mark, { ...of(i.mark), seal: ev.target.value.trim() })} />,
+              head: t("Seal number on the item"),
+              cell: (i) => <input className="mono" aria-label={t("Seal number on item {mark}", { mark: i.mark })} value={of(i.mark).seal} onChange={(ev) => onSeen(i.mark, { ...of(i.mark), seal: ev.target.value.trim() })} />,
             },
             {
-              head: "Seal",
+              head: t("Seal"),
               cell: (i) => (
-                <Choice hideLegend legend={`Seal of item ${i.mark}`} name={`seal-${i.mark}`} value={of(i.mark).intact}
-                  onChange={(intact) => onSeen(i.mark, { ...of(i.mark), intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
+                <Choice hideLegend legend={t("Seal of item {mark}", { mark: i.mark })} name={`seal-${i.mark}`} value={of(i.mark).intact}
+                  onChange={(intact) => onSeen(i.mark, { ...of(i.mark), intact })} options={words([["yes", m("Intact")], ["no", m("Not intact")]])} />
               ),
             },
             {
-              head: "Check",
-              cell: (i) => (numberDiffers(i.seal_no, of(i.mark)) ? <Status kind="mismatch" label="Does not match" />
-                : sealBroken(i.seal_no, of(i.mark)) ? <Status kind="mismatch" label="Seal broken" /> : ""),
+              head: t("Check"),
+              cell: (i) => (numberDiffers(i.seal_no, of(i.mark)) ? <Status kind="mismatch" label={t("Does not match")} />
+                : sealBroken(i.seal_no, of(i.mark)) ? <Status kind="mismatch" label={t("Seal broken")} /> : ""),
             },
           ]}
         />
-        {items.some((i) => numberDiffers(i.seal_no, of(i.mark))) && <Note icon="warning">Do not receive this item. Tell the Lab Manager.</Note>}
+        {items.some((i) => numberDiffers(i.seal_no, of(i.mark))) && <Note icon="warning">{t("Do not receive this item. Tell the Lab Manager.")}</Note>}
         {items.filter((i) => sealBroken(i.seal_no, of(i.mark))).map((i) => (
           <BrokenSeal key={i.mark} mark={i.mark} seen={of(i.mark)} onSeen={(s) => onSeen(i.mark, s)} />
         ))}
         <MismatchSign data={data} seen={seen} />
         <div className="card-foot">
           <SignButton disabled={!body} actions={body ? [{ action: "items.received", case_ref: data.case_ref, data: body }] : []} />
-          <span className="sub">Your signing program shows what you sign.</span>
+          <span className="sub">{t("Your signing program shows what you sign.")}</span>
         </div>
       </Card>}
       <Uploads data={data} seen={seen} onSeen={onSeen} />
@@ -145,50 +147,50 @@ export function ReturnView({ data, form, set }: { data: Returning; form: Receipt
   const wrong = data.items.some((i) => seenDiffers(i.seal_no, of(i.mark)) || form.condition[i.mark] === "different");
   return (
     <>
-      <PageHead trail={`Items to collect › ${data.case_ref}`} title={`Return of items · Case ${data.case_ref}`}>
-        <span>{data.title} · report released {formatDateTime(data.released_at)}</span>
+      <PageHead trail={t("Items to collect › {ref}", { ref: data.case_ref })} title={t("Return of items · Case {ref}", { ref: data.case_ref })}>
+        <span>{data.title} · {t("report released {time}", { time: formatDateTime(data.released_at) })}</span>
       </PageHead>
       <ol className="stepper">
-        <li className="done"><b aria-hidden="true"><Icon name="check" size={13} /></b>Step 11: re-sealed by the laboratory</li>
-        <li className="on" aria-current="step"><b aria-hidden="true">12</b>Step 12: sign for the items</li>
+        <li className="done"><b aria-hidden="true"><Icon name="check" size={13} /></b>{t("Step 11: re-sealed by the laboratory")}</li>
+        <li className="on" aria-current="step"><b aria-hidden="true">12</b>{t("Step 12: sign for the items")}</li>
       </ol>
       <div className="columns">
         <div className="stack">
-          {data.items.length === 0 && <Card title="Items to be returned"><p className="empty">No item is waiting to be collected.</p></Card>}
+          {data.items.length === 0 && <Card title={t("Items to be returned")}><p className="empty">{t("No item is waiting to be collected.")}</p></Card>}
           {data.items.map((i) => (
-            <Card key={i.mark} title={`Step 11 · Item ${i.mark} as re-sealed`} note={`Re-sealed by ${i.resealed_by}`}>
+            <Card key={i.mark} title={t("Step 11 · Item {mark} as re-sealed", { mark: i.mark })} note={t("Re-sealed by {name}", { name: i.resealed_by })}>
               <dl className="pairs">
-                <dt>Item</dt><dd>{i.description}</dd>
-                <dt>New seal number</dt><dd className="mono">{i.seal_no}</dd>
-                <dt>Condition</dt><dd>{i.condition}</dd>
-                <dt>Examination</dt><dd>{i.examination}</dd>
-                <dt>Photographs</dt><dd>{i.photographs} on record</dd>
+                <dt>{t("Item")}</dt><dd>{i.description}</dd>
+                <dt>{t("New seal number")}</dt><dd className="mono">{i.seal_no}</dd>
+                <dt>{t("Condition")}</dt><dd>{serverSentence(i.condition)}</dd>
+                <dt>{t("Examination")}</dt><dd>{serverSentence(i.examination)}</dd>
+                <dt>{t("Photographs")}</dt><dd>{t("{n} on record", { n: i.photographs })}</dd>
               </dl>
             </Card>
           ))}
         </div>
-        <Card title="Step 12 · Your receipt">
+        <Card title={t("Step 12 · Your receipt")}>
           <div className="form one">
             <label className="field">
-              Handed over by
+              {t("Handed over by")}
               <input value={form.by} onChange={(ev) => set({ ...form, by: ev.target.value })} />
             </label>
             {data.items.map((i) => (
               <div className="receipt" key={i.mark}>
                 <label className="field">
-                  Seal number on item {i.mark}
+                  {t("Seal number on item {mark}", { mark: i.mark })}
                   <input className="mono" value={of(i.mark).seal} onChange={(ev) => see(i.mark, { ...of(i.mark), seal: ev.target.value.trim() })} />
                 </label>
-                <Choice legend={`Seal of item ${i.mark}`} name={`seal-${i.mark}`} value={of(i.mark).intact} onChange={(intact) => see(i.mark, { ...of(i.mark), intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
-                <Choice legend={`Condition of item ${i.mark}`} name={`condition-${i.mark}`} value={form.condition[i.mark] ?? ""}
-                  onChange={(c) => set({ ...form, condition: { ...form.condition, [i.mark]: c } })} options={[["as_described", "As described"], ["different", "Different"]]} />
+                <Choice legend={t("Seal of item {mark}", { mark: i.mark })} name={`seal-${i.mark}`} value={of(i.mark).intact} onChange={(intact) => see(i.mark, { ...of(i.mark), intact })} options={words([["yes", m("Intact")], ["no", m("Not intact")]])} />
+                <Choice legend={t("Condition of item {mark}", { mark: i.mark })} name={`condition-${i.mark}`} value={form.condition[i.mark] ?? ""}
+                  onChange={(c) => set({ ...form, condition: { ...form.condition, [i.mark]: c } })} options={words([["as_described", m("As described")], ["different", m("Different")]])} />
               </div>
             ))}
             <label className="confirm">
               <input type="checkbox" checked={form.confirmed} onChange={(ev) => set({ ...form, confirmed: ev.target.checked })} />
-              I have received {data.items.length === 1 ? "the item" : "the items"} with the laboratory seal intact.
+              {t(data.items.length === 1 ? "I have received the item with the laboratory seal intact." : "I have received the items with the laboratory seal intact.")}
             </label>
-            {wrong && <Status kind="mismatch" label="Does not match. Do not sign. Tell the Lab Manager." />}
+            {wrong && <Status kind="mismatch" label={t("Does not match. Do not sign. Tell the Lab Manager.")} />}
             <SignButton wide disabled={!body} actions={body ? [{ action: "items.returned", case_ref: data.case_ref, data: body }] : []} />
           </div>
         </Card>

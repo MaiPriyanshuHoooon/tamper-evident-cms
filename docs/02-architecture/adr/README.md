@@ -53,5 +53,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [052](ADR-052-uploaded-files-kept-by-the-release.md) | The release says which uploaded files it keeps | Proposed 2026-12-25 |
 | [053](ADR-053-set-up-program-for-officers-computers.md) | Our own small program sets up the officers' Windows computers | Proposed 2026-12-26 |
 | [054](ADR-054-end-date-of-a-dsc-from-the-ledger.md) | The end date of a DSC is read from the newest block its officer signed | Proposed 2026-12-26 |
+| [055](ADR-055-screens-in-hindi.md) | The screens in Hindi as well as in English | Proposed 2026-12-26 |
 
 Template: copy any ADR and keep the four headings.

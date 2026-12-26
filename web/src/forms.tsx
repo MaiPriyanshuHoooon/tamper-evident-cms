@@ -1,5 +1,6 @@
 // Shared parts of the action screens (F5.3): messages at the fields, the
 // condition of an item, and the Sign button of a form that is not complete yet.
+import { m, t, words } from "./i18n";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import type { Priority } from "./api";
 import { fileSize, PickFile, RemoveFile } from "./files";
@@ -12,13 +13,13 @@ import { Banner, Card, Choice, Hash, PageHead, Table, type Column } from "./ui";
 /** A message for each field that is not right, by a name of the field. */
 export type Errors = Record<string, string>;
 
-export const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
+export const PRIORITY: Record<Priority, string> = { critical: m("Critical"), urgent: m("Urgent"), routine: m("Routine") };
 export const print = (sha256: string) => ({ alg: "SHA-256", sha256 });
 /** Leaves out empty texts: the server refuses an empty optional value. */
 export const given = (o: Record<string, string>) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v !== ""));
 
-export const YES_NO: [Answer, string][] = [["yes", "Yes"], ["no", "No"]];
+export const YES_NO: [Answer, string][] = [["yes", m("Yes")], ["no", m("No")]];
 
 export function Area({ label, value, set, error, rows = 2 }: { label: string; value: string; set: (v: string) => void; error?: string; rows?: number }) {
   return (
@@ -62,8 +63,8 @@ export function SignForm({ errors, actions, onShow }: { errors: Errors; actions:
   if (Object.keys(errors).length === 0) return <SignButton actions={actions()} />;
   return (
     <span className="action">
-      <button type="button" className="btn primary" onClick={(ev) => { onShow(); showFirst(ev); }}>Sign</button>
-      <span className="sub">Complete the form to sign.</span>
+      <button type="button" className="btn primary" onClick={(ev) => { onShow(); showFirst(ev); }}>{t("Sign")}</button>
+      <span className="sub">{t("Complete the form to sign.")}</span>
     </span>
   );
 }
@@ -92,10 +93,10 @@ export function FilePick({ label, files, onPicked, onRemove, error, read }: {
 }
 
 export function conditionErrors(c: ConditionForm, at: string, errors: Errors) {
-  if (!c.power) errors[`${at}.power`] = "Say whether the item was on or off.";
-  if (!c.isolation) errors[`${at}.isolation`] = "Say how the item was isolated.";
-  if (c.battery && !/^(100|[1-9]?[0-9])$/.test(c.battery)) errors[`${at}.battery`] = "Battery level is a whole number from 0 to 100.";
-  if (c.photographs.length === 0) errors[`${at}.photographs`] = "Attach at least one photograph.";
+  if (!c.power) errors[`${at}.power`] = t("Say whether the item was on or off.");
+  if (!c.isolation) errors[`${at}.isolation`] = t("Say how the item was isolated.");
+  if (c.battery && !/^(100|[1-9]?[0-9])$/.test(c.battery)) errors[`${at}.battery`] = t("Battery level is a whole number from 0 to 100.");
+  if (c.photographs.length === 0) errors[`${at}.photographs`] = t("Attach at least one photograph.");
 }
 
 export function ConditionFields({ value, set, errors, at, type, mark }: {
@@ -110,19 +111,19 @@ export function ConditionFields({ value, set, errors, at, type, mark }: {
   const error = (key: string) => errors[`${at}.${key}`];
   return (
     <div className="form">
-      <Pickone legend="Power" name={`${at}-power`} value={value.power} set={(power) => change({ power })} error={error("power")}
-        options={[["on", "On"], ["off", "Off"], ["not_applicable", "Not applicable"]]} />
-      <Pickone legend="Flight mode or shielded bag" name={`${at}-isolation`} value={value.isolation} set={(isolation) => change({ isolation })} error={error("isolation")}
-        options={[["flight_mode", "Flight mode"], ["shielded_bag", "Shielded bag"], ["none", "None"], ["not_applicable", "Not applicable"]]} />
-      <Field label="Battery level (%)" value={value.battery} set={(battery) => change({ battery })} inputMode="numeric" error={error("battery")} />
-      <Field label="Visible damage" value={value.damage} set={(damage) => change({ damage })} />
+      <Pickone legend={t("Power")} name={`${at}-power`} value={value.power} set={(power) => change({ power })} error={error("power")}
+        options={words([["on", m("On")], ["off", m("Off")], ["not_applicable", m("Not applicable")]])} />
+      <Pickone legend={t("Flight mode or shielded bag")} name={`${at}-isolation`} value={value.isolation} set={(isolation) => change({ isolation })} error={error("isolation")}
+        options={words([["flight_mode", m("Flight mode")], ["shielded_bag", m("Shielded bag")], ["none", m("None")], ["not_applicable", m("Not applicable")]])} />
+      <Field label={t("Battery level (%)")} value={value.battery} set={(battery) => change({ battery })} inputMode="numeric" error={error("battery")} />
+      <Field label={t("Visible damage")} value={value.damage} set={(damage) => change({ damage })} />
       {type === "mobile" && (
         <>
-          <Choice legend="SIM card present" name={`${at}-sim`} value={value.sim_present} onChange={(sim_present) => change({ sim_present })} options={YES_NO} />
-          <Choice legend="Memory card present" name={`${at}-card`} value={value.card_present} onChange={(card_present) => change({ card_present })} options={YES_NO} />
+          <Choice legend={t("SIM card present")} name={`${at}-sim`} value={value.sim_present} onChange={(sim_present) => change({ sim_present })} options={words(YES_NO)} />
+          <Choice legend={t("Memory card present")} name={`${at}-card`} value={value.card_present} onChange={(card_present) => change({ card_present })} options={words(YES_NO)} />
         </>
       )}
-      <FilePick label={`Attach photograph of item ${mark}`} files={value.photographs} error={error("photographs")}
+      <FilePick label={t("Attach photograph of item {mark}", { mark })} files={value.photographs} error={error("photographs")}
         onPicked={(f) => change({ photographs: [...value.photographs.filter((p) => p.sha256 !== f.sha256), f] })}
         onRemove={(sha256) => change({ photographs: value.photographs.filter((p) => p.sha256 !== sha256) })} />
     </div>
@@ -130,7 +131,7 @@ export function ConditionFields({ value, set, errors, at, type, mark }: {
 }
 
 /** A menu page that lists the cases waiting for this officer, each with a link to its own page. */
-export function CaseList<T extends { case_ref: string; title: string }>({ title, page, empty, open, rows, about = "Title", columns = [], children }: {
+export function CaseList<T extends { case_ref: string; title: string }>({ title, page, empty, open, rows, about = m("Title"), columns = [], children }: {
   title: string;
   page: PageId;
   empty: string;
@@ -144,7 +145,7 @@ export function CaseList<T extends { case_ref: string; title: string }>({ title,
 }) {
   return (
     <>
-      <PageHead trail={`Home › ${title}`} title={title} />
+      <PageHead trail={t("Home › {title}", { title })} title={title} />
       <Card title={title}>
         <Table
           label={title}
@@ -152,10 +153,10 @@ export function CaseList<T extends { case_ref: string; title: string }>({ title,
           rows={rows}
           rowKey={(r) => r.case_ref}
           columns={[
-            { head: "Case", cell: (r) => <span className="mono">{r.case_ref}</span> },
-            { head: about, cell: (r) => <strong>{r.title}</strong> },
+            { head: t("Case"), cell: (r) => <span className="mono">{r.case_ref}</span> },
+            { head: t(about), cell: (r) => <strong>{r.title}</strong> },
             ...columns,
-            { head: "Open", cell: (r) => <a href={href(page, r.case_ref)}>{open(r)}<span className="sr-only"> {r.case_ref}</span></a> },
+            { head: t("Open"), cell: (r) => <a href={href(page, r.case_ref)}>{open(r)}<span className="sr-only"> {r.case_ref}</span></a> },
           ]}
         />
       </Card>
@@ -168,12 +169,12 @@ export function CaseList<T extends { case_ref: string; title: string }>({ title,
 export function NothingHere({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <PageHead trail="Home" title={title} />
-      <Banner icon="info" title="There is nothing to do here">{children}</Banner>
+      <PageHead trail={t("Home")} title={title} />
+      <Banner icon="info" title={t("There is nothing to do here")}>{children}</Banner>
     </>
   );
 }
 
 export const HeldBanner = () => (
-  <Banner icon="pause" title="This case is on hold">No action can be taken until the hold is lifted.</Banner>
+  <Banner icon="pause" title={t("This case is on hold")}>{t("No action can be taken until the hold is lifted.")}</Banner>
 );

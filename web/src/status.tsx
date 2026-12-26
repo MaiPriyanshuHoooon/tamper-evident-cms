@@ -1,5 +1,6 @@
 // Status style (ui-spec §3): plain text with a small grey icon. Red only for
 // refused, mismatch, on hold and alerts.
+import { m, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 
 export type StatusKind = "done" | "progress" | "waiting" | "review" | "refused" | "mismatch" | "hold" | "alert";
@@ -33,36 +34,39 @@ export function Status({ kind, label }: StatusValue) {
 }
 
 const CASE: Record<string, StatusValue> = {
-  submitted: { kind: "waiting", label: "Awaiting acceptance" },
-  rejected: { kind: "review", label: "Returned to the unit" },
-  accepted: { kind: "waiting", label: "Awaiting assignment" },
-  assigned: { kind: "waiting", label: "Awaiting receipt" },
-  in_examination: { kind: "progress", label: "Examination" },
-  tech_review: { kind: "review", label: "Technical review" },
-  final_review: { kind: "review", label: "Final review" },
-  released: { kind: "done", label: "Report released" },
-  resealed: { kind: "waiting", label: "Items to collect" },
-  closed: { kind: "done", label: "Closed" },
-  erased: { kind: "done", label: "Erasure ordered" },
+  submitted: { kind: "waiting", label: m("Awaiting acceptance") },
+  rejected: { kind: "review", label: m("Returned to the unit") },
+  accepted: { kind: "waiting", label: m("Awaiting assignment") },
+  assigned: { kind: "waiting", label: m("Awaiting receipt") },
+  in_examination: { kind: "progress", label: m("Examination") },
+  tech_review: { kind: "review", label: m("Technical review") },
+  final_review: { kind: "review", label: m("Final review") },
+  released: { kind: "done", label: m("Report released") },
+  resealed: { kind: "waiting", label: m("Items to collect") },
+  closed: { kind: "done", label: m("Closed") },
+  erased: { kind: "done", label: m("Erasure ordered") },
 };
 
 const ITEM: Record<string, StatusValue> = {
-  registered: { kind: "waiting", label: "To be deposited" },
-  assigned: { kind: "waiting", label: "Awaiting receipt" },
-  received: { kind: "waiting", label: "Image to be taken" },
-  verified: { kind: "progress", label: "Examination" },
-  reported: { kind: "review", label: "Report signed" },
-  resealed: { kind: "waiting", label: "Awaiting collection" },
-  returned: { kind: "done", label: "Returned" },
-  kept: { kind: "done", label: "Kept" },
-  not_examined: { kind: "done", label: "Not examined" },
-  mismatch: { kind: "mismatch", label: "Mismatch" },
-  seal_broken: { kind: "mismatch", label: "Seal broken, waiting" },
+  registered: { kind: "waiting", label: m("To be deposited") },
+  assigned: { kind: "waiting", label: m("Awaiting receipt") },
+  received: { kind: "waiting", label: m("Image to be taken") },
+  verified: { kind: "progress", label: m("Examination") },
+  reported: { kind: "review", label: m("Report signed") },
+  resealed: { kind: "waiting", label: m("Awaiting collection") },
+  returned: { kind: "done", label: m("Returned") },
+  kept: { kind: "done", label: m("Kept") },
+  not_examined: { kind: "done", label: m("Not examined") },
+  mismatch: { kind: "mismatch", label: m("Mismatch") },
+  seal_broken: { kind: "mismatch", label: m("Seal broken, waiting") },
 };
 
 // A code this page does not know is shown as sent, never as a finished state.
-const lookup = (table: Record<string, StatusValue>, code: string, onHold: boolean): StatusValue =>
-  onHold ? { kind: "hold", label: "On hold" } : (table[code] ?? { kind: "waiting", label: code });
+const lookup = (table: Record<string, StatusValue>, code: string, onHold: boolean): StatusValue => {
+  if (onHold) return { kind: "hold", label: t("On hold") };
+  const known = table[code];
+  return known ? { kind: known.kind, label: t(known.label) } : { kind: "waiting", label: code };
+};
 
 export const caseStatus = (code: string, onHold = false) => lookup(CASE, code, onHold);
 export const itemStatus = (code: string, onHold = false) => lookup(ITEM, code, onHold);

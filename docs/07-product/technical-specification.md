@@ -121,6 +121,7 @@ How to maintain this file:
 11. A help page in the application with the steps of the signed-in role, on both servers. <!-- NFR-USE-01 | shipped -->
 12. Search of cases by case number, FIR number, police station, evidence item (mark, make and model, serial number, IMEI) and officer, with filters by status, hold and passed legal due date. An officer finds only the cases that he or she may open, and every number shown counts only those. Results come in pages from the server. Device lock PINs, comments and report text are not searched. <!-- FR-AUTH-03 | shipped -->
 13. Reminders inside the application, to each officer only of what he or she can act on: a case overdue or due within 7 days, a second signature that waits, an item with a broken seal, and a DSC certificate that ends within 30 days. No e-mail and no outside network. <!-- FR-DASH-01 | shipped -->
+14. Screens in English or in Hindi, chosen at the top of the page on both servers and kept in that browser only. What is signed or recorded, file names, court packages and the Auditor's printed report do not change with the language. No font is fetched from outside. <!-- NFR-USE-01 | shipped --> *The Hindi has not yet been read by a Hindi-speaking officer.*
 
 ## 8. System Validation
 1. Validation record of this system, signed before it is used for casework: requirements, tests run and results. Built: the tool that makes the record from a real run of the tests (ADR-039). Not yet done: the record of the final version and the signatures. <!-- FR-LAB-07 | planned P2 -->

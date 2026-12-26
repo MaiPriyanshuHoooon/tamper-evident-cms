@@ -1,6 +1,7 @@
 // A correction of a record after acceptance (FR-LED-05, F5.3): one value, with
 // its old value beside the new one and a reason. A change that says what a case or
 // device is names a Lab Manager, who signs after the officer.
+import { m, t, tx } from "./i18n";
 import { useState } from "react";
 import { formatDateTime } from "./format";
 import { Area, Pickone, SignForm, YES_NO, type Errors } from "./forms";
@@ -28,27 +29,27 @@ export interface Correctable {
   value: string;
 }
 
-const CASE_FIELDS = [["offence", "Nature of offence"], ["exam_required", "Examination required"], ["priority_reason", "Reason for the priority"], ["due_reason", "Reason for the legal due date"]] as const;
+const CASE_FIELDS = [["offence", m("Nature of offence")], ["exam_required", m("Examination required")], ["priority_reason", m("Reason for the priority")], ["due_reason", m("Reason for the legal due date")]] as const;
 
 const recorded = (label: string, field: string, value: unknown, mark?: string): Correctable[] =>
-  typeof value === "string" && value !== "" ? [{ key: mark ? `${mark}.${field}` : field, label: mark ? `Item ${mark}: ${label}` : label, field, mark, value }] : [];
+  typeof value === "string" && value !== "" ? [{ key: mark ? `${mark}.${field}` : field, label: mark ? t("Item {mark}: {label}", { mark, label: t(label) }) : t(label), field, mark, value }] : [];
 
 /** Only a value that was recorded can be replaced (SDS §3.5). */
 export function correctionFields(data: CaseRecord, which: Which): Correctable[] {
   if (which === "acceptance") {
     const signed = data.acceptance?.data;
     return [
-      ...recorded("Acceptance notes", "notes", signed?.checks.notes),
-      ...(signed?.items ?? []).flatMap((i) => recorded("damage seen on arrival", "damage", i.condition_arrived.damage, i.mark)),
+      ...recorded(m("Acceptance notes"), "notes", signed?.checks.notes),
+      ...(signed?.items ?? []).flatMap((i) => recorded(m("damage seen on arrival"), "damage", i.condition_arrived.damage, i.mark)),
     ];
   }
   const signed = data.registration.data;
   return [
     ...CASE_FIELDS.flatMap(([field, label]) => recorded(label, field, signed.case[field])),
     ...(signed.items ?? []).flatMap((i) => [
-      ...recorded("colour", "colour", i.colour, i.mark),
-      ...recorded("place of seizure", "seized_place", i.seized_place, i.mark),
-      ...recorded("damage seen at seizure", "damage", i.condition_seized.damage, i.mark),
+      ...recorded(m("colour"), "colour", i.colour, i.mark),
+      ...recorded(m("place of seizure"), "seized_place", i.seized_place, i.mark),
+      ...recorded(m("damage seen at seizure"), "damage", i.condition_seized.damage, i.mark),
     ]),
   ];
 }
@@ -76,7 +77,7 @@ export function identityFields(data: CaseRecord, which: Which): Correctable[] {
   const pending = signed.case[PENDING];
   return [
     ...LEGAL.flatMap((f) => recorded(RECORD_FIELDS[f]!, f, legal(signed.case, f))),
-    ...recorded(RECORD_FIELDS[PENDING]!, PENDING, typeof pending === "boolean" ? (pending ? "Yes" : "No") : ""),
+    ...recorded(RECORD_FIELDS[PENDING]!, PENDING, typeof pending === "boolean" ? (pending ? m("Yes") : m("No")) : ""),
     ...(signed.items ?? []).flatMap((i) => IDENTITY.flatMap((f) => recorded(RECORD_FIELDS[f]!, f, (i as unknown as Record<string, unknown>)[f], i.mark))),
   ];
 }
@@ -85,11 +86,11 @@ export const fieldsOf = (data: CaseRecord, which: Which) => [...correctionFields
 export function correctionErrors(data: CaseRecord, which: Which, form: CorrectionForm): Errors {
   const errors: Errors = {};
   const chosen = fieldsOf(data, which).find((f) => f.key === form.field);
-  if (!chosen) errors.field = "Choose what to correct.";
-  if (!form.value.trim()) errors.value = "Enter the new value.";
-  else if (form.value.trim() === chosen?.value) errors.value = "The new value is the same as the old one.";
-  if (chosen && isIdentity(chosen.field) && !form.manager) errors.manager = "Choose the Lab Manager who signs after you.";
-  if (!form.reason.trim()) errors.reason = "Give the reason for the correction.";
+  if (!chosen) errors.field = t("Choose what to correct.");
+  if (!form.value.trim()) errors.value = t("Enter the new value.");
+  else if (form.value.trim() === chosen?.value) errors.value = t("The new value is the same as the old one.");
+  if (chosen && isIdentity(chosen.field) && !form.manager) errors.manager = t("Choose the Lab Manager who signs after you.");
+  if (!form.reason.trim()) errors.reason = t("Give the reason for the correction.");
   return errors;
 }
 
@@ -118,29 +119,29 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
   const errors = correctionErrors(data, which, form);
   const see: Errors = shown ? errors : {};
   return (
-    <Card title={which === "acceptance" ? "Correct the acceptance" : "Correct the registration"} note="The old value stays in the record">
+    <Card title={which === "acceptance" ? t("Correct the acceptance") : t("Correct the registration")} note={t("The old value stays in the record")}>
       <div className="form one" data-form>
-        <Pickone legend="What to correct" name={`${which}-field`} value={form.field} error={see.field}
+        <Pickone legend={t("What to correct")} name={`${which}-field`} value={form.field} error={see.field}
           set={(field) => set({ ...form, field, value: "" })} options={fields.map((f) => [f.key, f.label])} />
         {chosen && (
           <dl className="pairs">
-            <div className="pair"><dt>Old value</dt><dd>{chosen.value}</dd></div>
-            <div className="pair"><dt>New value</dt><dd>{form.value.trim() || "—"}</dd></div>
+            <div className="pair"><dt>{t("Old value")}</dt><dd>{chosen.field === PENDING ? t(chosen.value) : chosen.value}</dd></div>
+            <div className="pair"><dt>{t("New value")}</dt><dd>{form.value.trim() ? (chosen.field === PENDING ? t(form.value.trim()) : form.value.trim()) : "—"}</dd></div>
           </dl>
         )}
         {chosen?.field === PENDING ? (
-          <Pickone legend="New value" name={`${which}-value`} value={form.value === "Yes" || form.value === "No" ? form.value : ""}
-            set={(value) => set({ ...form, value })} options={YES_NO.map(([, label]) => [label, label])} error={see.value} />
+          <Pickone legend={t("New value")} name={`${which}-value`} value={form.value === "Yes" || form.value === "No" ? form.value : ""}
+            set={(value) => set({ ...form, value })} options={YES_NO.map(([, label]) => [label, t(label)])} error={see.value} />
         ) : (
-          <Field label={chosen?.field === "sections" ? "New value (separate the sections with ;)" : "New value"} value={form.value}
+          <Field label={chosen?.field === "sections" ? t("New value (separate the sections with ;)") : t("New value")} value={form.value}
             type={chosen?.field.endsWith("_date") ? "date" : "text"} set={(value) => set({ ...form, value })} error={see.value} />
         )}
-        <Area label="Reason for the correction" value={form.reason} set={(reason) => set({ ...form, reason })} error={see.reason} />
+        <Area label={t("Reason for the correction")} value={form.reason} set={(reason) => set({ ...form, reason })} error={see.reason} />
         {chosen && isIdentity(chosen.field) && (
           <label className="field">
-            Lab Manager who signs after you
+            {t("Lab Manager who signs after you")}
             <select value={form.manager ?? ""} onChange={(ev) => set({ ...form, manager: ev.target.value })} aria-invalid={see.manager ? true : undefined}>
-              <option value="">Choose the Lab Manager</option>
+              <option value="">{t("Choose the Lab Manager")}</option>
               {(data.officers ?? []).map((o) => <option key={o.user_id} value={o.user_id}>{o.name} ({o.user_id})</option>)}
             </select>
             <FieldError message={see.manager} />
@@ -149,7 +150,7 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
         <div className="card-foot">
           <SignForm errors={errors} onShow={onShow}
             actions={() => [{ action: "record.corrected", case_ref: data.case_ref, data: correctionData(data, which, form) }]} />
-          <span className="sub">You sign the new value and the reason.</span>
+          <span className="sub">{t("You sign the new value and the reason.")}</span>
         </div>
       </div>
     </Card>
@@ -160,16 +161,17 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
 export function CorrectionsCard({ data }: { data: CaseRecord }) {
   if (!data.corrections?.length) return null;
   return (
-    <Card title="Corrections of the record" note="The old value stays in the record">
+    <Card title={t("Corrections of the record")} note={t("The old value stays in the record")}>
       {data.corrections.map((c, n) => (
         <p className="note" key={n}>
           {c.changes.map((ch) => (
             <span className="sub" key={`${ch.mark ?? ""} ${ch.field}`}>
-              {ch.mark ? `Item ${ch.mark}, ` : ""}{RECORD_FIELDS[ch.field] ?? ch.field}: was <q>{ch.old || "empty"}</q>, now <q>{ch.new || "empty"}</q>
+              {ch.mark ? `${t("Item {mark},", { mark: ch.mark })} ` : ""}
+              {tx("{field}: was {old}, now {new}", { field: RECORD_FIELDS[ch.field] ? t(RECORD_FIELDS[ch.field]!) : ch.field, old: <q>{ch.old || t("empty")}</q>, new: <q>{ch.new || t("empty")}</q> })}
             </span>
           ))}
-          <span className="sub">{c.by}, {formatDateTime(c.at)}. Reason: {c.reason}</span>
-          {c.sent_back && <span className="sub"><b>{SENT_BACK}</b></span>}
+          <span className="sub">{c.by}, {formatDateTime(c.at)}. {t("Reason: {reason}", { reason: c.reason })}</span>
+          {c.sent_back && <span className="sub"><b>{t(SENT_BACK)}</b></span>}
         </p>
       ))}
     </Card>

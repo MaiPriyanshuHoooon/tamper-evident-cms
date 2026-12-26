@@ -1,6 +1,7 @@
 // The Analyst's work on the items of a case (steps 6, 7 and 11, F5.3): the two
 // imaging fingerprints, the report of each item and re-sealing. No mockup
 // exists: one card for each item, by the state it is in.
+import { t, tx } from "./i18n";
 import { useState } from "react";
 import type { AnalystDashboard } from "./api";
 import { readFingerprint } from "./files";
@@ -46,10 +47,10 @@ export const emptyWork = (): Work => ({ images: {}, reports: {}, reseals: {} });
 export function resealErrors(mark: string, sealNow: string, f: ResealForm = NO_RESEAL): Errors {
   const errors: Errors = {};
   const seal = f.seal.trim();
-  if (!seal) errors[`${mark}.seal`] = "Enter the new seal number.";
-  else if (!/^[A-Za-z0-9/._-]+$/.test(seal)) errors[`${mark}.seal`] = "A seal number has only letters, digits and - / . _ and no spaces.";
-  else if (seal.toLowerCase() === sealNow.toLowerCase()) errors[`${mark}.seal`] = "Put on a seal with a new number.";
-  if (!f.impression) errors[`${mark}.impression`] = "Attach the impression of the new seal.";
+  if (!seal) errors[`${mark}.seal`] = t("Enter the new seal number.");
+  else if (!/^[A-Za-z0-9/._-]+$/.test(seal)) errors[`${mark}.seal`] = t("A seal number has only letters, digits and - / . _ and no spaces.");
+  else if (seal.toLowerCase() === sealNow.toLowerCase()) errors[`${mark}.seal`] = t("Put on a seal with a new number.");
+  if (!f.impression) errors[`${mark}.impression`] = t("Attach the impression of the new seal.");
   conditionErrors(f.condition, mark, errors);
   return errors;
 }
@@ -71,12 +72,12 @@ export function imagingAction(caseRef: string, mark: string, images: Images): Si
 
 export function reportErrors(mark: string, f: ReportForm = NO_REPORT, reopened = false): Errors {
   const errors: Errors = {};
-  if (!f.report) errors[`${mark}.report`] = "Attach the report.";
-  if (!f.log) errors[`${mark}.log`] = "Attach the tool's own log.";
-  else if (f.log.sha256 === f.report?.sha256) errors[`${mark}.log`] = "The report and the log must be two different files.";
-  if (!f.tool.trim()) errors[`${mark}.tool`] = "Enter the tool used.";
-  if (!f.version.trim()) errors[`${mark}.version`] = "Enter the version of the tool.";
-  if (reopened && !f.changes?.trim()) errors[`${mark}.changes`] = "Say what changed in this version.";
+  if (!f.report) errors[`${mark}.report`] = t("Attach the report.");
+  if (!f.log) errors[`${mark}.log`] = t("Attach the tool's own log.");
+  else if (f.log.sha256 === f.report?.sha256) errors[`${mark}.log`] = t("The report and the log must be two different files.");
+  if (!f.tool.trim()) errors[`${mark}.tool`] = t("Enter the tool used.");
+  if (!f.version.trim()) errors[`${mark}.version`] = t("Enter the version of the tool.");
+  if (reopened && !f.changes?.trim()) errors[`${mark}.changes`] = t("Say what changed in this version.");
   return errors;
 }
 
@@ -108,19 +109,19 @@ function Imaging({ data, item, form, set }: Step) {
   const drop = (key: keyof Images) => () => set({ ...form, images: { ...form.images, [item.mark]: { ...images, [key]: undefined } } });
   return (
     <div className="form one">
-      <FilePick label={`Read the image of item ${item.mark}`} read={readFingerprint} files={images.image ? [images.image] : []} onPicked={pick("image")} onRemove={drop("image")} />
-      <FilePick label={`Read the image of item ${item.mark} again, after verification`} read={readFingerprint} files={images.verified ? [images.verified] : []} onPicked={pick("verified")} onRemove={drop("verified")} />
-      <Note>The signing program fingerprints each file on this computer. The images are not sent to the server.</Note>
+      <FilePick label={t("Read the image of item {mark}", { mark: item.mark })} read={readFingerprint} files={images.image ? [images.image] : []} onPicked={pick("image")} onRemove={drop("image")} />
+      <FilePick label={t("Read the image of item {mark} again, after verification", { mark: item.mark })} read={readFingerprint} files={images.verified ? [images.verified] : []} onPicked={pick("verified")} onRemove={drop("verified")} />
+      <Note>{t("The signing program fingerprints each file on this computer. The images are not sent to the server.")}</Note>
       {action && (
         <dl className="pairs">
-          <div className="pair"><dt>Fingerprint at imaging</dt><dd className="mono">{images.image!.sha256}</dd></div>
-          <div className="pair"><dt>Fingerprint at verification</dt><dd className="mono">{images.verified!.sha256}</dd></div>
+          <div className="pair"><dt>{t("Fingerprint at imaging")}</dt><dd className="mono">{images.image!.sha256}</dd></div>
+          <div className="pair"><dt>{t("Fingerprint at verification")}</dt><dd className="mono">{images.verified!.sha256}</dd></div>
         </dl>
       )}
-      {differ && <Status kind="mismatch" label="The two fingerprints differ. Record the mismatch and tell the Lab Manager." />}
+      {differ && <Status kind="mismatch" label={t("The two fingerprints differ. Record the mismatch and tell the Lab Manager.")} />}
       <div className="card-foot">
         <SignButton disabled={!action} actions={action ? [action] : []} />
-        <span className="sub">{differ ? "You sign the two values as a mismatch." : "Read both files, then sign the two fingerprints."}</span>
+        <span className="sub">{differ ? t("You sign the two values as a mismatch.") : t("Read both files, then sign the two fingerprints.")}</span>
       </div>
     </div>
   );
@@ -133,16 +134,16 @@ function Report({ data, item, form, set, shown, onShow }: Step) {
   const see = (key: string) => (shown ? errors[`${item.mark}.${key}`] : undefined);
   return (
     <div className="form one" data-form>
-      <FilePick label={`Attach the report of item ${item.mark}`} files={report.report ? [report.report] : []} error={see("report")} onPicked={(f) => change({ report: f })} onRemove={() => change({ report: undefined })} />
-      <FilePick label={`Attach the tool's log for item ${item.mark}`} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} onRemove={() => change({ log: undefined })} />
-      <Field label="Tool used" value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
-      <Field label="Version of the tool" value={report.version} set={(version) => change({ version })} error={see("version")} />
+      <FilePick label={t("Attach the report of item {mark}", { mark: item.mark })} files={report.report ? [report.report] : []} error={see("report")} onPicked={(f) => change({ report: f })} onRemove={() => change({ report: undefined })} />
+      <FilePick label={t("Attach the tool's log for item {mark}", { mark: item.mark })} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} onRemove={() => change({ log: undefined })} />
+      <Field label={t("Tool used")} value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
+      <Field label={t("Version of the tool")} value={report.version} set={(version) => change({ version })} error={see("version")} />
       {item.reopened && (
-        <Area label="What changed in this version" value={report.changes ?? ""} set={(changes) => change({ changes })} error={see("changes")} />
+        <Area label={t("What changed in this version")} value={report.changes ?? ""} set={(changes) => change({ changes })} error={see("changes")} />
       )}
       <div className="card-foot">
         <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "report.signed", case_ref: data.case_ref, data: reportData(item.mark, report) }]} />
-        <span className="sub">You sign the fingerprints of both files, the tool and its version{item.reopened ? ", and what changed" : ""}.</span>
+        <span className="sub">{t(item.reopened ? "You sign the fingerprints of both files, the tool and its version, and what changed." : "You sign the fingerprints of both files, the tool and its version.")}</span>
       </div>
     </div>
   );
@@ -155,14 +156,14 @@ function Reseal({ data, item, form, set, shown, onShow }: Step) {
   const see: Errors = shown ? errors : {};
   return (
     <div className="form one" data-form>
-      <Field label="New seal number" value={reseal.seal} set={(seal) => change({ seal })} className="mono" error={see[`${item.mark}.seal`]} />
-      <FilePick label={`Attach the impression of the new seal of item ${item.mark}`} files={reseal.impression ? [reseal.impression] : []}
+      <Field label={t("New seal number")} value={reseal.seal} set={(seal) => change({ seal })} className="mono" error={see[`${item.mark}.seal`]} />
+      <FilePick label={t("Attach the impression of the new seal of item {mark}", { mark: item.mark })} files={reseal.impression ? [reseal.impression] : []}
         error={see[`${item.mark}.impression`]} onPicked={(impression) => change({ impression })} onRemove={() => change({ impression: undefined })} />
-      <h3>Condition at re-sealing</h3>
+      <h3>{t("Condition at re-sealing")}</h3>
       <ConditionFields at={item.mark} mark={item.mark} type={item.type} value={reseal.condition} set={(condition) => change({ condition })} errors={see} />
       <div className="card-foot">
         <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "items.resealed", case_ref: data.case_ref, data: resealData(item.mark, reseal) }]} />
-        <span className="sub">You sign the new seal number, its impression and the condition.</span>
+        <span className="sub">{t("You sign the new seal number, its impression and the condition.")}</span>
       </div>
     </div>
   );
@@ -173,22 +174,22 @@ function ItemWork(step: Step) {
   const back = data.returned.find((r) => r.mark === item.mark);
   const toReseal = data.status === "released" && (item.status === "reported" || item.status === "not_examined") && !data.on_hold;
   return (
-    <Card title={`Item ${item.mark} · ${item.description}`} note={`Seal ${item.seal_no}`}>
+    <Card title={t("Item {mark} · {description}", { mark: item.mark, description: item.description })} note={t("Seal {no}", { no: item.seal_no })}>
       <p><Status {...itemStatus(item.status, data.on_hold)} /></p>
-      {item.status === "assigned" && <p><a href={href("receive", data.case_ref)}>Receive this item</a> before any other step.</p>}
-      {item.status === "mismatch" && <Note icon="warning">A mismatch is recorded. No further step can be taken until the Lab Manager decides.</Note>}
-      {item.status === "seal_broken" && <Note icon="warning">The seal is recorded as broken. No further step can be taken until the Lab Manager decides.</Note>}
+      {item.status === "assigned" && <p>{tx("{receive} before any other step.", { receive: <a href={href("receive", data.case_ref)}>{t("Receive this item")}</a> })}</p>}
+      {item.status === "mismatch" && <Note icon="warning">{t("A mismatch is recorded. No further step can be taken until the Lab Manager decides.")}</Note>}
+      {item.status === "seal_broken" && <Note icon="warning">{t("The seal is recorded as broken. No further step can be taken until the Lab Manager decides.")}</Note>}
       {item.status === "received" && !data.on_hold && <Imaging {...step} />}
       {item.status === "verified" && !data.on_hold && (
         <>
-          {back && <p className="note"><strong>Returned: </strong><span>{back.reason}</span></p>}
+          {back && <p className="note"><strong>{t("Returned:")}{" "} </strong><span>{back.reason}</span></p>}
           <Report {...step} />
         </>
       )}
-      {toReseal && (item.type === "digital_files" ? <p className="sub">An uploaded file has no seal to renew. The Lab Manager records it as kept.</p> : <Reseal {...step} />)}
+      {toReseal && (item.type === "digital_files" ? <p className="sub">{t("An uploaded file has no seal to renew. The Lab Manager records it as kept.")}</p> : <Reseal {...step} />)}
       {item.report && (
         <p className="sub">
-          Report by {item.report.by}: <Hash value={item.report.sha256} />, tool {item.report.tool} {item.report.tool_version}
+          {tx("Report by {name}: {hash}, tool {tool} {version}", { name: item.report.by, hash: <Hash value={item.report.sha256} />, tool: item.report.tool, version: item.report.tool_version })}
         </p>
       )}
     </Card>
@@ -206,12 +207,12 @@ export function WorkView({ data, form, set, shown, onShow }: {
   const items = data.items.filter((i) => i.mine);
   return (
     <>
-      <PageHead trail={`Examinations › ${data.case_ref}`} title={`Examination · Case ${data.case_ref}`}>
+      <PageHead trail={t("Examinations › {ref}", { ref: data.case_ref })} title={t("Examination · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}
       <div className="stack">
-        {items.length === 0 && <Card title="Your items"><p className="empty">No item of this case is assigned to you.</p></Card>}
+        {items.length === 0 && <Card title={t("Your items")}><p className="empty">{t("No item of this case is assigned to you.")}</p></Card>}
         {items.map((item) => (
           <ItemWork key={item.mark} data={data} item={item} form={form} set={set} shown={shown[item.mark] === true} onShow={() => onShow(item.mark)} />
         ))}
@@ -243,8 +244,8 @@ function Mine({ reports }: { reports?: boolean }) {
           rows.set(i.case_ref, { case_ref: i.case_ref, title: marks ? `${marks}; ${i.mark}: ${i.description}` : `${i.mark}: ${i.description}` });
         }
         return (
-          <CaseList title={reports ? "Reports" : "Examinations"} page={reports ? "reports" : "examinations"}
-            empty={reports ? "No item is waiting for a report." : "No items are assigned to you."} open={() => "Open"} rows={[...rows.values()]} about="Your items" />
+          <CaseList title={reports ? t("Reports") : t("Examinations")} page={reports ? "reports" : "examinations"}
+            empty={reports ? t("No item is waiting for a report.") : t("No items are assigned to you.")} open={() => t("Open")} rows={[...rows.values()]} about={t("Your items")} />
         );
       }}
     </Loaded>

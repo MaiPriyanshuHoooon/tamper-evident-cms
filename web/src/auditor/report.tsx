@@ -1,6 +1,7 @@
 // "Audit reports" (F6.20): what the Auditor server stores about a chosen period, to read and to print. The figures
 // are counted by the server (server/internal/auditor/report.go); this page only words them.
 // The tables are plain ones, because a printed report must hold every row.
+import { en, t } from "../i18n";
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { alertTitle, caseName } from "../alerts";
 import { asApiError, request } from "../api";
@@ -56,7 +57,7 @@ export function ReportDocument({ report: r }: { report: Report }) {
   const missing = r.clock.filter((m) => m.records.length === 0);
   const last = r.checkpoints.last;
   return (
-    <div className="stack report">
+    <div className="stack report" lang="en">
       <Card title="Audit report of the Auditor server">
         <dl className="facts">
           <dt>Period</dt><dd>{formatDate(r.from)} to {formatDate(r.to)}, India time</dd>
@@ -86,12 +87,12 @@ export function ReportDocument({ report: r }: { report: Report }) {
 
       <Card title="Alerts">
         <Rows heads={["Kind of alert", "Number"]} empty="No alert was raised in this period."
-          rows={r.alerts.map((a) => [alertTitle(a.kind), a.count])} />
+          rows={r.alerts.map((a) => [alertTitle(a.kind, en), a.count])} />
       </Card>
 
       <Card title="Holds">
         <Rows heads={["Alert", "Holds", "Since", "Released", "Release signed by"]} empty="No hold stood in this period."
-          rows={r.holds.map((h) => [h.alert, caseName(h.case_ref), when(h.since),
+          rows={r.holds.map((h) => [h.alert, caseName(h.case_ref, en), when(h.since),
             h.released ? when(h.released) : h.ended ? `Ended by itself ${when(h.ended)}; signatures missing` : "Not released in this period",
             h.signers.join(", ") || "—"])} />
         {r.hold_count > r.holds.length && <p>{r.hold_count} holds in all, the first {r.holds.length} listed.</p>}
@@ -104,7 +105,7 @@ export function ReportDocument({ report: r }: { report: Report }) {
 
       <Card title="Comparisons of the clock">
         <Rows heads={["Month", "Source", "Server was", "Recorded by"]} empty="No comparison is recorded in this period."
-          rows={r.clock.flatMap((m) => m.records.map((c) => [monthWords(m.month), c.source, differenceWords(c.difference_ms), c.by]))} />
+          rows={r.clock.flatMap((m) => m.records.map((c) => [monthWords(m.month), c.source, differenceWords(c.difference_ms, en), c.by]))} />
         {missing.map((m) => (
           <p key={m.month}>No comparison is recorded for {monthWords(m.month)}{m.ended ? "." : " yet. The month has not ended."}</p>
         ))}
@@ -153,9 +154,9 @@ export function ReportForm({ onShow, busy, message }: { onShow: (from: string, t
   };
   return (
     <form className="find" onSubmit={show}>
-      <label>First day<input type="date" name="from" required defaultValue={`${today.slice(0, 8)}01`} /></label>
-      <label>Last day<input type="date" name="to" required defaultValue={today} /></label>
-      <button className="btn primary" disabled={busy}>{busy ? "Counting" : "Show the report"}</button>
+      <label>{t("First day")}<input type="date" name="from" required defaultValue={`${today.slice(0, 8)}01`} /></label>
+      <label>{t("Last day")}<input type="date" name="to" required defaultValue={today} /></label>
+      <button className="btn primary" disabled={busy}>{busy ? t("Counting") : t("Show the report")}</button>
       <p className="action-message" role="status">{message}</p>
     </form>
   );
@@ -176,19 +177,19 @@ export const ReportPage: Screen = () => {
   return (
     <>
       <div className="no-print">
-        <PageHead trail="Oversight › Audit reports" title="Audit reports">
-          <span>What the Auditor server stored about a period of at most one year.</span>
+        <PageHead trail={t("Oversight › Audit reports")} title={t("Audit reports")}>
+          <span>{t("What the Auditor server stored about a period of at most one year.")}</span>
         </PageHead>
       </div>
       <div className="stack">
         <div className="no-print">
-          <Card title="Period">
+          <Card title={t("Period")}>
             <ReportForm onShow={show} busy={busy} message={message} />
           </Card>
         </div>
         {report && (
           <>
-            <div className="no-print"><button type="button" className="btn" onClick={() => window.print()}>Print this report</button></div>
+            <div className="no-print"><button type="button" className="btn" onClick={() => window.print()}>{t("Print this report")}</button></div>
             <ReportDocument report={report} />
           </>
         )}

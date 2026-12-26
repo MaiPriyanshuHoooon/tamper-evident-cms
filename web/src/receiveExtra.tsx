@@ -1,5 +1,6 @@
 // What receipt needs beside the devices that match (step 6, F5.3): recording a
 // seal that differs, and checking and receiving each uploaded file.
+import { m, t, tx, words } from "./i18n";
 import { useState } from "react";
 import type { Receiving } from "./api";
 import { readFingerprint } from "./files";
@@ -29,7 +30,7 @@ export function MismatchSign({ data, seen }: { data: Receiving; seen: SeenByMark
   return (
     <div className="card-foot">
       <SignButton actions={[record]} />
-      <span className="sub">Record the mismatch of the seal. You sign the registered and the found number.</span>
+      <span className="sub">{t("Record the mismatch of the seal. You sign the registered and the found number.")}</span>
     </div>
   );
 }
@@ -73,20 +74,20 @@ export function UploadCard({ data, item, seen, computed, onSeen, onPicked }: {
   const differs = computed && item.sha256 !== computed.sha256;
   const mismatch = step?.action === "item.mismatch";
   return (
-    <Card title={`Item ${item.mark} · uploaded file`} note={item.description}>
-      {!item.sha256 && <Status kind="mismatch" label="No fingerprint is registered for this file. Do not receive it. Tell the Lab Manager." />}
+    <Card title={t("Item {mark} · uploaded file", { mark: item.mark })} note={item.description}>
+      {!item.sha256 && <Status kind="mismatch" label={t("No fingerprint is registered for this file. Do not receive it. Tell the Lab Manager.")} />}
       {item.sha256 && (
         <div className="form one">
-          <p className="sub">Registered seal <span className="mono">{item.seal_no}</span>. Registered fingerprint <Hash value={item.sha256} /></p>
-          <Field label={`Seal number on item ${item.mark}`} value={seen.seal} set={(seal) => onSeen({ ...seen, seal: seal.trim() })} className="mono" />
-          <Choice legend={`Seal of item ${item.mark}`} name={`upload-seal-${item.mark}`} value={seen.intact} onChange={(intact) => onSeen({ ...seen, intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
-          <FilePick label={`Read your copy of the file of item ${item.mark}`} read={readFingerprint} files={computed ? [computed] : []} onPicked={onPicked} onRemove={() => onPicked(undefined)} />
-          {numberDiffers(item.seal_no, seen) && <Status kind="mismatch" label="The seal does not match. Do not receive this item. Tell the Lab Manager." />}
+          <p className="sub">{tx("Registered seal {seal}. Registered fingerprint {hash}", { seal: <span className="mono">{item.seal_no}</span>, hash: <Hash value={item.sha256} /> })}</p>
+          <Field label={t("Seal number on item {mark}", { mark: item.mark })} value={seen.seal} set={(seal) => onSeen({ ...seen, seal: seal.trim() })} className="mono" />
+          <Choice legend={t("Seal of item {mark}", { mark: item.mark })} name={`upload-seal-${item.mark}`} value={seen.intact} onChange={(intact) => onSeen({ ...seen, intact })} options={words([["yes", m("Intact")], ["no", m("Not intact")]])} />
+          <FilePick label={t("Read your copy of the file of item {mark}", { mark: item.mark })} read={readFingerprint} files={computed ? [computed] : []} onPicked={onPicked} onRemove={() => onPicked(undefined)} />
+          {numberDiffers(item.seal_no, seen) && <Status kind="mismatch" label={t("The seal does not match. Do not receive this item. Tell the Lab Manager.")} />}
           {sealBroken(item.seal_no, seen) && !differs && <BrokenSeal mark={item.mark} seen={seen} onSeen={onSeen} />}
-          {differs && <Status kind="mismatch" label="The file does not match the registered fingerprint. Do not receive this item. Tell the Lab Manager." />}
+          {differs && <Status kind="mismatch" label={t("The file does not match the registered fingerprint. Do not receive this item. Tell the Lab Manager.")} />}
           <div className="card-foot">
             <SignButton disabled={!step} actions={step ? [step] : []} />
-            <span className="sub">{mismatch ? "Record the mismatch. You sign the registered and the found value." : "Type the seal number, say whether the seal is intact and read the file, then sign."}</span>
+            <span className="sub">{mismatch ? t("Record the mismatch. You sign the registered and the found value.") : t("Type the seal number, say whether the seal is intact and read the file, then sign.")}</span>
           </div>
         </div>
       )}
@@ -100,7 +101,7 @@ export function Uploads({ data, seen, onSeen }: { data: Receiving; seen: SeenByM
   if (uploads.length === 0) return null;
   return (
     <div className="stack">
-      <Note>Each uploaded file is checked and signed on its own.</Note>
+      <Note>{t("Each uploaded file is checked and signed on its own.")}</Note>
       {uploads.map((i) => (
         <UploadCard key={i.mark} data={data} item={i} seen={seen[i.mark] ?? NOT_SEEN} computed={computed[i.mark]}
           onSeen={(s) => onSeen(i.mark, s)} onPicked={(f) => setComputed((all) => ({ ...all, [i.mark]: f }))} />

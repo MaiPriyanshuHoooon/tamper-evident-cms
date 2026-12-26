@@ -1,6 +1,8 @@
 // The one place that talks to the server. Same origin only; the session is a
 // cookie, and writes carry the CSRF token from GET /api/me.
 
+import { m, t } from "./i18n";
+import { serverSentence } from "./serverWords";
 import type { SignedCondition } from "./record";
 
 export type Role = "io" | "lab_manager" | "team_lead" | "analyst" | "auditor" | "super_admin";
@@ -79,66 +81,66 @@ export class ApiError extends Error {
 }
 
 const messages: Record<ErrorKind, string> = {
-  unreachable: "The server could not be reached. Check the connection and try again.",
-  signed_out: "You are signed out. Sign in again.",
-  refused: "You are not allowed to do this.",
-  not_found: "The server did not find what was asked for. Tell your administrator if this continues.",
-  rejected: "The server did not accept this.",
-  server: "The server reported an error. Try again, and tell your administrator if it continues.",
+  unreachable: m("The server could not be reached. Check the connection and try again."),
+  signed_out: m("You are signed out. Sign in again."),
+  refused: m("You are not allowed to do this."),
+  not_found: m("The server did not find what was asked for. Tell your administrator if this continues."),
+  rejected: m("The server did not accept this."),
+  server: m("The server reported an error. Try again, and tell your administrator if it continues."),
 };
 
 // The words for each code of the header Cms-Error (server/internal/api/refuse.go).
 const codes: Record<string, string> = {
-  bad_request: "The server could not read the request.",
-  too_large: "What was sent is too large.",
-  not_allowed: "You may not take this action.",
-  not_found: "There is no such record for you.",
-  not_prepared: "This action is no longer waiting. Start it again.",
-  too_many: "Too many actions or drafts are waiting. Finish or sign them first, or try again in a few minutes.",
-  out_of_order: "The case is not in a state for this action. Open the page again.",
-  held: "The case is on hold. No action can be taken on it.",
-  case_exists: "A case with this reference is already registered.",
-  signer_changed: "An officer named in this action no longer has that role or an active account. Start it again.",
-  user_rules: "The rules for changing users do not allow this.",
-  certificate_chain: "The certificate file does not lead to an installed root. Choose a file that holds the officer's certificate and the certificate of the authority that issued it.",
-  use_reveal: "A lock PIN is revealed from its own button.",
-  unknown_action: "The server does not know this action.",
-  invalid: "Something in the record is missing or not in the expected form.",
-  mismatch: "The evidence does not match what was registered. Do not sign. Tell the Lab Manager.",
-  signature: "The signature was not accepted. Sign with your own registered DSC.",
-  revocation_list: "The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator.",
-  file: "A file named here is not one you uploaded. Attach it again.",
-  fingerprint: "The file arrived changed: its fingerprint is not the one your computer made. Attach it again.",
-  file_type: "Only PDF, JPEG, PNG and raw image files are taken.",
-  file_stored: "The server holds a different record of this file and cannot take it. Tell your administrator.",
-  upload_gone: "The half-sent file is no longer on the server. Attach it again.",
-  upload_busy: "This file is being sent from another window.",
-  upload_offset: "This file is being sent from another window.",
-  upload_incomplete: "The file is not complete on the server. Attach it again.",
-  too_many_uploads: "Too many files are waiting half sent. Pick one of them again to finish it. A half-sent file is removed after one day.",
-  uploads_full: "The server has no room for more half-sent files now. Try again later, or tell your administrator.",
-  disk_full: "The server's disk is full, so the file was not taken. Tell your administrator.",
-  check_failed: "This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager.",
-  no_auditor: "The Auditor server cannot be reached. Reports, court packages, alerts and releases of a hold need it. Try again later.",
-  release_refused: "The Auditor server did not take this signature. Open the page again.",
-  not_released: "The reports of this case are not released, so no court package or certificate can be made.",
-  not_checked: "The Auditor server has not yet checked the newest record of this case. A check has been asked for. Try again in a few minutes.",
-  awaiting_auditor: "A record of this case has not reached the Auditor server yet. Try again in a few minutes.",
-  record_damaged: "A stored record of a case cannot be read, so the figures cannot be worked out; tell the Auditor.",
-  case_changed: "A record was added while the case was being checked. Open the page again.",
-  list_unreadable: "This file is not a list of cancelled certificates that the system can use.",
-  list_issuer: "The list is not signed by the authority whose certificate was given, or the system does not trust that authority.",
-  list_old: "The list is not newer than the one the system already has.",
-  list_dates: "The dates of the list are not right: it is issued in the future, or its next update has passed.",
-  list_limited: "The list covers only some of the certificates of the authority, so it cannot be used. Get the full list of the authority.",
-  list_part: "The list may be only one part of the list of the authority: it is for another distribution point than the list the system has. Get the full list of the authority.",
+  bad_request: m("The server could not read the request."),
+  too_large: m("What was sent is too large."),
+  not_allowed: m("You may not take this action."),
+  not_found: m("There is no such record for you."),
+  not_prepared: m("This action is no longer waiting. Start it again."),
+  too_many: m("Too many actions or drafts are waiting. Finish or sign them first, or try again in a few minutes."),
+  out_of_order: m("The case is not in a state for this action. Open the page again."),
+  held: m("The case is on hold. No action can be taken on it."),
+  case_exists: m("A case with this reference is already registered."),
+  signer_changed: m("An officer named in this action no longer has that role or an active account. Start it again."),
+  user_rules: m("The rules for changing users do not allow this."),
+  certificate_chain: m("The certificate file does not lead to an installed root. Choose a file that holds the officer's certificate and the certificate of the authority that issued it."),
+  use_reveal: m("A lock PIN is revealed from its own button."),
+  unknown_action: m("The server does not know this action."),
+  invalid: m("Something in the record is missing or not in the expected form."),
+  mismatch: m("The evidence does not match what was registered. Do not sign. Tell the Lab Manager."),
+  signature: m("The signature was not accepted. Sign with your own registered DSC."),
+  revocation_list: m("The list of cancelled certificates is out of date, so nobody can sign. Tell your administrator."),
+  file: m("A file named here is not one you uploaded. Attach it again."),
+  fingerprint: m("The file arrived changed: its fingerprint is not the one your computer made. Attach it again."),
+  file_type: m("Only PDF, JPEG, PNG and raw image files are taken."),
+  file_stored: m("The server holds a different record of this file and cannot take it. Tell your administrator."),
+  upload_gone: m("The half-sent file is no longer on the server. Attach it again."),
+  upload_busy: m("This file is being sent from another window."),
+  upload_offset: m("This file is being sent from another window."),
+  upload_incomplete: m("The file is not complete on the server. Attach it again."),
+  too_many_uploads: m("Too many files are waiting half sent. Pick one of them again to finish it. A half-sent file is removed after one day."),
+  uploads_full: m("The server has no room for more half-sent files now. Try again later, or tell your administrator."),
+  disk_full: m("The server's disk is full, so the file was not taken. Tell your administrator."),
+  check_failed: m("This case did not pass its check, so nothing is shown or released. The refusal has been recorded. Tell the Lab Manager."),
+  no_auditor: m("The Auditor server cannot be reached. Reports, court packages, alerts and releases of a hold need it. Try again later."),
+  release_refused: m("The Auditor server did not take this signature. Open the page again."),
+  not_released: m("The reports of this case are not released, so no court package or certificate can be made."),
+  not_checked: m("The Auditor server has not yet checked the newest record of this case. A check has been asked for. Try again in a few minutes."),
+  awaiting_auditor: m("A record of this case has not reached the Auditor server yet. Try again in a few minutes."),
+  record_damaged: m("A stored record of a case cannot be read, so the figures cannot be worked out; tell the Auditor."),
+  case_changed: m("A record was added while the case was being checked. Open the page again."),
+  list_unreadable: m("This file is not a list of cancelled certificates that the system can use."),
+  list_issuer: m("The list is not signed by the authority whose certificate was given, or the system does not trust that authority."),
+  list_old: m("The list is not newer than the one the system already has."),
+  list_dates: m("The dates of the list are not right: it is issued in the future, or its next update has passed."),
+  list_limited: m("The list covers only some of the certificates of the authority, so it cannot be used. Get the full list of the authority."),
+  list_part: m("The list may be only one part of the list of the authority: it is for another distribution point than the list the system has. Get the full list of the authority."),
 };
 
 export function errorFor(status: number, detail = "", retryAfter: string | null = null, code = ""): ApiError {
   const known = Object.hasOwn(codes, code) ? codes[code] : undefined;
   if (status === 429 && !known) {
-    const wait = retryAfter && /^\d+$/.test(retryAfter) ? `after ${retryAfter} seconds` : "later";
-    return new ApiError("rejected", `Too many tries. Try again ${wait}.`);
+    const wait = retryAfter && /^\d+$/.test(retryAfter) ? retryAfter : "";
+    return new ApiError("rejected", wait ? t("Too many tries. Try again after {n} seconds.", { n: wait }) : t("Too many tries. Try again later."));
   }
   const kind: ErrorKind =
     status === 401 ? "signed_out"
@@ -147,14 +149,14 @@ export function errorFor(status: number, detail = "", retryAfter: string | null 
     : status >= 500 ? "server"
     : "rejected";
   // The server says which field or item it is.
-  if ((code === "draft_lock" || code === "invalid") && detail.trim()) return new ApiError(kind, detail.trim(), code);
-  if (known) return new ApiError(kind, known, code);
-  const text = kind === "rejected" && detail.trim() ? `${messages.rejected} ${detail.trim()}` : messages[kind];
+  if ((code === "draft_lock" || code === "invalid") && detail.trim()) return new ApiError(kind, serverSentence(detail.trim()), code);
+  if (known) return new ApiError(kind, t(known), code);
+  const text = kind === "rejected" && detail.trim() ? `${t(messages.rejected)} ${serverSentence(detail.trim())}` : t(messages[kind]);
   return new ApiError(kind, text);
 }
 
 export function asApiError(e: unknown): ApiError {
-  return e instanceof ApiError ? e : new ApiError("unreachable", messages.unreachable);
+  return e instanceof ApiError ? e : new ApiError("unreachable", t(messages.unreachable));
 }
 
 let csrfToken = "";
@@ -179,7 +181,7 @@ export const stopRequests = () => {
 };
 export const requestsStopped = () => stopped;
 function checkStopped() {
-  if (stopped) throw new ApiError("signed_out", messages.signed_out);
+  if (stopped) throw new ApiError("signed_out", t(messages.signed_out));
 }
 
 export async function request<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
@@ -200,7 +202,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
       signal,
     });
   } catch {
-    throw new ApiError("unreachable", messages.unreachable);
+    throw new ApiError("unreachable", t(messages.unreachable));
   }
   checkStopped();
   if (res.status === 401 && !MAY_BE_SIGNED_OUT.test(path)) sessionEnded();
@@ -209,7 +211,7 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   if (res.status === 204) return (res.headers.get("Cms-Lock") ?? undefined) as T;
   // A page that is not JSON means the endpoint is not there.
   if (!res.headers.get("Content-Type")?.includes("application/json")) {
-    throw new ApiError("not_found", messages.not_found);
+    throw new ApiError("not_found", t(messages.not_found));
   }
   return (await res.json()) as T;
 }
@@ -227,7 +229,7 @@ export async function reportBytes(caseRef: string, mark: string, signal: AbortSi
     res = await fetch(path, { credentials: "same-origin", cache: "no-store", signal });
     if (res.ok) bytes = await res.blob();
   } catch {
-    throw new ApiError("unreachable", messages.unreachable);
+    throw new ApiError("unreachable", t(messages.unreachable));
   }
   checkStopped();
   if (bytes) return bytes;
@@ -330,7 +332,7 @@ export const refuseAction = (id: string) => request<object>("POST", `/api/action
 export const prepareConfirmation = (proposal: string) =>
   request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.confirmed", proposal });
 export type ResetWhat = "password" | "authenticator" | "both";
-export const RESET_WORDS: Record<ResetWhat, string> = { password: "password", authenticator: "authenticator", both: "password and authenticator" };
+export const RESET_WORDS: Record<ResetWhat, string> = { password: m("password"), authenticator: m("authenticator"), both: m("password and authenticator") };
 /** The first step of a reset of a forgotten password or a lost authenticator (FR-ADM-04). */
 export const prepareReset = (reset: { user_id: string; what: ResetWhat; reason: string }) =>
   request<Prepared>("POST", "/api/users/changes/prepare", { action: "user.proposed", reset });
