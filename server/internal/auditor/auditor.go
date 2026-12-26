@@ -304,6 +304,12 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		}
 		return r, err
 	}
+	// A change of key that arrives for the first time must still stand.
+	if actionName(e.Content) == ledger.ActionKeyChanged {
+		if err := a.changeStands(ctx, tx, e); err != nil {
+			return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+		}
+	}
 	received := a.now().UTC().Truncate(time.Second)
 	// Check 6: time.
 	untimely, err := a.untimely(ctx, tx, e, last, received, mainClock)

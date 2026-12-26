@@ -8,7 +8,7 @@ The Auditor server signs receipts, checkpoints, signed counts and statements of 
 ## Decision
 - A new key counts only by a block `auditor.key_changed`, of no case, signed by an Auditor and then by the Lab Manager. It names the old key, the new key, the reason (`planned`, `lost` or `stolen`), and the first record of the new key.
 - The new private key is made on the Auditor server (`cms-auditor new-key`) and never leaves it. The ledger and the main server hold public keys only.
-- **Planned:** the old key also signs the new one. The new key counts from the block's own number.
+- **Planned:** the old key also signs the new one. The new key counts from the block's own number. It is refused, when it is prepared and when it arrives, while any record waits for its receipt: once the old private key is destroyed, a record of it that waits would never get one.
 - **Lost or stolen:** the old key signs nothing new. The new key counts from the record after the newest receipted one. Records below that without a receipt are listed in the block and are receipted by the new key. Until the change is signed, the Auditor server stores records and signs nothing.
 - **Which key is taken:**
   - A receipt: exactly the key that counts at its record number.
@@ -47,12 +47,12 @@ What limits it:
 - A change to a key that was used before is refused.
 - `put-back` reads a file, so it follows a lost or stolen key only backwards: after such a change, give it the new public key in `auditor_key`.
 - After a restore from a backup made before the change, the main server's ledger or the Auditor's configuration brings the change back. The Auditor server does not start when its newest receipt is of a key that its configuration does not name.
-- A change prepared but not signed by both can be replaced by a new one. It is refused if the records or keys have changed since it was prepared.
+- A change prepared but not signed by both can be replaced by a new one. It is refused if the records or keys have changed since it was prepared, also when it arrives as a block after both signed it.
 
 ## Consequences
 - Migration 0371 (Auditor: the new action). The main database needs none.
 - `cms-auditor` has the command `new-key` and two optional settings.
-- The old private key stays on the Auditor server until the block of a planned change is recorded. Then it can be replaced by its public half, and the private key destroyed or sealed.
+- The old private key stays on the Auditor server until the block of a planned change is recorded. Then it can be replaced by its public half, and the private key destroyed or sealed. The page **Maintenance** says so.
 
 ## Alternatives rejected
 - A certificate authority for the Auditor's keys: a second key to guard, with the same problem.

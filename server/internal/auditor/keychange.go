@@ -155,8 +155,8 @@ func (a *Auditor) ProposeKeyChange(ctx context.Context, by, reason string) ([]by
 		if private == nil {
 			return nil, refusedf("a planned change needs the old key, in old_signing_key, to sign the new one")
 		}
-		if slices.ContainsFunc(waiting, func(n int64) bool { return !keys.At(n).Equal(old) }) {
-			return nil, refusedf("records of an earlier key still wait for their receipts")
+		if err := noneWaits(ctx, a.conn); err != nil {
+			return nil, err
 		}
 		waiting = nil
 	case ledger.KeyLost, ledger.KeyStolen:
@@ -185,8 +185,22 @@ func (a *Auditor) ProposeKeyChange(ctx context.Context, by, reason string) ([]by
 	return content, err
 }
 
-// stands tells whether a proposal still says what is so: the key it replaces, the new key of this server, and
-// after a loss the first record and those that wait.
+// noneWaits refuses while any record has no receipt. After a planned change the old private key is destroyed, and a
+// record of the old key that a hold kept waiting would then never get one.
+func noneWaits(ctx context.Context, q reader) error {
+	var waits bool
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.blocks b
+		WHERE NOT EXISTS (SELECT 1 FROM public.receipts r WHERE r.n = b.n))`).Scan(&waits); err != nil {
+		return fmt.Errorf("auditor: read the records that wait: %w", err)
+	}
+	if waits {
+		return refusedf("Records wait for their receipts. Release the holds first, then prepare the change.")
+	}
+	return nil
+}
+
+// stands tells whether a proposal still says what is so: the key it replaces, the new key of this server, after a
+// loss the first record and those that wait, and for a planned change that no record waits.
 func (a *Auditor) stands(ctx context.Context, q reader, p prepared) (ledger.KeyChange, error) {
 	c, err := ledger.ReadKeyContent(p.content)
 	if err != nil {
@@ -200,7 +214,11 @@ func (a *Auditor) stands(ctx context.Context, q reader, p prepared) (ledger.KeyC
 	if a.ownChange(keys, c) != nil || !c.New.Equal(a.key.Public()) {
 		return c, stale
 	}
-	if c.Reason != ledger.KeyPlanned {
+	if c.Reason == ledger.KeyPlanned {
+		if err := noneWaits(ctx, q); err != nil {
+			return c, err
+		}
+	} else {
 		newest, waiting, err := unreceipted(ctx, q)
 		if err != nil {
 			return c, err
@@ -210,6 +228,24 @@ func (a *Auditor) stands(ctx context.Context, q reader, p prepared) (ledger.KeyC
 		}
 	}
 	return c, nil
+}
+
+// changeStands refuses a change of key that arrives as a block although what it says is no longer so. A change that
+// was not made here (the database was restored from a backup) has no proposal to go by: check 4 judged it.
+func (a *Auditor) changeStands(ctx context.Context, q reader, e ledger.Envelope) error {
+	p, err := a.madeHere(ctx, q, e)
+	var unknown *Refusal
+	if errors.As(err, &unknown) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = a.stands(ctx, q, p)
+	if errors.Is(err, ErrRefused) {
+		return &Refusal{Check: 5, Err: err}
+	}
+	return err
 }
 
 // proposal is the newest proposal that still stands and has not arrived as a block.

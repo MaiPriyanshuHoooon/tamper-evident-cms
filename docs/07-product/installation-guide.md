@@ -647,7 +647,8 @@ Change the configuration of `cms-auditor`:
 | Old key lost or stolen | the new private key | `old_public_key`: the old **public** key (`auditor-signing.pub`) |
 
 - Start `cms-auditor` again. Both officers then sign the change (user guide, section 6).
-- After a planned change is recorded, replace `old_signing_key` by `old_public_key`, and destroy or seal the old private key.
+- A planned change is refused while any record waits for its receipt, as during a hold. Release the holds first.
+- Keep the old private key until the page **Maintenance** says that the planned change is recorded. Then replace `old_signing_key` by `old_public_key`, and destroy or seal the old private key.
 - After a second change, the entry names only the key before the newest.
 - `auditor_key` of `cms-server` stays the **first** key. Do not change it, with one exception: to run `put-back` after a change for a lost or stolen key, set it to the **new** public key.
 - After a change for a lost or stolen key, `auditor_key` of `drill.json` (section 13.1) must name the **new** public key. With the old one the drill fails.

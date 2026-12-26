@@ -67,6 +67,8 @@ export interface AuditorKeys {
   /** The fingerprint of a new key that the configuration names and no change has brought in. */
   new_key: string;
   old_key_here: boolean;
+  /** The newest change was planned and is recorded, and the key it replaced is still in the configuration. */
+  old_key_can_go?: boolean;
   change: KeyChange | null;
 }
 
@@ -81,6 +83,11 @@ export function AuditorKeysView({ data }: { data: AuditorKeys }) {
       {!data.old_key_here && (
         <Note icon="warning">
           {t("The key that counts is not on this server. No receipt and no statement is signed until the change to a new key is signed. Records are stored meanwhile.")}
+        </Note>
+      )}
+      {data.old_key_can_go && (
+        <Note icon="clock">
+          {t("The planned change is recorded. Put the public half of the old key in the configuration in its place, then destroy or seal the old private key.")}
         </Note>
       )}
       {data.new_key && (

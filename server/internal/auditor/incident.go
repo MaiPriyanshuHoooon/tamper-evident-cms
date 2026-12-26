@@ -789,6 +789,16 @@ func (a *Auditor) ownSystemBlocks(ctx context.Context) ([]ledger.Signed, error) 
 		} else if err != nil {
 			return nil, err
 		}
+		// A change of key is offered only while it stands, as at GET /key-change/block.
+		if p.action == ledger.ActionKeyChanged {
+			newest, _, found, err := a.proposal(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if !found || newest.actionID != p.actionID {
+				continue
+			}
+		}
 		out = append(out, ledger.Signed{Content: p.content, Signatures: p.signatures})
 	}
 	return out, nil

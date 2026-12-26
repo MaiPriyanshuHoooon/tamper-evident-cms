@@ -109,7 +109,11 @@ func (a *Auditor) pageKeys(r *http.Request) (any, error) {
 	if a.ownChange(keys, ledger.KeyChange{Old: keys.Last(), New: a.key.Public()}) == nil {
 		ready = ledger.Fingerprint(a.key.Public())
 	}
-	return map[string]any{"keys": keys.Ranges(), "new_key": ready, "old_key_here": a.private(keys.Last()) != nil, "change": change}, nil
+	// The old private key can be destroyed once a planned change is recorded: no record of it waits then.
+	made := keys.Changes()
+	canGo := len(made) > 0 && made[len(made)-1].Reason == ledger.KeyPlanned && a.private(made[len(made)-1].Old) != nil
+	return map[string]any{"keys": keys.Ranges(), "new_key": ready, "old_key_here": a.private(keys.Last()) != nil,
+		"old_key_can_go": canGo, "change": change}, nil
 }
 
 func (a *Auditor) postKeyChange(w http.ResponseWriter, r *http.Request, sess *auth.Session) {

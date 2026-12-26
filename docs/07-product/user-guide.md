@@ -609,6 +609,9 @@ Used every few years by plan, and after the key was lost or stolen.
 - After a **loss or theft**, each officer's computer needs the new key. Until then it warns and accepts nothing from the new key. A court package made afterwards passes only with the new fingerprint.
 - While the old key is lost, records are saved but get no receipt, so no report is released or exported.
 
+- A planned change is refused while any record waits for its receipt, as during a hold. Release the hold first.
+- When a planned change is recorded, the card **Signing keys** says that the old private key can be destroyed. Do not destroy it before.
+
 ### Monthly comparison of the clock (Auditor)
 1. From the 1st to the 7th, the pages remind you when last month has no record.
 2. Open **Time comparison**. Write where you read the time, and the time read there. At the same moment select **Note the server time now**.

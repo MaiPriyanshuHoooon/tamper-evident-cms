@@ -44,6 +44,8 @@ export const SERVER_SENTENCES = [
   m("flight mode"),
   m("shielded bag"),
   m("none"),
+  // The change of the Auditor server's key (keychange.go).
+  m("Records wait for their receipts. Release the holds first, then prepare the change."),
   // The checks of one case on the Auditor server (verify.go).
   m("The receipts that the main server keeps were not checked."),
   m("Not checked: no checkpoint has been signed yet. The hourly full check signs one."),

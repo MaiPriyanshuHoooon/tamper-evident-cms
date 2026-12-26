@@ -1855,4 +1855,6 @@ export const HI: Record<string, string> = {
   "This is the fingerprint of the new key.": "यह नई कुंजी का फ़िंगरप्रिंट है।",
   "I have compared this fingerprint with the one on the installation paper and agree to the change.": "मैंने यह फ़िंगरप्रिंट इंस्टॉलेशन के काग़ज़ वाले फ़िंगरप्रिंट से मिला लिया है और बदलाव से सहमत हूँ।",
   "Change the Auditor server's key": "ऑडिटर सर्वर की कुंजी बदलें",
+  "The planned change is recorded. Put the public half of the old key in the configuration in its place, then destroy or seal the old private key.": "नियोजित बदलाव दर्ज हो गया है। कॉन्फ़िगरेशन में पुरानी कुंजी की जगह उसका सार्वजनिक हिस्सा रखें, फिर पुरानी निजी कुंजी नष्ट करें या सील करें।",
+  "Records wait for their receipts. Release the holds first, then prepare the change.": "कुछ रिकॉर्ड अपनी रसीद की प्रतीक्षा में हैं। पहले रोक हटाएँ, फिर बदलाव तैयार करें।",
 };

@@ -34,6 +34,12 @@ describe("the Auditor's card", () => {
     expect(page).toContain("is not on this server");
   });
 
+  it("says when the old private key can be destroyed", () => {
+    const data = { keys, new_key: "", old_key_here: true, change: null };
+    expect(html(<AuditorKeysView data={data} />)).not.toContain("destroy");
+    expect(html(<AuditorKeysView data={{ ...data, old_key_can_go: true }} />)).toContain("destroy or seal the old private key");
+  });
+
   it("prepares, signs and sends", async () => {
     const calls: [string, unknown][] = [];
     vi.stubGlobal("fetch", vi.fn(async (path: string, init: RequestInit) => {
