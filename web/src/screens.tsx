@@ -4,7 +4,7 @@ import { dashboardPath } from "./api";
 import { LabAlertsPage } from "./labAlerts";
 import { IncomingScreen } from "./accept";
 import { ActivityScreen, UsersScreen } from "./admin";
-import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
+import { AnalystDashboardScreen, AnalystItemsScreen, CollectScreen, IoDashboardScreen, PriorityQueueScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
 import { NewCaseScreen } from "./intake";
 import { DraftScreen, MyCasesScreen } from "./mycases";
 import type { PageId } from "./nav";
@@ -39,6 +39,9 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   dashboard: Dashboard,
   alerts: LabAlertsPage,
   search: SearchView,
+  collect: CollectScreen,
+  priority: ({ me }) => <PriorityQueueScreen path={dashboardPath(me, "lab_manager")} />,
+  "analyst-items": AnalystItemsScreen,
   figures: FiguresScreen,
   assign: ({ me }) => <TeamLeadDashboardScreen path={dashboardPath(me, "team_lead")} />,
   incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} path={dashboardPath(me, "lab_manager")} />,

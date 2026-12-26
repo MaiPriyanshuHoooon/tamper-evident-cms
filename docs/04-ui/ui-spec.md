@@ -239,14 +239,19 @@ Built from the cards, fields and tables of the approved screens. To be approved 
 
 **Find cases (F5.15, no mockup).** IO, Lab Manager, Team Lead and Analyst: the menu entry "Find cases", under "Records", opens a page of its own. One field for the words, a status list, "On hold only", "Overdue only" and "Search". Under it the table of cases found: case, title, FIR number, police station, IO, priority, legal due date ("Overdue" in words, not red) and status, with the number of cases, and "Previous" and "Next" when there is more than one page of 50.
 
+**Pages for three lists of the dashboards (F5.18, no mockup of the pages).** Each draws the card of its dashboard, from the same answer of the server, so the rows and rules are the same.
+
+| Page | Role | How it is opened |
+|---|---|---|
+| Priority queue: the cases by approved priority, then legal due date | Lab Manager, also an acting one | Menu |
+| Analysts' open items: each active analyst with the number of open items | Lab Manager | Menu |
+| Items to collect: the re-sealed items, each a link to sign for receipt | IO | Menu |
+
 ### 4.13 In this document or a mockup, not built
 None of these has a page. None has a menu entry, unless the table says so.
 
 | Entry | Role | State |
 |---|---|---|
-| Items to collect (a page of its own) | IO | Not built. The items are listed on the dashboard |
-| Priority queue | Lab Manager | Not built. The dashboard lists the cases by approved priority. The menu of an acting Lab Manager still has the entry, which says that the screen is not built |
-| Analysts' open items (a page of its own) | Lab Manager | Not built. The numbers are on the dashboard |
 | Integrity checks, ledger, maintenance, time comparison and audit log on the main server | Auditor | Not built. These pages are on the Auditor server |
 
 ## 5. Writing rules for screen text

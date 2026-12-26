@@ -102,7 +102,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ⬜ | F5.15 | Search and filter of cases by FIR number, police station, item and officer; long lists in pages (I1, D-80) | [F5.15-search-and-filter.md](P1-mvp/M5-screens/F5.15-search-and-filter.md) |
 | ⬜ | F5.16 | Reminders: case overdue, signature waiting, DSC certificate about to expire (I5, D-80) | not built |
 | ⬜ | F5.17 | Charts on the Lab Manager's figures and a monthly report to print (I7, D-80) | not built |
-| ⬜ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | not built |
+| ⬜ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | [F5.18-list-pages.md](P1-mvp/M5-screens/F5.18-list-pages.md) |
 | ⬜ | F5.19 | Screens in Hindi as well as in English (I6, D-80) | not built |
 | ⬜ | F5.20 | An upload goes on after the connection breaks (I8, D-80) | not built |
 

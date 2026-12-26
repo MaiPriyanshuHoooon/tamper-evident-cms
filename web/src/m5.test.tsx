@@ -376,7 +376,7 @@ describe("C15: the menu and the top bar", () => {
   });
 
   it("keeps the return of items under the dashboard, where the items to collect are", () => {
-    expect(html(<Layout me={me} active="dashboard"><p /></Layout>)).not.toContain("Items to collect");
+    expect(html(<Layout me={me} active="dashboard"><p /></Layout>)).toContain("Items to collect");
   });
 });
 

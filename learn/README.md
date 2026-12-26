@@ -78,3 +78,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
 | 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
 | 81 | [Searching only what you may see](81-searching-only-what-you-may-see.md) | FR-AUTH-03 |
+| 82 | [One list in two places](82-one-list-two-places.md) | FR-DASH-01 |

@@ -26,13 +26,14 @@ const custody = [{ section: "Records" }, e("search", "Find cases", "search"), e(
 export const MENUS: Record<Role, MenuRow[]> = {
   io: [
     e("dashboard", "Dashboard", "dashboard"), e("new-case", "New case", "newCase"), e("my-cases", "My cases", "folders"),
+    e("collect", "Items to collect", "package"),
     e("court-packages", "Court packages", "certificate"),
     ...custody,
   ],
   lab_manager: [
-    e("dashboard", "Dashboard", "dashboard"), e("incoming", "Incoming cases", "inbox"),
+    e("dashboard", "Dashboard", "dashboard"), e("incoming", "Incoming cases", "inbox"), e("priority", "Priority queue", "flag"),
     e("final-review", "Final review", "checklist"), e("court-packages", "Court packages", "certificate"),
-    e("figures", "Figures", "report"), e("user-changes", "User changes", "userCheck"),
+    e("analyst-items", "Analysts' open items", "users"), e("figures", "Figures", "report"), e("user-changes", "User changes", "userCheck"),
     e("acting", "Acting officers", "id"), e("alerts", "Alerts", "warning"),
     e("revocation-lists", "Cancelled certificates", "ban"),
     ...custody,

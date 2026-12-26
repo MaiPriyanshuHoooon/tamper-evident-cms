@@ -210,6 +210,10 @@ The screens show the records of the system. The dashboards list every case you m
 - Device lock PINs, comments and report text are not searched.
 - 50 cases are on a page. Use **Previous** and **Next**.
 
+**Lists on a page of their own.** The same lists as on the dashboard, without the rest.
+- Lab Manager: **Priority queue** and **Analysts' open items** in the menu. An acting Lab Manager has **Priority queue**.
+- Investigating Officer: **Items to collect** in the menu.
+
 **Custody history.** Enter the case reference and select **Open**.
 - **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
 - A long timeline shows its first 50 steps and every step still awaiting the Auditor. The number of steps is written above it. Select **Show all** to see the whole.

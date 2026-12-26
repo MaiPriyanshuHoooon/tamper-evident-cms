@@ -43,6 +43,104 @@ const alertHeading = (a: { case_ref: string; unknown?: boolean; ended?: boolean 
 export const HoldsNotKnown = ({ alert }: { alert?: LabManagerDashboard["alert"] }) =>
   alert?.unknown ? <Banner icon="warning" title={alertHeading(alert)}>{alert.detail}</Banner> : null;
 
+/* The three lists that also have a page of their own (F5.18). The dashboard and the page draw them with the same
+   part, from the same answer of the server. */
+
+function CollectCard({ items }: { items: IoDashboard["collect"] }) {
+  return (
+    <Card title="Items to collect" note="Sign for receipt" reveal>
+      {items.length === 0 && <p className="empty">There are no items to collect.</p>}
+      <ul>
+        {items.map((i) => (
+          <li className="row" key={`${i.case_ref} ${i.mark}`}>
+            <span className="tile-icon"><Icon name="package" /></span>
+            <span className="grow">
+              <a href={href("return", i.case_ref)}>{i.case_ref} · Item {i.mark}, {i.description}</a>
+              <span className="sub">{i.note}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function CasesCard({ title, cases }: { title: string; cases: LabManagerDashboard["cases"] }) {
+  return (
+    <Card title={title} note="Sorted by approved priority, then legal due date">
+      <Table
+        label={title}
+        empty="There are no cases."
+        rows={cases}
+        rowKey={(c) => c.case_ref}
+        alert={(c) => c.on_hold}
+        problem={keepCase}
+        columns={[
+          { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
+          { head: "Title", cell: (c) => <strong>{c.title}</strong> },
+          { head: "Requested", cell: (c) => <span className="muted">{priority(c.requested)}</span> },
+          { head: "Approved", cell: (c) => priority(c.approved) },
+          { head: "Legal due date", cell: (c) => due(c.due_date) },
+          { head: "Analysts", cell: (c) => c.analysts.join(", ") || "—" },
+          {
+            head: "Status",
+            cell: (c) => <Status {...(c.status === "resealed" && !c.on_hold ? { kind: "waiting", label: "Awaiting return of items" } : caseStatus(c.status, c.on_hold))} />,
+          },
+          { head: "Open", cell: (c) => <ManagerStep {...c} /> },
+        ]}
+      />
+    </Card>
+  );
+}
+
+function AnalystsCard({ analysts }: { analysts: Analyst[] }) {
+  const max = barMax(analysts);
+  return (
+    <Card title="Analysts' open items" note="Open items" reveal>
+      {analysts.length === 0 && <p className="empty">There are no analysts.</p>}
+      <ul>
+        {analysts.map((a) => (
+          <li className="row" key={a.user_id}>
+            <span className="tile-icon" aria-hidden="true">{initials(a.name)}</span>
+            <span className="grow">{a.name}</span>
+            <OpenBar value={a.open_items} max={max} />
+            <span className="mono">{a.open_items}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+export function CollectView({ data }: { data: IoDashboard }) {
+  return (
+    <>
+      <PageHead trail="Home › Items to collect" title="Items to collect" />
+      <HoldsNotKnown alert={data.alert} />
+      <CollectCard items={data.collect} />
+    </>
+  );
+}
+
+export function PriorityQueueView({ data }: { data: LabManagerDashboard }) {
+  return (
+    <>
+      <PageHead trail="Home › Priority queue" title="Priority queue" />
+      <HoldsNotKnown alert={data.alert} />
+      <CasesCard title="Cases" cases={data.cases} />
+    </>
+  );
+}
+
+export function AnalystItemsView({ data }: { data: LabManagerDashboard }) {
+  return (
+    <>
+      <PageHead trail="Home › Analysts' open items" title="Analysts' open items" />
+      <AnalystsCard analysts={data.analysts} />
+    </>
+  );
+}
+
 export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?: ReactNode }) {
   return (
     <>
@@ -82,20 +180,7 @@ export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?
           />
         </Card>
         <div className="stack">
-          <Card title="Items to collect" note="Sign for receipt" reveal>
-            {data.collect.length === 0 && <p className="empty">There are no items to collect.</p>}
-            <ul>
-              {data.collect.map((i) => (
-                <li className="row" key={`${i.case_ref} ${i.mark}`}>
-                  <span className="tile-icon"><Icon name="package" /></span>
-                  <span className="grow">
-                    <a href={href("return", i.case_ref)}>{i.case_ref} · Item {i.mark}, {i.description}</a>
-                    <span className="sub">{i.note}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <CollectCard items={data.collect} />
           <Card title="Reports ready" note="Signed by the laboratory" reveal>
             {data.reports.length === 0 && <p className="empty">No reports are ready.</p>}
             <ul>
@@ -131,7 +216,6 @@ function ManagerStep({ case_ref, status }: { case_ref: string; status: string })
 }
 
 export function LabManagerDashboardView({ data, now, waiting }: { data: LabManagerDashboard; now: Date; waiting?: ReactNode }) {
-  const max = barMax(data.analysts);
   return (
     <>
       <PageHead trail="Home" title="Dashboard">
@@ -145,42 +229,8 @@ export function LabManagerDashboardView({ data, now, waiting }: { data: LabManag
       <Kpis items={[["Awaiting acceptance", data.awaiting_acceptance], ["Awaiting final review", data.awaiting_final_review], ["On hold", data.on_hold, true], ["Awaiting return of items", data.awaiting_return]]} />
       {waiting}
       <div className="columns narrow-side">
-        <Card title="Cases" note="Sorted by approved priority, then legal due date">
-          <Table
-            label="Cases"
-            empty="There are no cases."
-            rows={data.cases}
-            rowKey={(c) => c.case_ref}
-            alert={(c) => c.on_hold}
-            problem={keepCase}
-            columns={[
-              { head: "Case", cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
-              { head: "Title", cell: (c) => <strong>{c.title}</strong> },
-              { head: "Requested", cell: (c) => <span className="muted">{priority(c.requested)}</span> },
-              { head: "Approved", cell: (c) => priority(c.approved) },
-              { head: "Legal due date", cell: (c) => due(c.due_date) },
-              { head: "Analysts", cell: (c) => c.analysts.join(", ") || "—" },
-              {
-                head: "Status",
-                cell: (c) => <Status {...(c.status === "resealed" && !c.on_hold ? { kind: "waiting", label: "Awaiting return of items" } : caseStatus(c.status, c.on_hold))} />,
-              },
-              { head: "Open", cell: (c) => <ManagerStep {...c} /> },
-            ]}
-          />
-        </Card>
-        <Card title="Analysts' open items" note="Open items" reveal>
-          {data.analysts.length === 0 && <p className="empty">There are no analysts.</p>}
-          <ul>
-            {data.analysts.map((a) => (
-              <li className="row" key={a.user_id}>
-                <span className="tile-icon" aria-hidden="true">{initials(a.name)}</span>
-                <span className="grow">{a.name}</span>
-                <OpenBar value={a.open_items} max={max} />
-                <span className="mono">{a.open_items}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <CasesCard title="Cases" cases={data.cases} />
+        <AnalystsCard analysts={data.analysts} />
       </div>
     </>
   );
@@ -355,4 +405,17 @@ export function TeamLeadDashboardScreen({ path = "/api/dashboard" }: { path?: st
 export function AnalystDashboardScreen() {
   const [load, retry] = useLoad<AnalystDashboard>("/api/dashboard");
   return <Loaded load={load} retry={retry}>{(d) => <AnalystDashboardView data={d} now={new Date()} waiting={<WaitingPanel />} />}</Loaded>;
+}
+
+export function CollectScreen() {
+  const [load, retry] = useLoad<IoDashboard>("/api/dashboard");
+  return <Loaded load={load} retry={retry}>{(d) => <CollectView data={d} />}</Loaded>;
+}
+export function PriorityQueueScreen({ path }: { path: string }) {
+  const [load, retry] = useLoad<LabManagerDashboard>(path);
+  return <Loaded load={load} retry={retry}>{(d) => <PriorityQueueView data={d} />}</Loaded>;
+}
+export function AnalystItemsScreen() {
+  const [load, retry] = useLoad<LabManagerDashboard>("/api/dashboard");
+  return <Loaded load={load} retry={retry}>{(d) => <AnalystItemsView data={d} />}</Loaded>;
 }
