@@ -355,7 +355,9 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
   - "The Auditor server has not yet checked the newest record of this case": the system has asked it to check now. Wait a few minutes and select **Export draft** again.
   - The certificate is in the ZIP file as `certificate.txt`. **Open the certificate to print it** shows the same text.
   - If the case was reopened, the certificate says when and for which items, and marks each report version **current** or **replaced**. While the amended report is not released, it says so.
-  - The certificate is a draft. Each person who signs fills in every line marked "To be filled in by the person signing", ticks the boxes that are true, and signs on paper. The wording is still to be approved by the law officer.
+  - The certificate is a draft. Each person who signs fills in every line marked "To be filled in by the person signing", ticks the boxes that are true, and signs on paper.
+  - The statements are in the words of the Act: the Schedule of the Bharatiya Sakshya Adhiniyam, 2023 (Part A and Part B), or section 65B of the Indian Evidence Act for an older matter. Read each one. Strike out what is not true. No law officer has looked at the draft yet.
+  - Lines under "Added by this system. Not part of the form." are notes: who is to sign, and where each hash value comes from.
   - The check program `cms-verify` is not inside the ZIP file. The court or the defence gets it separately (section 8).
   - Every export and every certificate is recorded in the audit log.
 - **Items of a case:** **Dashboard** → **Items**.

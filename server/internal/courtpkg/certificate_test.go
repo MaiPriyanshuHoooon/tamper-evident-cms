@@ -9,8 +9,7 @@ package courtpkg_test
 //	courtpkg.Certificate(caseRef string, blocks []ledger.Block, h users.History) ([]byte, error)
 //	  the blocks of the case; the same renderer for the export, the print and cms-verify, as for Timeline.
 //
-//	Plain UTF-8 text. It says "Draft wording, to be approved by the law officer" until that approval (the
-//	repository holds no approved wording, so the tests ask for none).
+//	Plain UTF-8 text in the words of the Act (F8.8, D-79). It says "Draft, to be looked at by a law officer".
 //	Law: the recorded answer "pending_before_2024_07_01" as it counts now, corrections included, and never the
 //	FIR date. false: "Bharatiya Sakshya Adhiniyam, 2023", section "63(4)". true: "Indian Evidence Act, 1872",
 //	section "65B".
@@ -21,7 +20,8 @@ package courtpkg_test
 //	    Part B, this system's own records
 //	each with lines "<label>: <value>" (indented or not), among them "To be signed by". No value is empty. What
 //	only a person can state is exactly "To be filled in by the person signing". A box is "[x] <name>" when the
-//	signed record says so and "[ ] <name>" when a person has to choose.
+//	signed record says so and "[ ] <name>" when a person has to choose. A label is the words of the form that
+//	stand before its blank.
 
 import (
 	"regexp"
@@ -38,7 +38,10 @@ import (
 
 const (
 	blank = "To be filled in by the person signing"
-	draft = "Draft wording, to be approved by the law officer"
+	draft = "Draft, to be looked at by a law officer"
+	// The words of the Schedule before its blanks.
+	hashWords  = "I state that the HASH value/s of the electronic/digital record/s is"
+	otherWords = "and any other relevant information, if any, about the device/digital record (specify)"
 )
 
 func certificate(t *testing.T, ref string, blocks []ledger.Block) string {
@@ -120,19 +123,19 @@ func TestCertificate_IsAPartOfThePackageFilledFromTheSignedRecords_FR_CRT_02(t *
 	for mark, fingerprint := range map[string]string{"M-1": audittest.PhotoABC, "M-2": audittest.FileSHA} {
 		for _, part := range []string{"Part A, item " + mark, "Part B, item " + mark} {
 			sec := section(t, cert, part)
-			if got := value(t, sec, "Make and model"); got != "Acme X1" {
+			if got := value(t, sec, "Make & Model"); got != "Acme X1" {
 				t.Errorf("%s: make and model %q", part, got)
 			}
-			if got := value(t, sec, "Serial number"); got != "SN-1" {
+			if got := value(t, sec, "Serial Number"); got != "SN-1" {
 				t.Errorf("%s: serial number %q", part, got)
 			}
-			if got := value(t, sec, "Hash value"); got != fingerprint {
+			if got := value(t, sec, hashWords); got != fingerprint {
 				t.Errorf("%s: hash value %q, want the one signed, %s", part, got, fingerprint)
 			}
 			if got := value(t, sec, "Algorithm"); got != "SHA-256" {
 				t.Errorf("%s: algorithm %q", part, got)
 			}
-			if got := value(t, sec, "Other information"); !strings.Contains(got, mark) || !strings.Contains(got, caseA) {
+			if got := value(t, sec, otherWords); !strings.Contains(got, mark) || !strings.Contains(got, caseA) {
 				t.Errorf("%s: other information %q", part, got)
 			}
 		}
@@ -176,22 +179,20 @@ func TestCertificate_WhatOnlyAPersonCanStateIsAMarkedBlank_FR_CRT_02(t *testing.
 	cert := certificate(t, caseA, caseBlocks(s, caseA))
 	for _, part := range []string{"Part A, item M-1", "Part B, item M-1"} {
 		sec := section(t, cert, part)
-		for _, label := range []string{"Colour", "Son/daughter/spouse of", "Date", "Time (IST)", "Place"} {
+		for _, label := range []string{"Color", "Son/daughter/spouse of", "Date (DD/MM/YYYY)", "Time (IST)", "Place"} {
 			if got := value(t, sec, label); got != blank {
 				t.Errorf("%s: %s = %q, want the marked blank", part, label, got)
 			}
 		}
-		// No record says who owns the device or whether it worked properly.
-		for _, box := range []string{"Owned", "Maintained", "Managed", "Operated"} {
-			if !strings.Contains(sec, "[ ] "+box) || strings.Contains(sec, "[x] "+box) {
-				t.Errorf("%s: %s must be left to the person", part, box)
-			}
-		}
-		if !strings.Contains(sec, "[ ] The device was under lawful control") {
-			t.Errorf("%s: lawful control must be left to the person:\n%s", part, sec)
+	}
+	// No record says who owns the device. Only Part A of the Schedule asks it.
+	a := section(t, cert, "Part A, item M-1")
+	for _, box := range []string{"Owned", "Maintained", "Managed", "Operated"} {
+		if !strings.Contains(a, "[ ] "+box) || strings.Contains(a, "[x] "+box) {
+			t.Errorf("%s must be left to the person:\n%s", box, a)
 		}
 	}
-	if got := value(t, section(t, cert, "Part A, item M-1"), "Name"); got != blank {
+	if got := value(t, section(t, cert, "Part A, item M-1"), "I, (Name)"); got != blank {
 		t.Errorf("the party's name is in no record, got %q", got)
 	}
 	// FR-CRT-02 "no field empty".

@@ -109,7 +109,7 @@ export function CourtPackageView({ record }: { record: CaseRecord }) {
           </Card>
         </div>
       </div>
-      <Card title={certificate} note="Draft wording, to be approved by the law officer">
+      <Card title={certificate} note="Draft, to be looked at by a law officer">
         <Note>
           The certificate is filled in from the signed records. What the records do not state is left marked for the
           person who signs.

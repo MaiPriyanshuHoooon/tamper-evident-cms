@@ -68,3 +68,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 69 | [Why a new password is a ledger block](69-why-a-new-password-is-a-ledger-block.md) | FR-AUTH-01 |
 | 70 | [A date is not a start](70-a-date-is-not-a-start.md) | FR-AUTH-06 |
 | 71 | [Keeping some old backups and not all](71-keeping-backups-by-age.md) | NFR-AVL-01 |
+| 72 | [A form in the words of the law](72-a-form-in-the-words-of-the-law.md) | FR-CRT-02 |

@@ -34,6 +34,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Case statement**: what the Auditor signs for one case at an export: the number of blocks, the newest code, the case root, the time and every incident.
 - **Court package**: the export for court: report, custody timeline, case blocks, case root, inclusion proofs, checkpoint, fingerprints, incidents and certificates.
 - **Draft certificate** (`certificate.txt`): the certificate as the system fills it in from the signed records. What the records do not state is left marked. It is not a certificate until a person completes and signs it.
+- **The Schedule** [L 72]: the form at the end of the Bharatiya Sakshya Adhiniyam, 2023, whose words the Section 63 certificate repeats.
 - **DSC (Digital Signature Certificate)** [L 02]: a CCA-chain certificate on a USB token; gives a legally recognised electronic signature (IT Act 2000). Used only for custody and decision actions. The PIN is typed once per sitting into the signing program; each signature is then one click.
 - **Configuration file**: the file that tells a server program its addresses, folders, keys and certificates. Only the program's account can read it.
 - **Content Security Policy** [L 28]: the instruction a server sends with each page that limits what the page may load and call.

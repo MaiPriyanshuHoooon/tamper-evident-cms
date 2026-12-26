@@ -45,5 +45,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [043](ADR-043-records-lost-with-a-restore-of-the-main-server.md) | Records that a restored backup lacks are put back from the Auditor's copy | Proposed 2026-12-24 |
 | [044](ADR-044-qr-code-library.md) | The QR code of the authenticator key is drawn in the page with the library qrcode-generator | Proposed 2026-12-25 |
 | [046](ADR-046-check-of-one-case.md) | The check of one case uses the running checks' rules and is not written down as a check | Proposed 2026-12-25 |
+| [047](ADR-047-wording-of-the-certificate.md) | The certificate is in the words of the Act | Proposed 2026-12-26 |
 
 Template: copy any ADR and keep the four headings.

@@ -16,7 +16,7 @@
 - The verifier trusts two things only, both given on the command line from paper: the fingerprint of the Auditor's key and of the root certificate. It never uses the clock of the computer.
 - Server and verifier use the same Go code for signatures, trees, the order and roles of actions, and the texts.
 - `certificate.txt` is one of the texts (FR-CRT-02). It is written from the signed blocks only, and the verifier compares it like the others. It can also be opened on its own, for printing, after the same checks.
-- The certificate is a draft. Its wording is limited to what the documents of this repository give. Everything else is a marked blank.
+- The certificate is a draft. Its form is in the words of the Act (ADR-047). What no record states is a marked blank.
 - **Each signature in a block carries the verified path** from the signer to the root, not what the token held. So the fingerprint of the root is enough to check it (SDS §8).
 - **The statement names the user records.** It lists the ledger numbers of the user blocks that were in force for the signatures, and the package must hold exactly these. An older record of an officer is also a true block of the ledger, so without this list an older name could take the place of the newer one.
 - **A ZIP file is taken only as the export writes it.** Programs that unpack a ZIP do not all read it the same way. The verifier writes the file again from its names and compressed contents and compares byte for byte. Each content must unpack to the listed size with nothing behind it. A package that was unpacked and zipped again is refused; the unpacked folder itself is taken.

@@ -4,8 +4,10 @@ package courtpkg
 // for people to complete and sign. Like every text here it is written by the export and written again by the
 // verifier, and compared.
 //
-// The wording is limited to what the requirements, the glossary and the screen mockup give. The repository holds no
-// statutory wording, so it is a marked blank, and the certificate says that it is a draft.
+// The words of the form are those of the Schedule of the Bharatiya Sakshya Adhiniyam, 2023, and of section 65B of
+// the Indian Evidence Act (certificate_words.go, ADR-047). Each blank of the form is a line "words before it:
+// value". What this system adds stands under its own line and is said to be no part of the form. No law officer has
+// looked at it, so the certificate says that it is a draft.
 //
 // Names are taken from h only for an officer at a block that he or she signed: the verifier has the user blocks of
 // signers only, and must write the same text.
@@ -78,7 +80,7 @@ func Certificate(caseRef string, blocks []ledger.Block, h users.History) ([]byte
 	}
 	var out bytes.Buffer
 	fmt.Fprintf(&out, "Certificate for electronic records of case %s\n%s\n", Clean(caseRef),
-		"Draft wording, to be approved by the law officer")
+		"Draft, to be looked at by a law officer")
 	fmt.Fprintf(&out, "This is a draft to be completed and signed. It is not a certificate until it is signed.\n"+
 		"What the records of this system do not state is marked \"%s\".\n", personStates)
 	c.reopened(&out)
@@ -238,17 +240,36 @@ func (c *certCase) reopened(out *bytes.Buffer) {
 	}
 }
 
-// field is one line of a certificate. A field with no value is what only the person signing can state.
-type field struct{ label, value string }
+// part is one line of a certificate: words of the form as they are, or a blank of the form with what stands before
+// it. A blank with no value is what only the person signing can state.
+type part struct {
+	label, value string
+	words        string
+}
 
-func section(out *bytes.Buffer, heading string, fields []field) {
+// formWords are the lines of a passage that stands in the certificate as it is.
+func formWords(passage string) []part {
+	var out []part
+	for _, line := range strings.Split(passage, "\n") {
+		out = append(out, part{words: line})
+	}
+	return out
+}
+
+func blank(label, value string) []part { return []part{{label: label, value: value}} }
+
+func section(out *bytes.Buffer, heading string, parts ...[]part) {
 	fmt.Fprintf(out, "\n%s\n", heading)
-	for _, f := range fields {
-		value := f.value
+	for _, p := range slices.Concat(parts...) {
+		value := p.value
 		if strings.TrimSpace(value) == "" {
 			value = personStates
 		}
-		fmt.Fprintf(out, "  %s: %s\n", f.label, value)
+		if p.words != "" {
+			fmt.Fprintf(out, "  %s\n", p.words)
+		} else {
+			fmt.Fprintf(out, "  %s: %s\n", p.label, value)
+		}
 	}
 }
 
@@ -266,11 +287,8 @@ func boxes(ticked string, names ...string) string {
 }
 
 // sources are the kinds of source of the Schedule, and the one each item type of this system is.
-var (
-	sources    = []string{"Computer / storage media", "DVR", "Mobile", "Flash drive", "CD / DVD", "Server", "Cloud", "Other"}
-	itemSource = map[string]string{"mobile": "Mobile", "computer": "Computer / storage media",
-		"storage_media": "Computer / storage media", "cctv": "DVR"}
-)
+var itemSource = map[string]string{"mobile": "Mobile", "computer": "Computer / Storage Media",
+	"storage_media": "Computer / Storage Media", "cctv": "DVR"}
 
 // who is an officer by name, where the records give one, and by user ID.
 func who(names map[string]string, id string) string {
@@ -283,8 +301,8 @@ func who(names map[string]string, id string) string {
 	return names[id] + " (" + Clean(id) + ")"
 }
 
-// device are the fields that describe the source of the record.
-func device(it certItem, other string) []field {
+// device is what the record says of the device or digital record source.
+func device(it certItem) []part {
 	var ids []string
 	for _, id := range []struct{ name, value string }{{"IMEI", it.IMEI}, {"UIN", it.UIN}, {"UID", it.UID},
 		{"MAC", it.MAC}, {"Cloud ID", it.CloudID}} {
@@ -292,38 +310,27 @@ func device(it certItem, other string) []field {
 			ids = append(ids, id.name+" "+Clean(id.value))
 		}
 	}
-	return []field{
-		{"Digital record source", boxes(itemSource[it.Type], sources...)},
-		{"Make and model", Clean(strings.TrimSpace(it.Make + " " + it.Model))},
-		{"Colour", Clean(it.Colour)},
-		{"Serial number", Clean(it.SerialNo)},
-		{"IMEI / UIN / UID / MAC / Cloud ID", strings.Join(ids, ", ")},
-		{"Other information", other},
-	}
+	return slices.Concat(
+		blank("Make & Model", Clean(strings.TrimSpace(it.Make+" "+it.Model))),
+		blank("Color", Clean(it.Colour)),
+		blank("Serial Number", Clean(it.SerialNo)),
+		blank("IMEI/UIN/UID/MAC/Cloud ID (as applicable)", strings.Join(ids, ", ")))
 }
 
-// statements are the choices that no record makes.
-var statements = []field{
-	{"Lawful control", "[ ] The device was under lawful control, in regular use and working properly"},
-	{"The device is, by me", boxes("", "Owned", "Maintained", "Managed", "Operated")},
+// shown is a fingerprint of a record with where it was recorded from.
+type shown struct{ sha, from string }
+
+func (it certItem) fingerprints() []shown {
+	if it.hash == "" {
+		return nil
+	}
+	return []shown{{Clean(it.hash), it.hashFrom}}
 }
 
-func hashFields(it certItem) []field {
-	out := []field{{"Hash value", Clean(it.hash)}, {"Algorithm", ""}}
-	if it.hash != "" {
-		out[1].value = ledger.Alg
-		out = append(out, field{"Hash value recorded from", it.hashFrom})
-	}
-	return append(out, field{"Hash report", "fingerprints.txt of the court package of this case"})
-}
-
-// reportFields are the fingerprints of the released reports, which stand for this system's own records. Of a
-// case that was reopened every released version is listed, with its number.
-func (c *certCase) reportFields() []field {
-	var out []field
-	add := func(sha, from string) {
-		out = append(out, field{"Hash value", sha}, field{"Hash value recorded from", from})
-	}
+// reportFingerprints are those of the released reports, which stand for this system's own records. Of a case that
+// was reopened every released version is listed, with its number.
+func (c *certCase) reportFingerprints() []shown {
+	var out []shown
 	if len(c.reopenings) > 0 {
 		latest := map[string]int{}
 		for _, v := range c.versions {
@@ -334,40 +341,44 @@ func (c *certCase) reportFields() []field {
 			if v.Number == latest[v.Mark] {
 				standing = "current"
 			}
-			add(hex.EncodeToString(v.SHA256[:]), fmt.Sprintf("the released report of item %s, version %d, %s, released %s",
-				Clean(v.Mark), v.Number, standing, inIST(v.At)))
+			out = append(out, shown{hex.EncodeToString(v.SHA256[:]), fmt.Sprintf("the released report of item %s, version %d, %s, released %s",
+				Clean(v.Mark), v.Number, standing, inIST(v.At))})
 		}
-	} else {
-		for _, r := range c.released {
-			if r.Report != nil {
-				add(Clean(r.Report.SHA256), "the released report of item "+Clean(r.Mark))
-			}
-		}
+		return out
 	}
-	return append(out, field{"Algorithm", ledger.Alg},
-		field{"Hash report", "fingerprints.txt of the court package of this case"},
-		field{"Description of the record", "A hash-chained, add-only ledger with an independent auditor"})
-}
-
-func (c *certCase) sourceParts(mark string) []field {
-	var out []field
-	for _, d := range c.documents {
-		if d.Kind == "source_part_a" && d.Mark == mark {
-			out = append(out, field{"Part A signed by the source, as attached to the case",
-				Clean(d.Name) + ", SHA-256 " + Clean(d.SHA256)})
+	for _, r := range c.released {
+		if r.Report != nil {
+			out = append(out, shown{Clean(r.Report.SHA256), "the released report of item " + Clean(r.Mark)})
 		}
 	}
 	return out
 }
 
-// signing is how each section ends.
-func signing(signer string) []field {
-	return []field{{"To be signed by", signer}, {"Signature", ""}, {"Date", ""}, {"Time (IST)", ""}, {"Place", ""}}
+func (c *certCase) sourceParts(mark string) []part {
+	var out []part
+	for _, d := range c.documents {
+		if d.Kind == "source_part_a" && d.Mark == mark {
+			out = append(out, blank("Part A signed by the source, as attached to the case",
+				Clean(d.Name)+", SHA-256 "+Clean(d.SHA256))...)
+		}
+	}
+	return out
 }
 
-// person are the fields about who signs.
-func person(name string) []field {
-	return []field{{"Name", name}, {"Son/daughter/spouse of", ""}, {"Residing/employed at", ""}}
+// signing is how each certificate ends, under the name that the form gives the signature.
+func signing(signature string) []part {
+	return slices.Concat(blank(signature, ""), blank("Date (DD/MM/YYYY)", ""), blank("Time (IST)", ""),
+		formWords("hours (In 24 hours format)"), blank("Place", ""))
+}
+
+// added is what the system says beside the form: who is to sign, and where each fingerprint comes from.
+func added(signer string, prints []shown, algorithm string, more ...[]part) []part {
+	out := slices.Concat(formWords("Added by this system. Not part of the form."), blank("To be signed by", signer))
+	for _, p := range prints {
+		out = append(out, blank("HASH value recorded from", p.from+", "+ledger.Alg+" "+p.sha)...)
+	}
+	return slices.Concat(out, blank("Algorithm", algorithm),
+		blank("Hash report", "fingerprints.txt of the court package of this case"), slices.Concat(more...))
 }
 
 func (c *certCase) otherOfItem(mark string) string { return "Item " + Clean(mark) + ", case " + c.ref }
@@ -391,39 +402,108 @@ func (c *certCase) law(out *bytes.Buffer, law, pending string) {
 	}
 }
 
+// schedule is one Part of the form in the Schedule, about one source.
+func schedule(expert bool, name string, ticked string, it certItem, other string, prints []shown) []part {
+	heading, taken := "PART A\n(To be filled by the Party)", partATaken
+	if expert {
+		heading, taken = "PART B\n(To be filled by the Expert)", partBTaken
+	}
+	out := slices.Concat(formWords(heading),
+		blank("I, (Name)", name), blank("Son/daughter/spouse of", ""), blank("residing/employed at", ""),
+		formWords(affirm), formWords(taken),
+		formWords(boxes(ticked, "Computer / Storage Media", "DVR", "Mobile", "Flash Drive")),
+		formWords(boxes(ticked, "CD/DVD", "Server", "Cloud", "Other")),
+		blank("Other", ""),
+		device(it),
+		blank("and any other relevant information, if any, about the device/digital record (specify)", other))
+	if !expert {
+		out = slices.Concat(out, formWords(lawfulControl), formWords(boxes("", "Owned", "Maintained", "Managed", "Operated")),
+			formWords("by me (select as applicable)."))
+	}
+	const hashIs = "I state that the HASH value/s of the electronic/digital record/s is"
+	var values []string
+	for _, p := range prints {
+		values = append(values, p.sha)
+	}
+	algorithm := "SHA256"
+	if len(prints) == 0 {
+		algorithm = ""
+	}
+	out = append(out, blank(hashIs, strings.Join(values, ", "))...)
+	signature := "Name and signature"
+	if expert {
+		signature = "Name, designation and signature"
+	}
+	return slices.Concat(out, formWords("obtained through the following algorithm:—"),
+		formWords(boxes(algorithm, "SHA1", "SHA256", "MD5", "Other (Legally acceptable standard)")),
+		formWords("(Hash report to be enclosed with the certificate)"), signing(signature))
+}
+
+func algorithmOf(prints []shown) string {
+	if len(prints) == 0 {
+		return ""
+	}
+	return ledger.Alg
+}
+
 func (c *certCase) section63(out *bytes.Buffer) {
 	c.law(out, `Section 63(4) of the Bharatiya Sakshya Adhiniyam, 2023`, "was not")
 	out.WriteString("Part A is by the person in charge of the source of the record. Part B is by the expert.\n")
-	statement := field{"Statutory statement of the person signing", ""}
+	out.WriteString("\nTHE SCHEDULE\n[See section 63(4)(c)]\nCERTIFICATE\n")
 	for _, it := range c.items {
-		mark := Clean(it.Mark)
-		body := slices.Concat(device(*it, c.otherOfItem(it.Mark)), statements, hashFields(*it))
-		section(out, "Part A, item "+mark, slices.Concat(person(""), body, c.sourceParts(it.Mark), []field{statement},
-			signing("The party: the person in charge of the device or of the source of the record")))
+		mark, prints := Clean(it.Mark), it.fingerprints()
+		section(out, "Part A, item "+mark,
+			schedule(false, "", itemSource[it.Type], *it, c.otherOfItem(it.Mark), prints),
+			added("The party: the person in charge of the device or of the source of the record", prints,
+				algorithmOf(prints), c.sourceParts(it.Mark)))
 		expert := "The expert"
 		if it.analyst != "" {
 			expert += ", " + who(c.analystName, it.analyst)
 		}
-		section(out, "Part B, item "+mark, slices.Concat(person(c.analystName[it.analyst]), body, []field{statement},
-			signing(expert)))
+		section(out, "Part B, item "+mark,
+			schedule(true, c.analystName[it.analyst], itemSource[it.Type], *it, c.otherOfItem(it.Mark), prints),
+			added(expert, prints, algorithmOf(prints)))
 	}
-	body := slices.Concat(device(certItem{}, "This system's own records of case "+c.ref), statements, c.reportFields(),
-		[]field{statement})
+	own, prints := "This system's own records of case "+c.ref, c.reportFingerprints()
+	description := blank("Description of the record", ownRecords)
 	section(out, "Part A, this system's own records",
-		slices.Concat(person(c.lmNames[c.labManager]), body, signing(c.labManagerSigns())))
-	section(out, "Part B, this system's own records", slices.Concat(person(""), body, signing("The expert")))
+		schedule(false, c.lmNames[c.labManager], "", certItem{}, own, prints),
+		added(c.labManagerSigns(), prints, ledger.Alg, description))
+	section(out, "Part B, this system's own records",
+		schedule(true, "", "", certItem{}, own, prints),
+		added("The expert", prints, ledger.Alg, description))
 }
 
-// section65B leaves every statement of the Act to the signer: the repository holds none of its wording.
+// section65B asks the signer for what sub-sections (4) and (2) require, in their words, and confirms nothing.
 func (c *certCase) section65B(out *bytes.Buffer) {
 	c.law(out, "Section 65B of the Indian Evidence Act, 1872", "was")
-	statement := field{"Statements required by Section 65B", ""}
-	for _, it := range c.items {
-		section(out, "Certificate for item "+Clean(it.Mark), slices.Concat(person(""),
-			device(*it, c.otherOfItem(it.Mark)), hashFields(*it), c.sourceParts(it.Mark), []field{statement},
-			signing("")))
+	out.WriteString("The words of the section below are those that the Information Technology Act, 2000 inserted. " +
+		"Whether they were amended later was not checked.\n" +
+		"Under sub-section (4) a certificate does any of the things (a) to (c) below.\n")
+	confirm := formWords("[ ] Confirmed")
+	certificate := func(heading, name, signer string, it certItem, other string, prints []shown, more ...[]part) {
+		record := formWords(identifying)
+		for _, p := range prints {
+			record = append(record, blank("HASH value", p.sha)...)
+		}
+		if len(prints) == 0 {
+			record = append(record, blank("HASH value", "")...)
+		}
+		conditions := slices.Concat(formWords(dealing), formWords("Those conditions, in the words of sub-section (2), each to be confirmed or struck out"))
+		for _, condition := range conditions65B {
+			conditions = slices.Concat(conditions, formWords(condition), confirm)
+		}
+		section(out, heading, blank("Name", name), record, blank("Manner in which it was produced", ""),
+			formWords(particulars), device(it), blank("Other information", other),
+			conditions, formWords(signedBy), blank("Responsible official position", ""),
+			formWords(bestOfKnowledge), confirm, signing("Signature"),
+			added(signer, prints, algorithmOf(prints), slices.Concat(more...)))
 	}
-	section(out, "Certificate for this system's own records", slices.Concat(person(c.lmNames[c.labManager]),
-		device(certItem{}, "This system's own records of case "+c.ref), c.reportFields(), []field{statement},
-		signing(c.labManagerSigns())))
+	for _, it := range c.items {
+		certificate("Certificate for item "+Clean(it.Mark), "", "", *it, c.otherOfItem(it.Mark), it.fingerprints(),
+			c.sourceParts(it.Mark))
+	}
+	certificate("Certificate for this system's own records", c.lmNames[c.labManager], c.labManagerSigns(), certItem{},
+		"This system's own records of case "+c.ref, c.reportFingerprints(),
+		blank("Description of the record", ownRecords))
 }

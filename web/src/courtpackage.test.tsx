@@ -60,7 +60,7 @@ describe("court package page", () => {
   it("lists who has to sign the certificate, and marks the wording as a draft", () => {
     const html = show(released(false));
     for (const want of ["Signatures needed", "Part A", "Part B", "The party", "prao", "Lab Manager", "The expert", "Awaiting",
-      "Draft wording, to be approved by the law officer"]) {
+      "Draft, to be looked at by a law officer"]) {
       expect(html).toContain(want);
     }
   });
