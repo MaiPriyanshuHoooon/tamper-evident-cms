@@ -49,13 +49,14 @@ func ParseList(der []byte) (*x509.RevocationList, error) {
 // JudgeList accepts a DER list for import: signed by the authority of issuer, which leads to one of roots;
 // issued by now with its next update still to come; and, for each kind of certificate that it speaks of, newer in
 // time of issue than the newest one held of that authority for the kind, newer in number where both speak of the
-// same kinds (each scope has its own numbers, RFC 5280, 5.2.3), and not one part of a split list in the place of it. issuer is that authority's certificate, DER, with any intermediate ones after it.
+// same kinds and both have a number (each scope has its own numbers, RFC 5280, 5.2.3; the CCA's guidelines make
+// the number optional), and not one part of a split list in the place of it. issuer is that authority's certificate, DER, with any intermediate ones after it.
 func JudgeList(ctx context.Context, lists *RevocationLists, list, issuer []byte, roots *x509.CertPool, now time.Time) (*x509.RevocationList, error) {
 	if len(list) > MaxList {
 		return nil, fmt.Errorf("%w: too large", ErrListUnreadable)
 	}
 	crl, err := ParseList(list)
-	if err != nil || crl.Number == nil {
+	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrListUnreadable, err)
 	}
 	certs, err := x509.ParseCertificates(issuer)
@@ -107,11 +108,16 @@ func JudgeList(ctx context.Context, lists *RevocationLists, list, issuer []byte,
 		if err != nil {
 			return nil, err
 		}
+		named := "a list without a number"
+		if held.Number != nil {
+			named = "number " + held.Number.String()
+		}
+		numbered := kinds == heldKinds && held.Number != nil && crl.Number != nil
 		switch {
-		case !crl.ThisUpdate.After(held.ThisUpdate) || kinds == heldKinds && held.Number != nil && crl.Number.Cmp(held.Number) <= 0:
-			return nil, fmt.Errorf("%w: number %s of %s is held", ErrListOld, held.Number, held.ThisUpdate)
+		case !crl.ThisUpdate.After(held.ThisUpdate) || numbered && crl.Number.Cmp(held.Number) <= 0:
+			return nil, fmt.Errorf("%w: %s of %s is held", ErrListOld, named, held.ThisUpdate)
 		case at != "" && at != heldAt:
-			return nil, fmt.Errorf("%w: list %s of %s is held", ErrListPart, held.Number, held.ThisUpdate)
+			return nil, fmt.Errorf("%w: %s of %s is held", ErrListPart, named, held.ThisUpdate)
 		}
 	}
 	return crl, nil

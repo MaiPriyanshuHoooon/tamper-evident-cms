@@ -8,9 +8,9 @@
 
 ## Decision
 - **Who:** the Super Admin brings the list and signs; a Lab Manager confirms. They are the same two persons who change users. The Super Admin gets no access to case data.
-- **One block of no case**, signed by both, holding the fingerprint, issuer, number and dates of the list. The list is stored in the same transaction.
+- **One block of no case**, signed by both, holding the fingerprint, issuer and dates of the list, and its number when it has one. The list is stored in the same transaction.
 - **The signers are judged with the new list in addition to the lists held.** A list that cancels a signer refuses that signer.
-- **The list is accepted** only with a good signature of a trusted authority, right dates and a number and date newer than the list held.
+- **The list is accepted** only with a good signature of a trusted authority, right dates and a time of issue newer than the list held. The number is compared too when both lists have one (changed 2026-12-26, below).
 - **A cancelled authority:** every certificate between the signer and the root is held to the list of the authority above it, where that list is held. So a list of the root that cancels an issuing authority refuses sign-in, signing and the import of that authority's lists, on both servers and in `cms-verify`. A missing list of the root refuses nobody: the sites already installed hold only the lists of the issuing authorities. Both servers warn of it in their log.
 - **The folder stays** for installation and for the case that nobody can sign in. It is not recorded in the ledger. The documents say so.
 - **The Auditor** records the block and still reads its lists from its own folder. It does not trust a list because the main server has it.
@@ -35,5 +35,24 @@
 - **Decision:** a list marked `onlyContainsUserCerts` is taken for checking officers' certificates, and one marked `onlyContainsCACerts` for the certificates of authorities (RFC 5280, 5.2.5 and 6.3.3). Each is never used for the other kind. A full list serves both. The newest counts for each kind. The kind of a certificate is told by its basic constraints.
 - **Split lists and import** are judged for each kind by itself. A new list must be newer in time than the one held for every kind that it speaks of, and newer in number where both speak of the same kinds.
 - **Only the wrong kind held:** an officer is then as if no list were held, so sign-in and signing are refused. An authority is the same when the only list of the authority above it is for user certificates. With no list at all of the authority above, nobody is refused, as before.
-- **Sources:** the Interoperability Guidelines and the Certificate Policy of the Controller of Certifying Authorities could **not** be read: the network of the machine that built this did not allow it. A web search summary, not checked against the documents, says that the Certificate Policy allows partitioned lists with a full distribution point name and without reason, indirect and attribute limits, and does not say anything about the two kinds. RFC 5280 was not fetched again either. Read both, and try a real list, before the system is used.
+- **Sources:** when this was built, neither the Interoperability Guidelines nor the Certificate Policy of the Controller of Certifying Authorities could be read. The guidelines were read on 2026-12-26 (below). The Certificate Policy and RFC 5280 were not read again.
 
+## Changed 2026-12-26: the number of a list is optional
+**Source:** Interoperability Guidelines of the Controller of Certifying Authorities, version 4.1 of 16.06.2026, `https://cca.gov.in/sites/files/pdf/guidelines/CCA-IOG.pdf`, "CRL Profile", pages 94 and 95 (SHA-256 of the file `ecb6abc3cad4a233992753d4668f367140ffa77f879068f762c63c2f7175ccb4`).
+
+- **Decision:** the profile marks the CRL number optional. A list without one is taken and judged by its time of issue alone: it must be later than the list held. The number is compared only when both lists have one. The signed block and the page then give no number.
+- **The profile names no Issuing Distribution Point,** and the guidelines say nothing of split or delta lists. The rules above for such lists stay, for a list that carries the field.
+
+| Profile | What the system does |
+|---|---|
+| Version 2 | Only version 2 is read |
+| Signature with SHA-256 and RSA, or SHA-256 and ECDSA | Both are checked |
+| Issuer: the name of the authority, each value a printable string | The name must be the same, byte for byte, as in the authority's certificate. A list that writes the name in another string type than the certificate is refused |
+| thisUpdate and nextUpdate required | A list without a next update, or past it, is refused at import |
+| Entries: serial number and date | Read in either form of the date |
+| CRL number optional, not critical | As above |
+| Authority key identifier required | Used to tell two keys of one authority apart. A list without it is still taken, and is then listed apart from the lists that have it |
+| Entry reason code, optional | Read over; a cancellation counts whatever the reason |
+| No other field is named | Another field that is not critical is passed over. A critical one refuses the list |
+
+By this reading, a list that follows the profile is refused only in the case in the "Issuer" row. No real list of an authority has been tried.

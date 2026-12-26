@@ -565,9 +565,14 @@ func checkImportSigned(n int64, e ledger.Envelope, caseRef string, importer User
 	return out, nil
 }
 
-// parseImport holds the data of an import to its form.
+// parseImport holds the data of an import to its form. A list need not have a number.
 func parseImport(n int64, data json.RawMessage) error {
-	m, err := dataFields(n, data, "alg", "sha256", "issuer", "number", "this_update", "next_update")
+	keys := []string{"alg", "sha256", "issuer", "this_update", "next_update"}
+	var given map[string]json.RawMessage
+	if json.Unmarshal(data, &given) == nil && given["number"] != nil {
+		keys = append(keys, "number")
+	}
+	m, err := dataFields(n, data, keys...)
 	if err != nil {
 		return err
 	}
@@ -581,8 +586,10 @@ func parseImport(n int64, data json.RawMessage) error {
 	if v["alg"] != ledger.Alg || err != nil || len(hash) != sha256.Size || hex.EncodeToString(hash) != v["sha256"] {
 		return refuse(n, "the list must be named by its SHA-256 in lowercase hex")
 	}
-	if number, ok := new(big.Int).SetString(v["number"], 10); !ok || number.String() != v["number"] || number.Sign() < 0 {
-		return refuse(n, "number must be decimal text")
+	if text, has := v["number"]; has {
+		if number, ok := new(big.Int).SetString(text, 10); !ok || number.String() != text || number.Sign() < 0 {
+			return refuse(n, "number must be decimal text")
+		}
 	}
 	for _, name := range []string{"this_update", "next_update"} {
 		if _, err := time.Parse(time.RFC3339, v[name]); err != nil {

@@ -128,7 +128,7 @@ No mockup. Built from the cards, fields and buttons of the approved screens. To 
 
 | Where | Shows |
 |---|---|
-| Menu "Cancelled certificates" of the Super Admin and the Lab Manager | "Lists in use": for each authority its name, the number of the list, when it was issued, when the next is due (IST) and its fingerprint. A "Refresh" button |
+| Menu "Cancelled certificates" of the Super Admin and the Lab Manager | "Lists in use": for each authority its name, the number of the list ("no number" when it has none), when it was issued, when the next is due (IST) and its fingerprint. A "Refresh" button |
 | The same page, Super Admin | "Bring in a new list": the list file, the certificate file of the authority, "Sign". A waiting import shows "Waiting for a Lab Manager" with the end time |
 | The same page, Lab Manager | "Confirm a new list", one card for each waiting import: who brought it, authority, number, dates, fingerprint, the end time, "Sign" |
 | Top of every page of the Super Admin, Lab Manager and Auditor | When the newest list of an authority is more than 7 days old: "The list of cancelled certificates is old", with the authority's name |

@@ -176,7 +176,7 @@ The certifying authority publishes a list of the DSCs it has cancelled. The syst
 
 1. **Super Admin:** open **Cancelled certificates**. Choose the two files. Select **Sign**. Read what the signing program shows and sign. Nothing is in use yet.
 2. **Tell a Lab Manager at once.** The second signature must be given within 10 minutes. The system sends no message. Only a Lab Manager can give it.
-3. **Lab Manager:** open **Cancelled certificates**. Under "Confirm a new list", check the authority, the number and the dates. Select **Sign**.
+3. **Lab Manager:** open **Cancelled certificates**. Under "Confirm a new list", check the authority, the number and the dates. Some lists have no number; the page says so. Select **Sign**.
 4. The message gives the block number. The list is in use at once. Officers it cancels can no longer sign in or sign.
 
 **The list is refused** if it cannot be read, if it is not signed by the authority whose certificate you gave, if the system does not trust that authority, if it is past its "next list due" date or dated in the future, or if it is not newer than the list the system has. Some authorities give two lists: one for user certificates and one for authority certificates. Both are taken, one at a time, and the page says which kind each one is. Each counts for its own kind only, so bring the newest of both. A list is refused if it covers only some certificates in any other way (only some reasons, only the changes), or may be only one part of its list. Then get the full list of the authority. It is also refused from an officer whose own certificate it cancels: another officer of the same role must sign.

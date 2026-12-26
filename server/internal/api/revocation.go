@@ -55,12 +55,15 @@ type waitingList struct {
 	ExpiresAt string `json:"expires_at"`
 }
 
-// listData is what both officers sign about the list.
+// listData is what both officers sign about the list. A list need not have a number.
 func listData(list []byte, crl *x509.RevocationList) map[string]any {
 	sum := sha256.Sum256(list)
-	return map[string]any{"alg": ledger.Alg, "sha256": hex.EncodeToString(sum[:]), "issuer": crl.Issuer.String(),
-		"number": crl.Number.String(), "this_update": crl.ThisUpdate.UTC().Format(stamp),
-		"next_update": crl.NextUpdate.UTC().Format(stamp)}
+	data := map[string]any{"alg": ledger.Alg, "sha256": hex.EncodeToString(sum[:]), "issuer": crl.Issuer.String(),
+		"this_update": crl.ThisUpdate.UTC().Format(stamp), "next_update": crl.NextUpdate.UTC().Format(stamp)}
+	if crl.Number != nil {
+		data["number"] = crl.Number.String()
+	}
+	return data
 }
 
 // revocationLists gives the newest list of each issuer, and the imports that wait for the second signature.

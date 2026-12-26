@@ -20,6 +20,9 @@ function base64(bytes: Uint8Array): string {
   return btoa(text);
 }
 
+const numbered = (number?: string) =>
+  number ? <>Number <span className="mono">{number}</span></> : "A list without a number";
+
 /** What the officers sign about the list. */
 function signedData(content: string): Record<string, string> {
   const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content), (x) => x.charCodeAt(0)))) as { data?: Record<string, string> };
@@ -107,7 +110,7 @@ function ConfirmCard({ item }: { item: Waiting }) {
       <dl className="pairs">
         <dt>Brought by</dt><dd>{item.started_by}</dd>
         <dt>Authority</dt><dd>{d.issuer}</dd>
-        <dt>Number of the list</dt><dd className="mono">{d.number}</dd>
+        <dt>Number of the list</dt><dd className="mono">{d.number ?? "The list has no number"}</dd>
         <dt>Issued</dt><dd className="mono">{ist(d.this_update ?? "")}</dd>
         <dt>Next list due</dt><dd className="mono">{ist(d.next_update ?? "")}</dd>
         <dt>Fingerprint of the list (SHA-256)</dt><dd className="mono">{d.sha256}</dd>
@@ -133,7 +136,7 @@ export function RevocationListsView({ role, data, onRefresh }: { role: Role; dat
             {data.lists.map((l) => (
               <li className="row" key={l.sha256}>
                 <span className="grow">
-                  {l.issuer} · number <span className="mono">{l.number}</span>
+                  {l.issuer} · {l.number ? <>number <span className="mono">{l.number}</span></> : "no number"}
                   <span className="sub">Issued {ist(l.this_update)} · next list due {ist(l.next_update)}</span>
                   <span className="sub mono">SHA-256 {l.sha256}</span>
                 </span>
@@ -151,7 +154,7 @@ export function RevocationListsView({ role, data, onRefresh }: { role: Role; dat
               {data.waiting.map((i) => (
                 <li className="row" key={i.id}>
                   <span className="grow">
-                    Number <span className="mono">{signedData(i.content).number}</span> · brought by {i.started_by}
+                    {numbered(signedData(i.content).number)} · brought by {i.started_by}
                     <span className="sub">Sign before {ist(i.expires_at)}. Nothing is stored until then.</span>
                   </span>
                 </li>
