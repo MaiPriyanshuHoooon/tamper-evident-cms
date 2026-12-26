@@ -4,13 +4,11 @@ package auditor
 // what the Auditor's own blocks say they should be. The full check (fullcheck.go) uses the same comparison.
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -18,12 +16,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgconn"
-
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/rowcheck"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
@@ -31,17 +28,13 @@ import (
 // tableErased is the main server's list of the files that an erasure has set out to remove (migration 0160).
 const tableErased = "erased_files"
 
-// Difference is one thing that is not as the Auditor's blocks say (FR-AUD-03).
-type Difference struct {
-	Table string `json:"table"` // ledger_blocks, cases, case_files, items, users, files, erased_files or auditor_copy
-	Case  string `json:"case"`  // the case it belongs to; empty for a user row or a block of no case
-	Key   string `json:"key"`   // items: the mark; case_files and files: the fingerprint; users: the user ID
-	Field string `json:"field"` // the column; "envelope" for the stored bytes of a block
-	What  string `json:"what"`  // changed, missing, added or unworkable; files: changed, missing or unreadable
-	Right string `json:"right"` // the value the Auditor's blocks give
-	Found string `json:"found"` // the value found
-	Block int64  `json:"block"` // 0 for a working row
-}
+// What the comparison shares with the restore drill of the main server is in package rowcheck.
+type (
+	Difference = rowcheck.Difference
+	rowSet     = rowcheck.RowSet
+)
+
+var each = rowcheck.Each
 
 // errPaused means that a maintenance window is open: the main database is not read (window.go).
 var errPaused = errors.New("auditor: a maintenance window is open")
@@ -54,20 +47,16 @@ type Result struct {
 }
 
 const (
-	tableBlocks = "ledger_blocks"
+	tableBlocks = rowcheck.TableBlocks
 	tableCopy   = "auditor_copy"
 
-	whatChanged = "changed"
-	whatMissing = "missing"
-	whatAdded   = "added"
-	// whatUnworkable is a record in the Auditor's own copy whose rows cannot be worked out or stored. It was taken
-	// and nothing can restore it, so it is alerted and holds the whole ledger once (recordLasting).
-	whatUnworkable = "unworkable"
-	// fieldRecord marks a difference of a record whose rows cannot be worked out: it holds the whole ledger.
-	fieldRecord = "record"
-
-	noValue  = "(no value)"
-	noColumn = "(no column)"
+	whatChanged    = rowcheck.Changed
+	whatMissing    = rowcheck.Missing
+	whatAdded      = rowcheck.Added
+	whatUnworkable = rowcheck.Unworkable
+	fieldRecord    = rowcheck.FieldRecord
+	noValue        = rowcheck.NoValue
+	noColumn       = rowcheck.NoColumn
 
 	kindQuick = "quick"
 	kindFull  = "full"
@@ -88,7 +77,6 @@ const (
 	lockFiles              // one result of the file check at a time
 )
 
-// workingTables are the tables of the main database that are built from its blocks.
 // ledgerColumns are the columns of the two ledger tables of the main server (db/migrations 0001 and 0014). Their
 // rows are read only when the columns are these: a change of the structure is a difference in itself, and values of
 // another type cannot be read.
@@ -97,13 +85,6 @@ var ledgerColumns = map[string]map[string]string{
 		"code": "bytea", "envelope": "bytea"},
 	tableReceipts: {"n": "bigint", "alg": "text", "code": "bytea", "received_at": "timestamp with time zone",
 		"sig": "bytea", "late": "boolean"},
-}
-
-var workingTables = []struct{ name, caseColumn, keyColumn string }{
-	{"cases", "case_ref", ""},
-	{"case_files", "case_ref", "sha256"},
-	{"items", "case_ref", "mark"},
-	{"users", "", "user_id"},
 }
 
 // Compare compares the main database with the Auditor's blocks once. main is signed in as cms_auditor_ro. An
@@ -179,8 +160,8 @@ func (a *Auditor) quick(ctx context.Context, main *sql.DB) (res Result, fresh bo
 	if err != nil {
 		return fail(err)
 	}
-	diffs = append(diffs, unworkable(unworked, n)...)
-	sortDifferences(diffs)
+	diffs = append(diffs, rowcheck.BadBlocks(unworked, n)...)
+	rowcheck.Sort(diffs)
 	res = Result{Blocks: n, Waiting: int64(len(view.waiting)), Differences: diffs}
 	loss, err := a.lossAtEnd(ctx, tx, kept, n, view, diffs)
 	if err != nil {
@@ -239,23 +220,6 @@ func lock(ctx context.Context, tx *sql.Tx, key int) error {
 func (a *Auditor) lastBlock(ctx context.Context) (n int64, err error) {
 	err = a.conn.QueryRowContext(ctx, `SELECT coalesce(max(n), 0) FROM public.blocks`).Scan(&n)
 	return n, err
-}
-
-// each runs query and calls scan for every row.
-func each(ctx context.Context, q interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, scan func(*sql.Rows) error, query string, args ...any) error {
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		if err := scan(rows); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
 }
 
 // head is the columns of one block, without its envelope.
@@ -360,7 +324,7 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 		return nil, fmt.Errorf("main database: %w", err)
 	}
 	defer tx.Rollback() // read only: nothing to keep
-	if err := fixSettings(ctx, tx); err != nil {
+	if err := rowcheck.FixSettings(ctx, tx); err != nil {
 		return nil, fmt.Errorf("main database: %w", err)
 	}
 	v := &mainView{blocks: make([]*mainBlock, n), rows: map[string]*rowSet{}}
@@ -416,15 +380,15 @@ func (a *Auditor) readMain(ctx context.Context, main *sql.DB, n int64, hashHere 
 		v.receipts, v.shape = receipts, append(v.shape, unread...)
 	}
 
-	for _, t := range workingTables {
-		ok, err := v.table(ctx, tx, t.name)
+	for _, t := range rowcheck.Tables {
+		ok, err := v.table(ctx, tx, t.Name)
 		if err != nil {
 			return nil, fmt.Errorf("main database: %w", err)
 		}
 		if !ok {
 			continue
 		}
-		if v.rows[t.name], err = readRows(ctx, tx, "public", t.name, t.caseColumn, t.keyColumn); err != nil {
+		if v.rows[t.Name], err = rowcheck.ReadRows(ctx, tx, "public", t.Name, t.CaseColumn, t.KeyColumn); err != nil {
 			return nil, fmt.Errorf("main database: %w", err)
 		}
 	}
@@ -487,16 +451,6 @@ func (a *Auditor) unexplained(ctx context.Context, rows []string) ([]Difference,
 	return diffs, nil
 }
 
-// fixSettings fixes, for this transaction only, what decides the meaning of a name and the text of a value.
-func fixSettings(ctx context.Context, tx *sql.Tx) error {
-	_, err := tx.ExecContext(ctx, `SELECT set_config('search_path', 'pg_catalog', true),
-		set_config('TimeZone', 'UTC', true), set_config('DateStyle', 'ISO, YMD', true),
-		set_config('bytea_output', 'hex', true), set_config('row_security', 'off', true),
-		set_config('statement_timeout', '0', true), set_config('lock_timeout', '0', true),
-		set_config('idle_in_transaction_session_timeout', '0', true)`)
-	return err
-}
-
 // protection names each add-only table of the main database whose triggers or rights are not as the migrations
 // left them (FR-LED-03). A change that nobody has used yet is found here, before a record is changed.
 func protection(ctx context.Context, tx *sql.Tx) ([]Difference, error) {
@@ -546,152 +500,13 @@ func (v *mainView) ledgerTable(ctx context.Context, tx *sql.Tx, name string) (bo
 	if ok, err := v.table(ctx, tx, name); !ok || err != nil {
 		return false, err
 	}
-	got, err := columns(ctx, tx, "public."+name)
+	got, err := rowcheck.Columns(ctx, tx, "public."+name)
 	if err != nil {
 		return false, err
 	}
-	diffs := compareRows(name, &rowSet{columns: ledgerColumns[name]}, &rowSet{columns: got})
+	diffs := rowcheck.CompareRows(name, &rowSet{Columns: ledgerColumns[name]}, &rowSet{Columns: got})
 	v.shape = append(v.shape, diffs...)
 	return len(diffs) == 0, nil
-}
-
-// columns gives the columns of a table and their types.
-func columns(ctx context.Context, tx *sql.Tx, table string) (map[string]string, error) {
-	out := map[string]string{}
-	err := each(ctx, tx, func(rows *sql.Rows) error {
-		var name, typ string
-		if err := rows.Scan(&name, &typ); err != nil {
-			return err
-		}
-		out[name] = typ
-		return nil
-	}, `SELECT attname, format_type(atttypid, atttypmod) FROM pg_catalog.pg_attribute
-		WHERE attrelid = to_regclass($1) AND attnum > 0 AND NOT attisdropped`, table)
-	if err != nil {
-		return nil, fmt.Errorf("columns of %s: %w", table, err)
-	}
-	return out, nil
-}
-
-// row is one working row, each value as the database writes it in JSON.
-type row struct {
-	caseRef, key string
-	values       map[string]json.RawMessage
-}
-
-type rowSet struct {
-	columns map[string]string
-	rows    map[[2]string]row // by case and key
-	twice   []row             // a second row with the same case and key
-	unread  int               // rows with a value that cannot be read
-}
-
-func readRows(ctx context.Context, tx *sql.Tx, schema, table, caseColumn, keyColumn string) (*rowSet, error) {
-	s := &rowSet{rows: map[[2]string]row{}}
-	var err error
-	if s.columns, err = columns(ctx, tx, schema+"."+table); err != nil {
-		return nil, err
-	}
-	err = each(ctx, tx, func(rows *sql.Rows) error {
-		var raw []byte
-		if err := rows.Scan(&raw); err != nil {
-			return err
-		}
-		var r row
-		if err := json.Unmarshal(raw, &r.values); err != nil {
-			// A value nested deeper than can be read: the row is a difference, not the end of the comparison.
-			log.Printf("cms-auditor: a row of %s.%s cannot be read: %v", schema, table, err)
-			s.unread++
-			return nil
-		}
-		if caseColumn != "" {
-			r.caseRef = text(r.values[caseColumn])
-		}
-		if keyColumn != "" {
-			r.key = strings.TrimPrefix(text(r.values[keyColumn]), `\x`) // a bytea is written as \x and hex
-		}
-		id := [2]string{r.caseRef, r.key}
-		if _, ok := s.rows[id]; ok {
-			s.twice = append(s.twice, r)
-		} else {
-			s.rows[id] = r
-		}
-		return nil
-	}, `SELECT to_jsonb(r)::text FROM `+schema+`.`+table+` r`)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", table, err)
-	}
-	return s, nil
-}
-
-// text is a JSON value as it is shown: text as it is, anything else as JSON.
-func text(v json.RawMessage) string {
-	switch {
-	case v == nil:
-		return noColumn
-	case string(v) == "null":
-		return noValue
-	}
-	var s string
-	if v[0] == '"' && json.Unmarshal(v, &s) == nil {
-		return s
-	}
-	return string(v)
-}
-
-// compareRows names the rows and columns of found that are not as in want.
-func compareRows(table string, want, found *rowSet) []Difference {
-	var out []Difference
-	// The columns themselves: added, taken away, renamed or of another type.
-	for _, name := range union(want.columns, found.columns) {
-		right, have := want.columns[name], found.columns[name]
-		if right != have {
-			out = append(out, Difference{Table: table, What: whatChanged, Field: name,
-				Right: cmp.Or(right, noColumn), Found: cmp.Or(have, noColumn)})
-		}
-	}
-	whole := func(r row, what string) Difference {
-		return Difference{Table: table, Case: r.caseRef, Key: r.key, What: what}
-	}
-	for id, w := range want.rows {
-		f, ok := found.rows[id]
-		if !ok {
-			out = append(out, whole(w, whatMissing))
-			continue
-		}
-		for name := range want.columns {
-			if !bytes.Equal(w.values[name], f.values[name]) {
-				d := whole(w, whatChanged)
-				d.Field, d.Right, d.Found = name, text(w.values[name]), text(f.values[name])
-				out = append(out, d)
-			}
-		}
-	}
-	for id, f := range found.rows {
-		if _, ok := want.rows[id]; !ok {
-			out = append(out, whole(f, whatAdded))
-		}
-	}
-	for _, f := range found.twice {
-		out = append(out, whole(f, whatAdded))
-	}
-	if found.unread > 0 {
-		out = append(out, Difference{Table: table, What: whatChanged, Field: fieldRecord})
-	}
-	return out
-}
-
-func union(a, b map[string]string) []string {
-	var out []string
-	for k := range a {
-		out = append(out, k)
-	}
-	for k := range b {
-		if _, ok := a[k]; !ok {
-			out = append(out, k)
-		}
-	}
-	return out
 }
 
 // against compares the main database as read with the Auditor's blocks (own) and the rows built from them in
@@ -726,35 +541,27 @@ func (a *Auditor) against(ctx context.Context, tx *sql.Tx, schema string, own []
 		}
 		// A block of the Auditor's own copy is named by whoever wrote the rows of that copy.
 		bad = slices.DeleteFunc(bad, func(b ledger.Block) bool { return b.N <= n })
-		diffs = append(diffs, unworkable(bad, n)...)
+		diffs = append(diffs, rowcheck.BadBlocks(bad, n)...)
 	}
-	if err := fixSettings(ctx, tx); err != nil {
+	if err := rowcheck.FixSettings(ctx, tx); err != nil {
 		return nil, err
 	}
-	for _, t := range workingTables {
-		found := v.rows[t.name]
+	for _, t := range rowcheck.Tables {
+		found := v.rows[t.Name]
 		if found == nil {
 			continue // already a difference of the table itself
 		}
-		want, err := readRows(ctx, tx, schema, t.name, t.caseColumn, t.keyColumn)
+		want, err := rowcheck.ReadRows(ctx, tx, schema, t.Name, t.CaseColumn, t.KeyColumn)
 		if err != nil {
 			return nil, err
 		}
-		diffs = append(diffs, compareRows(t.name, want, found)...)
+		diffs = append(diffs, rowcheck.CompareRows(t.Name, want, found)...)
 	}
 	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT waiting`); err != nil {
 		return nil, err
 	}
-	sortDifferences(diffs)
+	rowcheck.Sort(diffs)
 	return diffs, nil
-}
-
-func sortDifferences(diffs []Difference) {
-	slices.SortFunc(diffs, func(a, b Difference) int {
-		return cmp.Or(cmp.Compare(a.Table, b.Table), cmp.Compare(a.Block, b.Block), cmp.Compare(a.Case, b.Case),
-			cmp.Compare(a.Key, b.Key), cmp.Compare(a.Field, b.Field), cmp.Compare(a.What, b.What),
-			cmp.Compare(a.Right, b.Right), cmp.Compare(a.Found, b.Found))
-	})
 }
 
 // compareBlocks names the blocks of the main server that are not the Auditor's. The two Merkle trees are walked
@@ -965,7 +772,7 @@ func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from
 		if err != nil {
 			return nil, err
 		}
-		if bad, err = writeUsers(ctx, tx, append(noCase, moreUsers...)); err != nil {
+		if bad, err = rowcheck.WriteUsers(ctx, tx, append(noCase, moreUsers...)); err != nil {
 			return nil, fmt.Errorf("expected rows: %w", err)
 		}
 	}
@@ -978,7 +785,7 @@ func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from
 		ref := one[0].CaseRef
 		one = append(one, moreOf[ref]...)
 		delete(moreOf, ref)
-		first, err := writeCase(ctx, tx, one, from)
+		first, err := rowcheck.WriteCase(ctx, tx, one, from)
 		bad = append(bad, first...)
 		one = one[:0]
 		return err
@@ -1006,7 +813,7 @@ func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from
 	}
 	for _, ref := range moreCases { // cases the Auditor holds no block of yet
 		if blocks := moreOf[ref]; blocks != nil {
-			first, err := writeCase(ctx, tx, blocks, from)
+			first, err := rowcheck.WriteCase(ctx, tx, blocks, from)
 			if err != nil {
 				return nil, fmt.Errorf("expected rows: %w", err)
 			}
@@ -1014,90 +821,6 @@ func (a *Auditor) writeRows(ctx context.Context, tx *sql.Tx, schema string, from
 		}
 	}
 	return bad, nil
-}
-
-// writeUsers writes the users of the blocks of no case. When that fails, the blocks are taken one by one and those
-// that cannot be taken are left out and returned.
-//
-// limit: then the users are worked out again for each block.
-func writeUsers(ctx context.Context, tx *sql.Tx, blocks []ledger.Block) (bad []ledger.Block, err error) {
-	why, err := attempt(ctx, tx, func() error { return users.WriteRows(ctx, tx, blocks) })
-	if err != nil || why == nil {
-		return nil, err
-	}
-	var good []ledger.Block
-	for _, b := range blocks {
-		next := append(slices.Clip(good), b)
-		why, err := attempt(ctx, tx, func() error { return users.WriteRows(ctx, tx, next) })
-		if err != nil {
-			return nil, err
-		}
-		if why != nil {
-			log.Printf("cms-auditor: the rows of record %d cannot be worked out: %v", b.N, why)
-			bad = append(bad, b)
-			continue
-		}
-		good = next
-	}
-	return bad, nil
-}
-
-// writeCase writes the rows of the blocks of one case above from. When that fails, the rows are written block by
-// block as far as they can be, and the first block that cannot be taken is returned: the later ones rest on it.
-func writeCase(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, from int64) ([]ledger.Block, error) {
-	why, err := attempt(ctx, tx, func() error { return workflow.WriteRows(ctx, tx, blocks, from) })
-	if err != nil || why == nil {
-		return nil, err
-	}
-	done := from
-	for i, b := range blocks {
-		why, err := attempt(ctx, tx, func() error { return workflow.WriteRows(ctx, tx, blocks[:i+1], done) })
-		if err != nil {
-			return nil, err
-		}
-		if why != nil {
-			log.Printf("cms-auditor: the rows of record %d cannot be worked out: %v", b.N, why)
-			return blocks[i : i+1], nil
-		}
-		done = max(done, b.N)
-	}
-	return nil, nil
-}
-
-// attempt runs do under a savepoint. why is not nil when what do works on cannot be worked out or stored: what do
-// wrote is then taken back and tx goes on. err is a fault of the run itself (the connection, the time limit).
-func attempt(ctx context.Context, tx *sql.Tx, do func() error) (why, err error) {
-	if _, err := tx.ExecContext(ctx, `SAVEPOINT record`); err != nil {
-		return nil, err
-	}
-	why = do()
-	if why == nil {
-		_, err = tx.ExecContext(ctx, `RELEASE SAVEPOINT record`)
-		return nil, err
-	}
-	// A database error other than of the values (22), a constraint (23) or a limit (54) is a fault.
-	var pg *pgconn.PgError
-	if ctx.Err() != nil || errors.As(why, &pg) && !slices.Contains([]string{"22", "23", "54"}, pg.Code[:2]) {
-		return nil, why
-	}
-	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT record; RELEASE SAVEPOINT record`); err != nil {
-		return nil, errors.Join(why, err)
-	}
-	return why, nil
-}
-
-// unworkable names the blocks whose rows cannot be worked out. One of the Auditor's own, up to n, is in its copy
-// for good. One above n waits on the main server and counts as added.
-func unworkable(blocks []ledger.Block, n int64) []Difference {
-	var out []Difference
-	for _, b := range blocks {
-		d := Difference{Table: tableBlocks, Block: b.N, Case: b.CaseRef, What: whatUnworkable, Field: fieldRecord}
-		if b.N > n {
-			d.What = whatAdded
-		}
-		out = append(out, d)
-	}
-	return out
 }
 
 // usable gives the history of the blocks of no case, and the blocks it rests on: one that cannot be worked out is
@@ -1121,8 +844,8 @@ func usable(blocks []ledger.Block) ([]ledger.Block, users.History) {
 }
 
 func clearRows(ctx context.Context, tx *sql.Tx, schema string) error {
-	for _, t := range workingTables {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+schema+`.`+t.name); err != nil {
+	for _, t := range rowcheck.Tables {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+schema+`.`+t.Name); err != nil {
 			return err
 		}
 	}

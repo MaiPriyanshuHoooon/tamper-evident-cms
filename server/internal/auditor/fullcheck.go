@@ -20,6 +20,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/rowcheck"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 )
 
@@ -142,7 +143,7 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 	// In a maintenance window the main server is not compared; the copy and the audit log still are checked.
 	paused := false
 	if len(copyDiffs) > 0 {
-		sortDifferences(copyDiffs)
+		rowcheck.Sort(copyDiffs)
 		res.Differences = copyDiffs
 	} else {
 		// Signed whether or not the main server matches (SDS §5.3 step 7), and kept even if it cannot be read.
@@ -153,7 +154,7 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		v, err := a.readMain(ctx, main, n, true)
 		if paused = errors.Is(err, errPaused); paused {
 			res.Differences = signatures
-			sortDifferences(res.Differences)
+			rowcheck.Sort(res.Differences)
 		} else if err != nil {
 			return fail(err)
 		} else {
@@ -174,8 +175,8 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 				return fail(err)
 			}
 			res.Waiting = int64(len(view.waiting))
-			res.Differences = append(append(append(diffs, rows...), signatures...), unworkable(unworked, n)...)
-			sortDifferences(res.Differences)
+			res.Differences = append(append(append(diffs, rows...), signatures...), rowcheck.BadBlocks(unworked, n)...)
+			rowcheck.Sort(res.Differences)
 		}
 	}
 
@@ -195,7 +196,7 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		loss = 0
 	}
 	res.Differences = append(res.Differences, logDiffs...)
-	sortDifferences(res.Differences)
+	rowcheck.Sort(res.Differences)
 
 	if err := lock(ctx, tx, lockRows); err != nil {
 		return fail(err)
@@ -205,8 +206,8 @@ func (a *Auditor) Check(ctx context.Context, main *sql.DB) (Result, error) {
 		if err := clearRows(ctx, tx, kept); err != nil {
 			return fail(err)
 		}
-		for _, t := range workingTables {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO `+kept+`.`+t.name+` SELECT * FROM `+rebuilt+`.`+t.name); err != nil {
+		for _, t := range rowcheck.Tables {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO `+kept+`.`+t.Name+` SELECT * FROM `+rebuilt+`.`+t.Name); err != nil {
 				return fail(err)
 			}
 		}

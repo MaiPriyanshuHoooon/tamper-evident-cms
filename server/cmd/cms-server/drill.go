@@ -14,11 +14,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/backup"
 	settings "github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/config"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/feed"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/rowcheck"
 )
 
 // drillConfig is the configuration file of the drill. The last four entries are those of cms-server.json; without
@@ -37,7 +37,7 @@ func restoreDrill(ctx context.Context, configPath, key, in, report, expected str
 		return err
 	}
 	return backup.Drill{DrillConfig: c.DrillConfig, Key: key, In: in, Report: report, Blocks: "ledger_blocks",
-		Expected: expected, AddOnly: db.MainAddOnly, Rows: auditor.CompareRestored, Compare: c.compare}.Run(ctx)
+		Expected: expected, AddOnly: db.MainAddOnly, Rows: rowcheck.CompareRestored, Compare: c.compare}.Run(ctx)
 }
 
 // compare asks the running Auditor for the signed count of every case of the restored copy. The backup is older

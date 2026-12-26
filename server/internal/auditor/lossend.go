@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/rowcheck"
 )
 
 // lossAtEnd returns n, the newest block of this server, when the differences say only that the main database lacks
@@ -32,7 +33,7 @@ func (a *Auditor) lossAtEnd(ctx context.Context, tx *sql.Tx, schema string, n in
 		switch {
 		case forGood(d):
 		case d.Table == tableBlocks && d.What == whatMissing && d.Block > k:
-		case slices.ContainsFunc(workingTables, func(t struct{ name, caseColumn, keyColumn string }) bool { return t.name == d.Table }):
+		case slices.ContainsFunc(rowcheck.Tables, func(t rowcheck.Table) bool { return t.Name == d.Table }):
 			// Judged below, against the rows of the blocks that are there.
 		default:
 			return 0, nil
@@ -48,16 +49,16 @@ func (a *Auditor) lossAtEnd(ctx context.Context, tx *sql.Tx, schema string, n in
 	if _, err := a.writeRows(ctx, tx, schema, 0, k, nil); err != nil {
 		return 0, err
 	}
-	if err := fixSettings(ctx, tx); err != nil {
+	if err := rowcheck.FixSettings(ctx, tx); err != nil {
 		return 0, err
 	}
 	same := true
-	for _, t := range workingTables {
-		want, err := readRows(ctx, tx, schema, t.name, t.caseColumn, t.keyColumn)
+	for _, t := range rowcheck.Tables {
+		want, err := rowcheck.ReadRows(ctx, tx, schema, t.Name, t.CaseColumn, t.KeyColumn)
 		if err != nil {
 			return 0, err
 		}
-		same = same && v.rows[t.name] != nil && len(compareRows(t.name, want, v.rows[t.name])) == 0
+		same = same && v.rows[t.Name] != nil && len(rowcheck.CompareRows(t.Name, want, v.rows[t.Name])) == 0
 	}
 	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT loss`); err != nil {
 		return 0, err

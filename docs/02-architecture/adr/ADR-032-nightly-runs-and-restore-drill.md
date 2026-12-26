@@ -31,6 +31,6 @@
 
 ## Added 2026-12-26: a forged backup must not pass the drill
 - **Context:** whoever has the public key and may write to the backup folder can make a file that opens and restores. Its SHA-256 stood only in the journal of the same server.
-- **Decision:** the job writes name, size and SHA-256 into its record, and `cms-server` puts them into the audit log as `backup.made`, which the Auditor server holds. The drill takes the expected SHA-256 (`-sha256`) and says in the report when none was given. It also looks at the add-only triggers of the copy and, for the main server, compares the rows with the ledger of the copy by the code of the Auditor's comparison.
+- **Decision:** the job writes name, size and SHA-256 into its record, and `cms-server` puts them into the audit log as `backup.made`, which the Auditor server holds. The drill takes the expected SHA-256 (`-sha256`) and says in the report when none was given. It also looks at the add-only triggers of the copy and, for the main server, compares the rows with the ledger of the copy by the code of the Auditor's comparison, which is in a package of its own (`internal/rowcheck`) without a key or Auditor code, so that the main server is not built with the Auditor's package (FR-AUD-01).
 - **Limits:** the SHA-256 is as good as the server was when the backup was made. A restart of `cms-server` tells the newest backup again. The Auditor server's own backups are not put into an audit log: their SHA-256 is noted by the person for that server.
 

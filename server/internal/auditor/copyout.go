@@ -17,6 +17,7 @@ import (
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/rowcheck"
 )
 
 // CopyOut writes the whole copy of the ledger into w, signed. It first checks its own copy (FR-AUD-11) and writes
@@ -44,7 +45,7 @@ func (a *Auditor) CopyOut(ctx context.Context, w io.Writer) (ledger.CopyStatemen
 	// A later withdrawal of a DSC is no change of the copy (D-62).
 	signatures = slices.DeleteFunc(signatures, func(d Difference) bool { return d.What == whatWithdrawn })
 	if faults = append(faults, signatures...); len(faults) > 0 {
-		sortDifferences(faults)
+		rowcheck.Sort(faults)
 		return fail(fmt.Errorf("the own copy of this server does not pass its check: block %d, %s %s. Nothing may be "+
 			"put back from it; run a full check and treat it as an incident", faults[0].Block, faults[0].Field, faults[0].What))
 	}

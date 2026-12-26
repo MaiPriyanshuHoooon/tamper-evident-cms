@@ -22,6 +22,7 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/merkle"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/rowcheck"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/storage"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
@@ -418,7 +419,7 @@ func (a *Auditor) verifyTables(ctx context.Context, main *sql.DB, caseRef string
 	if _, err := tx.ExecContext(ctx, `SELECT set_config('search_path', $1, true)`, rebuilt); err != nil {
 		return nil, nil, 0, "", err
 	}
-	bad, err := writeCase(ctx, tx, c.ofCase, 0)
+	bad, err := rowcheck.WriteCase(ctx, tx, c.ofCase, 0)
 	if err != nil {
 		return nil, nil, 0, "", fmt.Errorf("expected rows: %w", err)
 	}
@@ -433,7 +434,7 @@ func (a *Auditor) verifyTables(ctx context.Context, main *sql.DB, caseRef string
 	if now != steps {
 		return nil, nil, 0, "Not checked: a maintenance window opened or ended during the check.", nil
 	}
-	diffs = append(diffs, unworkable(bad, c.blocks)...)
+	diffs = append(diffs, rowcheck.BadBlocks(bad, c.blocks)...)
 	if loss, err = a.lossAtEnd(ctx, tx, rebuilt, c.blocks, view, diffs); err != nil {
 		return nil, nil, 0, "", err
 	}
@@ -454,7 +455,7 @@ func (a *Auditor) verifyTables(ctx context.Context, main *sql.DB, caseRef string
 // down as a check: a release counts on checks of the whole ledger. A full check is asked for.
 func (a *Auditor) alertCase(ctx context.Context, blocks int64, diffs []Difference, loss int64) error {
 	diffs = slices.Clone(diffs)
-	sortDifferences(diffs)
+	rowcheck.Sort(diffs)
 	tx, err := a.conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err

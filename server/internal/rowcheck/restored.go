@@ -1,4 +1,4 @@
-package auditor
+package rowcheck
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 
 // CompareRestored compares the case, item and user rows of a restored copy of the main database with what the
 // blocks of that copy give, for the restore drill. The rows are written and compared as the comparison of the
-// running Auditor does it (writeCase, writeUsers, compareRows), into a schema that is rolled back.
+// running Auditor does it (WriteCase, WriteUsers, CompareRows), into a schema that is rolled back.
 //
 // limit: the signatures are not checked here, and the blocks of the copy are the measure: the drill has checked
 // their chain and their receipts before.
@@ -25,8 +25,8 @@ func CompareRestored(ctx context.Context, conn *sql.DB) (string, error) {
 	if _, err := tx.ExecContext(ctx, `CREATE SCHEMA `+schema); err != nil {
 		return fail(err)
 	}
-	for _, t := range workingTables {
-		if _, err := tx.ExecContext(ctx, `CREATE TABLE `+schema+`.`+t.name+` (LIKE public.`+t.name+` INCLUDING ALL)`); err != nil {
+	for _, t := range Tables {
+		if _, err := tx.ExecContext(ctx, `CREATE TABLE `+schema+`.`+t.Name+` (LIKE public.`+t.Name+` INCLUDING ALL)`); err != nil {
 			return fail(err)
 		}
 	}
@@ -44,15 +44,15 @@ func CompareRestored(ctx context.Context, conn *sql.DB) (string, error) {
 		var first []ledger.Block
 		var err error
 		if one[0].CaseRef == "" {
-			first, err = writeUsers(ctx, tx, one)
+			first, err = WriteUsers(ctx, tx, one)
 		} else {
-			first, err = writeCase(ctx, tx, one, 0)
+			first, err = WriteCase(ctx, tx, one, 0)
 		}
 		bad, one = append(bad, first...), nil
 		return err
 	}
 	// Read on another connection than the one that writes.
-	err = each(ctx, conn, func(rows *sql.Rows) error {
+	err = Each(ctx, conn, func(rows *sql.Rows) error {
 		var b ledger.Block
 		if err := rows.Scan(&b.N, &b.CaseRef, &b.Envelope); err != nil {
 			return err
@@ -72,25 +72,25 @@ func CompareRestored(ctx context.Context, conn *sql.DB) (string, error) {
 		return fail(err)
 	}
 
-	if err := fixSettings(ctx, tx); err != nil {
+	if err := FixSettings(ctx, tx); err != nil {
 		return fail(err)
 	}
-	diffs := unworkable(bad, last)
+	diffs := BadBlocks(bad, last)
 	compared := 0
-	for _, t := range workingTables {
-		want, err := readRows(ctx, tx, schema, t.name, t.caseColumn, t.keyColumn)
+	for _, t := range Tables {
+		want, err := ReadRows(ctx, tx, schema, t.Name, t.CaseColumn, t.KeyColumn)
 		if err != nil {
 			return fail(err)
 		}
-		found, err := readRows(ctx, tx, "public", t.name, t.caseColumn, t.keyColumn)
+		found, err := ReadRows(ctx, tx, "public", t.Name, t.CaseColumn, t.KeyColumn)
 		if err != nil {
 			return fail(err)
 		}
-		compared += len(found.rows)
-		diffs = append(diffs, compareRows(t.name, want, found)...)
+		compared += len(found.Rows)
+		diffs = append(diffs, CompareRows(t.Name, want, found)...)
 	}
 	if len(diffs) > 0 {
-		sortDifferences(diffs)
+		Sort(diffs)
 		d := diffs[0]
 		return "compared: a difference was found", fmt.Errorf("the rows do not match the ledger: %d differences, the first in table %s, block %d, case %q, row %q, field %q (%s)",
 			len(diffs), d.Table, d.Block, d.Case, d.Key, d.Field, d.What)
