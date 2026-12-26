@@ -294,8 +294,12 @@ func (a *Auditor) verifyCopy(ctx context.Context, caseRef string) (c caseCopy, e
 	if err != nil {
 		return c, err
 	}
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return c, err
+	}
 	for _, j := range toSign {
-		if what := a.signatureFault(ctx, lists, history, j); what != "" {
+		if what := a.signatureFault(ctx, lists, history, keys, j); what != "" {
 			c.signatures = append(c.signatures, Difference{Table: tableBlocks, Block: j.n, Case: caseRef, What: what,
 				Field: fieldSignature})
 		}
@@ -320,7 +324,11 @@ func (a *Auditor) proveCase(ctx context.Context, caseRef string, c *caseCopy) er
 		c.proof = append(c.proof, Difference{Table: tableCopy, Block: block, Case: ref, What: whatChanged,
 			Field: "checkpoint", Right: root, Found: found})
 	}
-	signedHere, err := point.signedBy(a.key.Public())
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return err
+	}
+	signedHere, err := point.signedBy(keys)
 	if err != nil {
 		return err
 	}

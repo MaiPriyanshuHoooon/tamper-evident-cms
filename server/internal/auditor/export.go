@@ -6,8 +6,6 @@ package auditor
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -65,8 +63,11 @@ func (a *Auditor) CompareCheckpoint(ctx context.Context, file []byte) (Checkpoin
 	if err != nil {
 		return c, fmt.Errorf("auditor: checkpoint: %w", err)
 	}
-	sum := sha256.Sum256(msg)
-	if !ecdsa.VerifyASN1(a.key.Public(), sum[:], c.Sig) {
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return c, err
+	}
+	if !keys.Signed(msg, c.Sig, c.Size, c.Time) {
 		return c, errors.New("auditor: the signature of the file is not this server's: the file was changed, or the key is another one")
 	}
 	codes, err := a.codes(ctx, c.Size)

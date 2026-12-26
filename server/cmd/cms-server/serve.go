@@ -156,6 +156,12 @@ func watchReceipts(ctx context.Context, sender *feed.Sender) {
 func syncHolds(ctx context.Context, guard workflow.Guard) {
 	last := ""
 	for pause := time.Duration(0); wait(ctx, pause); pause = feedRetry {
+		// A change of the Auditor's key first: no answer signed with a new key is taken before it is saved.
+		if changed, err := guard.SyncKey(ctx); err != nil && !errors.Is(err, feed.ErrNoAnswer) && ctx.Err() == nil {
+			slog.Warn("the change of the Auditor's key was not saved", "err", err)
+		} else if changed {
+			slog.Info("the change of the Auditor's key was saved")
+		}
 		n, err := guard.SyncHolds(ctx)
 		if ctx.Err() != nil {
 			return
@@ -205,7 +211,7 @@ func send(ctx context.Context, sender *feed.Sender) {
 		case unreachable:
 			slog.Error("cms-server: Auditor cannot be reached or its answer cannot be used; blocks wait and are sent later", "err", err)
 		case held:
-			slog.Warn("cms-server: blocks wait without a receipt because of a hold; they get it after the release")
+			slog.Warn("cms-server: blocks wait without a receipt because of a hold, or of a change of the Auditor's key that waits to be signed")
 		case refused:
 			slog.Error("cms-server: the Auditor refuses a block; tell the Lab Manager and the Auditor", "err", err)
 		}

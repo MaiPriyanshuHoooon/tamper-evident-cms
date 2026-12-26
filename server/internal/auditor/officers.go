@@ -64,6 +64,7 @@ func (a *Auditor) Officers() http.Handler {
 	mux.HandleFunc("GET /receipts/{action}", a.getReceipt)
 	mux.HandleFunc("GET /releases/{case}", a.getRelease)
 	mux.HandleFunc("POST /alerts/report-mismatch", a.postMismatch)
+	mux.HandleFunc("GET /keys", a.getKeys)
 	return mux
 }
 
@@ -159,6 +160,17 @@ func (c *officeCall) send(v any) {
 	if _, err := c.w.Write(body); err != nil {
 		log.Printf("auditor: answer %s: %v", c.event.Action, err)
 	}
+}
+
+// sendNothing records the call and answers that there is nothing to give.
+func (c *officeCall) sendNothing() {
+	c.event.Result = "ok"
+	if err := c.a.logCall(context.WithoutCancel(c.r.Context()), c.event); err != nil {
+		log.Printf("auditor: an officer's call was not recorded in the audit log: %v", err)
+		http.Error(c.w, "the call could not be recorded", http.StatusInternalServerError)
+		return
+	}
+	c.w.WriteHeader(http.StatusNoContent)
 }
 
 // ioCaller takes the call only from an IO, who alone collects reports.

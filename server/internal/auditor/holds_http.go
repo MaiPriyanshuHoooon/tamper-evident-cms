@@ -155,7 +155,8 @@ func (a *Auditor) postSign(w http.ResponseWriter, r *http.Request) {
 	// The address names the incident, so the content must be of it.
 	p, known, err := a.readPrepared(r.Context(), a.conn, `content = $1`, body.Content)
 	// A text of a maintenance window is of no incident: its number is 0.
-	if err == nil && (!known || p.alert != alert || p.action != actionReleased && !isWindowAction(p.action)) {
+	if err == nil && (!known || p.alert != alert || p.action != actionReleased && !isWindowAction(p.action) &&
+		p.action != ledger.ActionKeyChanged) {
 		err = refusedf("this content is not the release of incident %d", alert)
 	}
 	if err == nil {

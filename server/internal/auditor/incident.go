@@ -6,8 +6,6 @@ package auditor
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -443,7 +441,7 @@ type prepared struct {
 
 // complete tells whether the block has every signature it needs.
 func (p prepared) complete() bool {
-	if p.action == actionReleased || isWindowAction(p.action) {
+	if p.action == actionReleased || isWindowAction(p.action) || p.action == ledger.ActionKeyChanged {
 		return len(p.signatures) == 2
 	}
 	return len(p.signatures) == 1
@@ -568,6 +566,9 @@ func (a *Auditor) Sign(ctx context.Context, content []byte, s ledger.Signature) 
 	if isWindowAction(p.action) {
 		return a.signWindow(ctx, p, s)
 	}
+	if p.action == ledger.ActionKeyChanged {
+		return a.signKeyChange(ctx, p, s)
+	}
 	if p.action == actionClockCompared {
 		return a.signClockRecord(ctx, p, s)
 	}
@@ -663,7 +664,11 @@ func (a *Auditor) placed(ctx context.Context, h Hold, action string) (prepared, 
 			return p, fmt.Errorf("auditor: %s: %w", action, err)
 		}
 	}
-	sig, err := a.key.sign(p.content)
+	key, err := a.signer(ctx)
+	if err != nil {
+		return p, err
+	}
+	sig, err := key.sign(p.content)
 	if err != nil {
 		return p, fmt.Errorf("auditor: sign %s: %w", action, err)
 	}
@@ -676,13 +681,9 @@ func (a *Auditor) placed(ctx context.Context, h Hold, action string) (prepared, 
 }
 
 // signedByServer tells whether the one signature of a hold.placed or hold.ended block is this server's.
-func (a *Auditor) signedByServer(e ledger.Envelope) bool {
-	if len(e.Signatures) != 1 {
-		return false
-	}
-	sig, err := base64.StdEncoding.DecodeString(e.Signatures[0].Sig)
-	sum := sha256.Sum256(e.Content)
-	return err == nil && ecdsa.VerifyASN1(a.key.Public(), sum[:], sig)
+func (a *Auditor) signedByServer(ctx context.Context, q querier, e ledger.Envelope) bool {
+	keys, err := a.keys(ctx, q)
+	return err == nil && len(e.Signatures) == 1 && keys.SignedBy(e.Content, e.Signatures[0], e.N)
 }
 
 // SystemBlocks returns the blocks that the main server must add to the ledger and that this server does not yet
@@ -704,6 +705,9 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 			return nil, err
 		}
 		placed, err := a.placed(ctx, h, actionHoldPlaced)
+		if errors.Is(err, errNoKey) {
+			continue // hold.placed is signed once the change of key is recorded
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -732,10 +736,13 @@ func (a *Auditor) SystemBlocks(ctx context.Context) ([]ledger.Signed, error) {
 			}
 			if ends {
 				end, err := a.placed(ctx, h, actionHoldEnded)
-				if err != nil {
+				switch {
+				case errors.Is(err, errNoKey): // signed once the change of key is recorded
+				case err != nil:
 					return nil, err
+				default:
+					blocks = slices.Insert(blocks, 1, end)
 				}
-				blocks = slices.Insert(blocks, 1, end)
 			}
 		}
 		for _, p := range blocks {
@@ -918,6 +925,20 @@ func (a *Auditor) endHold(ctx context.Context, tx *sql.Tx, b ledger.Block, h Hol
 // every hold block.
 func (a *Auditor) holdBlock(ctx context.Context, q reader, noCase []ledger.Block, b ledger.Block, e ledger.Envelope,
 	lists *auth.RevocationLists) error {
+	// A change of key brings in a key that this server has, and no other (ADR-049).
+	if actionName(e.Content) == ledger.ActionKeyChanged {
+		c, err := ledger.ReadKeyChange(b.Envelope)
+		var keys ledger.Keys
+		if err == nil {
+			if keys, err = a.keys(ctx, q); err != nil {
+				return err
+			}
+			err = a.ownChange(keys, c)
+		}
+		if err != nil {
+			return refuse(4, "%w", err)
+		}
+	}
 	_, err := a.madeHere(ctx, q, e)
 	var unknown *Refusal
 	if !errors.As(err, &unknown) {
@@ -931,13 +952,13 @@ func (a *Auditor) holdBlock(ctx context.Context, q reader, noCase []ledger.Block
 		return err
 	}
 	if serverSigned(actionName(e.Content)) {
-		if a.signedByServer(e) {
+		if a.signedByServer(ctx, q, e) {
 			return nil
 		}
 		return err
 	}
 	roles := []auth.Role{auth.Auditor}
-	if a := actionName(e.Content); a == actionReleased || isWindowAction(a) {
+	if a := actionName(e.Content); a == actionReleased || isWindowAction(a) || a == ledger.ActionKeyChanged {
 		roles = append(roles, auth.LabManager)
 	}
 	if len(e.Signatures) != len(roles) {

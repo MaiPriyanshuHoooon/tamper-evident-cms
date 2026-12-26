@@ -21,7 +21,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 const (
@@ -58,6 +61,9 @@ type Config struct {
 
 // Program is one running signing program. It is safe for concurrent use.
 type Program struct {
+	// learned is the Auditor's keys as far as a change of key was learned from it (keys.go).
+	learned atomic.Pointer[ledger.Keys]
+
 	cfg    Config
 	secret string // in the window's address
 

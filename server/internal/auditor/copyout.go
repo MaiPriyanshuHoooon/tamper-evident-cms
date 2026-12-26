@@ -117,7 +117,11 @@ func (a *Auditor) CopyOut(ctx context.Context, w io.Writer) (ledger.CopyStatemen
 	if err != nil {
 		return fail(err)
 	}
-	sig, err := a.key.sign(signed)
+	key, err := a.signer(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	sig, err := key.sign(signed)
 	if err != nil {
 		return fail(fmt.Errorf("sign: %w", err))
 	}

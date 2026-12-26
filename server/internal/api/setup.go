@@ -77,7 +77,7 @@ func SetupRoutes(cfg Config) []Route {
 
 func newSetup(cfg Config) *setup {
 	if cfg.Auditor == nil {
-		cfg.Auditor = feed.Offline(cfg.AuditorKey) // as Routes does
+		cfg.Auditor = feed.OfflineOn(cfg.DB, feed.Offline(cfg.AuditorKey)) // as Routes does
 	}
 	return &setup{cfg: cfg, accounts: cfg.accounts(), lists: &auth.RevocationLists{DB: cfg.DB},
 		prepared:   newHeld[preparedStep](preparedLife, preparedPerAddress, preparedAtOnce),

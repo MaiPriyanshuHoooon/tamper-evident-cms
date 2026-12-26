@@ -58,7 +58,7 @@ type Signed struct {
 
 // checkedPrefixes are the action name prefixes that only a package with its own check may write.
 var checkedPrefixes = []string{"user.", "acting.", "case.", "items.", "item.", "report.", "review.", "final.", "secret.", "record.", "comment.",
-	"hold.", "incident.", "maintenance.", "clock.", "revocation.", "erasure.", "account."}
+	"hold.", "incident.", "maintenance.", "clock.", "revocation.", "erasure.", "account.", "auditor."}
 
 // InsertBlockSQL is the one statement that inserts a block. The Auditor knows this text: in the main database's
 // command log, only this statement counts as the ledger record that a change of case or user data needs

@@ -5,6 +5,7 @@ package auditor
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
@@ -59,6 +60,11 @@ type Auditor struct {
 	// SecondDir is the second write-once store, mounted read-only (NFR-AVL-02). When set, it is checked with
 	// FilesDir.
 	SecondDir string
+	// The key before the newest, while it is still needed (F6.21, ADR-049): after a planned change OldKey, which
+	// signs until the change is recorded and the records before it; after a loss or theft only OldPublic. Set
+	// before use.
+	OldKey    *Key
+	OldPublic *ecdsa.PublicKey
 
 	memory      memory     // what is kept between records (kept.go)
 	mu          sync.Mutex // guards the probes, and the latest time seen
@@ -148,6 +154,18 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, lockReceive); err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: lock: %w", b.N, err)
 	}
+	keys, err := a.keys(ctx, tx)
+	if err != nil {
+		return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+	}
+	// A change of key counts for its own receipt. Only one that brings in a key of this server is looked at.
+	if actionName(e.Content) == ledger.ActionKeyChanged {
+		if c, err := ledger.ReadKeyChange(b.Envelope); err == nil && a.ownChange(keys, c) == nil {
+			if keys, err = a.keys(ctx, tx, c); err != nil {
+				return none, fmt.Errorf("auditor: receive block %d: %w", b.N, err)
+			}
+		}
+	}
 
 	stored, err := storedReceipt(ctx, tx, b.N)
 	switch {
@@ -181,7 +199,10 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		if held {
 			return none, ErrHeld
 		}
-		return a.giveReceipt(ctx, tx, b, keptLate)
+		if a.private(keys.At(b.N)) == nil {
+			return none, ErrHeld // it waits for the change of key to be signed
+		}
+		return a.giveReceipt(ctx, tx, keys, b, keptLate)
 	case !errors.Is(err, sql.ErrNoRows):
 		return none, fmt.Errorf("auditor: receive block %d: read the stored block: %w", b.N, err)
 	}
@@ -226,7 +247,7 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 		return none, fmt.Errorf("auditor: receive block %d: read its one-time ID: %w", b.N, err)
 	}
 
-	if old != nil && old.N == b.N && old.Verify(a.key.Public()) == nil {
+	if old != nil && old.N == b.N && old.Verify(keys.At(b.N)) == nil {
 		if old.Code != b.Code {
 			return none, refuse(1, "block %d is not the block that this server gave a receipt for", b.N)
 		}
@@ -289,8 +310,8 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 	if err := a.storeBlock(ctx, tx, b, e, received); err != nil {
 		return none, err
 	}
-	if !held {
-		r, err := a.giveReceipt(ctx, tx, b, late)
+	if !held && a.private(keys.At(b.N)) != nil {
+		r, err := a.giveReceipt(ctx, tx, keys, b, late)
 		if err == nil {
 			a.keepCase(so, b)
 		}
@@ -299,9 +320,12 @@ func (a *Auditor) receive(ctx context.Context, envelope []byte, mainClock time.T
 	if _, err := tx.ExecContext(ctx, `INSERT INTO held_blocks (n, late) VALUES ($1, $2)`, b.N, late); err != nil {
 		return none, fmt.Errorf("auditor: store block %d: %w", b.N, err)
 	}
-	if err := a.alertOnce(ctx, tx, alertHeldBlock, Difference{Table: tableBlocks, Block: b.N, Case: b.CaseRef,
-		What: whatAdded, Field: "hold", Found: hex.EncodeToString(b.Code[:])}); err != nil {
-		return none, err
+	// Without the key that counts the block only waits, as one of a held case does; that is no alert.
+	if held {
+		if err := a.alertOnce(ctx, tx, alertHeldBlock, Difference{Table: tableBlocks, Block: b.N, Case: b.CaseRef,
+			What: whatAdded, Field: "hold", Found: hex.EncodeToString(b.Code[:])}); err != nil {
+			return none, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: commit: %w", b.N, err)
@@ -328,8 +352,9 @@ func (a *Auditor) storeBlock(ctx context.Context, tx *sql.Tx, b ledger.Block, e 
 	return nil
 }
 
-// giveReceipt signs and stores the receipt of the stored block b, and commits tx.
-func (a *Auditor) giveReceipt(ctx context.Context, tx *sql.Tx, b ledger.Block, late bool) (ledger.Receipt, error) {
+// giveReceipt signs and stores the receipt of the stored block b, with the key that counts at its number, and
+// commits tx.
+func (a *Auditor) giveReceipt(ctx context.Context, tx *sql.Tx, keys ledger.Keys, b ledger.Block, late bool) (ledger.Receipt, error) {
 	var none ledger.Receipt
 	r := ledger.Receipt{
 		N: b.N, Code: b.Code, Alg: b.Alg, CaseRef: b.CaseRef, CaseSeq: b.CaseSeq,
@@ -339,7 +364,7 @@ func (a *Auditor) giveReceipt(ctx context.Context, tx *sql.Tx, b ledger.Block, l
 	if err != nil {
 		return none, fmt.Errorf("auditor: receipt for block %d: %w", b.N, err)
 	}
-	if r.Sig, err = a.key.sign(signed); err != nil {
+	if r.Sig, err = a.private(keys.At(b.N)).sign(signed); err != nil {
 		return none, fmt.Errorf("auditor: sign receipt for block %d: %w", b.N, err)
 	}
 	return a.keepReceipt(ctx, tx, b, r)
@@ -361,14 +386,25 @@ func (a *Auditor) keepReceipt(ctx context.Context, tx *sql.Tx, b ledger.Block, r
 	if err := tx.Commit(); err != nil {
 		return none, fmt.Errorf("auditor: receive block %d: commit: %w", b.N, err)
 	}
+	if actionName(envelopeContent(b)) == ledger.ActionKeyChanged {
+		a.askFullCheck() // which signs a checkpoint with the new key
+	}
 	if r.Late {
 		log.Printf("cms-auditor: alert: block %d was stored and marked late", b.N)
 	}
 	return r, nil
 }
 
+func envelopeContent(b ledger.Block) []byte {
+	e, err := ledger.ParseEnvelope(b.Envelope)
+	if err != nil {
+		return nil // a stored block was parsed when it was received
+	}
+	return e.Content
+}
+
 // storedReceipt returns the receipt already given for block n, or sql.ErrNoRows.
-func storedReceipt(ctx context.Context, tx *sql.Tx, n int64) (ledger.Receipt, error) {
+func storedReceipt(ctx context.Context, tx execer, n int64) (ledger.Receipt, error) {
 	r := ledger.Receipt{N: n}
 	var code []byte
 	var caseRef sql.NullString

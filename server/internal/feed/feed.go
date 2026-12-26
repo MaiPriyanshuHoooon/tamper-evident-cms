@@ -55,7 +55,7 @@ func (r *refusal) Unwrap() error { return ErrRefused }
 
 // ErrHeld is in the error when the Auditor keeps a block without a receipt because
 // its case, or the whole ledger, is on hold (423). The blocks behind it are sent.
-var ErrHeld = errors.New("feed: the Auditor gives no receipt during the hold")
+var ErrHeld = errors.New("feed: the Auditor gives no receipt for now: a hold, or a change of its key that waits to be signed")
 
 // ClientTLS is the main server's TLS set-up towards the Auditor: TLS 1.3, its
 // own certificate, and no server but the Auditor's certificate, named by its SHA-256.
@@ -258,7 +258,11 @@ func (s *Sender) heldFor(ctx context.Context, b ledger.Block) (*ledger.Receipt, 
 	}
 	copy(r.Code[:], code)
 	r.Time = r.Time.UTC()
-	if len(code) != len(r.Code) || r.Verify(s.auditorKey) != nil {
+	keys, err := s.Keys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(code) != len(r.Code) || r.Verify(keys.At(b.N)) != nil {
 		slog.Error("feed: a stored receipt is not the Auditor's; the block is sent again", "block", b.N)
 		return nil, nil
 	}
@@ -399,15 +403,19 @@ func (s *Sender) post(ctx context.Context, b ledger.Block, own *ledger.Receipt) 
 	}
 	// b.Code is the code saved with the block. A receipt for other bytes means
 	// the stored block was changed after it was saved.
-	if err := s.checkReceipt(r, b); err != nil {
+	keys, err := s.Keys(ctx)
+	if err != nil {
+		return r, err
+	}
+	if err := checkReceipt(keys, r, b); err != nil {
 		return r, err
 	}
 	return r, nil
 }
 
 // checkReceipt refuses a receipt that the Auditor did not sign, or that is not the receipt of block b.
-func (s *Sender) checkReceipt(r ledger.Receipt, b ledger.Block) error {
-	if err := r.Verify(s.auditorKey); err != nil {
+func checkReceipt(keys ledger.Keys, r ledger.Receipt, b ledger.Block) error {
+	if err := r.Verify(keys.At(b.N)); err != nil {
 		return err
 	}
 	if r.N != b.N || r.Code != b.Code || r.CaseRef != b.CaseRef || r.CaseSeq != b.CaseSeq {

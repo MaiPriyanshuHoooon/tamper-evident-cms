@@ -576,7 +576,7 @@ Also on the Auditor server, if the Auditor's pages are used (section 10.2):
 - Keep a sealed copy of the lock PIN key with the emergency account. If it is lost, the stored lock PINs cannot be read.
 - If the one-time code key is lost, no officer can sign in until each authenticator is set up again.
 - Keep a sealed copy of the Auditor's one-time code key. It is **not** in the Auditor's backup. Without it the Auditor cannot sign in after a restore, and nothing can yet set the account up again.
-- The documents do not say how to back up the one-time code key of Server 1, or how to change any key.
+- The documents do not say how to back up the one-time code key of Server 1, or how to change any key other than the Auditor signing key (section 9a).
 
 **Keys of the database backups**
 The server holds only the key that locks a backup. The key that opens it is kept off the server.
@@ -628,6 +628,32 @@ Print these at installation and have them signed. A court needs them, and must n
 - **Never send the paper with a court package.** A person who checks a package must get it apart from the package. A paper that travels with a package proves nothing.
 - The reader can also take the root certificate from the CCA itself and work out its fingerprint. The paper's line for the root must match it.
 - A new release has new program fingerprints. Keep the old sheets with the packages made under them.
+
+### 9a. Changing the Auditor server's key
+Do this by plan every few years (the organisation decides: ______), and at once after the key is lost or stolen.
+
+On the Auditor server, as the administrator:
+```
+cd /etc/cms-auditor
+sudo /opt/cms/cms-auditor new-key auditor-signing-2.key
+```
+It writes the private key, mode 0600, and the public half `auditor-signing-2.key.pub`, and prints the fingerprint. Give the private key to the account that runs `cms-auditor`. It never leaves this server.
+
+Change the configuration of `cms-auditor`:
+
+| Case | `signing_key` | The entry for the key before |
+|---|---|---|
+| Planned change | the new private key | `old_signing_key`: the old private key |
+| Old key lost or stolen | the new private key | `old_public_key`: the old **public** key (`auditor-signing.pub`) |
+
+- Start `cms-auditor` again. Both officers then sign the change (user guide, section 6).
+- After a planned change is recorded, replace `old_signing_key` by `old_public_key`, and destroy or seal the old private key.
+- After a second change, the entry names only the key before the newest.
+- `auditor_key` of `cms-server` stays the **first** key. Do not change it, with one exception: to run `put-back` after a change for a lost or stolen key, set it to the **new** public key.
+- **Never remove the entry for the key before.** Without it `cms-auditor` refuses to start on records of that key.
+- Add a new line to the paper of fingerprints, with the date. Keep the old line. After a theft, write beside the old line the date from which it is no longer to be trusted.
+- Officers' computers: after a planned change nothing is needed. After a loss or theft carry the new public key to each computer and give it with `-auditor-key`.
+- Keep a sealed copy of the new private key, as of the first one.
 
 ## 10. Evidence storage and the Auditor server
 

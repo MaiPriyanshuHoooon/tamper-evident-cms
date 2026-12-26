@@ -156,7 +156,20 @@ func (d Drill) check(ctx context.Context, r *drillResult) (err error) {
 	if err := ledger.CheckTable(ctx, conn, "public."+d.Blocks); err != nil {
 		return err
 	}
-	if err := checkReceipts(ctx, conn, d.Blocks, auditorKey); err != nil {
+	// The changes of key are in the restored ledger itself (ADR-049).
+	query := ledger.MainKeys
+	if d.Blocks == "blocks" {
+		query = ledger.AuditorKeys
+	}
+	changes, err := ledger.ReadKeyChanges(ctx, conn, query)
+	var keys ledger.Keys
+	if err == nil {
+		keys, err = ledger.KeysFrom(auditorKey, changes, true)
+	}
+	if err != nil {
+		return err
+	}
+	if err := checkReceipts(ctx, conn, d.Blocks, keys); err != nil {
 		return err
 	}
 	if d.AuditLog != nil {
@@ -239,7 +252,7 @@ func restore(ctx context.Context, database string, f *os.File, private *ecdh.Pri
 
 // checkReceipts checks every receipt against its block and the Auditor's key. A block without one waits for it
 // and is no fault. The blocks have passed CheckTable, so their codes are those of their bytes.
-func checkReceipts(ctx context.Context, conn *sql.DB, blocks string, key *ecdsa.PublicKey) error {
+func checkReceipts(ctx context.Context, conn *sql.DB, blocks string, keys ledger.Keys) error {
 	rows, err := conn.QueryContext(ctx, `SELECT r.n, r.alg, r.code, r.received_at, r.late, r.sig, b.code, b.case_ref, b.case_seq
 		FROM public.receipts r LEFT JOIN public.`+blocks+` b ON b.n = r.n ORDER BY r.n`)
 	if err != nil {
@@ -259,7 +272,7 @@ func checkReceipts(ctx context.Context, conn *sql.DB, blocks string, key *ecdsa.
 		}
 		copy(r.Code[:], code)
 		r.CaseRef, r.CaseSeq, r.Time = caseRef.String, caseSeq.Int64, r.Time.UTC()
-		if err := r.Verify(key); err != nil {
+		if err := r.Verify(keys.At(r.N)); err != nil {
 			return fmt.Errorf("block %d: its receipt: %w", r.N, err)
 		}
 	}

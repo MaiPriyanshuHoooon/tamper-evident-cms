@@ -255,9 +255,14 @@ func checkRules(ctx context.Context, tx *sql.Tx, blocks []ledger.Block, roots *x
 		after, hold := holdStep(s, b.Content, b.Envelope)
 		if hold {
 			err := checkHold(ctx, b.Content.Action, b.Content.Actor, b.Envelope, h, b.N, roots, lists)
-			if err == nil && (reached && b.Content.Action == actionHoldPlaced || b.Content.Action == actionHoldEnded) &&
-				(len(b.Envelope.Signatures) != 1 || !auditor.SignedByAuditor(b.Envelope.Content, b.Envelope.Signatures[0])) {
-				err = errors.New("not signed by the Auditor server")
+			if err == nil && (reached && b.Content.Action == actionHoldPlaced || b.Content.Action == actionHoldEnded) {
+				signed := false
+				if len(b.Envelope.Signatures) == 1 {
+					signed, err = auditor.SignedByAuditor(ctx, b.Envelope.Content, b.Envelope.Signatures[0], b.N)
+				}
+				if err == nil && !signed {
+					err = errors.New("not signed by the Auditor server")
+				}
 			}
 			if err != nil {
 				return fail(failedCheck{what: "a hold block", block: b.N, cause: err})

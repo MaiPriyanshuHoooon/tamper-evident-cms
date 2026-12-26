@@ -596,6 +596,19 @@ After you sign here, on the incident page or under **Time comparison**, the mess
 
 A window cannot be opened while a case is on hold, while an earlier window is not closed, or for a time that has passed.
 
+### Change of the Auditor server's key (Auditor and Lab Manager)
+Used every few years by plan, and after the key was lost or stolen.
+
+1. The person for the Auditor server makes the new key and starts the server with it (installation guide, section 9a).
+2. The Auditor opens **Maintenance** on the Auditor server's pages. The card **Signing keys** shows each key, the records it counts for, and the fingerprint of the new key. Write that fingerprint on the installation paper.
+3. The Auditor selects **Sign the change of key with DSC**. After a loss or theft, choose the reason first.
+4. The Lab Manager opens **Alerts** on the main server. The card **Signing keys of the Auditor server** shows the new fingerprint. Compare it with the paper, tick, and select **Sign with DSC**.
+5. The main server saves the change within a few seconds. The card then shows both keys and their records.
+- Receipts and court packages made before the change still pass.
+- After a **planned** change, officers' computers need nothing. Either fingerprint passes a court package.
+- After a **loss or theft**, each officer's computer needs the new key. Until then it warns and accepts nothing from the new key. A court package made afterwards passes only with the new fingerprint.
+- While the old key is lost, records are saved but get no receipt, so no report is released or exported.
+
 ### Monthly comparison of the clock (Auditor)
 1. From the 1st to the 7th, the pages remind you when last month has no record.
 2. Open **Time comparison**. Write where you read the time, and the time read there. At the same moment select **Note the server time now**.

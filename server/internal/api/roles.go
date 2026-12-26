@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/users"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
@@ -44,11 +45,12 @@ var roleWords = map[string]string{
 	"review.returned":      "Return items from the technical review",
 	"secret.revealed":      "Reveal the lock PIN of an own item",
 
-	"clock.compared":     "Record the monthly comparison of the clock",
-	"hold.released":      "Release a hold",
-	"incident.restored":  "Write an incident record",
-	"maintenance.closed": "End a maintenance window",
-	"maintenance.opened": "Open a maintenance window",
+	"clock.compared":      "Record the monthly comparison of the clock",
+	"auditor.key_changed": "Change the Auditor server's key",
+	"hold.released":       "Release a hold",
+	"incident.restored":   "Write an incident record",
+	"maintenance.closed":  "End a maintenance window",
+	"maintenance.opened":  "Open a maintenance window",
 
 	"GET /api/me":                            "Sign in and out",
 	"POST /api/sign-out":                     "Sign in and out",
@@ -216,6 +218,7 @@ func twoPersonRules() []twoPersons {
 		{What: "Bring in a list of cancelled DSCs", First: auth.SuperAdmin, Then: []auth.Role{auth.LabManager}, Actions: []string{}},
 		hold("Release a hold", "hold.released"),
 		hold("Open or end a maintenance window", "maintenance.opened", "maintenance.closed"),
+		hold("Change the Auditor server's key", ledger.ActionKeyChanged),
 		ofCase("Order the erasure of the files of a case", "erasure.ordered", auth.TeamLead),
 		ofCase("Change the Investigating Officer", "case.io_changed", auth.IO),
 		ofCase("Change the analyst of an item after receipt", "item.reassigned", auth.Analyst, auth.Analyst),

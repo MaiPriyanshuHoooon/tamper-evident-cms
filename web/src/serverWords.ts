@@ -128,6 +128,7 @@ export const SERVER_SENTENCES = [
   m("Appoint an acting Lab Manager"),
   m("Appoint an acting Team Lead"),
   m("Open or end a maintenance window"),
+  m("Change the Auditor server's key"),
   m("Change the analyst of an item after receipt"),
   m("Correct what identifies a device"),
   m("Bring in a list of cancelled DSCs"),

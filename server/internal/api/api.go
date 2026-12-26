@@ -88,7 +88,7 @@ var userChangers = []auth.Role{auth.SuperAdmin, auth.LabManager, auth.Auditor}
 // server calls it once.
 func Routes(cfg Config) []Route {
 	if cfg.Auditor == nil {
-		cfg.Auditor = feed.Offline(cfg.AuditorKey)
+		cfg.Auditor = feed.OfflineOn(cfg.DB, feed.Offline(cfg.AuditorKey))
 	}
 	a := &actions{cfg: cfg, lists: &auth.RevocationLists{DB: cfg.DB}}
 	up := &uploads{cfg: cfg}

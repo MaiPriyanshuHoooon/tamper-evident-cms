@@ -218,6 +218,7 @@ const ACTIONS: Record<string, string> = {
   "user.proposed": "Proposal of a user change", "user.confirmed": "Confirmation of a user change",
   "hold.placed": "Hold placed", "incident.restored": "Original restored", "hold.released": "Hold released", "hold.ended": "Hold ended by itself, signatures missing",
   "maintenance.opened": "Maintenance window opened", "maintenance.closed": "Maintenance window closed",
+  "auditor.key_changed": "Auditor's signing key changed",
   "clock.compared": "Clock compared with Indian Standard Time",
 };
 const actionWords = (action: string) => ACTIONS[action] ?? action.replaceAll(".", " ").replaceAll("_", " ");

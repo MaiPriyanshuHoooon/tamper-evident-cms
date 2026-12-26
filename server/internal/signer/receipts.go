@@ -41,6 +41,7 @@ const (
 	receiptFalse    = "The answer of the Auditor server could not be trusted."
 	receiptDiffers  = "The record that the Auditor holds is not what you signed."
 	receiptNotAsked = "The program can ask only while your token is unlocked. Sign in with the same token."
+	keyReplaced     = "The Auditor server's signing key was replaced. This computer needs the new key: ask for it to be set up."
 )
 
 // awaited is one signed record whose receipt has not been seen.
@@ -246,7 +247,20 @@ func (p *Program) askReceipt(a *awaited, chain []*x509.Certificate) (n int64, pr
 	case status != http.StatusOK:
 		return 0, auditorAway, false
 	}
-	n, hash, err := checkReceipt(body, p.cfg.Auditor.Key)
+	keys, err := p.auditorKeys()
+	var hash [32]byte
+	if err == nil {
+		n, hash, err = checkReceipt(body, keys)
+	}
+	if err != nil { // the Auditor may have changed its key
+		var learned error
+		if keys, learned = p.learnKeys(chain); learned == nil {
+			n, hash, err = checkReceipt(body, keys)
+		} else if errors.Is(learned, ledger.ErrNewKeyNeeded) {
+			slog.Error("signer: the Auditor's key was replaced after a loss or theft", "err", learned)
+			return 0, keyReplaced, true
+		}
+	}
 	switch {
 	case err != nil:
 		slog.Error("signer: the Auditor's receipt was refused", "err", err)
@@ -258,12 +272,12 @@ func (p *Program) askReceipt(a *awaited, chain []*x509.Certificate) (n int64, pr
 }
 
 // checkReceipt takes a block and its receipt and gives the block's number and the SHA-256 of what was signed.
-func checkReceipt(body []byte, key *ecdsa.PublicKey) (int64, [32]byte, error) {
+func checkReceipt(body []byte, keys ledger.Keys) (int64, [32]byte, error) {
 	var sent sentBlock
 	if err := json.Unmarshal(body, &sent); err != nil {
 		return 0, [32]byte{}, err
 	}
-	e, _, err := receipted(sent, key)
+	e, _, err := receipted(sent, keys.At(sent.Receipt.N))
 	if err != nil {
 		return 0, [32]byte{}, err
 	}

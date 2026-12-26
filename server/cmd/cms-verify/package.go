@@ -44,9 +44,9 @@ func partLimit(name string) uint64 {
 	switch {
 	case folder == "files" && name != folder:
 		return maxReport
-	case folder == "blocks" || folder == "users":
+	case folder == "blocks" || folder == "users" || folder == "keys" && strings.HasSuffix(name, ".json"):
 		return ledger.MaxEnvelopeBytes
-	case folder == "receipts" || folder == "certificates" || strings.HasSuffix(name, ".sig") ||
+	case folder == "receipts" || folder == "certificates" || folder == "keys" || strings.HasSuffix(name, ".sig") ||
 		name == courtpkg.CheckpointFile || name == courtpkg.KeyFile:
 		return maxSmall
 	}

@@ -58,7 +58,8 @@ const usage = `usage:
                                    restore a backup into an empty database, check it and write the report
   cms-auditor copy-out -config <file> <new file>
                                    write the copy of the ledger, signed, for cms-server put-back on a restored
-                                   main server`
+                                   main server
+  cms-auditor new-key <new file>   make a new signing key, for a change of key`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -103,6 +104,8 @@ func run(args []string) error {
 		return backupCommand(flags, args[1:])
 	case "copy-out":
 		return copyOutCommand(context.Background(), flags, args[1:])
+	case "new-key":
+		return newKeyCommand(context.Background(), args[1:])
 	}
 	return errors.New(usage)
 }
@@ -158,14 +161,18 @@ type config struct {
 	// certificate (FR-GW-01). Both or neither.
 	GatewayListen      string `json:"gateway_listen"`
 	GatewayFingerprint string `json:"gateway_fingerprint"`
-	Database           string `json:"database"`         // signs in as cms_auditor
-	SigningKey         string `json:"signing_key"`      // PKCS#8 PEM, ECDSA P-256
-	TLSCert            string `json:"tls_cert"`         // PEM
-	TLSKey             string `json:"tls_key"`          // PEM
-	MainFingerprint    string `json:"main_fingerprint"` // SHA-256 of the main server's certificate (DER), hex
-	Roots              string `json:"roots"`            // PEM, the root certificates of officers' DSCs
-	MainDatabase       string `json:"main_database"`    // URL of the main database, as cms_auditor_ro
-	CRLDir             string `json:"crl_dir"`          // folder of revocation lists, DER, *.crl
+	Database           string `json:"database"`    // signs in as cms_auditor
+	SigningKey         string `json:"signing_key"` // PKCS#8 PEM, ECDSA P-256
+	// The key before signing_key, while it is needed (ADR-049): for a planned change its private key, after a loss
+	// or theft its public key (PEM). At most one of the two.
+	OldSigningKey   string `json:"old_signing_key"`
+	OldPublicKey    string `json:"old_public_key"`
+	TLSCert         string `json:"tls_cert"`         // PEM
+	TLSKey          string `json:"tls_key"`          // PEM
+	MainFingerprint string `json:"main_fingerprint"` // SHA-256 of the main server's certificate (DER), hex
+	Roots           string `json:"roots"`            // PEM, the root certificates of officers' DSCs
+	MainDatabase    string `json:"main_database"`    // URL of the main database, as cms_auditor_ro
+	CRLDir          string `json:"crl_dir"`          // folder of revocation lists, DER, *.crl
 	// What the live alert expects (SDS §6): this server's address as the main server sees it, and
 	// each Super Admin's database account with the address of its computer.
 	AuditorAddress string            `json:"auditor_address"`
@@ -247,10 +254,14 @@ func checkScreens(path string, c config) error {
 	if fi, err := os.Stat(c.Web); err != nil || !fi.IsDir() {
 		return fmt.Errorf("configuration %s: web: %s must be an existing folder", path, c.Web)
 	}
-	return settings.NotServed(c.Web, []settings.Entry{
+	keys := []settings.Entry{}
+	if c.OldSigningKey != "" {
+		keys = append(keys, settings.Entry{Name: "old_signing_key", Path: c.OldSigningKey})
+	}
+	return settings.NotServed(c.Web, append(keys, []settings.Entry{
 		{Name: "signing_key", Path: c.SigningKey}, {Name: "tls_key", Path: c.TLSKey}, {Name: "totp_key", Path: c.TOTPKey},
 		{Name: "storage", Path: c.Storage}, {Name: "the configuration file", Path: path},
-	})
+	}...))
 }
 
 // pages is the server of the Auditor's own pages: nil when they are not set up. It asks no client certificate.
@@ -366,6 +377,12 @@ func serve(ctx context.Context, path string) error {
 	}
 	defer mainDB.Close()
 	aud := newAuditor(c, conn, key, roots)
+	if err := oldKeys(c, aud); err != nil {
+		return err
+	}
+	if err := aud.CheckKeys(ctx); err != nil {
+		return err
+	}
 	if c.SecondStorage == "" {
 		log.Print("cms-auditor: warning: second_storage is not set: nothing watches the nightly copy of the evidence files")
 	}

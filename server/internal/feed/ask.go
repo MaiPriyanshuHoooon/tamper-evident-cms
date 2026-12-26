@@ -46,7 +46,7 @@ func (s *Sender) CaseCount(ctx context.Context, caseRef string) (ledger.CaseCoun
 	if err := json.Unmarshal(body, &c); err != nil {
 		return fail(fmt.Errorf("the answer is not a signed count: %w", err))
 	}
-	if err := c.Verify(s.auditorKey); err != nil {
+	if err := s.verifyNow(ctx, c.Verify); err != nil {
 		return fail(err)
 	}
 	if c.CaseRef != caseRef || c.Nonce != nonce {

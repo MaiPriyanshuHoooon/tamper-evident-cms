@@ -84,6 +84,9 @@ func (a *Auditor) Screens(cfg ScreensConfig) (http.Handler, error) {
 	add("GET", "/api/clock-records", true, read(a.pageClockRecords))
 	add("POST", "/api/clock-records/prepare", false, a.postClockRecord)
 	add("POST", "/api/clock-records/sign", false, a.signClockPage)
+	add("GET", "/api/keys", true, read(a.pageKeys))
+	add("POST", "/api/keys/prepare", false, a.postKeyChange)
+	add("POST", "/api/keys/sign", false, a.signKeyPage)
 	add("GET", "/api/audit", true, read(a.pageAudit))
 	add("GET", "/api/report", false, a.getReport) // making a report is on record
 	handler, err := api.Serve(routes, accounts)

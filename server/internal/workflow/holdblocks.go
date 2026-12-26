@@ -33,6 +33,8 @@ var holdSigners = map[string][]auth.Role{
 	actionHoldReleased:    {auth.Auditor, auth.LabManager},
 	actionWindowOpened:    {auth.Auditor, auth.LabManager},
 	actionWindowClosed:    {auth.Auditor, auth.LabManager},
+	// The change of the Auditor server's key (F6.21, ADR-049): the same two persons.
+	ledger.ActionKeyChanged: {auth.Auditor, auth.LabManager},
 }
 
 // HoldActions lists the actions of holdSigners, sorted.
@@ -105,7 +107,8 @@ func checkWholeHold(ctx context.Context, b ledger.Block, h users.History, roots 
 		return err
 	}
 	switch c.Action {
-	case actionHoldPlaced, actionHoldEnded, actionIncidentRestore, actionHoldReleased, actionWindowOpened, actionWindowClosed, actionClockCompared:
+	case actionHoldPlaced, actionHoldEnded, actionIncidentRestore, actionHoldReleased, actionWindowOpened, actionWindowClosed, actionClockCompared,
+		ledger.ActionKeyChanged:
 		return checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
 	}
 	return nil
@@ -158,6 +161,53 @@ func (g Guard) SyncHolds(ctx context.Context) (int, error) {
 	return saved, nil
 }
 
+// checkKeyChange refuses a change of key that does not replace the key this server takes now.
+func (g Guard) checkKeyChange(ctx context.Context, next ledger.Block) error {
+	change, err := ledger.ReadKeyChange(next.Envelope)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrWrongKind, err)
+	}
+	keys, err := g.Auditor.Keys(ctx)
+	if err != nil {
+		return err
+	}
+	if !change.Old.Equal(keys.Last()) {
+		return fmt.Errorf("%w: the change of key does not replace the key that counts now", ErrWrongKind)
+	}
+	return nil
+}
+
+// SyncKey saves the change of the Auditor's key that both have signed, if one waits (F6.21, ADR-049). It asks
+// nothing that needs the Auditor's signature: after a loss or theft no answer of the new key is taken before this.
+func (g Guard) SyncKey(ctx context.Context) (bool, error) {
+	fail := func(err error) (bool, error) {
+		return false, fmt.Errorf("workflow: change of the Auditor's key: %w", err)
+	}
+	change, err := g.Auditor.KeyChangeBlock(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if change == nil {
+		return false, nil
+	}
+	lists, err := g.Lists.Loaded(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	var head blockHead
+	if err := json.Unmarshal(change.Content, &head); err != nil {
+		return fail(err)
+	}
+	if head.Action != ledger.ActionKeyChanged {
+		return fail(fmt.Errorf("%w: %q", ErrWrongKind, head.Action))
+	}
+	saved, err := g.saveHoldBlock(ctx, lists, *change)
+	if err != nil {
+		return fail(err)
+	}
+	return saved, nil
+}
+
 // holdKey names what a later block stands on: a hold, by the alert it came from and its case, empty for the whole
 // ledger; or a maintenance window, whose closing stands on its opening. A text of neither stands alone, by its ID.
 type holdKey struct {
@@ -205,9 +255,6 @@ func (g Guard) saveHoldBlock(ctx context.Context, lists *auth.RevocationLists, s
 	if there {
 		return false, nil
 	}
-	if serverSigned(c.Action) && (len(s.Signatures) != 1 || !g.Auditor.SignedByAuditor(s.Content, s.Signatures[0])) {
-		return false, fmt.Errorf("%w: %s is not signed by the Auditor server", auth.ErrSigner, c.Action)
-	}
 	check := func(ctx context.Context, tx *sql.Tx, next ledger.Block) error {
 		if _, err := cases.ReadBlock(next); next.CaseRef != "" && err != nil {
 			return err
@@ -220,7 +267,23 @@ func (g Guard) saveHoldBlock(ctx context.Context, lists *auth.RevocationLists, s
 		if err != nil {
 			return err
 		}
-		// Also refuses every action that is not one of the three.
+		if serverSigned(c.Action) {
+			signed := false
+			if len(s.Signatures) == 1 {
+				if signed, err = g.Auditor.SignedByAuditor(ctx, s.Content, s.Signatures[0], next.N); err != nil {
+					return err
+				}
+			}
+			if !signed {
+				return fmt.Errorf("%w: %s is not signed by the Auditor server", auth.ErrSigner, c.Action)
+			}
+		}
+		if c.Action == ledger.ActionKeyChanged {
+			if err := g.checkKeyChange(ctx, next); err != nil {
+				return err
+			}
+		}
+		// Also refuses every action that is not one of these.
 		return checkHold(ctx, c.Action, c.Actor, e, h, next.N, g.Roots, lists)
 	}
 	_, err = ledger.AppendChecked(ctx, g.DB, s, g.Now().UTC().Truncate(time.Second), check)

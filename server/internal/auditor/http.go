@@ -38,7 +38,8 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 // of its copy. The header Cms-Receipt holds the receipt that the main server already has for the block. A block of a held case is stored and answered with 423.
 // Every signed count lists what is on hold; GET /holds is the one with no case. GET /system-blocks gives the hold
 // blocks to add to the ledger, GET /incidents the holds that last, GET /maintenance the maintenance window, and POST /incidents/{alert}/sign takes the
-// Lab Manager's signature.
+// Lab Manager's signature. GET /key-change gives the change of this server's key that waits, and GET
+// /key-change/block the one that both signed and that has not arrived as a block (ADR-049).
 // It must be served with ServerTLS; a request without a client certificate is refused.
 func (a *Auditor) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -57,6 +58,8 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("GET /incidents", a.getIncidents)
 	mux.HandleFunc("GET /maintenance", a.getMaintenance)
 	mux.HandleFunc("POST /incidents/{alert}/sign", a.postSign)
+	mux.HandleFunc("GET /key-change", a.getKeyChange)
+	mux.HandleFunc("GET /key-change/block", a.getKeyChangeBlock)
 	return mux
 }
 

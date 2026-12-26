@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	_ "embed"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -167,7 +169,7 @@ func show(c signed) shown {
 	if c.actingFor != "" {
 		head = append(head, plain("Acting for", c.actingFor))
 	}
-	head = append(head, period(c.data)...)
+	head = append(head, append(period(c.data), keyPrints(c.data)...)...)
 	head = append(head,
 		plain("Time", showTime(c.when)), plain("Time as signed (UTC)", c.when.Format(time.RFC3339)),
 		plain("One-time ID", c.id))
@@ -232,6 +234,20 @@ func period(data map[string]any) (out []row) {
 		text, _ := data[f.key].(string)
 		if t, err := time.Parse(time.RFC3339, text); err == nil {
 			out = append(out, plain(f.name, showTime(t)))
+		}
+	}
+	return out
+}
+
+// keyPrints gives the SHA-256 of the two keys of a change of the Auditor's key, beside the data, which holds the
+// keys themselves: the fingerprint is what stands on the installation paper (ADR-049).
+func keyPrints(data map[string]any) (out []row) {
+	for _, f := range []struct{ key, name string }{{"old_key", "Old key of the Auditor (SHA-256)"},
+		{"new_key", "New key of the Auditor (SHA-256)"}} {
+		text, _ := data[f.key].(string)
+		if der, err := base64.StdEncoding.DecodeString(text); err == nil && text != "" {
+			sum := sha256.Sum256(der)
+			out = append(out, plain(f.name, hex.EncodeToString(sum[:])))
 		}
 	}
 	return out
@@ -498,6 +514,7 @@ type reportRow struct {
 // refusals are the words for why nothing was saved.
 var refusals = map[string]string{
 	reasonNoAuditor:   "The Auditor server cannot be reached. Nothing was saved. Try again later.",
+	reasonNewKey:      "The Auditor server's signing key was replaced. This computer needs the new key. Nothing was saved. Ask for it to be set up.",
 	reasonBadAnswer:   "The answer of the Auditor server cannot be trusted. Nothing was saved. Tell the Auditor.",
 	reasonHeld:        "The case is on hold. Nothing was saved.",
 	reasonNotYours:    "The Auditor does not give this case to your certificate: it is not a case of yours, or your certificate is not accepted. Nothing was saved.",

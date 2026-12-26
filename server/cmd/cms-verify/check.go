@@ -37,7 +37,9 @@ type verifier struct {
 	out    io.Writer
 	failed bool
 
-	key       *ecdsa.PublicKey      // the Auditor's; nil when auditor.pem is not the one on paper
+	key       *ecdsa.PublicKey      // the Auditor's newest; nil when the key on paper does not lead to auditor.pem
+	keys      ledger.Keys           // which key signed which record, as far as it is trusted
+	keyBlocks []ledger.Block        // the changes of key, in ledger order
 	statement *ledger.CaseStatement // nil when statement.json cannot be read
 	stated    bool                  // the statement is signed with the Auditor's key
 	tree      *ledger.CheckpointBody
@@ -125,14 +127,14 @@ func (v *verifier) auditorKey(want [32]byte) {
 		v.fail(courtpkg.KeyFile, "not a public key")
 		return
 	}
-	if sha256.Sum256(block.Bytes) != want {
-		v.fail(courtpkg.KeyFile, "the key in the package is not the Auditor's key given with -auditor")
-		return
-	}
 	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
 	key, isECDSA := parsed.(*ecdsa.PublicKey)
 	if err != nil || !isECDSA || !bytes.Equal(body, pem.EncodeToMemory(block)) {
 		v.fail(courtpkg.KeyFile, "not an ECDSA public key in its usual form")
+		return
+	}
+	if err := v.trust(want, key, v.keyChanges()); err != nil {
+		v.fail(courtpkg.KeyFile, "%v", err)
 		return
 	}
 	v.key = key
@@ -296,48 +298,54 @@ func (v *verifier) receipts() {
 	for _, b := range v.blocks {
 		name, sigName := courtpkg.ReceiptName(b.CaseSeq), courtpkg.ReceiptSigName(b.CaseSeq)
 		used[name], used[sigName] = true, true
-		body, ok := v.read(name)
-		sig, sigOK := v.read(sigName)
-		if !ok || !sigOK {
-			continue
-		}
-		var r struct {
-			Alg     string `json:"alg"`
-			Case    string `json:"case"`
-			CaseSeq int64  `json:"case_seq"`
-			Code    string `json:"code"`
-			Late    bool   `json:"late"`
-			N       int64  `json:"n"`
-			Time    string `json:"time"`
-		}
-		if err := strict(body, &r); err != nil {
-			v.fail(name, "%v", err)
-			continue
-		}
-		at, err := time.Parse(time.RFC3339, r.Time)
-		if err != nil || r.Alg != ledger.Alg {
-			v.fail(name, "not a receipt")
-			continue
-		}
-		// The receipt that this block must have, at that time.
-		want, err := ledger.Receipt{N: b.N, Code: b.Code, Alg: b.Alg, CaseRef: b.CaseRef, CaseSeq: b.CaseSeq,
-			Time: at, Late: r.Late}.Bytes()
-		switch {
-		case err != nil || !bytes.Equal(want, body):
-			v.fail(name, "it is not the receipt of %s as it stands", courtpkg.BlockName(b.CaseSeq))
-		case v.key == nil:
-			v.fail(sigName, "not checked, as there is no trusted key of the Auditor")
-		case !ledger.VerifyECDSA(v.key, body, sig):
-			v.fail(sigName, "%s is not signed with the Auditor's key", name)
-		case r.Late:
-			v.late[b.N] = true
-			v.line("NOTE: %s: the Auditor marked this block late", courtpkg.BlockName(b.CaseSeq))
-		}
+		v.receipt(courtpkg.BlockName(b.CaseSeq), name, sigName, b)
 	}
-	for _, name := range v.pkg.names("receipts/") {
+	v.keyReceipts(used)
+	for _, name := range slices.Concat(v.pkg.names("receipts/"), v.pkg.names("keys/")) {
 		if !used[name] {
 			v.fail(name, "a receipt of no block in the package")
 		}
+	}
+}
+
+// receipt checks the receipt of the block b, whose file is blockName, with the key that counts at its number.
+func (v *verifier) receipt(blockName, name, sigName string, b ledger.Block) {
+	body, ok := v.read(name)
+	sig, sigOK := v.read(sigName)
+	if !ok || !sigOK {
+		return
+	}
+	var r struct {
+		Alg     string `json:"alg"`
+		Case    string `json:"case"`
+		CaseSeq int64  `json:"case_seq"`
+		Code    string `json:"code"`
+		Late    bool   `json:"late"`
+		N       int64  `json:"n"`
+		Time    string `json:"time"`
+	}
+	if err := strict(body, &r); err != nil {
+		v.fail(name, "%v", err)
+		return
+	}
+	at, err := time.Parse(time.RFC3339, r.Time)
+	if err != nil || r.Alg != ledger.Alg {
+		v.fail(name, "not a receipt")
+		return
+	}
+	// The receipt that this block must have, at that time.
+	want, err := ledger.Receipt{N: b.N, Code: b.Code, Alg: b.Alg, CaseRef: b.CaseRef, CaseSeq: b.CaseSeq,
+		Time: at, Late: r.Late}.Bytes()
+	switch {
+	case err != nil || !bytes.Equal(want, body):
+		v.fail(name, "it is not the receipt of %s as it stands", blockName)
+	case v.key == nil:
+		v.fail(sigName, "not checked, as there is no trusted key of the Auditor")
+	case !ledger.VerifyECDSA(v.keys.At(b.N), body, sig):
+		v.fail(sigName, "%s is not signed with the Auditor's key", name)
+	case r.Late:
+		v.late[b.N] = true
+		v.line("NOTE: %s: the Auditor marked this block late", blockName)
 	}
 }
 
@@ -457,9 +465,12 @@ func (v *verifier) signatures(trusted [][32]byte, given []givenList) {
 	certs, lists := map[string]bool{}, map[string]bool{}
 	pool, rootFound := x509.NewCertPool(), false
 	var all []signedBlock
-	for i, b := range slices.Concat(v.blocks, v.users) {
+	for i, b := range slices.Concat(v.blocks, v.users, v.keyBlocks) {
 		name := courtpkg.BlockName(b.CaseSeq)
-		if i >= len(v.blocks) {
+		switch {
+		case i >= len(v.blocks)+len(v.users):
+			name = courtpkg.KeyName(b.N)
+		case i >= len(v.blocks):
 			name = courtpkg.UserName(b.N)
 		}
 		e, err := ledger.ParseEnvelope(b.Envelope)
@@ -470,7 +481,7 @@ func (v *verifier) signatures(trusted [][32]byte, given []givenList) {
 		if courtpkg.ServerSigned(actionOf(e)) {
 			continue
 		}
-		all = append(all, signedBlock{name, b, e})
+		all = append(all, signedBlock{name, b, e, i >= len(v.blocks)+len(v.users)})
 		for _, s := range e.Signatures {
 			for _, c := range s.Certs {
 				der, err := base64.StdEncoding.DecodeString(c)
@@ -554,12 +565,17 @@ func (v *verifier) signatures(trusted [][32]byte, given []givenList) {
 		}
 		v.fail(name, "the signatures and rules of the block are not accepted: %v", err)
 	}
-	workflow.CheckPackage(ctx, v.blocks, history, pool, held, v.key, func(b ledger.Block, err error) {
+	workflow.CheckPackageKeys(ctx, v.blocks, history, pool, held, v.keys, func(b ledger.Block, err error) {
 		judge(courtpkg.BlockName(b.CaseSeq), b.N, err)
 	})
 	for _, x := range all {
 		// The user blocks: the signature with the certificate the block carries, to a trusted root.
-		if x.b.CaseRef == "" {
+		if x.keyChange {
+			if err := workflow.CheckKeyChange(ctx, x.b, history, pool, held); err != nil {
+				judge(x.name, x.b.N, err)
+				continue
+			}
+		} else if x.b.CaseRef == "" {
 			if len(x.e.Signatures) != 1 {
 				v.fail(x.name, "a user block has one signature")
 				continue
@@ -588,6 +604,8 @@ type signedBlock struct {
 	name string
 	b    ledger.Block
 	e    ledger.Envelope
+	// keyChange is the block of a change of the Auditor's key.
+	keyChange bool
 }
 
 func actionOf(e ledger.Envelope) string {
@@ -683,7 +701,7 @@ func (v *verifier) texts() {
 		folder, _, inFolder := strings.Cut(name, "/")
 		switch {
 		case !inFolder && slices.Contains(single, name):
-		case inFolder && slices.Contains([]string{"blocks", "receipts", "users", "certificates", "crls", "files"}, folder):
+		case inFolder && slices.Contains([]string{"blocks", "receipts", "users", "certificates", "crls", "files", "keys"}, folder):
 		default:
 			v.fail(name, "not a part of a court package")
 		}

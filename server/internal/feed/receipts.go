@@ -33,6 +33,13 @@ type querier interface {
 // receipts reads the blocks that where selects, each with its row in receipts, and tells f what each row is.
 func (s *Sender) receipts(ctx context.Context, q querier, where string, args []any, f func(n int64, state receiptState)) error {
 	fail := func(err error) error { return fmt.Errorf("feed: read the receipts: %w", err) }
+	var keys ledger.Keys
+	if s.auditorKey != nil {
+		var err error
+		if keys, err = s.keysIn(ctx, q); err != nil {
+			return fail(err)
+		}
+	}
 	rows, err := q.QueryContext(ctx, `SELECT b.n, b.case_ref, b.case_seq, b.code, r.n IS NOT NULL, r.alg, r.code,
 		r.received_at, r.sig, r.late FROM ledger_blocks b LEFT JOIN receipts r ON r.n = b.n WHERE `+where, args...)
 	if err != nil {
@@ -61,7 +68,7 @@ func (s *Sender) receipts(ctx context.Context, q querier, where string, args []a
 				Time: at.Time.UTC(), Late: late.Bool, Sig: sig}
 			copy(r.Code[:], receiptCode)
 			state = receiptGood
-			if len(code) != len(b.Code) || len(receiptCode) != len(r.Code) || s.checkReceipt(r, b) != nil {
+			if len(code) != len(b.Code) || len(receiptCode) != len(r.Code) || checkReceipt(keys, r, b) != nil {
 				state = receiptFalse
 			}
 		}

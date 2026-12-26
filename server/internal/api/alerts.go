@@ -67,7 +67,12 @@ func (h alerts) list(w http.ResponseWriter, r *http.Request, _ *auth.Session) {
 	if all == nil {
 		all = []feed.Alert{}
 	}
-	writeJSON(w, m{"alerts": all, "incidents": views})
+	keys, err := h.auditorKeys(ctx)
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	writeJSON(w, m{"alerts": all, "incidents": views, "auditor_key": keys})
 }
 
 // release passes the signature of the signed-in officer over a release to the Auditor server. It is checked here
@@ -157,6 +162,21 @@ func (h alerts) storedWindow(ctx context.Context) (*feed.Window, error) {
 		return nil, err
 	}
 	return &feed.Window{From: from, Until: until, Open: !now.Before(from)}, nil
+}
+
+// auditorKeys is the Auditor's keys as the ledger records them, and the change that waits for the Lab Manager
+// (F6.21, ADR-049). He signs it as a release is signed, with the alert number 0.
+func (h alerts) auditorKeys(ctx context.Context) (m, error) {
+	auditor := h.actions.cfg.Auditor
+	keys, err := auditor.Keys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	change, err := auditor.ProposedKeyChange(ctx)
+	if err != nil {
+		return nil, auditorError(err)
+	}
+	return m{"keys": keys.Ranges(), "change": change}, nil
 }
 
 // lasting returns the number of incidents that are not released.

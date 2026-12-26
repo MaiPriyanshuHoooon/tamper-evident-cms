@@ -13,6 +13,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
@@ -76,7 +77,18 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	if err != nil {
 		return fail(err)
 	}
-	signers, _, err := courtpkg.SignerBlocks(noCase, blocks)
+	// Those who signed a change of this server's key are named too (ADR-049).
+	var changes []ledger.Block
+	for _, b := range noCase {
+		e, err := ledger.ParseEnvelope(b.Envelope)
+		if err != nil {
+			return fail(err)
+		}
+		if actionName(e.Content) == ledger.ActionKeyChanged {
+			changes = append(changes, b)
+		}
+	}
+	signers, _, err := courtpkg.SignerBlocks(noCase, slices.Concat(blocks, changes))
 	if err != nil {
 		return fail(err)
 	}
@@ -91,6 +103,15 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	}
 	c := checkpoints[0]
 	size := c.Size
+	// After a change of key the statement and the checkpoint are both of the new one (ADR-049).
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return fail(err)
+	}
+	key := a.private(keys.Last())
+	if changes := keys.Changes(); key == nil || len(changes) > 0 && size < changes[len(changes)-1].N {
+		return fail(errNoCheckpoint)
+	}
 	out.CheckpointSig = c.Sig
 	for _, n := range ns {
 		if n < 1 {
@@ -153,7 +174,7 @@ func (a *Auditor) courtAnswer(ctx context.Context, caseRef string, ns []int64) (
 	if out.Statement, err = statement.Bytes(); err != nil {
 		return fail(err)
 	}
-	if out.StatementSig, err = a.key.sign(out.Statement); err != nil {
+	if out.StatementSig, err = key.sign(out.Statement); err != nil {
 		return fail(err)
 	}
 	return out, nil

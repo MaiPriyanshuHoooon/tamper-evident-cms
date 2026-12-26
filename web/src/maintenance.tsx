@@ -6,6 +6,7 @@ import { m, t } from "./i18n";
 import { useState } from "react";
 import { request, type Role } from "./api";
 import { formatDateTime } from "./format";
+import { AuditorKeysCard } from "./keys";
 import { ActionButton, type Outcome } from "./motion";
 import type { Screen } from "./pages";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
@@ -274,8 +275,11 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
 export const MaintenancePage: Screen = () => {
   const { load, again } = useRefreshed<{ window: WindowNow | null; windows: WindowRecord[] }>("/api/maintenance", EVERY_MS);
   return (
-    <Loaded load={load} retry={again}>
-      {(d) => <MaintenancePageView window={d.window} windows={d.windows} onChanged={again} />}
-    </Loaded>
+    <>
+      <Loaded load={load} retry={again}>
+        {(d) => <MaintenancePageView window={d.window} windows={d.windows} onChanged={again} />}
+      </Loaded>
+      <div className="stack"><AuditorKeysCard /></div>
+    </>
   );
 };

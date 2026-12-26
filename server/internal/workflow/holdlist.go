@@ -136,7 +136,7 @@ func storedAnswer(ctx context.Context, q interface {
 		if err := rows.Scan(&at, &answer); err != nil {
 			return none, fmt.Errorf("workflow: stored holds: %w", err)
 		}
-		count, err := auditor.VerifyAnswer(answer)
+		count, err := auditor.VerifyAnswer(ctx, answer)
 		// The column orders the rows, so it must be the time that was signed: an old answer cannot be put on top.
 		if err != nil || !count.Time.Equal(at.Time) {
 			slog.Error("workflow: a stored list of holds is not the Auditor's", "err", err)

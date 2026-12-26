@@ -112,7 +112,12 @@ func prepare(ctx context.Context, g workflow.Guard, by Officer, caseRef, action 
 func build(ctx context.Context, g workflow.Guard, by Officer, caseRef string, blocks []ledger.Block) (pack, error) {
 	p := pack{files: map[string][]byte{}}
 	var none pack
-	userBlocks, history, err := signerBlocks(ctx, g.DB, blocks)
+	// Those who signed a change of the Auditor's key are shown with those who signed the case (ADR-049).
+	changes, err := keyBlocks(ctx, g.DB)
+	if err != nil {
+		return none, err
+	}
+	userBlocks, history, err := signerBlocks(ctx, g.DB, slices.Concat(blocks, changes))
 	if err != nil {
 		return none, err
 	}
@@ -194,7 +199,14 @@ func build(ctx context.Context, g workflow.Guard, by Officer, caseRef string, bl
 	}
 	p.files[StatementFile], p.files[StatementSigFile] = answer.Statement, answer.StatementSig
 	p.files[CheckpointFile], p.files[CheckpointSigFile] = answer.Checkpoint, answer.CheckpointSig
-	der, err := x509.MarshalPKIXPublicKey(g.Auditor.AuditorKey())
+	keys, err := g.Auditor.Keys(ctx)
+	if err != nil {
+		return none, err
+	}
+	if err := p.keyChanges(ctx, g.DB, keys); err != nil {
+		return none, err
+	}
+	der, err := x509.MarshalPKIXPublicKey(keys.Last())
 	if err != nil {
 		return none, fmt.Errorf("the Auditor's key: %w", err)
 	}
@@ -213,7 +225,7 @@ func build(ctx context.Context, g workflow.Guard, by Officer, caseRef string, bl
 	if err != nil {
 		return none, err
 	}
-	if err := p.signatures(ctx, lists, all); err != nil {
+	if err := p.signatures(ctx, lists, slices.Concat(all, changes)); err != nil {
 		return none, err
 	}
 

@@ -63,7 +63,11 @@ func (a *Auditor) caseCount(ctx context.Context, caseRef, nonce string) (ledger.
 	if err != nil {
 		return c, fmt.Errorf("auditor: count of case %q: %w", caseRef, err)
 	}
-	if c.Sig, err = a.key.sign(signed); err != nil {
+	key, err := a.signer(ctx)
+	if err != nil {
+		return c, err
+	}
+	if c.Sig, err = key.sign(signed); err != nil {
 		return c, fmt.Errorf("auditor: sign the count of case %q: %w", caseRef, err)
 	}
 	return c, nil

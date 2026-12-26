@@ -166,3 +166,5 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Reminder**: a row on an officer's first page about something that he or she can act on now. It is worked out when the page is read; nothing is stored or sent.
 - **Monthly report**: the Figures page of one month, printed by the browser. It is not signed.
 - **Key (of a text)** [L 91]: the English sentence of a screen, under which its Hindi is kept.
+- **Change of the Auditor's key** [L 83]: the block, signed by an Auditor and the Lab Manager, from which the Auditor server signs with a new key. Planned: the old key signs the new one too. After a loss or theft it does not.
+- **Key of a record** [L 84]: the one key of the Auditor whose receipt of a record is taken. It follows from the record's number and the changes of key in the ledger.

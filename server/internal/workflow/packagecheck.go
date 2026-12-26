@@ -43,14 +43,22 @@ func checkSession(s State, b cases.Block, prior *cases.Log) (State, error) {
 	return after, checkSignedTime(c.Time, e.SavedAt, prior)
 }
 
-// CheckPackage judges the blocks of one case as a court package holds them, in case order, and calls fault for
-// each that fails. The checks are those of the server, by the same code: the order of the actions, the role,
-// the signed time, and every signature with its signer, registered certificate, chain to roots and revocation
-// lists (a session block as checkSession says); a hold.placed or hold.ended block must be signed with auditorKey. The data of an action is not judged again
-// (signedOnly). h gives the users who signed. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList
-// means that everything else passed, as at the Auditor, which marks such a block late.
+// CheckPackage is CheckPackageKeys for an Auditor server whose key was never changed.
 func CheckPackage(ctx context.Context, blocks []ledger.Block, h users.History, roots *x509.CertPool,
 	lists *auth.RevocationLists, auditorKey *ecdsa.PublicKey, fault func(b ledger.Block, err error)) {
+	keys, _ := ledger.KeysFrom(auditorKey, nil, false) // with no change there is nothing to follow, and no error
+	CheckPackageKeys(ctx, blocks, h, roots, lists, keys, fault)
+}
+
+// CheckPackageKeys judges the blocks of one case as a court package holds them, in case order, and calls fault for
+// each that fails. The checks are those of the server, by the same code: the order of the actions, the role,
+// the signed time, and every signature with its signer, registered certificate, chain to roots and revocation
+// lists (a session block as checkSession says); a hold.placed or hold.ended block must be signed with the key that
+// keys gives for it. The data of an action is not judged again
+// (signedOnly). h gives the users who signed. An error that wraps ledger.ErrClockSkew or auth.ErrNoCurrentList
+// means that everything else passed, as at the Auditor, which marks such a block late.
+func CheckPackageKeys(ctx context.Context, blocks []ledger.Block, h users.History, roots *x509.CertPool,
+	lists *auth.RevocationLists, keys ledger.Keys, fault func(b ledger.Block, err error)) {
 	var s State
 	prior := &cases.Log{}
 	for _, raw := range blocks {
@@ -64,7 +72,7 @@ func CheckPackage(ctx context.Context, blocks []ledger.Block, h users.History, r
 		if held {
 			err = checkHold(ctx, c.Action, c.Actor, e, h, b.N, roots, lists)
 			if err == nil && serverSigned(c.Action) &&
-				(len(e.Signatures) != 1 || !ledger.SignedWith(auditorKey, e.Content, e.Signatures[0])) {
+				(len(e.Signatures) != 1 || !keys.SignedBy(e.Content, e.Signatures[0], b.N)) {
 				err = fmt.Errorf("%w: the signature of %s is not the Auditor's", auth.ErrSigner, c.Action)
 			}
 		} else if e.Session != 0 {
@@ -82,4 +90,10 @@ func CheckPackage(ctx context.Context, blocks []ledger.Block, h users.History, r
 		s = after
 		prior.Add(b)
 	}
+}
+
+// CheckKeyChange checks the block of a change of the Auditor's key (ADR-049) as it is checked when stored: signed
+// by an Auditor and then the Lab Manager, two persons, with certificates that were good then.
+func CheckKeyChange(ctx context.Context, b ledger.Block, h users.History, roots *x509.CertPool, lists *auth.RevocationLists) error {
+	return checkWholeHold(ctx, b, h, roots, lists)
 }

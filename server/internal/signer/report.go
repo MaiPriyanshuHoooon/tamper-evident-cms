@@ -31,6 +31,7 @@ const (
 
 	// Why a download was refused.
 	reasonNoAuditor   = "no_auditor"
+	reasonNewKey      = "new_auditor_key"
 	reasonBadAnswer   = "bad_answer"
 	reasonHeld        = "held"
 	reasonNotYours    = "not_yours"

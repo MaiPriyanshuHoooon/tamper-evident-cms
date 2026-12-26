@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -15,7 +16,7 @@ import (
 )
 
 // VerifyAnswer reads a signed answer as it was stored, and checks the Auditor's signature.
-func (s *Sender) VerifyAnswer(raw []byte) (ledger.CaseCount, error) {
+func (s *Sender) VerifyAnswer(ctx context.Context, raw []byte) (ledger.CaseCount, error) {
 	var c ledger.CaseCount
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return ledger.CaseCount{}, fmt.Errorf("feed: stored answer: %w", err)
@@ -23,8 +24,17 @@ func (s *Sender) VerifyAnswer(raw []byte) (ledger.CaseCount, error) {
 	if s.auditorKey == nil {
 		return ledger.CaseCount{}, errors.New("feed: stored answer: no key of the Auditor")
 	}
-	if err := c.Verify(s.auditorKey); err != nil {
+	// An answer stored before a change of key was signed with the key of then (ADR-049).
+	keys, err := s.Keys(ctx)
+	if err != nil {
 		return ledger.CaseCount{}, fmt.Errorf("feed: stored answer: %w", err)
+	}
+	signed, err := c.Bytes()
+	if err != nil {
+		return ledger.CaseCount{}, fmt.Errorf("feed: stored answer: %w", err)
+	}
+	if c.Alg != ledger.Alg || !keys.Signed(signed, c.Sig, math.MaxInt64, c.Time) {
+		return ledger.CaseCount{}, errors.New("feed: stored answer: the signature is not the Auditor's")
 	}
 	return c, nil
 }
@@ -139,7 +149,11 @@ func (s *Sender) SignRelease(ctx context.Context, content []byte, sig ledger.Sig
 	return nil
 }
 
-// SignedByAuditor tells whether sig is the Auditor server's signature over content, as on hold.placed.
-func (s *Sender) SignedByAuditor(content []byte, sig ledger.Signature) bool {
-	return ledger.SignedWith(s.auditorKey, content, sig)
+// SignedByAuditor tells whether sig is the Auditor server's signature over content of block n, as on hold.placed.
+func (s *Sender) SignedByAuditor(ctx context.Context, content []byte, sig ledger.Signature, n int64) (bool, error) {
+	keys, err := s.Keys(ctx)
+	if err != nil {
+		return false, err
+	}
+	return keys.SignedBy(content, sig, n), nil
 }

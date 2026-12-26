@@ -184,7 +184,21 @@ func (p *Program) fetchRelease(caseRef string, chain []*x509.Certificate) (out r
 	case status != http.StatusOK:
 		return out, reasonBadAnswer, nil
 	}
-	out, held, err := checkRelease(body, p.cfg.Auditor.Key, caseRef, nonce)
+	keys, err := p.auditorKeys()
+	var held bool
+	if err == nil {
+		out, held, err = checkRelease(body, keys, caseRef, nonce)
+	}
+	if err != nil { // the Auditor may have changed its key
+		learnedKeys, learned := p.learnKeys(chain)
+		switch {
+		case learned == nil:
+			out, held, err = checkRelease(body, learnedKeys, caseRef, nonce)
+		case errors.Is(learned, ledger.ErrNewKeyNeeded):
+			slog.Error("signer: the Auditor's key was replaced after a loss or theft", "err", learned)
+			return released{}, reasonNewKey, nil
+		}
+	}
 	switch {
 	case err != nil:
 		slog.Error("signer: the Auditor's answer was refused", "case", caseRef, "err", err)
@@ -203,7 +217,7 @@ type sentBlock struct {
 // checkRelease accepts an answer only if the signed count is the one asked for now, every block has the
 // Auditor's receipt and its officers' signatures, one block releases the case, and every report it names is
 // signed by a report block of the same case before it (SDS 5.2 step 4).
-func checkRelease(body []byte, key *ecdsa.PublicKey, caseRef, nonce string) (out released, held bool, err error) {
+func checkRelease(body []byte, keys ledger.Keys, caseRef, nonce string) (out released, held bool, err error) {
 	var answer struct {
 		Count   ledger.CaseCount `json:"count"`
 		Release sentBlock        `json:"release"`
@@ -213,7 +227,7 @@ func checkRelease(body []byte, key *ecdsa.PublicKey, caseRef, nonce string) (out
 		return out, false, err
 	}
 	count := answer.Count
-	if err := count.Verify(key); err != nil {
+	if err := count.Verify(keys.Last()); err != nil {
 		return out, false, err
 	}
 	if count.CaseRef != caseRef || count.Nonce != nonce {
@@ -224,7 +238,7 @@ func checkRelease(body []byte, key *ecdsa.PublicKey, caseRef, nonce string) (out
 	}
 	check := func(b sentBlock, action string) (ledger.Envelope, []byte, error) {
 		none := ledger.Envelope{}
-		e, block, err := receipted(b, key)
+		e, block, err := receipted(b, keys.At(b.Receipt.N))
 		if err != nil {
 			return none, nil, err
 		}

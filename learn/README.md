@@ -77,6 +77,8 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 80 | [A lock that opens itself, for one cause only](80-a-lock-that-opens-itself-for-one-cause-only.md) | FR-ALR-04 |
 | 81 | [Searching only what you may see](81-searching-only-what-you-may-see.md) | FR-AUTH-03 |
 | 82 | [One list in two places](82-one-list-two-places.md) | FR-DASH-01 |
+| 83 | [Changing the key that signs](83-changing-a-signing-key.md) | FR-AUD-01 |
+| 84 | [Which key counts for which record](84-which-key-for-which-record.md) | FR-AUD-01 |
 | 85 | [Sending a large file in parts](85-sending-a-large-file-in-parts.md) | FR-ITEM-03 |
 | 86 | [A name that comes from what it names](86-a-name-worked-out-from-the-content.md) | FR-AUTH-03 |
 | 87 | [Reminders that are worked out when the page is read](87-reminders-worked-out-when-read.md) | FR-DASH-01 |

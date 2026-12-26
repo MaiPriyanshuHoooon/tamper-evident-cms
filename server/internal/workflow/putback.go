@@ -227,6 +227,20 @@ func judge(ctx context.Context, blocks []ledger.Block, head int, o PutBackOption
 	if err != nil {
 		return fmt.Errorf("the records of users: %w", err)
 	}
+	var changes []ledger.KeyChange
+	for _, raw := range blocks {
+		if bytes.Contains(raw.Envelope, []byte(`"content":{"action":"`+ledger.ActionKeyChanged+`"`)) {
+			change, err := ledger.ReadKeyChange(raw.Envelope)
+			if err != nil {
+				return fmt.Errorf("block %d: %w", raw.N, err)
+			}
+			changes = append(changes, change)
+		}
+	}
+	keys, err := ledger.KeysFrom(o.AuditorKey, changes, false)
+	if err != nil {
+		return err
+	}
 	states := map[string]State{}
 	logs := map[string]*cases.Log{}
 	for i, raw := range blocks {
@@ -241,7 +255,7 @@ func judge(ctx context.Context, blocks []ledger.Block, head int, o PutBackOption
 			return fmt.Errorf("block %d: %w", raw.N, err)
 		}
 		if missing && serverSigned(named.Action) &&
-			(len(e.Signatures) != 1 || !ledger.SignedWith(o.AuditorKey, e.Content, e.Signatures[0])) {
+			(len(e.Signatures) != 1 || !keys.SignedBy(e.Content, e.Signatures[0], raw.N)) {
 			return fmt.Errorf("block %d: the signature of %s is not the Auditor's", raw.N, named.Action)
 		}
 		if raw.CaseRef == "" {

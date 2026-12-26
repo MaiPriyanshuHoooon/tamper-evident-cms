@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditlog"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 )
 
 const (
@@ -314,14 +315,26 @@ func (a *Auditor) raise(ctx context.Context, q execer, kind string, diffs []Diff
 //
 // limit: every entry and every head is read each time.
 func (a *Auditor) checkAuditLog(ctx context.Context) ([]Difference, error) {
-	diffs, _, _, err := auditLogDiffs(ctx, a.conn, a.key.Public())
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return nil, err
+	}
+	diffs, _, _, err := auditLogDiffs(ctx, a.conn, keys)
 	return diffs, err
 }
 
 // CheckRestoredAuditLog is that check on a restored copy of the Auditor's database, for the restore drill. It
 // returns what the report says of the log.
 func CheckRestoredAuditLog(ctx context.Context, conn *sql.DB, key *ecdsa.PublicKey) (string, error) {
-	diffs, entries, stated, err := auditLogDiffs(ctx, conn, key)
+	changes, err := ledger.ReadKeyChanges(ctx, conn, ledger.AuditorKeys)
+	var keys ledger.Keys
+	if err == nil {
+		keys, err = ledger.KeysFrom(key, changes, true)
+	}
+	if err != nil {
+		return "", fmt.Errorf("the restored audit log: %w", err)
+	}
+	diffs, entries, stated, err := auditLogDiffs(ctx, conn, keys)
 	if err != nil {
 		return "", fmt.Errorf("the restored audit log: %w", err)
 	}
@@ -340,7 +353,7 @@ func CheckRestoredAuditLog(ctx context.Context, conn *sql.DB, key *ecdsa.PublicK
 // one names.
 //
 // limit: every checkpoint is verified each time, one an hour. Upgrade path: keep the highest number verified.
-func auditLogDiffs(ctx context.Context, conn *sql.DB, key *ecdsa.PublicKey) (diffs []Difference, entries, stated int64, err error) {
+func auditLogDiffs(ctx context.Context, conn *sql.DB, keys ledger.Keys) (diffs []Difference, entries, stated int64, err error) {
 	// One snapshot, so that a batch that arrives meanwhile is in neither the heads nor the entries.
 	tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
@@ -369,7 +382,7 @@ func auditLogDiffs(ctx context.Context, conn *sql.DB, key *ecdsa.PublicKey) (dif
 		return nil, 0, 0, err
 	}
 	for _, c := range checkpoints {
-		signed, err := c.signedBy(key)
+		signed, err := c.signedBy(keys)
 		if err != nil {
 			return nil, 0, 0, err
 		}

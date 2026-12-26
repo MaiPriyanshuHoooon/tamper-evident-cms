@@ -6,7 +6,6 @@ package auditor
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -58,14 +57,13 @@ func (c Checkpoint) message() ([]byte, error) {
 	return ledger.Canonical(raw)
 }
 
-// signedBy tells whether the checkpoint carries the signature of key.
-func (c Checkpoint) signedBy(key *ecdsa.PublicKey) (bool, error) {
+// signedBy tells whether the checkpoint carries the signature of the key that counted when it was made.
+func (c Checkpoint) signedBy(keys ledger.Keys) (bool, error) {
 	msg, err := c.message()
 	if err != nil {
 		return false, fmt.Errorf("checkpoint: %w", err)
 	}
-	sum := sha256.Sum256(msg)
-	return ecdsa.VerifyASN1(key, sum[:], c.Sig), nil
+	return keys.Signed(msg, c.Sig, c.Size, c.Time), nil
 }
 
 // readCheckpoints reads stored checkpoints; rest orders and limits them.
@@ -288,7 +286,14 @@ func (a *Auditor) checkpoint(ctx context.Context, size int64, root [32]byte) err
 	if err != nil {
 		return fmt.Errorf("checkpoint: %w", err)
 	}
-	if c.Sig, err = a.key.sign(msg); err != nil {
+	key, err := a.signer(ctx)
+	if errors.Is(err, errNoKey) {
+		return nil // the check goes on; a checkpoint is signed again once the change of key is recorded
+	}
+	if err != nil {
+		return err
+	}
+	if c.Sig, err = key.sign(msg); err != nil {
 		return fmt.Errorf("sign the checkpoint: %w", err)
 	}
 	var entries any // NULL, as the code, for an empty log
@@ -334,6 +339,11 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 			Right: right, Found: found})
 	}
 
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	// Signatures are checked beside the reading, one worker for each processor.
 	var (
 		history users.History
@@ -344,7 +354,7 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 	for range runtime.NumCPU() {
 		workers.Go(func() {
 			for j := range jobs {
-				what := a.signatureFault(ctx, lists, history, j)
+				what := a.signatureFault(ctx, lists, history, keys, j)
 				if what != "" {
 					mu.Lock()
 					signatures = append(signatures, Difference{Table: tableBlocks, Block: j.n, Case: j.caseRef,
@@ -433,12 +443,13 @@ func (a *Auditor) checkCopy(ctx context.Context, n, stored int64) (copyDiffs, si
 }
 
 // signatureFault checks the signatures of one stored block: "" when they hold, whatWithdrawn or whatChanged.
-func (a *Auditor) signatureFault(ctx context.Context, lists *auth.RevocationLists, history users.History, j signed) string {
+func (a *Auditor) signatureFault(ctx context.Context, lists *auth.RevocationLists, history users.History,
+	keys ledger.Keys, j signed) string {
 	what := ""
 	for _, s := range j.envelope.Signatures {
 		// hold.placed and hold.ended are signed with this server's key, not by an officer.
 		if serverSigned(actionName(j.envelope.Content)) {
-			if !a.signedByServer(j.envelope) {
+			if !keys.SignedBy(j.envelope.Content, j.envelope.Signatures[0], j.n) {
 				what = whatChanged
 			}
 			break
@@ -512,7 +523,11 @@ func (a *Auditor) checkLastCheckpoint(ctx context.Context, codes [][]byte,
 		return err
 	}
 	c := last[0]
-	signed, err := c.signedBy(a.key.Public())
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return err
+	}
+	signed, err := c.signedBy(keys)
 	if err != nil {
 		return err
 	}

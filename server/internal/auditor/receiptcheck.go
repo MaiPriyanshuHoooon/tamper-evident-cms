@@ -65,6 +65,10 @@ func (a *Auditor) receiptDiffs(ctx context.Context, own []head, v *mainView) ([]
 			return nil, fmt.Errorf("read own receipts: %w", err)
 		}
 	}
+	keys, err := a.keys(ctx, a.conn)
+	if err != nil {
+		return nil, err
+	}
 	waiting := map[int64]*mainBlock{}
 	for _, b := range v.waiting {
 		waiting[b.n] = b
@@ -81,10 +85,10 @@ func (a *Auditor) receiptDiffs(ctx context.Context, own []head, v *mainView) ([]
 		}
 		r.CaseRef, r.CaseSeq = h.caseRef.String, h.caseSeq.Int64
 		// Our own receipt for a block above our last one: we had it (quick looks twice before it acts).
-		if r.N > int64(len(own)) && r.Verify(a.key.Public()) == nil {
+		if r.N > int64(len(own)) && r.Verify(keys.At(r.N)) == nil {
 			v.beyond = max(v.beyond, r.N)
 		}
-		if slices.Equal(r.Code[:], code) && (sameReceipt(stored[r.N], r) || r.Verify(a.key.Public()) == nil) {
+		if slices.Equal(r.Code[:], code) && (sameReceipt(stored[r.N], r) || r.Verify(keys.At(r.N)) == nil) {
 			continue
 		}
 		diffs = append(diffs, Difference{Table: tableReceipts, Block: r.N, Case: h.caseRef.String, What: whatAdded,

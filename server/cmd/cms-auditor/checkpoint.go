@@ -42,6 +42,9 @@ func checkpointCommand(ctx context.Context, flags *flag.FlagSet, args []string) 
 	}
 	defer func() { err = errors.Join(err, conn.Close()) }()
 	aud := auditor.New(conn, key, time.Now, nil)
+	if err := oldKeys(c, aud); err != nil {
+		return err
+	}
 
 	var cp auditor.Checkpoint
 	if *compare {

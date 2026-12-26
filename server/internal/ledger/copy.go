@@ -9,6 +9,7 @@ package ledger
 // added or moved.
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/sha256"
 	"encoding/hex"
@@ -114,7 +115,23 @@ func ReadCopy(r io.Reader, key *ecdsa.PublicKey) (Copy, error) {
 	if last == nil {
 		return refuse("it has no signed statement at its end: it is not whole")
 	}
-	if !VerifyECDSA(key, []byte(last.Statement), last.Signature) {
+	// The changes of key that the copy holds say which key signed what (ADR-049). A file is not this server's own
+	// ledger, so a lost or stolen key is not followed from the old one.
+	var changes []KeyChange
+	for _, line := range lines {
+		if bytes.Contains(line.Block, []byte(`"content":{"action":"`+ActionKeyChanged+`"`)) {
+			change, err := ReadKeyChange(line.Block)
+			if err != nil {
+				return refuse("a change of the Auditor's key in it is refused: %v", err)
+			}
+			changes = append(changes, change)
+		}
+	}
+	keys, err := KeysFrom(key, changes, false)
+	if err != nil {
+		return refuse("%w", err)
+	}
+	if !VerifyECDSA(keys.Last(), []byte(last.Statement), last.Signature) {
 		return refuse("its statement is not signed with the key of this Auditor server")
 	}
 	var c Copy
@@ -144,7 +161,7 @@ func ReadCopy(r io.Reader, key *ecdsa.PublicKey) (Copy, error) {
 			return refuse("block %d is not in its place: the file holds block %d there", want, b.N)
 		}
 		if rec := line.Receipt; rec != nil && (rec.N != b.N || rec.Code != b.Code || rec.CaseRef != b.CaseRef ||
-			rec.CaseSeq != b.CaseSeq || rec.Verify(key) != nil) {
+			rec.CaseSeq != b.CaseSeq || rec.Verify(keys.At(b.N)) != nil) {
 			return refuse("the receipt of block %d is not the Auditor's receipt of this block: one of the two was changed", want)
 		}
 		e, err := ParseEnvelope(b.Envelope)

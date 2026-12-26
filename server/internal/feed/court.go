@@ -5,7 +5,6 @@ package feed
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,8 +66,13 @@ func (s *Sender) Court(ctx context.Context, caseRef, by, role string, ns []int64
 	if err := json.Unmarshal(answer, &a); err != nil {
 		return fail(fmt.Errorf("the answer could not be read: %w", err))
 	}
-	if !ledger.VerifyECDSA(s.auditorKey, a.Statement, a.StatementSig) ||
-		!ledger.VerifyECDSA(s.auditorKey, a.Checkpoint, a.CheckpointSig) {
+	// Both are of now: the Auditor signs a checkpoint with its new key before it answers after a change (ADR-049).
+	keys, err := s.Keys(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if !ledger.VerifyECDSA(keys.Last(), a.Statement, a.StatementSig) ||
+		!ledger.VerifyECDSA(keys.Last(), a.Checkpoint, a.CheckpointSig) {
 		return fail(errors.New("the answer is not signed with the Auditor's key"))
 	}
 	if len(a.LedgerProofs) != len(ns) {
@@ -76,6 +80,3 @@ func (s *Sender) Court(ctx context.Context, caseRef, by, role string, ns []int64
 	}
 	return a, nil
 }
-
-// AuditorKey is the Auditor's public key as installed here.
-func (s *Sender) AuditorKey() *ecdsa.PublicKey { return s.auditorKey }

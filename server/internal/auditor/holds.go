@@ -300,7 +300,7 @@ func actionName(content []byte) string {
 // the monthly comparison of the clock.
 func isSystemAction(action string) bool {
 	return serverSigned(action) || action == actionRestored || action == actionReleased || isWindowAction(action) ||
-		action == actionClockCompared
+		action == actionClockCompared || action == ledger.ActionKeyChanged
 }
 
 const (

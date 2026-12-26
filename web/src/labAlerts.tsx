@@ -7,6 +7,7 @@ import { alertTitle, caseName, DifferenceTable, type Difference } from "./alerts
 import { request } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
+import { LabKeysView, type LabKeys } from "./keys";
 import { ActionButton, type Outcome } from "./motion";
 import type { Screen } from "./pages";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
@@ -29,6 +30,7 @@ export interface LabIncident {
 export interface LabAlerts {
   alerts: { no: number; time: string; kind: string; case_ref: string; differences: Difference[] }[];
   incidents: LabIncident[];
+  auditor_key?: LabKeys;
 }
 
 /** The content goes to the token as the server gave it, and back unchanged. */
@@ -127,6 +129,7 @@ export function LabAlertsView({ data, onChanged }: { data: LabAlerts; onChanged?
         {data.incidents.map((i) => (
           <Incident key={`${i.alert} ${i.case_ref}`} incident={i} />
         ))}
+        {data.auditor_key && <LabKeysView data={data.auditor_key} />}
         <Card title={t("Alerts, the newest first")}>
           <Table
             label={t("Alerts")}

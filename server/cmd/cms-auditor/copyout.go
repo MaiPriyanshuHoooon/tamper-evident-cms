@@ -45,6 +45,10 @@ func copyOutCommand(ctx context.Context, flags *flag.FlagSet, args []string) (er
 	}
 	defer func() { err = errors.Join(err, conn.Close()) }()
 
+	aud := auditor.New(conn, key, time.Now, roots)
+	if err := oldKeys(c, aud); err != nil {
+		return err
+	}
 	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -56,7 +60,7 @@ func copyOutCommand(ctx context.Context, flags *flag.FlagSet, args []string) (er
 		}
 	}()
 	w := bufio.NewWriter(f)
-	s, err := auditor.New(conn, key, time.Now, roots).CopyOut(ctx, w)
+	s, err := aud.CopyOut(ctx, w)
 	if err == nil {
 		err = w.Flush()
 	}
