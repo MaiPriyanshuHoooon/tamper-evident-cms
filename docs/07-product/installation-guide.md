@@ -1454,7 +1454,17 @@ cms-server backup-open -key backup-server1.key -in cms-<UTC time>.dump.enc -out 
 It writes `cms.dump` only when the whole backup was accepted. A refusal means the file was changed or cut, was renamed, or the key is another one.
 
 4. Restore into an empty database.
-   - **On a server that is already closed** (section 8), open the superuser for this work and close it again after it, with the two `sed` lines of section 6.4, step 5.
+   - **On a server that is already closed** (section 8), open the superuser for this work, and close it again after it (the `sed` lines of section 6.4, step 5):
+```
+H=$(sudo sh -c 'ls /etc/postgresql/*/main/pg_hba.conf')
+sudo sed -i '1i local all postgres peer' "$H" && sudo systemctl reload postgresql     # open
+```
+     After the last command of this step, and also if the work stops half way:
+```
+sudo sed -i '1d' "$H" && sudo systemctl reload postgresql                              # close
+sudo -u postgres psql -d cms -c "SELECT 1"      # must be refused: no pg_hba.conf entry
+```
+     If it answers `1`, the door is still open: remove the line `local all postgres peer` from `$H`, reload, and check again.
    - **On a server whose database is still there,** keep it for the examination. Rename it first. The Auditor server's connection must be shut out:
 ```
 sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER DATABASE cms WITH ALLOW_CONNECTIONS false" \
