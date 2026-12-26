@@ -1158,7 +1158,7 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 ### 11.4 After the first users
 Do this when section 11.3 is finished for the first users.
 1. See that the sealed copies of section 9 and section 10.2 are made, and that both services run.
-2. On Server 1, on the Auditor server and, if `/root/cms-keys` was made there, on the gateway:
+2. On Server 1 and on the Auditor server:
 ```
 sudo rm -r /root/cms-keys
 sudo ls /root/cms-keys      # expected: No such file or directory
