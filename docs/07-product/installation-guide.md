@@ -1513,7 +1513,9 @@ sudo -u postgres pg_restore --exit-on-error -d "host=/var/run/postgresql dbname=
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms_restore"
 sudo -u postgres psql -c "ALTER DATABASE cms_restore RENAME TO cms"
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms"
+sudo -u postgres /opt/cms/cms-server migrate -db "host=/var/run/postgresql dbname=cms"
 ```
+- `migrate` is for a backup that was made with an earlier release: it changes the tables to this release, as in step 6 of section 6.4. Of a backup of this release it changes nothing.
 - **Why another name first:** the Auditor server reads the database `cms` every 30 seconds. A half-restored `cms` is one more difference, and the hold then does not end by itself.
 - The second `bootstrap` puts the health figures on the name `cms` again.
 - Put `cms.dump` where the account `postgres` can read it (`sudo chown postgres cms.dump`).
