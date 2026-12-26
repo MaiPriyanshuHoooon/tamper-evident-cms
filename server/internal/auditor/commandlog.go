@@ -168,8 +168,8 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		var id int64
 		err = tx.QueryRowContext(ctx, `INSERT INTO public.db_log
 			(received_at, time, account, address, session, line, program, result, command, notice, migration, touches,
-				unreadable, not_full)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
+				unreadable, not_full, judged)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
 			now, l.Time, l.Account, l.Address, l.session, l.number, l.Program, l.SQLState, l.Command, notice,
 			db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command), notFull).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) { // sent again: it must be what is kept, as with a recording (takePart)

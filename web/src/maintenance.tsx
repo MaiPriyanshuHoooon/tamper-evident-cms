@@ -177,9 +177,13 @@ export interface WindowCommand {
   unreadable?: boolean;
   /** The record does not show all that the command does (window.go). */
   not_full?: boolean;
+  /** Kept before the marks were: it is not known what the command is, and `migration` says nothing. */
+  not_recorded?: boolean;
   /** The tables and accounts of the main database that the command names. */
   touches?: string[];
 }
+
+export const NOT_RECORDED = m("Not recorded whether this is a statement of a migration.");
 
 export const NOT_FULL = m("Not fully readable: the record does not show all that this command does.");
 
@@ -204,7 +208,9 @@ function Commands({ window: w }: { window: WindowRecord }) {
         <div key={i}>
           {formatDateTime(c.time)}: {c.command}
           {c.not_full && <strong> {t(NOT_FULL)}</strong>}
-          {!c.migration && <strong> {t("Not a statement of a migration of this release.")}</strong>}
+          {c.not_recorded
+            ? ` ${t(NOT_RECORDED)}`
+            : !c.migration && <strong> {t("Not a statement of a migration of this release.")}</strong>}
           {c.unreadable && ` ${t("A DO block that cannot be read.")}`}
           {!!c.touches?.length && ` ${t("Names: {names}.", { names: c.touches.join(", ") })}`}
         </div>

@@ -72,6 +72,8 @@ type WindowCommand struct {
 	Unreadable bool
 	// NotFull is set when the record does not show all that the command does (readInPart).
 	NotFull bool
+	// NotRecorded is set for a line kept before the marks were: it is not known what the command is.
+	NotRecorded bool
 	// Touches are the tables and accounts of the main database that the command names.
 	Touches []string
 }
@@ -518,7 +520,7 @@ func (a *Auditor) windowCommands(ctx context.Context, w Window) (out []WindowCom
 		var block bool
 		var touches string
 		if err := rows.Scan(&c.Time, &c.Account, &c.Address, &c.Program, &c.SQLState, &c.Command, &c.Migration,
-			&touches, &block, &c.NotFull, &total); err != nil {
+			&touches, &block, &c.NotFull, &c.NotRecorded, &total); err != nil {
 			return err
 		}
 		c.Time = c.Time.UTC()
@@ -526,7 +528,7 @@ func (a *Auditor) windowCommands(ctx context.Context, w Window) (out []WindowCom
 		c.Touches = strings.Fields(touches)
 		out = append(out, c)
 		return nil
-	}, `SELECT time, account, address, program, result, command, migration, touches, unreadable, not_full, total
+	}, `SELECT time, account, address, program, result, command, migration, touches, unreadable, not_full, judged IS NULL, total
 		FROM (SELECT *, count(*) OVER () AS total `+inWindowOf+`
 			ORDER BY migration, NOT not_full, (touches = '' AND NOT unreadable), time, id LIMIT `+strconv.Itoa(maxLines)+`) l
 		ORDER BY migration, (touches = '' AND NOT unreadable AND NOT not_full), time, id`,

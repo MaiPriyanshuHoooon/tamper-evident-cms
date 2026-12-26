@@ -7,7 +7,7 @@ import { alertTitle, caseName } from "../alerts";
 import { asApiError, request } from "../api";
 import { differenceWords, monthWords } from "../clockRecords";
 import { formatDate, formatDateTime } from "../format";
-import { NOT_FULL, notFullFirst, type WindowCommand } from "../maintenance";
+import { NOT_FULL, NOT_RECORDED, notFullFirst, type WindowCommand } from "../maintenance";
 import type { Screen } from "../pages";
 import { Card, PageHead } from "../ui";
 
@@ -67,6 +67,7 @@ function Others({ commands = [], more }: { commands?: WindowCommand[]; more?: nu
         <div key={i}>
           {formatDateTime(c.time)}: {c.command}
           {c.not_full && <strong> {en(NOT_FULL)}</strong>}
+          {c.not_recorded && ` ${en(NOT_RECORDED)}`}
           {c.unreadable && " A DO block that cannot be read."}
           {!!c.touches?.length && ` Names: ${c.touches.join(", ")}.`}
         </div>

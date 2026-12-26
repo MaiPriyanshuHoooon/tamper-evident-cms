@@ -113,7 +113,9 @@ type windowLine struct {
 	Migration  bool      `json:"migration"`
 	Unreadable bool      `json:"unreadable"`
 	NotFull    bool      `json:"not_full"`
-	Touches    []string  `json:"touches"`
+	// NotRecorded: kept before the marks were, so Migration says nothing.
+	NotRecorded bool     `json:"not_recorded"`
+	Touches     []string `json:"touches"`
 }
 
 // recordOf is one window as a list shows it.
@@ -121,7 +123,7 @@ func recordOf(w Window) windowRecord {
 	at := func(t time.Time) *time.Time { return nullTime(sql.NullTime{Time: t, Valid: !t.IsZero()}) }
 	commands := make([]windowLine, len(w.Commands))
 	for j, l := range w.Commands {
-		commands[j] = windowLine{l.Time, l.Command, l.Migration, l.Unreadable, l.NotFull, l.Touches}
+		commands[j] = windowLine{l.Time, l.Command, l.Migration, l.Unreadable, l.NotFull, l.NotRecorded, l.Touches}
 	}
 	return windowRecord{w.What, w.Workers, w.Versions, w.From, w.Until, at(w.Ended), w.EndedBy, at(w.Matched),
 		w.Signers, w.Entries, commands, w.More}

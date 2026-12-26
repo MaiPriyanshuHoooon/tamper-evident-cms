@@ -1206,6 +1206,7 @@ export const HI: Record<string, string> = {
   "Not a statement of a migration of this release.": "इस रिलीज़ के किसी माइग्रेशन का स्टेटमेंट नहीं है।",
   "add-only protection": "केवल-जोड़ सुरक्षा",
   "A DO block that cannot be read.": "एक DO ब्लॉक, जिसे पढ़ा नहीं जा सकता।",
+  "Not recorded whether this is a statement of a migration.": "यह दर्ज नहीं है कि यह किसी माइग्रेशन का स्टेटमेंट है या नहीं।",
   "Not fully readable: the record does not show all that this command does.": "पूरा पढ़ा नहीं जा सकता: रिकॉर्ड में यह नहीं दिखता कि यह कमांड क्या-क्या करता है।",
   "Names: {names}.": "इनका नाम आता है: {names}।",
   "{n} more commands not shown": "{n} और कमांड नहीं दिखाई गईं",

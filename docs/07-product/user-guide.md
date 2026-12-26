@@ -595,6 +595,7 @@ After you sign here, on the incident page or under **Time comparison**, the mess
 - The list also shows what was kept as entries and the commands of the emergency account. Read them.
   - A command that is not a statement of a migration of this release says so, and is listed first. The tables and accounts it names are listed with it. A command typed by hand is marked in this way, and so are the few commands that `migrate` sends besides the migrations.
   - A **DO block** that cannot be read is marked as such. Ask who ran it and why.
+  - **Not recorded** is said of a command that was kept before the program marked commands. It is not known whether it was a statement of a migration.
   - **Not fully readable** means that the record does not show all that the command does. These are listed first. Such a command is longer than is kept or was cut on the way, could be read in two ways (a name written with codes, for example), or makes or replaces a function, procedure, trigger, event trigger or rule. Ask who ran it and why. A command whose text was cut also raises an alert, inside a window too.
   - The page and the audit report show at most 1000 commands of one window. Then they say how many more there are, and an alert is raised. All are kept in the Auditor's database.
 - If a case is on hold when the planned start comes, the window does not start. The list shows that it ended for that reason. It is closed by a full check that matches.
