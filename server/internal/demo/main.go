@@ -32,6 +32,7 @@ const (
 	linkAddr        = "127.0.0.1:18444" // the Auditor's link with the main server
 	auditorAddr     = "127.0.0.1:18445" // the Auditor's pages
 	officersAddr    = "127.0.0.1:18446" // the Auditor's address for signing programs
+	logAddr         = "127.0.0.1:18441" // the Auditor's address for the database's command log
 	deskAddr        = "127.0.0.1:18440" // the demo's own page: the tokens and the codes
 	signerAddr      = "127.0.0.1:47615"
 	mainDBPort      = 15432
@@ -49,7 +50,7 @@ const (
 	installedFolder = "this computer holds an installation of the system (/%s): the demo is not started on it"
 )
 
-var listeners = []string{mainAddr, linkAddr, auditorAddr, officersAddr, deskAddr, signerAddr,
+var listeners = []string{mainAddr, linkAddr, logAddr, auditorAddr, officersAddr, deskAddr, signerAddr,
 	"127.0.0.1:" + strconv.Itoa(mainDBPort), "127.0.0.1:" + strconv.Itoa(auditorDBPort)}
 
 func main() {

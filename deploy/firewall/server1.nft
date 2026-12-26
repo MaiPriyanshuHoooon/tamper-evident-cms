@@ -27,7 +27,8 @@ table inet cms {
 		type filter hook output priority filter; policy drop;
 		ct state established,related accept
 		oif "lo" accept
-		ip daddr $auditor tcp dport 8445 accept     # blocks, receipts, database log, alerts
+		ip daddr $auditor tcp dport 8445 accept     # blocks, receipts, alerts
+		ip daddr $auditor tcp dport 8449 accept     # the database log
 		ip daddr $auditor udp dport 123 accept      # time
 		ip daddr $storage tcp dport 2049 accept     # evidence files: this line is for NFS 4
 		reject

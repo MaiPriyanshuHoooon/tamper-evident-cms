@@ -136,7 +136,8 @@ Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show t
 | Officers' computers (browser) | Server 1 | The web application, over HTTPS |
 | The Auditor's computer (browser) | Auditor server, the port of `screens_listen` | The Auditor's own pages, over HTTPS |
 | Officers' computers (signing program) | Auditor server, port of `officers_listen` | Receipts of the records the officer signed, release blocks and mismatch alerts, using the officer's DSC certificate |
-| Server 1 | Auditor server | Blocks, receipts, holds, events, the database log, alerts. Both sides prove who they are with certificates |
+| Server 1 | Auditor server | Blocks, receipts, holds, events, alerts. Both sides prove who they are with certificates |
+| Server 1 (`cms-dblog`) | Auditor server, port of `dblog_listen` | The database log, with a certificate of its own (section 10.4) |
 | Auditor server | Server 1 | Adding system blocks (HTTPS) |
 | Auditor server | Server 1, PostgreSQL | Checks, as `cms_auditor_ro`, read only |
 | Server 1 | Evidence storage | Writing evidence files once |
@@ -979,21 +980,27 @@ Do this on Server 1, after the Auditor server runs.
 
 This service runs as `cms-dblog` (section 5.2), not as `cms`. It needs no database account.
 
-1. Make its folder, and give it its own copy of the certificate that the Auditor server knows:
+1. Make its folder and a certificate of its own. The Auditor server takes the database log with this certificate only, on a port of its own, so that the account of the web server cannot post lines into the log:
 ```
 sudo install -d -o root -g cms-dblog -m 0750 /etc/cms-dblog
-sudo install -o cms-dblog -g cms-dblog -m 0644 /etc/cms/main.crt /etc/cms-dblog/main.crt
-sudo install -o cms-dblog -g cms-dblog -m 0600 /etc/cms/main.key /etc/cms-dblog/main.key
+sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days <days> \
+  -keyout /etc/cms-dblog/dblog.key -out /etc/cms-dblog/dblog.crt -subj "/CN=cms-dblog"
+sudo chown cms-dblog:cms-dblog /etc/cms-dblog/dblog.key /etc/cms-dblog/dblog.crt
+sudo chmod 0600 /etc/cms-dblog/dblog.key
+openssl x509 -in /etc/cms-dblog/dblog.crt -outform DER | sha256sum
 ```
+- On the Auditor server, add two entries to `/etc/cms-auditor/cms-auditor.json` and restart `cms-auditor`: `"dblog_listen": "<Auditor server address>:8449"` and `"dblog_fingerprint": "<the 64 characters of the last command>"`. Give both. Without them the Auditor takes the database log from nobody, warns of this at start, and raises the alert that no log arrives.
+- Open port 8449 from Server 1 to the Auditor server. The example rules of section 3 hold this line.
+- An installation of an earlier release must do this step too: remove `/etc/cms-dblog/main.crt` and `main.key` afterwards.
 2. Write `/etc/cms-dblog/dblog.json`, owner `cms-dblog`, mode 0600:
 ```
 {
   "log_dir": "/var/log/cms-postgresql",
   "place": "/var/lib/cms-dblog/place",
-  "auditor_url": "https://<Auditor server address>:<port>",
+  "auditor_url": "https://<Auditor server address>:8449",
   "auditor_fingerprint": "<64 characters, section 5.1>",
-  "tls_cert": "/etc/cms-dblog/main.crt",
-  "tls_key": "/etc/cms-dblog/main.key"
+  "tls_cert": "/etc/cms-dblog/dblog.crt",
+  "tls_key": "/etc/cms-dblog/dblog.key"
 }
 ```
 3. Run it as a service. The unit is in `systemd/` of the release and needs no change.
@@ -1007,7 +1014,7 @@ Expected: `sending the database log`.
 
 - At its first start it sends the whole log. The work done during installation then appears as alerts. Note them in the installation record.
 - If it stops, the Auditor raises an alert after about one minute. When it starts again it goes on where it stopped; nothing is lost while the log files are still there.
-- When `main.crt` is renewed, renew the copy here too.
+- When this certificate is renewed, give the Auditor server its new fingerprint.
 
 ### 10.5 Nightly copy to the second store (`cms-server filecopy`)
 Do this on Server 1.

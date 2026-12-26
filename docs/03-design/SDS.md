@@ -631,7 +631,7 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - The log directory is outside the data directory. It belongs to `postgres`, with the group of the forwarder's account, so that only PostgreSQL writes and only the forwarder reads.
 
 **Forwarder (`cms-server dblog`).** A service of its own, with its own account and configuration. It holds no database password.
-- It reads `*.csv` every second and sends each complete record to `POST /dblog` over pinned mutual TLS, with the main server's certificate.
+- It reads `*.csv` every second and sends each complete record to `POST /dblog` over pinned mutual TLS, on an address of its own (`dblog_listen`) with a certificate of its own (`dblog_fingerprint`). The main server's certificate is not accepted there. A line that arrives again with other content than the one kept raises an alert.
 - It sends the records without the columns `detail`, `hint`, `internal_query` and `context`, which can hold a row's values. Of the message and the query it reads at most 1 MiB each; a record cut in this way is marked, and is never expected.
 - It remembers its place in each file, and a SHA-256 of the bytes just before it. The place moves only when the Auditor has stored what was sent. So nothing is lost if the Auditor is away, and a record sent twice is stored once.
 - It reports a file that was cut short or replaced, a file removed before it was finished, and bytes that are no log record. A record that was cut off does not hide the records after it.
@@ -1029,7 +1029,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `POST /checks/full` | Ask for a full check at once; 202, the check runs afterwards |
 | Main → Auditor | `POST /events` | `{"events":[{"no": n, "event": {…}}]}`, audit entries in order (§2.8); 204 once they are stored |
 | Main → Auditor | `GET /clock`, `POST /clock` | The Auditor's time; `{"difference_ms": n}`, how far the main server's clock is off; 204 once stored |
-| Main → Auditor | `POST /dblog` | Database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
+| Main → Auditor, own address and certificate | `POST /dblog` | Database log records (CSV, at most 32 MiB; 204 once records and alerts are stored) |
 | Gateway → Auditor | `POST /gateway` | Parts of the recordings (JSON, at most 32 MiB; 204 once stored). Its own port and certificate |
 | Main → Auditor | `GET /alerts` | Alerts for the Lab Manager, asked when a page needs them |
 | Main → Auditor | `POST /incidents/{no}/sign` | The Lab Manager's signature on a release; 204, or 409 |

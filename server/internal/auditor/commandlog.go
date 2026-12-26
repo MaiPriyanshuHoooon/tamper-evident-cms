@@ -169,8 +169,29 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
 			now, l.Time, l.Account, l.Address, l.session, l.number, l.Program, l.SQLState, l.Command, notice,
 			db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command)).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue // sent again
+		if errors.Is(err, sql.ErrNoRows) { // sent again: it must be what is kept, as with a recording (takePart)
+			var same bool
+			if err := tx.QueryRowContext(ctx, `SELECT account = $4 AND address = $5 AND program = $6 AND result = $7
+					AND command = $8 AND migration = $9 AND touches = $10 AND unreadable = $11
+				FROM public.db_log WHERE session = $1 AND line = $2 AND time = $3`,
+				l.session, l.number, l.Time, l.Account, l.Address, l.Program, l.SQLState, l.Command,
+				db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command)).Scan(&same); err != nil {
+				return fmt.Errorf("auditor: compare a log line: %w", err)
+			}
+			if same {
+				continue
+			}
+			reason = fmt.Sprintf("the database log: line %d of session %s arrived again with other content, so one of the two "+
+				"was not written by the database; the first is kept. The other: account %s, %s",
+				l.number, l.session, l.Account, clean(l.Command, 200))
+			fresh, err := a.logAlert(ctx, tx, reason)
+			if err != nil {
+				return err
+			}
+			if fresh {
+				said = append(said, reason)
+			}
+			continue
 		}
 		if err != nil {
 			return fmt.Errorf("auditor: store a log line: %w", err)

@@ -392,6 +392,11 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 	if err != nil {
 		return nil, err
 	}
+	// The command log is sent with a certificate of its own, not with the web server's.
+	logCrt, logKey, logPin, err := r.server(in.ca, "command-log")
+	if err != nil {
+		return nil, err
+	}
 	auditorCrt, auditorKey, auditorPin, err := r.server(in.ca, "auditor-server")
 	if err != nil {
 		return nil, err
@@ -523,7 +528,7 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 			"/cms?sslmode=verify-full&sslrootcert=" + url.QueryEscape(in.caFile),
 		"crl_dir": filepath.Dir(list), "auditor_address": "127.0.0.1", "admins": map[string]string{}, "storage": storage,
 		"screens_listen": auditorAddr, "screens_origin": "https://" + auditorAddr, "totp_key": keys["auditor/totp.key"],
-		"web": auditorPages,
+		"web": auditorPages, "dblog_listen": logAddr, "dblog_fingerprint": logPin,
 	})
 	if err != nil {
 		return nil, err
@@ -538,8 +543,8 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 		return nil, err
 	}
 	logConfig, err := r.config("dblog/dblog.json", map[string]any{
-		"log_dir": in.main.logs(), "place": r.path("dblog", "place"), "auditor_url": "https://" + linkAddr,
-		"auditor_fingerprint": auditorPin, "tls_cert": mainCrt, "tls_key": mainKey,
+		"log_dir": in.main.logs(), "place": r.path("dblog", "place"), "auditor_url": "https://" + logAddr,
+		"auditor_fingerprint": auditorPin, "tls_cert": logCrt, "tls_key": logKey,
 	})
 	if err != nil {
 		return nil, err
@@ -548,7 +553,7 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 		program, command, config string
 		addresses                []string
 	}{
-		{"cms-auditor", "serve", auditorConfig, []string{linkAddr, auditorAddr, officersAddr}},
+		{"cms-auditor", "serve", auditorConfig, []string{linkAddr, logAddr, auditorAddr, officersAddr}},
 		{"cms-server", "serve", serverConfig, []string{mainAddr}},
 		{"cms-server", "dblog", logConfig, nil},
 	} {

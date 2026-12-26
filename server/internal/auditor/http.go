@@ -40,11 +40,14 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 // blocks to add to the ledger, GET /incidents the holds that last, GET /maintenance the maintenance window, and POST /incidents/{alert}/sign takes the
 // Lab Manager's signature. GET /key-change gives the change of this server's key that waits, and GET
 // /key-change/block the one that both signed and that has not arrived as a block (ADR-049).
-// It must be served with ServerTLS; a request without a client certificate is refused.
+// It must be served with ServerTLS; a request without a client certificate is refused. With LogHasItsOwnAddress,
+// POST /dblog is not here but at LogHandler.
 func (a *Auditor) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /blocks", a.postBlock)
-	mux.HandleFunc("POST /dblog", a.postLog)
+	if !a.LogHasItsOwnAddress {
+		mux.HandleFunc("POST /dblog", a.postLog)
+	}
 	mux.HandleFunc("POST /events", a.postEvents)
 	mux.HandleFunc("GET /clock", a.getClock)
 	mux.HandleFunc("POST /clock", a.postClock)
@@ -60,6 +63,14 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("POST /incidents/{alert}/sign", a.postSign)
 	mux.HandleFunc("GET /key-change", a.getKeyChange)
 	mux.HandleFunc("GET /key-change/block", a.getKeyChangeBlock)
+	return mux
+}
+
+// LogHandler serves POST /dblog alone, on the address of the command log. It must be served with ServerTLS and
+// the certificate of the program that forwards the log, so that the account of the web server cannot post lines.
+func (a *Auditor) LogHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /dblog", a.postLog)
 	return mux
 }
 

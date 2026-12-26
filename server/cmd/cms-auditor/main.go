@@ -161,8 +161,12 @@ type config struct {
 	// certificate (FR-GW-01). Both or neither.
 	GatewayListen      string `json:"gateway_listen"`
 	GatewayFingerprint string `json:"gateway_fingerprint"`
-	Database           string `json:"database"`    // signs in as cms_auditor
-	SigningKey         string `json:"signing_key"` // PKCS#8 PEM, ECDSA P-256
+	// The address for the database's command log, on a port of its own, and the SHA-256 of the certificate of
+	// cms-dblog. Both or neither. Without them the log is taken from nobody.
+	DBLogListen      string `json:"dblog_listen"`
+	DBLogFingerprint string `json:"dblog_fingerprint"`
+	Database         string `json:"database"`    // signs in as cms_auditor
+	SigningKey       string `json:"signing_key"` // PKCS#8 PEM, ECDSA P-256
 	// The key before signing_key, while it is needed (ADR-049): for a planned change its private key, after a loss
 	// or theft its public key (PEM). At most one of the two.
 	OldSigningKey   string `json:"old_signing_key"`
@@ -204,6 +208,9 @@ func readConfig(path string) (config, error) {
 		return c, fmt.Errorf("configuration %s: %w", path, err)
 	}
 	if err := checkGateway(c); err != nil {
+		return c, fmt.Errorf("configuration %s: %w", path, err)
+	}
+	if err := checkDBLog(c); err != nil {
 		return c, fmt.Errorf("configuration %s: %w", path, err)
 	}
 	// The checks read the main server over the network: its certificate is verified (SDS §12). The URL holds
@@ -323,6 +330,7 @@ func newAuditor(c config, conn *sql.DB, key *auditor.Key, roots *x509.CertPool) 
 	aud.FilesDir = c.Storage
 	aud.SecondDir = c.SecondStorage
 	aud.ExpectGateway = c.GatewayListen != ""
+	aud.LogHasItsOwnAddress = true // the main server's certificate posts no line
 	return aud
 }
 
@@ -430,13 +438,20 @@ func serve(ctx context.Context, path string) error {
 	if err != nil {
 		return fmt.Errorf("configuration: listen: %w", err)
 	}
-	served := make(chan error, 4)
+	served := make(chan error, 5)
 	officers, err := serveOfficers(c.OfficersListen, aud, cert, served)
 	if err != nil {
 		return errors.Join(err, link.Close())
 	}
 	if officers != nil {
 		defer officers.Close()
+	}
+	commandLog, err := serveDBLog(c, aud, cert, served)
+	if err != nil {
+		return errors.Join(err, link.Close())
+	}
+	if commandLog != nil {
+		defer commandLog.Close()
 	}
 	gateway, err := serveGateway(c, aud, cert, served)
 	if err != nil {

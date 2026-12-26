@@ -571,7 +571,7 @@ Also built:
 Also built: the program watches the command log of the main database. An alert is stored for a sign-in or command that is not the ordinary work of the system's own programs, and when the log stops or loses records. It names the account, the computer and the command, with all values removed. An alert is also stored when case or user data is changed without a ledger record, even by a program that uses the system's own account and name. Reading rows in that way is not seen, so keep that password safe. A Super Admin's sign-in and health queries are kept as notices.
 1. Create an empty PostgreSQL database and run `cms-auditor install -db <superuser address of that database>`. Set the service password with psql's `\password cms_auditor`.
 2. Make the signing key (ECDSA P-256, PKCS#8) and the server certificate. Keep both keys readable by their owner only.
-3. Write the configuration file, also readable by its owner only: `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint` (SHA-256 of the main server's certificate), `roots` and `main_database` (the main database, read only; see the installation guide).
+3. Write the configuration file, also readable by its owner only: `listen`, `database`, `signing_key`, `tls_cert`, `tls_key`, `main_fingerprint` (SHA-256 of the main server's certificate), `dblog_listen` and `dblog_fingerprint` (the address and certificate for the database log), `roots` and `main_database` (the main database, read only; see the installation guide).
 4. Run `cms-auditor serve -config <file>`.
 5. Give the main server the public half of the signing key and the fingerprint of this certificate.
 - **Integrity checks:** the hourly result for the whole ledger, and immediate checks.
