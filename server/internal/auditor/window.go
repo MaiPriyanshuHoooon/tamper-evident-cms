@@ -56,9 +56,22 @@ type Window struct {
 	Signers                 []string
 	Entries                 []WindowEntry
 	// Commands are those of the emergency account that this window excused (expectedInWindow).
-	Commands []LogLine
+	Commands []WindowCommand
+	// More is how many of them are not in Commands.
+	More int
 
 	recorded time.Time // when the end was noticed
+}
+
+// WindowCommand is one command of the emergency account inside a window.
+type WindowCommand struct {
+	LogLine
+	// Migration is set when the command is, byte for byte, a migration of this release.
+	Migration bool
+	// Unreadable is set for a DO block that is not a migration's: what it does is not read.
+	Unreadable bool
+	// Touches are the tables and accounts of the main database that the command names.
+	Touches []string
 }
 
 // WindowEntry is something that was part of the announced work and raised no alert.
@@ -472,7 +485,7 @@ func (a *Auditor) Windows(ctx context.Context) ([]Window, error) {
 			return nil, fmt.Errorf("auditor: read a maintenance window: %w", err)
 		}
 		if w.agreed() {
-			if w.Commands, err = a.windowCommands(ctx, w); err != nil {
+			if w.Commands, w.More, err = a.windowCommands(ctx, w); err != nil {
 				return nil, err
 			}
 		}
@@ -481,30 +494,60 @@ func (a *Auditor) Windows(ctx context.Context) ([]Window, error) {
 	return out, nil
 }
 
-// windowCommands reads the commands of the emergency account that were received while the window was open and
-// written after its start: those kept as notices and not alerted.
+// inWindowOf selects the commands of the emergency account that were received while a window was open and written
+// after its start: those kept as notices and not alerted. $1 is its start and $2 its end.
+const inWindowOf = `FROM public.db_log
+	WHERE notice AND account = 'cms_emergency' AND time >= $1 AND received_at >= $1 AND received_at < $2`
+
+// windowCommands reads those commands. A command that is not a migration of this release comes first, and of those
+// one that names something or cannot be read. more is how many are left out.
 //
-// limit: at most maxLines of one window are returned; all are in db_log.
-func (a *Auditor) windowCommands(ctx context.Context, w Window) ([]LogLine, error) {
+// limit: at most maxLines of one window are returned; all are in db_log. Upgrade path: pages.
+func (a *Auditor) windowCommands(ctx context.Context, w Window) (out []WindowCommand, more int, err error) {
 	end := w.Until
 	if !w.Ended.IsZero() {
 		end = w.Ended
 	}
-	out := []LogLine{}
+	out = []WindowCommand{}
+	total := 0
 	if err := each(ctx, a.conn, func(rows *sql.Rows) error {
-		var l LogLine
-		if err := rows.Scan(&l.Time, &l.Account, &l.Address, &l.Program, &l.SQLState, &l.Command); err != nil {
+		var c WindowCommand
+		var block bool
+		var touches string
+		if err := rows.Scan(&c.Time, &c.Account, &c.Address, &c.Program, &c.SQLState, &c.Command, &c.Migration,
+			&touches, &block, &total); err != nil {
 			return err
 		}
-		l.Time = l.Time.UTC()
-		out = append(out, l)
+		c.Time = c.Time.UTC()
+		c.Unreadable = block && !c.Migration
+		c.Touches = strings.Fields(touches)
+		out = append(out, c)
 		return nil
-	}, `SELECT time, account, address, program, result, command FROM public.db_log
-		WHERE notice AND account = 'cms_emergency' AND time >= $1 AND received_at >= $1 AND received_at < $2
-		ORDER BY time, id LIMIT `+strconv.Itoa(maxLines), w.From, end); err != nil {
-		return nil, fmt.Errorf("auditor: read the commands of a maintenance window: %w", err)
+	}, `SELECT time, account, address, program, result, command, migration, touches, unreadable, count(*) OVER () `+
+		inWindowOf+` ORDER BY migration, (touches = '' AND NOT unreadable), time, id LIMIT `+strconv.Itoa(maxLines),
+		w.From, end); err != nil {
+		return nil, 0, fmt.Errorf("auditor: read the commands of a maintenance window: %w", err)
 	}
-	return out, nil
+	return out, total - len(out), nil
+}
+
+// windowOverflows raises the alert, once for a window, when it has more commands than a page shows. It returns what
+// the alert says, or "" when it raised none. tx has the new lines.
+func (a *Auditor) windowOverflows(ctx context.Context, tx *sql.Tx, w Window) (string, error) {
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) `+inWindowOf, w.From, w.Until).Scan(&n); err != nil {
+		return "", fmt.Errorf("auditor: count the commands of a maintenance window: %w", err)
+	}
+	if n <= maxLines {
+		return "", nil
+	}
+	reason := fmt.Sprintf("maintenance window %d has more than %d commands of the emergency account: the page does not "+
+		"show all of them", w.ID, maxLines)
+	fresh, err := a.logAlert(ctx, tx, reason)
+	if !fresh {
+		reason = ""
+	}
+	return reason, err
 }
 
 // windowEntry keeps, once, what would have been an alert outside the window.

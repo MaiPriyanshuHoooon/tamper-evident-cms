@@ -7,6 +7,7 @@ import { alertTitle, caseName } from "../alerts";
 import { asApiError, request } from "../api";
 import { differenceWords, monthWords } from "../clockRecords";
 import { formatDate, formatDateTime } from "../format";
+import type { WindowCommand } from "../maintenance";
 import type { Screen } from "../pages";
 import { Card, PageHead } from "../ui";
 
@@ -26,7 +27,10 @@ export interface Report {
   holds: { alert: number; case_ref: string; since: string; released: string | null; ended?: string; signers: string[] }[];
   incidents: { alert: number; cause: string; restoration: string }[];
   clock: { month: string; ended: boolean; records: { source: string; difference_ms: number; by: string }[] }[];
-  windows: { what: string; from: string; until: string; ended: string | null; matched: string | null; signers: string[] }[];
+  windows: {
+    what: string; from: string; until: string; ended: string | null; matched: string | null; signers: string[];
+    commands?: WindowCommand[]; more?: number;
+  }[];
   files: {
     runs_finished: number; runs_cut: number; store_unread: number;
     results: { second: boolean; result: string; count: number }[];
@@ -50,6 +54,24 @@ function Rows({ heads, rows, empty }: { heads: string[]; rows: ReactNode[][]; em
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The commands of a window that are of no migration of this release, and how many the server left out. */
+function Others({ commands = [], more }: { commands?: WindowCommand[]; more?: number }) {
+  const others = commands.filter((c) => !c.migration);
+  if (others.length === 0 && !more) return "None";
+  return (
+    <>
+      {others.map((c, i) => (
+        <div key={i}>
+          {formatDateTime(c.time)}: {c.command}
+          {c.unreadable && " A DO block that cannot be read."}
+          {!!c.touches?.length && ` Names: ${c.touches.join(", ")}.`}
+        </div>
+      ))}
+      {!!more && <div><strong>{`${more} more commands not shown`}</strong></div>}
+    </>
   );
 }
 
@@ -112,8 +134,10 @@ export function ReportDocument({ report: r }: { report: Report }) {
       </Card>
 
       <Card title="Maintenance windows">
-        <Rows heads={["Work", "Planned", "Ended", "Signed by", "Closed by a full check"]} empty="No maintenance window fell in this period."
-          rows={r.windows.map((w) => [w.what, `${when(w.from)} to ${when(w.until)}`, when(w.ended), w.signers.join(", "), w.matched ? when(w.matched) : "No"])} />
+        <Rows heads={["Work", "Planned", "Ended", "Signed by", "Closed by a full check", "Commands that are not a migration of this release"]}
+          empty="No maintenance window fell in this period."
+          rows={r.windows.map((w) => [w.what, `${when(w.from)} to ${when(w.until)}`, when(w.ended), w.signers.join(", "), w.matched ? when(w.matched) : "No",
+            <Others commands={w.commands} more={w.more} />])} />
       </Card>
 
       <Card title="Checks of stored files">

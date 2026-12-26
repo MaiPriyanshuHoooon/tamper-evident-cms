@@ -162,8 +162,21 @@ export interface WindowRecord {
   matched: string | null;
   signers: string[];
   entries: { time: string; what: string }[];
-  /** The commands of the emergency account that the window excused. */
-  commands?: { time: string; command: string }[];
+  /** The commands of the emergency account that the window excused: those of no migration of this release first. */
+  commands?: WindowCommand[];
+  /** How many of them are not in `commands`. */
+  more?: number;
+}
+
+export interface WindowCommand {
+  time: string;
+  command: string;
+  /** Byte for byte a migration of this release. */
+  migration?: boolean;
+  /** A DO block of a command that is not a migration. */
+  unreadable?: boolean;
+  /** The tables and accounts of the main database that the command names. */
+  touches?: string[];
 }
 
 const ENDED_BY = { "": "", signature: m("both signatures"), time: m("the planned end"), clock: m("the clock being put back"), hold: m("a hold that stood at its start") };
@@ -175,6 +188,23 @@ const FIELDS = [
   ["from", m("Planned start (IST)"), "datetime-local", true],
   ["until", m("Planned end (IST), at most 4 hours later"), "datetime-local", true],
 ] as const;
+
+function Commands({ window: w }: { window: WindowRecord }) {
+  if (!w.commands?.length) return "–";
+  return (
+    <>
+      {w.commands.map((c, i) => (
+        <div key={i}>
+          {formatDateTime(c.time)}: {c.command}
+          {!c.migration && <strong> {t("Not a statement of a migration of this release.")}</strong>}
+          {c.unreadable && ` ${t("A DO block that cannot be read.")}`}
+          {!!c.touches?.length && ` ${t("Names: {names}.", { names: c.touches.join(", ") })}`}
+        </div>
+      ))}
+      {!!w.more && <div><strong>{t("{n} more commands not shown", { n: w.more })}</strong></div>}
+    </>
+  );
+}
 
 const NOTHING = { what: "", workers: "", versions: "", from: "", until: "" };
 
@@ -263,7 +293,7 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
               { head: t("Ended"), cell: (r) => (r.ended ? t("{time} by {cause}", { time: formatDateTime(r.ended), cause: ENDED_BY[r.ended_by] && t(ENDED_BY[r.ended_by]) }) : t("Not ended")) },
               { head: t("Full check matched"), cell: (r) => (r.matched ? formatDateTime(r.matched) : t("Not yet")) },
               { head: t("Kept as entries"), cell: (r) => r.entries.map((e) => `${formatDateTime(e.time)}: ${e.what}`).join("; ") || "–" },
-              { head: t("Commands of the emergency account"), cell: (r) => r.commands?.map((c) => `${formatDateTime(c.time)}: ${c.command}`).join("; ") || "–" },
+              { head: t("Commands of the emergency account"), cell: (r) => <Commands window={r} /> },
             ]}
           />
         </Card>

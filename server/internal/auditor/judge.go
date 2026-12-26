@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 )
 
 // LogRules says where the accounts of the main database sign in from.
@@ -62,6 +64,38 @@ func (r LogRules) judge(l LogLine, statement, command string, cut bool) (alert, 
 		return true, false
 	}
 	return false, true
+}
+
+// touched names the tables and accounts of the main database that a statement names, for a person to read. Nothing
+// else of the statement is taken, and nothing that follows PASSWORD in it.
+//
+// limit: a name in a quoted text or in a DO block is not seen.
+func touched(statement string) []string {
+	text, _ := scan(statement, true)
+	var out []string
+	hidden := false
+	for _, w := range words.FindAllString(strings.ToLower(text), -1) {
+		switch {
+		case w == ";":
+			hidden = false
+		case w == "password":
+			hidden = true
+		case !hidden && (db.IsTable(w) || strings.HasPrefix(w, "cms_")):
+			out = append(out, w)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// hasBlock tells whether a command, as shape leaves it, runs a DO block: what such a block does is not read.
+func hasBlock(command string) bool {
+	for statement := range strings.SplitSeq(command, ";") {
+		if f := strings.Fields(statement); len(f) > 0 && strings.EqualFold(f[0], "do") {
+			return true
+		}
+	}
+	return false
 }
 
 func sameAddress(a, b string) bool {

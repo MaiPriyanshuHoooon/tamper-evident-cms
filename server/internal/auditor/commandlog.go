@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/dblog"
 )
 
@@ -129,6 +130,7 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 	var returned, said []string
 	now := a.now().UTC()
 	open := openWrites{tx: tx, now: now, sessions: map[string]*openSession{}}
+	excused := false // a command of the window that is kept and not alerted
 	for _, f := range rows {
 		var reason string
 		if len(f) == 2 && f[0] == dblog.ReportMark {
@@ -158,13 +160,15 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 		alert, notice := a.LogRules.judge(l.LogLine, l.statement, command, len(f) > dblog.Columns)
 		// The update inside an announced window is kept as a notice, not alerted.
 		if alert && inWindow && expectedInWindow(window, l.LogLine) {
-			alert, notice = false, true
+			alert, notice, excused = false, true, true
 		}
 		var id int64
 		err = tx.QueryRowContext(ctx, `INSERT INTO public.db_log
-			(received_at, time, account, address, session, line, program, result, command, notice)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
-			now, l.Time, l.Account, l.Address, l.session, l.number, l.Program, l.SQLState, l.Command, notice).Scan(&id)
+			(received_at, time, account, address, session, line, program, result, command, notice, migration, touches,
+				unreadable)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (session, line, time) DO NOTHING RETURNING id`,
+			now, l.Time, l.Account, l.Address, l.session, l.number, l.Program, l.SQLState, l.Command, notice,
+			db.IsMigration(l.statement), strings.Join(touched(l.statement), " "), hasBlock(command)).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue // sent again
 		}
@@ -189,6 +193,15 @@ func (a *Auditor) takeLog(ctx context.Context, rows [][]string) error {
 	}
 	if err := open.finish(ctx); err != nil {
 		return err
+	}
+	if excused {
+		reason, err := a.windowOverflows(ctx, tx, window)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			said = append(said, reason)
+		}
 	}
 	for _, v := range open.alerts {
 		no, err := a.commandAlert(ctx, tx, v.session, v.line)

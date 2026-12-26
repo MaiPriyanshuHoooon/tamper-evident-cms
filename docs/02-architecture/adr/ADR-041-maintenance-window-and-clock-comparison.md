@@ -13,7 +13,10 @@
 - The pause is judged by the Auditor server's own tables and clock. The main server only learns of the window from the Auditor's signed answer, and cannot open one.
 - Only the comparison with the main server pauses. Records, receipts, the check of the Auditor's own copy, the audit log check, stored files and the command log go on.
 - Inside the window the main server saves no case action. A change made through the program during an update could not be told apart from a change made by hand. Opening a case saves nothing and is allowed.
-- Commands of the emergency account from Server 1 itself that are not refused, written from the start on, are shown with the window, not alerted. A stopped log and a missing probe are kept as entries. Every other command alerts as before.
+- Commands of the emergency account from Server 1 itself that are not refused, written from the start on, are shown with the window, not alerted. So that the list cannot hide anything:
+  - A command that is not, byte for byte, a migration of this release as `migrate` sends it (the whole file) is marked, listed first, and shown with the tables and accounts it names. A DO block of such a command is marked as one that cannot be read. Only the shape of a command is kept, as before.
+  - At most 1000 commands of a window are shown. The pages and the report say how many are left out, and passing the limit raises an alert.
+  A stopped log and a missing probe are kept as entries. Every other command alerts as before.
 - It ends by a second text signed by both, or by itself at the planned end. A full check is asked at once. The window is closed only by a full check that matches, and not by one during which the window opened or ended.
 - A window is refused when its start has passed, when it is longer than 4 hours, while a hold stands, and while another window is not closed.
 - If the Auditor server's clock is put back inside a window, the window ends and the alert of the clock is raised. It is judged by the latest time the program has seen and the largest time stored.

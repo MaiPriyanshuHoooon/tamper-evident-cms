@@ -590,7 +590,10 @@ After you sign here, on the incident page or under **Time comparison**, the mess
 3. While the window is open, every page of both servers shows who is working and until when. No case action can be saved. A case can still be opened and read. A released report cannot be downloaded, because a download is recorded. The main server is not compared with the Auditor's copy. Everything else is still checked.
 4. To end it early, the Auditor selects **Sign the end of the window with DSC**, then the Lab Manager signs. Otherwise it ends at the planned end.
 5. A full check runs. The list under **Maintenance** shows when it matched. A change made inside the window is then alerted and the case is put on hold.
-- The list also shows what was kept as entries and the commands of the emergency account.
+- The list also shows what was kept as entries and the commands of the emergency account. Read them.
+  - A command that is not a statement of a migration of this release says so, and is listed first. The tables and accounts it names are listed with it. A command typed by hand is marked in this way, and so are the few commands that `migrate` sends besides the migrations.
+  - A **DO block** that cannot be read is marked as such. Ask who ran it and why.
+  - The page and the audit report show at most 1000 commands of one window. Then they say how many more there are, and an alert is raised. All are kept in the Auditor's database.
 - If a case is on hold when the planned start comes, the window does not start. The list shows that it ended for that reason. It is closed by a full check that matches.
 - If both signed and the main server has not saved the text in the ledger after 60 minutes, an alert says so.
 

@@ -103,12 +103,16 @@ type windowRecord struct {
 	Signers  []string      `json:"signers"`
 	Entries  []WindowEntry `json:"entries"`
 	Commands []windowLine  `json:"commands"`
+	More     int           `json:"more"` // commands not shown
 }
 
 // windowLine is one command of the emergency account, as the page shows it.
 type windowLine struct {
-	Time    time.Time `json:"time"`
-	Command string    `json:"command"`
+	Time       time.Time `json:"time"`
+	Command    string    `json:"command"`
+	Migration  bool      `json:"migration"`
+	Unreadable bool      `json:"unreadable"`
+	Touches    []string  `json:"touches"`
 }
 
 // recordOf is one window as a list shows it.
@@ -116,10 +120,10 @@ func recordOf(w Window) windowRecord {
 	at := func(t time.Time) *time.Time { return nullTime(sql.NullTime{Time: t, Valid: !t.IsZero()}) }
 	commands := make([]windowLine, len(w.Commands))
 	for j, l := range w.Commands {
-		commands[j] = windowLine{l.Time, l.Command}
+		commands[j] = windowLine{l.Time, l.Command, l.Migration, l.Unreadable, l.Touches}
 	}
 	return windowRecord{w.What, w.Workers, w.Versions, w.From, w.Until, at(w.Ended), w.EndedBy, at(w.Matched),
-		w.Signers, w.Entries, commands}
+		w.Signers, w.Entries, commands, w.More}
 }
 
 func (a *Auditor) pageMaintenance(r *http.Request) (any, error) {
