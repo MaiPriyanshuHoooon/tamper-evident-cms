@@ -795,7 +795,7 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 
 ### [x] D-86 · The four PDFs are rebuilt with the new name — 2026-12-26
 - **Approved by Priyanshu** on 2026-12-26 (E.5): `CMS-Pipeline-Architecture-v2.pdf`, `CMS-Gaps-Covered.pdf`, `CMS-Architecture-Explained.pdf` (all in `docs/reference/`) and `technical-specification.pdf`.
-- **Changed:** the name, also in the pictures of the screens, and "blockchain ledger" to "hash-chained ledger". The pipeline and the gaps say otherwise the same as before. The explained document no longer says that nothing is built. The specification has the clauses of today; it is built again at the end (E.4).
+- **Changed:** the name, also in the pictures of the screens, and "blockchain ledger" to "hash-chained ledger". The pipeline and the gaps say otherwise the same as before. On Priyanshu's word the pipeline PDF says "hash-chained ledger" wherever it said "ledger", for the client. The explained document no longer says that nothing is built. The specification has the clauses of today; it is built again at the end (E.4).
 
 ### [ ] D-85 · The command log needs its own certificate and port — 2026-12-26
 - **Chosen:** the log of database commands goes to the Auditor on port 8449 with a certificate that the web server's account cannot use (finding M5). Without the two settings the Auditor starts, warns, takes the log from nobody, and the alert "no log arrives" follows.
