@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** B4 / M5 Screens and M6 Auditor — in progress; M4 Workflow passed its review and audit
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Next feature:** work goes on since 2026-12-25. Being worked on, each in its own worktree: M5 F5.16 and F5.17; M5 F5.20; M6 F6.21. Next, in this order as places become free: M5 F5.19 last, when all texts are final. Then: review and audit of all these new parts; M9 F9.3 load test and the security audit of M9; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
+- **Next feature:** work goes on since 2026-12-25. Being worked on, each in its own worktree: M5 F5.20; M6 F6.21. Next, in this order as places become free: M5 F5.19 last, when all texts are final. Then: review and audit of all these new parts; M9 F9.3 load test and the security audit of M9; the end phase E.1 to E.4; M10 F10.4, the record itself. For Priyanshu: F9.4 on a clean machine, F10.5, E.5 to E.7.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** the cloud session of 2026-12-22 pushes to `claude/pensive-albattani-ye89ix`, the branch it was given, and not to `main`. Priyanshu merges it.
@@ -119,6 +119,12 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Read first:** installation guide 0.2 (what was tried), 6.4, 13
 - **Check this:** the corrected commands of 10.2 to 10.5 and 6.4 were not repeated word for word on a second empty system. Records saved after a backup cannot be brought back yet: new row F9.5, Q36.
 - **Not done:** real machines, disk encryption, write-once storage, Windows, real tokens (F9.4).
+
+### [ ] M5 · F5.16 and F5.17 — `feat(reminders): tell each officer on the first page what waits and can be acted on`, `feat(figures): charts on the figures of a month and a monthly report to print`
+- **F5.16:** a Reminders card on the first page: cases overdue or due within 7 days, a broken seal that waits, and a DSC certificate that ends within 30 days. Signatures that wait stay in their own list, which now also shows a release of a hold and a new list of cancelled DSCs.
+- **F5.17:** charts under the tables of the figures, and a monthly report to print.
+- **Known (ADR-054):** the end date of a certificate is read from the newest block the officer signed. An officer who has signed nothing with the current certificate gets no reminder, and the Super Admin does not see that officer either.
+- **Known:** an overdue case that is on hold is not in the card, because nothing can be done on it. "Find cases" shows it.
 
 ### [ ] M5 · F5.15 and F5.18 — `feat(search): the officers find and filter the cases they may open, in pages (F5.15)`, `feat(web): pages of their own for the priority queue, the items to collect and the analysts' open items (F5.18)`
 - **What:** the page **Find cases** for the four officer roles, and pages of their own for the priority queue, the items to collect and the analysts' open items.

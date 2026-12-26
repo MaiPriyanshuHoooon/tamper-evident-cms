@@ -77,7 +77,7 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 80 | [A lock that opens itself, for one cause only](80-a-lock-that-opens-itself-for-one-cause-only.md) | FR-ALR-04 |
 | 81 | [Searching only what you may see](81-searching-only-what-you-may-see.md) | FR-AUTH-03 |
 | 82 | [One list in two places](82-one-list-two-places.md) | FR-DASH-01 |
-| 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
-| 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
 | 87 | [Reminders that are worked out when the page is read](87-reminders-worked-out-when-read.md) | FR-DASH-01 |
 | 88 | [A chart that does not need colour](88-a-chart-that-does-not-need-colour.md) | FR-DASH-04 |
+| 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
+| 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
