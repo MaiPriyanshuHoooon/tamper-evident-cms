@@ -786,6 +786,10 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-83 · One officer may state at most 40 GiB of unfinished uploads — 2026-12-26
+- **Why:** one officer could take the whole room of 100 GiB for a day.
+- **Chosen:** 40 GiB, two of the largest files. The existing test of the total spreads its uploads over several officers now; what it expects is the same.  **Undo cost:** low.
+
 ### [ ] D-82 · The end date of a DSC is kept at sign-in — 2026-12-26
 - **Why:** the reminder knew the end date only of officers who had signed with their present DSC (ADR-054).
 - **Chosen:** the fingerprint and the end date of the certificate are stored with each sign-in. One expectation in `reminders_test.go` changes: an officer who has signed nothing now gets the reminder too.  **Undo cost:** low.

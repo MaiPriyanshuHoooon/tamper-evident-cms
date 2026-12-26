@@ -20,16 +20,16 @@ F6.21 (change of the Auditor's key) and F5.19 (screens in Hindi) were not built 
 ### Part B: access, screens and tools
 | ID | Severity | Where | Finding | How | Fixed in |
 |---|---|---|---|---|---|
-| B1 | **Blocking** | `demo/serve.go` | The demo names no folder for uploads in parts, so it uses that of the real system. | Read | — |
-| B2 | **Blocking** | `api/handover.go` | A printed receipt says "Corrected afterwards" of a correction made before the hand-over. | Run | — |
-| B3 | Minor | `api/reminders.go` | A reminder can name a review that the officer may not do. | Run | — |
-| B4 | Minor | `api/reminders.go` | Finished cases with a past due date are read each time. | Read | — |
-| B5 | Minor | `partial/partial.go` | An upload begins again when the new case was saved as a draft in between. | Run | — |
-| B6 | Minor | `partial/partial.go` | One officer can take the room of all large uploads for a day. | Run | — |
-| B7 | Minor | `cms-setup/station.go` | A half-written note of what was installed stops both install and remove. | Run | — |
-| B8 | Minor | `cms-setup/station.go` | Remove says "Nothing is installed" when only the folder is gone. | Read | — |
-| B9 | Minor | `api/accounts.go` | The page reads more blocks than it needs at each opening. | Read | — |
-| B10 | Known point | `api/reminders.go` | The end date of a DSC is known only of officers who have signed. It is now kept at sign-in (D-82). | — | — |
+| B1 | **Blocking** | `demo/serve.go` | The demo names no folder for uploads in parts, so it uses that of the real system. | Read | `fix(demo): the demo's large files wait in its own folder, not in that of an installation` |
+| B2 | **Blocking** | `api/handover.go` | A printed receipt says "Corrected afterwards" of a correction made before the hand-over. | Run | `fix(receipt): call only corrections made after the hand-over corrected afterwards` |
+| B3 | Minor | `api/reminders.go` | A reminder can name a review that the officer may not do. | Run | `fix(reminders): no reminder of a review that the officer may not take` |
+| B4 | Minor | `api/reminders.go` | Finished cases with a past due date are read each time. | Read | `fix(reminders): finished cases are not read for their past due dates` |
+| B5 | Minor | `partial/partial.go` | An upload begins again when the new case was saved as a draft in between. | Run | `fix(files): saving a new case as a draft does not begin its upload again` |
+| B6 | Minor | `partial/partial.go` | One officer can take the room of all large uploads for a day. | Run | `fix(files): an upload with nothing sent ends after an hour and Stop drops the half-sent file`, `fix(files): one officer may state at most 40 GiB of unfinished uploads` |
+| B7 | Minor | `cms-setup/station.go` | A half-written note of what was installed stops both install and remove. | Run | `fix(signer): the set-up writes its record whole or not at all` |
+| B8 | Minor | `cms-setup/station.go` | Remove says "Nothing is installed" when only the folder is gone. | Read | `fix(signer): remove says what may be left when the program folder is gone` |
+| B9 | Minor | `api/accounts.go` | The page reads more blocks than it needs at each opening. | Read | `fix(auth): who am I reads no block older than the sign-in before` |
+| B10 | Known point | `api/reminders.go` | The end date of a DSC is known only of officers who have signed. It is now kept at sign-in (D-82). | — | `fix(reminders): the end date of a DSC is kept at sign-in, not read from the ledger (D-82)` |
 
 ### Found in order
 - Old backups: no way was found to remove the only good one or to run on a wrong folder.
