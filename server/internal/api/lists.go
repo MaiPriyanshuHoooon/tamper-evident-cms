@@ -132,6 +132,20 @@ func (i listedItem) sealNow() string {
 var itemTypes = map[string]string{"mobile": "Mobile phone", "computer": "Computer", "storage_media": "Storage media",
 	"cctv": "CCTV recorder", "drone": "Drone", "sim": "SIM card", "digital_files": "Digital files", "online_account": "Online account"}
 
+// putDue puts the legal due date of the case in a row of a queue (FR-CASE-05), and says that it is overdue: the date
+// is before today in India and no report has been released, as in the search. today is a date of India.
+func (c *listedCase) putDue(row m, today string) {
+	optional(row, "due_date", c.due)
+	released := c.reopened != nil // a case reopened for an amendment had its report
+	switch workflow.CaseState(c.status) {
+	case workflow.CaseReleased, workflow.CaseResealed, workflow.CaseClosed, workflow.CaseErased:
+		released = true
+	}
+	if c.due != "" && c.due < today && !released {
+		row["overdue"] = true
+	}
+}
+
 // readCases returns, in queue order, the cases that where picks, each with its items and its hold. where is one of
 // the fixed conditions of this package, never text of a request. An item that a resubmission left out ("removed") is
 // not part of the case any more, so no list has it; the history keeps it.
@@ -354,16 +368,17 @@ func (l *lists) dashboard(w http.ResponseWriter, r *http.Request, sess *auth.Ses
 	if sess.Role != auth.LabManager && alert["unknown"] != true {
 		alert = nil
 	}
+	today := l.cfg.Now().In(ist).Format(time.DateOnly)
 	of := func(ctx context.Context, tx *sql.Tx) (any, error) {
 		switch role {
 		case auth.IO:
-			return ioDashboard(ctx, tx, sess.UserID)
+			return ioDashboard(ctx, tx, sess.UserID, today)
 		case auth.LabManager:
-			return managerDashboard(ctx, tx)
+			return managerDashboard(ctx, tx, today)
 		case auth.TeamLead:
-			return leadDashboard(ctx, tx, sess.UserID)
+			return leadDashboard(ctx, tx, sess.UserID, today)
 		case auth.Analyst:
-			return analystDashboard(ctx, tx, sess.UserID)
+			return analystDashboard(ctx, tx, sess.UserID, today)
 		}
 		return nil, notAllowed
 	}
@@ -383,7 +398,7 @@ func optional(row m, key, value string) {
 	}
 }
 
-func ioDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
+func ioDashboard(ctx context.Context, tx *sql.Tx, userID, today string) (any, error) {
 	list, err := readOwnCases(ctx, tx, auth.IO, userID)
 	if err != nil {
 		return nil, err
@@ -419,7 +434,7 @@ func ioDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
 			onHold++
 		}
 		row := m{"case_ref": c.ref, "title": c.title, "priority": c.priority(), "status": c.status, "on_hold": c.onHold}
-		optional(row, "due_date", c.due)
+		c.putDue(row, today)
 		if b, ok := rejections[c.ref]; ok {
 			var d struct {
 				Reason string `json:"reason"`
@@ -432,8 +447,10 @@ func ioDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
 		rowsOut = append(rowsOut, row)
 		for _, i := range c.items {
 			if i.status == string(workflow.ItemResealed) {
-				collect = append(collect, m{"case_ref": c.ref, "mark": i.mark, "description": i.description,
-					"note": "Re-sealed, seal no. " + i.sealNow() + ". Collect it from the laboratory."})
+				item := m{"case_ref": c.ref, "mark": i.mark, "description": i.description,
+					"note": "Re-sealed, seal no. " + i.sealNow() + ". Collect it from the laboratory."}
+				c.putDue(item, today)
+				collect = append(collect, item)
 			}
 		}
 		if b, ok := releases[c.ref]; ok {
@@ -486,7 +503,7 @@ func analystRows(list []*listedCase, all []person, active map[string]bool) []m {
 	return out
 }
 
-func managerDashboard(ctx context.Context, tx *sql.Tx) (m, error) {
+func managerDashboard(ctx context.Context, tx *sql.Tx, today string) (m, error) {
 	list, err := readCases(ctx, tx, `true`)
 	if err != nil {
 		return nil, err
@@ -512,7 +529,7 @@ func managerDashboard(ctx context.Context, tx *sql.Tx) (m, error) {
 		row := m{"case_ref": c.ref, "title": c.title, "requested": c.requested, "analysts": analysts,
 			"status": c.status, "on_hold": c.onHold}
 		optional(row, "approved", c.approved)
-		optional(row, "due_date", c.due)
+		c.putDue(row, today)
 		rowsOut = append(rowsOut, row)
 	}
 	return m{"awaiting_acceptance": count[workflow.CaseSubmitted], "awaiting_final_review": count[workflow.CaseFinalReview],
@@ -521,7 +538,7 @@ func managerDashboard(ctx context.Context, tx *sql.Tx) (m, error) {
 }
 
 // userID is who asks. An Analyst who acts as Team Lead is not offered as an analyst: he or she does the review.
-func leadDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
+func leadDashboard(ctx context.Context, tx *sql.Tx, userID, today string) (any, error) {
 	list, err := readCases(ctx, tx, `true`)
 	if err != nil {
 		return nil, err
@@ -550,14 +567,20 @@ func leadDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) 
 		// Before review, a case whose items have an analyst may have that analyst changed (FR-WF-04).
 		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) &&
 			slices.ContainsFunc(c.items, func(i listedItem) bool { return i.analyst != "" }) {
-			reassign = append(reassign, m{"case_ref": c.ref, "title": c.title})
+			row := m{"case_ref": c.ref, "title": c.title}
+			c.putDue(row, today)
+			reassign = append(reassign, row)
 		}
 		// After release a device still in the laboratory is to be re-sealed (FR-WF-13, FR-WF-18).
 		if c.status == string(workflow.CaseReleased) && slices.ContainsFunc(c.items, toBeResealed) {
-			reseal = append(reseal, m{"case_ref": c.ref, "title": c.title})
+			row := m{"case_ref": c.ref, "title": c.title}
+			c.putDue(row, today)
+			reseal = append(reseal, row)
 		}
 		if c.status == string(workflow.CaseTechReview) {
-			review = append(review, m{"case_ref": c.ref, "title": c.title, "priority": c.priority()})
+			row := m{"case_ref": c.ref, "title": c.title, "priority": c.priority()}
+			c.putDue(row, today)
+			review = append(review, row)
 		}
 	}
 	acceptances, err := lastOf(ctx, tx, accepted, actionAccepted)
@@ -575,15 +598,17 @@ func leadDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) 
 				items = append(items, m{"mark": i.mark, "type": i.kind, "description": i.description})
 			}
 		}
-		assign = append(assign, m{"case_ref": c.ref, "title": c.title, "priority": c.priority(), "on_hold": c.onHold,
-			"accepted_at": acceptances[c.ref].savedAt.UTC().Format(stamp), "items": items})
+		row := m{"case_ref": c.ref, "title": c.title, "priority": c.priority(), "on_hold": c.onHold,
+			"accepted_at": acceptances[c.ref].savedAt.UTC().Format(stamp), "items": items}
+		c.putDue(row, today)
+		assign = append(assign, row)
 	}
 	return m{"awaiting_assignment": count[workflow.CaseAccepted], "in_examination": count[workflow.CaseInExamination],
 		"awaiting_review": count[workflow.CaseTechReview], "returned": back,
 		"analysts": analystRows(list, all, active), "assign": assign, "review": review, "reassign": reassign, "reseal": reseal}, nil
 }
 
-func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
+func analystDashboard(ctx context.Context, tx *sql.Tx, userID, today string) (any, error) {
 	list, err := readOwnCases(ctx, tx, auth.Analyst, userID)
 	if err != nil {
 		return nil, err
@@ -620,7 +645,7 @@ func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, erro
 			}
 			row := m{"case_ref": c.ref, "mark": i.mark, "description": i.description, "priority": c.priority(),
 				"status": i.status, "on_hold": c.onHold}
-			optional(row, "due_date", c.due)
+			c.putDue(row, today)
 			if shownNow[itemKey{c.ref, i.mark}] {
 				row["reveal"] = true
 			}

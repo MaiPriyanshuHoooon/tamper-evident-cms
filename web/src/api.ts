@@ -376,8 +376,8 @@ export interface IoDashboard {
   on_hold: number;
   returned_to_me: number;
   items_to_collect: number;
-  cases: { case_ref: string; title: string; priority?: Priority; due_date?: string; status: string; on_hold: boolean; note?: string; /** A released case that is being amended. */ reopened?: boolean }[];
-  collect: { case_ref: string; mark: string; description: string; note: string }[];
+  cases: { case_ref: string; title: string; priority?: Priority; due_date?: string; overdue?: boolean; status: string; on_hold: boolean; note?: string; /** A released case that is being amended. */ reopened?: boolean }[];
+  collect: ({ case_ref: string; mark: string; description: string; note: string } & DueDate)[];
   reports: { case_ref: string; kind: "report" | "court_package"; released_at: string }[];
 }
 
@@ -394,7 +394,7 @@ export interface LabManagerDashboard {
   awaiting_return: number;
   /** While a hold lasts; `unknown` when the Auditor server could not be asked. `case_ref` "" is the whole ledger. */
   alert?: { case_ref: string; detail: string; unknown?: boolean; ended?: boolean };
-  cases: { case_ref: string; title: string; requested: Priority; approved?: Priority; due_date?: string; analysts: string[]; status: string; on_hold: boolean }[];
+  cases: { case_ref: string; title: string; requested: Priority; approved?: Priority; due_date?: string; overdue?: boolean; analysts: string[]; status: string; on_hold: boolean }[];
   analysts: Analyst[];
 }
 
@@ -406,6 +406,9 @@ export interface Figures {
   rejections: { unit: string; count: number; cases: { case_ref: string; reason: string; at: string }[] }[];
 }
 
+/** The legal due date of the case of a queue row (FR-CASE-05); overdue: it has passed and no report is released. */
+export interface DueDate { due_date?: string; overdue?: boolean }
+
 export interface TeamLeadDashboard {
   /** Only while the Auditor server is silent. */
   alert?: LabManagerDashboard["alert"];
@@ -413,14 +416,14 @@ export interface TeamLeadDashboard {
   in_examination: number;
   awaiting_review: number;
   returned: number;
-  review?: { case_ref: string; title: string; priority: Priority }[];
+  review?: ({ case_ref: string; title: string; priority: Priority } & DueDate)[];
   /** Cases before review whose items have an analyst. */
-  reassign?: { case_ref: string; title: string }[];
+  reassign?: ({ case_ref: string; title: string } & DueDate)[];
   /** Released cases with a device that is still to be re-sealed. */
-  reseal?: { case_ref: string; title: string }[];
+  reseal?: ({ case_ref: string; title: string } & DueDate)[];
   /** Analysts who may be chosen. The reviewer is never the author, so the Team Lead is not listed. */
   analysts: Analyst[];
-  assign: { case_ref: string; title: string; priority: Priority; on_hold?: boolean; accepted_at: string; items: { mark: string; type: string; description: string }[] }[];
+  assign: ({ case_ref: string; title: string; priority: Priority; on_hold?: boolean; accepted_at: string; items: { mark: string; type: string; description: string }[] } & DueDate)[];
 }
 
 export interface AnalystDashboard {
@@ -430,7 +433,7 @@ export interface AnalystDashboard {
   critical: number;
   on_hold: number;
   returned: number;
-  items: { case_ref: string; mark: string; description: string; priority: Priority; due_date?: string; status: string; on_hold: boolean; /** The lock secret can be revealed now. */ reveal?: boolean }[];
+  items: { case_ref: string; mark: string; description: string; priority: Priority; due_date?: string; overdue?: boolean; status: string; on_hold: boolean; /** The lock secret can be revealed now. */ reveal?: boolean }[];
   next?: { case_ref: string; mark: string; lock_held: boolean; steps: { label: string; state: "done" | "current" | "todo"; at?: string; hint?: string }[] };
 }
 

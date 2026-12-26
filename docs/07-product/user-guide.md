@@ -222,6 +222,7 @@ The screens show the records of the system. The dashboards list every case you m
 **Lists on a page of their own.** The same lists as on the dashboard, without the rest.
 - Lab Manager: **Priority queue** and **Analysts' open items** in the menu. An acting Lab Manager has **Priority queue**.
 - Investigating Officer: **Items to collect** in the menu.
+- Every list of cases shows the **Legal due date**, where one was entered. "Overdue" is written under a date that has passed while no report is released.
 
 **Reminders.** A card above your lists. It shows only what you can act on, and it is not there when there is nothing to tell. Nothing is sent by e-mail or message.
 - **A case that is overdue, or due within 7 days.** It is shown to the officer whose step is next. "Overdue" means that the legal due date is before today (IST) and no report is released. A case that was sent back is shown to its Investigating Officer. A case on hold, or reopened for an amended report, is not listed.

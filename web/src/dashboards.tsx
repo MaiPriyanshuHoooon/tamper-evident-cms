@@ -3,6 +3,7 @@ import { m, t } from "./i18n";
 import { useState, type ReactNode } from "react";
 import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Priority, TeamLeadDashboard } from "./api";
 import { formatDate, formatDateTime, formatToday, initials } from "./format";
+import { dueColumn } from "./forms";
 import { Icon } from "./icons";
 import { ActionButton } from "./motion";
 import { href, type PageId } from "./nav";
@@ -15,7 +16,6 @@ import { HomePanels } from "./reminders";
 
 const PRIORITY: Record<Priority, string> = { critical: m("Critical"), urgent: m("Urgent"), routine: m("Routine") };
 export const priority = (p?: Priority) => (p ? t(PRIORITY[p]) : "—");
-export const due = (d?: string) => (d ? formatDate(d) : "—");
 
 /** Rows that a long table never leaves out: problem states, and a case returned to the IO, which waits for them. */
 const keepCase = (c: { status: string }) => c.status === "rejected" || isProblem(caseStatus(c.status).kind);
@@ -82,7 +82,7 @@ function CasesCard({ title, cases }: { title: string; cases: LabManagerDashboard
           { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
           { head: t("Requested"), cell: (c) => <span className="muted">{priority(c.requested)}</span> },
           { head: t("Approved"), cell: (c) => priority(c.approved) },
-          { head: t("Legal due date"), cell: (c) => due(c.due_date) },
+          dueColumn<LabManagerDashboard["cases"][number]>(),
           { head: t("Analysts"), cell: (c) => c.analysts.join(", ") || "—" },
           {
             head: t("Status"),
@@ -165,7 +165,7 @@ export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?
               { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
               { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
               { head: t("Priority"), cell: (c) => priority(c.priority) },
-              { head: t("Legal due date"), cell: (c) => due(c.due_date) },
+              dueColumn<IoDashboard["cases"][number]>(),
               {
                 head: t("Status"),
                 cell: (c) => {
@@ -291,7 +291,8 @@ export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: 
             </Card>
           )}
           {data.assign.map((c) => (
-            <Card reveal={!c.on_hold} key={c.case_ref} title={t("Case {ref} · {title}", { ref: c.case_ref, title: c.title })} note={t("Priority: {priority}", { priority: t(PRIORITY[c.priority]) })}>
+            <Card reveal={!c.on_hold} key={c.case_ref} title={t("Case {ref} · {title}", { ref: c.case_ref, title: c.title })} note={[t("Priority: {priority}", { priority: t(PRIORITY[c.priority]) }),
+              c.due_date && t("Legal due date {date}", { date: formatDate(c.due_date) }), c.overdue && t("Overdue")].filter(Boolean).join(" · ")}>
               {c.on_hold && <p><Status {...caseStatus("accepted", true)} /></p>}
               <ul>
                 {c.items.map((i) => {
@@ -351,7 +352,7 @@ export function AnalystDashboardView({ data, now, waiting }: { data: AnalystDash
                 { head: t("Item"), cell: (i) => <span className="mono">{i.mark}</span> },
                 { head: t("Description"), cell: (i) => <a href={href(i.status === "assigned" ? "receive" : "examinations", i.case_ref)}>{i.description}</a> },
                 { head: t("Priority"), cell: (i) => priority(i.priority) },
-                { head: t("Legal due date"), cell: (i) => due(i.due_date) },
+                dueColumn<AnalystDashboard["items"][number]>(),
                 { head: t("Status"), cell: (i) => <Status {...itemStatus(i.status, i.on_hold)} /> },
               ]}
             />

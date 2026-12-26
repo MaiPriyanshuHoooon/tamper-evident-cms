@@ -2,8 +2,9 @@
 // condition of an item, and the Sign button of a form that is not complete yet.
 import { m, t, words } from "./i18n";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
-import type { Priority } from "./api";
+import type { DueDate, Priority } from "./api";
 import { fileSize, PickFile, RemoveFile } from "./files";
+import { formatDate } from "./format";
 import { Field, FieldError } from "./intake";
 import type { Answer, ConditionForm, ItemType } from "./intakeData";
 import { href, type PageId } from "./nav";
@@ -130,8 +131,12 @@ export function ConditionFields({ value, set, errors, at, type, mark }: {
   );
 }
 
+/** The legal due date of a case in a queue, with the word "Overdue" when it has passed (FR-CASE-05). */
+export const dueCell = (c: DueDate) => <>{c.due_date ? formatDate(c.due_date) : "—"}{c.overdue && <span className="sub">{t("Overdue")}</span>}</>;
+export const dueColumn = <T extends DueDate>(): Column<T> => ({ head: t("Legal due date"), cell: dueCell });
+
 /** A menu page that lists the cases waiting for this officer, each with a link to its own page. */
-export function CaseList<T extends { case_ref: string; title: string }>({ title, page, empty, open, rows, about = m("Title"), columns = [], children }: {
+export function CaseList<T extends { case_ref: string; title: string } & DueDate>({ title, page, empty, open, rows, about = m("Title"), columns = [], children }: {
   title: string;
   page: PageId;
   empty: string;
@@ -156,6 +161,7 @@ export function CaseList<T extends { case_ref: string; title: string }>({ title,
             { head: t("Case"), cell: (r) => <span className="mono">{r.case_ref}</span> },
             { head: t(about), cell: (r) => <strong>{r.title}</strong> },
             ...columns,
+            dueColumn<T>(),
             { head: t("Open"), cell: (r) => <a href={href(page, r.case_ref)}>{open(r)}<span className="sr-only"> {r.case_ref}</span></a> },
           ]}
         />

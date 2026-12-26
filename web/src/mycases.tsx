@@ -5,7 +5,7 @@ import { m, t } from "./i18n";
 import { useState } from "react";
 import { deleteDraft, type IoDashboard, type Me } from "./api";
 import { Correction, correctable, CorrectionsCard } from "./correct";
-import { HeldBanner, NothingHere } from "./forms";
+import { dueColumn, HeldBanner, NothingHere } from "./forms";
 import { formatDateTime } from "./format";
 import { NewCaseScreen } from "./intake";
 import { href } from "./nav";
@@ -19,7 +19,7 @@ export interface DraftRow {
   case_ref: string;
   saved_at: string;
 }
-type Row = Pick<IoDashboard["cases"][number], "case_ref" | "title" | "status" | "on_hold">;
+type Row = Pick<IoDashboard["cases"][number], "case_ref" | "title" | "status" | "on_hold" | "due_date" | "overdue">;
 
 const AFTER_ACCEPTANCE = ["accepted", "assigned", "in_examination", "tech_review", "final_review"];
 const nextStep = (c: Row) =>
@@ -84,6 +84,7 @@ export function MyCasesView({ cases, drafts, onDeleted = () => {} }: { cases: Ro
             columns={[
               { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
               { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
+              dueColumn<Row>(),
               { head: t("Status"), cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
               {
                 head: t("Next step"),

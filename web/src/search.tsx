@@ -2,7 +2,8 @@
 import { t } from "./i18n";
 import { useState, type FormEvent } from "react";
 import type { LabManagerDashboard, Priority } from "./api";
-import { due, HoldsNotKnown, priority } from "./dashboards";
+import { HoldsNotKnown, priority } from "./dashboards";
+import { dueColumn } from "./forms";
 import { href } from "./nav";
 import { caseStatus, Status } from "./status";
 import { Card, Loaded, PageHead, Table, useLoad } from "./ui";
@@ -55,7 +56,7 @@ export function SearchResults({ data, onPage }: { data: Found; onPage: (page: nu
             { head: t("Police station"), cell: (c) => c.police_station },
             { head: t("Investigating Officer"), cell: (c) => c.officer },
             { head: t("Priority"), cell: (c) => priority(c.priority) },
-            { head: t("Legal due date"), cell: (c) => <>{due(c.due_date)}{c.overdue && <span className="sub">{t("Overdue")}</span>}</> },
+            dueColumn<Found["cases"][number]>(),
             { head: t("Status"), cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
           ]}
         />

@@ -23,7 +23,7 @@ How to maintain this file:
 1. Case registration with case reference, date, unit, Investigating Officer, nature of offence, examination required and requested priority with reason. <!-- FR-CASE-01 | planned -->
 2. Case documents (request letter, seizure list, seal impression and others) uploaded with a SHA-256 fingerprint calculated on receipt. <!-- FR-CASE-02 | shipped -->
 3. Legal details recorded in separate fields: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was already pending before 1 July 2024. <!-- FR-CASE-04 | planned -->
-4. Legal due date and its reason, entered by the Investigating Officer, shown on every queue and used to sort within each priority. The system does not calculate the date. <!-- FR-CASE-05 | planned -->
+4. Legal due date and its reason, entered by the Investigating Officer, shown on every queue and used to sort within each priority. The system does not calculate the date. <!-- FR-CASE-05 | shipped -->
 5. Evidence items recorded separately from the case, in eight types: mobile phone or tablet, computer or laptop, storage media, CCTV recorder, drone, SIM card, digital files, online account data. <!-- FR-ITEM-01 | planned -->
 6. For every item: exhibit mark, seal number, date and place of seizure, seizing officer and photographs, with type-specific details. <!-- FR-ITEM-02 | planned -->
 7. Device details needed for the certificate under Section 63 of the Bharatiya Sakshya Adhiniyam, 2023: make, model, colour, serial number, and IMEI, UIN, UID, MAC or Cloud ID as applicable. <!-- FR-ITEM-04 | planned -->

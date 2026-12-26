@@ -3,7 +3,7 @@
 // exists: one card for each item, by the state it is in.
 import { t, tx } from "./i18n";
 import { useEffect, useRef, useState } from "react";
-import type { AnalystDashboard } from "./api";
+import type { AnalystDashboard, DueDate } from "./api";
 import { readFingerprint } from "./files";
 import { Area, CaseList, ConditionFields, conditionErrors, FilePick, HeldBanner, print, SignForm, type Errors } from "./forms";
 import { Field } from "./intake";
@@ -271,11 +271,11 @@ function Mine({ reports }: { reports?: boolean }) {
   return (
     <Loaded load={load} retry={retry}>
       {(d) => {
-        const rows = new Map<string, { case_ref: string; title: string }>();
+        const rows = new Map<string, { case_ref: string; title: string } & DueDate>();
         for (const i of d.items) {
           if (reports && i.status !== "verified" && i.status !== "reported") continue;
           const marks = rows.get(i.case_ref)?.title;
-          rows.set(i.case_ref, { case_ref: i.case_ref, title: marks ? `${marks}; ${i.mark}: ${i.description}` : `${i.mark}: ${i.description}` });
+          rows.set(i.case_ref, { case_ref: i.case_ref, due_date: i.due_date, overdue: i.overdue, title: marks ? `${marks}; ${i.mark}: ${i.description}` : `${i.mark}: ${i.description}` });
         }
         return (
           <CaseList title={reports ? t("Reports") : t("Examinations")} page={reports ? "reports" : "examinations"}
