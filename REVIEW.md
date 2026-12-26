@@ -92,6 +92,13 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Not done / uncertain:** …
 -->
 
+### [ ] End phase · the whole case run with the real programs — `test(acceptance): run the MVP scenario against the built programs with make acceptance`
+- **Built:** `make acceptance` runs one case from registration to its closing, with two tampering tests; `tools/demo-walk.js` walks a case through the pages in a browser and takes pictures; `make load-test` measures the pages with 50 officers.
+- **Result:** 51 checks passed at commit 95236c5 on 2026-12-26: both changes in the database were alerted after 2 seconds and held. It is run again on the final version. The load test is not measured yet.
+- **Found by the browser run and fixed:** the examination page did not go on after the imaging was signed; a case on hold was offered for assignment; a sign-in asked just after a change of token was lost (`server/internal/signer/api.go`); some refusals had no Hindi; cards without space between them.
+- **Read first:** `server/internal/demo/acceptance_test.go`, `docs/05-delivery/mvp.md` §3
+- **Check this:** in Hindi, the names of the steps and of files stay English, as in the signed record (ADR-055).
+
 ### [ ] M2 · F2.9 — `feat(auth): a password or authenticator is reset by two persons and set again with the DSC (F2.9, FR-ADM-04, FR-AUTH-01, ADR-042)`
 - **Built:** two persons reset a forgotten password or a lost authenticator, with a reason; both sign. The old one stops at once and every open session ends. The officer sets the new one with the own DSC within 24 hours. A reset of one factor asks for the other as proof. The Super Admin's own reset is proposed by the Lab Manager and confirmed by the Auditor. The menu item **User changes** now works.
 - **Tried** with the built programs in a browser, from an empty system.
