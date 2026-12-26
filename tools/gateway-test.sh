@@ -409,7 +409,11 @@ expect "nftables takes the rules of the gateway" on gw nft -f "$work/gateway.nft
 check() { on "$1" "$work/bin/cms-server" gateway-check -open "$2" -refused $s1:22,$s1:5432,$st:22; }
 expect "gateway-check from the administrator's computer: every direct way is refused" check pc $gw:22,$s1:8443
 sed 's/^/        /' "$work/last"
-refuse "gateway-check reports the open ways when run where they are open (on the gateway)" check gw $s1:22
+# The gateway's firewall lets one account reach the servers by SSH: for that account the way is open.
+refuse "gateway-check reports the open ways when run where they are open (on the gateway)" \
+	on gw setpriv --reuid=cms-gwssh --regid=cms-gwssh --clear-groups "$work/bin/cms-server" gateway-check \
+	-open $s1:22 -refused $s1:22,$s1:5432,$st:22
+sed 's/^/        /' "$work/last"
 expect "a session through the gateway still works (server)" sh -c \
 	"echo exit | ip netns exec pc ssh -F /dev/null -i $work/admin/asha -o BatchMode=yes -o UserKnownHostsFile=$work/admin/known_hosts -tt asha@$gw server"
 expect "a session through the gateway still works (storage)" sh -c \
