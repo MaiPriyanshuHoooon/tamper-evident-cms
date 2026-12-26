@@ -13,7 +13,8 @@ import (
 //
 // It creates the database accounts and the schema_migrations table (no passwords: they are set afterwards with
 // psql's \password, so that no password appears in a command log) and hands the
-// schema to cms_owner, which nobody can sign in as.
+// schema to cms_owner, which nobody can sign in as. On a restored database it also
+// makes the table of the open sign-ins, which a backup leaves out.
 func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 	c, err := conn.Conn(ctx)
 	if err != nil {
@@ -115,6 +116,9 @@ func Bootstrap(ctx context.Context, conn *sql.DB) (err error) {
 		if _, err := c.ExecContext(ctx, s); err != nil {
 			return fmt.Errorf("bootstrap: %w\n%s", err, s)
 		}
+	}
+	if err := makeSessions(ctx, c); err != nil {
+		return err
 	}
 	if err := checkMemberships(ctx, c); err != nil {
 		return err

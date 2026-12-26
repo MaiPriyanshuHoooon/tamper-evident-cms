@@ -386,12 +386,6 @@ sudo -u postgres /opt/cms/cms-server migrate   -db "host=/var/run/postgresql dbn
 - `bootstrap` also lets `cms_app` make temporary tables, which the check of a case needs. It is run again at each software update (section 6.4).
 - The path `/var/run/postgresql` is the one of PostgreSQL's packages on many systems. Check it with `SHOW unix_socket_directories;`.
 
-**Make the file that restores the table of open sign-ins** (section 13). Keep it with the backups:
-```
-sudo -u postgres pg_dump "host=/var/run/postgresql dbname=cms" --schema-only --table=public.sessions > sessions.sql
-```
-- Make it again after each software update that changes this table, as `cms_emergency` with `--role=cms_owner`.
-
 **A later software update** is described in section 6.4.
 
 | Account | Used by |
@@ -488,11 +482,10 @@ sudo -u postgres psql -d cms -c "SELECT 1"      # must be refused again
 ```
 This raises alerts on the Auditor server. Note the time and the names of those present.
 
-6. **Change the tables**, as `cms_emergency` (section 7), and make the file of the open sign-ins again:
+6. **Change the tables**, as `cms_emergency` (section 7):
 ```
 read -rsp 'Password: ' PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
 /opt/cms/cms-server migrate -db "host=/var/run/postgresql dbname=cms user=cms_emergency"
-pg_dump "host=/var/run/postgresql dbname=cms user=cms_emergency" --role=cms_owner --schema-only --table=public.sessions > sessions.sql
 unset PGPASSWORD
 ```
    Run `unset PGPASSWORD` also when a command above failed. Keep the word `Password:` in the first line: without it, a recorded session (section 15) would keep the halves in clear text.
@@ -1505,16 +1498,16 @@ sudo -u postgres psql -c "DROP DATABASE cms_setup"
 
 sudo -u postgres psql -c "CREATE DATABASE cms_restore"
 sudo -u postgres pg_restore --exit-on-error -d "host=/var/run/postgresql dbname=cms_restore" cms.dump
-sudo -u postgres psql -d cms_restore -v ON_ERROR_STOP=1 -f sessions.sql
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms_restore"
 sudo -u postgres psql -c "ALTER DATABASE cms_restore RENAME TO cms"
 sudo -u postgres /opt/cms/cms-server bootstrap -db "host=/var/run/postgresql dbname=cms"
 ```
 - **Why another name first:** the Auditor server reads the database `cms` every 30 seconds. A half-restored `cms` is one more difference, and the hold then does not end by itself.
 - The second `bootstrap` puts the health figures on the name `cms` again.
-- Put `cms.dump` and `sessions.sql` where the account `postgres` can read them (`sudo chown postgres cms.dump`).
+- Put `cms.dump` where the account `postgres` can read it (`sudo chown postgres cms.dump`).
 - Stop at the first error: a command after a failed one can seem to succeed on the old database.
-- `bootstrap` gives the database its access rules and its health figures again. `sessions.sql` is the file of section 6.1.
+- `bootstrap` gives the database its access rules and its health figures again. It also makes the empty table of the open sign-ins, which a backup leaves out, from the program itself.
+- Run no SQL file that lies beside the backups. A file `sessions.sql` that an earlier release made is not used any more: delete it.
 - On a new server, then set the passwords (section 6.3), make the Super Admin accounts (section 6.2) and apply section 8. On the same server they are still there.
 - Tried on PostgreSQL 16 as the superuser, on a new test server and on a closed server with its database renamed, restoring straight into `cms`. **Not tried:** restoring as `cms_restore` and renaming it, and with the emergency account.
 - Delete `cms.dump` after the restore.

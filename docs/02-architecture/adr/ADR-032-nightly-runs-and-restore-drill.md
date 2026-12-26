@@ -24,3 +24,8 @@
 - **Why in the job:** only there is it known that a new good backup exists. A clean-up unit of its own could remove files while no backup is made.
 - **A failed removal does not fail the run:** the backup was made. A failed unit would tell the Super Admin that there is no backup, and on a store that writes once it would fail every night. The price: only the job's log tells it.
 - **Consequences:** removal does not wait for a restore drill. The audit log does not record it, because the backup accounts can only read.
+
+## Added 2026-12-26: no SQL file is run at a restore
+- **Before:** the installation guide had a file `sessions.sql` made and kept with the backups, and run as the PostgreSQL superuser at a restore. Whoever could write to that folder could put any command into it.
+- **Decision:** `cms-server bootstrap` makes the table of the open sign-ins, when it is missing, from the migrations built into the program. A test compares it with the table of a new installation.
+
