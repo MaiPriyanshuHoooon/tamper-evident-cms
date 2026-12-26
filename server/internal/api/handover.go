@@ -167,7 +167,7 @@ func handovers(all []cases.Block, names map[string]string, awaiting []int64) ([]
 			}
 			row.Kind = "out"
 			row.HandedOverBy, row.ReceivedBy = d.HandedOverBy, personRow{Name: names[c.Actor]}
-			row.CorrectedIn = corrected[registration]
+			row.CorrectedIn = slices.Clone(corrected[registration])
 			for _, r := range d.Returns {
 				it := items[r.Mark]
 				one := handoverItem{Mark: r.Mark, Description: describe(it), SealNo: r.Seal,
@@ -180,7 +180,9 @@ func handovers(all []cases.Block, names map[string]string, awaiting []int64) ([]
 			out = append(out, row)
 		}
 	}
-	for _, row := range out {
+	for j, row := range out {
+		// "Corrected afterwards": what was corrected before the hand-over is only shown in the values.
+		out[j].CorrectedIn = slices.DeleteFunc(row.CorrectedIn, func(n int64) bool { return n < row.LedgerBlock })
 		for i := range row.Items {
 			if row.Items[i].Fingerprints == nil {
 				row.Items[i].Fingerprints = []handoverPrint{}

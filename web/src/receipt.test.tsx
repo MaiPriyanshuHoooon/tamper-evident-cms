@@ -18,7 +18,7 @@ const hand: Handover = {
   }],
 };
 const back: Handover = {
-  ...hand, kind: "out", ledger_block: 48300, receipt: false, role: "io", signed_by: "R. Sharma", received_by: { name: "R. Sharma" }, corrected_in: [48200],
+  ...hand, kind: "out", ledger_block: 48300, receipt: false, role: "io", signed_by: "R. Sharma", received_by: { name: "R. Sharma" }, corrected_in: [48310],
   items: [{ ...hand.items[0]!, seal_no: "S-2001", fingerprints: [{ kind: "image", sha256: sha }] }],
 };
 const data: Timeline = {
@@ -42,7 +42,7 @@ describe("printed receipt (F4.22)", () => {
 
   it("shows the return, with the whole fingerprint, the later correction and a missing Auditor's receipt, and the newest hand-over first", () => {
     const html = text(data);
-    for (const s of ["Receipt for items returned", "S-2001", sha, "Device image", "Corrected afterwards in ledger block 48200", "Awaiting"]) expect(html).toContain(s);
+    for (const s of ["Receipt for items returned", "S-2001", sha, "Device image", "Corrected afterwards in ledger block 48310", "Awaiting"]) expect(html).toContain(s);
   });
 
   it("puts only the case, the block number and the block code into the QR code", () => {

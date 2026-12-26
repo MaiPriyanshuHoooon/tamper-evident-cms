@@ -116,6 +116,32 @@ func TestHandovers_SayTheCorrectedValueAndTheBlockOfTheCorrection_F4_22(t *testi
 	}
 }
 
+// "Corrected afterwards" is only what was corrected after that hand-over. A correction made before the items were
+// returned shows in the values of the return's receipt.
+func TestHandovers_ACorrectionBeforeAReturnIsNotAfterwards_F4_22(t *testing.T) {
+	w := newWorld(t)
+	reg := w.register(caseA, uIO, caseOpts{})
+	w.accept(caseA, "urgent")
+	corr := w.apply(caseA, "record.corrected", map[string]any{"block": reg.N, "reason": "Model misread", "lab_manager": uLM, "changes": []any{
+		map[string]any{"mark": "M-1", "field": "model", "value": "X2"}}}, uIO, uLM)
+	w.assign(caseA, uAN, uAN)
+	w.examine(caseA, "M-1", uAN)
+	w.examine(caseA, "M-2", uAN)
+	w.apply(caseA, "review.approved", releaseList(), uTL)
+	w.release(caseA)
+	w.reseal(caseA, "M-1", "S-2001", uAN)
+	w.reseal(caseA, "M-2", "S-2002", uAN)
+	w.apply(caseA, "items.returned", map[string]any{"items": []any{"M-1"}, "handed_over_by": map[string]any{"name": custodian, "rank": "SI"},
+		"returns": []any{map[string]any{"mark": "M-1", "seal_no": "S-2001"}}}, uIO)
+	got := w.handovers(uIO, caseA)
+	if len(got) != 2 || !slices.Equal(got[0].CorrectedIn, []int64{corr.N}) {
+		t.Fatalf("hand-overs %+v", got)
+	}
+	if out := got[1]; len(out.CorrectedIn) != 0 || out.Items[0].Description != "Mobile phone, Acme X2, serial SN-M-1, IMEI 490154203237518" {
+		t.Errorf("the return: corrected in %v, %q", out.CorrectedIn, out.Items[0].Description)
+	}
+}
+
 // Nobody who may not open the case gets anything a receipt could be made from.
 func TestHandovers_AreRefusedToWhoMayNotOpenTheCase_F4_22(t *testing.T) {
 	w := newWorld(t)
