@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-func TestRelease_IsNotMadeWithChangesThatAreInNoCommit_NFR_MNT_01(t *testing.T) {
+func TestRelease_IsNotMadeWithChangesThatAreInNoCommit(t *testing.T) {
 	makefile, err := os.ReadFile("../../../Makefile")
 	if err != nil {
 		t.Fatal(err)
