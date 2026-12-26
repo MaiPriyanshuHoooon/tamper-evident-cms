@@ -122,9 +122,8 @@ async function signIn(id, server = info.Main) {
   const o = officer(id);
   await desk.goto(info.Desk);
   await desk.locator(`button[name="officer"][value="${id}"]`).click();
-  // The signing program looks for another token about once a second, and drops what it was asked before it saw
-  // it. Waiting less than that makes the sign-in fail with "no such request".
-  await sleep(3000);
+  // The page is drawn again with the new token; only then can it be opened again.
+  await desk.getByText(`Token in the reader: ${o.Name}.`).waitFor();
   const context = await browser.newContext({ ignoreHTTPSErrors: true, deviceScaleFactor: 2, viewport: { width: 1440, height: 900 } });
   await context.grantPermissions(['local-network-access'], { origin: server }).catch((e) => console.log(`note: ${e.message.split('\n')[0]}`));
   const page = await context.newPage();
