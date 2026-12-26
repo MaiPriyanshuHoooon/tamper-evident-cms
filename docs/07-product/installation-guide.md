@@ -972,6 +972,7 @@ Expected: `listening`, and no "Auditor cannot be reached". Without the drop-in a
 
 **What the program does at start**
 - It does not start if a configuration entry is wrong, the database is not up to date, or the check of the whole ledger fails. **A failed ledger check is an incident:** tell the Lab Manager and the Auditor, and change nothing.
+- It does not start either when the add-only protection is not as the program made it, or the database holds something the program did not make: a rule, a trigger, a child table, a function, an event trigger, an extension, a setting of `search_path`, `role` or `session_replication_role`. The message names it. Do not add such things to the database. Treat one that you did not add as an incident.
 - If the Auditor server cannot be reached, it runs on and says so in the log. Blocks wait and are sent later.
 - If the log says "the Auditor refuses a block", tell the Lab Manager and the Auditor.
 - On stop, running requests have 30 seconds to finish.
