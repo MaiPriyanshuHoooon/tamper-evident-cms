@@ -12,6 +12,6 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 
 | Status | Module | Build step | Features | Exit test |
 |---|---|---|---|---|
-| ⬜ | [E Final acceptance](E-acceptance.md) | — | 7 | All rows ticked. |
+| 🟡 | [E Final acceptance](E-acceptance.md) | — | 7 | All rows ticked. |
 
 At the end of each module: code-reviewer, then security-auditor, fixes, and the record in `docs/08-reviews/` and `REVIEW.md` → *Module reviews*.
