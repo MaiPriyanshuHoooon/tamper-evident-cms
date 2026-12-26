@@ -24,6 +24,7 @@ Read in this order. Each document has one job, and none repeats another; they li
 | 7a | [07-product/try-the-demo.md](07-product/try-the-demo.md) | The system on one computer with made-up officers and cases | — |
 | 7 | [07-product/installation-guide.md](07-product/installation-guide.md) | How the two servers are installed, and who looks after each | — |
 | 8 | [08-reviews/](08-reviews/) | One review and audit record per module | — |
+| 9 | [09-mvp-run/](09-mvp-run/README.md) | The MVP run in pictures: one case from start to end, and the tampering test | — |
 | — | [../phases/](../phases/README.md) | Build checklist: one folder per phase, one file per module, features with ticks | Matches `05-delivery/build-phases.md` |
 | — | [reference/](reference/) | Reference PDFs: `CMS-Pipeline-Architecture-v2.pdf` (the pipeline, with UI screens), `CMS-Gaps-Covered.pdf` (gaps and how each is covered), `CMS-Architecture-Explained.pdf` (plain-English walkthrough) | — |
 

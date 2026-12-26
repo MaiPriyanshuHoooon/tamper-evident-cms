@@ -1,0 +1,20 @@
+Load test of NFR-PERF-01, 2026-12-26T14:20:38Z, commit 132def327534
+Set-up: 52 officers added by the two-person change and set up in 37 s.
+Data: 1000 cases made through the server's interface, signed with keys in memory, in 370 s. One request letter and one photograph for each officer are shared by the cases.
+Size: 9269 ledger blocks, 1000 cases, ledger table 16 MB, database 124 MB, 2045 stored files of 41 KB together (small made-up files: large files are not part of this measurement).
+Sign-in (password hashing, certificate and code), not part of the pages: one at a time (10) median 163 ms, worst 258 ms; 40 at once median 2284 ms, 95th 3011 ms, worst 3063 ms.
+The application itself, once per browser: 786 KB in 7 ms.
+Machine: 4 cores, load average before the run 0.21 0.50 2.29, at the start of the measurement 2.97 2.83 2.75; busiest processes then: 105% cms-server, 47.0% cms-auditor, 22.6% postgres, 5.9% postgres, 2.8% postgres, 2.5% postgres, 2.4% demo.test, 2.2% postgres.
+Load: 50 officers, each with a session of his or her own, over HTTPS; mean pause between two pages 5s; warm-up 30s, measured 2m0s.
+Load average near the end of the measurement: 0.92 2.04 2.46; busiest processes: 89.5% cms-server, 37.9% cms-auditor, 8.6% postgres, 3.2% postgres, 2.8% postgres, 2.5% postgres, 2.1% demo.test, 2.0% postgres.
+
+page                           count   median     95th     99th    worst  errors  result
+action: comment                  109    60 ms    91 ms   106 ms   106 ms       0  (not a page)
+action: signed with DSC            5    74 ms   107 ms   107 ms   107 ms       0  (not a page)
+case (checked at opening)        395    60 ms    92 ms   111 ms   130 ms       0  PASS
+custody history                  106    61 ms    96 ms   114 ms   139 ms       0  PASS
+dashboard                        292    33 ms   112 ms   136 ms   173 ms       0  PASS
+reminders                        109    11 ms    44 ms    55 ms    57 ms       0  PASS
+search                           166    11 ms    43 ms    64 ms    69 ms       0  PASS
+all pages together              1068    49 ms    97 ms   120 ms   173 ms
+RESULT: PASSED (every page's median and 95th percentile under 2s)

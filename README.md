@@ -2,11 +2,11 @@
 
 A case management system for digital evidence. It records every step of evidence handling, from case registration to report release. Each step is signed by the officer with a DSC and saved in a hash-chained ledger, and an independent Auditor server raises a live alert on outside changes and checks the ledger every hour.
 
-> **Name change (2026-12-15):** earlier called "Blockchain Integrated Case Management System". No blockchain is used: the system relies on long-established cryptography — SHA-256 hash pointers, Merkle trees, DSC digital signatures and an independent Auditor server. The PDFs in `docs/reference/` still carry the old name.
+> **Name change (2026-12-15):** earlier called "Blockchain Integrated Case Management System". No blockchain is used: the system relies on long-established cryptography — SHA-256 hash pointers, Merkle trees, DSC digital signatures and an independent Auditor server.
 
 **Intended use:** a police organisation's own forensic facility, for internal governance of evidence handling and chain of custody. It can also serve as proof in court that digital evidence processed at the facility was handled properly.
 
-**Status:** Phase 1 (MVP) is being built. Progress by phase and module: [phases/README.md](phases/README.md). The latest work, decisions and open problems: [REVIEW.md](REVIEW.md).
+**Status:** built and tested with made-up cases on one computer. Not yet tried with real DSC tokens, on Windows or on the real servers. The run in pictures: [docs/09-mvp-run](docs/09-mvp-run/README.md). Progress by phase and module: [phases/README.md](phases/README.md). The latest work, decisions and open problems: [REVIEW.md](REVIEW.md).
 
 ## Where to start
 To see the system running, follow [Try the demo](docs/07-product/try-the-demo.md).
@@ -37,6 +37,7 @@ docs/
   06-process/            workflow, agent rules, TDD, review and audit
   07-product/            technical specification, user guide (updated with every feature)
   08-reviews/            one review and audit record per module
+  09-mvp-run/            the MVP run in pictures, and its results
   reference/             approved PDFs: pipeline architecture, hardware requirement
 learn/                   one concept per file
 walkthrough/             one file per feature: the algorithm and where it is in the code
