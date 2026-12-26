@@ -1203,15 +1203,38 @@ Put these beside them, on removable media:
 - On the Auditor's computer add `"auditor_origin"`: the `screens_origin` of section 10.2.
 - `auditor`, `auditor_fingerprint` and `auditor_key` go together. Without them the program signs, but cannot check receipts, and reports cannot be collected.
 
-**On each computer**, in a command prompt opened as administrator, in the folder of the media:
+**Before the media leave, the IT person adds these three files to the release paper.** They are in no list of fingerprints, and an exchanged `ca.crt` would become a trusted root. Where the three files are prepared, run:
+```
+openssl x509 -in ca.crt -outform DER | sha256sum
+sha256sum station.json auditor-signing.pub
+```
+
+| Release paper, officers' media | SHA-256 |
+|---|---|
+| `ca.crt` (the certificate, first command) | |
+| `station.json` | |
+| `station.json` of the Auditor's computer | |
+| `auditor-signing.pub` | |
+| IT person: name, signature, date | |
+
+**On each computer**, before `cms-setup.exe` is run for the first time, and each time the media were out of your hands, run these in the folder of the media. Not tried on Windows.
+```
+certutil -hashfile SHA256SUMS SHA256
+certutil -hashfile cms-setup.exe SHA256
+certutil -hashfile station.json SHA256
+certutil -hashfile auditor-signing.pub SHA256
+```
+- The first is the line for `windows/SHA256SUMS` on the signed release paper (section 4). The second is the line for `cms-setup.exe` inside `SHA256SUMS`. The last two are on the paper for the officers' media. If one differs, run nothing from the media.
+- `ca.crt` is compared in the next step, by what `cms-setup.exe` shows. `certutil -hashfile ca.crt` gives another number: that of the file, not of the certificate.
+
+**Then install**, in a command prompt opened as administrator, in the folder of the media:
 
 | Command | What it does |
 |---|---|
-| `cms-setup.exe install` | Sets up, or brings up to date. Safe to run again. Ends with a check. |
+| `cms-setup.exe install` | Sets up, or brings up to date. Safe to run again. Ends with a check. Before it first trusts `ca.crt`, it shows the owner and the SHA-256 of the certificate. Compare both with the release paper. Type `yes` only if they are the same; any other answer changes nothing. |
 | `cms-setup.exe check` | Says `OK` or `NOT OK` for each part |
 | `cms-setup.exe remove` | Takes out what `install` put in. Run it from the media, not from the installed folder. The officers' `CMS Reports` folders stay. If the program folder is gone already, it says what may be left on the computer and where to look. |
 
-- Before `install`, on the first computer and each time the media were out of your hands: `certutil -hashfile SHA256SUMS SHA256` in the folder of the media. It must be the line for `windows/SHA256SUMS` on the signed release paper (section 4). Not tried on Windows.
 - `install` changes nothing if the settings are wrong or a program does not match the list.
 - The list comes on the same media as the programs. It finds a damaged or mixed-up copy. It does not protect against somebody who changes both: keep the media safe. The programs have no Windows code signature, so Windows may warn before it runs them.
 - To update to a new release, close the signing program on every account (or restart the computer), then run `install` from the new media.
@@ -1233,7 +1256,7 @@ Put these beside them, on removable media:
 - Tried: Chromium 159 on Linux blocked the call without the policy and signed in with it, with a software token.
 
 ### 12.4 By hand (the Auditor's computer on Linux, or without the set-up program)
-- Install `ca.crt` so that the browser and the signing program trust the servers.
+- Compare the certificate with the release paper: `openssl x509 -in ca.crt -outform DER | sha256sum` (section 12.1). Then install `ca.crt` so that the browser and the signing program trust the servers.
 - Start the program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
 - For receipts and reports add all four: `-auditor`, `-auditor-fingerprint`, `-auditor-key <file>` and `-reports <full path of a folder>`. The folder must exist, and only the officer should be able to open it.
 - On the Auditor's computer add `-auditor-origin https://<Auditor server address>:<port for the pages>`.
@@ -1962,6 +1985,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 19 | Each server has its own export of the backup store; writing from one server to the other's is refused (section 13) | [ ] | |
 | 20 | The fingerprint of `SHA256SUMS` on each server is the one on the signed release paper (section 4) | [ ] | |
 | 21 | Port 8443 was open to one computer until section 11.3 was finished, and is open to the officers' network now (section 11.4) | [ ] | |
+| 22 | On each officer's computer the files of the media and the certificate were compared with the signed release paper (section 12.1) | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|

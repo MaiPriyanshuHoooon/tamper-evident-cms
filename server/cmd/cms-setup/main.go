@@ -17,7 +17,8 @@ import (
 const usage = `Set-up of CMS Signing Program on an officer's computer.
 
 Run these from a command prompt opened as administrator, in the folder that holds this program:
-  cms-setup.exe install   sets up, or brings up to date, from station.json and the files beside this program
+  cms-setup.exe install   sets up, or brings up to date, from station.json and the files beside this program;
+                          before it first trusts the laboratory's certificate it shows it and waits for yes
   cms-setup.exe check     says whether everything is as it should be
   cms-setup.exe remove    takes it out again
 `
@@ -47,7 +48,7 @@ func run(args []string) error {
 		return errors.New("Windows did not say where its folders are (ProgramFiles, SystemRoot)")
 	}
 	// The folder is fixed: under Program Files only an administrator can change what is in it.
-	s := &station{dir: filepath.Join(programs, "CMS Signing Program"), system32: filepath.Join(windows, "System32"), run: runProgram, out: os.Stdout}
+	s := &station{dir: filepath.Join(programs, "CMS Signing Program"), system32: filepath.Join(windows, "System32"), run: runProgram, out: os.Stdout, in: os.Stdin}
 	self, err := os.Executable()
 	if err != nil {
 		return err

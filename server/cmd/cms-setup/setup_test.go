@@ -112,7 +112,9 @@ func newMachine(t *testing.T) *machine {
 	media, programs := t.TempDir(), t.TempDir()
 	m := &machine{t: t, media: media, out: &strings.Builder{},
 		win: &windows{t: t, reg: map[string]map[string]string{}, roots: map[string]bool{}}}
-	m.s = &station{dir: filepath.Join(programs, "CMS Signing Program"), system32: "System32", run: m.win.run, out: m.out}
+	// The person at the computer answers the one question of a first install.
+	m.s = &station{dir: filepath.Join(programs, "CMS Signing Program"), system32: "System32", run: m.win.run, out: m.out,
+		in: strings.NewReader("yes\n")}
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -233,6 +235,38 @@ func TestInstall_KeepsWhatTheOrganisationSetAndRemoveTakesOutOnlyItsOwn_F10_8(t 
 	if _, err := os.Stat(m.s.dir); !os.IsNotExist(err) {
 		t.Errorf("program folder left: %v", err)
 	}
+}
+
+// An exchanged ca.crt would become a trusted root: its SHA-256 and owner are shown, to be compared with the signed
+// release paper, and nothing is changed without a typed yes.
+func TestInstall_ShowsTheCertificateAndWaitsForATypedYes_F10_8(t *testing.T) {
+	m := newMachine(t)
+	data, err := os.ReadFile(filepath.Join(m.media, "ca.crt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, _ := pem.Decode(data)
+	sum := sha256.Sum256(block.Bytes) // as openssl x509 -outform DER | sha256sum
+	for _, answer := range []string{"", "\n", "no\n", "y\n", "yes please\n"} {
+		m.s.in = strings.NewReader(answer)
+		if err := m.install(); err == nil {
+			t.Errorf("answer %q: installed", answer)
+		}
+		m.untouched("answer " + answer)
+		for _, want := range []string{hex.EncodeToString(sum[:]), "CN=Lab CA"} {
+			if !strings.Contains(m.out.String(), want) {
+				t.Errorf("answer %q: no %q in:\n%s", answer, want, m.out)
+			}
+		}
+	}
+	m.s.in = strings.NewReader("yes\r\n") // as Windows ends a line
+	m.mustInstall()
+	if !m.win.roots[m.print] {
+		t.Error("the certificate is not trusted after yes")
+	}
+	// Trusted already: an update asks nothing.
+	m.s.in = strings.NewReader("")
+	m.mustInstall()
 }
 
 func TestInstall_ACertificateThatWasThereBeforeStays_F10_8(t *testing.T) {

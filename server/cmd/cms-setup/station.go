@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha1"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -40,6 +42,7 @@ type station struct {
 	dir, system32 string
 	run           func(program string, args ...string) (output string, exit int, err error)
 	out           io.Writer
+	in            io.Reader // what the person at the computer types
 }
 
 // state is what this program added to Windows, so that it takes out that and nothing else.
@@ -101,6 +104,15 @@ func (s *station) install(from, configPath string) error {
 	if err != nil {
 		return err
 	}
+	there, err := s.trusted(thumbprint(c.ca.Raw))
+	if err != nil {
+		return err
+	}
+	if !there {
+		if err := s.confirm(c.ca); err != nil {
+			return err
+		}
+	}
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return fmt.Errorf("%w (run this from a command prompt opened as administrator)", err)
 	}
@@ -134,6 +146,23 @@ func (s *station) install(from, configPath string) error {
 	s.say("The signing program starts when an officer signs in to Windows.")
 	s.say("Checking:")
 	return s.check()
+}
+
+// confirm shows a certificate that is about to become a trusted root and waits for a typed yes. The media that
+// bring it could have been exchanged: the signed release paper is what did not travel with them.
+func (s *station) confirm(ca *x509.Certificate) error {
+	s.say("This certificate will be added to the computer's trusted certificates:")
+	s.say("  Owner:   %s", ca.Subject)
+	s.say("  SHA-256: %x", sha256.Sum256(ca.Raw))
+	s.say("Compare both with the signed release paper. Type yes and press Enter only if they are the same.")
+	answer, err := bufio.NewReader(s.in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	if strings.TrimSpace(answer) != "yes" {
+		return errors.New("the certificate was not confirmed with yes: nothing was changed")
+	}
+	return nil
 }
 
 // trust adds the certificate of the laboratory's servers to the computer's trusted roots (installation guide §12).
