@@ -36,6 +36,8 @@ type Account struct {
 	TOTPSecret   []byte
 	LastTOTPStep int64
 	CertSHA256   [32]byte
+	// Presented is the DSC of an attempt that passed: a sign-in keeps its fingerprint and end date (D-82).
+	Presented *x509.Certificate
 }
 
 // Attempt is what the user presents: password, code, DSC chain and a signature

@@ -10,6 +10,9 @@ package api_test
 //	     "certificates": [{"name", "until", "own"}]}            own; the Super Admin also those of all users
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"crypto/x509"
 	"net/http"
 	"reflect"
 	"slices"
@@ -203,9 +206,38 @@ func TestReminders_ABrokenSealWaitsForTheLabManager_F4_21(t *testing.T) {
 	}
 }
 
-// The server holds a certificate only in what its officer has signed.
+// signInWithDSC signs who in as the sign-in page does, with the password, the code and the DSC token, and makes that
+// the session of who. Only such a sign-in keeps the end date of a certificate (D-82, ADR-054).
+func (w *world) signInWithDSC(who string) {
+	w.t.Helper()
+	const password = "a long password of the test"
+	secret := bytes.Repeat([]byte{7}, 20)
+	s := auth.Secrets{}
+	if err := s.SetCredentials(w.ctx, w.app, who, password, secret); err != nil {
+		w.t.Fatal(err)
+	}
+	var chain []*x509.Certificate
+	for _, der := range w.chain(who) {
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		chain = append(chain, c)
+	}
+	challenge := []byte("the challenge of one sign-in of " + who)
+	token, sess, err := s.Authenticate(w.ctx, w.app, who, auth.Attempt{Password: password, Code: auth.TOTPCode(secret, w.now),
+		Chain: chain, Challenge: challenge, ChallengeSig: w.signature(who, challenge)}, challenge, addrA, w.roots, w.now)
+	if err != nil {
+		w.t.Fatalf("sign in %s: %v", who, err)
+	}
+	w.logins[who] = &login{token, sess}
+}
+
+// The server holds the end date of a certificate from the sign-in with it.
 func TestReminders_ADSCThatExpiresWithin30Days(t *testing.T) {
 	w := newWorld(t) // every certificate ends in 1000 hours, about 41 days
+	w.signInWithDSC(uSA)
+	w.signInWithDSC(uLM)
 	for _, who := range []string{uSA, uLM} {
 		if c := w.reminders(who).Certificates; len(c) > 0 {
 			t.Errorf("more than 30 days before, %s: %+v", who, c)
@@ -213,13 +245,16 @@ func TestReminders_ADSCThatExpiresWithin30Days(t *testing.T) {
 	}
 	w.advance(15 * 24 * time.Hour)
 	w.logins = map[string]*login{}
+	for _, who := range []string{uSA, uLM, uAU, uIO} {
+		w.signInWithDSC(who)
+	}
 	until := w.ca.NotAfter.UTC().Format("2006-01-02T15:04:05Z")
 
 	own := w.reminders(uLM).Certificates
 	if len(own) != 1 || !own[0].Own || own[0].Name != "Manager Meera" || own[0].Until != until {
 		t.Errorf("own: %+v", own)
 	}
-	if c := w.reminders(uIO).Certificates; len(c) > 0 {
+	if c := w.reminders(uIO).Certificates; len(c) != 1 || !c[0].Own || c[0].Until != until {
 		t.Errorf("an officer who has signed nothing: %+v", c)
 	}
 	var names []string
@@ -229,13 +264,47 @@ func TestReminders_ADSCThatExpiresWithin30Days(t *testing.T) {
 			t.Errorf("super admin: %+v", c)
 		}
 	}
-	for _, name := range []string{"Super Admin Sen", "Manager Meera", "Auditor Anand"} {
+	for _, name := range []string{"Super Admin Sen", "Manager Meera", "Auditor Anand", "Inspector Sharma"} {
 		if !slices.Contains(names, name) {
 			t.Errorf("super admin is not told of %s: %v", name, names)
 		}
 	}
-	if slices.Contains(names, "Inspector Sharma") {
-		t.Errorf("a certificate that signed nothing is listed: %v", names)
+	if slices.Contains(names, "Inspector Iyer") {
+		t.Errorf("a certificate of which the server has no sign-in is listed: %v", names)
+	}
+	// A sign-in with the certificate of before a renewal says nothing of the registered one.
+	if _, err := w.app.ExecContext(w.ctx, `UPDATE users SET cert_sha256 = sha256('renewed') WHERE user_id = $1`, uLM); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range w.reminders(uSA).Certificates {
+		if c.Name == "Manager Meera" {
+			t.Errorf("the certificate of before is told: %+v", c)
+		}
+	}
+}
+
+// The sign-in keeps the fingerprint and the end date of the DSC, and no certificate. The account of the server may
+// add them and change neither.
+func TestSignIn_KeepsTheEndDateOfTheDSC_D82(t *testing.T) {
+	w := newWorld(t)
+	w.signInWithDSC(uIO)
+	der := w.chain(uIO)[0]
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(der)
+	if n := w.count(`SELECT count(*) FROM sign_ins WHERE user_id = $1 AND cert_sha256 = $2 AND cert_not_after = $3`,
+		uIO, sum[:], cert.NotAfter); n != 1 {
+		t.Errorf("%d sign-ins with the certificate's fingerprint and end date", n)
+	}
+	for _, change := range []string{`UPDATE sign_ins SET cert_not_after = now()`, `UPDATE sign_ins SET cert_sha256 = NULL`} {
+		if _, err := w.app.ExecContext(w.ctx, change); err == nil {
+			t.Errorf("cms_app may run %s", change)
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM pg_indexes WHERE indexname = 'ledger_blocks_signer'`); n != 0 {
+		t.Error("the index of the ledger's signers is still there")
 	}
 }
 

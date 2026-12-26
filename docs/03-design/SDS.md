@@ -100,7 +100,8 @@ item_secrets(id, case_ref, mark, registration, key_id, nonce, ciphertext) -- loc
                                                              -- one for each item and version of the registration
 user_secrets(user_id, password_hash, totp_enc, totp_last_step,
              password_reset, totp_reset)                    -- the reset block each was set under; 0 never (ADR-042)
-sign_ins(no, user_id, at, ip)                               -- one row for each sign-in; add-only
+sign_ins(no, user_id, at, ip, cert_sha256, cert_not_after)  -- one row for each sign-in; add-only; the last two
+                                                             -- say which DSC and when it ends (ADR-054)
 sessions(id_hash, user_id, created, last_seen, ip, csrf, sign_in)
 audit_queue(id, event, no)                                  -- waiting to be sent to the Auditor; no is the entry's number
 audit_numbering(one, last)                                  -- the last number given; one row
@@ -181,7 +182,7 @@ A case is **on hold** when `holds` has a row without a row in `releases` or `hol
 - There is no separate Database Admin role (ADR-014 #10); upgrades and restores are done on the server by the named server person in a maintenance window (FR-ADM-06). Not `pg_maintain`: it allows `LOCK TABLE`, which would stall the checks. Advisory-lock functions are revoked from PUBLIC and granted to `cms_app` alone. `SELECT` and `UPDATE` are refused (FR-ADM-03).
 - **Add-only, twice:** nobody is granted `UPDATE`, `DELETE` or `TRUNCATE` on add-only tables, and a trigger raises an error on them (FR-LED-03).
 - **Emergency account:** its password is in two sealed halves, one with the Lab Manager and one with the Auditor. It is changed and sealed again after each use, with psql's `\password`, so that the new one does not appear in the command log. Using it raises a live alert (§6), which is expected and is noted in the incident.
-- **Sign-in records:** `cms_app` may give only the user, time and address of a new `sign_ins` row. It cannot choose the number, which a session block carries.
+- **Sign-in records:** `cms_app` may give only the user, time, address and DSC fingerprint and end date of a new `sign_ins` row. It cannot choose the number, which a session block carries.
 - **Connections are limited**, so that no account can use up those the database has (`max_connections`, 100 as installed). `cms-server` holds at most 40 to the main database, `cms-auditor` at most 40 to its own and 10 to the main one. `bootstrap` sets `CONNECTION LIMIT 5` on every `cms_admin_` account. A saved action or a received block reads inside its own transaction, so it never waits for a second connection while it holds one.
 - **`cms_app` may delete** only in `drafts`, `pending_actions`, `sessions` and `audit_queue`. It has no `UPDATE` on `audit_queue`.
 - **`cms_app` may make temporary tables.** The check on opening a case writes the rows that the blocks give into temporary tables of the same form and compares them (§5.1). They end with the transaction. `bootstrap` grants the right; on an installation made before it, run `bootstrap` again.
@@ -957,7 +958,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `GET /api/revocation-lists` | Super Admin, Lab Manager, Auditor | The newest list of each authority, and the imports that wait for the Lab Manager |
 | `POST /api/revocation-lists/prepare` | Super Admin | `{list, issuer}` (DER, base64) gives `{id, content}` |
 | `POST /api/revocation-lists/commit` | Super Admin, then Lab Manager | `{id, chain, signature}` gives `{waiting: true}`, then `{block, code}` |
-| `GET /api/reminders` | Every role | Due cases whose next step is the caller's, broken seals (Lab Manager) and DSCs that end within 30 days (own; Super Admin: all). Computed on each read with a fixed number of queries; index `ledger_blocks_signer` (ADR-054). Admin and Auditor accounts get no case data |
+| `GET /api/reminders` | Every role | Due cases whose next step is the caller's, broken seals (Lab Manager) and DSCs that end within 30 days (own; Super Admin: all). Computed on each read with a fixed number of queries; the end date of a DSC is that of the sign-in with it (ADR-054). Admin and Auditor accounts get no case data |
 | `GET /api/figures?month=YYYY-MM` | Lab Manager | Turnaround, time at each step and rejections by unit of one month of IST, worked out from the blocks (F10.3). One query reads every block of the cases with a block in the month, through the index `ledger_blocks_saved`. One request is worked out at a time; another gets 503 `busy` |
 | `GET /api/users` | Super Admin | Accounts and the waiting change; no case content |
 | `GET /api/cases/record?case=` | IO, Lab Manager, Team Lead, Analyst (own case) | The checked record of one case: registration and acceptance as they count now, items with seal, analyst and report fingerprints, reasons of the last return, and whom an action of several signers may name |

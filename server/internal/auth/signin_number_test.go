@@ -38,8 +38,8 @@ func TestSignInRecord_TheApplicationCannotChooseTheNumber_FR_AUTH_04(t *testing.
 		WHERE table_name = 'sign_ins' AND grantee = 'cms_app' AND privilege_type = 'INSERT'`).Scan(&got); err != nil {
 		t.Fatal(err)
 	}
-	if got != "at,ip,user_id" {
-		t.Errorf("cms_app may insert into columns %q, want at,ip,user_id", got)
+	if got != "at,cert_not_after,cert_sha256,ip,user_id" {
+		t.Errorf("cms_app may insert into columns %q, want at,cert_not_after,cert_sha256,ip,user_id", got)
 	}
 
 	// Signing in still works and the database gives the number.

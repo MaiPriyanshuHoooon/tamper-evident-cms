@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"database/sql"
 	"encoding/base64"
 	"errors"
@@ -61,13 +62,14 @@ type rowQuerier interface {
 // Create starts a session for an active user and returns the secret token,
 // which the caller sets in the cookie. It is never stored or logged.
 func (s Sessions) Create(ctx context.Context, userID, ip string, now time.Time) (string, Session, error) {
-	return createSession(ctx, s.DB, userID, ip, now)
+	return createSession(ctx, s.DB, userID, ip, now, nil)
 }
 
 // createSession is the one session insert; Create and Authenticate (in a
 // transaction) both use it. One statement writes the permanent sign-in record
-// and the session, so neither exists without the other.
-func createSession(ctx context.Context, q rowQuerier, userID, ip string, now time.Time) (string, Session, error) {
+// and the session, so neither exists without the other. With the DSC of the sign-in the record keeps its
+// fingerprint and end date, not the certificate, for the reminder that it ends soon (ADR-054).
+func createSession(ctx context.Context, q rowQuerier, userID, ip string, now time.Time, dsc *x509.Certificate) (string, Session, error) {
 	token, err := random32()
 	if err != nil {
 		return "", Session{}, err
@@ -78,16 +80,21 @@ func createSession(ctx context.Context, q rowQuerier, userID, ip string, now tim
 	}
 	var role string
 	var no int64
+	var fingerprint, notAfter any // NULL without a DSC
+	if dsc != nil {
+		sum := sha256.Sum256(dsc.Raw)
+		fingerprint, notAfter = sum[:], dsc.NotAfter.UTC()
+	}
 	err = q.QueryRowContext(ctx, `
 		WITH record AS (
-			INSERT INTO sign_ins (user_id, at, ip)
-			SELECT user_id, $2, $3 FROM users WHERE user_id = $5 AND active
+			INSERT INTO sign_ins (user_id, at, ip, cert_sha256, cert_not_after)
+			SELECT user_id, $2, $3, $6, $7 FROM users WHERE user_id = $5 AND active
 			RETURNING no
 		)
 		INSERT INTO sessions (id_hash, user_id, created, last_seen, ip, csrf, sign_in)
 		SELECT $1, $5, $2, $2, $3, $4, no FROM record
 		RETURNING sign_in, (SELECT role FROM users WHERE user_id = $5)`,
-		tokenHash(token), now.UTC(), ip, csrf, userID).Scan(&no, &role)
+		tokenHash(token), now.UTC(), ip, csrf, userID, fingerprint, notAfter).Scan(&no, &role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", Session{}, ErrNoSession
 	}

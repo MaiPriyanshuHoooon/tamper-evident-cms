@@ -141,7 +141,7 @@ func (d database) StartSession(ctx context.Context, acct Account, step int64, ip
 	} else if n != 1 {
 		return "", Session{}, ErrReplay
 	}
-	token, sess, err := createSession(ctx, tx, acct.UserID, ip, now)
+	token, sess, err := createSession(ctx, tx, acct.UserID, ip, now, acct.Presented)
 	if err != nil {
 		return "", Session{}, err
 	}

@@ -260,6 +260,7 @@ func (s Secrets) AuthenticateIn(ctx context.Context, store Store, userID string,
 	if err != nil {
 		return refused(userID, role, err)
 	}
+	acct.Presented = a.Chain[0] // SignIn has checked that it is the registered one
 	token, sess, err := store.StartSession(ctx, acct, step, ip, now)
 	if errors.Is(err, ErrReplay) {
 		return refused(userID, role, refuse("code"))

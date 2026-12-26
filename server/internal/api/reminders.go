@@ -6,17 +6,13 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/x509"
 	"database/sql"
-	"encoding/base64"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/ledger"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/workflow"
 )
 
@@ -164,57 +160,25 @@ func stepOf(c *listedCase, userID string, roles []auth.Role, mayReview bool) str
 	return ""
 }
 
-// signerOf is the text of the index ledger_blocks_signer: the user ID of the first signature of a block, with the
-// quote that ends it. The query and the index must use the same expression.
-const (
-	signedMark = `'","signatures":[{"by":"'::bytea`
-	signerFrom = `substring(envelope from position(` + signedMark + ` in envelope) + 23 for 80)`
-	signerOf   = `substring(` + signerFrom + ` for position('\x22'::bytea in ` + signerFrom + `))`
-)
-
 // endingCertificates are the DSCs that end within 30 days: the officer's own, and for the Super Admin those of every
-// active account. The server keeps no certificate by itself, so it is taken from the newest block that the officer
-// signed first.
+// active account. The server keeps no certificate, so the end date is that of the newest sign-in made with the
+// registered one (ADR-054).
 //
-// limit: a certificate under which nothing has been signed yet is not known here. The upgrade path is to keep the
-// end date of the certificate presented at sign-in.
+// limit: a certificate with which its officer has not signed in yet is not known here.
 func endingCertificates(ctx context.Context, tx *sql.Tx, sess *auth.Session, now time.Time) ([]endingCertificate, error) {
 	out := []endingCertificate{}
-	last := now.AddDate(0, 0, dscWithin)
 	err := rows(ctx, tx, func(r *sql.Rows) error {
 		var id, name string
-		var fingerprint, envelope []byte
-		if err := r.Scan(&id, &name, &fingerprint, &envelope); err != nil {
+		var until time.Time
+		if err := r.Scan(&id, &name, &until); err != nil {
 			return err
 		}
-		e, err := ledger.ParseEnvelope(envelope)
-		if err != nil {
-			return err
-		}
-		if len(e.Signatures) == 0 || len(e.Signatures[0].Certs) == 0 {
-			return nil
-		}
-		der, err := base64.StdEncoding.DecodeString(e.Signatures[0].Certs[0])
-		if err != nil {
-			return err
-		}
-		// After a renewal the newest block may still hold the old certificate.
-		if sum := sha256.Sum256(der); string(sum[:]) != string(fingerprint) {
-			return nil
-		}
-		cert, err := x509.ParseCertificate(der)
-		if err != nil {
-			return err
-		}
-		if !cert.NotAfter.After(last) {
-			out = append(out, endingCertificate{name, cert.NotAfter.UTC().Format(stamp), id == sess.UserID})
-		}
+		out = append(out, endingCertificate{name, until.UTC().Format(stamp), id == sess.UserID})
 		return nil
-	}, `SELECT u.user_id, u.name, u.cert_sha256, b.envelope FROM users u CROSS JOIN LATERAL (
-			SELECT envelope FROM ledger_blocks WHERE position(`+signedMark+` in envelope) > 0
-				AND `+signerOf+` = convert_to(u.user_id || '"', 'UTF8')
-			ORDER BY n DESC LIMIT 1) b
-		WHERE u.active AND ($1 OR u.user_id = $2) ORDER BY u.name, u.user_id`, sess.Role == auth.SuperAdmin, sess.UserID)
-	slices.SortStableFunc(out, func(a, b endingCertificate) int { return strings.Compare(a.Until, b.Until) })
+	}, `SELECT u.user_id, u.name, s.cert_not_after FROM users u CROSS JOIN LATERAL (
+			SELECT cert_not_after FROM sign_ins WHERE user_id = u.user_id AND cert_sha256 = u.cert_sha256
+			ORDER BY no DESC LIMIT 1) s
+		WHERE u.active AND ($1 OR u.user_id = $2) AND s.cert_not_after <= $3
+		ORDER BY s.cert_not_after, u.name, u.user_id`, sess.Role == auth.SuperAdmin, sess.UserID, now.AddDate(0, 0, dscWithin))
 	return out, err
 }
