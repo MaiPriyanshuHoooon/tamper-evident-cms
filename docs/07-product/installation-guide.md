@@ -502,7 +502,7 @@ sudo -u cms /opt/cms/cms-server check -config /etc/cms/cms-server.json
 sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer
 journalctl -u cms-server -u cms-dblog -n 20
 ```
-8. Set a new password for the emergency account and seal it again (section 7, "Renewing the password").
+8. Run the checks of section 14.1. Then set a new password for the emergency account and seal it again (section 7, "Renewing the password").
 9. Put the new `cms-signer` on each officer's computer.
 10. **With the access gateway (section 15),** update its copy of `cms-server` too, on the gateway:
 ```
@@ -1529,7 +1529,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
    - It says how many blocks it put back, from which number to which. Keep its whole output with the incident record.
    - It changes nothing that is there. It adds the missing blocks with their first signatures and receipts, and then the case, item and user records that they give. All of it is added, or nothing.
    - Run it again if you are not sure. When nothing is missing it says so.
-7. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour. If the emergency account was used, renew its password (section 7).
+7. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour. If the emergency account was used, renew its password (section 7). Then run the checks of section 14.1.
 8. **The hold ends by itself** when every block of the Auditor's copy is back and a full check matches. The Auditor server asks for that check after its next comparison, so this takes a few minutes at most on a small ledger. The pages then say "Work goes on, signatures missing".
    - It does so only when nothing but missing records at the end was ever found. A changed or extra record or row, another hold, a restore of the Auditor server, or a refused or late block while it stood: the hold stays until the two signatures.
 9. **Sign the incident**, whether the hold ended or not, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released. The alert stays until then.
@@ -1585,7 +1585,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 5. Wait for a full check to match. It runs every hour, and at once after the alerts that the restore raises.
 6. Release the hold. The Auditor opens the alert on the Auditor server's pages, writes the incident record and signs. Then the Lab Manager signs on Server 1, under **Alerts** (user guide, sections 3 and 6).
 
-7. Renew the password of the emergency account (section 7).
+7. Run the checks of section 14.1, and renew the password of the emergency account (section 7).
 
 - There is no command that restores by itself.
 
@@ -1633,6 +1633,8 @@ sudo systemctl start cms-gatewaylog
 ### 14.1 Database, from the open `postgres` session
 Run these in the database `cms`.
 
+**Repeat these checks after every restore and every maintenance window.** The programs check the triggers and rights themselves; keep this hand check as well. After section 8 the Lab Manager and the Auditor run them as the emergency account: `psql -U cms_emergency -d cms`, then `SET ROLE cms_owner;`, then the commands below, then `\q`. Renew the password afterwards (section 7). The check raises an alert; note it in the record.
+
 **Settings**
 ```
 SELECT name, setting FROM pg_settings WHERE name IN
@@ -1665,13 +1667,14 @@ SELECT version, alg, sha256 FROM schema_migrations ORDER BY version;
 SELECT c.relname, pg_get_userbyid(c.relowner) AS owner FROM pg_class c
 WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY 1;
 
-SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+SELECT c.relname, t.tgname, t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
 WHERE NOT t.tgisinternal ORDER BY 1, 2;
 ```
 Expected:
 - One row for each migration file of the release, each with `SHA-256`.
 - Every table is owned by `cms_owner`.
 - `ledger_blocks`, `receipts`, `revocation_lists`, `schema_migrations`, `files`, `case_files` and `item_secrets` each have an `_add_only` and a `_no_truncate` trigger.
+- `tgenabled` is `O` on every row. Any other letter means that a trigger is switched off.
 
 Close the `postgres` session when all checks pass.
 
