@@ -1,4 +1,4 @@
-# ADR-047: A broken seal is recorded in the receipt and waits for the Lab Manager
+# ADR-051: A broken seal is recorded in the receipt and waits for the Lab Manager
 
 **Status:** Proposed 2026-12-25
 

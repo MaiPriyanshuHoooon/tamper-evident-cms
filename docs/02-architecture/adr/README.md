@@ -47,6 +47,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [046](ADR-046-check-of-one-case.md) | The check of one case uses the running checks' rules and is not written down as a check | Proposed 2026-12-25 |
 | [047](ADR-047-wording-of-the-certificate.md) | The certificate is in the words of the Act | Proposed 2026-12-26 |
 | [048](ADR-048-demo-mode.md) | The demo is a separate program, with its own software tokens and its own copy of the pages | Proposed 2026-12-26 |
-| [047](ADR-047-broken-seal-waits-for-the-lab-manager.md) | A broken seal is recorded in the receipt and waits for the Lab Manager | Proposed 2026-12-25 |
+| [051](ADR-051-broken-seal-waits-for-the-lab-manager.md) | A broken seal is recorded in the receipt and waits for the Lab Manager | Proposed 2026-12-25 |
 
 Template: copy any ADR and keep the four headings.

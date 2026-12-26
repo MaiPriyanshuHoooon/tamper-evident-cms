@@ -77,8 +77,8 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | not built |
 | 🟡 | F4.18 | FIR number, dates, sections, court and police station can be corrected with the second signature of the Lab Manager (Q8, D-76) | not built |
 | 🟡 | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | not built |
-| 🟡 | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | [F4.20-no-review-by-an-earlier-analyst.md](P1-mvp/M4-workflow/F4.20-no-review-by-an-earlier-analyst.md) |
-| 🟡 | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | [F4.21-broken-seal.md](P1-mvp/M4-workflow/F4.21-broken-seal.md) |
+| ✅ | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | [F4.20-no-review-by-an-earlier-analyst.md](P1-mvp/M4-workflow/F4.20-no-review-by-an-earlier-analyst.md) |
+| ✅ | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | [F4.21-broken-seal.md](P1-mvp/M4-workflow/F4.21-broken-seal.md) |
 | ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | not built |
 
 ## P1-mvp / M5-screens
@@ -153,7 +153,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F10.3 | Lab Manager figures: turnaround, time per step, rejections by unit | [F10.3-lab-manager-figures.md](P2-court-and-pilot/M10-pilot-readiness/F10.3-lab-manager-figures.md) |
 | 🟡 | F10.4 | Signed validation record of this system | [F10.4-validation-record.md](P2-court-and-pilot/M10-pilot-readiness/F10.4-validation-record.md) |
 | ⬜ | F10.5 | Pilot with real cases (the organisation runs it) | not built |
-| 🟡 | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | [F10.6-reopened-case-another-analyst.md](P2-court-and-pilot/M10-pilot-readiness/F10.6-reopened-case-another-analyst.md) |
+| ✅ | F10.6 | Reopened case: the Team Lead names another analyst when the first has left, and the lock code can be shown again (Q26, D-77) | [F10.6-reopened-case-another-analyst.md](P2-court-and-pilot/M10-pilot-readiness/F10.6-reopened-case-another-analyst.md) |
 | ✅ | F10.7 | An acting officer can start the same day, and the Lab Manager can correct an acceptance that an acting officer signed (Q28) | [F10.7-same-day-and-correction.md](P2-court-and-pilot/M10-pilot-readiness/F10.7-same-day-and-correction.md) |
 | ⬜ | F10.8 | One set-up program for the officers' Windows computers; the signing program starts by itself (I2, D-80) | not built |
 | ✅ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | [F10.9-demo-mode.md](P2-court-and-pilot/M10-pilot-readiness/F10.9-demo-mode.md) |

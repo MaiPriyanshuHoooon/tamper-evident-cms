@@ -35,8 +35,8 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | 🟡 | F4.17 | Uploaded files count as kept with the release of the case (Q4, D-76) | — | A case with only uploaded files closes with the release | — |
 | 🟡 | F4.18 | FIR number, dates, sections, court and police station can be corrected with the second signature of the Lab Manager (Q8, D-76) | — | One signature is refused; the old and the new value are shown | — |
 | 🟡 | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | — | No release before the new review; a corrected note changes nothing | — |
-| 🟡 | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | — | Refused by the main server and the Auditor | — |
-| 🟡 | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | — | No imaging before the decision; both records are signed | — |
+| ✅ | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | — | Refused by the main server and the Auditor | `feat(workflow): whoever was the analyst of an item does not review its case (F4.20)` |
+| ✅ | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | — | No imaging before the decision; both records are signed | `feat(workflow): a broken seal at receipt waits for the Lab Manager (F4.21)` |
 | ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | — | The page shows the item, its fingerprint and the signers; the code leads to the check of the receipt | — |
 
 ## Module review
