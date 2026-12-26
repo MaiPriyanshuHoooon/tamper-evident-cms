@@ -95,6 +95,7 @@ func (s *server) serve(ctx context.Context) error {
 	running.Go(func() { sendEvents(background, sender) })
 	running.Go(func() { tellBackups(background, s.db) })
 	running.Go(func() { watchClock(background, sender) })
+	running.Go(func() { watchHeads(background, sender) })
 	running.Go(func() { sweepUploads(background, cfg.Parts) })
 	holds := workflow.Guard{DB: s.db, Auditor: sender, Roots: s.roots, Lists: store, Now: time.Now}
 	running.Go(func() { syncHolds(background, holds) })
@@ -157,6 +158,22 @@ func watchReceipts(ctx context.Context, sender *feed.Sender) {
 		if err != nil && ctx.Err() == nil {
 			slog.Error("cms-server: the waiting audit log entries could not be checked", "err", err)
 		}
+	}
+}
+
+// watchHeads takes the Auditor's signed statement of the heads of its audit log and alerts once an hour, until ctx
+// ends (FR-AUD-13). Nothing waits for it. It logs a change of the failure, not every attempt.
+func watchHeads(ctx context.Context, sender *feed.Sender) {
+	failing := false
+	for pause := time.Duration(0); wait(ctx, pause); pause = time.Minute {
+		problem, err := sender.CheckHeads(ctx)
+		if problem != "" {
+			slog.Error("cms-server: alert: the Auditor server no longer holds what it stated before; tell the Lab Manager and the Auditor", "what", problem)
+		}
+		if ctx.Err() == nil && err != nil && !failing {
+			slog.Error("cms-server: the heads of the Auditor's log cannot be taken", "err", err)
+		}
+		failing = err != nil
 	}
 }
 

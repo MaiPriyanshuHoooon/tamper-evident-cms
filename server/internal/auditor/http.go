@@ -31,7 +31,8 @@ func ServerTLS(cert tls.Certificate, mainFingerprint [32]byte) *tls.Config {
 // Handler serves the calls of the main server (SDS §11): GET /cases/{ref}, the signed
 // count of a case; POST /checks, a case that failed its check; POST /checks/full, a full check asked for at
 // once, answered before the check runs; POST /dblog, records of the command log (SDS §6); POST /events, audit
-// events (FR-LOG-01); GET and POST /clock, the time and how far the main server is off (FR-AUD-08); and POST
+// events (FR-LOG-01); GET and POST /clock, the time and how far the main server is off (FR-AUD-08); GET /heads, the
+// signed heads of the audit log and the alerts (FR-AUD-13); and POST
 // /blocks, one envelope in, its receipt out. The
 // header Cms-Server-Time holds the main server's clock (RFC 3339). A refusal is
 // status 409 with {"check": n, "error": text}, and "next": the number this server waits for, when the block is ahead
@@ -56,6 +57,7 @@ func (a *Auditor) Handler() http.Handler {
 	mux.HandleFunc("POST /checks", a.postCheck)
 	mux.HandleFunc("POST /checks/full", a.postFullCheck)
 	mux.HandleFunc("GET /holds", a.getCase) // the same answer, with no case
+	mux.HandleFunc("GET /heads", a.getHeads)
 	mux.HandleFunc("GET /system-blocks", a.getSystemBlocks)
 	mux.HandleFunc("GET /alerts", a.getAlerts)
 	mux.HandleFunc("GET /incidents", a.getIncidents)

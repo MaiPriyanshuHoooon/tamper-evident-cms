@@ -45,7 +45,7 @@ export const caseName = (ref: string, say = t) => (ref === "" ? say(m("Whole led
 
 const TABLES: Record<string, string> = {
   items: m("Item"), cases: m("Case"), files: m("Evidence file"), second_files: m("Second copy of a file"),
-  ledger_blocks: m("Ledger block"), auditor_copy: m("Auditor's copy"), audit_log: m("Audit log"), receipts: m("Receipt"),
+  ledger_blocks: m("Ledger block"), auditor_copy: m("Auditor's copy"), audit_log: m("Audit log"), alerts: m("Alerts"), receipts: m("Receipt"),
 };
 const FIELDS: Record<string, string> = {
   seal_no: m("seal number"), new_seal_no: m("new seal number"), serial_no: m("serial number"),

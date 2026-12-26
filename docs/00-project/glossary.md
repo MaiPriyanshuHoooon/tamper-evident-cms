@@ -55,6 +55,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Field encryption** [L 14]: a device's lock PIN is encrypted with a key kept outside the database and backups, and never enters the ledger.
 - **Fingerprint (SHA-256)** [L 01]: a 64-character value calculated from a file; any change to the file changes it.
 - **Hash chain** [L 03]: records where each holds the previous one's hash, so a change breaks every later link.
+- **Head of a chain**: the number and the code of the newest entry. It stands for everything before it. The main server keeps the heads of the Auditor's log and alerts (FR-AUD-13).
 - **Identity field**: a value that says what a case or device is, such as its serial number. Its correction needs the officer and a Lab Manager.
 - **Held, hidden**: what the system shows instead of a device's lock PIN, password or pattern. Only the analyst assigned to the item can reveal it.
 - **Held block**: a block of a case on hold. The Auditor keeps it and gives no receipt until the release.

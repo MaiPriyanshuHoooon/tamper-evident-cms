@@ -28,6 +28,10 @@ type Event struct {
 	Result string
 }
 
+// ActionHead is the event of the main server that the Auditor's log or alerts no longer hold what the Auditor
+// stated before (FR-AUD-13). The Auditor server raises an alert for it.
+const ActionHead = "auditor.head"
+
 // MaxBytes is the largest stored event. Queue keeps every event well below it.
 const MaxBytes = 4 << 10
 

@@ -1603,6 +1603,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 | `audit_queue` (audit entries not yet sent) | Entries that the lost server had not sent | Nothing can bring them back. `put-back` moves the numbering past the Auditor's, so no number is used twice |
 | `erased_files` | Put back from the erasure orders | Run `cms-server erase` if files of an erased case are still there |
 | `revocation_lists`, `hold_lists`, `receipt_alerts` | Read again from the folder of `crl_dir` and from the Auditor server | Nothing. Bring the newest lists as always |
+| `auditor_heads` (the Auditor's signed heads, one an hour) | The statements after the backup. A new one is taken within a minute of the start | Nothing |
 
 - A restore that is planned while both servers run, and with no hold, is done inside a maintenance window (section 6.4). After a failure of Server 1, or while a hold stands, no window can be opened: the alerts stand, and are written in the incident record. Inside a window the steps are the same, `put-back` included and before `cms-server` is started. The main server is not compared until the window is closed, so close it and wait for **Full check matched**.
 - Before a restore is needed, the drill of section 13.1 shows that the backup is good.
@@ -1703,7 +1704,7 @@ WHERE NOT t.tgisinternal ORDER BY 1, 2;
 Expected:
 - One row for each migration file of the release, each with `SHA-256`.
 - Every table is owned by `cms_owner`.
-- `ledger_blocks`, `receipts`, `revocation_lists`, `schema_migrations`, `files`, `case_files`, `item_secrets`, `sign_ins`, `file_uploads`, `receipt_alerts`, `hold_lists` and `erased_files` each have an `_add_only` and a `_no_truncate` trigger.
+- `ledger_blocks`, `receipts`, `revocation_lists`, `schema_migrations`, `files`, `case_files`, `item_secrets`, `sign_ins`, `file_uploads`, `receipt_alerts`, `hold_lists`, `erased_files` and `auditor_heads` each have an `_add_only` and a `_no_truncate` trigger.
 - `tgenabled` is `O` on every row. Any other letter means that a trigger is switched off.
 - The only other row is `audit_queue` with `audit_queue_number`.
 - The programs look at more than these commands show: rules, child tables, functions, settings and the like (section 10.3, what the program does at start).

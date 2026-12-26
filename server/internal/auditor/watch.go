@@ -78,7 +78,7 @@ func (a *Auditor) readAlerts(ctx context.Context, tail string, args ...any) ([]A
 // Auditor's own copy, nor at signatures, nor at the list of erased files.
 func quickSees(diffs []Difference) bool {
 	return !slices.ContainsFunc(diffs, func(d Difference) bool {
-		return d.Table == tableCopy || d.Table == tableAuditLog || d.Table == tableErased || d.Field == fieldSignature
+		return d.Table == tableCopy || d.Table == tableAuditLog || d.Table == tableAlerts || d.Table == tableErased || d.Field == fieldSignature
 	})
 }
 

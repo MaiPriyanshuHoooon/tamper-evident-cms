@@ -91,6 +91,7 @@ decisions(case_ref, block, step, by, decision, reason, handed_by, received_by)
 ### 2.4 Main database: other tables (not in the ledger)
 ```
 files(sha256, alg, size, media_type, path, stored_at)       -- what is in write-once storage
+auditor_heads(received_at, statement, sig)                  -- the Auditor's signed heads, one an hour; add-only, §7.4a
 file_uploads(sha256, user_id)                               -- who uploaded which file; add-only
 drafts(id, io, case_ref, body, locks, updated_at)           -- a case before the IO signs it; lock secrets encrypted
 pending_actions(id, user_id, content, expires_at, signers)  -- prepared actions, not yet saved
@@ -142,14 +143,14 @@ signature_checks(id, blocks, lists)                                  -- how far 
 open_writes(session, state, write_time)                              -- §6; may be rewritten
 file_checks(id, time, sha256, alg, result, second) clock_checks(id, time, server, difference_ms)
 secrets(case_ref, mark, ciphertext)                                   -- encrypted lock PIN, no key
-audit_head(time, code, sent_to_main)                                 -- planned: the head sent to the main server hourly
+alert_chain(no, alert_no, alg, code)                                 -- the chain of the alerts, §7.4a
 gateway_parts(id, received_at, session, number, file, at, data, alg, sha256, ended)  -- §6.1
 ```
 A case is **on hold** when `holds` has a row without a row in `releases` or `hold_ends`. An incident is **open** until it has a row in `releases`.
 
 **Accounts of this database:** `cms_owner` owns the tables and cannot sign in; `cms_auditor` is the service account; `cms_auditor_backup` only reads, for the backup (§2.9).
 
-**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks`, `gateway_parts` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` and `files_overdue` (§5.4), `held_block`, `refused` or `restored` (§7), `report_mismatch`, `no_full_check` (§5.3), `receipt_overdue` (§3.6) or `auditor_changed` (a confirmed change of the record of a user who is or was an Auditor, raised when the block is stored; the first Auditor, made at installation, raises none) or `certificate_and_reset` (a new certificate and a reset of sign-in of one account within 7 days of each other, either first; or a block `account.renewed` of the account within 7 days after a new certificate) or `second_setup` (an entry `account.setup` with result `ok` for a user who has an earlier one, with no reset confirmed since; raised when the entry of the audit log arrives). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
+**Built so far:** `blocks`, `receipts`, `revocation_lists`, `checks`, `signature_checks`, `checkpoints`, `alerts`, `alert_chain`, `db_log`, `audit_log`, `audit_heads`, `clock_checks`, `file_checks`, `gateway_parts` and the tables of §7. All are add-only. An alert's `kind` is `mismatch`, `no_comparison`, `command`, `log`, `case_check` (a case reported by the main server, §5.1), `late` (a block stored as late, §3.6), `audit_log` (§2.8), `clock` (§12), `file` and `files_overdue` (§5.4), `held_block`, `refused` or `restored` (§7), `report_mismatch`, `no_full_check` (§5.3), `receipt_overdue` (§3.6) or `auditor_changed` (a confirmed change of the record of a user who is or was an Auditor, raised when the block is stored; the first Auditor, made at installation, raises none) or `certificate_and_reset` (a new certificate and a reset of sign-in of one account within 7 days of each other, either first; or a block `account.renewed` of the account within 7 days after a new certificate) or `second_setup` (an entry `account.setup` with result `ok` for a user who has an earlier one, with no reset confirmed since; raised when the entry of the audit log arrives). `detail` holds the differences of an alert; `after_check` is the last check stored when the alert was raised.
 
 **Open transactions (may be rewritten).** `open_writes` holds, for each database session with a transaction that is still open, what the command log has shown of it (§6). It proves nothing; the records are in `db_log`. It is kept so that a restart of the Auditor forgets nothing.
 
@@ -736,6 +737,13 @@ log_filename      = 'postgresql-%Y-%m-%d_%H%M%S.log'   log_truncate_on_rotation 
 - `limit:` without the receipt (a person with full control of Server 1 removed it) a block is judged as a new one. The comparison of receipts (§5.3) and the checkpoint on removable media are then what shows a change.
 - `limit:` the audit log entries sent after the backup cannot be sent again: the main server removes them from its queue once the Auditor has stored them. The Auditor raises an `audit_log` alert for the missing numbers.
 
+### 7.4a Heads of the Auditor's log and alerts (FR-AUD-13, ADR-057)
+- **Chains.** The audit log is chained as in §2.8. The alerts are chained in `alert_chain`: the database adds one row for each alert, when the alert's transaction ends. Its code is SHA-256 of the code before and every stored value of the alert. The full check and the restore drill work both chains out again.
+- **Statement.** Each hour `cms-server` asks `GET /heads?audit_log=N&alerts=M`, where N and M are the numbers of the heads it kept last (0 for none). The Auditor signs canonical JSON: `kind` `auditor heads`, `alg`, the number and code of the newest entry of each chain, the code it has now at N and at M, and the time.
+- **Kept.** `cms-server` checks the signature with the Auditor keys that counted at that time and stores statement and signature in `auditor_heads` (add-only).
+- **Alert.** A newest number below the kept one, or another code at the kept number, means that the Auditor's records were put back or changed. `cms-server` queues the audit event `auditor.head` with result `alert`. The Auditor server raises an alert of kind `audit_log` for it, which the Auditor and the Lab Manager see. The next statement is compared with the new one, so one change is alerted once. It is also written in the log of `cms-server`.
+- **Auditor off.** Nothing is kept and nothing is refused. The statement is taken when the Auditor answers again.
+
 ### 7.5 Maintenance window (FR-AUD-10, FR-ADM-06, ADR-041)
 - **Opening.** The Auditor writes what the work is for, who does it, the versions or migrations (may be empty), and the planned start and end (at most 4 hours). The Auditor signs the text, then the Lab Manager, by the steps of a release (§7.4). Acting officers are treated as for a release. The first signature is that of the officer named in the text, as the main server requires (§7.4). A newer proposal takes the place of one that has one signature.
 - **Refused:** a start in the past, or signed after the planned start; longer than 4 hours; while a hold stands; while another window is not closed.
@@ -1024,6 +1032,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | Main → Auditor | `POST /blocks` | One envelope, with the main server's clock in `Cms-Server-Time`; the answer is a receipt, or 409 with `{"check": n, "error": text}` |
 | Main → Auditor | `GET /cases/{ref}?nonce=` | Hold and signed count (§3.6) |
 | Main → Auditor | `GET /holds?nonce=` | Every hold in force, signed (§7.2) |
+| Main → Auditor | `GET /heads?audit_log=&alerts=` | The heads of the audit log and the alerts, signed (§7.4a) |
 | Main → Auditor | `GET /system-blocks` | The hold blocks to save (§7.4); asked every 5 seconds |
 | Main → Auditor | `GET /incidents` | Incidents that wait for the Lab Manager |
 | Main → Auditor | `POST /checks` | `{"case": ref}`: a case failed its check. The Auditor stores an alert, starts a full check and answers 204 |

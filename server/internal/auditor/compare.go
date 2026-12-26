@@ -75,6 +75,7 @@ const (
 	lockEvents             // one batch of audit events at a time
 	lockClock              // one clock report at a time
 	lockFiles              // one result of the file check at a time
+	lockAlerts             // one alert is chained at a time; taken by the database (migration 0397)
 )
 
 // ledgerColumns are the columns of the two ledger tables of the main server (db/migrations 0001 and 0014). Their

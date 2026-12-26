@@ -56,5 +56,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [054](ADR-054-end-date-of-a-dsc-from-the-ledger.md) | The end date of a DSC is kept at sign-in | Proposed 2026-12-26 |
 | [055](ADR-055-screens-in-hindi.md) | The screens in Hindi as well as in English | Proposed 2026-12-26 |
 | [056](ADR-056-add-only-protection-is-looked-at.md) | The programs look at the add-only protection | Proposed 2026-12-26 |
+| [057](ADR-057-heads-of-the-auditors-log-on-the-main-server.md) | The main server keeps the heads of the Auditor's log and alerts | Proposed 2026-12-26 |
 
 Template: copy any ADR and keep the four headings.

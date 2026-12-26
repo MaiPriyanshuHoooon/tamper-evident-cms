@@ -13,14 +13,14 @@ import (
 // MainAddOnly are the add-only tables of the main database (CLAUDE.md §6): each has, from the migration that made
 // it, a trigger that refuses UPDATE and DELETE and one that refuses TRUNCATE. A new add-only table is added here.
 var MainAddOnly = []string{"ledger_blocks", "receipts", "revocation_lists", "schema_migrations", "files", "case_files",
-	"item_secrets", "sign_ins", "file_uploads", "receipt_alerts", "hold_lists", "erased_files"}
+	"item_secrets", "sign_ins", "file_uploads", "receipt_alerts", "hold_lists", "erased_files", "auditor_heads"}
 
 // AuditorAddOnly are the add-only tables of the Auditor's database.
 var AuditorAddOnly = []string{"blocks", "receipts", "schema_migrations", "revocation_lists", "alerts", "checks",
 	"checkpoints", "db_log", "signature_checks", "audit_log", "audit_heads", "clock_checks", "file_checks", "holds",
 	"releases", "held_blocks", "incident_records", "prepared", "prepared_signatures", "gateway_parts", "file_runs",
 	"unheld_receipts", "windows", "window_ends", "window_entries", "clock_records", "hold_losses", "hold_ends",
-	"whole_checks"}
+	"whole_checks", "alert_chain"}
 
 // Gap is one thing of the add-only protection that is not there, or one thing that could undo it. Table is
 // WholeDatabase for what belongs to no table.
@@ -37,6 +37,20 @@ var refuseChange = regexp.MustCompile(`(?s)FUNCTION refuse_change\(\).*?AS \$\$(
 var numberAudit = regexp.MustCompile(`(?s)FUNCTION number_audit_event\(\).*?AS \$\$(.*?)\$\$`).
 	FindStringSubmatch(mustRead("0025_audit_numbers.sql"))[1]
 
+// chainAlert is the body of the function that chains the Auditor's alerts (FR-AUD-13), as its migration 0397
+// writes it. That folder belongs to the Auditor's package, which this one cannot read.
+const chainAlert = `
+DECLARE prev bytea;
+BEGIN
+    PERFORM pg_catalog.pg_advisory_xact_lock(8);
+    SELECT code INTO prev FROM public.alert_chain ORDER BY no DESC LIMIT 1;
+    INSERT INTO public.alert_chain (alert_no, alg, code) VALUES (NEW.alert_no, 'SHA-256',
+        pg_catalog.sha256(coalesce(prev, ''::bytea) || pg_catalog.convert_to(pg_catalog.json_build_array(NEW.alert_no,
+            extract(epoch FROM NEW.time), NEW.kind, NEW.detail, NEW.after_check, NEW.reason, NEW.session,
+            NEW.from_line)::text, 'UTF8')));
+    RETURN NULL;
+END `
+
 func mustRead(name string) string {
 	b, err := embedded.ReadFile("migrations/" + name)
 	if err != nil {
@@ -47,7 +61,7 @@ func mustRead(name string) string {
 
 // notFromTheMigrations finds, in the whole database, what the migrations did not make and what could undo the
 // protection without touching the triggers or rights of an add-only table. The rule is simple: only what a
-// migration or Bootstrap makes may be there. $1 are the add-only tables, $2 and $3 the bodies of the two
+// migration or Bootstrap makes may be there. $1 are the add-only tables, $2, $3 and $5 the bodies of the three
 // functions, $4 whether owners are looked at. A new function or trigger of a migration is added here.
 //
 // limit: what a PostgreSQL superuser changes is not all seen: session_replication_role set on the server, a
@@ -77,7 +91,12 @@ const notFromTheMigrations = `
 		WHERE NOT g.tgisinternal AND NOT (r.nspname = 'public' AND fn.nspname = 'public' AND (
 			r.name = ANY($1::text[]) AND f.proname = 'refuse_change'
 				AND (g.tgname = r.name || '_add_only' AND g.tgtype = 27 OR g.tgname = r.name || '_no_truncate' AND g.tgtype = 34)
-			OR r.name = 'audit_queue' AND g.tgname = 'audit_queue_number' AND f.proname = 'number_audit_event' AND g.tgtype = 7))
+			OR r.name = 'audit_queue' AND g.tgname = 'audit_queue_number' AND f.proname = 'number_audit_event' AND g.tgtype = 7
+			OR r.name = 'alerts' AND g.tgname = 'alerts_chain' AND f.proname = 'chain_alert' AND g.tgtype = 5))
+	UNION ALL SELECT r.label, 'no working trigger alerts_chain chains the alerts' FROM rel r
+		WHERE r.label = 'alerts' AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger g WHERE g.tgrelid = r.oid
+			AND g.tgname = 'alerts_chain' AND g.tgenabled IN ('O', 'A') AND g.tgqual IS NULL
+			AND pg_catalog.cardinality(g.tgattr::int2[]) = 0)
 	UNION ALL SELECT r.label, 'no working trigger audit_queue_number numbers the events' FROM rel r
 		WHERE r.label = 'audit_queue' AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger g WHERE g.tgrelid = r.oid
 			AND g.tgname = 'audit_queue_number' AND g.tgenabled IN ('O', 'A') AND g.tgqual IS NULL
@@ -97,7 +116,8 @@ const notFromTheMigrations = `
 				AND l.lanname = 'plpgsql' AND (NOT $4::boolean OR pg_catalog.pg_get_userbyid(p.proowner) = 'cms_owner')
 				AND (p.proname = 'refuse_change' AND p.prosrc = $2 AND NOT p.prosecdef AND p.proconfig IS NULL
 					OR p.proname = 'number_audit_event' AND p.prosrc = $3 AND p.prosecdef
-						AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']))
+						AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']
+					OR p.proname = 'chain_alert' AND p.prosrc = $5 AND NOT p.prosecdef AND p.proconfig IS NULL))
 	UNION ALL SELECT 'database', 'there is the event trigger ' || evtname FROM pg_catalog.pg_event_trigger
 	UNION ALL SELECT 'database', 'there is the extension ' || extname FROM pg_catalog.pg_extension
 		WHERE extname <> 'plpgsql'
@@ -167,7 +187,7 @@ func Unprotected(ctx context.Context, q interface {
 	if err != nil {
 		return nil, err
 	}
-	other, err := gaps(ctx, q, notFromTheMigrations, tables, refuseChange, numberAudit, rights)
+	other, err := gaps(ctx, q, notFromTheMigrations, tables, refuseChange, numberAudit, rights, chainAlert)
 	if err != nil {
 		return nil, err
 	}

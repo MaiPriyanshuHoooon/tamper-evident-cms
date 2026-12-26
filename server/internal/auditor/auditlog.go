@@ -6,6 +6,7 @@ package auditor
 // server and plays no part in that. Nothing of the log is given back over the link between the servers.
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
@@ -29,6 +30,7 @@ const (
 	AlertAuditLog = "audit_log"
 
 	tableAuditLog = "audit_log"
+	tableAlerts   = "alerts"
 	maxEventsBody = 4 << 20
 )
 
@@ -127,6 +129,10 @@ func (a *Auditor) storeEvents(ctx context.Context, events []AuditEntry) error {
 		}
 		if v.Action == "audit.unreadable" {
 			alerts = append(alerts, fmt.Sprintf("entry %d of the audit log could not be read on the main server: its queue was written by hand", v.No))
+		}
+		if v.Action == auditlog.ActionHead {
+			alerts = append(alerts, "the main server found that this server no longer holds what it stated before ("+v.Target+
+				"): the Auditor's database was put back or changed")
 		}
 		if v.Action == "receipt.overdue" {
 			overdue = append(overdue, v.Target)
@@ -428,7 +434,42 @@ func auditLogDiffs(ctx context.Context, conn *sql.DB, keys ledger.Keys) (diffs [
 	if count < most {
 		bad(fmt.Sprintf("entry %d of %d", count+1, most), whatMissing)
 	}
+	alerts, err := alertDiffs(ctx, tx)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	diffs = append(diffs, alerts...)
 	return diffs, count, stated, nil
+}
+
+// alertDiffs works out the chain of the alerts again (migration 0397). The first break is reported: every alert
+// after it breaks too. A removal at the end is seen by the main server, which keeps the head (heads.go).
+func alertDiffs(ctx context.Context, tx *sql.Tx) (diffs []Difference, err error) {
+	var prev []byte
+	err = each(ctx, tx, func(rows *sql.Rows) error {
+		var no int64
+		var code, stored []byte
+		if err := rows.Scan(&no, &code, &stored); err != nil {
+			return err
+		}
+		if len(diffs) > 0 {
+			return nil
+		}
+		sum := sha256.Sum256(append(prev, stored...))
+		prev = sum[:]
+		switch {
+		case stored == nil:
+			diffs = []Difference{{Table: tableAlerts, Key: strconv.FormatInt(no, 10), What: whatMissing}}
+		case !bytes.Equal(code, prev):
+			diffs = []Difference{{Table: tableAlerts, Key: strconv.FormatInt(no, 10), What: whatChanged}}
+		}
+		return nil
+	}, `SELECT coalesce(c.alert_no, a.alert_no), c.code, CASE WHEN a.alert_no IS NOT NULL THEN
+			convert_to(json_build_array(a.alert_no, extract(epoch FROM a.time), a.kind, a.detail, a.after_check, a.reason,
+			a.session, a.from_line)::text, 'UTF8') END
+		FROM public.alert_chain c FULL JOIN public.alerts a ON a.alert_no = c.alert_no
+		ORDER BY c.no NULLS LAST, a.alert_no`)
+	return diffs, err
 }
 
 func (a *Auditor) postEvents(w http.ResponseWriter, r *http.Request) {
