@@ -8,6 +8,7 @@ import { Field, FieldError } from "./intake";
 import { ActionButton, type Outcome } from "./motion";
 import { ROLE_NAMES } from "./nav";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
+import { awaitingAuditor } from "./status";
 import { sign } from "./signer";
 import { Card, Choice, Loaded, Note, useLoad } from "./ui";
 
@@ -60,7 +61,7 @@ export async function signProposal(prepare: () => Promise<Prepared>, signal: Abo
     const { chain, signatures } = await sign([prepared.content], signal);
     sent = true;
     const { block } = await commitUserChange({ id: prepared.id, chain, signature: signatures[0] ?? "" });
-    return { ok: true, message: t("Proposed and saved as block {n}. It takes effect when a second officer confirms it.", { n: block }) };
+    return { ok: true, message: awaitingAuditor(t("Proposed and saved as block {n}. It takes effect when a second officer confirms it.", { n: block })) };
   } catch (e) {
     const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Open the page again before you sign.") : t("Nothing was saved.");
     return { ok: false, message: `${saved} ${failureText(e)}` };

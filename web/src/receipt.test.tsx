@@ -42,7 +42,7 @@ describe("printed receipt (F4.22)", () => {
 
   it("shows the return, with the whole fingerprint, the later correction and a missing Auditor's receipt, and the newest hand-over first", () => {
     const html = text(data);
-    for (const s of ["Receipt for items returned", "S-2001", sha, "Device image", "Corrected afterwards in ledger block 48310", "Awaiting"]) expect(html).toContain(s);
+    for (const s of ["Receipt for items returned", "S-2001", sha, "Device image", "Corrected afterwards in ledger block 48310", "Signed, awaiting Auditor"]) expect(html).toContain(s);
   });
 
   it("puts only the case, the block number and the block code into the QR code", () => {

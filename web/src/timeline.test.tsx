@@ -24,7 +24,7 @@ describe("custody timeline (FR-DASH-02)", () => {
     expect(html).toContain("R. Sharma · Investigating Officer · DSC signed");
     expect(html).toContain("R. Sharma (session) · Investigating Officer<");
     expect(html).toMatch(/<span class="mono">#48190<\/span><\/td><td><span class="status">.*?<\/svg>Received<\/span>/);
-    expect(html).toMatch(/<span class="mono">#48223<\/span><\/td><td><span class="status">.*?<\/svg>Awaiting<\/span>/);
+    expect(html).toMatch(/<span class="mono">#48223<\/span><\/td><td><span class="status">.*?<\/svg>Signed, awaiting Auditor<\/span>/);
     expect(html).toContain("2, none missing");
     expect(html).toContain("b42e…0c19");
     expect(html).toContain(`title="${fp}"`);

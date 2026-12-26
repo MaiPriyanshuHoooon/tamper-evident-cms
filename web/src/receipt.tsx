@@ -7,6 +7,7 @@ import type { Handover, Timeline } from "./api";
 import { formatDateTime } from "./format";
 import { href, ROLE_NAMES } from "./nav";
 import { QrCode } from "./qr";
+import { AWAITING_AUDITOR } from "./status";
 import { FindCase } from "./timeline";
 import { Banner, Loaded, PageHead, useLoad } from "./ui";
 
@@ -31,7 +32,7 @@ function Sheet({ data, h }: { data: Timeline; h: Handover }) {
         <dd>{h.signed_by}, {ROLE_NAMES[h.role] ? t(ROLE_NAMES[h.role]) : h.role}{h.acting_for ? `, ${t("acting for {name}", { name: h.acting_for })}` : ""}</dd>
         <dt>{t("Ledger block")}</dt><dd>{h.ledger_block}</dd>
         <dt>{t("Block code (SHA-256)")}</dt><dd className="mono">{h.code}</dd>
-        <dt>{t("Auditor's receipt")}</dt><dd>{h.receipt ? t("Received") : t("Awaiting")}</dd>
+        <dt>{t("Auditor's receipt")}</dt><dd>{h.receipt ? t("Received") : t(AWAITING_AUDITOR)}</dd>
         {h.corrected_in && <><dt>{t("Correction")}</dt><dd>{t("Corrected afterwards in ledger block {n}. The values below are the corrected ones.", { n: h.corrected_in.join(", ") })}</dd></>}
       </dl>
       <div className="table-scroll">

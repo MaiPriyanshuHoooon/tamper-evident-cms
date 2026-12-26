@@ -111,7 +111,7 @@
 {{else if eq .Kind "signed"}}
 <h1>Signed</h1>
 {{range .Signed}}<div class="line"><div class="mark" aria-hidden="true">OK</div><div><p>{{template "text" .What}}</p><p class="muted">Signed with your DSC at {{$.At}}</p>
-{{if .Block}}<p>Auditor's receipt received · ledger block #{{.Block}} · checked by this program</p>{{else if .Waits}}<p>Waiting for the Auditor's receipt.</p>{{end}}</div></div>{{end}}
+{{if .Block}}<p>Auditor's receipt received · ledger block #{{.Block}} · checked by this program</p>{{else if .Waits}}<p>Signed, awaiting Auditor</p>{{end}}</div></div>{{end}}
 <p>The signature has gone back to the web page, which saves the record and sends it to the Auditor server.</p>
 {{if .Checks}}<p class="note">If a receipt does not arrive within 5 minutes, this program warns you. You can close this window.</p>{{else}}<p class="note">This program cannot check the Auditor's receipt: no Auditor server is set on this computer. Check the state of the record in the Case Management System. You can close this window.</p>{{end}}
 {{else}}

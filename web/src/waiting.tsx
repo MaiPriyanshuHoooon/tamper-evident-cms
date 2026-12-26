@@ -11,7 +11,7 @@ import { ActionButton, type Outcome } from "./motion";
 import { href, ROLE_NAMES } from "./nav";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal, waitingWords } from "./sign";
 import { sign, SignerError } from "./signer";
-import { Status } from "./status";
+import { awaitingAuditor, Status } from "./status";
 import { Card, Loaded, Note, PageHead, useLoad, type Load } from "./ui";
 
 // The actions of several signers and the confirmation, in the words of the pages.
@@ -46,7 +46,7 @@ export async function signWaiting(item: WaitingAction, signal: AbortSignal): Pro
     const { blocks, waiting } = await commitActions([{ id: item.id, chain, signature: signatures[0] ?? "" }]);
     if (waiting) return { ok: true, message: waitingWords(waiting) };
     if (blocks.length !== 1) throw new SignerError("failed", t("The server's answer was not complete."));
-    return { ok: true, message: t("Signed and saved as block {n}.", { n: blocks[0]!.block }) };
+    return { ok: true, message: awaitingAuditor(t("Saved as block {n}.", { n: blocks[0]!.block })) };
   } catch (e) {
     const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Check the custody history before you sign again.") : t("Nothing was saved.");
     return { ok: false, message: `${saved} ${failureText(e)}` };
@@ -62,7 +62,7 @@ export async function signConfirmation(proposal: string, signal: AbortSignal): P
     const { chain, signatures } = await sign([prepared.content], signal);
     sent = true;
     const { block } = await commitUserChange({ id: prepared.id, chain, signature: signatures[0] ?? "" });
-    return { ok: true, message: t("Confirmed and saved as block {n}.", { n: block }) };
+    return { ok: true, message: awaitingAuditor(t("Confirmed and saved as block {n}.", { n: block })) };
   } catch (e) {
     const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Open the list again before you sign.") : t("Nothing was saved.");
     return { ok: false, message: `${saved} ${failureText(e)}` };

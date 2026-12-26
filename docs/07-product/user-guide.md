@@ -128,7 +128,8 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
    - A reading of more than 2 hours ends your sign-in. Sign in again and pick the file again.
 5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
 6. To take a file off the page before you sign, select **Remove** beside it.
-7. After you sign, the program asks the Auditor server itself for its receipt of the record. The window says "Auditor's receipt received", with the ledger block number.
+7. After you sign, the program asks the Auditor server itself for its receipt of the record. Until it has the receipt, the window says "Signed, awaiting Auditor". Then it says "Auditor's receipt received", with the ledger block number.
+   - The web page says "Signed, awaiting Auditor" too: after you sign, and in the custody history and printed receipts beside a step that has no receipt yet.
 
 **If the program warns you about a receipt**
 - The window opens by itself when no receipt has arrived 5 minutes after you signed. It opens at once if the Auditor holds something other than what you signed, or if its answer cannot be trusted.

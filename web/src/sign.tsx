@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { ApiError, asApiError, commitActions, getChallenge, getMe, prepareAction, reportBytes, request, setCsrfToken, signIn, signOut, type SignedDraft, type Signer } from "./api";
 import { formatDateTime } from "./format";
 import { ActionButton, type Outcome } from "./motion";
+import { awaitingAuditor } from "./status";
 import { abandon, askReport, endSitting, hasSitting, pair, reportState, sendReport, sign, SignerError, type ReportState } from "./signer";
 
 export interface Signable {
@@ -143,7 +144,7 @@ export async function signActions(actions: Signable[], signal: AbortSignal): Pro
     if (waiting) return { ok: true, message: waitingWords(waiting) };
     if (blocks.length !== prepared.length) throw new ApiError("server", t("The server's answer was not complete."));
     const left = other_drafts ? ` ${t("You have another saved draft of this case. It was not signed and is kept: see My cases.")}` : "";
-    return { ok: true, message: `${t("Signed and saved as block {n}.", { n: blocks.map((b) => b.block).join(", ") })}${left}` };
+    return { ok: true, message: `${awaitingAuditor(t("Saved as block {n}.", { n: blocks.map((b) => b.block).join(", ") }))}${left}` };
   } catch (e) {
     const saved = outcomeUnknown(e, sent) ? t("It is not known whether this was saved. Check the custody history before you sign again.") : t("Nothing was saved.");
     return { ok: false, message: `${saved} ${failureText(e)}` };

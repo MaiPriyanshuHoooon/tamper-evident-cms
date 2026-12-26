@@ -3,6 +3,11 @@
 import { m, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 
+/** What is said of a signed step until the Auditor's receipt for its block is there (FR-AUD-06). */
+export const AWAITING_AUDITOR = m("Signed, awaiting Auditor");
+/** The words after a signature that has just been saved: no receipt is there yet. */
+export const awaitingAuditor = (saved: string) => `${saved} ${t(AWAITING_AUDITOR)}`;
+
 export type StatusKind = "done" | "progress" | "waiting" | "review" | "refused" | "mismatch" | "hold" | "alert";
 
 const ICON: Record<StatusKind, IconName> = {

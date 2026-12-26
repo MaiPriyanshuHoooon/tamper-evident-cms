@@ -119,7 +119,7 @@ func TestSigner_AsksTheAuditorForTheReceiptAndChecksIt_FR_SIG_04(t *testing.T) {
 	content := r.assignment()
 	sig := r.signRecord(content)
 	r.after(3 * time.Second) // the main server has not sent the block yet
-	r.says("Waiting for the Auditor's receipt")
+	r.says("Signed, awaiting Auditor")
 	r.saysNot("receipt received", noReceipt)
 
 	n := r.deliver(content, sig)

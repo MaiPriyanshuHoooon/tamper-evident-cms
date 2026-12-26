@@ -114,7 +114,7 @@ describe("an answer that is not what was asked for", () => {
 describe("a signed action", () => {
   it("is prepared, signed and committed, and only then reported as done", async () => {
     const outcome = await settle(signActions(actions, signal()));
-    expect(outcome).toEqual({ ok: true, message: "Signed and saved as block 48223." });
+    expect(outcome).toEqual({ ok: true, message: "Saved as block 48223. Signed, awaiting Auditor" });
     expect(made().slice(3)).toEqual(["POST /api/actions/prepare", "POST signer:/v1/sign", "GET signer:/v1/sign/s1", "POST /api/actions/commit"]);
     expect(calls.at(-1)?.body).toEqual({ actions: [{ id: "a1", chain: ["Y2VydA=="], signature: "c2lnMQ==" }] });
   });
@@ -154,7 +154,7 @@ describe("several cases signed with one click (D-19)", () => {
 
   it("sends one request with every signature, after all of them exist", async () => {
     const outcome = await settle(signActions(two, signal()));
-    expect(outcome).toEqual({ ok: true, message: "Signed and saved as block 48223, 48224." });
+    expect(outcome).toEqual({ ok: true, message: "Saved as block 48223, 48224. Signed, awaiting Auditor" });
     expect(commits()).toHaveLength(1);
     expect(commits()[0]?.url).toBe("/api/actions/commit");
     expect(commits()[0]?.body).toEqual({

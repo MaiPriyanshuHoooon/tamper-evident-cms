@@ -6,6 +6,7 @@ import { commitList, ME_CHANGED, prepareList, type RevocationLists, type Role } 
 import { formatDateTime } from "./format";
 import { ActionButton, type Outcome } from "./motion";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
+import { awaitingAuditor } from "./status";
 import { sign } from "./signer";
 import { certChain } from "./userChange";
 import { Card, Loaded, Note, PageHead, useLoad } from "./ui";
@@ -59,7 +60,7 @@ async function confirm(item: Waiting, signal: AbortSignal): Promise<Outcome> {
     sent = true;
     const { block } = await commitList({ id: item.id, chain, signature: signatures[0] ?? "" });
     window.dispatchEvent(new Event(ME_CHANGED)); // the warning of an old list goes
-    return { ok: true, message: t("Signed and saved as block {n}. The new list is now in use.", { n: String(block) }) };
+    return { ok: true, message: awaitingAuditor(t("Saved as block {n}. The new list is now in use.", { n: String(block) })) };
   } catch (e) {
     return failed(e, sent);
   }

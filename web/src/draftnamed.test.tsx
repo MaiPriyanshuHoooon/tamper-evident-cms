@@ -57,7 +57,7 @@ describe("signing a registration", () => {
   it("tells of another draft of the case that is left", async () => {
     commitReply = { blocks: [{ block: 7, code: "ab" }], other_drafts: 1 };
     const outcome = await sign(act());
-    expect(outcome.message).toContain("Signed and saved as block 7.");
+    expect(outcome.message).toContain("Saved as block 7. Signed, awaiting Auditor");
     expect(outcome.message).toContain("another saved draft of this case");
   });
 

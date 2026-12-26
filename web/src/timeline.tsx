@@ -9,7 +9,7 @@ import { LEGAL_NAMES, SENT_BACK } from "./labels";
 import { serverSentence } from "./serverWords";
 import { MAX_ROWS } from "./motion";
 import { href, ROLE_NAMES, type PageId } from "./nav";
-import { Status, type StatusValue } from "./status";
+import { AWAITING_AUDITOR, Status, type StatusValue } from "./status";
 import { Banner, Card, Hash, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 const CHECKS: [keyof Omit<Timeline["checks"], "hourly_check_at">, string, string][] = [
@@ -92,7 +92,7 @@ export function TimelineView({ data }: { data: Timeline }) {
                 ),
               },
               { head: t("Ledger block"), cell: (s) => <span className="mono">#{s.ledger_block}</span> },
-              { head: t("Auditor's receipt"), cell: (s) => (s.receipt ? <Status kind="done" label={t("Received")} /> : <Status kind="waiting" label={t("Awaiting")} />) },
+              { head: t("Auditor's receipt"), cell: (s) => (s.receipt ? <Status kind="done" label={t("Received")} /> : <Status kind="waiting" label={t(AWAITING_AUDITOR)} />) },
             ]}
           />
         </Card>
