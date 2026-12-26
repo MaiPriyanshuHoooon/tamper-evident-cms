@@ -35,6 +35,7 @@ export function TimelineView({ data }: { data: Timeline }) {
     <>
       <PageHead trail={`Records › Custody history › ${data.case_ref}`} title={`Case ${data.case_ref} · ${data.title}`}>
         {allMatch(data) && <Status kind="done" label="Checked against the ledger on opening" />}
+        {!!data.handovers?.length && <a className="btn" href={href("receipt", data.case_ref)}>Printed receipts</a>}
       </PageHead>
       {data.on_hold && (
         <Banner icon="pause" title={`Case ${data.case_ref} is on hold`}>No action can be taken on it until the hold is released.</Banner>

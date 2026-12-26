@@ -8,7 +8,7 @@ import { formatDateTime } from "./format";
 import { detailRows, Field } from "./intake";
 import { conditionData, identification, NO_CONDITION, type Answer, type ConditionForm } from "./intakeData";
 import { href } from "./nav";
-import { detailsForm, itemForm, useRecord, type CaseRecord, type SignedItem } from "./record";
+import { detailsForm, itemForm, useRecord, type CaseRecord, type SignedCondition, type SignedItem } from "./record";
 import { SignButton } from "./sign";
 import { Card, Hash, Loaded, Note, PageHead, useLoad } from "./ui";
 
@@ -89,6 +89,10 @@ export function Registered({ data }: { data: CaseRecord }) {
   );
 }
 
+/** The state of an item in one line. */
+export const conditionWords = (c: SignedCondition) =>
+  [`power ${c.power.replace("_", " ")}`, `isolation ${c.isolation.replace("_", " ")}`, c.battery === undefined ? "" : `battery ${c.battery}%`, c.damage ? `damage: ${c.damage}` : "", `${c.photographs.length} photograph(s)`].filter(Boolean).join(", ");
+
 function AsSeized({ data, item }: { data: CaseRecord; item: SignedItem }) {
   const i = itemForm(item);
   const c = item.condition_seized;
@@ -100,9 +104,7 @@ function AsSeized({ data, item }: { data: CaseRecord; item: SignedItem }) {
       <div className="pair"><dt>Seized</dt><dd>{[formatDateTime(item.seized_at), item.seized_place, item.seized_by].join(", ")}</dd></div>
       <div className="pair">
         <dt>At seizure</dt>
-        <dd>
-          {[`power ${c.power.replace("_", " ")}`, `isolation ${c.isolation.replace("_", " ")}`, c.battery === undefined ? "" : `battery ${c.battery}%`, c.damage ? `damage: ${c.damage}` : "", `${c.photographs.length} photograph(s)`].filter(Boolean).join(", ")}
-        </dd>
+        <dd>{conditionWords(c)}</dd>
       </div>
       {item.type === "digital_files" && (
         <div className="pair"><dt>Source</dt><dd>Part A certificate from the source: {partA ? "attached" : "not attached"}</dd></div>

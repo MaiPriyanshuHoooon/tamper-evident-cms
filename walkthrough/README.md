@@ -79,7 +79,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F4.19 | A correction of a device's identity or of the exam required after the technical review sends the case back to the Team Lead (Q10, D-77) | [F4.19-correction-sends-back.md](P1-mvp/M4-workflow/F4.19-correction-sends-back.md) |
 | ✅ | F4.20 | Whoever was the analyst of an item before may not approve its report (Q11, D-77) | [F4.20-no-review-by-an-earlier-analyst.md](P1-mvp/M4-workflow/F4.20-no-review-by-an-earlier-analyst.md) |
 | ✅ | F4.21 | The analyst records a broken seal with the right number, with a photograph and a note; the Lab Manager decides (Q17, D-77) | [F4.21-broken-seal.md](P1-mvp/M4-workflow/F4.21-broken-seal.md) |
-| ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | not built |
+| ⬜ | F4.22 | Printed receipt with a QR code when an item is handed in and when it is returned (I4, D-80) | [F4.22-printed-receipt.md](P1-mvp/M4-workflow/F4.22-printed-receipt.md) |
 
 ## P1-mvp / M5-screens
 

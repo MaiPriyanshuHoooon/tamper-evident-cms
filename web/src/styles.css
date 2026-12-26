@@ -405,6 +405,20 @@ td .full-hash, .full-hash { overflow-wrap: anywhere; white-space: normal; displa
 @media (max-width: 760px) {
   .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+/* The printed receipt (F4.22): the code beside the sentence that says what it shows. */
+.receipt-check { display: flex; gap: 18px; align-items: center; padding: 14px 18px; break-inside: avoid; }
+.receipt-check .qr { width: 150px; flex: none; }
+.report h2 { padding-inline: 18px; }
+.handover table { table-layout: fixed; width: 100%; }
+.handover th:nth-child(1) { width: 8%; }
+.handover th:nth-child(2) { width: 24%; }
+.handover th:nth-child(3) { width: 12%; }
+.handover th:nth-child(4) { width: 22%; }
+.handover td .mono { white-space: normal; overflow-wrap: anywhere; }
+@media print {
+  .handover .facts { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 18px; }
+}
+
 @media print {
   .top, .menu, .no-print, .skip { display: none !important; }
   .wrap { display: block; }

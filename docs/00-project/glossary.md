@@ -158,3 +158,4 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Reset of sign-in** [L 63]: two persons let an officer set a new password or authenticator device. It is a change of the user in the ledger. Neither of the two sees or chooses any secret.
 - **Renewal of one factor** [L 69]: an officer sets a new password or a new authenticator device alone, with the DSC and the one that is kept. It is a ledger block (`account.renewed`) on the main system.
 - **Demo**: the system started on one computer with made-up officers and cases, by a program that is not part of an installation. **Demo desk**: its page that stands for the officers' tokens and authenticator devices.
+- **Printed receipt** [L 89]: the paper for items accepted by the laboratory or returned to the officer. It names the ledger block and its code. It is not signed; the ledger is the record.

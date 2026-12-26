@@ -178,7 +178,7 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 	done := map[string]bool{}   // the steps that have a block
 	amended := false            // the case was reopened for an amended report
 	broken := map[string]bool{} // the items whose seal was found broken
-	log := &cases.Log{}         // the blocks before the one being told
+	log := &cases.Log{}         // the blocks before the one being told; after the loop, all of them
 	for _, b := range opened.Blocks {
 		content, e, err := readContent(b)
 		if err != nil {
@@ -294,6 +294,11 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 		log.Add(read)
 	}
 
+	given, err := handovers(log.Blocks, names, opened.Awaiting)
+	if err != nil {
+		return nil, err
+	}
+
 	receipts := "match"
 	if len(opened.Awaiting) > 0 {
 		receipts = "pending"
@@ -309,7 +314,7 @@ func story(ctx context.Context, tx *sql.Tx, ref string, opened workflow.Opened) 
 	return m{"case_ref": c.ref, "title": c.title, "on_hold": opened.Held,
 		"case_blocks": m{"count": len(opened.Blocks), "missing": 0},
 		"checks":      m{"chain": "match", "tables": "match", "auditor_copy": auditorCopy, "receipts": receipts},
-		"steps":       steps, "remaining": remaining(c, done, amended, state), "files": files}, nil
+		"steps":       steps, "remaining": remaining(c, done, amended, state), "files": files, "handovers": given}, nil
 }
 
 // correctionOf is what a record.corrected block changed, given the blocks before it: the values before it, as the earlier

@@ -1,6 +1,8 @@
 // The one place that talks to the server. Same origin only; the session is a
 // cookie, and writes carry the CSRF token from GET /api/me.
 
+import type { SignedCondition } from "./record";
+
 export type Role = "io" | "lab_manager" | "team_lead" | "analyst" | "auditor" | "super_admin";
 
 /** While an appointment of the officer is in force (FR-AUTH-06): whom he or she acts for, in which role. */
@@ -422,6 +424,23 @@ export interface UsersPage {
 
 export type CheckResult = "match" | "mismatch" | "pending";
 
+export interface Handover {
+  kind: "in" | "out";
+  ledger_block: number;
+  /** SHA-256 of the block. */
+  code: string;
+  time: string;
+  /** The Auditor's receipt of the block. */
+  receipt: boolean;
+  handed_over_by: { name: string; rank?: string; id?: string };
+  received_by: { name: string; rank?: string; id?: string };
+  signed_by: string;
+  role: Role;
+  acting_for?: string;
+  corrected_in?: number[];
+  items: { mark: string; description: string; seal_no: string; condition: SignedCondition; fingerprints: { kind: "file" | "image"; sha256: string }[] }[];
+}
+
 export interface Timeline {
   case_ref: string;
   title: string;
@@ -448,6 +467,8 @@ export interface Timeline {
     changes?: { mark: string; changes: string }[];
   }[];
   remaining: { step: number; action: string; state: "awaiting" | "progress" }[];
+  /** What a receipt is printed for (F4.22): the acceptance and each return to the officer. */
+  handovers?: Handover[];
   files: { name: string; sha256: string }[];
 }
 

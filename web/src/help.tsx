@@ -29,6 +29,12 @@ const SIGNING: Topic = ["Sign a record", [
   "A record that needs more than one officer is saved only with the last signature, within 10 minutes of the start. Tell the next officer: the system sends no message.",
 ]];
 
+const RECEIPT: Topic = ["Print a receipt", [
+  "After the Lab Manager has accepted a case, or after items were returned, open its Custody history and select Printed receipts.",
+  "Choose the hand-over at the top, then select Print this receipt.",
+  "The paper is not signed. To check one, open the same receipt in the system and compare the block code and the words.",
+]];
+
 const HELP: Record<Role, Topic[]> = {
   io: [
     ["Register a case", [
@@ -46,6 +52,7 @@ const HELP: Record<Role, Topic[]> = {
       "If a report differs from the released one, do not use it. Tell the Auditor.",
       "When the laboratory returns items, check each new seal, type its number and sign. If a number differs, do not accept the item: tell the Lab Manager.",
     ]],
+    RECEIPT,
     ["Correct a mistake after acceptance", [
       "Until the release, open My cases, then Correct a record. Choose what to correct, type the new value and the reason, and sign.",
       "The first record is never changed.",
@@ -57,6 +64,7 @@ const HELP: Record<Role, Topic[]> = {
       "Answer the checks of seals, documents and items. Record the condition of every item, with a photograph.",
       "Choose the priority and sign. To reject, give the reason under Reject instead and sign.",
     ]],
+    RECEIPT,
     ["Final review", [
       "Open Final review, then Review. Get a copy of a report or log under Files if you need it.",
       "Release the report and sign, or return items with a reason for each and sign.",

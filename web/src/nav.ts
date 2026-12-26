@@ -11,7 +11,7 @@ export type PageId =
   | "examinations" | "reports"
   | "checks" | "ledger" | "incident" | "maintenance" | "time-comparison" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
-  | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting" | "help";
+  | "receipt" | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting" | "help";
 
 export interface MenuEntry {
   page: PageId;
@@ -103,7 +103,9 @@ export function canOpen(role: Role, page: PageId, acted?: Role): boolean {
   if (page === "help") return true;
   // Every role that signs may be asked for a signature. The Super Admin confirms nothing (FR-ADM-04).
   if (page === "cosign") return role !== "super_admin";
-  return entries(role, acted).some((m) => m.page === page) || UNDER[page]?.role === role;
+  // A receipt is printed from the custody history, so by whoever has that page (F4.22).
+  const own = page === "receipt" ? "custody" : page;
+  return entries(role, acted).some((m) => m.page === own) || UNDER[page]?.role === role;
 }
 
 export interface Location {

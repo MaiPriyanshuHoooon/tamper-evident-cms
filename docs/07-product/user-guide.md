@@ -221,6 +221,13 @@ The screens show the records of the system. No list is split into pages by the s
 - A corrected record shows the old value, the new value and the reason.
 - **Remaining steps** and **Files and fingerprints** are below. The download of the report stays listed until the latest release was downloaded, also after re-sealing and after an amended release of a closed case. Point at a shortened fingerprint to see it in full.
 
+**Printed receipt.** After the Lab Manager has accepted a case, and after items were returned to the officer, its custody history has the button **Printed receipts**. Anyone who may open the case may print them.
+- Choose the hand-over at the top: **Handed in** or **Returned**. Then select **Print this receipt**.
+- The paper shows the case, each item with its seal number, condition and recorded fingerprint, who handed over and who received, the time in IST, the ledger block with its code, and a QR code.
+- The QR code holds only the case number, the block number and the block code. It holds no name and no lock code, and leads nowhere.
+- The paper is not signed. To check one, open the same receipt in the system and compare the block code and the words. The ledger is the record.
+- A fingerprint of a device image is taken after the hand-in, so it is on the return receipt only.
+
 **Long tables.** A long table shows its first 50 rows, and every row on hold or with a problem. Select **Show more** for the next rows, or **Show all**. The browser's "find on page" searches only the rows shown.
 
 **Less movement on the screen.** Turn it down in your computer's settings. The exact words differ between versions.

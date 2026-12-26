@@ -8,6 +8,7 @@ import { AnalystDashboardScreen, IoDashboardScreen, LabManagerDashboardScreen, T
 import { NewCaseScreen } from "./intake";
 import { DraftScreen, MyCasesScreen } from "./mycases";
 import type { PageId } from "./nav";
+import { ReceiptScreen } from "./receipt";
 import { CaseItemsScreen } from "./caseItems";
 import { CourtPackageScreen } from "./courtpackage";
 import { ExaminationsScreen } from "./examine";
@@ -57,6 +58,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   receive: ({ loc }) => <ReceiveScreen caseRef={loc.ref} />,
   return: ({ loc }) => <ReturnScreen caseRef={loc.ref} />,
   custody: ({ loc }) => <CustodyScreen caseRef={loc.ref} />,
+  receipt: ({ loc }) => <ReceiptScreen caseRef={loc.ref} />,
   "court-packages": ({ loc }) => <CourtPackageScreen caseRef={loc.ref} />,
   cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
   "user-changes": () => <><PageHead trail="Home" title="User changes" /><WaitingPanel only={userChangesOnly} /><ResetForm /></>,

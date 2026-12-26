@@ -75,3 +75,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 78 | [Asking the history, not the current row](78-asking-the-history-not-the-row.md) | FR-WF-11 |
 | 79 | [A step that waits for a second person](79-a-step-that-waits-for-a-second-person.md) | FR-WF-05 |
 | 80 | [A lock that opens itself, for one cause only](80-a-lock-that-opens-itself-for-one-cause-only.md) | FR-ALR-04 |
+| 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
