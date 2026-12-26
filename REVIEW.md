@@ -1257,6 +1257,11 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
+### [ ] Whole system (E.3) — code review: passed; security audit: two blocking findings, fixed (2026-12-26)
+- **Blocking:** E1 and E2 together: a command hidden in a maintenance window could weaken the add-only protection of `sign_ins` and `files` unseen.
+- **Not done:** the fixes were not audited a second time by the security-auditor.
+- **Full record:** [`docs/08-reviews/E-whole-system.md`](docs/08-reviews/E-whole-system.md)
+
 ### [ ] Features added after the module reviews — code review: four blocking findings, fixed; security audit: two blocking findings, fixed (2026-12-26)
 - **Blocking:** A1, a replaced analyst could review a reopened case; A2, a lawful erasure after a hold that ended by itself was taken for missing files; B1, the demo used the upload folder of the real system; B2, a receipt said "corrected afterwards" of an earlier correction.
 - **Security audit:** S1, a stolen Auditor key could bring in a foreign key; S2, the restore drill passed a backup rewritten with a foreign key. Both were in the new change of the Auditor's key, before it was merged.
