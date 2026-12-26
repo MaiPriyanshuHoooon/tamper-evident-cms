@@ -55,7 +55,7 @@ type certItem struct {
 type certCase struct {
 	ref           string
 	pendingBefore bool
-	accepted      bool
+	acceptedBy    string // who accepted the case, in the words of the block; empty when not accepted
 	items         []*certItem
 	documents     []certDocument
 	labManager    string // who released the reports
@@ -187,14 +187,15 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 		}
 		switch b.Content.Action {
 		case "case.accepted":
-			c.accepted = true
+			c.acceptedBy = officer(b.Content, name)
 		case "item.seal_accepted":
 			if err := json.Unmarshal(b.Content.Data, &d); err != nil {
 				return nil, fmt.Errorf("block %d: %w", b.N, err)
 			}
 			for _, r := range d.Reasons {
 				if it := byMark[r.Mark]; it != nil {
-					it.seal += fmt.Sprintf(" The Lab Manager decided that work on the item went on (block %d of the case).", b.CaseSeq)
+					it.seal += fmt.Sprintf(" %s decided that work on the item went on (block %d of the case).",
+						officer(b.Content, name), b.CaseSeq)
 				}
 			}
 		case "item.imaged", "items.received", "report.signed":
@@ -248,7 +249,8 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 				if it := byMark[mark]; it != nil {
 					it.analyst = ""
 					if it.seal != "" {
-						it.seal += fmt.Sprintf(" The Lab Manager decided to send the item back (block %d of the case).", b.CaseSeq)
+						it.seal += fmt.Sprintf(" %s decided to send the item back (block %d of the case).",
+							officer(b.Content, name), b.CaseSeq)
 					}
 				}
 			}
@@ -266,6 +268,16 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 		}
 	}
 	return c, nil
+}
+
+// officer begins a sentence about who did what a block records: the role of the block, and for an acting officer
+// (FR-AUTH-06) also who it was and for whom. name is the officer's, or empty.
+func officer(c cases.Content, name string) string {
+	s := "The " + words(roleWords, c.Role)
+	if c.For != "" {
+		s += ", " + who(map[string]string{c.Actor: name}, c.Actor) + ", acting for " + Clean(c.For) + ","
+	}
+	return s
 }
 
 // reopened says, only of a case that was reopened, when and for which items.
@@ -475,8 +487,8 @@ func (c *certCase) labManagerSigns() string {
 func (c *certCase) law(out *bytes.Buffer, law, pending string) {
 	fmt.Fprintf(out, "\nLaw that applies: %s\n", law)
 	fmt.Fprintf(out, "The case records that the matter %s already pending before 1 July 2024. The date of the FIR is not used.\n", pending)
-	if c.accepted {
-		out.WriteString("The Lab Manager accepted the case on this record.\n")
+	if c.acceptedBy != "" {
+		fmt.Fprintf(out, "%s accepted the case on this record.\n", c.acceptedBy)
 	}
 }
 
