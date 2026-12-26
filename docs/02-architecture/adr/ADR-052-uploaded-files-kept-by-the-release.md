@@ -1,4 +1,4 @@
-# ADR-047: The release says which uploaded files it keeps
+# ADR-052: The release says which uploaded files it keeps
 **Status:** Proposed 2026-12-25
 
 ## Context

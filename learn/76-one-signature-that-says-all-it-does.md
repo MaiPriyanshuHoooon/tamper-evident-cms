@@ -8,5 +8,5 @@
 - Older records without the words keep their old meaning. They are not read again with a new one.
 
 **In our system:**
-- D-76, ADR-047; FR-WF-14.
+- D-76, ADR-052; FR-WF-14.
 - The release entry of each uploaded file says it is kept. The page says so before the Lab Manager signs.

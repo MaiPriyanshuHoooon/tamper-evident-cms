@@ -824,7 +824,7 @@ stateDiagram-v2
   NotExamined --> Resealed: case released, device re-sealed (11)
   NotExamined --> Kept: case released, Lab Manager's reason
 ```
-"Not examined" ends an item only for the technical review and the release. After release the item is re-sealed and returned, or kept, like any other (FR-WF-14). An uploaded file has no seal and is not returned: the release of the case keeps it (D-76, ADR-047). The Lab Manager's release signature covers it, with no separate step.
+"Not examined" ends an item only for the technical review and the release. After release the item is re-sealed and returned, or kept, like any other (FR-WF-14). An uploaded file has no seal and is not returned: the release of the case keeps it (D-76, ADR-052). The Lab Manager's release signature covers it, with no separate step.
 
 ### 10.2 The case
 ```mermaid
