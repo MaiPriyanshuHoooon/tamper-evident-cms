@@ -206,16 +206,23 @@ func (c *cluster) start(ctx context.Context, settings ...string) error {
 		return err
 	}
 	c.stop = stop
-	// pg_isready asks without signing in: a sign-in of the superuser would stand in the command log, and the
-	// Auditor would alert it.
+	return c.ready(ctx)
+}
+
+// ready waits until PostgreSQL has written that it takes connections, as pg_ctl -w does. The demo asks nothing: a
+// question during the start is refused and stands in the command log with an account, which the Auditor alerts.
+func (c *cluster) ready(ctx context.Context) error {
+	file := filepath.Join(c.folder, "data", "postmaster.pid")
 	for {
-		ready := exec.CommandContext(ctx, filepath.Join(c.r.pgBin, "pg_isready"), "-q", "-h", c.socket(), "-p", strconv.Itoa(c.port))
-		err := ready.Run()
-		if err == nil {
+		b, err := os.ReadFile(file)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if lines := strings.Split(string(b), "\n"); len(lines) > 7 && strings.TrimSpace(lines[7]) == "ready" {
 			return nil
 		}
-		if werr := pause(ctx, 200*time.Millisecond); werr != nil {
-			return errors.Join(err, werr)
+		if err := pause(ctx, 200*time.Millisecond); err != nil {
+			return err
 		}
 	}
 }
