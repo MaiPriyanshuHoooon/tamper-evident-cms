@@ -458,18 +458,19 @@ This raises alerts on the Auditor server. Note the time and the names of those p
 
 6. **Change the tables**, as `cms_emergency` (section 7), and make the file of the open sign-ins again:
 ```
-read -rs PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
+read -rsp 'Password: ' PGPASSWORD; export PGPASSWORD      # each types their half, then Enter
 /opt/cms/cms-server migrate -db "host=/var/run/postgresql dbname=cms user=cms_emergency"
 pg_dump "host=/var/run/postgresql dbname=cms user=cms_emergency" --role=cms_owner --schema-only --table=public.sessions > sessions.sql
 unset PGPASSWORD
 ```
+   Run `unset PGPASSWORD` also when a command above failed. Keep the word `Password:` in the first line: without it, a recorded session (section 15) would keep the halves in clear text.
 7. Check, then start:
 ```
 sudo -u cms /opt/cms/cms-server check -config /etc/cms/cms-server.json
 sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer
 journalctl -u cms-server -u cms-dblog -n 20
 ```
-8. Set a new password for the emergency account and seal it again (section 7).
+8. Set a new password for the emergency account and seal it again (section 7, "Renewing the password").
 9. Put the new `cms-signer` on each officer's computer.
 10. **With the access gateway (section 15),** update its copy of `cms-server` too, on the gateway:
 ```
@@ -498,9 +499,31 @@ Do this with the Lab Manager and the Auditor both present, **before** section 8.
 | First | Lab Manager | | | |
 | Second | Auditor | | | |
 
-- After every use, set a new password in the same way and seal it again.
+- After every use, set a new password and seal it again (below).
 - To act as the owner, the signed-in account must first run `SET ROLE cms_owner;`.
 - Every use raises a live alert. This is expected and is noted in the incident record.
+**Renewing the password.** `sudo -u postgres psql` is closed (section 8), so the account sets its own new password. The Lab Manager and the Auditor do this together at the console of Server 1, after every window, restore or other use. Take the two halves out of their envelopes.
+1. If `PGPASSWORD` was set in this shell, run `unset PGPASSWORD`.
+2. Sign in:
+```
+psql -U cms_emergency -d cms
+```
+3. At `Password for user cms_emergency:`, the Lab Manager types the **old** first half. The Auditor then types the old second half. Press Enter.
+4. At `cms=>`, type `\password`.
+5. At `Enter new password for user "cms_emergency":`, the Lab Manager types a **new** first half. The Auditor then types a new second half. Press Enter.
+6. At `Enter it again:`, they type the same two new halves. Then type `\q`.
+7. Before sealing, sign in once with the new halves, each from their own note:
+```
+psql -U cms_emergency -d cms -c "SELECT current_user"
+```
+Expected: `cms_emergency`. The old halves no longer work.
+
+8. Each seals the new half as above. Destroy the old envelopes. Write the new envelope numbers in the register.
+
+- Each sign-in raises an alert, as every use does. Note it in the record of the window or incident.
+- If the new password does not work, open the superuser with the two `sed` lines of section 6.4, step 5, run `\password cms_emergency` in `sudo -u postgres psql -d cms`, and close it again. Check that it is closed.
+- While `PGPASSWORD` holds the password in a shell, the person whose shell it is can read both halves. So always run `unset PGPASSWORD`, also after a command that failed, and renew the password after every window or restore.
+
 - The requirements also say that the main server's **master password** is sealed in two halves. The documents do not say whether this is the emergency account or the operating system's administrator password. Confirm this before go-live.
 
 ## 8. Close the doors
@@ -1397,7 +1420,7 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
    - It says how many blocks it put back, from which number to which. Keep its whole output with the incident record.
    - It changes nothing that is there. It adds the missing blocks with their first signatures and receipts, and then the case, item and user records that they give. All of it is added, or nothing.
    - Run it again if you are not sure. When nothing is missing it says so.
-7. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour.
+7. Start the programs: `sudo systemctl start cms-server cms-dblog cms-filecopy.timer cms-backup.timer`. A full check must match the Auditor's copy before work starts again. It runs every hour. If the emergency account was used, renew its password (section 7).
 8. **The hold ends by itself** when every block of the Auditor's copy is back and a full check matches. The Auditor server asks for that check after its next comparison, so this takes a few minutes at most on a small ledger. The pages then say "Work goes on, signatures missing".
    - It does so only when nothing but missing records at the end was ever found. A changed or extra record or row, another hold, a restore of the Auditor server, or a refused or late block while it stood: the hold stays until the two signatures.
 9. **Sign the incident**, whether the hold ended or not, as after any hold (below, step 6 of "Restoring records after a hold"). An incident can hold the whole ledger and also single cases: both officers then sign once for each hold, until the page shows the incident as released. The alert stays until then.
@@ -1452,6 +1475,8 @@ sudo -u cms /opt/cms/cms-server put-back -config /etc/cms/cms-server.json -in <f
 4. A ledger block is add-only. Take its bytes and code from the Auditor's table `blocks`. In one transaction: `ALTER TABLE ledger_blocks DISABLE TRIGGER ledger_blocks_add_only;`, `UPDATE` the columns `envelope` and `code` of that block, then `ALTER TABLE ledger_blocks ENABLE TRIGGER ledger_blocks_add_only;`.
 5. Wait for a full check to match. It runs every hour, and at once after the alerts that the restore raises.
 6. Release the hold. The Auditor opens the alert on the Auditor server's pages, writes the incident record and signs. Then the Lab Manager signs on Server 1, under **Alerts** (user guide, sections 3 and 6).
+
+7. Renew the password of the emergency account (section 7).
 
 - There is no command that restores by itself.
 
