@@ -242,9 +242,9 @@ export function LabManagerDashboardView({ data, now, waiting }: { data: LabManag
 export type Picks = Record<string, string>;
 export const pickKey = (case_ref: string, mark: string) => `${case_ref} ${mark}`;
 
-/** One signed block for each case (SDS §10.3). Cases with no choice are left out. */
+/** One signed block for each case (SDS §10.3). Cases with no choice, and cases on hold, are left out. */
 export function assignActions(assign: TeamLeadDashboard["assign"], picks: Picks): Signable[] {
-  return assign.flatMap((c) => {
+  return assign.filter((c) => !c.on_hold).flatMap((c) => {
     const assignments = c.items.flatMap((i) => {
       const analyst = picks[pickKey(c.case_ref, i.mark)];
       return analyst ? [{ mark: i.mark, analyst }] : [];
@@ -257,7 +257,7 @@ export function assignActions(assign: TeamLeadDashboard["assign"], picks: Picks)
 export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: TeamLeadDashboard; picks: Picks; onPick: (key: string, analyst: string) => void; waiting?: ReactNode }) {
   const max = barMax(data.analysts);
   const selected = (userId: string) =>
-    data.assign.flatMap((c) =>
+    data.assign.filter((c) => !c.on_hold).flatMap((c) =>
       c.items.filter((i) => picks[pickKey(c.case_ref, i.mark)] === userId).map((i) => (data.assign.length > 1 ? `${c.case_ref} ${i.mark}` : t("Item {mark}", { mark: i.mark }))),
     );
   return (
@@ -291,7 +291,8 @@ export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: 
             </Card>
           )}
           {data.assign.map((c) => (
-            <Card reveal key={c.case_ref} title={t("Case {ref} · {title}", { ref: c.case_ref, title: c.title })} note={t("Priority: {priority}", { priority: t(PRIORITY[c.priority]) })}>
+            <Card reveal={!c.on_hold} key={c.case_ref} title={t("Case {ref} · {title}", { ref: c.case_ref, title: c.title })} note={t("Priority: {priority}", { priority: t(PRIORITY[c.priority]) })}>
+              {c.on_hold && <p><Status {...caseStatus("accepted", true)} /></p>}
               <ul>
                 {c.items.map((i) => {
                   const key = pickKey(c.case_ref, i.mark);
@@ -302,7 +303,7 @@ export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: 
                         {t("Item {mark}", { mark: i.mark })}
                         <span className="sub">{i.description}</span>
                       </span>
-                      <select aria-label={t("Analyst for item {mark} of case {ref}", { mark: i.mark, ref: c.case_ref })} value={picks[key] ?? ""} onChange={(ev) => onPick(key, ev.target.value)}>
+                      <select aria-label={t("Analyst for item {mark} of case {ref}", { mark: i.mark, ref: c.case_ref })} disabled={c.on_hold} value={c.on_hold ? "" : (picks[key] ?? "")} onChange={(ev) => onPick(key, ev.target.value)}>
                         <option value="">{t("Choose analyst")}</option>
                         {data.analysts.map((a) => <option key={a.user_id} value={a.user_id}>{a.name} ({a.user_id})</option>)}
                       </select>

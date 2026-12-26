@@ -419,7 +419,7 @@ export interface TeamLeadDashboard {
   reseal?: { case_ref: string; title: string }[];
   /** Analysts who may be chosen. The reviewer is never the author, so the Team Lead is not listed. */
   analysts: Analyst[];
-  assign: { case_ref: string; title: string; priority: Priority; accepted_at: string; items: { mark: string; type: string; description: string }[] }[];
+  assign: { case_ref: string; title: string; priority: Priority; on_hold?: boolean; accepted_at: string; items: { mark: string; type: string; description: string }[] }[];
 }
 
 export interface AnalystDashboard {

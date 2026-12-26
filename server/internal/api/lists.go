@@ -575,7 +575,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) 
 				items = append(items, m{"mark": i.mark, "type": i.kind, "description": i.description})
 			}
 		}
-		assign = append(assign, m{"case_ref": c.ref, "title": c.title, "priority": c.priority(),
+		assign = append(assign, m{"case_ref": c.ref, "title": c.title, "priority": c.priority(), "on_hold": c.onHold,
 			"accepted_at": acceptances[c.ref].savedAt.UTC().Format(stamp), "items": items})
 	}
 	return m{"awaiting_assignment": count[workflow.CaseAccepted], "in_examination": count[workflow.CaseInExamination],
