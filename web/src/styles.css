@@ -419,7 +419,18 @@ td .full-hash, .full-hash { overflow-wrap: anywhere; white-space: normal; displa
   .handover .facts { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 18px; }
 }
 
+/* Charts of the figures (F5.17): name and number on one line, the bar under them. */
+.chart { margin: 0; padding: 4px 18px 14px; }
+.chart figcaption { font-size: 12.5px; color: var(--text-2); padding-bottom: 6px; }
+.chart ul { list-style: none; margin: 0; padding: 0; }
+.chart li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 5px 0; break-inside: avoid; }
+.chart svg { grid-column: 1 / -1; }
+.chart-track { fill: rgba(15, 42, 74, 0.08); }
+.chart-bar { fill: var(--navy); }
+.print-only { display: none; }
 @media print {
+  .print-only { display: block; }
+  .chart-track, .chart-bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .top, .menu, .no-print, .skip { display: none !important; }
   .wrap { display: block; }
   body, main, .card { background: #fff; color: #000; }

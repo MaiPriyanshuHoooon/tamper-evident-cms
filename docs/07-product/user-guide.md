@@ -455,6 +455,8 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 - **Time at each step:** how long cases stayed at each step. A stay counts in the month in which it ended. A step that is still going on is not counted. The work on an amended report is counted too.
 - **Cases sent back:** each rejected submission, by the unit that registered it, with the reason.
 - The figures are counted from the ledger. They name no officer.
+- **Charts:** under the table of the time at each step, and above the list of cases sent back, bars show the same numbers. Each bar has its number in words beside it.
+- **Monthly report:** choose the month and select **Print the monthly report**. Your browser prints the page or saves it as a PDF. It holds what the page shows, with the month and the time of printing. It is not signed.
 - Each time the figures are opened, the audit log records it.
 - The figures are worked out for one request at a time. If the page says that they are being worked out, try again in a moment.
 - If a stored record of a case cannot be read, the page shows no figures and says so. Tell the Auditor.

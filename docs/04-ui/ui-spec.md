@@ -153,6 +153,8 @@ No mockup. Built from the sign-in card, the step list and the table of the appro
 - A month field. Empty shows the present month of IST.
 - Three cards: **Turnaround**, **Time at each step** (the eight case states), **Cases sent back** (by unit, each with case, reason and time).
 - Times are written as "2 d 3 h", "3 h 30 min" or "40 min". A month with nothing says so in words, and shows no time of nought.
+- **Charts (F5.17):** under the tables, horizontal bars drawn as SVG by the pages: the average time at each step, and the cases sent back by unit. Name and number are written above each bar, so no colour is needed to read it. The turnaround is one number and has no chart. The tables stay.
+- **Monthly report:** "Print the monthly report" uses the browser's print. On paper: the heading "Monthly report for <month>", the time of printing (IST), that the page is not signed, and the cards. No menu, no form, no button.
 
 ### 4.8 Amended report (F10.2)
 No mockup. Built from the existing cards and fields. To be approved by the user.

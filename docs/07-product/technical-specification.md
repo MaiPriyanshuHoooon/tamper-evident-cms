@@ -111,7 +111,7 @@ How to maintain this file:
 1. Dashboard for each role as in the user-interface specification. <!-- FR-DASH-01 | planned -->
 2. Auditor screens: integrity checks, hash-chained ledger, alerts, incidents and audit log. <!-- FR-DASH-03 | planned -->
 3. Status shown as plain text with an icon; refused, mismatch and on-hold states marked in red. <!-- NFR-USE-01 | planned -->
-4. Lab Manager view of turnaround time, time spent at each step, and rejections by unit with reasons. <!-- FR-DASH-04 | shipped -->
+4. Lab Manager view of turnaround time, time spent at each step, and rejections by unit with reasons, shown as tables and as simple charts with the same numbers, with a monthly report to print. <!-- FR-DASH-04 | shipped -->
 5. Court package per case: report, custody timeline, case blocks, case Merkle root, inclusion proofs, signed Auditor checkpoint, file fingerprints, incidents and certificates. <!-- FR-CRT-01 | shipped -->
 6. Certificate pre-filled under the law that applies: Section 63(4) of the Bharatiya Sakshya Adhiniyam, 2023, with Part A, Part B and every Schedule field; or Section 65B of the Indian Evidence Act, 1872, for a matter pending before 1 July 2024. A Part A for the system's own records is pre-filled for the Lab Manager to sign. <!-- FR-CRT-02 | shipped --> *The certificate is a draft in the words of the Schedule of the Act and of Section 65B: what the records do not state is left marked for the person who signs. No law officer has looked at it.*
 7. Every incident of a case printed in its court package. <!-- FR-ALR-05 | shipped -->

@@ -78,6 +78,10 @@ const HELP: Record<Role, Topic[]> = {
       "Choose the priority and sign. To reject, give the reason under Reject instead and sign.",
     ]],
     RECEIPT,
+    ["Monthly figures", [
+      "Open Figures and choose a month. The charts show the same numbers as the tables.",
+      "Select Print the monthly report to print the page of that month or to save it as a PDF. It is not signed.",
+    ]],
     ["Final review", [
       "Open Final review, then Review. Get a copy of a report or log under Files if you need it.",
       "Release the report and sign, or return items with a reason for each and sign.",
