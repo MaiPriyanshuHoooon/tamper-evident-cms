@@ -84,6 +84,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Orchestrator**: the main Opus 5.6 session; plans, splits work, briefs subagents and logs everything in `REVIEW.md` for the user's review.
 - **Part A / Part B**: the two halves of the Section 63 certificate. Part A is by the person in charge of the source of the record; Part B is by the expert.
 - **Phases (P1–P3)**: P1 MVP, P2 court and pilot, P3 retention. Build phases B0–B7 are the order of work.
+- **Certificate request (CSR)**: a file with the public half of a key and a name, sent to the certificate authority to be signed. It holds no secret; the private key stays on the computer that made it.
 - **Pinned certificate** [L 25]: the one certificate a server accepts from the other side, known by its SHA-256 fingerprint.
 - **Revocation list (list of cancelled DSCs)** [L 12]: the signed list a certifying authority publishes of the certificates it has withdrawn, with the date by which the next list is due. Without a current one, nobody can sign in or sign with that authority's DSC.
 - **Pinpointing** [L 04]: walking the Merkle tree from the root down to find exactly which block changed.

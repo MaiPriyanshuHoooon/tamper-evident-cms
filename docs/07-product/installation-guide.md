@@ -204,34 +204,46 @@ sudo chmod -R a+rX /opt/cms
 Install PostgreSQL 16 from the operating system's packages, carried in without an outside network.
 
 ### 5.1 Certificates for network encryption
-The documents require TLS. They do not say who issues the certificates. This is one way: the organisation's own certificate authority. Run it on an offline computer. Replace `<days>` and `<Server 1 address>`.
+The documents require TLS. They do not say who issues the certificates. This is one way: the organisation's own certificate authority, on an offline computer (the CA computer).
 
+**A private key never leaves the computer that made it.** Each server makes its own keys. Only the certificate requests (`.csr`) go to the CA computer, and only certificates (`.crt`) come back. Neither is secret. Replace `<days>`, `<Server 1 address>` and `<Auditor server address>`.
+
+1. **On the CA computer**, make the authority:
 ```
 umask 077
-
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days <days> \
   -keyout ca.key -out ca.crt -subj "/CN=CMS internal CA"
-
+```
+2. **On Server 1**, as the administrator (`sudo -i`, then `mkdir -m 0700 /root/cms-keys` and `cd /root/cms-keys`):
+```
+umask 077
 openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
-  -keyout server.key -out server.csr -subj "/CN=Server 1" \
-  -addext "subjectAltName=IP:<Server 1 address>"
-openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
-  -days <days> -copy_extensions copy -out server.crt
-
+  -keyout server.key -out server.csr -subj "/CN=Server 1"
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
+  -keyout main.key -out main.csr -subj "/CN=Server 1 web"
+```
+3. **On the Auditor server**, in the same way:
+```
+umask 077
 openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
   -keyout auditor.key -out auditor.csr -subj "/CN=cms_auditor_ro"
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
+  -keyout auditor-server.key -out auditor-server.csr -subj "/CN=Auditor server"
+```
+4. The person of each server carries its two `.csr` files to the CA computer. **On the CA computer**, first read the name in each request. It must be the name typed above: `openssl req -in <file>.csr -noout -subject -verify`. Then sign:
+```
+printf 'subjectAltName=IP:<Server 1 address>\n' > server.ext
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days <days> -extfile server.ext -out server.crt
+
 printf 'extendedKeyUsage=clientAuth\n' > auditor.ext
 openssl x509 -req -in auditor.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -days <days> -extfile auditor.ext -out auditor.crt
 
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
-  -keyout main.key -out main.csr -subj "/CN=Server 1 web"
 printf 'subjectAltName=IP:<Server 1 address>\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth,clientAuth\n' > main.ext
 openssl x509 -req -in main.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -days <days> -extfile main.ext -out main.crt
 
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
-  -keyout auditor-server.key -out auditor-server.csr -subj "/CN=Auditor server"
 printf 'subjectAltName=IP:<Auditor server address>\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' > auditor-server.ext
 openssl x509 -req -in auditor-server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -days <days> -extfile auditor-server.ext -out auditor-server.crt
@@ -240,6 +252,8 @@ openssl verify -CAfile ca.crt server.crt auditor.crt main.crt auditor-server.crt
 ```
 Expected from the last command: `OK` for each of the four files.
 - If officers reach Server 1 by a name, write `DNS:<name>` in place of `IP:<Server 1 address>` in `main.ext`.
+
+5. Carry back: `ca.crt`, `server.crt` and `main.crt` to `/root/cms-keys` on Server 1; `ca.crt`, `auditor.crt` and `auditor-server.crt` to a folder `/root/cms-keys` on the Auditor server.
 
 | File | Goes to | Rights |
 |---|---|---|
@@ -250,7 +264,7 @@ Expected from the last command: `OK` for each of the four files.
 | `main.crt`, `main.key` | Server 1, for `cms-server`: the web pages and the connection to the Auditor server | Key: the account that runs `cms-server`, mode 0600 |
 | `auditor-server.crt`, `auditor-server.key` | Auditor server, for `cms-auditor` | Key: the account that runs `cms-auditor`, mode 0600 |
 
-Put the files of Server 1 for PostgreSQL in a folder of their own (`<path>` in section 5.2), from the folder that holds them:
+On Server 1, put the files for PostgreSQL in a folder of their own (`<path>` in section 5.2), from `/root/cms-keys`:
 ```
 sudo install -d -m 0755 /etc/cms-postgresql
 sudo install -m 0644 ca.crt server.crt /etc/cms-postgresql/
@@ -566,7 +580,7 @@ sudo systemctl reload postgresql
 
 Keys are files on disk. They are never put in the database, in a backup of the database or in the code.
 
-Make each key on the server that uses it, in a folder that only the administrator can read (`sudo -i`, then `mkdir -m 0700 /root/cms-keys`). Sections 10.2 and 10.3 copy them into place. Remove the folder after section 11.3, once the sealed copies are made.
+Make each key on the server that uses it, in the folder `/root/cms-keys` of section 5.1, which only the administrator can read. Sections 10.2 and 10.3 copy them into place. Remove the folder as section 11.4 says, once the sealed copies are made.
 
 | Key | Where | Rights | How it is made |
 |---|---|---|---|
@@ -596,6 +610,7 @@ Also on the Auditor server, if the Auditor's pages are used (section 10.2):
 ```
 
 - Each key file must be a real file, not a link.
+- **Private keys stay on the server that made them.** Only `.csr`, `.crt` and `.pub` files go on removable media. Section 11.4 removes the folders `/root/cms-keys`. The sealed copies named below are the only copies kept elsewhere.
 - Keep a sealed copy of the lock PIN key with the emergency account. If it is lost, the stored lock PINs cannot be read.
 - If the one-time code key is lost, no officer can sign in until each authenticator is set up again.
 - Keep a sealed copy of the Auditor's one-time code key. It is **not** in the Auditor's backup. Without it the Auditor cannot sign in after a restore, and nothing can yet set the account up again.
@@ -1109,6 +1124,16 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 - If the page is loaded again or left, the key is gone. Start again.
 - A refused set-up does not say why. Check the user ID, the token, and that no password was set before. After 5 tries in 15 minutes there is a wait.
 - A forgotten password or a lost device is set anew by the officer alone. With both lost, two persons reset them (user guide, 1.0a). Nobody can reset when two of the only Super Admin, Lab Manager and Auditor are locked out: give a second person an account for one of these roles.
+
+### 11.4 After the first users
+Do this when section 11.3 is finished for the first users.
+1. See that the sealed copies of section 9 and section 10.2 are made, and that both services run.
+2. On Server 1, on the Auditor server and, if `/root/cms-keys` was made there, on the gateway:
+```
+sudo rm -r /root/cms-keys
+sudo ls /root/cms-keys      # expected: No such file or directory
+```
+3. Look at every removable medium used so far. It holds no file ending `.key`.
 
 ## 12. Officers' computers
 
@@ -1729,14 +1754,27 @@ sudo install -d -o root -g cms-gwlog -m 0750 /var/log/cms-gateway
 - **Keep a recording on the gateway until a later backup of the Auditor server holds it**: a backup that was made after the session ended and after the recording arrived (section 13). Until then the Auditor server has only one copy, and a restore of that server would lose it.
 
 ### 15.5 The copy to the Auditor server
-1. Make the gateway's own certificate, on the computer of the certificate authority (section 5.1), as `gateway.crt` and `gateway.key`, with `extendedKeyUsage=clientAuth`. **Do not use the main server's certificate.**
+1. Make the gateway's own certificate. **Do not use the main server's certificate.** The key is made on the gateway and never leaves it. On the gateway:
+```
+sudo install -d -m 0750 -o root -g cms-gwlog /etc/cms-gatewaylog
+sudo sh -c 'cd /etc/cms-gatewaylog && umask 077 && openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
+  -keyout gateway.key -out gateway.csr -subj "/CN=CMS gateway" && chown cms-gwlog gateway.key'
+```
+   Carry only `gateway.csr` to the CA computer (section 5.1). There, check the name and sign:
+```
+openssl req -in gateway.csr -noout -subject -verify
+printf 'extendedKeyUsage=clientAuth\n' > gateway.ext
+openssl x509 -req -in gateway.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -days <days> -extfile gateway.ext -out gateway.crt
+```
+   Carry `gateway.crt` back, and on the gateway run `sudo install -m 0644 gateway.crt /etc/cms-gatewaylog/`.
 2. On the Auditor server add to the configuration of `cms-auditor`, then start it again:
 ```
   "gateway_listen": "<Auditor server address>:8447",
   "gateway_fingerprint": "<openssl x509 -in gateway.crt -outform DER | sha256sum>"
 ```
 Open this port to the gateway only. In `/etc/nftables.conf` of the Auditor server, take into use the two lines for the gateway (the recordings and the time), with the gateway's address. Then run `sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables`.
-3. On the gateway, make the folders with `sudo install -d -m 0755 /opt/cms` and `sudo install -d -m 0750 -o root -g cms-gwlog /etc/cms-gatewaylog`. Copy `cms-server` to `/opt/cms/`, and write `/etc/cms-gatewaylog/gatewaylog.json`, owner `cms-gwlog`, mode 0600, with its certificate and key beside it (key mode 0600, owner `cms-gwlog`):
+3. On the gateway, make the folder with `sudo install -d -m 0755 /opt/cms`. Copy `cms-server` to `/opt/cms/`, and write `/etc/cms-gatewaylog/gatewaylog.json`, owner `cms-gwlog`, mode 0600. The certificate and key of step 1 are beside it:
 ```
 {
   "log_dir": "/var/log/cms-gateway",
@@ -1833,6 +1871,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 15 | Person and day named for the daily look for failed runs (section 13) | [ ] | |
 | 16 | Access gateway in place; checks of section 15.7 passed; holder of each console named | [ ] | |
 | 17 | The evidence files cross the network encrypted (section 3); the way is written here | [ ] | |
+| 18 | No private key on removable media or on the CA computer except `ca.key`; `/root/cms-keys` removed on each machine (section 11.4) | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|
