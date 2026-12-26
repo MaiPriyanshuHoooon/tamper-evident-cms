@@ -155,6 +155,7 @@ Then `sudo systemctl restart chrony`. On Server 1, `chronyc sources` must show t
 
 **Example rules** are in `firewall/` of the release (`deploy/firewall/` in the source), for `nftables`: `server1.nft` and `auditor.nft`. On each of the two servers:
 1. Copy the file to `/etc/nftables.conf`. Replace the example addresses at the top with the site's own.
+   - **On Server 1, until section 11.3 is finished,** set `officers` to the address of **one** computer: the one of section 11. The pages of installation need no sign-in. Section 11.4 opens the officers' network.
 2. Check it, then load it at every start:
 ```
 sudo nft -c -f /etc/nftables.conf
@@ -1099,7 +1100,7 @@ The first accounts are made together, in one sitting. They are the first blocks 
 - The first Super Admin, Lab Manager and Auditor are present, each with their own DSC token and PIN.
 - Each has an authenticator device (a phone or device that shows one-time codes).
 - One computer with a browser, the signing program and the token driver. Set it up first (section 12). The people use it in turn, each with their own token.
-- Only these people and the installers can reach the server. Keep it so until section 11.3 is finished. These pages need no sign-in.
+- Only these people and the installers can reach the server. These pages need no sign-in. So the firewall of Server 1 opens port 8443 to this one computer only (section 3). Check before you start: in `/etc/nftables.conf` of Server 1, `define officers` is the address of this computer, and `sudo nft list ruleset` shows it. From another computer of the officers' network the address of the system does not open.
 - The server holds the current list of cancelled DSCs of each authority (section 9).
 - Each person notes the SHA-256 fingerprint of their own certificate from their own certificate file:
 ```
@@ -1161,7 +1162,12 @@ Do this when section 11.3 is finished for the first users.
 sudo rm -r /root/cms-keys
 sudo ls /root/cms-keys      # expected: No such file or directory
 ```
-3. Look at every removable medium used so far. It holds no file ending `.key`.
+3. Look at every removable medium used so far. It holds no file ending `.key`. (The sealed backup keys of section 9 are on their own encrypted media.)
+4. **Open the system to the officers' computers.** On Server 1, in `/etc/nftables.conf`, set `define officers` to the officers' network. Then:
+```
+sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables
+```
+Check: the address of the system now opens on a second computer of that network.
 
 ## 12. Officers' computers
 
@@ -1923,6 +1929,7 @@ Software version (commit): ______________________  Date of installation: _______
 | 18 | No private key on removable media or on the CA computer except `ca.key`; `/root/cms-keys` removed on each machine (section 11.4) | [ ] | |
 | 19 | Each server has its own export of the backup store; writing from one server to the other's is refused (section 13) | [ ] | |
 | 20 | The fingerprint of `SHA256SUMS` on each server is the one on the signed release paper (section 4) | [ ] | |
+| 21 | Port 8443 was open to one computer until section 11.3 was finished, and is open to the officers' network now (section 11.4) | [ ] | |
 
 | Role | Name | Signature | Date |
 |---|---|---|---|
