@@ -27,6 +27,8 @@ build: web/node_modules
 # The files to carry to the servers, in dist/. cms-signer needs cgo; build it for
 # Windows as the installation guide says. `go version -m` shows the commit.
 release: web/node_modules
+	@# A release is made of a commit: a change that is in no commit would be built in, and nobody could say what.
+	@changes=$$(git status --porcelain) && test -z "$$changes" || { echo "release: stopped: there are changes that are in no commit:"; git status --porcelain; exit 1; }
 	rm -rf dist && mkdir dist
 	cd server && CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-server ./cmd/cms-auditor ./cmd/cms-verify
 	cd server && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/ ./cmd/cms-verify
