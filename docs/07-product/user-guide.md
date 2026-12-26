@@ -188,7 +188,7 @@ The certifying authority publishes a list of the DSCs it has cancelled. The syst
 **If nobody can sign in** because the list has run out, the server person copies the list into the folder on the server (installation guide, section 9). This way is for installation and for this case. **It is not recorded in the ledger.** Write it in the paper record of the site.
 
 ## 1b. Reading the screens
-The screens show the records of the system. No list is split into pages by the server.
+The screens show the records of the system. The dashboards list every case you may see. The results of **Find cases** come in pages.
 
 **Help.** Select the question mark in the top bar, or **Help** at the foot of the menu. It shows the steps of your role.
 
@@ -201,6 +201,14 @@ The screens show the records of the system. No list is split into pages by the s
 - Select a case number to open its custody history.
 - A dash (—) means nothing is recorded.
 - A released report is collected under **Reports ready**, through the signing program (2.4). The Auditor server answers one officer at most 60 times an hour for this.
+
+**Find cases.** Select **Find cases** in the menu. It is for the Investigating Officer, the Lab Manager, the Team Lead and the Analyst.
+- Type any part of a case number, FIR number, police station, item mark, make, model, serial number, IMEI or officer's name. Capital and small letters are the same. With several words, all of them must be found.
+- Narrow the list with **Status**, **On hold only** or **Overdue only**, then select **Search**. With nothing typed, all your cases are listed.
+- **Overdue** means that the legal due date has passed and no report has been released.
+- You see only the cases that you may open. The number of cases counts only those.
+- Device lock PINs, comments and report text are not searched.
+- 50 cases are on a page. Use **Previous** and **Next**.
 
 **Custody history.** Enter the case reference and select **Open**.
 - **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.

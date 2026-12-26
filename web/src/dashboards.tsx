@@ -12,8 +12,8 @@ import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui
 import { WaitingPanel } from "./waiting";
 
 const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
-const priority = (p?: Priority) => (p ? PRIORITY[p] : "—");
-const due = (d?: string) => (d ? formatDate(d) : "—");
+export const priority = (p?: Priority) => (p ? PRIORITY[p] : "—");
+export const due = (d?: string) => (d ? formatDate(d) : "—");
 
 /** Rows that a long table never leaves out: problem states, and a case returned to the IO, which waits for them. */
 const keepCase = (c: { status: string }) => c.status === "rejected" || isProblem(caseStatus(c.status).kind);
@@ -40,7 +40,7 @@ const alertHeading = (a: { case_ref: string; unknown?: boolean; ended?: boolean 
     : "Integrity alert · The whole ledger is on hold";
 
 /** On the dashboards that show no alerts: while the Auditor server is silent, "not on hold" may be wrong (M5 S5). */
-const HoldsNotKnown = ({ alert }: { alert?: LabManagerDashboard["alert"] }) =>
+export const HoldsNotKnown = ({ alert }: { alert?: LabManagerDashboard["alert"] }) =>
   alert?.unknown ? <Banner icon="warning" title={alertHeading(alert)}>{alert.detail}</Banner> : null;
 
 export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?: ReactNode }) {

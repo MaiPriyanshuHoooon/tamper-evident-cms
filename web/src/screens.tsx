@@ -15,6 +15,7 @@ import { ExaminationsScreen } from "./examine";
 import { FiguresScreen } from "./figures";
 import { HelpPage } from "./help";
 import { ReviewScreen } from "./review";
+import { SearchView } from "./search";
 import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
 import { BackupsScreen, HealthScreen, RolesScreen } from "./system";
@@ -37,6 +38,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   help: HelpPage,
   dashboard: Dashboard,
   alerts: LabAlertsPage,
+  search: SearchView,
   figures: FiguresScreen,
   assign: ({ me }) => <TeamLeadDashboardScreen path={dashboardPath(me, "team_lead")} />,
   incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} path={dashboardPath(me, "lab_manager")} />,

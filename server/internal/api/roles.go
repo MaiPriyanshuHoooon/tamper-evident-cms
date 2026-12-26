@@ -68,6 +68,7 @@ var roleWords = map[string]string{
 	"POST /api/drafts/{id}/delete":           "Keep unfinished cases as drafts",
 	"GET /api/cases/timeline":                "Open a case and its custody history",
 	"GET /api/cases/record":                  "Open a case and its custody history",
+	"GET /api/cases/search":                  "Find a case among those the officer may open",
 	"GET /api/cases/receive":                 "Open the items to be received",
 	"GET /api/cases/return":                  "Open the items to be collected",
 	"GET /api/cases/file":                    "Get a copy of a report or log under review",

@@ -1,6 +1,7 @@
 // The few outline icons the screens need, drawn here so that nothing is fetched.
 
 const PATHS = {
+  search: "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM21 21l-6-6",
   dashboard: "M4 4h6v8H4zM4 16h6v4H4zM14 12h6v8h-6zM14 4h6v4h-6z",
   newCase: "M11 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v3M15 18h6M18 15v6",
   folders: "M9 4h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM17 17v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2",

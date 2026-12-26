@@ -4,7 +4,8 @@ package api
 // queries, however many cases there are. They show the working rows without the check of a case (SDS §5.1,
 // limit): opening a case runs it.
 //
-// limit: no list is paged; each holds every case the officer may see.
+// limit: no list of a dashboard is paged: each holds every case the officer may see, and the pages draw a long one
+// in parts. The search (search.go) is paged; the upgrade is the same paging here, with counts over all cases.
 
 import (
 	"context"
@@ -132,7 +133,7 @@ var itemTypes = map[string]string{"mobile": "Mobile phone", "computer": "Compute
 	"cctv": "CCTV recorder", "drone": "Drone", "sim": "SIM card", "digital_files": "Digital files", "online_account": "Online account"}
 
 // readCases returns, in queue order, the cases that where picks, each with its items and its hold. where is one of
-// the fixed conditions of this file, never text of a request. An item that a resubmission left out ("removed") is
+// the fixed conditions of this package, never text of a request. An item that a resubmission left out ("removed") is
 // not part of the case any more, so no list has it; the history keeps it.
 func readCases(ctx context.Context, tx *sql.Tx, where string, args ...any) ([]*listedCase, error) {
 	var out []*listedCase
@@ -186,6 +187,15 @@ func readCases(ctx context.Context, tx *sql.Tx, where string, args ...any) ([]*l
 		c.onHold = held[c.ref] || held[""]
 	}
 	return out, nil
+}
+
+// readOwnCases is readCases of the cases in which the user has a part (casesSeenBy).
+func readOwnCases(ctx context.Context, tx *sql.Tx, role auth.Role, userID string) ([]*listedCase, error) {
+	where, err := casesSeenBy(role)
+	if err != nil {
+		return nil, err
+	}
+	return readCases(ctx, tx, where, userID)
 }
 
 // markReopened sets the reopened marks of each case that is before release and has a case.reopened block: a case
@@ -374,7 +384,7 @@ func optional(row m, key, value string) {
 }
 
 func ioDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
-	list, err := readCases(ctx, tx, `io = $1`, userID)
+	list, err := readOwnCases(ctx, tx, auth.IO, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -574,7 +584,7 @@ func leadDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) 
 }
 
 func analystDashboard(ctx context.Context, tx *sql.Tx, userID string) (any, error) {
-	list, err := readCases(ctx, tx, `case_ref IN (SELECT case_ref FROM items WHERE analyst = $1)`, userID)
+	list, err := readOwnCases(ctx, tx, auth.Analyst, userID)
 	if err != nil {
 		return nil, err
 	}

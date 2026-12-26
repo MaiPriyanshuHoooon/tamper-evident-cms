@@ -128,6 +128,8 @@ func routeTable() []routeRow {
 					map[string]any{"chain": w.chain(uAN2), "signature": w.signature(uAN2, p.Content)})
 			}},
 		{route: "GET /api/dashboard", roles: officers, own: at("/api/dashboard")},
+		// F5.15: what it holds for whom is in search_test.go.
+		{route: "GET /api/cases/search", roles: officers, own: at("/api/cases/search?q=123")},
 		{route: "GET /api/users", roles: []auth.Role{auth.SuperAdmin}, own: at("/api/users")},
 		{route: "GET /api/figures", roles: []auth.Role{auth.LabManager}, own: at("/api/figures?month=2026-12")},
 		{route: "GET /api/cases/timeline", roles: officers, own: at("/api/cases/timeline" + q(caseA)),

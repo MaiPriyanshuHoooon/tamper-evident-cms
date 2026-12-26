@@ -237,6 +237,8 @@ Built from the cards, fields and tables of the approved screens. To be approved 
 - A part without data says so in words.
 - On paper only the report is printed, in black on white, without the top bar, the menu and the form.
 
+**Find cases (F5.15, no mockup).** IO, Lab Manager, Team Lead and Analyst: the menu entry "Find cases", under "Records", opens a page of its own. One field for the words, a status list, "On hold only", "Overdue only" and "Search". Under it the table of cases found: case, title, FIR number, police station, IO, priority, legal due date ("Overdue" in words, not red) and status, with the number of cases, and "Previous" and "Next" when there is more than one page of 50.
+
 ### 4.13 In this document or a mockup, not built
 None of these has a page. None has a menu entry, unless the table says so.
 

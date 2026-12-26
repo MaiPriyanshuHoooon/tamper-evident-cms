@@ -11,7 +11,7 @@ export type PageId =
   | "examinations" | "reports"
   | "checks" | "ledger" | "incident" | "maintenance" | "time-comparison" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
-  | "receipt" | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting" | "help";
+  | "receipt" | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting" | "help" | "search";
 
 export interface MenuEntry {
   page: PageId;
@@ -21,7 +21,7 @@ export interface MenuEntry {
 export type MenuRow = MenuEntry | { section: string };
 
 const e = (page: PageId, label: string, icon: IconName): MenuEntry => ({ page, label, icon });
-const custody = [{ section: "Records" }, e("custody", "Custody history", "timeline")];
+const custody = [{ section: "Records" }, e("search", "Find cases", "search"), e("custody", "Custody history", "timeline")];
 
 export const MENUS: Record<Role, MenuRow[]> = {
   io: [

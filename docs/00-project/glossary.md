@@ -3,6 +3,7 @@
 Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same change that introduces it.
 
 - **Access gateway** [L 07]: the only route for administrators into servers and the database; records every session and command and copies them to the Auditor. It is OpenSSH and `sudo` (ADR-038).
+- **Overdue (case)**: the legal due date that the officer entered has passed, by the date in IST, and no report of the case has been released.
 - **Acting officer** [L 50]: a named person who holds a Lab Manager's or Team Lead's case duties for fixed dates. Every action taken in that way shows "acting for".
 - **Appointment** [L 50]: the signed record that makes a person an acting officer. The Super Admin proposes it and a second officer confirms it. Its rights begin with that confirmation, at the earliest. It ends by itself.
 - **Add-only table** [L 19]: a table where rows can only be added. No account may change or delete a row, and a trigger refuses it even for the owner.

@@ -48,6 +48,20 @@ func ownCase(ctx context.Context, tx *sql.Tx, sess *auth.Session, caseRef string
 	return nil, notFound
 }
 
+// casesSeenBy is the rule of ownCase as a condition on the table cases, for the lists and the search: it picks
+// the cases in which an officer of the role has a part. $1 is the user ID. The lists read the working rows.
+func casesSeenBy(role auth.Role) (string, error) {
+	switch role {
+	case auth.LabManager, auth.TeamLead:
+		return `$1::text <> ''`, nil
+	case auth.IO:
+		return `io = $1`, nil
+	case auth.Analyst:
+		return `case_ref IN (SELECT case_ref FROM items WHERE analyst = $1)`, nil
+	}
+	return "", notAllowed
+}
+
 // readTx runs f in one read-only transaction that sees the database as at one moment.
 func readTx(ctx context.Context, db *sql.DB, f func(tx *sql.Tx) error) error {
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})

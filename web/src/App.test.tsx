@@ -59,7 +59,7 @@ describe("waiting for the server's answer to a sign-in", () => {
 describe("role menu", () => {
   it("differs by role", () => {
     expect(entries("io").map((m) => m.label)).toContain("New case");
-    expect(entries("analyst").map((m) => m.label)).toEqual(["My queue", "Examinations", "Reports", "Custody history"]);
+    expect(entries("analyst").map((m) => m.label)).toEqual(["My queue", "Examinations", "Reports", "Find cases", "Custody history"]);
     expect(as("team_lead")).toContain("Assign analyst");
     expect(as("team_lead")).not.toContain("New case");
   });

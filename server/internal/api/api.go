@@ -107,6 +107,7 @@ func Routes(cfg Config) []Route {
 		{Method: "PUT", Path: "/api/drafts/{id}/items/{mark}/lock", Roles: []auth.Role{auth.IO}, Handle: d.lock},
 		{Method: "POST", Path: "/api/drafts/{id}/delete", Roles: []auth.Role{auth.IO}, Handle: d.remove},
 		{Method: "GET", Path: "/api/dashboard", Quiet: true, Roles: officers, Handle: l.dashboard},
+		{Method: "GET", Path: "/api/cases/search", Roles: officers, Handle: l.search},
 		{Method: "GET", Path: "/api/alerts", Quiet: true, Roles: manager, Handle: h.list},
 		{Method: "GET", Path: "/api/maintenance", Quiet: true, Roles: auth.Roles(), Handle: h.maintenance},
 		{Method: "POST", Path: "/api/incidents/{alert}/release", Roles: manager, Handle: h.release},

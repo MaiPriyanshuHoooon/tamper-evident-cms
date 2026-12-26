@@ -36,6 +36,12 @@ const RECEIPT: Topic = ["Print a receipt", [
   "The paper is not signed. To check one, open the same receipt in the system and compare the block code and the words.",
 ]];
 
+const FIND: Topic = ["Find a case", [
+  "Select Find cases in the menu. Type any part of a case number, FIR number, police station, item or officer's name. With several words, all must be found.",
+  "Narrow the list with Status, On hold only or Overdue only, then select Search. With nothing typed, all your cases are listed.",
+  "You find only the cases that you may open. Device lock PINs, comments and report text are not searched.",
+]];
+
 const HELP: Record<Role, Topic[]> = {
   io: [
     ["Register a case", [
@@ -58,6 +64,7 @@ const HELP: Record<Role, Topic[]> = {
       "Until the release, open My cases, then Correct a record. Choose what to correct, type the new value and the reason, and sign.",
       "The first record is never changed.",
     ]],
+    FIND,
   ],
   lab_manager: [
     ["Accept or reject a case", [
@@ -83,6 +90,7 @@ const HELP: Record<Role, Topic[]> = {
       "Open Alerts. The case is on hold already.",
       "After the Auditor has written the incident record and signed, read it, tick that you agree and sign to release the hold.",
     ]],
+    FIND,
   ],
   team_lead: [
     ["Assign an analyst", [
@@ -96,6 +104,7 @@ const HELP: Record<Role, Topic[]> = {
       "Open Technical review, then Review. Get a copy of each report and tool log under Files.",
       "Approve, or return items with a reason for each, and sign. You cannot review a report that you wrote.",
     ]],
+    FIND,
   ],
   analyst: [
     ["Receive an item", [
@@ -111,6 +120,7 @@ const HELP: Record<Role, Topic[]> = {
       "In My queue, select Reveal lock PIN · Sign on your own item. The reveal is recorded and the value is shown once, for 60 seconds.",
       "After release, give the new seal number, attach the impression of the seal, record the condition with a photograph, and sign.",
     ]],
+    FIND,
   ],
   auditor: [
     ["Read the checks, the ledger and the alerts", [
