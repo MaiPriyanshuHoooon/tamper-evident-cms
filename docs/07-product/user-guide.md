@@ -87,7 +87,7 @@ Tell your Super Admin. A Super Admin tells the Lab Manager.
 Forgotten password or lost phone: select **Forgot password or lost phone?** on the sign-in page (section 1.0a).
 
 *Sign-in works on an installed server (F5.5). Set your password and authenticator device once, before your first sign-in (section 1.0).*
-1. Insert your DSC token and start the CMS Signing Program.
+1. Insert your DSC token and start the CMS Signing Program. On a Windows computer set up with the set-up program, it starts by itself when you sign in to Windows: keep its window open. If you closed it, sign out of Windows and in again.
 2. Enter your user ID and password, then the one-time code shown by your authenticator device. Select **Sign in**.
 3. The signing program opens its own window and asks for your DSC PIN. You type it there once for the whole sitting. The web page never asks for it. You can put the token in after the program has started. The window shows what the PIN is asked for (sign-in or set-up) and the address of the server. Check that it is the address of the page you are using. A signing program of an older version is refused with a message: ask your administrator to install the current one.
 4. The page shows "Waiting for your DSC…", then "Checking…". To stop, select **Cancel and start again**. The program's window then asks for nothing more. The same happens when you leave the screen, close the page or load it again: a PIN typed in the old window is not used.

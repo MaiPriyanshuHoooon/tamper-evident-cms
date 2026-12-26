@@ -10,6 +10,7 @@ type Topic = [title: string, steps: string[]];
 const EVERYONE: Topic[] = [
   ["Sign in", [
     "Put your DSC token in the computer and start CMS Signing Program.",
+    "On a Windows computer set up with the set-up program it starts by itself when you sign in to Windows. Keep its window open. If you closed it, sign out of Windows and in again.",
     "Type your user ID, password and the code of your authenticator device. Select Sign in.",
     "Type your DSC PIN only in the window titled CMS Signing Program. Never type it in a web page.",
     "If sign-in is refused, check each detail. After too many tries you are asked to wait.",

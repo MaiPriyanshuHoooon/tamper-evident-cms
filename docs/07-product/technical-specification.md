@@ -72,6 +72,7 @@ How to maintain this file:
 13. The DSC PIN asked for once per sitting, at sign-in, in the signing program only and never in the web page. After that, each DSC signature is one click on "Sign" after the content has been shown. Nothing is signed that the officer was not shown. <!-- FR-SIG-05 | shipped -->
 14. Hash algorithm name stored with every hash value. <!-- NFR-INT-01 | planned -->
 15. Times stored in UTC and shown in Indian Standard Time. <!-- NFR-INT-02 | planned -->
+16. A set-up program for the officers' Windows computers: it installs the signing program from the release, checked against the release's fingerprints, with its settings, the laboratory's certificate and the browser setting, starts it when the officer signs in to Windows, checks the result and can take it out again. It uses no network and holds no secret. Built and tested on Linux; not yet run on Windows. <!-- FR-SIG-04 | planned -->
 
 ## 5. Auditor Server, Alerts and Checks
 1. Separate Auditor server with its own administrator and credentials. Each whole block is sent to it as it is created, and it answers with a signed receipt. <!-- FR-AUD-01 | planned -->

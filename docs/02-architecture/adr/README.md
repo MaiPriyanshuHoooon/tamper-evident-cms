@@ -50,5 +50,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [048](ADR-048-demo-mode.md) | The demo is a separate program, with its own software tokens and its own copy of the pages | Proposed 2026-12-26 |
 | [051](ADR-051-broken-seal-waits-for-the-lab-manager.md) | A broken seal is recorded in the receipt and waits for the Lab Manager | Proposed 2026-12-25 |
 | [052](ADR-052-uploaded-files-kept-by-the-release.md) | The release says which uploaded files it keeps | Proposed 2026-12-25 |
+| [053](ADR-053-set-up-program-for-officers-computers.md) | Our own small program sets up the officers' Windows computers | Proposed 2026-12-26 |
 
 Template: copy any ADR and keep the four headings.

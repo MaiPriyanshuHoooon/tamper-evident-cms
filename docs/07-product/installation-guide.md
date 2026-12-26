@@ -178,7 +178,8 @@ Check: from each machine, try a connection that is not in the table. Expected: r
 |---|---|
 | `cms-server`, `web/` | Server 1 |
 | `cms-auditor`, `web-auditor/` (the Auditor's pages) | Auditor server |
-| `cms-signer` (for the build computer's system) | Officers' computers |
+| `cms-signer` (for the build computer's system) | Officers' computers (not Windows) |
+| `windows/` (only with `make release-windows`): `cms-setup.exe`, `cms-signer.exe` | Officers' Windows computers (section 12) |
 | `systemd/` | The units of the services and of the nightly jobs (sections 10 and 13) |
 | `firewall/` | Example firewall rules of both servers (section 3) |
 | `cms-verify`, `cms-verify.exe` | Courts and defence experts, with a court package |
@@ -196,7 +197,7 @@ sudo install -m 0644 VERSION /opt/cms/
 sudo chmod -R a+rX /opt/cms
 ```
 - On the Auditor server the same, with `cms-auditor` and `web-auditor`.
-- `cms-signer` for Windows needs a C compiler for Windows (MinGW-w64): `cd server && GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc go build -trimpath ./cmd/cms-signer`. This was built on Linux; it has not been run on Windows.
+- For officers on Windows run `make release-windows` instead. It does the same and adds `dist/windows/`. It needs a C compiler for Windows (MinGW-w64). The Windows programs were built on Linux; they have not been run on Windows.
 
 ## 5. PostgreSQL on Server 1
 
@@ -1054,28 +1055,71 @@ Each person does this alone. Nobody else looks at the screen. It is the same for
 
 ## 12. Officers' computers
 
-- A web browser, on the internal network only.
-- The token maker's driver (PKCS#11) for the officer's DSC token. Most officers use Windows.
-- Install `ca.crt` so that the browser and the signing program trust the servers.
+**Windows** computers are set up with `cms-setup.exe` (12.1). It has been built and tested on Linux only. **It has never been run on Windows.** Try it on one computer first, and check every point of 12.3 by hand.
+
+Every officer's computer needs:
+- A web browser (Chrome or Edge), on the internal network only.
+- The token maker's driver (PKCS#11) for the officer's DSC token. Install it first.
+- The officers' computers must reach the Auditor server on the port of `officers_listen`.
 - Lock the screen when away. Officers take their token with them.
 - **Browser history.** The address of a page can hold a case reference, and the browser keeps it in its history. On a computer that several officers use, give each officer an own operating-system account. Where that cannot be done, set the browser to clear its history when it is closed, and officers close it when they leave.
-- The signing program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
-- **Every officer who signs** needs four more settings, so that the program can check the Auditor's receipts. An IO also collects released reports with them. Give all four or none.
-  - `-auditor https://<Auditor server address>:<port of officers_listen>`
-  - `-auditor-fingerprint <64 characters>`: run `openssl x509 -in auditor-server.crt -outform DER | sha256sum` on the Auditor server.
-  - `-auditor-key <file>`: the public half of the Auditor's signing key, a PEM file. On the Auditor server: `openssl pkey -in <signing_key file> -pubout -out auditor-signing.pub`.
-  - `-reports <full path of a folder>`: where checked reports are saved, and where the program keeps its list of records that have no receipt yet. It must exist, on a disk that supports hard links (NTFS, ext4). Only the officer should be able to open it. Use the folder `CMS Reports` in the officer's documents, for example on Windows `-reports "C:\Users\<Windows user name>\Documents\CMS Reports"`. The quotation marks are needed because of the space.
-- Carry the fingerprint and the key on removable media. The program trusts the Auditor server by these two only, so protect them from change.
-- Without the four settings the program signs, but says that it cannot check receipts, and reports cannot be collected.
-- The officers' computers must reach the Auditor server on the port of `officers_listen`.
 - A token with an RSA key must offer RSA-PSS or raw RSA signing. Try each token model: a token that offers neither cannot connect to the Auditor server, and the program says so.
-- On the Auditor's computer add `-auditor-origin https://<Auditor server address>:<port for the pages>`, the `screens_origin` of section 10.2. The program then answers both addresses and no other.
-- Starting it by itself when the officer signs in to Windows: not decided yet.
-- **Browser policy.** Chrome and Edge block the call from the web page to the signing program unless it is allowed. Without it the sign-in page says that the signing program does not answer. Allow it for the CMS address only, by group policy:
-  - Policy `LoopbackNetworkAllowedForUrls`, value: the `origin` of section 10.3, for example `["https://<Server 1 address>:8443"]`. On the Auditor's computer add the `screens_origin` of section 10.2 to the list.
-  - Older browser versions know only the wider `LocalNetworkAccessAllowedForUrls`. **To check** against the policy list of the version you install.
-- Tried: Chromium 159 on Linux blocked the call without the policy and signed in with it, with a software token. Not tried: a real token, Windows, Edge.
-- Try each token model before the pilot.
+
+### 12.1 With the set-up program (Windows)
+**Prepare once**, on the build computer: `make release-windows`. It needs MinGW-w64. It makes `dist/windows/` with `cms-setup.exe`, `cms-signer.exe` and `SHA256SUMS`, the list of their fingerprints.
+
+Put these beside them, on removable media:
+- `ca.crt` of section 5.1. Only the certificate. Never a file with a private key.
+- `auditor-signing.pub`, the public half of the Auditor's signing key. On the Auditor server: `openssl pkey -in <signing_key file> -pubout -out auditor-signing.pub`.
+- `station.json`, the settings. It holds no secret. In a Windows path write every `\` twice.
+```
+{
+  "origin": "https://<Server 1 address>:8443",
+  "driver": "C:\\Windows\\System32\\<the token's driver>.dll",
+  "auditor": "https://<Auditor server address>:<port of officers_listen>",
+  "auditor_fingerprint": "<64 characters>",
+  "auditor_key": "auditor-signing.pub",
+  "ca_cert": "ca.crt"
+}
+```
+- `auditor_fingerprint`: run `openssl x509 -in auditor-server.crt -outform DER | sha256sum` on the Auditor server.
+- On the Auditor's computer add `"auditor_origin"`: the `screens_origin` of section 10.2.
+- `auditor`, `auditor_fingerprint` and `auditor_key` go together. Without them the program signs, but cannot check receipts, and reports cannot be collected.
+
+**On each computer**, in a command prompt opened as administrator, in the folder of the media:
+
+| Command | What it does |
+|---|---|
+| `cms-setup.exe install` | Sets up, or brings up to date. Safe to run again. Ends with a check. |
+| `cms-setup.exe check` | Says `OK` or `NOT OK` for each part |
+| `cms-setup.exe remove` | Takes out what `install` put in. Run it from the media, not from the installed folder. The officers' `CMS Reports` folders stay. |
+
+- `install` changes nothing if the settings are wrong or a program does not match the list.
+- The list comes on the same media as the programs. It finds a damaged or mixed-up copy. It does not protect against somebody who changes both: keep the media safe. The programs have no Windows code signature, so Windows may warn before it runs them.
+- To update to a new release, close the signing program on every account (or restart the computer), then run `install` from the new media.
+
+### 12.2 What it sets
+| Part | Value |
+|---|---|
+| Program folder | `C:\Program Files\CMS Signing Program`. Only an administrator can change it. |
+| Certificate | `ca.crt` in the computer's **Trusted Root Certification Authorities** |
+| Browser policy | `LoopbackNetworkAllowedForUrls` of Chrome and of Edge: the CMS address is added. Values that are there already stay. |
+| Start at sign-in | `HKLM\...\CurrentVersion\Run`, value `CMSSigningProgram`. A console window of the signing program opens; closing it stops the program. |
+| Reports folder | `CMS Reports` in the officer's Documents, made at the first start. On a disk that supports hard links (NTFS). |
+
+### 12.3 Check by hand
+- The browser policy is what Chrome and Edge need: open `chrome://policy` and `edge://policy`. Older browser versions know only the wider `LocalNetworkAccessAllowedForUrls`, which the set-up program does not set. **To check** against the policy list of the version you install.
+- If your organisation manages browser policy by group policy, set it there as well. A group policy can replace the computer's own values.
+- Sign out of Windows and in again: the signing program's window opens, and the sign-in page reaches it.
+- Sign in to the system with a real token. Not tried: a real token, Windows, Edge.
+- Tried: Chromium 159 on Linux blocked the call without the policy and signed in with it, with a software token.
+
+### 12.4 By hand (the Auditor's computer on Linux, or without the set-up program)
+- Install `ca.crt` so that the browser and the signing program trust the servers.
+- Start the program: `cms-signer -driver <path of the token's driver> -origin https://<CMS address>`. It listens on 127.0.0.1 only, port 47615.
+- For receipts and reports add all four: `-auditor`, `-auditor-fingerprint`, `-auditor-key <file>` and `-reports <full path of a folder>`. The folder must exist, and only the officer should be able to open it.
+- On the Auditor's computer add `-auditor-origin https://<Auditor server address>:<port for the pages>`.
+- Set the browser policy `LoopbackNetworkAllowedForUrls` to the same addresses, for example `["https://<Server 1 address>:8443"]`.
 
 ## 13. Backups and restore
 

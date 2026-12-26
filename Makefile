@@ -1,5 +1,5 @@
 # One command runs every test: make test (CLAUDE.md §3, docs/06-process/tdd.md).
-.PHONY: test test-go test-web test-docs test-gateway build release validation-record test-db-stop demo demo-stop
+.PHONY: test test-go test-web test-docs test-gateway build release release-windows validation-record test-db-stop demo demo-stop
 
 test: test-go test-web test-docs
 
@@ -36,6 +36,15 @@ release: web/node_modules
 	cp -r deploy/gateway dist/gateway
 	cp -r deploy/firewall dist/firewall
 	git describe --tags --always --dirty > dist/VERSION
+	cd dist && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
+
+# The release with the folder that is carried to the officers' Windows computers (F10.8, ADR-053): the signing
+# program, the set-up program and the list of their fingerprints. Needs MinGW-w64 for the signing program.
+release-windows: release
+	mkdir dist/windows
+	cd server && GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc go build -trimpath -buildvcs=true -o ../dist/windows/ ./cmd/cms-signer
+	cd server && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=true -o ../dist/windows/ ./cmd/cms-setup
+	cd dist/windows && sha256sum cms-setup.exe cms-signer.exe > SHA256SUMS
 	cd dist && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS
 
 # The validation record of this system (FR-LAB-07, ADR-039): builds the release, runs every test on this commit

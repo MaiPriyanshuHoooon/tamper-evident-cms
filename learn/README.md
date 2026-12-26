@@ -76,3 +76,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 79 | [A step that waits for a second person](79-a-step-that-waits-for-a-second-person.md) | FR-WF-05 |
 | 80 | [A lock that opens itself, for one cause only](80-a-lock-that-opens-itself-for-one-cause-only.md) | FR-ALR-04 |
 | 89 | [A paper that points to the record](89-a-paper-that-points-to-the-record.md) | F4.22 |
+| 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
