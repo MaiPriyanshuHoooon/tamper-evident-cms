@@ -36,6 +36,9 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | — | Same rows as the lists they come from | `feat(web): pages of their own for the priority queue, the items to collect and the analysts' open items (F5.18)` |
 | ➖ | F5.19 | Screens in Hindi as well as in English: removed on 2026-12-28 at the wish of Priyanshu (ADR-058) | — | No page shows a language switch | `feat(web): the screens are in English only (ADR-058)` |
 | ✅ | F5.20 | An upload goes on after the connection breaks (I8, D-80) | — | The fingerprint of the whole file is checked at the end; a part of another file or officer is refused | `feat(files): an upload of a large file goes on after the connection breaks (F5.20)` |
+| ✅ | F5.21 | The light and the dark theme of SANGRAH, and five corrections of the layout (ADR-059) | — | Words can be read on every surface of both themes; paper is light; the bars stay in place | `feat(web): the light and dark themes of SANGRAH, with a button in the top bar (ADR-059)` |
+| ✅ | F5.22 | The tree of the ledger behind the sign-in, and more motion | — | Nothing moves when less motion is asked for; only cheap properties move | `feat(web): the tree of the ledger behind the sign-in, sliding steps, found words marked, and passwords that can be shown` |
+| ✅ | F5.23 | Pictures in Help, taken by the demo walk, with the numbers of the steps | — | Every task that has a page shows it; a number is never higher than the steps | `feat(web): pictures of the pages in Help, with the numbers of the steps` |
 
 ## Module review
 - Code review: 2026-12-24, all 24 findings fixed ([record](../../docs/08-reviews/M5-screens.md))

@@ -12,12 +12,13 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** end phase. Everything that can be built and checked here is done: all modules reviewed and audited, the acceptance run, the load test and the 10 GB file passed (2026-12-26)
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
+- **Newest:** the screens have the SANGRAH themes, new motion and pictures in Help (F5.21 to F5.23, 2026-12-28).
 - **Next:** nothing to build. The validation record is not made yet for the last commit: `make validation-record`, about 45 minutes. The pictures of the MVP run are in `docs/09-mvp-run/`. Left, and only for Priyanshu or the organisation: F9.4 installation on clean machines, a real DSC token and a Windows computer, the validation record signed on paper (F10.4), F10.5 the trial, E.6 version 1.0, E.7 the review of this file.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
 - **Branch:** everything is on `main` since 2026-12-26, merged on Priyanshu's word. The branch `claude/pensive-albattani-ye89ix` has nothing more.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
-- **Last updated:** 2026-12-26
+- **Last updated:** 2026-12-28
 
 ---
 
@@ -91,6 +92,12 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.21 to F5.23 — new look, motion, pictures in Help (2026-12-28)
+- **What:** the two themes of SANGRAH, the tree of the ledger behind the sign-in, more motion, pictures with numbers in Help, English only (ADR-058, ADR-059), and the five faults of the layout that the demo video showed.
+- **How to look:** `make demo`, then the moon in the top bar. Help is the question mark beside it.
+- **The pictures of Help** are taken by `tools/demo-walk.js` with `HELP_OUT=web/src/help`. Take them again when a page changes.
+- **For the review:** the pictures of the MVP run in `docs/09-mvp-run/` show the old look.
 
 ### [ ] End phase · the whole case run with the real programs — `test(acceptance): run the MVP scenario against the built programs with make acceptance`
 - **Built:** `make acceptance` runs one case from registration to its closing, with two tampering tests; `tools/demo-walk.js` walks a case through the pages in a browser and takes pictures; `make load-test` measures the pages with 50 officers.

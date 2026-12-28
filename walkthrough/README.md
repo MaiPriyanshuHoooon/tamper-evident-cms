@@ -105,6 +105,9 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | [F5.18-list-pages.md](P1-mvp/M5-screens/F5.18-list-pages.md) |
 | ➖ | F5.19 | Screens in Hindi as well as in English: removed on 2026-12-28 at the wish of Priyanshu (ADR-058) | not built |
 | ✅ | F5.20 | An upload goes on after the connection breaks (I8, D-80) | [F5.20-upload-goes-on-after-a-break.md](P1-mvp/M5-screens/F5.20-upload-goes-on-after-a-break.md) |
+| ✅ | F5.21 | The light and the dark theme of SANGRAH, and five corrections of the layout (ADR-059) | [F5.21-themes.md](P1-mvp/M5-screens/F5.21-themes.md) |
+| ✅ | F5.22 | The tree of the ledger behind the sign-in, and more motion | [F5.22-sign-in-tree.md](P1-mvp/M5-screens/F5.22-sign-in-tree.md) |
+| ✅ | F5.23 | Pictures in Help, taken by the demo walk, with the numbers of the steps | [F5.23-pictures-in-help.md](P1-mvp/M5-screens/F5.23-pictures-in-help.md) |
 
 ## P1-mvp / M6-auditor
 

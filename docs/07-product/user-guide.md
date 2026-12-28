@@ -191,7 +191,13 @@ The certifying authority publishes a list of the DSCs it has cancelled. The syst
 ## 1b. Reading the screens
 The screens show the records of the system. The dashboards list every case you may see. The results of **Find cases** come in pages.
 
-**Help.** Select the question mark in the top bar, or **Help** at the foot of the menu. It shows the steps of your role.
+**Help.** Select the question mark in the top bar, or **Help** at the foot of the menu. It shows the steps of your role, with pictures. A number on a picture is the number of the step. Select a picture to enlarge it.
+
+**Light or dark.** Select the moon or the sun in the top bar, or on the sign-in page. The choice stays in this browser. Printed pages are always light.
+
+**Password.** While you type a password, the eye beside it shows the letters. They are hidden again when you leave the field.
+
+**A case that is stopped.** If a stored record of a case differs from the ledger, its pages say "This case is stopped" and show nothing of the case. Tell the Lab Manager.
 
 **Menu and status.** The menu on the left depends on your role. A page that is not built says so. Status is an icon and words (section 8). Red marks only refused, mismatch, on hold and alerts.
 

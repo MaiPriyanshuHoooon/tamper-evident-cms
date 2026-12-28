@@ -7,6 +7,9 @@
 //
 //   make demo && node tools/demo-walk.js [folder for the pictures] ; make demo-stop
 //
+// With HELP_OUT=web/src/help it also takes the pictures of the Help pages, on a demo that was just started, and
+// writes where their numbers stand to pictures.json. Build the pages after it.
+//
 // Each step prints one line with PASS or FAIL; a failed step stops the walk, because the later pages need it.
 'use strict';
 
@@ -57,6 +60,52 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(shots, `${String(++shotNumber).padStart(2, '0')}-${name}.png`), fullPage: true });
 }
 
+/**
+ * A picture for the Help page: `marks` gives the thing that a step of the text speaks of, by the number of the step.
+ * `only` takes that part of the page alone.
+ */
+const helpOut = process.env.HELP_OUT;
+const helpPictures = {};
+async function help(page, name, marks, only) {
+  if (!helpOut) return;
+  const size = page.viewportSize();
+  await page.evaluate(() => {
+    scrollTo(0, 0);
+    document.activeElement?.blur();
+    document.querySelectorAll('.demo-band').forEach((e) => { e.style.display = 'none'; });
+  });
+  const boxes = {};
+  for (const [n, what] of Object.entries(marks)) {
+    await what.first().waitFor({ timeout: 10000 }).catch((e) => { throw new Error(`picture ${name}, number ${n}: ${e.message}`); });
+    boxes[n] = await what.first().boundingBox();
+  }
+  const low = Math.max(...Object.values(boxes).map((b) => b.y + b.height));
+  // As high as the last number needs, or moved down to it on a long page. The numbers are measured again after that.
+  const height = Math.min(1080, Math.max(640, Math.ceil(low + 70)));
+  await page.setViewportSize({ width: size.width, height });
+  await page.evaluate((y) => scrollTo(0, y), Math.max(0, low + 70 - height));
+  await sleep(900);
+  const part = only ? await only.first().boundingBox() : { x: 0, y: 0, width: size.width, height };
+  const clip = { x: Math.max(0, part.x - 8), y: Math.max(0, part.y - 8), width: Math.min(size.width, part.width + (only ? 16 : 0)), height: Math.min(height, part.height + (only ? 16 : 0)) };
+  const at = [];
+  for (const [n, what] of Object.entries(marks)) {
+    const b = await what.first().boundingBox();
+    const inX = (b.x - clip.x) / clip.width, inY = (b.y + b.height / 2 - clip.y) / clip.height;
+    if (inX < 0 || inX > 1 || inY < 0 || inY > 1) {
+      console.log(`FAIL  picture ${name}: number ${n} is outside the picture`);
+      process.exitCode = 1;
+    }
+    at.push([Number(n), Math.round(inX * 1000) / 10, Math.round(inY * 1000) / 10]);
+  }
+  await page.screenshot({ path: path.join(helpOut, `${name}.jpg`), type: 'jpeg', quality: 78, scale: 'css', clip });
+  helpPictures[name] = { width: Math.round(clip.width), height: Math.round(clip.height), marks: at };
+  await page.setViewportSize(size);
+  await page.evaluate(() => document.querySelectorAll('.demo-band').forEach((e) => { e.style.display = ''; }));
+}
+const menu = (page, name) => page.locator('.menu a').filter({ hasText: name });
+const card = (page, title) => page.locator('.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+
 /** Opens the signing program's window. The demo's page links to it once the program has been asked for something. */
 async function window_(query = '') {
   for (let i = 0; !signerLink && i < 60; i++) {
@@ -76,7 +125,10 @@ async function approve(o) {
     const button = signer.getByRole('button', { name: /^(Unlock|Sign|Check with the Auditor)$/ });
     if (await button.count()) {
       const pin = signer.locator('#pin');
-      if (await pin.count()) await pin.fill(o.PIN);
+      const unlocks = (await pin.count()) > 0;
+      const name = unlocks ? 'signer-unlock' : 'signer-sign';
+      if (!helpPictures[name]) await help(signer, name, { [unlocks ? 4 : 1]: unlocks ? pin : button.first() });
+      if (unlocks) await pin.fill(o.PIN);
       await button.first().click();
       return;
     }
@@ -134,6 +186,10 @@ async function signIn(id, server = info.Main) {
   // The page asks before it drops what was typed; the walk leaves only after what it typed is signed.
   page.on('dialog', (d) => d.accept());
   await page.goto(server);
+  if (!helpPictures['sign-in']) {
+    await help(page, 'sign-in', { 3: page.locator('input[name="user_id"]') });
+    await help(page, 'forgotten', { 1: page.getByRole('link', { name: 'Forgot password or lost phone?' }) }, page.locator('form.card'));
+  }
   await page.locator('input[name="user_id"]').fill(id);
   await page.locator('input[name="password"]').fill(o.Password);
   await page.locator('input[name="otp"]').fill(await code(id, server === info.Auditor ? o.AuditorTOTP : o.TOTP));
@@ -162,6 +218,76 @@ async function step(what, f) {
   console.log(`PASS  ${what}`);
 }
 
+async function helpOfTheAdmin(p) {
+  if (!helpOut) return;
+  await help(p, 'propose-user', { 1: field(p, 'User ID') });
+  await open(p, info.Main, 'acting');
+  await help(p, 'acting', { 1: button(p, 'Sign') });
+  await open(p, info.Main, 'revocation-lists');
+  await help(p, 'cancelled-certificates', { 1: p.locator('input[type="file"]') });
+  await open(p, info.Main, 'roles');
+  await help(p, 'roles', { 2: menu(p, 'Roles') });
+  await open(p, info.Main, 'health');
+  await help(p, 'health', { 3: menu(p, 'System health') });
+  await open(p, info.Main, 'backups');
+  await help(p, 'backups', { 4: menu(p, 'Backups') });
+}
+
+/** Pages that the walk itself does not need. The demo's own cases 901 and 902 are used. */
+async function helpOfTheOthers() {
+  const old = (n) => encodeURIComponent(`${n}/${year}`);
+  const sa = await signIn('demo-admin');
+  await card(sa.page, 'Propose a change').locator('select').first().selectOption('demo-analyst');
+  await field(sa.page, 'Name').fill('Demo Analyst, new name');
+  await sign(sa.page, sa.o, card(sa.page, 'Propose a change').getByRole('button', { name: 'Sign', exact: true }));
+  await sa.context.close();
+
+  const lm = await signIn('demo-manager');
+  let p = lm.page;
+  await open(p, info.Main, 'user-changes');
+  await card(p, 'Waiting for your signature').getByText('Open', { exact: true }).click();
+  await help(p, 'user-change', { 1: p.getByRole('button', { name: /Confirm/ }) });
+  await open(p, info.Main, 'figures');
+  await help(p, 'figures', { 1: p.getByLabel('Month', { exact: true }), 2: button(p, 'Print the monthly report') });
+  await open(p, info.Main, `court-packages/${there}`);
+  await help(p, 'court-package', { 1: menu(p, 'Court packages'), 2: p.getByText('Export draft', { exact: true }) });
+  await open(p, info.Main, 'search');
+  await help(p, 'find-cases', { 1: p.locator('input[type="search"]'), 2: p.locator('form[role="search"] select') });
+  await open(p, info.Main, `incoming/${old(901)}`);
+  await field(p, 'Reason for rejection').fill('Made-up reason: the seizure list is missing');
+  await sign(p, lm.o, card(p, 'Reject instead').getByRole('button', { name: 'Sign', exact: true }));
+  await lm.context.close();
+
+  const io = await signIn('demo-io');
+  p = io.page;
+  await help(p, 'reports-ready', { 1: p.getByRole('button', { name: /^Download/ }) });
+  await open(p, info.Main, 'my-cases');
+  await help(p, 'my-cases', { 1: p.getByRole('link', { name: /Correct and send again/ }) });
+  await help(p, 'my-cases-correct', { 1: p.getByRole('link', { name: /Correct a record/ }) });
+  await io.context.close();
+
+  const tl = await signIn('demo-lead');
+  await open(tl.page, info.Main, 'team');
+  await help(tl.page, 'team', { 1: tl.page.getByRole('link', { name: /Change analyst/ }) });
+  await tl.context.close();
+}
+
+async function helpOfTheAuditor(p) {
+  await open(p, info.Auditor, 'maintenance');
+  await help(p, 'maintenance', { 1: button(p, 'Sign with DSC') });
+  await open(p, info.Auditor, 'time-comparison');
+  await help(p, 'time-comparison', { 2: button(p, 'Sign with DSC and record') });
+  await open(p, info.Auditor, 'alerts');
+  const held = p.locator('tbody tr').filter({ hasText: `904/${year}` }).getByRole('link');
+  await help(p, 'alerts', { 3: held });
+  await held.first().click();
+  await p.getByRole('link', { name: 'Open incident record' }).first().waitFor();
+  await help(p, 'alert', { 2: p.getByRole('link', { name: 'Open incident record' }) });
+  await p.getByRole('link', { name: 'Open incident record' }).first().click();
+  await p.getByRole('button', { name: /Save/ }).first().waitFor();
+  await help(p, 'incident', { 2: p.getByRole('button', { name: /Save/ }) });
+}
+
 async function walk() {
   let io, lm, tl, an;
   await step('sign-in of the Investigating Officer, Lab Manager, Team Lead and Analyst with their demo tokens', async () => {
@@ -169,6 +295,7 @@ async function walk() {
     await shot(io.page, 'io-dashboard');
     lm = await signIn('demo-manager');
     await shot(lm.page, 'manager-dashboard');
+    await help(lm.page, 'reminders', { 1: card(lm.page, 'Reminders').getByRole('heading') }, card(lm.page, 'Reminders'));
     tl = await signIn('demo-lead');
     await shot(tl.page, 'lead-dashboard');
     an = await signIn('demo-analyst');
@@ -177,6 +304,7 @@ async function walk() {
   await step('sign-in of the Super Admin, and the users page', async () => {
     const sa = await signIn('demo-admin');
     await shot(sa.page, 'admin-users');
+    await helpOfTheAdmin(sa.page);
     await sa.context.close();
   });
 
@@ -208,6 +336,7 @@ async function walk() {
     await choose(p, 'Was this matter pending before 1 July 2024?', 'No');
     await attach(p, 'Attach request letter', 'request-letter');
     await shot(p, 'intake-case-details');
+    await help(p, 'new-case', { 1: menu(p, 'New case'), 2: button(p, 'Attach request letter') });
     await p.getByRole('button', { name: 'Next: evidence items' }).click();
     await p.getByRole('button', { name: 'Mobile phone / tablet' }).click();
     await field(p, 'Make').fill('DEMO');
@@ -225,9 +354,11 @@ async function walk() {
     await choose(p, 'Memory card present', 'No');
     await field(p, 'Device lock PIN').fill('2580');
     await shot(p, 'intake-item');
+    await help(p, 'new-item', { 3: button(p, 'Mobile phone / tablet') });
     await p.getByRole('button', { name: 'Save item' }).click();
     await p.getByRole('button', { name: 'Next: review and sign' }).click();
     await shot(p, 'intake-review-and-sign');
+    await help(p, 'review-and-sign', { 4: button(p, 'Sign') });
     await sign(p, io.o);
     await shot(p, 'intake-signed');
   });
@@ -249,6 +380,8 @@ async function walk() {
     await choose(p, 'Priority you approve', 'Urgent');
     // The first Sign shows what is missing; when nothing is, it is the button that signs.
     await shot(p, 'acceptance');
+    await help(p, 'acceptance', { 1: menu(p, 'Incoming cases'), 2: p.getByRole('group', { name: 'Are the seals intact?' }) });
+    await help(p, 'acceptance-priority', { 3: p.getByRole('group', { name: 'Priority you approve' }) });
     await sign(p, lm.o);
   });
 
@@ -260,6 +393,7 @@ async function walk() {
     const analyst = p.getByLabel(`Analyst for item A of case ${ref}`);
     await analyst.selectOption('demo-analyst');
     await shot(p, 'assignment');
+    await help(p, 'assignment', { 1: analyst });
     await sign(p, tl.o);
   });
 
@@ -270,13 +404,19 @@ async function walk() {
     await p.getByLabel('Seal number on item A').fill(seal);
     await choose(p, 'Seal of item A', 'Intact');
     await shot(p, 'receipt-of-item');
+    await help(p, 'receive-item', { 1: p.getByLabel('Seal number on item A'), 3: p.getByRole('group', { name: 'Seal of item A' }) });
     await sign(p, an.o);
+    if (helpOut) {
+      await open(p, info.Main, 'dashboard');
+      await help(p, 'queue', { 1: p.getByRole('button', { name: /Reveal lock PIN/ }) });
+    }
   });
 
   await step('examination: imaging and the signed report', async () => {
     const p = an.page;
     await open(p, info.Main, `examinations/${there}`);
     const image = `%PDF-1.4\nWALK image ${ref}\n`;
+    await help(p, 'imaging', { 1: button(p, 'Read the image of item A') });
     await attach(p, 'Read the image of item A', 'image', image);
     await attach(p, 'Read the image of item A again, after verification', 'image', image);
     await shot(p, 'imaging');
@@ -290,6 +430,7 @@ async function walk() {
     await field(p, 'Tool used').fill('DEMO tool');
     await field(p, 'Version of the tool').fill('1.0');
     await shot(p, 'report');
+    await help(p, 'examination-report', { 2: button(p, 'Attach the report of item A') });
     await sign(p, an.o);
   });
 
@@ -297,6 +438,7 @@ async function walk() {
     tl = await again(tl);
     await open(tl.page, info.Main, `technical-review/${there}`);
     await shot(tl.page, 'technical-review');
+    await help(tl.page, 'technical-review', { 1: menu(tl.page, 'Technical review'), 2: button(tl.page, 'Sign') });
     await sign(tl.page, tl.o);
   });
 
@@ -304,6 +446,7 @@ async function walk() {
     lm = await again(lm);
     await open(lm.page, info.Main, `final-review/${there}`);
     await shot(lm.page, 'final-review');
+    await help(lm.page, 'final-review', { 1: menu(lm.page, 'Final review'), 2: button(lm.page, 'Sign') });
     await sign(lm.page, lm.o);
   });
 
@@ -319,6 +462,7 @@ async function walk() {
     await choose(p, 'Memory card present', 'No');
     await attach(p, 'Attach photograph of item A', 'photograph-at-resealing');
     await shot(p, 're-sealing');
+    await help(p, 're-sealing', { 2: field(p, 'New seal number') });
     await sign(p, an.o);
   });
 
@@ -332,6 +476,8 @@ async function walk() {
     await choose(p, 'Condition of item A', 'As described');
     await p.getByRole('checkbox').check();
     await shot(p, 'return');
+    await help(p, 'return', { 3: field(p, 'Seal number on item A') });
+
     await sign(p, io.o);
   });
 
@@ -339,11 +485,15 @@ async function walk() {
     const p = io.page;
     await open(p, info.Main, `custody/${there}`);
     await shot(p, 'custody-history');
+    await help(p, 'custody', { 1: p.getByRole('link', { name: 'Printed receipts' }) });
     await open(p, info.Main, `receipt/${there}`);
     await shot(p, 'printed-receipts');
+    await help(p, 'printed-receipts', { 2: button(p, 'Print this receipt') });
     await open(p, info.Main, `court-packages/${there}`);
     await shot(p, 'court-package');
   });
+
+  if (helpOut) await step('the other pages that Help shows', helpOfTheOthers);
 
   await step("a seal number changed directly in the database, and the alert on the Auditor's pages", async () => {
     const password = fs.readFileSync(path.join(demo, 'main-database', 'superuser-password'), 'utf8');
@@ -354,6 +504,7 @@ async function walk() {
     const p = au.page;
     await open(p, info.Auditor, 'checks');
     await shot(p, 'auditor-integrity-checks');
+    await help(p, 'checks', { 2: button(p, 'Run check now') });
     await open(p, info.Auditor, 'ledger');
     await shot(p, 'auditor-ledger');
     let seen = false;
@@ -368,12 +519,15 @@ async function walk() {
     if (!seen) throw new Error(`no alert names case ${ref} after two minutes`);
     await open(p, info.Auditor, 'audit-log');
     await shot(p, 'auditor-audit-log');
+    await help(p, 'audit-log', { 4: p.getByRole('columnheader').first() });
+    if (helpOut) await helpOfTheAuditor(p);
   });
 
   await step("the Lab Manager's page shows the case on hold", async () => {
     lm = await again(lm);
     await open(lm.page, info.Main, 'alerts');
     await shot(lm.page, 'manager-alerts-after-the-change');
+    await help(lm.page, 'manager-alerts', { 1: menu(lm.page, 'Alerts') });
     await open(lm.page, info.Main, `custody/${there}`);
     await shot(lm.page, 'case-on-hold');
   });
@@ -386,8 +540,10 @@ async function walk() {
   await desk.goto(info.Desk);
   signer = await context.newPage();
   await shot(desk, 'demo-desk');
+  if (helpOut) fs.mkdirSync(helpOut, { recursive: true });
   try {
     await walk();
+    if (helpOut) fs.writeFileSync(path.join(helpOut, 'pictures.json'), `${JSON.stringify(helpPictures, null, 1)}\n`);
   } catch {
     process.exitCode = 1;
   } finally {

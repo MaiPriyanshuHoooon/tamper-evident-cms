@@ -35,6 +35,7 @@ const PATHS = {
   info: "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 11v6M12 7.5h.01",
   file: "M14 3v5h5M19 9v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5M9 13h6M9 17h6",
   image: "M4 4h16v16H4zM4 16l5-5 6 6M14 14l2-2 4 4M15 8h.01",
+  close: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
   upload: "M12 16V4M7 9l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2",
   mobile: "M7 3h10v18H7zM11 18h2",

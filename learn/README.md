@@ -87,3 +87,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 90 | [A set-up that can be run twice](90-a-set-up-that-can-be-run-twice.md) | F10.8 |
 | 92 | [Look at the lock, not only at the room](92-looking-at-the-lock-not-only-the-room.md) | FR-LED-03 |
 | 93 | [Keep a copy of the last line somewhere else](93-a-copy-of-the-last-line.md) | FR-AUD-13 |
+| 94 | [A tree in a circle](94-a-tree-in-a-circle.md) | F5.22 |

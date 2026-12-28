@@ -1,0 +1,515 @@
+{
+ "sign-in": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    3,
+    37.7,
+    34.1
+   ]
+  ]
+ },
+ "forgotten": {
+  "width": 436,
+  "height": 582,
+  "marks": [
+   [
+    1,
+    9.4,
+    86.2
+   ]
+  ]
+ },
+ "signer-unlock": {
+  "width": 1280,
+  "height": 640,
+  "marks": [
+   [
+    4,
+    29.9,
+    61.1
+   ]
+  ]
+ },
+ "reminders": {
+  "width": 1168,
+  "height": 134,
+  "marks": [
+   [
+    1,
+    2.3,
+    24.6
+   ]
+  ]
+ },
+ "propose-user": {
+  "width": 1440,
+  "height": 1068,
+  "marks": [
+   [
+    1,
+    35,
+    91.6
+   ]
+  ]
+ },
+ "acting": {
+  "width": 1440,
+  "height": 671,
+  "marks": [
+   [
+    1,
+    19.2,
+    86.7
+   ]
+  ]
+ },
+ "cancelled-certificates": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    19.2,
+    71.6
+   ]
+  ]
+ },
+ "roles": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    2,
+    0.8,
+    20.3
+   ]
+  ]
+ },
+ "health": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    3,
+    0.8,
+    26.3
+   ]
+  ]
+ },
+ "backups": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    4,
+    0.8,
+    32.2
+   ]
+  ]
+ },
+ "new-case": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    0.8,
+    20.3
+   ],
+   [
+    2,
+    88.5,
+    48.4
+   ]
+  ]
+ },
+ "new-item": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    3,
+    19.2,
+    48.8
+   ]
+  ]
+ },
+ "review-and-sign": {
+  "width": 1440,
+  "height": 1080,
+  "marks": [
+   [
+    4,
+    19.2,
+    91.8
+   ]
+  ]
+ },
+ "signer-sign": {
+  "width": 1280,
+  "height": 760,
+  "marks": [
+   [
+    1,
+    50.5,
+    87.8
+   ]
+  ]
+ },
+ "acceptance": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    0.8,
+    20.3
+   ],
+   [
+    2,
+    45.5,
+    35.5
+   ]
+  ]
+ },
+ "acceptance-priority": {
+  "width": 1440,
+  "height": 1080,
+  "marks": [
+   [
+    3,
+    45.5,
+    90.9
+   ]
+  ]
+ },
+ "assignment": {
+  "width": 1440,
+  "height": 710,
+  "marks": [
+   [
+    1,
+    82.8,
+    87.3
+   ]
+  ]
+ },
+ "receive-item": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    55.8,
+    40.9
+   ],
+   [
+    3,
+    76.6,
+    40.9
+   ]
+  ]
+ },
+ "queue": {
+  "width": 1440,
+  "height": 1033,
+  "marks": [
+   [
+    1,
+    55.4,
+    91.3
+   ]
+  ]
+ },
+ "imaging": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    19.2,
+    38.6
+   ]
+  ]
+ },
+ "examination-report": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    2,
+    19.2,
+    46.4
+   ]
+  ]
+ },
+ "technical-review": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    0.8,
+    26.3
+   ],
+   [
+    2,
+    19.2,
+    73.4
+   ]
+  ]
+ },
+ "final-review": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    0.8,
+    32.2
+   ],
+   [
+    2,
+    19.2,
+    73.4
+   ]
+  ]
+ },
+ "re-sealing": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    2,
+    19.2,
+    42
+   ]
+  ]
+ },
+ "return": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    3,
+    72.8,
+    59.2
+   ]
+  ]
+ },
+ "custody": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    88.5,
+    18.8
+   ]
+  ]
+ },
+ "printed-receipts": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    2,
+    88.2,
+    18.8
+   ]
+  ]
+ },
+ "user-change": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    19.2,
+    75.3
+   ]
+  ]
+ },
+ "figures": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    19.2,
+    19.5
+   ],
+   [
+    2,
+    84.8,
+    31.7
+   ]
+  ]
+ },
+ "court-package": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    0.8,
+    38.1
+   ],
+   [
+    2,
+    88.6,
+    18.8
+   ]
+  ]
+ },
+ "find-cases": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    19.2,
+    37.5
+   ],
+   [
+    2,
+    19.2,
+    52.8
+   ]
+  ]
+ },
+ "reports-ready": {
+  "width": 1440,
+  "height": 852,
+  "marks": [
+   [
+    1,
+    87,
+    89.5
+   ]
+  ]
+ },
+ "my-cases": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    82.3,
+    64.6
+   ]
+  ]
+ },
+ "my-cases-correct": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    82.3,
+    71.5
+   ]
+  ]
+ },
+ "team": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    78.9,
+    39.1
+   ]
+  ]
+ },
+ "checks": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    2,
+    87.2,
+    18.8
+   ]
+  ]
+ },
+ "audit-log": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    4,
+    18,
+    46.2
+   ]
+  ]
+ },
+ "maintenance": {
+  "width": 1440,
+  "height": 757,
+  "marks": [
+   [
+    1,
+    18,
+    88.2
+   ]
+  ]
+ },
+ "time-comparison": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    2,
+    18,
+    77.8
+   ]
+  ]
+ },
+ "alerts": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    3,
+    19.2,
+    69.1
+   ]
+  ]
+ },
+ "alert": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    2,
+    86.2,
+    18.8
+   ]
+  ]
+ },
+ "incident": {
+  "width": 1440,
+  "height": 685,
+  "marks": [
+   [
+    2,
+    72.8,
+    87
+   ]
+  ]
+ },
+ "manager-alerts": {
+  "width": 1440,
+  "height": 640,
+  "marks": [
+   [
+    1,
+    0.8,
+    67.8
+   ]
+  ]
+ }
+}

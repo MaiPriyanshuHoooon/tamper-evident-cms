@@ -115,6 +115,7 @@ th:first-child, td:first-child { padding-left: 18px; }
 th:last-child, td:last-child { padding-right: 18px; }
 tr:last-child td { border-bottom: none; }
 td .status, td.nowrap { white-space: nowrap; }
+td .status.long { white-space: normal; min-width: 22ch; align-items: flex-start; }
 .alert-row td:first-child { box-shadow: inset 3px 0 var(--red); }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .status .icon { color: var(--text-2); }
@@ -250,6 +251,25 @@ select:disabled { color: var(--text-2); opacity: 0.55; }
 .role-cards ul { margin: 0; padding: 0; }
 .sub-line { display: block; }
 .help ol { list-style: decimal; margin: 0; padding: 0 18px 16px 36px; display: flex; flex-direction: column; gap: 6px; }
+/* The steps at the left, the pictures at the right; the number stands on the picture, beside what the step names. */
+.topic { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 10px 22px; align-items: start; padding: 4px 18px 18px 0; }
+.topic ol:only-child { grid-column: 1 / -1; }
+.topic ol { padding-bottom: 0; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; align-items: start; }
+.shot { position: relative; display: block; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 9px; border: 1px solid var(--line-2); }
+.shot b { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -13px; border-radius: 50%; display: grid; place-items: center; background: #2450c8; color: #fff; border: 2px solid #fff; font-size: 11.5px; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.shot-open { display: block; width: 100%; padding: 0; border: none; background: none; cursor: zoom-in; border-radius: 9px; transition: transform 200ms var(--ease-out); }
+.shot-open:hover { transform: translateY(-2px); }
+.shot-large { border: none; border-radius: 14px; padding: 14px; background: var(--card); width: min(1500px, 95vw); max-width: none; max-height: 94vh; overflow: auto; cursor: zoom-out; }
+.shot-large[open] { animation: open 260ms var(--ease-out); }
+.shot-large::backdrop { background: rgba(0, 0, 0, .55); }
+.shot-large .shot b { width: 32px; height: 32px; margin: -16px 0 0 -20px; font-size: 16px; }
+.shot-large > .theme { position: sticky; top: 0; z-index: 1; margin: 0 0 8px auto; background: var(--card); }
+@media (max-width: 1100px) {
+  .topic { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+  .shots { padding-left: 18px; }
+}
 .held-log { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 70px 18px; text-align: center; }
 .held-log .icon { color: var(--text-3); }
 @media (max-width: 1100px) {
@@ -367,6 +387,7 @@ html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(roo
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes appear { from { opacity: 0; } }
+@keyframes open { from { opacity: 0; transform: scale(.94); } }
 @keyframes swing { 20% { transform: rotate(14deg); } 40% { transform: rotate(-11deg); } 60% { transform: rotate(7deg); } 80% { transform: rotate(-4deg); } }
 @keyframes ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.12, 1.45); } }
 @keyframes from-right { from { opacity: 0; transform: translateX(22px); } }

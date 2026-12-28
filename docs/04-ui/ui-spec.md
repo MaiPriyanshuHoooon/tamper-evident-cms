@@ -1,28 +1,33 @@
 # UI specification (finalised)
 
-Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the mockups in [mockups/](mockups/); where a mockup and this text differ, this text wins. The layout is a government portal (navy top bar), and the finish is a clean white, Apple-like design.
+Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the mockups in [mockups/](mockups/); where a mockup and this text differ, this text wins. **Colours changed on 2026-12-28:** the two themes of SANGRAH replace the navy and white of the mockups ([ADR-059](../02-architecture/adr/ADR-059-two-themes-and-the-sangrah-look.md)).
 
 - The mockups are drawn by `tools/pipeline-pdf/ui/screens.py`. Change that file, run it, and look at the result. Do not edit a picture by hand.
 - Every mockup follows one story, dated 09 Dec 2026. The names, numbers and codes are examples.
 
 ## 1. Layout
-- **Top bar:** 58 px high, navy `#0f2a4a`.
-  - Left: an emblem (a circle with a gold `#c9a227` ring) and "Tamper-Evident Case Management System", with the subtitle "Digital evidence and chain of custody".
-  - Right: alerts bell with count, the help icon, then user initials, name and role.
-- **Left menu:** white, 228 px wide, items differ by role (§3). An entry is shown when its page is built (§4.12). Active item: background `rgba(15,42,74,.07)`, navy text, semibold. Counts are right-aligned, in a red pill only for alerts.
-- **Page:** background `#f5f5f7`. Breadcrumb (12.5 px, grey), then the page title (26 px, semibold) with actions on the right.
-- **Cards:** white, 1 px border `rgba(0,0,0,.07)`, radius 12, very light shadow. Card header: title 15 px semibold, note 12.5 px grey on the right.
+- **Top bar:** 58 px high, in the colour of the page. The top bar and the menu stay in place; only the page moves (not on a narrow screen).
+  - Left: an emblem (a circle with a gold ring) and "Tamper-Evident Case Management System", with the subtitle "Digital evidence and chain of custody".
+  - Right: the button of the theme (sun or moon), also on the sign-in page. Then the alerts bell with count, the help icon, then user initials, name and role.
+- **Left menu:** the panel colour, 228 px wide, items differ by role (§3). An entry is shown when its page is built (§4.12). Active item: a white (dark: lighter grey) field with a light shadow, accent text, semibold. Counts are right-aligned, in a red pill only for alerts.
+- **Page:** Breadcrumb (12.5 px, grey), then the page title (26 px, semibold) with actions on the right.
+- **Cards:** 1 px border, radius 14, soft shadow in the light theme only.
+- **Work pages:** on acceptance, what is only read stands narrow at the left and the form takes the rest. On Assign analyst both halves are equal.
+- **A stopped case:** a case whose record does not pass its check shows "This case is stopped", why, and what happens now, not a general error.
+- **Reminders:** more than two certificates of other officers are folded into one line.
+- **Cards, inside:** Card header: title 15 px semibold, note 12.5 px grey on the right.
 
 ## 2. Tokens
 | Token | Value |
 |---|---|
 | Font | `-apple-system, "SF Pro Text", system-ui, sans-serif`; mono `"SF Mono", ui-monospace, Menlo` for codes, times, IDs |
-| Text | `#1d1d1f` main, `#6e6e73` secondary, `#86868b` tertiary |
-| Primary button | navy `#0f2a4a`, white text, radius 8 |
-| Secondary button | white, border `rgba(0,0,0,.14)` |
-| Danger / alert | red `#c4281c`: **only** for refused, mismatch, on hold and alert counts |
+| Page, panel, card | light `#f2efe8`, `#e9e5dc`, `#fffdf9`; dark `#1c1c1e`, `#232325`, `#2c2c2e` |
+| Text | light `#1a1c22` main, `#5b5a57` secondary; dark `#ededee`, `#b0b0b6` |
+| Accent (primary button, links, active) | light `#2450c8` with white; dark `#d1d1d6` with `#1c1c1e`; radius 8 |
+| Secondary button | colour of an input, thin border |
+| Danger / alert | light `#c4281c`, dark `#ff5a50`: **only** for refused, mismatch, on hold and alert counts |
 | Icons | Tabler icons, outline, 16–18 px |
-| Inputs | `#fbfbfd` background, radius 8, 40 px min height |
+| Inputs | light `#ffffff`, dark `#3a3a3c`; radius 8, 40 px min height |
 
 ## 3. Status style (decided)
 Plain text with a small grey icon. No coloured pills.
@@ -210,7 +215,7 @@ No mockup. Built from the cards, tables and fields of the approved screens. To b
 | "Time comparison" | Auditor | Source, time read there (IST), "Note the server time now", "Sign with DSC and record"; the comparisons with the difference, a red mark above 60 seconds |
 | "Integrity checks" and "Time comparison", 1st to 7th | Auditor | A banner when last month has no comparison |
 
-**Help (F5.11, no mockup).** Every role, on both servers: the icon in the top bar and the last menu entry, under "Support". One card per task with numbered steps, of the signed-in role only, then signing and signing in. The words are those of the user guide and are part of the pages.
+**Help (F5.11, no mockup).** Every role, on both servers: the icon in the top bar and the last menu entry, under "Support". One card per task with numbered steps, of the signed-in role only, then signing and signing in. The words are those of the user guide and are part of the pages. Beside the steps stand pictures of the pages (F5.23): a number on a picture is the number of the step, and a picture opens large when selected.
 
 **Roles (F5.12, the menu entry of `superadmin.png`, no mockup of the page).** Super Admin only, read only. First the card "Needs two persons": the action, who signs first, who then. Then one card for each role with "May" (tick) and "May never" (ban mark, in words too). The server works the lists out from the roles of its endpoints and its rules of who signs (`GET /api/roles`).
 
@@ -273,3 +278,4 @@ Asked for by the project owner on 2026-12-22, after the motion of the SANGRAH ap
 - **Long tables:** the first 50 rows are drawn, with *Show more* and *Show all*. Every row on hold or with a problem is always drawn. So is a case returned to the IO, and a custody timeline step without the Auditor's receipt. The custody timeline states its number of steps.
 - **Less motion:** if the officer's computer asks for reduced motion, everything appears at once.
 - **Motion never misleads.** A tick is drawn only after the server has answered. Hashes, times, seal numbers and legal text are never counted up or scrambled; a row that holds them may appear once, within a quarter of a second. Alerts, holds and mismatches appear at once and never blink.
+- **Added on 2026-12-28 (F5.22):** the change of theme opens as a circle from its button; behind the sign-in card stands the tree of the ledger, with a sweep that lights its leaves and pulses that run to the root; the steps of New case slide in the direction taken; a confirmed action sends one ring out of its button; the bell swings once when there are alerts; found words are marked in Find cases; a password can be shown while it is typed.

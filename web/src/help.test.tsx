@@ -30,6 +30,16 @@ describe("Help", () => {
     for (const other of roles) expect(page.includes(OWN[other]), other).toBe(other === role);
   });
 
+  it.each(roles)("shows %s a picture for the tasks of the role, and numbers it only with steps that are there", (role) => {
+    const topics = open(role).split('class="topic"').slice(1);
+    expect(topics.filter((topic) => topic.includes("<img")).length).toBeGreaterThan(3);
+    for (const topic of topics) {
+      const steps = topic.match(/<li>/g)!.length;
+      for (const [, n] of topic.matchAll(/<b aria-hidden="true"[^>]*>(\d+)<\/b>/g)) expect(Number(n)).toBeLessThanOrEqual(steps);
+      expect(topic).not.toMatch(/<img(?! src=)/);
+    }
+  });
+
   // D-77: a broken seal with the right number is recorded at receipt, not left unreceived.
   it("tells the analyst to record a broken seal and then to wait", () => {
     const page = open("analyst");
