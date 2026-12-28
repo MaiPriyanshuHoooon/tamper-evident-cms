@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-in animation: versions to choose from</title>
+<style>
+:root{--page:#f1eee7;--card:#fffefb;--text:#1d1d1f;--text-2:#6b675f;--ink:#9a958a;--line:#d8d3c8;--accent:#2450c8;--on:#fff;--red:#b3261e;--green:#1f7a4a}
+[data-theme=dark]{--page:#1c1c1e;--card:#2a2a2d;--text:#f2f2f4;--text-2:#a5a5ab;--ink:#77777e;--line:#45454a;--accent:#e8e8ec;--on:#1c1c1e;--red:#ff6b60;--green:#6fd3a0}
+*{box-sizing:border-box;margin:0}body{font:14px/1.45 -apple-system,"Segoe UI",sans-serif;background:var(--page);color:var(--text);height:100vh;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;z-index:2;max-width:96vw;overflow-x:auto}
+nav button{border:0;border-radius:9px;padding:9px 14px;background:none;color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--accent);color:var(--on);font-weight:600}
+.card{position:fixed;top:52%;left:50%;transform:translate(-50%,-50%);width:min(400px,92vw);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 30px;box-shadow:0 18px 50px rgba(0,0,0,.16)}
+.card h1{font-size:23px}.card p{color:var(--text-2);margin-bottom:14px}.f{margin-bottom:12px;color:var(--text-2);font-size:12.5px}.f i{display:block;height:38px;margin-top:5px;border:1px solid var(--line);border-radius:9px}
+.b{background:var(--accent);color:var(--on);text-align:center;border-radius:9px;padding:10px;font-weight:600}
+#what{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(760px,92vw);text-align:center;padding:10px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--text-2)}#what b{color:var(--text)}
+</style>
+<canvas></canvas><nav></nav>
+<div class="card" aria-hidden="true"><h1>Sign in</h1><p>Authorised users only</p><div class="f">User ID<i></i></div><div class="f">Password<i></i></div><div class="f">One-time code<i></i></div><div class="b">Sign in</div></div>
+<div id="what"></div>
+<script>
+const c=document.querySelector("canvas"),g=c.getContext("2d"),T=Math.PI*2;let w,h,C={},now=0;
+const css=()=>{const s=getComputedStyle(document.documentElement);for(const k of["page","card","text","ink","line","accent","red","green"])C[k]=s.getPropertyValue("--"+k).trim()};
+const size=()=>{const d=Math.min(2,devicePixelRatio);w=innerWidth;h=innerHeight;c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,0,0)};
+// Made-up codes, but a code always follows from what is under it, so that a change is seen to spread.
+const code=(...of)=>{let x=2166136261;for(const ch of of.join("|"))x=Math.imul(x^ch.charCodeAt(0),16777619)>>>0;x=Math.imul(x^x>>>13,0x5bd1e995)>>>0;return x.toString(16).padStart(8,"0").slice(0,6)};
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x),mix=(a,b,k)=>a+(b-a)*k;
+const line=(x1,y1,x2,y2,col,a,wd=1)=>{g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+const dot=(x,y,r,col,a=1)=>{g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,T);g.fill()};
+const say=(s,x,y,col,a=1,px=11,al="center")=>{g.globalAlpha=a;g.fillStyle=col;g.font=px+"px ui-monospace,Menlo,monospace";g.textAlign=al;g.textBaseline="middle";g.fillText(s,x,y)};
+const box=(x,y,bw,bh,col,a,fill,wd=1.2)=>{g.beginPath();g.roundRect(x,y,bw,bh,9);if(fill){g.globalAlpha=Math.min(1,a*1.4);g.fillStyle=fill;g.fill()}g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.stroke()};
+
+// 1 — the present one: the tree seen from its root
+function round(t){const L=6,N=64,R=Math.hypot(w,h)*.44,at=(l,i)=>{const a=(i+.5)/2**l*T,r=l/L*R;return[w/2+Math.cos(a)*r,h/2+Math.sin(a)*r]};
+ for(let l=1;l<=L;l++)for(let i=0;i<2**l;i++){line(...at(l,i),...at(l-1,i>>1),C.ink,.24);dot(...at(l,i),2.4,C.ink,.5)}
+ const s=t%15/15,k=g.createConicGradient(s*T-.8,w/2,h/2);k.addColorStop(0,"transparent");k.addColorStop(.8/T,C.accent);k.addColorStop(.8/T+.0005,"transparent");g.globalAlpha=.1;g.fillStyle=k;g.beginPath();g.arc(w/2,h/2,R,0,T);g.fill();
+ for(let j=0;j<14;j++){const f=Math.floor(s*N)-j,age=(s*N-f)/N*15,i=(f+N)%N;if(age<3.2){const[x,y]=at(L,i);dot(x,y,3.4,C.accent,1-age/3.2);say(code(f,Math.floor(t/15)),x+(x>w/2?9:-9),y,C.accent,.75*(1-age/3.2),10.5,x>w/2?"left":"right")}
+  if(age<1.5){const u=age/1.5*L,q=Math.min(L-1,Math.floor(u)),a=at(L-q,i>>q),b=at(L-q-1,i>>q+1);const x=mix(a[0],b[0],u-q),y=mix(a[1],b[1],u-q);line(...a,x,y,C.accent,.65,1.6);dot(x,y,2.6,C.accent)}}}
+
+// 2 — a Merkle tree standing upright: records arrive below, each pair makes one code above, up to the root
+function upright(t){const L=4,N=16,E=15,n=Math.floor(t/E),p=t%E,m=Math.max(24,w*.035),at=(l,i)=>[m+(i+.5)/2**l*(w-2*m),h*.9-(L-l)/L*(h*.76)];
+ const born=(l,i)=>l===L?i*.42:born(l+1,i*2+1)+.55,name=(l,i)=>l===L?code("record",n,i):code(name(l+1,i*2),name(l+1,i*2+1)),end=1-ease((p-13.6)/1.2);
+ for(let l=L;l>=0;l--)for(let i=0;i<2**l;i++){const b=born(l,i),a=ease((p-b)/.5)*end;if(a<=0)continue;const[x,y]=at(l,i),drop=l===L?(1-ease((p-b)/.5))*40:0,fresh=Math.max(0,1-(p-b)/1.6);
+  if(l<L)for(const k of[0,1]){const[x2,y2]=at(l+1,i*2+k),u=ease((p-b+.5)/.5);line(x2,y2-15,mix(x2,x,u),mix(y2-15,y+15,u),fresh?C.accent:C.ink,(.35+.5*fresh)*end,1+fresh)}
+  const root=l===0,bw=root?150:l===L?Math.min(74,(w-2*m)/N-8):86;box(x-bw/2,y-15+drop,bw,30,root||fresh?C.accent:C.ink,a*(root?1:.45+.55*fresh),C.card,root?2:1.2);say((root?"root ":"")+(l===L&&bw<58?name(l,i).slice(0,4):name(l,i)),x,y+drop,root||fresh?C.accent:C.text,a*(root?1:.55+.45*fresh),root?13:11)}}
+
+// 3 — the hash chain: each block carries the code of the one before. Now and then one is changed, and the break is seen
+function chain(t){const rows=h>700?5:4,bw=176,gap=54,step=bw+gap,bh=78;
+ for(let r=0;r<rows;r++){const y=h*(r+.62)/rows+8,v=(r%2?-1:1)*(16+r*3),off=t*v,first=Math.floor(off/step)-1,cyc=(t+r*5.5)%22,badAge=cyc-9,bad=r%2===0&&badAge>0&&badAge<9?1:0,mark=Math.floor((t+r*5.5)/22)*22-r*5.5+9,badN=Math.floor((mark*v+w*(v>0?.12:.88))/step);
+  for(let k=first;k<first+Math.ceil(w/step)+3;k++){const x=k*step-off,own=code("block",r,k),prev=code("block",r,k-1),is=bad&&k===badN,after=bad&&k>badN&&badAge*7>(k-badN),fix=badAge>7?1-(badAge-7)/2:1,col=is||after?C.red:C.ink,a=is||after?.35+.6*fix:.42;
+   line(x-gap,y,x,y,after&&k===badN+1?C.red:C.ink,after&&k===badN+1?.2:.5,1.6);if(after&&k===badN+1)say("✕",x-gap/2,y,C.red,fix,17);else dot(x-gap/2+Math.sin(t*2+k)*14,y,2.4,C.accent,.55);
+   box(x,y-bh/2,bw,bh,col,a,C.card,is?2:1.2);say("block "+(1000+((k%900)+900)%900),x+13,y-22,C.text,.6,11,"left");say("before "+prev,x+13,y,after&&k===badN+1?C.red:C.ink,.95,11,"left");say("code   "+(is?code("changed",r,k):own),x+13,y+21,is?C.red:C.accent,.85,11,"left");if(is)say("changed",x+bw-12,y-22,C.red,fix,11,"right")}}}
+
+// 4 — two copies: the main server at the left, the Auditor at the right. The same record climbs both trees; the roots are compared
+function copies(t){const L=4,E=5.2,n=Math.floor(t/E),p=t%E,bad=n%5===4,leaf=(n*7+3)%16,W=Math.max(150,(w-470)/2),hh=h*.68,top=h*.17;
+ const side=(s)=>{const x0=s?w-W-16:16,at=(l,i)=>[x0+(i+.5)/2**l*W,top+l/L*hh],wrong=bad&&s===0;
+  for(let l=1;l<=L;l++)for(let i=0;i<2**l;i++){line(...at(l,i),...at(l-1,i>>1),C.ink,.3);dot(...at(l,i),l===L?3:3.6,C.ink,.55)}
+  const u=Math.min(L,Math.max(0,p-.5)/2.2*L);for(let q=0;q<Math.min(L,u);q++){const a=at(L-q,leaf>>q),b=at(L-q-1,leaf>>q+1),k=Math.min(1,u-q),col=wrong?C.red:C.accent,f=1-ease((p-4.4)/.8);line(...a,mix(a[0],b[0],k),mix(a[1],b[1],k),col,.85*f,2.2);dot(...a,4.4,col,f)}
+  const[x,y]=at(0,0),done=p>2.7?1-ease((p-4.4)/.8):0;box(x-62,y-17,124,34,done?(wrong?C.red:C.accent):C.ink,.5+.5*done,C.card,1.6);say(code("root",done||p>2.7?n:n-1,wrong&&p>2.7?"changed":""),x,y,done?(wrong?C.red:C.accent):C.text,.9,13);say(s?"Auditor's copy":"Main server",x,y-31,C.text,.7,12);
+  if(p<.9){const[lx,ly]=at(L,leaf);say(code("record",n),lx,ly+20,C.accent,1-p/.9,11)}return[x,y]};
+ const a=side(0),b=side(1);if(p>2.6){const k=ease((p-2.6)/.6),f=1-ease((p-4.4)/.8),col=bad?C.red:C.green,y=a[1];const m1=mix(a[0]+62,w/2-80,k),m2=mix(b[0]-62,w/2+80,k);line(a[0]+62,y,m1,y,col,.8*f,2);line(b[0]-62,y,m2,y,col,.8*f,2);if(k>=1){say(bad?"✕ differs: alert":"✓ the same",w/2,y,col,f,14)}}}
+
+const V=[["1 · Now: tree in the round",round,"The one you have. The Merkle tree seen from above, the root in the middle. A sweep lights the records and each sends a pulse to the root."],
+["2 · Merkle tree, growing",upright,"Records arrive at the bottom. Each pair makes one code above it, until one root stands at the top. Then the next set starts."],
+["3 · Hash chain",chain,"Each block carries the code of the block before it. Now and then one block is changed: it turns red and every block after it no longer fits."],
+["4 · Two copies compared",copies,"The same record climbs the tree of the main server and of the Auditor, and the two roots are compared. Every fifth time they differ, and it shows an alert."]];
+const nav=document.querySelector("nav");let on=+(location.hash.slice(1)||2)-1;if(!V[on])on=1;const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+V.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{on=i;t0=performance.now();mark()};nav.append(b)});
+const th=document.createElement("button");th.textContent="Light / dark";th.onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"light":"dark";css()};nav.append(th);
+const mark=()=>{[...nav.children].forEach((b,i)=>b.classList.toggle("on",i===on));const e=document.querySelector("#what");e.textContent=V[on][2]};
+let t0=performance.now();addEventListener("resize",size);size();css();mark();
+const loop=n=>{g.clearRect(0,0,w,h);V[on][1](still?11:(n-t0)/1000+(window.AT||0));g.globalAlpha=1;requestAnimationFrame(loop)};requestAnimationFrame(loop);
+</script>
+</html>
