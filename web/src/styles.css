@@ -1,6 +1,7 @@
 /* Tokens (ui-spec §2): the two themes of the owner's SANGRAH design. System fonts only. */
 :root {
-  color-scheme: light;
+  /* "only": a browser that forces dark mode on pages leaves these colours as they are. */
+  color-scheme: only light;
   --page: #f2efe8;
   --panel: #e9e5dc;
   --card: #fffdf9;
@@ -33,7 +34,7 @@
 /* Only on the screen: paper is always printed in the light theme. */
 @media screen {
   :root[data-theme="dark"] {
-    color-scheme: dark;
+    color-scheme: only dark;
     --page: #1c1c1e;
     --panel: #232325;
     --card: #2c2c2e;

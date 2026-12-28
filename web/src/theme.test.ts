@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import auditorPage from "../auditor/index.html?raw";
+import page from "../index.html?raw";
 import css from "./styles.css?raw";
 import { themeOf } from "./theme";
 
@@ -23,6 +25,11 @@ describe("the two themes", () => {
     }
     expect(contrast(c["accent-ink"]!, c.accent!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c["on-red"]!, c.red!)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("are not recoloured by the browser or by Dark Reader", () => {
+    for (const html of [page, auditorPage]) expect(html).toContain('<meta name="darkreader-lock" />');
+    expect(css.match(/color-scheme: .+;/g)).toEqual(["color-scheme: only light;", "color-scheme: only dark;"]);
   });
 
   it("starts light, and takes nothing but dark from the browser's memory", () => {

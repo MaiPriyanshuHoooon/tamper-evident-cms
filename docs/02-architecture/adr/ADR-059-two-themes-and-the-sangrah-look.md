@@ -14,5 +14,6 @@ Priyanshu asked for the light and the dark theme of his SANGRAH project, and for
 
 ## Consequences
 - A test works out the contrast of the words on every surface of both themes: at least 4.5 to 1.
+- A browser that forces dark mode, and the extension Dark Reader, are told to leave the pages as they are (`color-scheme: only …`, `darkreader-lock`). They had turned the cream into brown. Another extension of this kind may still recolour the pages.
 - A new colour is a token with a value for each theme, never a fixed colour in a rule.
 - The mockups show the old navy look. The layout and the content of each screen in them still count; the colours are those of ui-spec §2.

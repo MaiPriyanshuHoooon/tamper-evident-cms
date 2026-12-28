@@ -216,6 +216,7 @@ func (h *held) Write(b []byte) (int, error) { return h.body.Write(b) }
 var deskPage = template.Must(template.New("desk").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="{{.Reload}}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="darkreader-lock">
 <title>DEMO desk</title><link rel="stylesheet" href="/desk.css"></head><body>
 <div class="demo-band">` + bandWords + `</div>
 <h1>Demo desk</h1>
@@ -238,7 +239,7 @@ such page.</p>
 </body></html>
 `))
 
-const deskStyle = bandStyle + `body{font:15px/1.5 system-ui,sans-serif;margin:24px}table{border-collapse:collapse}
+const deskStyle = bandStyle + `:root{color-scheme:only light}body{font:15px/1.5 system-ui,sans-serif;margin:24px}table{border-collapse:collapse}
 td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}.code{font:700 18px monospace}button{padding:6px 12px;font-weight:600;cursor:pointer}
 .reader{padding:10px 14px;border:2px solid #b3261e;background:#fdecea;color:#1a1c22}.reader.in,tr.in{background:#e3f4e6;color:#1a1c22}.reader.in{border-color:#1e7a34}
 `
