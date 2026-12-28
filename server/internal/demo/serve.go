@@ -124,6 +124,7 @@ func (r *running) keep(cmd *exec.Cmd, end os.Signal) (func() error, error) {
 // asOwner runs a program of PostgreSQL under the account that owns its files.
 func (r *running) asOwner(cmd *exec.Cmd) *exec.Cmd {
 	cmd.Dir = r.dir
+	cmd.Env = append(os.Environ(), "LC_ALL=C") // PostgreSQL on macOS does not start without a locale
 	if r.owner != nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: r.owner}
 	}

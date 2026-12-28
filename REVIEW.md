@@ -1347,6 +1347,9 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 <!-- Template: ### <date> · <symptom>
 - **Failed:** …  **Tried:** …  **Likely cause:** …  **Status:** open / fixed in <commit> -->
 
+### 2026-12-28 · `make demo` did not start on the Mac
+- **Failed:** PostgreSQL ended with "postmaster became multithreaded during startup". The test of the demo also failed: the path of the socket was too long.  **Tried:** the test now starts the demo without a locale; it failed before the fix and passes after it (`go test ./internal/demo`).  **Cause:** PostgreSQL on macOS does not start without a locale in the environment, and the temporary folder of macOS has a long path.  **Status:** fixed in `fix(demo): start PostgreSQL on macOS without a locale in the shell`. The test uses `/tmp`, as the demo does.
+
 ### 2026-12-16 · netcheck tests fail on the Mac (no `strace`)
 - **Failed:** `TestTrace_SeesOutsideDialAndIgnoresInternal` and `TestPrograms_NoOutsideConnection_NFR_OPS_01`: `strace` not found. Every other package passes on the Mac (Go 1.27, PostgreSQL 16, local cluster).
 - **Tried:** nothing; the tests are not changed. `strace` is Linux only.

@@ -48,7 +48,8 @@ func build(t *testing.T) string {
 // base is a folder that the database's own account can pass through when the test runs as root.
 func base(t *testing.T) string {
 	t.Helper()
-	d, err := os.MkdirTemp("", "cms-demo-test-*")
+	// In /tmp, as the demo itself: the temporary folder of macOS is too long for a socket of PostgreSQL.
+	d, err := os.MkdirTemp("/tmp", "cms-demo-test-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,8 @@ func base(t *testing.T) string {
 
 func demo(bin, dir string, args ...string) (string, error) {
 	cmd := exec.Command(bin, args...)
-	cmd.Env = append(os.Environ(), "CMS_DEMO_DIR="+dir)
+	// A shell without a locale: PostgreSQL on macOS does not start in one by itself.
+	cmd.Env = append(os.Environ(), "CMS_DEMO_DIR="+dir, "LC_ALL=", "LC_CTYPE=", "LANG=")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }

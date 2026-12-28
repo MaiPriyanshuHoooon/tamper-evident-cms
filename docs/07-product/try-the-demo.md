@@ -3,7 +3,7 @@
 The demo starts the whole system on your own computer, with made-up officers and cases. It is for learning and showing. It is not an installation. **Never put real case data into it.**
 
 ## What you need
-- Linux or macOS. It was tried on Linux only.
+- Linux or macOS. The whole walk was tried on Linux. On macOS the start, the sign-in and the stop were tried.
 - Go 1.26 or later, Node 22 and PostgreSQL 16 (on Ubuntu `apt install postgresql-16`, on macOS `brew install postgresql@16`). If the demo does not find PostgreSQL, set `PG_BIN` to the folder that holds `initdb`.
 - Chrome, Edge or Firefox. Safari does not let the pages reach the signing program.
 - A network connection the first time, to fetch the program libraries.
