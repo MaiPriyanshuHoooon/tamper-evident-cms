@@ -7,6 +7,7 @@ import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
 import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
+import { ThemeButton } from "./theme";
 import { HELP, href, menuFor, parseHash, ROLE_NAMES, type PageId } from "./nav";
 
 const SYSTEM_NAME = "Tamper-Evident Case Management System";
@@ -23,9 +24,10 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
         {t(SYSTEM_NAME)}
         <small>{t("Digital evidence and chain of custody")}</small>
       </span>
-      {me && (
-        <div className="top-right">
-          <span className="bell" role="img" aria-label={alerts}>
+      <div className="top-right">
+        <ThemeButton />
+        {me && <>
+          <span className={me.alerts ? "bell rings" : "bell"} role="img" aria-label={alerts}>
             <Icon name="bell" />
             {me.alerts ? <b>{me.alerts}</b> : unknown ? <b>?</b> : null}
           </span>
@@ -38,8 +40,8 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
             </span>
           </span>
           {onSignOut && <button type="button" className="link" onClick={onSignOut}>{t("Sign out")}</button>}
-        </div>
-      )}
+        </>}
+      </div>
     </header>
   );
 }
