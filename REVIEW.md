@@ -1347,6 +1347,9 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 <!-- Template: ### <date> · <symptom>
 - **Failed:** …  **Tried:** …  **Likely cause:** …  **Status:** open / fixed in <commit> -->
 
+### 2026-12-28 · the tests on the Mac: PostgreSQL 14 and no signing driver
+- **Failed:** `tools/test-db.sh` took the first `initdb` it found, which was PostgreSQL 14, and said nothing. The tests of the signing program looked for SoftHSM only where Linux keeps it.  **Tried:** the script now takes version 16 only and stops with a message when there is none; the tests know the place of Homebrew. The packages `token`, `signer` and `cms-signer` passed on the Mac with PostgreSQL 16.  **Cause:** both were written for Linux.  **Status:** fixed in `fix(test-db): …` and `test(signer): …` of this day. The full `make test` on the Mac is still to be run.
+
 ### 2026-12-28 · `make demo` did not start on the Mac
 - **Failed:** PostgreSQL ended with "postmaster became multithreaded during startup". The test of the demo also failed: the path of the socket was too long.  **Tried:** the test now starts the demo without a locale; it failed before the fix and passes after it (`go test ./internal/demo`).  **Cause:** PostgreSQL on macOS does not start without a locale in the environment, and the temporary folder of macOS has a long path.  **Status:** fixed in `fix(demo): start PostgreSQL on macOS without a locale in the shell`. The test uses `/tmp`, as the demo does.
 

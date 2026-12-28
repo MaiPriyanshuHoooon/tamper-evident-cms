@@ -28,7 +28,13 @@ if docker info >/dev/null 2>&1; then
   exit 0
 fi
 
-bin=${PG_BIN:-$(ls -d /usr/lib/postgresql/16/bin 2>/dev/null || dirname "$(command -v initdb)")}
+export LC_ALL=C # PostgreSQL on macOS does not start without a locale
+bin=
+for d in "${PG_BIN:-}" /usr/lib/postgresql/16/bin /opt/homebrew/opt/postgresql@16/bin /usr/local/opt/postgresql@16/bin \
+  "$(dirname "$(command -v initdb || echo /none/initdb)")"; do
+  case $("$d/postgres" --version 2>/dev/null || true) in *"(PostgreSQL) 16"*) bin=$d; break ;; esac
+done
+[ -n "$bin" ] || { echo "test-db: PostgreSQL 16 is not found: install it, or set PG_BIN to the folder that holds initdb" >&2; exit 1; }
 # st U|a <path>: owner or octal mode; GNU stat (Linux) or BSD stat (macOS).
 st() { if stat -c %U / >/dev/null 2>&1; then stat -c "%$1" "$2"; else stat -f "%$([ "$1" = U ] && echo Su || echo Lp)" "$2"; fi; }
 as_pg() { if [ "$(id -u)" = 0 ]; then runuser -u postgres -- "$@"; else "$@"; fi; }
