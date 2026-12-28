@@ -90,3 +90,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 94 | [A tree in a circle](94-a-tree-in-a-circle.md) | F5.22 |
 | 95 | [Waiting that can be stopped](95-waiting-that-can-be-stopped.md) | F5.29 |
 | 96 | [One picture until the next is ready](96-one-picture-until-the-next-is-ready.md) | F5.29 |
+| 97 | [What an animation leaves behind](97-what-an-animation-leaves-behind.md) | F5.31 |

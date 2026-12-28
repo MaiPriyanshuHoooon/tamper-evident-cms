@@ -16,6 +16,7 @@ import { ExaminationsScreen } from "./examine";
 import { FiguresScreen } from "./figures";
 import { HelpPage } from "./help";
 import { ReviewScreen } from "./review";
+import { InTheProgram } from "./palette";
 import { SearchView } from "./search";
 import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
@@ -40,7 +41,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   help: HelpPage,
   dashboard: Dashboard,
   alerts: LabAlertsPage,
-  search: SearchView,
+  search: ({ me }) => <SearchView others={(words) => <InTheProgram me={me} words={words} />} />,
   collect: CollectScreen,
   priority: ({ me }) => <PriorityQueueScreen path={dashboardPath(me, "lab_manager")} />,
   "analyst-items": AnalystItemsScreen,

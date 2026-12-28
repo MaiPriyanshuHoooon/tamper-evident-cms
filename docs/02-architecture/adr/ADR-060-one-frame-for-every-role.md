@@ -1,6 +1,6 @@
 # ADR-060: One frame for every role: the bell, the search, Settings and even cards
 
-**Status:** Accepted 2026-12-29 (Priyanshu asked for the changes; the details below are Claude's).
+**Status:** Accepted 2026-12-29 (Priyanshu asked for the changes; the details below are Claude's). The search, the size of the page and the change of page were changed by ADR-061.
 
 ## Context
 Priyanshu went through the demo as every role. Reminders, waiting signatures and account notices took the top of each first page. The bell did nothing. Cards stood beside long tables and left holes. A drop-down opened over its own box. A change of page flickered.

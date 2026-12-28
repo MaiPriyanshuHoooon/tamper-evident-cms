@@ -1,12 +1,12 @@
-// How the pages look: the theme, the size and the motion. The choices stay in this browser; paper is always light (styles.css).
+// How the pages look: the theme and the motion. The choices stay in this browser; paper is always light (styles.css).
 import { t } from "./text";
-import { useSyncExternalStore, type MouseEvent } from "react";
+import { useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { reducedMotion } from "./motion";
 
 export type Theme = "light" | "dark";
 /** Each setting with its values, the usual one first. */
-const SETTINGS = { theme: ["light", "dark", "system"], text: ["normal", "large", "larger"], motion: ["system", "less"] } as const;
+const SETTINGS = { theme: ["light", "dark", "system"], motion: ["system", "less"] } as const;
 type Settings = { [K in keyof typeof SETTINGS]: (typeof SETTINGS)[K][number] };
 const NAMES = Object.keys(SETTINGS) as (keyof Settings)[];
 
@@ -37,7 +37,6 @@ const shownTheme = () => themeOf(now.theme, !!computer?.matches);
 function apply() {
   const { dataset } = document.documentElement;
   dataset.theme = shownTheme();
-  dataset.text = now.text;
   dataset.motion = now.motion;
   watchers.forEach((changed) => changed());
 }
@@ -80,15 +79,17 @@ function reveal(change: () => void, x: number, y: number) {
   moving.finished.finally(() => root.classList.remove("theme-vt"));
 }
 
+/** Changes the theme as a circle that opens from the sun or the moon in the top bar. */
+export function switchTheme() {
+  const at = document.querySelector(".top .theme[aria-pressed]")?.getBoundingClientRect();
+  reveal(() => keepSetting("theme", shownTheme() === "dark" ? "light" : "dark"), at ? at.left + at.width / 2 : 0, at ? at.top + at.height / 2 : 0);
+}
+
 export function ThemeButton() {
   const theme = useSyncExternalStore(watch, shownTheme, shownTheme);
   const next: Theme = theme === "dark" ? "light" : "dark";
-  const change = (ev: MouseEvent<HTMLButtonElement>) => {
-    const at = ev.currentTarget.getBoundingClientRect();
-    reveal(() => keepSetting("theme", next), at.left + at.width / 2, at.top + at.height / 2);
-  };
   return (
-    <button type="button" className="theme" onClick={change} aria-label={t("Dark theme")} aria-pressed={theme === "dark"} title={next === "dark" ? t("Dark theme") : t("Light theme")}>
+    <button type="button" className="theme" onClick={switchTheme} aria-label={t("Dark theme")} aria-pressed={theme === "dark"} title={next === "dark" ? t("Dark theme") : t("Light theme")}>
       <Icon name="sun" size={18} className={theme === "dark" ? undefined : "away"} />
       <Icon name="moon" size={18} className={theme === "dark" ? "away" : undefined} />
     </button>

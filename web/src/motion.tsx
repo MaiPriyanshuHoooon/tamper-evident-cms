@@ -3,7 +3,6 @@
 // does nothing when the officer asks for less motion.
 import { t } from "./text";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
-import { flushSync } from "react-dom";
 import { whileSigning } from "./busy";
 import { Icon, type IconName } from "./icons";
 import { markSaved } from "./leave";
@@ -13,18 +12,28 @@ export function reducedMotion(): boolean {
   return typeof window === "undefined" || !window.matchMedia || window.document?.documentElement?.dataset?.motion === "less" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-const COUNT_MS = 500;
-/** On the first page after the sign-in things arrive with motion. A change of page only cross-fades: more than that flickers. */
-const FIRST = "first-page";
-export const firstPage = (on: boolean) => document.documentElement.classList.toggle(FIRST, on);
-const laterPage = () => typeof document !== "undefined" && !document.documentElement?.classList.contains(FIRST);
+const COUNT_MS = 900;
+const ARRIVING = "arriving";
+const ARRIVE_MS = 1500;
+let arrived: ReturnType<typeof setTimeout> | undefined;
+/**
+ * A page was opened: for a moment its parts come in from the left, one after the other, and its numbers count up.
+ * The old page goes at once, so that two pages are never drawn over each other. A list that is read again later stays still.
+ */
+export function arrive() {
+  const marks = document.documentElement.classList;
+  marks.add(ARRIVING);
+  clearTimeout(arrived);
+  arrived = setTimeout(() => marks.remove(ARRIVING), ARRIVE_MS);
+}
+const still = () => typeof document !== "undefined" && !document.documentElement?.classList.contains(ARRIVING);
 
 /** The visible number may count up; screen readers get the true value from the start. */
 export function Count({ to }: { to: number }) {
-  const [shown, setShown] = useState(() => (reducedMotion() || laterPage() ? to : 0));
+  const [shown, setShown] = useState(() => (reducedMotion() || still() ? to : 0));
   useEffect(() => {
     // The table's layout effect has run by now, so a long page is already marked.
-    if (reducedMotion() || longPage() || laterPage()) return setShown(to);
+    if (reducedMotion() || longPage() || still()) return setShown(to);
     const start = performance.now();
     let frame = 0;
     const step = (now: number) => {
@@ -70,57 +79,16 @@ export function useSlidingHighlight(container: RefObject<HTMLElement | null>, se
 // (measured at 200 rows with the processor slowed four times).
 export const MAX_ROWS = 50;
 const LONG = "long-page";
-let running: ViewTransition | undefined;
-
-/** Ends a running cross-fade, for when a long table arrives during it. */
-export function endTransition() {
-  running?.skipTransition();
-  running = undefined;
-}
-
 /** Marks the page while it holds a long table. limit: one long table a page. */
 export function useLongPage(long: boolean) {
   useLayoutEffect(() => {
     if (!long) return;
-    endTransition();
     document.documentElement.classList.add(LONG);
     return () => document.documentElement.classList.remove(LONG);
   }, [long]);
 }
 
 const longPage = () => typeof document !== "undefined" && !!document.documentElement?.classList.contains(LONG);
-
-let loads = 0;
-/** Counts what a page still reads, so that a change of page can wait for it. */
-export function countLoad(read: Promise<unknown>) {
-  loads++;
-  const done = () => void loads--;
-  read.then(done, done);
-}
-
-const WAIT_MS = 400;
-/** Until nothing is read any more, twice in a row: one answer can ask for the next. The old page stays on the screen meanwhile. */
-async function pageRead() {
-  const end = performance.now() + WAIT_MS;
-  for (let still = 0; still < 2 && performance.now() < end; ) {
-    await new Promise((r) => setTimeout(r, 12));
-    still = loads === 0 ? still + 1 : 0;
-  }
-}
-
-/** Changes page with a short cross-fade where the browser can; otherwise at once. */
-export function withTransition(update: () => void) {
-  document.documentElement?.classList.remove(FIRST);
-  if (reducedMotion() || !document.startViewTransition || document.querySelectorAll("tbody tr").length > MAX_ROWS) return update();
-  running = document.startViewTransition(() => {
-    flushSync(update);
-    return pageRead();
-  });
-  running.ready.catch((e: Error) => {
-    // The browser skips a transition when another starts, the tab is hidden or it is ended above. The page has still changed.
-    if (e.name !== "AbortError" && e.name !== "InvalidStateError") throw e;
-  });
-}
 
 export function Skeleton() {
   return (

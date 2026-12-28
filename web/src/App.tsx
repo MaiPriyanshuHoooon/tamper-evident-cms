@@ -1,13 +1,14 @@
 import { t, tx } from "./text";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, setCsrfToken, signOut, type ApiError, type Me } from "./api";
 import { isSigning } from "./busy";
 import { lastDay } from "./format";
 import { newCaseTyped } from "./intake";
 import { hasUnsaved, markSaved, mayLeave } from "./leave";
 import { MaintenanceStrip } from "./maintenance";
-import { firstPage, withTransition } from "./motion";
+import { arrive } from "./motion";
 import { notePageChange, ROLE_NAMES, type PageId } from "./nav";
+import { TOP_BOX } from "./palette";
 import { resolve, type Screen } from "./pages";
 import { SCREENS } from "./screens";
 import { FirstPasswordPage } from "./firstPassword";
@@ -238,7 +239,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
       // The screens without a sign-in have their own steps, and nothing of an officer to lose.
       if (!signedIn.current) return setHash(window.location.hash);
       changePage(shown.current, window, (next) => {
-        withTransition(() => setHash(next));
+        setHash(next);
         again();
       });
     };
@@ -252,13 +253,17 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
 
   const signedInNow = session.state === "ok";
   const focused = useRef<string | null>(null);
+  // Before the page is painted, so that no part of it is seen in its place first.
+  useLayoutEffect(() => {
+    if (signedInNow) arrive();
+  }, [signedInNow, hash]);
   useEffect(() => {
     if (!signedInNow) {
       focused.current = null;
-      firstPage(true);
       return;
     }
-    followPage(document, focused.current, hash);
+    // The results come while the officer still types in the box at the top.
+    if (document.activeElement?.id !== TOP_BOX) followPage(document, focused.current, hash);
     focused.current = hash;
   }, [signedInNow, hash]);
   useEffect(() => {

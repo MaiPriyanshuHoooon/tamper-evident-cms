@@ -1,6 +1,6 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ActionButtonView, Count, endTransition, runAction, Skeleton, withTransition, type Phase } from "./motion";
+import { ActionButtonView, arrive, Count, runAction, Skeleton, type Phase } from "./motion";
 import { SignButton } from "./sign";
 import css from "./styles.css?raw";
 import { Kpis, Table } from "./ui";
@@ -30,47 +30,26 @@ describe("count up", () => {
 });
 
 describe("page change", () => {
-  const run = (reduce: boolean, rows = 0) => {
-    preference(reduce);
-    const start = vi.fn((update: () => void) => {
-      update();
-      return { ready: Promise.resolve() };
-    });
-    vi.stubGlobal("document", { startViewTransition: start, querySelectorAll: () => ({ length: rows }) });
-    const update = vi.fn();
-    withTransition(update);
-    return { start, update };
-  };
-
-  it("uses a view transition only when motion is welcome", () => {
-    expect(run(false).start).toHaveBeenCalledOnce();
-    const still = run(true);
-    expect(still.start).not.toHaveBeenCalled();
-    expect(still.update).toHaveBeenCalledOnce();
-  });
-
-  it("ends a running cross-fade when a long table arrives", () => {
+  it("builds the new page for a moment, then a list that is read again stays still", () => {
+    vi.useFakeTimers();
+    const marks = new Set<string>();
+    vi.stubGlobal("document", { documentElement: { classList: { add: (c: string) => marks.add(c), remove: (c: string) => marks.delete(c), contains: (c: string) => marks.has(c) } } });
     preference(false);
-    const skipTransition = vi.fn();
-    vi.stubGlobal("document", { querySelectorAll: () => [], startViewTransition: () => ({ ready: Promise.resolve(), skipTransition }) });
-    withTransition(() => {});
-    endTransition();
-    endTransition();
-    expect(skipTransition).toHaveBeenCalledOnce();
+    expect(visible(renderToString(<Count to={42} />))).toBe("42");
+    arrive();
+    expect(visible(renderToString(<Count to={42} />))).toBe("0");
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(visible(renderToString(<Count to={42} />))).toBe("42");
   });
 
-  it("changes a long table at once", () => {
-    const long = run(false, 200);
-    expect(long.start).not.toHaveBeenCalled();
-    expect(long.update).toHaveBeenCalledOnce();
+  it("never draws the old page over the new one: only the change of theme is a view transition", () => {
+    expect(css).not.toContain("(page)");
+    expect(css).not.toContain("view-transition-name: page");
   });
 
-  it("changes at once where the browser has no view transitions", () => {
-    preference(false);
-    vi.stubGlobal("document", {});
-    const update = vi.fn();
-    withTransition(update);
-    expect(update).toHaveBeenCalledOnce();
+  it("takes no entrance motion on a long table", () => {
+    expect(css).toContain(".long-page :is(.card, .banner, .page-head, tbody tr, .bar span) { animation: none !important; }");
   });
 });
 

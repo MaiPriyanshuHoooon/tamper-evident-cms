@@ -345,7 +345,7 @@ export function useRefreshed<T>(path: string, everyMs: number) {
     setFailed(false);
     retry();
   };
-  const shown: Load<T> = load.state === "ok" && fresh?.path === path ? { state: "ok", data: fresh.data } : load;
+  const shown: Load<T> = load.state === "ok" && fresh?.path === path ? { ...load, data: fresh.data } : load;
   return { load: shown, again, failed };
 }
 

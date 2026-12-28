@@ -133,7 +133,7 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Notice** [L 32]: a Super Admin's ordinary database sign-in or health query. It is kept and shown, and is not an alert.
 - **Projection** [L 22]: building the working-copy tables from the ledger blocks, in order, with one function (`project`). Rebuilding gives the same tables.
 - **Two-person rule** [L 13]: a change to a user, role or certificate needs two signed steps by two people. Releasing a hold and erasing files do too.
-- **View Transition** [L 26]: the browser's own cross-fade from the old page to the new one.
+- **View Transition** [L 26]: the browser's own fade from one picture of the page to the next. Used for the change of theme only.
 - **Whole-ledger hold** [L 37]: a hold on every case and on user changes. A change in a user record, in the newest block or in the Auditor's own copy causes it.
 - **Write-once storage (WORM)** [L 06, L 23]: storage that refuses any change or replacement once a file is saved. Files are named by their fingerprint.
 - **Auditor's pages**: the screens served by the Auditor server itself, at its own address, with its own password and authenticator. They work when the main server is down.

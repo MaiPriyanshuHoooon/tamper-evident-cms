@@ -1,13 +1,13 @@
 // Shared parts of every screen.
 import { t } from "./text";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { asApiError, request, type ApiError, type Me } from "./api";
 import { useSigning } from "./busy";
 import { stopByOfficer, useProgramWaits } from "./signer";
 import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
 import { markTyped } from "./leave";
-import { Count, countLoad, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
+import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
 import { Bell } from "./notices";
 import { Palette } from "./palette";
 import { ThemeButton } from "./theme";
@@ -25,7 +25,7 @@ export function TopBar({ me, onSignOut, accountsOnly }: { me?: Me; onSignOut?: (
         <small>{t("Digital evidence and chain of custody")}</small>
       </span>
       <div className="top-right">
-        {me && <Palette me={me} accountsOnly={accountsOnly} />}
+        {me && <Palette me={me} accountsOnly={accountsOnly} onSignOut={onSignOut} />}
         <ThemeButton />
         {me && <>
           <Bell me={me} accountsOnly={accountsOnly} />
@@ -333,28 +333,40 @@ function CheckFailed({ caseRef }: { caseRef: string }) {
   );
 }
 
-export type Load<T> = { state: "loading" } | { state: "error"; error: ApiError } | { state: "ok"; data: T };
+export type Load<T> = { state: "loading" } | { state: "error"; error: ApiError } | { state: "ok"; data: T; path?: string; run?: number; again?: boolean };
 
-/** `retry` shows the page as loading again. `reread` keeps what is shown until the new answer has arrived. */
+/**
+ * `retry` starts the page anew with a new answer; until that arrives the old one stays on the screen, locked, so that the page does not blink.
+ * `reread` changes the data in place.
+ */
 export function useLoad<T>(path: string): [Load<T>, () => void, () => Promise<void>] {
   const [load, setLoad] = useState<Load<T>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
-    setLoad({ state: "loading" });
-    countLoad(request<T>("GET", path).then(
-      (data) => current && setLoad({ state: "ok", data }),
+    setLoad((old) => (old.state === "ok" && old.path === path ? { ...old, again: true } : { state: "loading" }));
+    request<T>("GET", path).then(
+      (data) => current && setLoad({ state: "ok", data, path, run: attempt }),
       (e) => current && setLoad({ state: "error", error: asApiError(e) }),
-    ));
+    );
     return () => {
       current = false;
     };
   }, [path, attempt]);
-  const reread = () => request<T>("GET", path).then((data) => setLoad({ state: "ok", data }));
+  const reread = () => request<T>("GET", path).then((data) => setLoad((old) => ({ state: "ok", data, path, run: old.state === "ok" ? old.run : attempt })));
   return [load, () => setAttempt((n) => n + 1), reread];
 }
 
 export function Loaded<T>({ load, retry, children }: { load: Load<T>; retry: () => void; children: (data: T) => ReactNode }) {
+  const again = load.state === "ok" && load.again;
+  useEffect(() => {
+    const page = document.getElementById("content");
+    if (!again || !page) return;
+    page.inert = true;
+    return () => {
+      page.inert = false;
+    };
+  }, [again]);
   if (load.state === "loading") return <Skeleton />;
   if (load.state === "error" && load.error.code === "check_failed") return <CheckFailed caseRef={parseHash(globalThis.location?.hash ?? "").ref} />;
   if (load.state === "error") {
@@ -364,5 +376,5 @@ export function Loaded<T>({ load, retry, children }: { load: Load<T>; retry: () 
       </Banner>
     );
   }
-  return <>{children(load.data)}</>;
+  return <Fragment key={load.run}>{children(load.data)}</Fragment>;
 }

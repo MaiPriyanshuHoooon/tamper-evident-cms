@@ -5,7 +5,9 @@ import type { Me, Role, TeamLeadDashboard } from "./api";
 import { AUDITOR_SCREENS } from "./auditor/screens";
 import { AssignView, TeamLeadDashboardView } from "./dashboards";
 import { Bell } from "./notices";
-import { fits, localHits } from "./palette";
+import { fits } from "./fits";
+import { localHits, wordsOf } from "./palette";
+import { canOpen, type PageId } from "./nav";
 import { resolve } from "./pages";
 import { SCREENS } from "./screens";
 import { narrowed, Table } from "./ui";
@@ -43,6 +45,20 @@ describe("the search from anywhere (F5.25)", () => {
   it("finds a Help topic of the role", () => {
     expect(localHits(me("io"), "register").map((h) => h.group)).toContain("Help");
     expect(localHits(me("analyst"), "register a case")).toEqual([]);
+  });
+
+  it("finds a word inside a page of the role, and never on a page that the role cannot open", () => {
+    expect(localHits(me("lab_manager"), "acceptance").some((h) => h.group === "On other pages" && h.to === "#/dashboard")).toBe(true);
+    for (const role of ["io", "lab_manager", "team_lead", "analyst", "auditor", "super_admin"] as const) {
+      expect(Object.keys(wordsOf(role)).length, role).toBeGreaterThan(2);
+      for (const page of Object.keys(wordsOf(role))) expect(canOpen(role, page as PageId), `${role} ${page}`).toBe(true);
+    }
+  });
+
+  it("holds only words of the program, no data of a case", () => {
+    const source = Object.values(import.meta.glob<string>(["./**/*.{ts,tsx}", "!./**/*.test.*"], { eager: true, query: "?raw", import: "default" })).join("\n");
+    for (const role of ["io", "lab_manager", "team_lead", "analyst", "auditor", "super_admin"] as const)
+      for (const { on, inside = [] } of Object.values(wordsOf(role))) for (const w of [...on, ...inside]) expect(source.includes(`"${w}"`), w).toBe(true);
   });
 });
 

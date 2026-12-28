@@ -110,10 +110,12 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.23 | Pictures in Help, taken by the demo walk, with the numbers of the steps | [F5.23-pictures-in-help.md](P1-mvp/M5-screens/F5.23-pictures-in-help.md) |
 | ✅ | F5.24 | The bell opens alerts, waiting signatures, reminders and changes of the own account (ADR-060) | [F5.24-the-frame-of-every-page.md](P1-mvp/M5-screens/F5.24-the-frame-of-every-page.md) |
 | ✅ | F5.25 | Search from anywhere with Ctrl K or ⌘ K: pages, cases, Help | missing |
-| ✅ | F5.26 | Settings: account, password and authenticator, theme, size, motion, keys | missing |
+| ✅ | F5.26 | Settings: account, password and authenticator, theme, motion, keys (the size was taken out on 2026-12-29) | missing |
 | ✅ | F5.27 | Filters in the shared table; Back and Forward; one layout for all roles | missing |
 | ✅ | F5.28 | Help: a picture with an arrow under each step, of that role only, with previous and next, and a list of topics | missing |
 | ✅ | F5.29 | No flicker between pages, a button that is free again after a closed signing window, and "Run check now" | [F5.29-no-flicker-and-a-free-button.md](P1-mvp/M5-screens/F5.29-no-flicker-and-a-free-button.md) |
+| ✅ | F5.30 | Search as in SANGRAH: the box at the top answers while the officer types; Ctrl K finds the words on the open page and inside every page | [F5.30-search-in-everything.md](P1-mvp/M5-screens/F5.30-search-in-everything.md) |
+| ✅ | F5.31 | No cross-fade: a page builds from the left and its numbers count up; no border lines | [F5.31-a-page-builds-from-the-left.md](P1-mvp/M5-screens/F5.31-a-page-builds-from-the-left.md) |
 
 ## P1-mvp / M6-auditor
 

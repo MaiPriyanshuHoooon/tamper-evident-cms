@@ -6,4 +6,4 @@
 
 **The rule that keeps it honest.** The curtain may not stay down for long: after 0.4 seconds the new page is shown as it is, with its grey boxes. The page counts its open requests. It is ready when the count is zero twice in a row, because one answer can start the next request.
 
-**Where.** `web/src/motion.tsx` (`countLoad`, `pageRead`, `withTransition`).
+**Where.** It was in `web/src/motion.tsx` for one day. The fade drew two pages over each other, so it was taken out (ADR-061). Read `97-what-an-animation-leaves-behind.md` next.

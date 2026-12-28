@@ -12,14 +12,12 @@ import { keepSetting, useSetting } from "./theme";
 import { Card, Choice, Note, PageHead } from "./ui";
 
 function Appearance() {
-  const theme = useSetting("theme"), text = useSetting("text"), motion = useSetting("motion");
+  const theme = useSetting("theme"), motion = useSetting("motion");
   return (
     <Card title={t("Appearance")} note={t("Kept in this browser only")}>
       <div className="form one">
         <Choice legend={t("Theme")} name="theme" value={theme} onChange={(v) => keepSetting("theme", v)}
           options={[["light", "Light"], ["dark", "Dark"], ["system", "As this computer"]]} />
-        <Choice legend={t("Size of the page")} name="text" value={text} onChange={(v) => keepSetting("text", v)}
-          options={[["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]]} />
         <Choice legend={t("Motion")} name="motion" value={motion} onChange={(v) => keepSetting("motion", v)}
           options={[["system", "As this computer"], ["less", "No motion"]]} />
       </div>
@@ -53,8 +51,8 @@ export function SettingsView({ me }: { me: Me }) {
         <Appearance />
         <Card title={t("Keyboard")}>
           <Keys rows={[
-            [<kbd>{KEYS}</kbd>, searches ? "Search cases, pages and help from anywhere" : "Search pages and help from anywhere"],
-            ...(searches ? [[<kbd>/</kbd>, "Go to the search box on Find cases"] as [ReactNode, string]] : []),
+            [<kbd>{KEYS}</kbd>, searches ? "Search this page, cases, pages and help" : "Search this page, pages and help"],
+            ...(searches ? [[<kbd>/</kbd>, "Go to the search box at the top"] as [ReactNode, string]] : []),
             [<kbd>Tab</kbd>, "Go to the next field or button"],
             [<kbd>Esc</kbd>, "Close a picture, a list or the search"],
           ]} />

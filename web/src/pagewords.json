@@ -1,0 +1,1214 @@
+{
+ "super_admin": {
+  "users": {
+   "on": [
+    "Users",
+    "Role",
+    "Name",
+    "DSC certificate",
+    "Status",
+    "Active",
+    "Propose a change",
+    "User",
+    "User ID",
+    "Account",
+    "Deactivate",
+    "DSC certificate file",
+    "Your signing program shows what you sign, with the fingerprint of the certificate.",
+    "Sign",
+    "Reset a sign-in",
+    "What is reset",
+    "Password",
+    "Authenticator device",
+    "Both",
+    "Reason",
+    "For a forgotten password or a lost device. After the second officer confirms, the old one stops working and the officer sets a new one with the own DSC within 24 hours. The reason is kept in the ledger: do not write a password in it. A lost DSC token is another change: the certificate file, above.",
+    "Proposed changes",
+    "No change is awaiting confirmation.",
+    "Super Admin permissions",
+    "Every admin action is recorded on the Auditor server."
+   ]
+  },
+  "roles": {
+   "on": [
+    "Roles",
+    "Each user has one role. This page cannot change anything. An Investigating Officer and an Analyst open only their own cases. An acting officer may do more for the dates of the appointment.",
+    "Needs two persons",
+    "Action",
+    "Signs first",
+    "Then",
+    "What a role may do",
+    "Role",
+    "May",
+    "May never"
+   ]
+  },
+  "health": {
+   "on": [
+    "System health",
+    "Database and storage",
+    "Database",
+    "Reachable",
+    "Size of the database",
+    "Disk of the database",
+    "Disk of the evidence storage",
+    "Version of the server",
+    "Auditor server",
+    "Last answer",
+    "Clock difference at that time",
+    "Records waiting for a receipt",
+    "Lists of cancelled certificates"
+   ]
+  },
+  "backups": {
+   "on": [
+    "Backups",
+    "Tell the person who looks after the main server today.",
+    "Database backup",
+    "Last ended",
+    "Result",
+    "No record of a run",
+    "Nightly copy of the evidence files",
+    "The backup of the Auditor server is not seen from here: its administrator looks after it. A run that succeeded does not show that a backup can be restored. The restore drill shows that."
+   ]
+  },
+  "acting": {
+   "on": [
+    "Acting officers",
+    "Appointments in force or to come",
+    "No officer is appointed to act for another.",
+    "An early end takes effect when a second officer confirms it.",
+    "Appoint an acting officer",
+    "Officer who is away",
+    "Acting officer",
+    "First day",
+    "Last day",
+    "A Team Lead acts for the Lab Manager; an Analyst acts for a Team Lead. The first day is today or later. The days are days in India. The acting officer gets the rights when the second officer confirms, not earlier. The appointment ends by itself.",
+    "Sign"
+   ]
+  },
+  "revocation-lists": {
+   "on": [
+    "Cancelled certificates",
+    "Lists in use",
+    "Refresh",
+    "SHA-256",
+    "Bring in a new list",
+    "The new list (.crl file) from the removable media",
+    "Certificate of the authority that signed the list",
+    "Your signing program shows what you sign, with the fingerprint of the list.",
+    "Sign"
+   ]
+  },
+  "activity": {
+   "on": [
+    "My activity",
+    "Admin activity is stored on the Auditor server. It cannot be opened, edited or deleted from here.",
+    "Your activity log is held by the Auditor",
+    "Ask the Auditor for a signed copy if you need one.",
+    "Recorded for every admin action",
+    "Sent to the Auditor server at the same moment."
+   ]
+  },
+  "settings": {
+   "on": [
+    "Settings",
+    "Your account",
+    "Name",
+    "User ID",
+    "Role",
+    "Your name, role and certificate are changed only by two other officers. Ask your Super Admin.",
+    "Password and authenticator",
+    "Needs your DSC token and the code of your authenticator.",
+    "Change password",
+    "Needs your DSC token and your password.",
+    "Change authenticator",
+    "After a change you sign in again, on every computer. The change is recorded and told to you in the bell.",
+    "Appearance",
+    "Theme",
+    "Light",
+    "Dark",
+    "As this computer",
+    "Motion",
+    "No motion",
+    "Keyboard",
+    "⌘ K"
+   ]
+  }
+ },
+ "lab_manager": {
+  "dashboard": {
+   "on": [
+    "Dashboard",
+    "Alerts",
+    "Awaiting acceptance",
+    "Awaiting final review",
+    "On hold",
+    "Awaiting return of items",
+    "Cases",
+    "Case",
+    "Title",
+    "Requested",
+    "Approved",
+    "Legal due date",
+    "Analysts",
+    "Status",
+    "Open",
+    "Accept or reject",
+    "Examination",
+    "Items",
+    "Report released",
+    "Analysts' open items"
+   ]
+  },
+  "incoming": {
+   "on": [
+    "Incoming cases",
+    "Case",
+    "Title",
+    "Priority requested",
+    "Legal due date",
+    "Open",
+    "Accept or reject"
+   ],
+   "inside": [
+    "Registration, as signed by the Investigating Officer",
+    "Case reference",
+    "Date registered",
+    "Unit",
+    "Nature of offence",
+    "Examination required",
+    "FIR",
+    "Police station",
+    "Sections of law",
+    "Forwarding court",
+    "Pending before 1 July 2024",
+    "Documents",
+    "Check of the delivery",
+    "Are the seals intact?",
+    "Yes",
+    "Are all documents present?",
+    "Are the items as described?",
+    "Notes of the check (optional)",
+    "Handed over by",
+    "Rank of the person who handed over (optional)",
+    "ID number of the person who handed over (optional)",
+    "Received by",
+    "Rank of the person who received (optional)",
+    "ID number of the person who received (optional)",
+    "Seal number",
+    "Identification",
+    "Seized",
+    "At seizure",
+    "Power",
+    "Off",
+    "Not applicable",
+    "Flight mode or shielded bag",
+    "Flight mode",
+    "Shielded bag",
+    "None",
+    "Battery level (%)",
+    "Visible damage",
+    "SIM card present",
+    "Memory card present",
+    "Priority and acceptance",
+    "Priority you approve",
+    "Critical",
+    "Urgent",
+    "Routine",
+    "You sign the check, the names, the priority and the condition of every item above, as one record.",
+    "Sign",
+    "Complete the form to sign.",
+    "Accept the case",
+    "Reject instead",
+    "Reason for rejection",
+    "The case goes back to the Investigating Officer with this reason. A reason is needed to sign.",
+    "This case is not waiting for acceptance.",
+    "Open its items",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "priority": {
+   "on": [
+    "Priority queue",
+    "Cases",
+    "Case",
+    "Title",
+    "Requested",
+    "Approved",
+    "Legal due date",
+    "Analysts",
+    "Status",
+    "Open",
+    "Awaiting acceptance",
+    "Accept or reject",
+    "Examination",
+    "Items",
+    "Report released",
+    "On hold"
+   ]
+  },
+  "final-review": {
+   "on": [
+    "Final review",
+    "No case is waiting for the final review."
+   ],
+   "inside": [
+    "This case is not waiting for the final review.",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "court-packages": {
+   "on": [
+    "Court packages",
+    "Open a case",
+    "Case reference",
+    "Open"
+   ],
+   "inside": [
+    "A court package is made after the reports of the case are released.",
+    "Contents",
+    "Document",
+    "Check at export",
+    "The check program, cms-verify, is not inside the ZIP file. The court or the defence gets it separately.",
+    "Law that applies",
+    "Law",
+    "As recorded at registration, confirmed by the Lab Manager.",
+    "Signatures needed",
+    "The party: the person in charge of the device or of the source",
+    "Awaiting",
+    "The expert",
+    "Lab Manager",
+    "How the record is described",
+    "Wording",
+    "If any check fails, the export is refused.",
+    "Section 63 certificate, Part A and Part B",
+    "The certificate is filled in from the signed records. What the records do not state is left marked for the person who signs.",
+    "Export draft",
+    "Open the certificate to print it",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "analyst-items": {
+   "on": [
+    "Analysts' open items"
+   ]
+  },
+  "figures": {
+   "on": [
+    "Figures",
+    "Month",
+    "Print the monthly report",
+    "Turnaround",
+    "Time at each step",
+    "Step",
+    "Times finished",
+    "Average time",
+    "Cases sent back",
+    "No case was sent back in this month."
+   ]
+  },
+  "user-changes": {
+   "on": [
+    "User changes",
+    "Waiting for your signature",
+    "Refresh",
+    "Nothing is waiting for your signature.",
+    "Reset a sign-in",
+    "User ID of the Super Admin",
+    "What is reset",
+    "Password",
+    "Authenticator device",
+    "Both",
+    "Reason",
+    "For a forgotten password or a lost device. After the second officer confirms, the old one stops working and the officer sets a new one with the own DSC within 24 hours. The reason is kept in the ledger: do not write a password in it. A lost DSC token is another change: the certificate file, above.",
+    "Sign"
+   ]
+  },
+  "acting": {
+   "on": [
+    "Acting officers",
+    "Appointments in force or to come",
+    "No officer is appointed to act for another.",
+    "A proposal that waits for you is in the bell at the top of the page."
+   ]
+  },
+  "alerts": {
+   "on": [
+    "Alerts",
+    "Refresh",
+    "Record",
+    "Field",
+    "Ledger (Auditor's copy)",
+    "On the main server",
+    "changed",
+    "Waiting for the Auditor to record the cause and sign the release. You sign after the Auditor.",
+    "Signing keys of the Auditor server",
+    "Fingerprint (SHA-256)",
+    "Records",
+    "Brought in",
+    "Alerts, the newest first",
+    "Alert",
+    "Time",
+    "What happened",
+    "Case",
+    "A case failed its check",
+    "Database command from outside the application",
+    "Ledger mismatch"
+   ]
+  },
+  "revocation-lists": {
+   "on": [
+    "Cancelled certificates",
+    "Lists in use",
+    "Refresh",
+    "SHA-256",
+    "Confirm a new list",
+    "No list is waiting for your signature."
+   ]
+  },
+  "search": {
+   "on": [
+    "Find cases",
+    "Search",
+    "Case number, FIR number, police station, item or officer",
+    "Status",
+    "On hold only",
+    "Overdue only",
+    "Cases",
+    "Case",
+    "Title",
+    "FIR number",
+    "Police station",
+    "Investigating Officer",
+    "Priority",
+    "Legal due date",
+    "Awaiting acceptance",
+    "Examination",
+    "Report released",
+    "On hold"
+   ]
+  },
+  "custody": {
+   "on": [
+    "Custody history",
+    "Open a case",
+    "Case reference",
+    "Open"
+   ],
+   "inside": [
+    "Checked against the ledger on opening",
+    "Ledger check",
+    "Case blocks",
+    "Chain",
+    "All links match",
+    "Case tables",
+    "Match the ledger",
+    "Auditor's copy",
+    "Matches",
+    "Receipts",
+    "All received",
+    "The case is checked against the ledger every time it is opened.",
+    "Custody timeline",
+    "Case block",
+    "Date and time",
+    "Step",
+    "Action and officer",
+    "Ledger block",
+    "Auditor's receipt",
+    "Investigating Officer",
+    "Received",
+    "Remaining steps",
+    "Action",
+    "Status",
+    "Awaiting",
+    "Files and fingerprints",
+    "SHA-256",
+    "Large images stay on the laboratory's own storage. Their fingerprints are in the ledger.",
+    "Printed receipts",
+    "Officer",
+    "Lab Manager",
+    "Team Lead",
+    "Analyst",
+    "In progress",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "settings": {
+   "on": [
+    "Settings",
+    "Your account",
+    "Name",
+    "User ID",
+    "Role",
+    "Your name, role and certificate are changed only by two other officers. Ask your Super Admin.",
+    "Password and authenticator",
+    "Needs your DSC token and the code of your authenticator.",
+    "Change password",
+    "Needs your DSC token and your password.",
+    "Change authenticator",
+    "After a change you sign in again, on every computer. The change is recorded and told to you in the bell.",
+    "Appearance",
+    "Theme",
+    "Light",
+    "Dark",
+    "As this computer",
+    "Motion",
+    "No motion",
+    "Keyboard",
+    "⌘ K"
+   ]
+  }
+ },
+ "auditor": {
+  "checks": {
+   "on": [
+    "Integrity checks",
+    "Run check now",
+    "Last full check",
+    "Mismatch",
+    "Last comparison",
+    "Last finished check of stored files",
+    "Next full check",
+    "Clock of the main server",
+    "Open incidents",
+    "Checks, the newest first",
+    "Type",
+    "Result",
+    "Time",
+    "Blocks",
+    "Root calculated",
+    "Auditor's copy",
+    "Match"
+   ]
+  },
+  "ledger": {
+   "on": [
+    "Hash-chained ledger",
+    "Blocks in ledger",
+    "Latest root",
+    "Last full check",
+    "Mismatch",
+    "Last comparison",
+    "Last finished check of stored files",
+    "Auditor receipts",
+    "Blocks, the newest first",
+    "Action",
+    "Block",
+    "Time",
+    "Case",
+    "Signed by",
+    "Previous code",
+    "Block code"
+   ]
+  },
+  "alerts": {
+   "on": [
+    "Alerts",
+    "Open incidents",
+    "Alerts, the newest first",
+    "Alert",
+    "Time",
+    "What happened",
+    "Case",
+    "A case failed its check",
+    "Database command from outside the application",
+    "Ledger mismatch",
+    "Changes to users",
+    "Role",
+    "Block",
+    "User",
+    "Account",
+    "Certificate",
+    "Reset of sign-in",
+    "Proposed by",
+    "Confirmed by",
+    "Database notices",
+    "No notices."
+   ]
+  },
+  "verify": {
+   "on": [
+    "Verify a case",
+    "Case to check",
+    "Case reference",
+    "Check this case",
+    "Result",
+    "No case has been checked since the Auditor server was started."
+   ]
+  },
+  "audit-reports": {
+   "on": [
+    "Audit reports",
+    "Period",
+    "First day",
+    "Last day",
+    "Show the report"
+   ]
+  },
+  "maintenance": {
+   "on": [
+    "Maintenance window",
+    "Refresh",
+    "Open a maintenance window",
+    "What the work is for",
+    "Who does the work",
+    "Versions or migrations (for an update)",
+    "Planned start (IST)",
+    "Planned end (IST), at most 4 hours later",
+    "Inside the window the main server is not compared with the Auditor's copy. Records, receipts, file checks and the audit log go on. At its end a full check runs, and only a match closes the window.",
+    "Sign with DSC",
+    "Windows, the newest first",
+    "No maintenance window yet.",
+    "Signing keys",
+    "Fingerprint (SHA-256)",
+    "Records",
+    "Brought in",
+    "A new key is ready on this server. Write its fingerprint on the installation paper and check it there before you sign.",
+    "Sign the change of key with DSC"
+   ]
+  },
+  "time-comparison": {
+   "on": [
+    "Comparison with Indian Standard Time",
+    "Refresh",
+    "Record a comparison",
+    "Where the time was read",
+    "Time read there (IST)",
+    "Note the server time now",
+    "I read this time at the source named above. It is not only the time that was filled in from this computer.",
+    "A difference of more than 60 seconds raises the alert of the clock.",
+    "Sign with DSC and record",
+    "Comparisons, the newest first",
+    "No comparison has been recorded."
+   ]
+  },
+  "audit-log": {
+   "on": [
+    "Audit log",
+    "Date from",
+    "Date to",
+    "Role",
+    "Result",
+    "Entries, the newest first",
+    "Date and time",
+    "User",
+    "IP address",
+    "Action",
+    "Auditor",
+    "Completed",
+    "Refused",
+    "Lab Manager",
+    "Super Admin",
+    "Analyst",
+    "Team Lead",
+    "Investigating Officer",
+    "Show more",
+    "Show all",
+    "Show older entries",
+    "Event details",
+    "About",
+    "Recorded on",
+    "A copy is stored on the Auditor server. Admin accounts have no access."
+   ]
+  },
+  "acting": {
+   "on": [
+    "Acting officers",
+    "Appointments of acting officers are listed and confirmed on the main system."
+   ]
+  },
+  "settings": {
+   "on": [
+    "Settings",
+    "Your account",
+    "Name",
+    "User ID",
+    "Role",
+    "Your name, role and certificate are changed only by two other officers. Ask your Super Admin.",
+    "Password and authenticator",
+    "Needs your DSC token and the code of your authenticator.",
+    "Change password",
+    "Needs your DSC token and your password.",
+    "Change authenticator",
+    "After a change you sign in again, on every computer. The change is recorded and told to you in the bell.",
+    "Appearance",
+    "Theme",
+    "Light",
+    "Dark",
+    "As this computer",
+    "Motion",
+    "No motion",
+    "Keyboard",
+    "⌘ K"
+   ]
+  }
+ },
+ "io": {
+  "dashboard": {
+   "on": [
+    "Dashboard",
+    "Open cases",
+    "On hold",
+    "Returned to me",
+    "Items to collect",
+    "My cases",
+    "Case",
+    "Title",
+    "Priority",
+    "Legal due date",
+    "Status",
+    "Awaiting acceptance",
+    "Examination",
+    "Report released",
+    "There are no items to collect.",
+    "Reports ready",
+    "The signing program checks each report with the Auditor server before it saves it."
+   ]
+  },
+  "new-case": {
+   "on": [
+    "Case details",
+    "Save draft",
+    "Next: evidence items",
+    "Case information",
+    "Case reference",
+    "Date registered",
+    "Unit",
+    "Investigating Officer",
+    "Nature of offence",
+    "Examination required, in order of importance",
+    "Priority requested",
+    "Critical",
+    "Urgent",
+    "Routine",
+    "Reason",
+    "Legal details",
+    "FIR number",
+    "FIR date",
+    "Police station",
+    "General Diary entry or court order",
+    "Sections of law (separate with a semicolon)",
+    "Forwarding court",
+    "Legal due date",
+    "Reason for this date",
+    "Was this matter pending before 1 July 2024?",
+    "Yes",
+    "This decides which certificate the court needs.",
+    "Documents",
+    "Attach",
+    "Optional",
+    "Before you continue",
+    "Each document receives a SHA-256 fingerprint when you attach it.",
+    "Enter the legal due date yourself. The system does not calculate it.",
+    "The Lab Manager decides the final priority. Your request is kept beside it.",
+    "You sign once with your DSC in step 3. One signature covers the case and all its items."
+   ]
+  },
+  "my-cases": {
+   "on": [
+    "My cases",
+    "Case",
+    "Title",
+    "Legal due date",
+    "Status",
+    "Next step",
+    "Awaiting acceptance",
+    "Examination",
+    "Correct a record",
+    "Report released",
+    "On hold",
+    "Saved drafts",
+    "You have no saved draft."
+   ]
+  },
+  "collect": {
+   "on": [
+    "Items to collect",
+    "There are no items to collect."
+   ]
+  },
+  "court-packages": {
+   "on": [
+    "Court packages",
+    "Open a case",
+    "Case reference",
+    "Open"
+   ],
+   "inside": [
+    "A court package is made after the reports of the case are released.",
+    "Contents",
+    "Document",
+    "Check at export",
+    "The check program, cms-verify, is not inside the ZIP file. The court or the defence gets it separately.",
+    "Law that applies",
+    "Law",
+    "As recorded at registration, confirmed by the Lab Manager.",
+    "Signatures needed",
+    "The party: the person in charge of the device or of the source",
+    "Awaiting",
+    "The expert",
+    "Lab Manager",
+    "How the record is described",
+    "Wording",
+    "If any check fails, the export is refused.",
+    "Section 63 certificate, Part A and Part B",
+    "The certificate is filled in from the signed records. What the records do not state is left marked for the person who signs.",
+    "Export draft",
+    "Open the certificate to print it",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "search": {
+   "on": [
+    "Find cases",
+    "Search",
+    "Case number, FIR number, police station, item or officer",
+    "Status",
+    "On hold only",
+    "Overdue only",
+    "Cases",
+    "Case",
+    "Title",
+    "FIR number",
+    "Police station",
+    "Investigating Officer",
+    "Priority",
+    "Legal due date",
+    "Awaiting acceptance",
+    "Examination",
+    "Report released",
+    "On hold"
+   ]
+  },
+  "custody": {
+   "on": [
+    "Custody history",
+    "Open a case",
+    "Case reference",
+    "Open"
+   ],
+   "inside": [
+    "Checked against the ledger on opening",
+    "Ledger check",
+    "Case blocks",
+    "Chain",
+    "All links match",
+    "Case tables",
+    "Match the ledger",
+    "Auditor's copy",
+    "Matches",
+    "Receipts",
+    "All received",
+    "The case is checked against the ledger every time it is opened.",
+    "Custody timeline",
+    "Case block",
+    "Date and time",
+    "Step",
+    "Action and officer",
+    "Ledger block",
+    "Auditor's receipt",
+    "Investigating Officer",
+    "Received",
+    "Remaining steps",
+    "Action",
+    "Status",
+    "Awaiting",
+    "Files and fingerprints",
+    "SHA-256",
+    "Large images stay on the laboratory's own storage. Their fingerprints are in the ledger.",
+    "Printed receipts",
+    "Officer",
+    "Lab Manager",
+    "Team Lead",
+    "Analyst",
+    "In progress",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "settings": {
+   "on": [
+    "Settings",
+    "Your account",
+    "Name",
+    "User ID",
+    "Role",
+    "Last change",
+    "Your name, role and certificate are changed only by two other officers. Ask your Super Admin.",
+    "Password and authenticator",
+    "Needs your DSC token and the code of your authenticator.",
+    "Change password",
+    "Needs your DSC token and your password.",
+    "Change authenticator",
+    "After a change you sign in again, on every computer. The change is recorded and told to you in the bell.",
+    "Appearance",
+    "Theme",
+    "Light",
+    "Dark",
+    "As this computer",
+    "Motion",
+    "No motion",
+    "Keyboard",
+    "⌘ K"
+   ]
+  }
+ },
+ "team_lead": {
+  "dashboard": {
+   "on": [
+    "Dashboard",
+    "Cases awaiting assignment",
+    "Cases in examination",
+    "Awaiting my review",
+    "Returned for changes",
+    "Cases to assign",
+    "Case",
+    "Title",
+    "Priority",
+    "Legal due date",
+    "Items",
+    "Open",
+    "On hold",
+    "No case is waiting for your review.",
+    "Analysts' open items"
+   ]
+  },
+  "assign": {
+   "on": [
+    "Assign analyst",
+    "On hold",
+    "You will do the technical review. The reviewer is never the author of a report, so you cannot be chosen as an analyst here.",
+    "Sign",
+    "One click signs all chosen items. Each case gets its own signed block.",
+    "Analysts available",
+    "Analyst",
+    "Open items",
+    "Selected for"
+   ]
+  },
+  "technical-review": {
+   "on": [
+    "Technical review",
+    "No case is waiting for your review."
+   ],
+   "inside": [
+    "This case is not waiting for the technical review.",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "team": {
+   "on": [
+    "Team",
+    "Case",
+    "Title",
+    "Legal due date",
+    "Open",
+    "Change analyst",
+    "Released cases to be re-sealed",
+    "Name an analyst for re-sealing"
+   ],
+   "inside": [
+    "To be deposited",
+    "An analyst can be changed until the report of the item is signed.",
+    "Examination",
+    "The present analyst cannot sign",
+    "Sign",
+    "You sign first, then the analysts.",
+    "Awaiting receipt",
+    "The item was not received, so you alone sign.",
+    "Items to be re-sealed",
+    "Analyst who re-seals",
+    "Choose the items and the analyst, and give each reason, to sign.",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "search": {
+   "on": [
+    "Find cases",
+    "Search",
+    "Case number, FIR number, police station, item or officer",
+    "Status",
+    "On hold only",
+    "Overdue only",
+    "Cases",
+    "Case",
+    "Title",
+    "FIR number",
+    "Police station",
+    "Investigating Officer",
+    "Priority",
+    "Legal due date",
+    "Awaiting acceptance",
+    "Examination",
+    "Report released",
+    "On hold"
+   ]
+  },
+  "custody": {
+   "on": [
+    "Custody history",
+    "Open a case",
+    "Case reference",
+    "Open"
+   ],
+   "inside": [
+    "Checked against the ledger on opening",
+    "Ledger check",
+    "Case blocks",
+    "Chain",
+    "All links match",
+    "Case tables",
+    "Match the ledger",
+    "Auditor's copy",
+    "Matches",
+    "Receipts",
+    "All received",
+    "The case is checked against the ledger every time it is opened.",
+    "Custody timeline",
+    "Case block",
+    "Date and time",
+    "Step",
+    "Action and officer",
+    "Ledger block",
+    "Auditor's receipt",
+    "Investigating Officer",
+    "Received",
+    "Remaining steps",
+    "Action",
+    "Status",
+    "Awaiting",
+    "Files and fingerprints",
+    "SHA-256",
+    "Large images stay on the laboratory's own storage. Their fingerprints are in the ledger.",
+    "Printed receipts",
+    "Officer",
+    "Lab Manager",
+    "Team Lead",
+    "Analyst",
+    "In progress",
+    "A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.",
+    "What happens now"
+   ]
+  },
+  "settings": {
+   "on": [
+    "Settings",
+    "Your account",
+    "Name",
+    "User ID",
+    "Role",
+    "Last change",
+    "Your name, role and certificate are changed only by two other officers. Ask your Super Admin.",
+    "Password and authenticator",
+    "Needs your DSC token and the code of your authenticator.",
+    "Change password",
+    "Needs your DSC token and your password.",
+    "Change authenticator",
+    "After a change you sign in again, on every computer. The change is recorded and told to you in the bell.",
+    "Appearance",
+    "Theme",
+    "Light",
+    "Dark",
+    "As this computer",
+    "Motion",
+    "No motion",
+    "Keyboard",
+    "⌘ K"
+   ]
+  }
+ },
+ "analyst": {
+  "dashboard": {
+   "on": [
+    "My queue",
+    "Items with me",
+    "Critical",
+    "On hold",
+    "Returned by reviewer",
+    "My items",
+    "Case",
+    "Item",
+    "Description",
+    "Priority",
+    "Legal due date",
+    "Status",
+    "Examination",
+    "Awaiting receipt",
+    "Report signed"
+   ]
+  },
+  "examinations": {
+   "on": [
+    "Examinations",
+    "Case",
+    "Your items",
+    "Legal due date",
+    "Open"
+   ],
+   "inside": [
+    "There is no such record for you.",
+    "Try again",
+    "Examination",
+    "Tool used",
+    "Version of the tool",
+    "Sign",
+    "Complete the form to sign.",
+    "You sign the fingerprints of both files, the tool and its version.",
+    "Awaiting receipt",
+    "Receive this item",
+    "Report signed",
+    "New seal number",
+    "Condition at re-sealing",
+    "Power",
+    "Off",
+    "Not applicable",
+    "Flight mode or shielded bag",
+    "Flight mode",
+    "Shielded bag",
+    "None",
+    "Battery level (%)",
+    "Visible damage",
+    "SIM card present",
+    "Yes",
+    "Memory card present",
+    "You sign the new seal number, its impression and the condition."
+   ]
+  },
+  "reports": {
+   "on": [
+    "Reports",
+    "Case",
+    "Your items",
+    "Legal due date",
+    "Open"
+   ],
+   "inside": [
+    "There is no such record for you.",
+    "Try again",
+    "Examination",
+    "Tool used",
+    "Version of the tool",
+    "Sign",
+    "Complete the form to sign.",
+    "You sign the fingerprints of both files, the tool and its version.",
+    "Awaiting receipt",
+    "Receive this item",
+    "Report signed",
+    "New seal number",
+    "Condition at re-sealing",
+    "Power",
+    "Off",
+    "Not applicable",
+    "Flight mode or shielded bag",
+    "Flight mode",
+    "Shielded bag",
+    "None",
+    "Battery level (%)",
+    "Visible damage",
+    "SIM card present",
+    "Yes",
+    "Memory card present",
+    "You sign the new seal number, its impression and the condition."
+   ]
+  },
+  "search": {
+   "on": [
+    "Find cases",
+    "Search",
+    "Case number, FIR number, police station, item or officer",
+    "Status",
+    "On hold only",
+    "Overdue only",
+    "Cases",
+    "Case",
+    "Title",
+    "FIR number",
+    "Police station",
+    "Investigating Officer",
+    "Priority",
+    "Legal due date",
+    "Examination",
+    "Report released"
+   ]
+  },
+  "custody": {
+   "on": [
+    "Custody history",
+    "Open a case",
+    "Case reference",
+    "Open"
+   ],
+   "inside": [
+    "There is no such record for you.",
+    "Try again",
+    "Checked against the ledger on opening",
+    "Printed receipts",
+    "Ledger check",
+    "Case blocks",
+    "Chain",
+    "All links match",
+    "Case tables",
+    "Match the ledger",
+    "Auditor's copy",
+    "Matches",
+    "Receipts",
+    "All received",
+    "The case is checked against the ledger every time it is opened.",
+    "Custody timeline",
+    "Officer",
+    "Case block",
+    "Date and time",
+    "Step",
+    "Action and officer",
+    "Ledger block",
+    "Auditor's receipt",
+    "Investigating Officer",
+    "Received",
+    "Lab Manager",
+    "Team Lead",
+    "Analyst",
+    "Remaining steps",
+    "Action",
+    "Status",
+    "In progress",
+    "Awaiting",
+    "Files and fingerprints",
+    "SHA-256",
+    "Large images stay on the laboratory's own storage. Their fingerprints are in the ledger."
+   ]
+  },
+  "settings": {
+   "on": [
+    "Settings",
+    "Your account",
+    "Name",
+    "User ID",
+    "Role",
+    "Your name, role and certificate are changed only by two other officers. Ask your Super Admin.",
+    "Password and authenticator",
+    "Needs your DSC token and the code of your authenticator.",
+    "Change password",
+    "Needs your DSC token and your password.",
+    "Change authenticator",
+    "After a change you sign in again, on every computer. The change is recorded and told to you in the bell.",
+    "Appearance",
+    "Theme",
+    "Light",
+    "Dark",
+    "As this computer",
+    "Motion",
+    "No motion",
+    "Keyboard",
+    "⌘ K"
+   ]
+  }
+ }
+}

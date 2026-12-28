@@ -245,6 +245,36 @@ async function step(what, f) {
   console.log(`PASS  ${what}`);
 }
 
+/**
+ * With WORDS_OUT=web/src/pagewords.json it only collects the fixed words of every page, for the search from anywhere:
+ * headings, columns, fields, buttons and states. A word counts only when it stands in the program itself, so that no
+ * name, number or reason of a case comes with it.
+ */
+async function collectWords(out) {
+  const src = path.join(__dirname, '..', 'web', 'src');
+  const source = fs.readdirSync(src, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f)).map((f) => fs.readFileSync(path.join(src, f), 'utf8')).join('\n');
+  const read = (page) => page.evaluate(() => [...document.querySelectorAll('#content :is(h1, h2, h3, th, dt, legend, label, button, .btn, .note, .status, .empty, p, summary, a, .sub)')]
+    .filter((e) => e.checkVisibility() && !e.closest('.sr-only, dialog'))
+    .flatMap((e) => [e.textContent, ...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue)]).map((w) => w.trim()));
+  const words = {};
+  const cases = ['901', '902', '903', '904'].map((n) => encodeURIComponent(`${n}/${year}`));
+  const more = { incoming: cases, priority: [], 'final-review': cases, 'technical-review': cases, team: cases, assign: [], examinations: cases, reports: cases, custody: cases, 'court-packages': cases, collect: cases };
+  for (const o of info.Officers) {
+    const server = o.ID === 'demo-auditor' ? info.Auditor : info.Main, role = roleOf(o.ID), { page, context } = await signIn(o.ID, server);
+    const names = await page.locator('nav a').evaluateAll((all) => all.map((a) => a.getAttribute('href').replace('#/', '')));
+    words[role] = {};
+    for (const name of names.filter((n) => n !== 'help')) {
+      const good = async (where) => { await open(page, server, where); return (await read(page)).filter((w) => w.length > 2 && source.includes(`"${w}"`)); };
+      const on = [...new Set(await good(name))], inside = new Set();
+      for (const ref of more[name] || []) for (const w of await good(`${name}/${ref}`)) if (!on.includes(w)) inside.add(w);
+      words[role][name] = { on, ...(inside.size && { inside: [...inside] }) };
+    }
+    await context.close();
+    console.log(`words of ${role}: ${Object.values(words[role]).reduce((n, p) => n + p.on.length + (p.inside?.length || 0), 0)}`);
+  }
+  fs.writeFileSync(out, `${JSON.stringify(words, null, 1)}\n`);
+}
+
 async function helpOfTheAdmin(p) {
   if (!helpOut) return;
   await help(p, 'propose-user', { 1: field(p, 'User ID') });
@@ -572,6 +602,7 @@ async function walk() {
   desk = await context.newPage();
   await desk.goto(info.Desk);
   signer = await context.newPage();
+  if (process.env.WORDS_OUT) return void (await collectWords(process.env.WORDS_OUT).finally(() => browser.close()));
   await shot(desk, 'demo-desk');
   if (helpOut) fs.mkdirSync(helpOut, { recursive: true });
   try {

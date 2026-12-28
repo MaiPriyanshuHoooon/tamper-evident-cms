@@ -188,7 +188,7 @@ const HELP: Record<Role, Topic[]> = {
 const PLACES: Topic = ["Find your way", [
   "Press Ctrl K, or ⌘ K on a Mac, anywhere. Type a few letters of a page, a case or a Help topic, choose with the arrow keys and press Enter.",
   "The arrow at the left of a heading takes you back. The arrow to the right appears after that and takes you forward again.",
-  "Settings, at the end of the menu, has the light or dark theme, the size of the text, less movement, and a new password or authenticator device.",
+  "Settings, at the end of the menu, has the light or dark theme, less movement, and a new password or authenticator device.",
 ], ["palette", "settings"]];
 
 const FILES = import.meta.glob<string>("./help/*.jpg", { eager: true, query: "?url", import: "default" });
@@ -197,7 +197,8 @@ const topicsOf = (role: Role): Topic[] =>
   [...HELP[role], ...(role === "super_admin" ? [] : [SIGNING]), REMINDERS, PLACES, ...EVERYONE];
 
 /** The headings, for the search from anywhere. */
-export const helpTopics = (role: Role) => topicsOf(role).map(([title]) => title);
+/** Each topic, then each of its steps. */
+export const helpSteps = (role: Role) => topicsOf(role).flatMap(([title, steps]): [title: string, step?: string][] => [[title], ...steps.map((s): [string, string] => [title, s])]);
 
 interface Shot { key: string; file: string; width: number; height: number; mark: Mark; title: string; step: string }
 

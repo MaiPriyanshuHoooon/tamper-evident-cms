@@ -60,5 +60,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [058](ADR-058-screens-in-english-only.md) | The screens in English only; supersedes 055 | Accepted 2026-12-28 |
 | [059](ADR-059-two-themes-and-the-sangrah-look.md) | A light and a dark theme, after SANGRAH | Accepted 2026-12-28 |
 | [060](ADR-060-one-frame-for-every-role.md) | One frame for every role: the bell, the search from anywhere, Settings, even cards | Accepted 2026-12-29 |
+| [061](ADR-061-search-and-motion-as-in-sangrah.md) | Search and motion as in SANGRAH, no cross-fade, no border lines | Accepted 2026-12-29 |
 
 Template: copy any ADR and keep the four headings.

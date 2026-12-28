@@ -195,14 +195,16 @@ The screens show the records of the system. The dashboards list every case you m
 
 **The bell.** The bell at the top shows what is new for you: alerts, records that wait for your signature, reminders and changes of your own account. The red number counts open alerts. The blue number counts the rest.
 
-**Search from anywhere.** Press **Ctrl K**, or **⌘ K** on a Mac, or select the search box at the top. Type a few letters of a page, a case or a Help topic. Choose with the arrow keys and press Enter. You find only the cases that you may open.
+**The search box at the top.** Select it, or press **/**. Type a part of a case number, an FIR number, a station, an item or an officer's name. **Find cases** opens and shows the cases while you type. Under them stand the pages and the Help steps that hold your words. If you have typed something on a page that is not saved, press Enter to go to the results; you are asked first.
+
+**Search everything.** Press **Ctrl K**, or **⌘ K** on a Mac. Type a word. You see where it stands on the page that is open, then pages, cases, the words on other pages, and Help. Choose with the arrow keys and press Enter: you are taken to the place and the word is marked. You find only what your role may open.
 
 **Back and forward.** On a page that was opened from another one, the arrow beside the heading takes you back. After that, an arrow to the right takes you forward again.
 
 **Settings.** At the end of the menu.
 - Your account, to read. Two other officers change it.
 - A new password or authenticator device, with your DSC token. You then sign in again.
-- Theme: light, dark, or as this computer. Size of the page. Less motion. These stay in this browser.
+- Theme: light, dark, or as this computer. Less motion. These stay in this browser.
 - The keys that you can use.
 
 **Narrow a list.** Above a list of five rows or more there are drop-downs, for example for the status. Choose a word to see only those rows. The line beside them says how many rows are shown, and whether a row with a problem is hidden.
