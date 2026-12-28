@@ -39,7 +39,7 @@ const EVERYONE: Topic[] = [
 const REMINDERS: Topic = ["The bell", [
   "Select the bell at the top. It lists only what you can act on: records that wait for your signature, cases overdue or due within 7 days, broken seals, DSC certificates that end within 30 days, and changes of your own account.",
   "Nothing is sent to you. Look at the number beside the bell when you sign in.",
-], ["reminders"]];
+], ["bell"]];
 
 const SIGNING: Topic = ["Sign a record", [
   "Read every field in the signing program's window. Then select Sign there.",

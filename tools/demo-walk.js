@@ -7,8 +7,11 @@
 //
 //   make demo && node tools/demo-walk.js [folder for the pictures] ; make demo-stop
 //
+// CMS_BROWSER names another Chromium to use, such as Brave.
+//
 // With HELP_OUT=web/src/help it also takes the pictures of the Help pages, on a demo that was just started, and
-// writes where their numbers stand to pictures.json. Build the pages after it.
+// writes where the arrows point to pictures.json. A picture that looks different for each role is taken once for each,
+// with the role at the end of its name. Build the pages after it.
 //
 // Each step prints one line with PASS or FAIL; a failed step stops the walk, because the later pages need it.
 'use strict';
@@ -90,12 +93,13 @@ async function help(page, name, marks, only) {
   const at = [];
   for (const [n, what] of Object.entries(marks)) {
     const b = await what.first().boundingBox();
+    const share = (part, whole) => Math.round((part / whole) * 1000) / 10;
     const inX = (b.x - clip.x) / clip.width, inY = (b.y + b.height / 2 - clip.y) / clip.height;
     if (inX < 0 || inX > 1 || inY < 0 || inY > 1) {
       console.log(`FAIL  picture ${name}: number ${n} is outside the picture`);
       process.exitCode = 1;
     }
-    at.push([Number(n), Math.round(inX * 1000) / 10, Math.round(inY * 1000) / 10]);
+    at.push([Number(n), share(inX, 1), share(inY, 1), share(b.width, clip.width), share(b.height, clip.height)]);
   }
   await page.screenshot({ path: path.join(helpOut, `${name}.jpg`), type: 'jpeg', quality: 78, scale: 'css', clip });
   helpPictures[name] = { width: Math.round(clip.width), height: Math.round(clip.height), marks: at };
@@ -202,7 +206,30 @@ async function signIn(id, server = info.Main) {
 const open = async (page, server, where) => {
   await page.goto(`${server}/#/${where}`);
   await page.waitForLoadState('networkidle');
+  await sleep(800); // the old page stays until the new one has its data
 };
+const roleOf = (id) => ({ 'demo-io': 'io', 'demo-manager': 'lab_manager', 'demo-lead': 'team_lead', 'demo-analyst': 'analyst', 'demo-admin': 'super_admin', 'demo-auditor': 'auditor' })[id];
+
+/** The parts of the frame, which every role has: the bell, the search and Settings; and Find cases. */
+async function helpOfTheFrame({ page, o }, server = info.Main) {
+  if (!helpOut) return;
+  const role = roleOf(o.ID);
+  const bell = page.locator('button.bell');
+  await bell.click();
+  await help(page, `bell-${role}`, { 1: bell });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await help(page, `palette-${role}`, { 1: page.locator('.palette-box') });
+  await page.keyboard.press('Escape');
+  const last = new URL(page.url()).hash.slice(2);
+  await open(page, server, 'settings');
+  await help(page, `settings-${role}`, { 3: menu(page, 'Settings') });
+  if (await menu(page, 'Find cases').count()) {
+    await open(page, server, 'search');
+    await help(page, `find-cases-${role}`, { 1: page.locator('input[type="search"]'), 2: page.locator('form[role="search"] select') });
+  }
+  await open(page, server, last);
+}
 const there = encodeURIComponent(ref);
 
 async function step(what, f) {
@@ -251,8 +278,10 @@ async function helpOfTheOthers() {
   await help(p, 'figures', { 1: p.getByLabel('Month', { exact: true }), 2: button(p, 'Print the monthly report') });
   await open(p, info.Main, `court-packages/${there}`);
   await help(p, 'court-package', { 1: menu(p, 'Court packages'), 2: p.getByText('Export draft', { exact: true }) });
-  await open(p, info.Main, 'search');
-  await help(p, 'find-cases', { 1: p.locator('input[type="search"]'), 2: p.locator('form[role="search"] select') });
+  await open(p, info.Main, `custody/${there}`);
+  await help(p, 'custody-lab_manager', { 1: p.getByRole('link', { name: 'Printed receipts' }) });
+  await open(p, info.Main, `receipt/${there}`);
+  await help(p, 'printed-receipts-lab_manager', { 2: button(p, 'Print this receipt') });
   await open(p, info.Main, `incoming/${old(901)}`);
   await field(p, 'Reason for rejection').fill('Made-up reason: the seizure list is missing');
   await sign(p, lm.o, card(p, 'Reject instead').getByRole('button', { name: 'Sign', exact: true }));
@@ -293,17 +322,21 @@ async function walk() {
   await step('sign-in of the Investigating Officer, Lab Manager, Team Lead and Analyst with their demo tokens', async () => {
     io = await signIn('demo-io');
     await shot(io.page, 'io-dashboard');
+    await helpOfTheFrame(io);
     lm = await signIn('demo-manager');
     await shot(lm.page, 'manager-dashboard');
-    await help(lm.page, 'reminders', { 1: card(lm.page, 'Reminders').getByRole('heading') }, card(lm.page, 'Reminders'));
+    await helpOfTheFrame(lm);
     tl = await signIn('demo-lead');
     await shot(tl.page, 'lead-dashboard');
+    await helpOfTheFrame(tl);
     an = await signIn('demo-analyst');
     await shot(an.page, 'analyst-queue');
+    await helpOfTheFrame(an);
   });
   await step('sign-in of the Super Admin, and the users page', async () => {
     const sa = await signIn('demo-admin');
     await shot(sa.page, 'admin-users');
+    await helpOfTheFrame(sa);
     await helpOfTheAdmin(sa.page);
     await sa.context.close();
   });
@@ -388,8 +421,7 @@ async function walk() {
   await step('assignment by the Team Lead', async () => {
     tl = await again(tl);
     const p = tl.page;
-    // The Team Lead's first page is Assign analyst. Going to the same page by the menu draws it anew, and a choice
-    // made before the new one is on the screen is made on the old one.
+    await open(p, info.Main, 'assign');
     const analyst = p.getByLabel(`Analyst for item A of case ${ref}`);
     await analyst.selectOption('demo-analyst');
     await shot(p, 'assignment');
@@ -485,10 +517,10 @@ async function walk() {
     const p = io.page;
     await open(p, info.Main, `custody/${there}`);
     await shot(p, 'custody-history');
-    await help(p, 'custody', { 1: p.getByRole('link', { name: 'Printed receipts' }) });
+    await help(p, 'custody-io', { 1: p.getByRole('link', { name: 'Printed receipts' }) });
     await open(p, info.Main, `receipt/${there}`);
     await shot(p, 'printed-receipts');
-    await help(p, 'printed-receipts', { 2: button(p, 'Print this receipt') });
+    await help(p, 'printed-receipts-io', { 2: button(p, 'Print this receipt') });
     await open(p, info.Main, `court-packages/${there}`);
     await shot(p, 'court-package');
   });
@@ -502,6 +534,7 @@ async function walk() {
     { env: { ...process.env, PGPASSWORD: password, PGSSLMODE: 'require' } });
     const au = await signIn('demo-auditor', info.Auditor);
     const p = au.page;
+    await helpOfTheFrame(au, info.Auditor);
     await open(p, info.Auditor, 'checks');
     await shot(p, 'auditor-integrity-checks');
     await help(p, 'checks', { 2: button(p, 'Run check now') });
@@ -534,7 +567,7 @@ async function walk() {
 }
 
 (async () => {
-  browser = await chromium.launch();
+  browser = await chromium.launch({ executablePath: process.env.CMS_BROWSER || undefined });
   const context = await browser.newContext({ deviceScaleFactor: 2 });
   desk = await context.newPage();
   await desk.goto(info.Desk);
