@@ -57,6 +57,7 @@ func asPG(t testing.TB, name string, args ...string) error {
 		cmd = exec.Command("runuser", append([]string{"-u", "postgres", "--", cmd.Path}, args...)...)
 	}
 	cmd.Dir = "/"
+	cmd.Env = append(os.Environ(), "LC_ALL=C") // PostgreSQL on macOS does not start without a locale
 	// No output pipe: the server started by pg_ctl would hold it open.
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s %v: %w", name, args, err)

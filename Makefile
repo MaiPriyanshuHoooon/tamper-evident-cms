@@ -5,7 +5,7 @@ test: test-go test-web test-docs
 
 # Starts the throwaway test PostgreSQL (tools/test-db.sh) and runs every Go test against it.
 test-go:
-	url=$$(tools/test-db.sh start) && cd server && go vet ./... && CMS_TEST_DB_URL="$$url" go test -count=1 -timeout 60m ./...
+	url=$$(tools/test-db.sh start) && bin=$$(tools/test-db.sh bin) && cd server && go vet ./... && PATH="$$bin:$$PATH" CMS_TEST_DB_URL="$$url" go test -count=1 -timeout 60m ./...
 
 # The deployment test of the access gateway (FR-GW-01): needs root and sshd; see the head of the script.
 test-gateway:
@@ -54,7 +54,7 @@ release-windows: release
 # writing the record, when a test did not pass.
 validation-record: release web/node_modules
 	cd web && npm run build
-	url=$$(tools/test-db.sh start) && CMS_TEST_DB_URL="$$url" python3 tools/validation_record.py run validation/$$(git rev-parse --short=12 HEAD)
+	url=$$(tools/test-db.sh start) && bin=$$(tools/test-db.sh bin) && PATH="$$bin:$$PATH" CMS_TEST_DB_URL="$$url" python3 tools/validation_record.py run validation/$$(git rev-parse --short=12 HEAD)
 	python3 tools/validation_record.py record validation/$$(git rev-parse --short=12 HEAD)
 
 web/node_modules: web/package-lock.json

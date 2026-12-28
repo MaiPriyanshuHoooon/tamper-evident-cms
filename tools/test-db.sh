@@ -4,6 +4,7 @@
 # (initdb in a temporary folder, Unix socket only, no TCP port).
 #   tools/test-db.sh start   -> prints the URL for CMS_TEST_DB_URL
 #   tools/test-db.sh stop
+#   tools/test-db.sh bin     -> the folder of pg_dump and psql of the same version
 set -euo pipefail
 cmd=${1:-start}
 dir=${CMS_TEST_PG_DIR:-${XDG_RUNTIME_DIR:-/tmp}/cms-test-pg-$(id -u)}
@@ -23,7 +24,8 @@ if docker info >/dev/null 2>&1; then
       fi
       echo "postgres://postgres@127.0.0.1:$port/postgres?sslmode=disable" ;;
     stop) if docker ps --format '{{.Names}}' | grep -qx "$name"; then docker rm -f "$name" >/dev/null; fi ;;
-    *) echo "usage: $0 start|stop" >&2; exit 2 ;;
+    bin) dirname "$(command -v pg_dump)" ;;
+    *) echo "usage: $0 start|stop|bin" >&2; exit 2 ;;
   esac
   exit 0
 fi
@@ -60,5 +62,6 @@ case $cmd in
     fi
     echo "postgres://postgres@/postgres?host=$dir&port=$port&sslmode=disable" ;;
   stop) if as_pg "$bin/pg_ctl" -D "$dir/data" status >/dev/null 2>&1; then as_pg "$bin/pg_ctl" -D "$dir/data" -m fast stop >/dev/null; fi ;;
-  *) echo "usage: $0 start|stop" >&2; exit 2 ;;
+  bin) echo "$bin" ;;
+  *) echo "usage: $0 start|stop|bin" >&2; exit 2 ;;
 esac
