@@ -3,20 +3,20 @@ import { t } from "./text";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { asApiError, request, type ApiError, type Me } from "./api";
 import { useSigning } from "./busy";
+import { stopByOfficer, useProgramWaits } from "./signer";
 import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
 import { markTyped } from "./leave";
-import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
+import { Count, countLoad, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
+import { Bell } from "./notices";
+import { Palette } from "./palette";
 import { ThemeButton } from "./theme";
-import { HELP, href, menuFor, parseHash, ROLE_NAMES, type PageId } from "./nav";
+import { HELP, href, menuFor, parseHash, ROLE_NAMES, SETTINGS, UNDER, wasElsewhere, type PageId } from "./nav";
 
 const SYSTEM_NAME = "Tamper-Evident Case Management System";
 
-export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
+export function TopBar({ me, onSignOut, accountsOnly }: { me?: Me; onSignOut?: () => void; accountsOnly?: boolean }) {
   const name = me?.name ?? me?.user_id ?? "";
-  // The number is given to these two only. Without it they are told so: no number would read as none.
-  const unknown = me?.alerts === undefined && (me?.role === "lab_manager" || me?.role === "auditor");
-  const alerts = me?.alerts !== undefined ? t("Alerts: {n}", { n: me.alerts }) : unknown ? t("Alerts: number not known") : t("Alerts");
   return (
     <header className="top">
       <span className="emblem"><Icon name="shield" size={18} /></span>
@@ -25,13 +25,10 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
         <small>{t("Digital evidence and chain of custody")}</small>
       </span>
       <div className="top-right">
+        {me && <Palette me={me} accountsOnly={accountsOnly} />}
         <ThemeButton />
         {me && <>
-          <span className={me.alerts ? "bell rings" : "bell"} role="img" aria-label={alerts}>
-            <Icon name="bell" />
-            {me.alerts ? <b>{me.alerts}</b> : unknown ? <b>?</b> : null}
-          </span>
-          <a className="bell" href={href("help")} aria-label={t("Help")}><Icon name="help" /></a>
+          <Bell me={me} accountsOnly={accountsOnly} />
           <span className="who">
             <span className="avatar" aria-hidden="true">{initials(name)}</span>
             <span>
@@ -52,7 +49,7 @@ function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   return (
     <nav className="menu" aria-label={t("Main menu")} ref={nav}>
       <span className="highlight" aria-hidden="true" />
-      {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP].map((row) =>
+      {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP, SETTINGS].map((row) =>
         "section" in row ? (
           <div className="menu-section" key={row.section}>{t(row.section)}</div>
         ) : (
@@ -68,18 +65,23 @@ function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   );
 }
 
-export function Layout({ me, active, onSignOut, children }: { me: Me; active: PageId | ""; onSignOut?: () => void; children: ReactNode }) {
+export function Layout({ me, active, onSignOut, accountsOnly, children }: { me: Me; active: PageId | ""; onSignOut?: () => void; accountsOnly?: boolean; children: ReactNode }) {
   const signing = useSigning();
+  const waits = useProgramWaits();
   return (
     <>
       <a className="skip" href="#content" onClick={(ev) => { ev.preventDefault(); document.getElementById("content")?.focus(); }}>{t("Skip to content")}</a>
-      <TopBar me={me} onSignOut={onSignOut} />
+      <TopBar me={me} onSignOut={onSignOut} accountsOnly={accountsOnly} />
       <div className="wrap" inert={signing}>
         <Menu me={me} active={active} />
         <main id="content" tabIndex={-1} onChange={(ev) => markTyped(ev.target as Element)}>{children}</main>
       </div>
       <div className="signing-bar" role="status">
-        {signing && t("Signing: the page is locked until the signing program has answered. To stop, select Cancel in the signing program.")}
+        {(signing || waits) && (
+          <span>{signing ? t("Signing: the page is locked until the signing program has answered. To stop, select Cancel in the signing program.") : t("Waiting for your answer in the signing program's window.")}</span>
+        )}
+        {/* The program cannot tell the page that its window was closed. */}
+        {waits && <button type="button" className="btn" onClick={stopByOfficer}>{t("Window closed? Stop waiting")}</button>}
       </div>
     </>
   );
@@ -89,7 +91,37 @@ export const tabTitle = (page: string, system: string) => `${page} · ${system}`
 /** The title the tab had before any page named itself: each server's build has its own. */
 const TAB = typeof document === "undefined" ? "" : document.title;
 
-export function PageHead({ trail, title, children }: { trail: string; title: string; children?: ReactNode }) {
+/** Where Back leads when this tab was not on another page before: the page of the menu that this one belongs to. */
+export function parentOf(hash: string): string | null {
+  const { page, ref } = parseHash(hash);
+  if (!page) return null;
+  if (page === "receipt" && ref) return href("custody", ref);
+  if (page === "cosign") return "#/";
+  // Help opens at a heading, which is no page of its own.
+  if (page === "help") return null;
+  const under = UNDER[page]?.menu;
+  return under ? href(under) : ref ? href(page) : null;
+}
+
+/** Back on a page that was opened from another one, and Forward after going back. */
+function Steps() {
+  const parent = parentOf(globalThis.location?.hash ?? "");
+  const forward = typeof window !== "undefined" && (window as { navigation?: { canGoForward: boolean } }).navigation?.canGoForward;
+  return (
+    <>
+      {parent && (
+        <a className="round" href={parent} aria-label={t("Back")} title={t("Back")} onClick={(ev) => {
+          if (!wasElsewhere()) return;
+          ev.preventDefault();
+          history.back();
+        }}><Icon name="back" /></a>
+      )}
+      {forward && <button type="button" className="round" aria-label={t("Forward")} title={t("Forward")} onClick={() => history.forward()}><Icon name="forward" /></button>}
+    </>
+  );
+}
+
+export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
   useEffect(() => {
     document.title = tabTitle(title, TAB);
     return () => {
@@ -97,20 +129,19 @@ export function PageHead({ trail, title, children }: { trail: string; title: str
     };
   }, [title]);
   return (
-    <>
-      <div className="trail">{trail}</div>
-      <div className="page-head">
-        <h1>{title}</h1>
-        {children && <div className="actions">{children}</div>}
-      </div>
-    </>
+    <div className="page-head">
+      <Steps />
+      <h1>{title}</h1>
+      {children && <div className="actions">{children}</div>}
+    </div>
   );
 }
 
 /** `reveal` fades the card in. Never set it on a card that can show an alert, a hold or a mismatch. */
-export function Card({ title, note, action, reveal, children }: { title: string; note?: ReactNode; action?: ReactNode; reveal?: boolean; children: ReactNode }) {
+/** `across`: its list of short lines takes several columns. */
+export function Card({ title, note, action, reveal, across, children }: { title: string; note?: ReactNode; action?: ReactNode; reveal?: boolean; across?: boolean; children: ReactNode }) {
   return (
-    <section className={reveal ? "card reveal" : "card"}>
+    <section className={`card${reveal ? " reveal" : ""}${across ? " across" : ""}`}>
       <div className="card-head">
         <h2>{title}</h2>
         {note && <span className="card-note">{note}</span>}
@@ -147,7 +178,7 @@ export function Banner({ icon, title, children, right }: { icon: IconName; title
 /** `still` is for counts of holds and alerts: they appear at once, with no motion. */
 export function Kpis({ items }: { items: [label: string, value: number, still?: boolean][] }) {
   return (
-    <dl className="kpis">
+    <dl className={items.length % 3 === 0 ? "kpis six" : "kpis"}>
       {items.map(([label, value, still]) => (
         <div className={still ? "card still" : "card"} key={label}>
           <dt>{label}</dt>
@@ -161,9 +192,21 @@ export function Kpis({ items }: { items: [label: string, value: number, still?: 
 export interface Column<T> {
   head: string;
   cell: (row: T) => ReactNode;
+  /** The words of this row to choose by, for a column that is worth narrowing. */
+  filter?: (row: T) => string | string[];
+  /** What the drop-down is called when the heading says more than the words do. */
+  filterName?: string;
 }
 
-export function Table<T>({ label, columns, rows, rowKey, alert, problem, empty }: {
+/** Shorter lists are read at a glance. */
+const FILTER_FROM = 5;
+const wordsOf = <T,>(c: Column<T>, row: T) => [c.filter!(row)].flat().filter(Boolean);
+
+/** The rows that fit every chosen word; `chosen` is by heading. */
+export const narrowed = <T,>(rows: T[], columns: Column<T>[], chosen: Record<string, string>) =>
+  rows.filter((row) => columns.every((c) => !c.filter || !chosen[c.head] || wordsOf(c, row).includes(chosen[c.head]!)));
+
+export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, empty, fixed }: {
   label: string;
   columns: Column<T>[];
   rows: T[];
@@ -172,16 +215,47 @@ export function Table<T>({ label, columns, rows, rowKey, alert, problem, empty }
   /** Rows with a problem state. Like alert rows, they appear at once. */
   problem?: (row: T) => boolean;
   empty: string;
+  /** Columns of the same width, so that two tables under each other stand in line. */
+  fixed?: boolean;
 }) {
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const filters = all.length < FILTER_FROM ? [] : columns.flatMap((c) => {
+    if (!c.filter) return [];
+    const words = [...new Set([...all.flatMap((r) => wordsOf(c, r)), ...(chosen[c.head] ? [chosen[c.head]!] : [])])].sort();
+    return words.length > 1 ? [{ head: c.head, name: c.filterName ?? c.head, words }] : [];
+  });
+  const rows = filters.length ? narrowed(all, columns, chosen) : all;
+  // A row on hold or with a problem is never hidden without a word.
+  const away = all.length - rows.length;
+  const badAway = away > 0 ? all.filter((r) => (alert?.(r) || problem?.(r)) && !rows.includes(r)).length : 0;
   // A long table is drawn in parts, so that the page answers at once. A row on hold or with a problem is never left out.
   const [limit, setLimit] = useState(MAX_ROWS);
   const shown = rows.filter((row, i) => i < limit || alert?.(row) || problem?.(row));
   useLongPage(shown.length > MAX_ROWS);
-  if (rows.length === 0) return <p className="empty">{empty}</p>;
+  if (all.length === 0) return <p className="empty">{empty}</p>;
   return (
     <>
-      <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
-        <table>
+      {filters.length > 0 && (
+        <div className="table-filters no-print" role="group" aria-label={t("Narrow the list")}>
+          {filters.map(({ head, name, words }) => (
+            <label key={head}>
+              {name}
+              <select value={chosen[head] ?? ""} onChange={(ev) => setChosen((c) => ({ ...c, [head]: ev.target.value }))}>
+                <option value="">{t("All")}</option>
+                {words.map((w) => <option key={w} value={w}>{w}</option>)}
+              </select>
+            </label>
+          ))}
+          <span role="status">
+            {away > 0 && t("{n} of {total} shown.", { n: rows.length, total: all.length })}{" "}
+            {badAway > 0 && <strong>{t(badAway === 1 ? "{n} row with a problem is hidden." : "{n} rows with a problem are hidden.", { n: badAway })}</strong>}
+          </span>
+          {away > 0 && <button type="button" className="link" onClick={() => setChosen({})}>{t("Show every row")}</button>}
+        </div>
+      )}
+      {rows.length === 0 && <p className="empty">{t("No row fits this choice.")}</p>}
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={label} hidden={rows.length === 0}>
+        <table className={fixed ? "fixed" : undefined}>
           <thead>
             <tr>{columns.map((c) => <th scope="col" key={c.head}>{c.head}</th>)}</tr>
           </thead>
@@ -244,7 +318,7 @@ export function Choice<V extends string>({ legend, name, options, value, onChang
 function CheckFailed({ caseRef }: { caseRef: string }) {
   return (
     <>
-      {caseRef && <PageHead trail={t("Records › {ref}", { ref: caseRef })} title={t("Case {ref}", { ref: caseRef })} />}
+      {caseRef && <PageHead title={t("Case {ref}", { ref: caseRef })} />}
       <Banner icon="pause" title={t("This case is stopped: its record did not pass the check")}>
         {t("A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.")}
       </Banner>
@@ -268,10 +342,10 @@ export function useLoad<T>(path: string): [Load<T>, () => void, () => Promise<vo
   useEffect(() => {
     let current = true;
     setLoad({ state: "loading" });
-    request<T>("GET", path).then(
+    countLoad(request<T>("GET", path).then(
       (data) => current && setLoad({ state: "ok", data }),
       (e) => current && setLoad({ state: "error", error: asApiError(e) }),
-    );
+    ));
     return () => {
       current = false;
     };

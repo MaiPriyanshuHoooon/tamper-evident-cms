@@ -128,7 +128,7 @@ function ConfirmCard({ item }: { item: Waiting }) {
 export function RevocationListsView({ role, data, onRefresh }: { role: Role; data: RevocationLists; onRefresh?: () => void }) {
   return (
     <>
-      <PageHead trail={t("Home")} title={t("Cancelled certificates")}>
+      <PageHead title={t("Cancelled certificates")}>
         <span>{t("Lists of cancelled DSCs, as the certifying authorities publish them")}</span>
       </PageHead>
       <div className="stack">

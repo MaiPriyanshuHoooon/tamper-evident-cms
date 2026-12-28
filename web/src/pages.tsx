@@ -15,7 +15,7 @@ export type Screen = (props: { me: Me; loc: Location }) => React.ReactNode;
 export function Refused({ title, children }: { title: string; children: string }) {
   return (
     <>
-      <PageHead trail={t("Home")} title={t("Not available")} />
+      <PageHead title={t("Not available")} />
       <Banner icon="ban" title={title}>{children}</Banner>
     </>
   );
@@ -24,7 +24,7 @@ export function Refused({ title, children }: { title: string; children: string }
 export function NotBuilt({ title }: { title: string }) {
   return (
     <>
-      <PageHead trail={t("Home")} title={title} />
+      <PageHead title={title} />
       <Card title={title}>
         <Note>{t("This screen is not built yet.")}</Note>
       </Card>

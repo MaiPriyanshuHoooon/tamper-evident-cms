@@ -121,7 +121,7 @@ function Incident({ incident }: { incident: LabIncident }) {
 export function LabAlertsView({ data, onChanged }: { data: LabAlerts; onChanged?: () => void }) {
   return (
     <>
-      <PageHead trail={t("Home › Alerts")} title={t("Alerts")}>
+      <PageHead title={t("Alerts")}>
         {onChanged && <button type="button" className="btn" onClick={onChanged}>{t("Refresh")}</button>}
       </PageHead>
       <div className="stack">
@@ -139,7 +139,7 @@ export function LabAlertsView({ data, onChanged }: { data: LabAlerts; onChanged?
             columns={[
               { head: t("Alert"), cell: (a) => `Alert ${a.no}` },
               { head: t("Time"), cell: (a) => <span className="mono">{formatDateTime(a.time)}</span> },
-              { head: t("What happened"), cell: (a) => <span className="status problem"><Icon name="warning" size={16} />{alertTitle(a.kind)}</span> },
+              { head: t("What happened"), cell: (a) => <span className="status problem"><Icon name="warning" size={16} />{alertTitle(a.kind)}</span>, filter: (a) => alertTitle(a.kind) },
               { head: t("Case"), cell: (a) => <span className="mono">{a.case_ref ? caseName(a.case_ref) : "–"}</span> },
             ]}
           />

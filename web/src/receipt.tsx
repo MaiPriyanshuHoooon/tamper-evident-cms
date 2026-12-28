@@ -79,7 +79,7 @@ export function ReceiptView({ data, block }: { data: Timeline; block?: number })
   return (
     <>
       <div className="no-print">
-        <PageHead trail={t("Records › Custody history › {ref}", { ref: data.case_ref })} title={t("Printed receipts")}>
+        <PageHead title={t("Printed receipts")}>
           <a className="btn" href={href("custody", data.case_ref)}>{t("Custody history")}</a>
           {shown && <button type="button" className="btn primary" onClick={() => window.print()}>{t("Print this receipt")}</button>}
         </PageHead>

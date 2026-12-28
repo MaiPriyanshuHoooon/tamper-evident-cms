@@ -33,7 +33,7 @@ describe("the two themes", () => {
   });
 
   it("starts light, and takes nothing but dark from the browser's memory", () => {
-    expect([null, "", "purple", "light", "dark"].map(themeOf)).toEqual(["light", "light", "light", "light", "dark"]);
+    expect([null, "", "purple", "light", "dark"].map((kept) => themeOf(kept))).toEqual(["light", "light", "light", "light", "dark"]);
   });
 
   it("is not used on paper", () => {

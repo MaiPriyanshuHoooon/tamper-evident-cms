@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import type { UsersPage } from "./api";
 import { Icon } from "./icons";
 import { ROLE_NAMES } from "./nav";
-import { RemindersPanel } from "./reminders";
 import { Status } from "./status";
+import { ProposeForm, ResetForm } from "./userChange";
 import { Banner, Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 /** What the server says a waiting change would do (api/lists.go): fixed words, joined by commas. */
@@ -25,14 +25,13 @@ const PERMISSIONS: [boolean, string][] = [
   [false, "View own activity log"],
 ];
 
-export function UsersView({ data, reminders }: { data: UsersPage; reminders?: ReactNode }) {
+export function UsersView({ data, children }: { data: UsersPage; children?: ReactNode }) {
   const waiting = data.waiting ?? [];
   const of = (id: string) => waiting.filter((w) => w.user_id === id);
   return (
     <>
-      <PageHead trail={t("Administration › Users")} title={t("Users")} />
-      {reminders}
-      <div className="columns">
+      <PageHead title={t("Users")} />
+      <div className="stack">
         <Card title={t("Users")} note={t("Every change needs two people")}>
           <Table
             label={t("Users")}
@@ -41,7 +40,7 @@ export function UsersView({ data, reminders }: { data: UsersPage; reminders?: Re
             rowKey={(u) => u.user_id}
             columns={[
               { head: t("Name"), cell: (u) => <strong>{u.name}</strong> },
-              { head: t("Role"), cell: (u) => (ROLE_NAMES[u.role] ? t(ROLE_NAMES[u.role]) : u.role) },
+              { head: t("Role"), cell: (u) => (ROLE_NAMES[u.role] ? t(ROLE_NAMES[u.role]) : u.role), filter: (u) => (ROLE_NAMES[u.role] ? t(ROLE_NAMES[u.role]) : u.role) },
               { head: t("DSC certificate"), cell: (u) => <span className="muted">{CERTIFICATE[of(u.user_id).some((w) => w.new_certificate) ? "change_proposed" : u.certificate === "none" ? "none" : "registered"]}</span> },
               {
                 head: t("Status"),
@@ -49,11 +48,13 @@ export function UsersView({ data, reminders }: { data: UsersPage; reminders?: Re
                   of(u.user_id).length ? <Status kind="waiting" label={t("Awaiting confirmation")} />
                   : u.active ? <Status kind="done" label={t("Active")} />
                   : <Status kind="waiting" label={t("Not active")} />,
+                filter: (u) => (of(u.user_id).length ? t("Awaiting confirmation") : u.active ? t("Active") : t("Not active")),
               },
             ]}
           />
         </Card>
-        <div className="stack">
+        {children && <div className="even">{children}</div>}
+        <div className="even">
           <Card title={t("Proposed changes")} note={waiting.length ? t("{n} awaiting confirmation", { n: waiting.length }) : undefined}>
             {!waiting.length && <p className="empty">{t("No change is awaiting confirmation.")}</p>}
             {waiting.map((p, i) => (
@@ -93,13 +94,13 @@ export function UsersView({ data, reminders }: { data: UsersPage; reminders?: Re
 
 export function UsersScreen() {
   const [load, retry] = useLoad<UsersPage>("/api/users");
-  return <Loaded load={load} retry={retry}>{(d) => <UsersView data={d} reminders={<RemindersPanel />} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <UsersView data={d}><ProposeForm users={d.users} /><ResetForm users={d.users} /></UsersView>}</Loaded>;
 }
 
 export function ActivityScreen() {
   return (
     <>
-      <PageHead trail={t("Account › My activity")} title={t("My activity")} />
+      <PageHead title={t("My activity")} />
       <Banner icon="ban" title={t("Not available to admin accounts")}>
         {t("Admin activity is stored on the Auditor server. It cannot be opened, edited or deleted from here.")}
       </Banner>

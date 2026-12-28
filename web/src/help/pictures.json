@@ -17,7 +17,9 @@
    [
     1,
     9.4,
-    86.2
+    86.2,
+    47,
+    4
    ]
   ]
  },
@@ -29,17 +31,6 @@
     4,
     29.9,
     61.1
-   ]
-  ]
- },
- "reminders": {
-  "width": 1168,
-  "height": 134,
-  "marks": [
-   [
-    1,
-    2.3,
-    24.6
    ]
   ]
  },
@@ -299,7 +290,7 @@
    ]
   ]
  },
- "custody": {
+ "custody-io": {
   "width": 1440,
   "height": 640,
   "marks": [
@@ -310,7 +301,7 @@
    ]
   ]
  },
- "printed-receipts": {
+ "printed-receipts-io": {
   "width": 1440,
   "height": 640,
   "marks": [
@@ -364,7 +355,7 @@
    ]
   ]
  },
- "find-cases": {
+ "find-cases-lab_manager": {
   "width": 1440,
   "height": 640,
   "marks": [

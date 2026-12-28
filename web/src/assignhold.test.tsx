@@ -3,7 +3,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { TeamLeadDashboard } from "./api";
-import { assignActions, pickKey, TeamLeadDashboardView } from "./dashboards";
+import { assignActions, pickKey, AssignView } from "./dashboards";
 
 const row = (case_ref: string, on_hold: boolean) => ({
   case_ref, title: "t", priority: "urgent" as const, accepted_at: "2026-12-08T13:14:00Z", on_hold,
@@ -18,7 +18,7 @@ const picks = { [pickKey("299/2026", "A")]: "sdas", [pickKey("904/2026", "A")]: 
 
 describe("Team Lead assignment of a case on hold", () => {
   it("shows the hold and lets no analyst be chosen", () => {
-    const html = renderToString(<TeamLeadDashboardView data={data} picks={picks} onPick={() => {}} />).replaceAll("<!-- -->", "");
+    const html = renderToString(<AssignView data={data} picks={picks} onPick={() => {}} />).replaceAll("<!-- -->", "");
     const [open, held] = [...html.matchAll(/<section class="card[^"]*">.*?<\/section>/gs)].map((s) => s[0]).filter((s) => /Case \d+\/2026/.test(s));
     expect(held).toContain("904/2026");
     expect(held).toMatch(/status problem.*On hold/s);

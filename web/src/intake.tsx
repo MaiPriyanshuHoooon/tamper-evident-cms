@@ -109,8 +109,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
 }) {
   const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }), error: errors[key] });
   return (
-    <div className="columns">
-      <div className="stack">
+    <div className="stack">
         <Card title={t("Case information")} note={t("All fields required")}>
           <div className="form">
             <Field label={t("Case reference")} {...field("case_ref")} set={fixedRef ? undefined : field("case_ref").set} required placeholder={t("Number/year")} />
@@ -156,8 +155,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
             </div>
           </div>
         </Card>
-      </div>
-      <div className="stack">
+      <div className="even">
         <Card title={t("Documents")}>
           <ul>
             {DOC_KINDS.map(([kind, name]) => (
@@ -632,7 +630,6 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   const files = start ? stillToAttach(stillAsked, docs, items, leftOut) : [];
   const wrong = start ? items.flatMap((i) => incomplete(i, docs, locks).map((problem) => t("Item {mark}: {label}", { mark: i.mark, label: problem }))) : [];
   const resent = start?.action === "case.resubmitted";
-  const trail = resent ? t("My cases") : t("Home › New case");
   const again = <AttachAgain files={files} onLeaveOut={(sha) => setLeftOut((all) => [...all, sha])} />;
   const errors = checked ? detailsFieldProblems(details) : {};
   const next = () => {
@@ -671,7 +668,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   return (
     // One form over three steps: it is signed or saved as a whole, so it counts as one for leaving (C12).
     <div data-unit className="whole">
-      <PageHead trail={step === 1 && !resent ? trail : `${trail} › ${details.case_ref}`} title={step === 1 ? t("Case details") : step === 2 ? t("Evidence items") : t("Review and sign")}>
+      <PageHead title={step === 1 ? t("Case details") : step === 2 ? t("Evidence items") : t("Review and sign")}>
         {savedAt && !signed && <span>{t("Draft saved {time}", { time: savedAt })}</span>}
         <SaveDraft signed={signed} act={save} resetKey={JSON.stringify(draftBody(details, draftItems, docs))} />
         {step === 1 ? (

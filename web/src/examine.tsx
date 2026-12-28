@@ -110,7 +110,7 @@ function Imaging({ data, item, form, set, onDone }: Step) {
   const differ = action?.action === "item.mismatch";
   const drop = (key: keyof Images) => () => set({ ...form, images: { ...form.images, [item.mark]: { ...images, [key]: undefined } } });
   return (
-    <div className="form one">
+    <div className="form">
       <FilePick label={t("Read the image of item {mark}", { mark: item.mark })} read={readFingerprint} files={images.image ? [images.image] : []} onPicked={pick("image")} onRemove={drop("image")} />
       <FilePick label={t("Read the image of item {mark} again, after verification", { mark: item.mark })} read={readFingerprint} files={images.verified ? [images.verified] : []} onPicked={pick("verified")} onRemove={drop("verified")} />
       <Note>{t("The signing program fingerprints each file on this computer. The images are not sent to the server.")}</Note>
@@ -135,7 +135,7 @@ function Report({ data, item, form, set, shown, onShow, onDone }: Step) {
   const errors = reportErrors(item.mark, report, item.reopened);
   const see = (key: string) => (shown ? errors[`${item.mark}.${key}`] : undefined);
   return (
-    <div className="form one" data-form>
+    <div className="form" data-form>
       <FilePick label={t("Attach the report of item {mark}", { mark: item.mark })} files={report.report ? [report.report] : []} error={see("report")} onPicked={(f) => change({ report: f })} onRemove={() => change({ report: undefined })} />
       <FilePick label={t("Attach the tool's log for item {mark}", { mark: item.mark })} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} onRemove={() => change({ log: undefined })} />
       <Field label={t("Tool used")} value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
@@ -157,7 +157,7 @@ function Reseal({ data, item, form, set, shown, onShow, onDone }: Step) {
   const errors = resealErrors(item.mark, item.seal_no, reseal);
   const see: Errors = shown ? errors : {};
   return (
-    <div className="form one" data-form>
+    <div className="form" data-form>
       <Field label={t("New seal number")} value={reseal.seal} set={(seal) => change({ seal })} className="mono" error={see[`${item.mark}.seal`]} />
       <FilePick label={t("Attach the impression of the new seal of item {mark}", { mark: item.mark })} files={reseal.impression ? [reseal.impression] : []}
         error={see[`${item.mark}.impression`]} onPicked={(impression) => change({ impression })} onRemove={() => change({ impression: undefined })} />
@@ -228,7 +228,7 @@ export function WorkView({ data, form, set, shown, onShow, said = {}, onDone = (
   const items = data.items.filter((i) => i.mine);
   return (
     <>
-      <PageHead trail={t("Examinations › {ref}", { ref: data.case_ref })} title={t("Examination · Case {ref}", { ref: data.case_ref })}>
+      <PageHead title={t("Examination · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}

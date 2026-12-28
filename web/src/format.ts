@@ -17,6 +17,9 @@ export function formatDateTime(iso: string): string {
   return `${two(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`;
 }
 
+/** The time in IST as a `datetime-local` field writes it: `2026-12-09T11:47:12`. */
+export const istLocal = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 19);
+
 /** The last day, in IST, of a period that ends just before `until`: `08 Jan 2027`. */
 export const lastDay = (until: string) => formatDateTime(new Date(Date.parse(until) - 1000).toISOString()).slice(0, 11);
 

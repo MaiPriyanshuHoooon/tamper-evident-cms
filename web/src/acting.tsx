@@ -29,7 +29,7 @@ function AppointForm({ users }: { users: Users }) {
   const complete = acting.some((u) => u.user_id === form.user_id) && form.for && form.from && form.to;
   return (
     <Card title={t("Appoint an acting officer")} note={t("A second officer confirms it")}>
-      <div className="form">
+      <div className="form four">
         <label className="field">
           {t("Officer who is away")}
           <select value={form.for} onChange={(ev) => set({ ...form, for: ev.target.value })}>
@@ -83,7 +83,7 @@ export function ActingView({ role, data, users }: { role: Role; data: Acting; us
   const admin = role === "super_admin";
   return (
     <>
-      <PageHead trail={t("Home")} title={t("Acting officers")} />
+      <PageHead title={t("Acting officers")} />
       <div className="stack">
         <Card title={t("Appointments in force or to come")}>
           <Table
@@ -102,7 +102,7 @@ export function ActingView({ role, data, users }: { role: Role; data: Acting; us
           <Note>
             {admin
               ? t("An early end takes effect when a second officer confirms it.")
-              : t("A proposal that waits for you is under Waiting for your signature, on your first page.")}
+              : t("A proposal that waits for you is in the bell at the top of the page.")}
           </Note>
         </Card>
         {!!data.waiting?.length && (

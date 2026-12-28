@@ -14,7 +14,7 @@ import { hasUnsaved, markSaved, markTyped, mayLeave } from "./leave";
 import { ClockRecordsView } from "./clockRecords";
 import { MaintenancePageView, MaintenanceView } from "./maintenance";
 import { ActionButton, settled, shownState, type Outcome } from "./motion";
-import { Layout } from "./ui";
+import { Layout, parentOf } from "./ui";
 import { pickedUser, ProposeForm } from "./userChange";
 import { SignButton } from "./sign";
 import { CosignView, refreshTick } from "./waiting";
@@ -22,7 +22,7 @@ import { AUDITOR_SCREENS } from "./auditor/screens";
 import type { Role } from "./api";
 import { entries, href, MENUS } from "./nav";
 import { SCREENS } from "./screens";
-import { tabTitle, TopBar } from "./ui";
+import { tabTitle } from "./ui";
 
 vi.mock("./signer", async (actual) => ({
   ...(await actual<typeof import("./signer")>()),
@@ -372,7 +372,12 @@ describe("C15: the menu and the top bar", () => {
   });
 
   it("lead to Help", () => {
-    expect(html(<TopBar me={me} />)).toContain(`href="${href("help")}"`);
+    expect(html(<Layout me={me} active="dashboard"><p /></Layout>)).toContain(`href="${href("help")}"`);
+  });
+
+  it("lead Back to the page that a case page belongs to", () => {
+    expect(["#/case-items/7%2F2026", "#/return/7%2F2026", "#/receipt/7%2F2026", "#/incoming/7%2F2026", "#/cosign/4", "#/incoming", "#/help/x", ""].map(parentOf))
+      .toEqual(["#/priority", "#/collect", "#/custody/7%2F2026", "#/incoming", "#/", null, null, null]);
   });
 
   it("keeps the return of items under the dashboard, where the items to collect are", () => {

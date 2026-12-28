@@ -10,7 +10,7 @@ import { ROLE_NAMES } from "./nav";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
 import { awaitingAuditor } from "./status";
 import { sign } from "./signer";
-import { Card, Choice, Loaded, Note, useLoad } from "./ui";
+import { Card, Choice, Note } from "./ui";
 
 export interface UserForm {
   user_id: string;
@@ -173,9 +173,4 @@ export function ResetForm({ users }: { users?: UsersPage["users"] }) {
       </div>
     </Card>
   );
-}
-
-export function ProposeUser() {
-  const [load, retry] = useLoad<UsersPage>("/api/users");
-  return <Loaded load={load} retry={retry}>{(d) => <><ProposeForm users={d.users} /><ResetForm users={d.users} /></>}</Loaded>;
 }

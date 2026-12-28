@@ -1,13 +1,13 @@
 import { t, tx } from "./text";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, setCsrfToken, signOut, type AccountChange, type ApiError, type Me } from "./api";
+import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, setCsrfToken, signOut, type ApiError, type Me } from "./api";
 import { isSigning } from "./busy";
-import { formatDateTime, lastDay } from "./format";
+import { lastDay } from "./format";
 import { newCaseTyped } from "./intake";
 import { hasUnsaved, markSaved, mayLeave } from "./leave";
 import { MaintenanceStrip } from "./maintenance";
-import { withTransition } from "./motion";
-import { ROLE_NAMES, type PageId } from "./nav";
+import { firstPage, withTransition } from "./motion";
+import { notePageChange, ROLE_NAMES, type PageId } from "./nav";
 import { resolve, type Screen } from "./pages";
 import { SCREENS } from "./screens";
 import { FirstPasswordPage } from "./firstPassword";
@@ -42,12 +42,6 @@ export async function endedSession(newCase: boolean, typed = false): Promise<str
   const lost = lostWords(newCase, typed);
   return [t("Your sign-in has ended. Sign in again."), lost, await lockToken()].filter(Boolean).join(" ");
 }
-
-const RESET_DONE = {
-  password: "Your password was reset on {at} IST",
-  authenticator: "Your authenticator was reset on {at} IST",
-  both: "Your password and authenticator was reset on {at} IST",
-};
 
 export const tokenWords: Record<TokenEnd, string> = {
   removed: "Your DSC token was removed, so you are signed out. Sign in again.",
@@ -113,7 +107,7 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
   }
   const { active, body } = resolve(session.me, hash, screens);
   return (
-    <Layout me={session.me} active={active} onSignOut={onSignOut}>
+    <Layout me={session.me} active={active} onSignOut={onSignOut} accountsOnly={accountsOnly}>
       {signOutError && <Banner icon="warning" title={t("You are still signed in")}>{signOutError}</Banner>}
       {session.me.acting && (
         <Note icon="userCheck">
@@ -122,42 +116,10 @@ export function AppView({ session, hash, onSignedIn, onSignOut, signOutError, sc
         </Note>
       )}
       <MaintenanceStrip role={session.me.role} />
-      {accountChanges(session.me).map((c) => (
-        <Note key={c.block ?? c.at} icon="userCheck">
-          {c.reset
-            ? t(RESET_DONE[c.reset], { at: formatDateTime(c.at) })
-            : t("Your account was changed on {at} IST: role {role}, {state}", { at: formatDateTime(c.at), role: t(ROLE_NAMES[c.role]), state: c.active ? t("active") : t("deactivated") })}
-          {c.block && ` ${t("(ledger block #{n})", { n: c.block })}`}.{" "}
-          {c.new_cert && <>{tx("Your certificate was replaced. New SHA-256 fingerprint: {sha}.", { sha: <span className="mono">{c.new_cert}</span> })}{" "}</>}
-          {t("Proposed by {proposer}, confirmed by {confirmer}. If you did not expect this, tell the Auditor.", { proposer: c.proposed_by, confirmer: c.confirmed_by })}
-        </Note>
-      ))}
-      {secretsChanged(session.me).map((c) => (
-        <Note key={`${c.at} ${c.factor}`} icon="userCheck">
-          {t(c.factor === "password" ? "Your password was changed on {at} IST{block}. If you did not do this, tell the Auditor." : "Your authenticator device was changed on {at} IST{block}. If you did not do this, tell the Auditor.",
-            { at: formatDateTime(c.at), block: c.block ? ` ${t("(ledger block #{n})", { n: c.block })}` : "" })}
-        </Note>
-      ))}
       {session.me.list_warning && <Banner icon="warning" title={t("The list of cancelled certificates is old")}>{session.me.list_warning}</Banner>}
       {body}
     </Layout>
   );
-}
-
-/** What the officer set anew alone since the sign-in before, the newest first. */
-function secretsChanged(me: Me): { factor: "password" | "authenticator"; at: string; block?: number }[] {
-  return JSON.parse(me.secrets_changed ?? "[]");
-}
-
-/** The changes of the officer's account that /api/me tells, the newest first. */
-function accountChanges(me: Me): AccountChange[] {
-  if (!me.account_changed_at) return [];
-  const newest = {
-    block: me.account_changed_block, at: me.account_changed_at, role: me.account_changed_role!, active: me.account_changed_active === "true",
-    reset: me.account_changed_reset, new_cert: me.account_changed_new_cert, proposed_by: me.account_changed_proposed_by!,
-    confirmed_by: me.account_changed_confirmed_by!,
-  };
-  return [newest, ...(JSON.parse(me.account_changes_earlier ?? "[]") as AccountChange[])];
 }
 
 /**
@@ -203,6 +165,7 @@ export function changePage(shown: string, win: Page, show: (hash: string) => voi
   // The answer of a signing is shown on the page that started it, so that page stays.
   if (isSigning() || !mayLeave((q) => win.confirm(q))) return win.history.pushState(null, "", shown || "#");
   markSaved();
+  notePageChange();
   show(next);
 }
 
@@ -292,6 +255,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
   useEffect(() => {
     if (!signedInNow) {
       focused.current = null;
+      firstPage(true);
       return;
     }
     followPage(document, focused.current, hash);

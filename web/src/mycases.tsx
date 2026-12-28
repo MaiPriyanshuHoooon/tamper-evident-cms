@@ -58,22 +58,8 @@ export function MyCasesView({ cases, drafts, onDeleted = () => {} }: { cases: Ro
   const returned = new Set(cases.filter((c) => c.status === "rejected").map((c) => c.case_ref));
   return (
     <>
-      <PageHead trail={t("Home › My cases")} title={t("My cases")} />
+      <PageHead title={t("My cases")} />
       <div className="stack">
-        <Card title={t("Saved drafts")} note={t("Not signed, so not yet part of the record")}>
-          <Table
-            label={t("Saved drafts")}
-            empty={t("You have no saved draft.")}
-            rows={drafts.filter((d) => !returned.has(d.case_ref))}
-            rowKey={(d) => d.id}
-            columns={[
-              { head: t("Case reference"), cell: (d) => <span className="mono">{d.case_ref || t("Not entered")}</span> },
-              { head: t("Saved (IST)"), cell: (d) => formatDateTime(d.saved_at) },
-              { head: t("Open"), cell: (d) => <a href={href("new-case", d.id)}>{t("Open draft")}<span className="sr-only"> {d.case_ref}</span></a> },
-              { head: t("Delete"), cell: (d) => <DeleteDraft draft={d} onDeleted={onDeleted} /> },
-            ]}
-          />
-        </Card>
         <Card title={t("My cases")}>
           <Table
             label={t("My cases")}
@@ -85,7 +71,7 @@ export function MyCasesView({ cases, drafts, onDeleted = () => {} }: { cases: Ro
               { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
               { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
               dueColumn<Row>(),
-              { head: t("Status"), cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
+              { head: t("Status"), cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} />, filter: (c) => caseStatus(c.status, c.on_hold).label },
               {
                 head: t("Next step"),
                 cell: (c) => {
@@ -93,6 +79,20 @@ export function MyCasesView({ cases, drafts, onDeleted = () => {} }: { cases: Ro
                   return step ? <a href={href("my-cases", c.case_ref)}>{t(step)}<span className="sr-only"> {c.case_ref}</span></a> : "—";
                 },
               },
+            ]}
+          />
+        </Card>
+        <Card title={t("Saved drafts")} note={t("Not signed, so not yet part of the record")}>
+          <Table
+            label={t("Saved drafts")}
+            empty={t("You have no saved draft.")}
+            rows={drafts.filter((d) => !returned.has(d.case_ref))}
+            rowKey={(d) => d.id}
+            columns={[
+              { head: t("Case reference"), cell: (d) => <span className="mono">{d.case_ref || t("Not entered")}</span> },
+              { head: t("Saved (IST)"), cell: (d) => formatDateTime(d.saved_at) },
+              { head: t("Open"), cell: (d) => <a href={href("new-case", d.id)}>{t("Open draft")}<span className="sr-only"> {d.case_ref}</span></a> },
+              { head: t("Delete"), cell: (d) => <DeleteDraft draft={d} onDeleted={onDeleted} /> },
             ]}
           />
         </Card>
@@ -156,12 +156,12 @@ function One({ me, caseRef }: { me: Me; caseRef: string }) {
   return (
     <Loaded load={load} retry={retry}>
       {(d) => {
-        if (d.on_hold) return <><PageHead trail={t("My cases")} title={t("Case {ref}", { ref: d.case_ref })} /><HeldBanner /></>;
+        if (d.on_hold) return <><PageHead title={t("Case {ref}", { ref: d.case_ref })} /><HeldBanner /></>;
         if (d.status === "rejected") return <Resend me={me} record={d} />;
         if (correctable(d) && d.registration.mine) {
           return (
             <>
-              <PageHead trail={t("My cases › {ref}", { ref: d.case_ref })} title={t("Correct a record · Case {ref}", { ref: d.case_ref })}><span>{d.title}</span></PageHead>
+              <PageHead title={t("Correct a record · Case {ref}", { ref: d.case_ref })}><span>{d.title}</span></PageHead>
               <Correction data={d} which="registration" />
               <CorrectionsCard data={d} />
             </>

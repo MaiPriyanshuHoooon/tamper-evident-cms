@@ -5,7 +5,7 @@
 import { t } from "./text";
 import { useState } from "react";
 import { request, type Role } from "./api";
-import { formatDateTime } from "./format";
+import { formatDateTime, istLocal } from "./format";
 import { AuditorKeysCard } from "./keys";
 import { ActionButton, type Outcome } from "./motion";
 import type { Screen } from "./pages";
@@ -220,18 +220,23 @@ function Commands({ window: w }: { window: WindowRecord }) {
   );
 }
 
-const NOTHING = { what: "", workers: "", versions: "", from: "", until: "" };
+const MINUTE_MS = 60_000;
+/** The window starts in a quarter of an hour, because the Lab Manager signs before the start, and lasts one hour. */
+const proposed = (now = Date.now()) => ({
+  what: "", workers: "", versions: "",
+  from: istLocal(new Date(now + 15 * MINUTE_MS)).slice(0, 16), until: istLocal(new Date(now + 75 * MINUTE_MS)).slice(0, 16),
+});
 
 /** A `datetime-local` value is a time in IST. */
 const ist = (local: string) => (local ? `${local}:00+05:30` : "");
 
 function NewWindow() {
-  const [f, setF] = useState(NOTHING);
+  const [f, setF] = useState(() => proposed());
   const leave = useLeaveSignal();
   const complete = FIELDS.every(([name, , , required]) => !required || f[name].trim() !== "");
   return (
     <Card title={t("Open a maintenance window")} note={t("The Auditor signs first, then the Lab Manager, before the planned start")}>
-      <form className="form one" onSubmit={(e) => e.preventDefault()}>
+      <form className="form" onSubmit={(e) => e.preventDefault()}>
         {FIELDS.map(([name, label, type, required]) => (
           <label key={name} className="field">
             <span>{t(label)}</span>
@@ -268,7 +273,7 @@ export function MaintenancePageView({ window: w, windows, onChanged }: {
   const [ending, setEnding] = useState(false);
   return (
     <>
-      <PageHead trail={t("Oversight › Maintenance")} title={t("Maintenance window")}>
+      <PageHead title={t("Maintenance window")}>
         {onChanged && <button type="button" className="btn" onClick={() => { setEnding(false); onChanged(); }}>{t("Refresh")}</button>}
       </PageHead>
       <div className="stack">

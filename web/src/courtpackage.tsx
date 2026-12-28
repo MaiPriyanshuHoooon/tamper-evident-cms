@@ -54,7 +54,7 @@ export function CourtPackageView({ record }: { record: CaseRecord }) {
   const offered = released && !record.on_hold;
   return (
     <>
-      <PageHead trail={t("Court packages › {ref}", { ref })} title={t("Court package · Case {ref}", { ref })}>
+      <PageHead title={t("Court package · Case {ref}", { ref })}>
         {offered && (
           <a className="btn primary" href={`/api/cases/court-package${query}`}>
             <Icon name="file" size={16} />
@@ -66,7 +66,7 @@ export function CourtPackageView({ record }: { record: CaseRecord }) {
       {!released && !record.on_hold && (
         <Banner icon="clock" title={t("No court package yet")}>{t("A court package is made after the reports of the case are released.")}</Banner>
       )}
-      <div className="columns">
+      <div className="stack">
         <Card title={t("Contents")} note={t("Checked again at every export")}>
           <Table
             label={t("Contents")}
@@ -80,7 +80,7 @@ export function CourtPackageView({ record }: { record: CaseRecord }) {
           />
           <Note>{t("The check program, cms-verify, is not inside the ZIP file. The court or the defence gets it separately.")}</Note>
         </Card>
-        <div className="stack">
+        <div className="even three">
           <Card title={t("Law that applies")}>
             <dl className="pairs">
               <dt>{t("Law")}</dt>
@@ -110,6 +110,7 @@ export function CourtPackageView({ record }: { record: CaseRecord }) {
           </Card>
         </div>
       </div>
+      <div className="gap" />
       <Card title={certificate} note={t("Draft, to be looked at by a law officer")}>
         <Note>
           {t("The certificate is filled in from the signed records. What the records do not state is left marked for the person who signs.")}
@@ -130,5 +131,5 @@ function CourtPackage({ caseRef }: { caseRef: string }) {
 }
 
 export function CourtPackageScreen({ caseRef }: { caseRef: string }) {
-  return caseRef ? <CourtPackage caseRef={caseRef} /> : <FindCase page="court-packages" trail={t("Court packages")} title={t("Court packages")} />;
+  return caseRef ? <CourtPackage caseRef={caseRef} /> : <FindCase page="court-packages" title={t("Court packages")} />;
 }

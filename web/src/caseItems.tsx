@@ -183,7 +183,7 @@ function Decision({ data, item, form, set }: { data: CaseRecord; item: CaseItem;
 export function CaseItemsView({ data, form, set }: { data: CaseRecord; form: ItemsForm; set: (f: ItemsForm) => void }) {
   return (
     <>
-      <PageHead trail={t("Dashboard › {ref}", { ref: data.case_ref })} title={t("Items · Case {ref}", { ref: data.case_ref })}>
+      <PageHead title={t("Items · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}

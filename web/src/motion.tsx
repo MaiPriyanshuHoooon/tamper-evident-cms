@@ -10,17 +10,21 @@ import { markSaved } from "./leave";
 
 export function reducedMotion(): boolean {
   // With no browser to ask, show the finished state.
-  return typeof window === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return typeof window === "undefined" || !window.matchMedia || window.document?.documentElement?.dataset?.motion === "less" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 const COUNT_MS = 500;
+/** On the first page after the sign-in things arrive with motion. A change of page only cross-fades: more than that flickers. */
+const FIRST = "first-page";
+export const firstPage = (on: boolean) => document.documentElement.classList.toggle(FIRST, on);
+const laterPage = () => typeof document !== "undefined" && !document.documentElement?.classList.contains(FIRST);
 
 /** The visible number may count up; screen readers get the true value from the start. */
 export function Count({ to }: { to: number }) {
-  const [shown, setShown] = useState(() => (reducedMotion() ? to : 0));
+  const [shown, setShown] = useState(() => (reducedMotion() || laterPage() ? to : 0));
   useEffect(() => {
     // The table's layout effect has run by now, so a long page is already marked.
-    if (reducedMotion() || longPage()) return setShown(to);
+    if (reducedMotion() || longPage() || laterPage()) return setShown(to);
     const start = performance.now();
     let frame = 0;
     const step = (now: number) => {
@@ -86,10 +90,32 @@ export function useLongPage(long: boolean) {
 
 const longPage = () => typeof document !== "undefined" && !!document.documentElement?.classList.contains(LONG);
 
+let loads = 0;
+/** Counts what a page still reads, so that a change of page can wait for it. */
+export function countLoad(read: Promise<unknown>) {
+  loads++;
+  const done = () => void loads--;
+  read.then(done, done);
+}
+
+const WAIT_MS = 400;
+/** Until nothing is read any more, twice in a row: one answer can ask for the next. The old page stays on the screen meanwhile. */
+async function pageRead() {
+  const end = performance.now() + WAIT_MS;
+  for (let still = 0; still < 2 && performance.now() < end; ) {
+    await new Promise((r) => setTimeout(r, 12));
+    still = loads === 0 ? still + 1 : 0;
+  }
+}
+
 /** Changes page with a short cross-fade where the browser can; otherwise at once. */
 export function withTransition(update: () => void) {
+  document.documentElement?.classList.remove(FIRST);
   if (reducedMotion() || !document.startViewTransition || document.querySelectorAll("tbody tr").length > MAX_ROWS) return update();
-  running = document.startViewTransition(() => flushSync(update));
+  running = document.startViewTransition(() => {
+    flushSync(update);
+    return pageRead();
+  });
   running.ready.catch((e: Error) => {
     // The browser skips a transition when another starts, the tab is hidden or it is ended above. The page has still changed.
     if (e.name !== "AbortError" && e.name !== "InvalidStateError") throw e;

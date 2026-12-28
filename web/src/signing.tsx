@@ -70,7 +70,7 @@ export function ReceiveView({ data, seen, onSeen }: { data: Receiving; seen: See
   const of = (mark: string) => seen[mark] ?? NOT_SEEN;
   return (
     <>
-      <PageHead trail={t("Examinations › {ref}", { ref: data.case_ref })} title={t("Receive items · Case {ref}", { ref: data.case_ref })}>
+      <PageHead title={t("Receive items · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title} · {t("priority {priority}", { priority: t(data.priority) })}</span>
       </PageHead>
       {(items.length > 0 || data.items.length === 0) && <Card title={t("Items handed to you")} note={t("Handed over by {name}", { name: data.handed_over_by })}>
@@ -146,15 +146,15 @@ export function ReturnView({ data, form, set }: { data: Returning; form: Receipt
   const wrong = data.items.some((i) => seenDiffers(i.seal_no, of(i.mark)) || form.condition[i.mark] === "different");
   return (
     <>
-      <PageHead trail={t("Items to collect › {ref}", { ref: data.case_ref })} title={t("Return of items · Case {ref}", { ref: data.case_ref })}>
+      <PageHead title={t("Return of items · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title} · {t("report released {time}", { time: formatDateTime(data.released_at) })}</span>
       </PageHead>
       <ol className="stepper">
         <li className="done"><b aria-hidden="true"><Icon name="check" size={13} /></b>{t("Step 11: re-sealed by the laboratory")}</li>
         <li className="on" aria-current="step"><b aria-hidden="true">12</b>{t("Step 12: sign for the items")}</li>
       </ol>
-      <div className="columns">
-        <div className="stack">
+      <div className="stack">
+        <div className={data.items.length > 1 ? "even" : "stack"}>
           {data.items.length === 0 && <Card title={t("Items to be returned")}><p className="empty">{t("No item is waiting to be collected.")}</p></Card>}
           {data.items.map((i) => (
             <Card key={i.mark} title={t("Step 11 · Item {mark} as re-sealed", { mark: i.mark })} note={t("Re-sealed by {name}", { name: i.resealed_by })}>
@@ -169,7 +169,7 @@ export function ReturnView({ data, form, set }: { data: Returning; form: Receipt
           ))}
         </div>
         <Card title={t("Step 12 · Your receipt")}>
-          <div className="form one">
+          <div className="form">
             <label className="field">
               {t("Handed over by")}
               <input value={form.by} onChange={(ev) => set({ ...form, by: ev.target.value })} />
@@ -185,7 +185,7 @@ export function ReturnView({ data, form, set }: { data: Returning; form: Receipt
                   onChange={(c) => set({ ...form, condition: { ...form.condition, [i.mark]: c } })} options={[["as_described", "As described"], ["different", "Different"]]} />
               </div>
             ))}
-            <label className="confirm">
+            <label className="confirm wide">
               <input type="checkbox" checked={form.confirmed} onChange={(ev) => set({ ...form, confirmed: ev.target.checked })} />
               {t(data.items.length === 1 ? "I have received the item with the laboratory seal intact." : "I have received the items with the laboratory seal intact.")}
             </label>

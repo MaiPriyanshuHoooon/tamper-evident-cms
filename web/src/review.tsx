@@ -82,7 +82,7 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
     `/api/cases/file?case=${encodeURIComponent(data.case_ref)}&mark=${encodeURIComponent(mark)}&kind=${kind}`;
   return (
     <>
-      <PageHead trail={`${t(s.title)} › ${data.case_ref}`} title={t("{stage} · Case {ref}", { stage: t(s.title), ref: data.case_ref })}>
+      <PageHead title={t("{stage} · Case {ref}", { stage: t(s.title), ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}
@@ -125,7 +125,7 @@ export function ReviewView({ data, stage, form, set, shown, onShow }: {
           </Note>
         )}
         {!data.on_hold && held.length === 0 && (
-          <div className="columns">
+          <div className="even">
             <Card title={t("Approve")}>
               <Note icon="usb">{t("You sign the list above: each item with its report, or as not examined.")}</Note>
               {keeps.length > 0 && (

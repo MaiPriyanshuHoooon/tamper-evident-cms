@@ -63,7 +63,7 @@ export function AnalystChangeView({ data, analysts, forms, set }: {
 }) {
   return (
     <>
-      <PageHead trail={t("Team › {ref}", { ref: data.case_ref })} title={t("Change of analyst · Case {ref}", { ref: data.case_ref })}>
+      <PageHead title={t("Change of analyst · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}
@@ -137,7 +137,7 @@ export function ResealNamingView({ data, analysts, form, set }: {
   const body = resealAssignedData(form);
   return (
     <>
-      <PageHead trail={t("Team › {ref}", { ref: data.case_ref })} title={t("Re-sealing · Case {ref}", { ref: data.case_ref })}>
+      <PageHead title={t("Re-sealing · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
       {data.on_hold && <HeldBanner />}
@@ -209,6 +209,7 @@ export function TeamView({ data }: { data: TeamLeadDashboard }) {
       {(data.reseal?.length ?? 0) > 0 && (
         <Card title={t("Released cases to be re-sealed")}>
           <Table
+            fixed
             label={t("Released cases to be re-sealed")}
             empty=""
             rows={data.reseal ?? []}

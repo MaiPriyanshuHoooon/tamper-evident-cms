@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ActivityScreen, UsersView } from "./admin";
 import type { AnalystDashboard, IoDashboard, LabManagerDashboard, TeamLeadDashboard, UsersPage } from "./api";
-import { AnalystDashboardView, assignActions, IoDashboardView, LabManagerDashboardView, pickKey, TeamLeadDashboardView } from "./dashboards";
+import { AnalystDashboardView, assignActions, IoDashboardView, LabManagerDashboardView, pickKey, AssignView } from "./dashboards";
 
 const now = new Date("2026-12-09T05:00:00Z");
 const io: IoDashboard = {
@@ -91,7 +91,7 @@ describe("Team Lead assignment (FR-DASH-01)", () => {
 
   it("cannot sign before an analyst is chosen", () => {
     const data: TeamLeadDashboard = { awaiting_assignment: 2, in_examination: 0, awaiting_review: 0, returned: 0, analysts: [], assign };
-    expect(renderToString(<TeamLeadDashboardView data={data} picks={{}} onPick={() => {}} />)).toMatch(/<button[^>]*disabled/);
+    expect(renderToString(<AssignView data={data} picks={{}} onPick={() => {}} />)).toMatch(/<button[^>]*disabled/);
   });
 });
 

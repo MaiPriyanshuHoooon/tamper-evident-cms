@@ -59,5 +59,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [057](ADR-057-heads-of-the-auditors-log-on-the-main-server.md) | The main server keeps the heads of the Auditor's log and alerts | Proposed 2026-12-26 |
 | [058](ADR-058-screens-in-english-only.md) | The screens in English only; supersedes 055 | Accepted 2026-12-28 |
 | [059](ADR-059-two-themes-and-the-sangrah-look.md) | A light and a dark theme, after SANGRAH | Accepted 2026-12-28 |
+| [060](ADR-060-one-frame-for-every-role.md) | One frame for every role: the bell, the search from anywhere, Settings, even cards | Accepted 2026-12-29 |
 
 Template: copy any ADR and keep the four headings.

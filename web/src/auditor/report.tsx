@@ -203,7 +203,7 @@ export const ReportPage: Screen = () => {
   return (
     <>
       <div className="no-print">
-        <PageHead trail={t("Oversight › Audit reports")} title={t("Audit reports")}>
+        <PageHead title={t("Audit reports")}>
           <span>{t("What the Auditor server stored about a period of at most one year.")}</span>
         </PageHead>
       </div>

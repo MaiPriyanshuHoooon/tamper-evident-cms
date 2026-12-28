@@ -12,7 +12,7 @@ export type PageId =
   | "examinations" | "reports"
   | "checks" | "ledger" | "incident" | "maintenance" | "time-comparison" | "audit-log" | "verify" | "audit-reports"
   | "users" | "roles" | "health" | "backups" | "activity"
-  | "receipt" | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting" | "help" | "search";
+  | "receipt" | "receive" | "return" | "cosign" | "case-items" | "revocation-lists" | "acting" | "help" | "settings" | "search";
 
 export interface MenuEntry {
   page: PageId;
@@ -83,6 +83,7 @@ const ACTING: Partial<Record<Role, MenuEntry[]>> = {
 
 /** Every officer has Help, shown below the own menu. */
 export const HELP: MenuEntry = e("help", "Help", "help");
+export const SETTINGS: MenuEntry = e("settings", "Settings", "settings");
 
 /** `acted` is the role the officer acts in now, if any. */
 export function menuFor(role: Role, acted?: Role): MenuRow[] {
@@ -96,13 +97,13 @@ export const homePage = (role: Role): PageId => entries(role)[0]?.page ?? "dashb
 /** Pages reached from a screen rather than from the menu, and the menu entry they sit under. */
 export const UNDER: Partial<Record<PageId, { role: Role; menu: PageId }>> = {
   receive: { role: "analyst", menu: "examinations" },
-  return: { role: "io", menu: "dashboard" },
-  "case-items": { role: "lab_manager", menu: "dashboard" },
+  return: { role: "io", menu: "collect" },
+  "case-items": { role: "lab_manager", menu: "priority" },
   incident: { role: "auditor", menu: "alerts" },
 };
 
 export function canOpen(role: Role, page: PageId, acted?: Role): boolean {
-  if (page === "help") return true;
+  if (page === "help" || page === "settings") return true;
   // Every role that signs may be asked for a signature. The Super Admin confirms nothing (FR-ADM-04).
   if (page === "cosign") return role !== "super_admin";
   // A receipt is printed from the custody history, so by whoever has that page (F4.22).
@@ -114,6 +115,12 @@ export interface Location {
   page: PageId | "";
   ref: string;
 }
+
+let moves = 0;
+/** Told by the frame at every change of page. */
+export const notePageChange = () => void moves++;
+/** Whether this tab was on another page of the system before, so that the browser can go back to it. */
+export const wasElsewhere = () => moves > 0;
 
 /** `#/custody/318%2F2026` is page `custody`, case `318/2026`. */
 export function parseHash(hash: string): Location {

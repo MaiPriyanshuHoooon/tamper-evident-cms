@@ -107,7 +107,7 @@ export function SearchView() {
   };
   return (
     <>
-      <PageHead trail={t("Records › Find cases")} title={t("Find cases")} />
+      <PageHead title={t("Find cases")} />
       <div className="stack">
         <Card title={t("Search")} note={t("Among the cases that you may open")}>
           <form className="form" role="search" onSubmit={search}>

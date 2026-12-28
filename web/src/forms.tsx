@@ -150,9 +150,10 @@ export function CaseList<T extends { case_ref: string; title: string } & DueDate
 }) {
   return (
     <>
-      <PageHead trail={t("Home › {title}", { title })} title={title} />
+      <PageHead title={title} />
       <Card title={title}>
         <Table
+          fixed
           label={title}
           empty={empty}
           rows={rows}
@@ -175,7 +176,7 @@ export function CaseList<T extends { case_ref: string; title: string } & DueDate
 export function NothingHere({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <PageHead trail={t("Home")} title={title} />
+      <PageHead title={title} />
       <Banner icon="info" title={t("There is nothing to do here")}>{children}</Banner>
     </>
   );

@@ -64,7 +64,7 @@ export function VerifyView({ check, onStart }: { check: Verification | null; onS
   };
   return (
     <>
-      <PageHead trail={t("Oversight › Verify a case")} title={t("Verify a case")}>
+      <PageHead title={t("Verify a case")}>
         <span>{t("A full check of one case, from the Auditor's own copy. One case at a time.")}</span>
       </PageHead>
       <div className="stack">

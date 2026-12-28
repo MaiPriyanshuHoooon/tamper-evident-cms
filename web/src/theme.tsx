@@ -1,33 +1,62 @@
-// The light and the dark theme. The choice stays in this browser; paper is always light (styles.css).
+// How the pages look: the theme, the size and the motion. The choices stay in this browser; paper is always light (styles.css).
 import { t } from "./text";
-import { useState, type MouseEvent } from "react";
+import { useSyncExternalStore, type MouseEvent } from "react";
 import { Icon } from "./icons";
 import { reducedMotion } from "./motion";
 
 export type Theme = "light" | "dark";
-const KEY = "cms-theme";
+/** Each setting with its values, the usual one first. */
+const SETTINGS = { theme: ["light", "dark", "system"], text: ["normal", "large", "larger"], motion: ["system", "less"] } as const;
+type Settings = { [K in keyof typeof SETTINGS]: (typeof SETTINGS)[K][number] };
+const NAMES = Object.keys(SETTINGS) as (keyof Settings)[];
 
-export const themeOf = (kept: string | null): Theme => (kept === "dark" ? "dark" : "light");
+export const themeOf = (kept: string | null, dark = false): Theme => (kept === "dark" || (kept === "system" && dark) ? "dark" : "light");
+/** A value that this version does not know counts as the usual one. */
+export const settingOf = <K extends keyof Settings>(name: K, kept: string | null) => (SETTINGS[name].find((v) => v === kept) ?? SETTINGS[name][0]) as Settings[K];
 
-function kept(): Theme {
+function read<K extends keyof Settings>(name: K): Settings[K] {
   try {
-    return themeOf(localStorage.getItem(KEY));
+    return settingOf(name, localStorage.getItem(`cms-${name}`));
   } catch {
-    return "light"; // This browser keeps nothing: the theme then lasts until the page is loaded again.
+    return settingOf(name, null); // This browser keeps nothing: a choice then lasts until the page is loaded again.
   }
 }
 
-function apply(theme: Theme) {
-  document.documentElement.dataset.theme = theme;
+const inBrowser = typeof document !== "undefined" && !!document.documentElement;
+const now = Object.fromEntries(NAMES.map((n) => [n, inBrowser ? read(n) : SETTINGS[n][0]])) as Settings;
+const watchers = new Set<() => void>();
+const watch = (changed: () => void) => {
+  watchers.add(changed);
+  return () => void watchers.delete(changed);
+};
+export const useSetting = <K extends keyof Settings>(name: K): Settings[K] => useSyncExternalStore(watch, () => now[name], () => now[name]);
+
+const computer = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+const shownTheme = () => themeOf(now.theme, !!computer?.matches);
+
+function apply() {
+  const { dataset } = document.documentElement;
+  dataset.theme = shownTheme();
+  dataset.text = now.text;
+  dataset.motion = now.motion;
+  watchers.forEach((changed) => changed());
+}
+
+export function keepSetting<K extends keyof Settings>(name: K, value: Settings[K]) {
+  now[name] = value;
+  apply();
   try {
-    localStorage.setItem(KEY, theme);
+    localStorage.setItem(`cms-${name}`, value);
   } catch {
     // As above: only the memory of the choice is lost.
   }
 }
 
 // At load, before the first page is drawn.
-if (typeof document !== "undefined" && document.documentElement) document.documentElement.dataset.theme = kept();
+if (inBrowser) {
+  apply();
+  computer?.addEventListener?.("change", apply);
+}
 
 const REVEAL_MS = 560;
 
@@ -52,12 +81,11 @@ function reveal(change: () => void, x: number, y: number) {
 }
 
 export function ThemeButton() {
-  const [theme, setTheme] = useState<Theme>(() => (typeof document === "undefined" ? "light" : kept()));
+  const theme = useSyncExternalStore(watch, shownTheme, shownTheme);
   const next: Theme = theme === "dark" ? "light" : "dark";
   const change = (ev: MouseEvent<HTMLButtonElement>) => {
     const at = ev.currentTarget.getBoundingClientRect();
-    reveal(() => apply(next), at.left + at.width / 2, at.top + at.height / 2);
-    setTheme(next);
+    reveal(() => keepSetting("theme", next), at.left + at.width / 2, at.top + at.height / 2);
   };
   return (
     <button type="button" className="theme" onClick={change} aria-label={t("Dark theme")} aria-pressed={theme === "dark"} title={next === "dark" ? t("Dark theme") : t("Light theme")}>

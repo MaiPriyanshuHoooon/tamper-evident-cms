@@ -170,10 +170,10 @@ export function CosignView({ item }: { item: WaitingAction }) {
   };
   return (
     <>
-      <PageHead trail={t("Home › Waiting for your signature")} title={actionName(item.action)}>
+      <PageHead title={actionName(item.action)}>
         <span>{t("Case {ref} · started by {name}", { ref: item.case_ref, name: item.started_by })}</span>
       </PageHead>
-      <div className="columns">
+      <div className="even">
         <Card title={t("What you sign")} note={t("Your signing program shows the same")}>
         <dl className="pairs">
             <dt>Action</dt><dd>{signedName(item.action)}</dd>
@@ -214,7 +214,7 @@ function AppointmentView({ change, acting }: { change: UserChange; acting: NonNu
   const leave = useLeaveSignal();
   return (
     <>
-      <PageHead trail={t("Home › Waiting for your signature")} title={acting.ends ? t("Confirm the end of an appointment") : t("Confirm an acting officer")}>
+      <PageHead title={acting.ends ? t("Confirm the end of an appointment") : t("Confirm an acting officer")}>
         <span>{t("Proposed by {name}", { name: change.proposed_by })}</span>
       </PageHead>
       <Card title={acting.ends ? t("The appointment that ends now") : t("The appointment after your confirmation")} note={t("Your signing program shows the same")}>
@@ -243,7 +243,7 @@ function ResetView({ change, reset }: { change: UserChange; reset: ResetWhat }) 
   const leave = useLeaveSignal();
   return (
     <>
-      <PageHead trail={t("Home › Waiting for your signature")} title={t("Confirm a reset of sign-in")}>
+      <PageHead title={t("Confirm a reset of sign-in")}>
         <span>{t("Proposed by {name}", { name: change.proposed_by })}</span>
       </PageHead>
       <Card title={t(RESETS[reset])} note={t("Your signing program shows the same")}>
@@ -272,7 +272,7 @@ export function UserChangeView({ change }: { change: UserChange }) {
   if (change.reset) return <ResetView change={change} reset={change.reset} />;
   return (
     <>
-      <PageHead trail={t("Home › Waiting for your signature")} title={t("Confirm a user change")}>
+      <PageHead title={t("Confirm a user change")}>
         <span>{t("Proposed by {name}", { name: change.proposed_by })}</span>
       </PageHead>
       <Card title={t("The record after your confirmation")} note={t("Your signing program shows the same")}>
@@ -329,10 +329,14 @@ export function useRefreshed<T>(path: string, everyMs: number) {
         () => open && setFailed(true),
       );
     const tell = () => window.dispatchEvent(new Event(ME_CHANGED));
+    // The bell stays while the pages change: what was signed on one page is off its list on the next.
+    const moved = () => void (isSigning() || read());
+    window.addEventListener("hashchange", moved);
     const timer = setInterval(() => refreshTick(document.visibilityState === "visible", Date.now() - used, read, tell), everyMs);
     return () => {
       open = false;
       clearInterval(timer);
+      window.removeEventListener("hashchange", moved);
       events.forEach((e) => window.removeEventListener(e, note));
     };
   }, [path, everyMs]);
@@ -376,7 +380,7 @@ function Cosign({ id }: { id: string }) {
         if (change) return <UserChangeView change={change} />;
         return (
           <>
-            <PageHead trail={t("Home")} title={t("Waiting for your signature")} />
+            <PageHead title={t("Waiting for your signature")} />
             {id && <Card title={t("This action")}><p className="empty">{t("This is no longer waiting for your signature.")}</p></Card>}
             <WaitingView data={d} onRefresh={retry} />
           </>

@@ -39,6 +39,12 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.21 | The light and the dark theme of SANGRAH, and five corrections of the layout (ADR-059) | — | Words can be read on every surface of both themes; paper is light; the bars stay in place | `feat(web): the light and dark themes of SANGRAH, with a button in the top bar (ADR-059)` |
 | ✅ | F5.22 | The tree of the ledger behind the sign-in, and more motion | — | Nothing moves when less motion is asked for; only cheap properties move | `feat(web): the tree of the ledger behind the sign-in, sliding steps, found words marked, and passwords that can be shown` |
 | ✅ | F5.23 | Pictures in Help, taken by the demo walk, with the numbers of the steps | — | Every task that has a page shows it; a number is never higher than the steps | `feat(web): pictures of the pages in Help, with the numbers of the steps` |
+| ✅ | F5.24 | The bell opens alerts, waiting signatures, reminders and changes of the own account (ADR-060) | — | The numbers are right on every page; a list that cannot be read says so | `feat(web): the frame of every page: the bell, search with Ctrl K, Settings, filters and even cards (ADR-060)` |
+| ✅ | F5.25 | Search from anywhere with Ctrl K or ⌘ K: pages, cases, Help | — | Only pages of the role and cases that may be opened | the same commit |
+| ✅ | F5.26 | Settings: account, password and authenticator, theme, size, motion, keys | — | On both servers; the look stays in the browser | the same commit |
+| ✅ | F5.27 | Filters in the shared table; Back and Forward; one layout for all roles | — | No page wider than the window; a hidden row with a problem is told | the same commit |
+| ✅ | F5.28 | Help: a picture with an arrow under each step, of that role only, with previous and next, and a list of topics | — | No role sees a picture of another role's page | `feat(web): Help with a picture under each step, taken for each role` |
+| ✅ | F5.29 | No flicker between pages, a button that is free again after a closed signing window, and "Run check now" | — | Tests of the stop and of an answer without a body | `fix(web): free the button when the officer stops waiting, and take an answer without a body` |
 
 ## Module review
 - Code review: 2026-12-24, all 24 findings fixed ([record](../../docs/08-reviews/M5-screens.md))

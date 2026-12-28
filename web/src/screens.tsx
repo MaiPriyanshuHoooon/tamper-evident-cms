@@ -5,7 +5,7 @@ import { dashboardPath } from "./api";
 import { LabAlertsPage } from "./labAlerts";
 import { IncomingScreen } from "./accept";
 import { ActivityScreen, UsersScreen } from "./admin";
-import { AnalystDashboardScreen, AnalystItemsScreen, CollectScreen, IoDashboardScreen, PriorityQueueScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
+import { AnalystDashboardScreen, AnalystItemsScreen, AssignScreen, CollectScreen, IoDashboardScreen, PriorityQueueScreen, LabManagerDashboardScreen, TeamLeadDashboardScreen } from "./dashboards";
 import { NewCaseScreen } from "./intake";
 import { DraftScreen, MyCasesScreen } from "./mycases";
 import type { PageId } from "./nav";
@@ -19,12 +19,12 @@ import { ReviewScreen } from "./review";
 import { SearchView } from "./search";
 import { RevocationListsScreen } from "./revocation";
 import { TeamScreen } from "./several";
+import { SettingsPage } from "./settings";
 import { BackupsScreen, HealthScreen, RolesScreen } from "./system";
-import { ProposeUser, ResetForm } from "./userChange";
+import { ResetForm } from "./userChange";
 import { ReceiveScreen, ReturnScreen } from "./signing";
 import { CustodyScreen } from "./timeline";
 import { PageHead } from "./ui";
-import { HomePanels } from "./reminders";
 import { CosignScreen, userChangesOnly, WaitingPanel } from "./waiting";
 import { NotBuilt, type Screen } from "./pages";
 
@@ -45,10 +45,11 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   priority: ({ me }) => <PriorityQueueScreen path={dashboardPath(me, "lab_manager")} />,
   "analyst-items": AnalystItemsScreen,
   figures: FiguresScreen,
-  assign: ({ me }) => <TeamLeadDashboardScreen path={dashboardPath(me, "team_lead")} />,
+  assign: ({ me }) => <AssignScreen path={dashboardPath(me, "team_lead")} />,
   incoming: ({ me, loc }) => <IncomingScreen caseRef={loc.ref} officer={me.name ?? me.user_id} path={dashboardPath(me, "lab_manager")} />,
   acting: ({ me }) => <ActingScreen role={me.role} />,
-  users: () => <><UsersScreen /><ProposeUser /></>,
+  users: UsersScreen,
+  settings: SettingsPage,
   team: ({ me, loc }) => <TeamScreen caseRef={loc.ref} path={dashboardPath(me, "team_lead")} />,
   activity: ActivityScreen,
   roles: RolesScreen,
@@ -68,7 +69,7 @@ export const SCREENS: Partial<Record<PageId, Screen>> = {
   receipt: ({ loc }) => <ReceiptScreen caseRef={loc.ref} />,
   "court-packages": ({ loc }) => <CourtPackageScreen caseRef={loc.ref} />,
   cosign: ({ loc }) => <CosignScreen id={loc.ref} />,
-  "user-changes": () => <><PageHead trail={t("Home")} title={t("User changes")} /><WaitingPanel only={userChangesOnly} /><ResetForm /></>,
+  "user-changes": () => <><PageHead title={t("User changes")} /><WaitingPanel only={userChangesOnly} /><ResetForm /></>,
   // The Auditor has no dashboard yet and confirms some user changes, so the list is on the first page.
-  checks: () => <><NotBuilt title={t("Integrity checks")} /><HomePanels /></>,
+  checks: () => <><NotBuilt title={t("Integrity checks")} /><WaitingPanel /></>,
 };

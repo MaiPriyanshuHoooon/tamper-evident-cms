@@ -1,16 +1,22 @@
 // Help for each role (F5.11), in the words of docs/07-product/user-guide.md. Keep the two the same. It is part
 // of the pages themselves: nothing is fetched.
 import { t } from "./text";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Role } from "./api";
 import PICTURES from "./help/pictures.json";
 import { Icon } from "./icons";
+import { reducedMotion } from "./motion";
 import { ROLE_NAMES } from "./nav";
 import type { Screen } from "./pages";
-import { Card, Note, PageHead } from "./ui";
+import { Note, PageHead } from "./ui";
 
-/** The pictures are taken by tools/demo-walk.js, which also writes where the numbers of the steps stand. */
-type Picture = keyof typeof PICTURES;
+/** One thing in a picture: the number of the step that speaks of it, its left edge and middle, and its width and
+ * height, all in per cent of the picture. Older pictures have no height. */
+type Mark = [step: number, x: number, y: number, width?: number, height?: number];
+/** The pictures are taken by tools/demo-walk.js, which also writes where the marks stand. A picture that looks
+ * different for each role is named with the role at its end, and is shown to that role only. */
+const TAKEN = PICTURES as unknown as Record<string, { width: number; height: number; marks: Mark[] }>;
+type Picture = string;
 type Topic = [title: string, steps: string[], pictures?: Picture[]];
 
 const EVERYONE: Topic[] = [
@@ -30,9 +36,9 @@ const EVERYONE: Topic[] = [
   ], ["forgotten"]],
 ];
 
-const REMINDERS: Topic = ["Reminders", [
-  "The card Reminders on your first page lists only what you can act on: cases overdue or due within 7 days, broken seals and DSC certificates that end within 30 days.",
-  "Nothing is sent to you. Look at your first page when you sign in.",
+const REMINDERS: Topic = ["The bell", [
+  "Select the bell at the top. It lists only what you can act on: records that wait for your signature, cases overdue or due within 7 days, broken seals, DSC certificates that end within 30 days, and changes of your own account.",
+  "Nothing is sent to you. Look at the number beside the bell when you sign in.",
 ], ["reminders"]];
 
 const SIGNING: Topic = ["Sign a record", [
@@ -179,50 +185,150 @@ const HELP: Record<Role, Topic[]> = {
   ],
 };
 
+const PLACES: Topic = ["Find your way", [
+  "Press Ctrl K, or ⌘ K on a Mac, anywhere. Type a few letters of a page, a case or a Help topic, choose with the arrow keys and press Enter.",
+  "The arrow at the left of a heading takes you back. The arrow to the right appears after that and takes you forward again.",
+  "Settings, at the end of the menu, has the light or dark theme, the size of the text, less movement, and a new password or authenticator device.",
+], ["palette", "settings"]];
+
 const FILES = import.meta.glob<string>("./help/*.jpg", { eager: true, query: "?url", import: "default" });
 
-/** A picture of the page, with the number of a step beside the thing it speaks of. It opens large when selected. */
-function Shot({ name, title }: { name: Picture; title: string }) {
-  const large = useRef<HTMLDialogElement>(null);
-  const { width, height, marks } = PICTURES[name];
-  const numbers = marks.map(([n]) => n).join(", ");
-  const alt = t("Picture of the page for {title}, step {numbers}", { title, numbers });
-  const picture = (
+const topicsOf = (role: Role): Topic[] =>
+  [...HELP[role], ...(role === "super_admin" ? [] : [SIGNING]), REMINDERS, PLACES, ...EVERYONE];
+
+/** The headings, for the search from anywhere. */
+export const helpTopics = (role: Role) => topicsOf(role).map(([title]) => title);
+
+interface Shot { key: string; file: string; width: number; height: number; mark: Mark; title: string; step: string }
+
+/** The pictures of a role in the order of its steps: each stands under the step that one of its marks speaks of. */
+export function shotsOf(role: Role): Shot[] {
+  return topicsOf(role).flatMap(([title, steps, pictures = []]) =>
+    steps.flatMap((step, i) =>
+      pictures.flatMap((name) => {
+        const own = TAKEN[`${name}-${role}`] ? `${name}-${role}` : name;
+        const mark = TAKEN[own]?.marks.find(([n]) => n === i + 1);
+        return mark ? [{ key: `${title} ${i} ${own}`, file: own, ...TAKEN[own]!, mark, title, step }] : [];
+      })));
+}
+
+/** The picture with an arrow at the thing the step names. The arrow comes from the side that has room. */
+function Picture({ shot }: { shot: Shot }) {
+  const [n, x, y, w = 14, h] = shot.mark;
+  const fromRight = x < 12;
+  return (
     <span className="shot">
-      <img src={FILES[`./help/${name}.jpg`]} width={width} height={height} alt={alt} loading="lazy" />
-      {marks.map(([n, x, y]) => <b key={n} aria-hidden="true" style={{ left: `${x}%`, top: `${y}%` }}>{n}</b>)}
+      <img src={FILES[`./help/${shot.file}.jpg`]} width={shot.width} height={shot.height} alt={t("Picture of the page for {title}, step {numbers}", { title: t(shot.title), numbers: n })} loading="lazy" />
+      {h && <i aria-hidden="true" style={{ left: `${x}%`, top: `${y - h / 2}%`, width: `${w}%`, height: `${h}%` }} />}
+      <svg viewBox="0 0 64 28" aria-hidden="true" className={fromRight ? "points from-right" : "points"} style={{ left: `${fromRight ? Math.min(x + w, 92) : x}%`, top: `${y}%` }}>
+        <path d="M2 10h36V2l24 12-24 12v-8H2z" />
+      </svg>
     </span>
   );
+}
+
+/** One picture, large, with the ones before and after it. */
+function Large({ shots, at, onAt }: { shots: Shot[]; at: number | null; onAt: (i: number | null) => void }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const shot = at === null ? undefined : shots[at];
+  const open = shot !== undefined;
+  useEffect(() => {
+    if (open) box.current?.showModal();
+    else box.current?.close();
+  }, [open]);
+  const go = (by: number) => {
+    if (at !== null && shots[at + by]) onAt(at + by);
+  };
   return (
-    <>
-      <button type="button" className="shot-open" onClick={() => large.current?.showModal()} aria-label={t("Enlarge: {alt}", { alt })}>{picture}</button>
-      {/* A click beside the picture closes it, as Escape does. */}
-      <dialog ref={large} className="shot-large" aria-label={title} onClick={() => large.current?.close()}>
-        <button type="button" className="theme" aria-label={t("Close")}><Icon name="close" /></button>
-        {picture}
-      </dialog>
-    </>
+    <dialog ref={box} className="shot-large" aria-label={shot && t(shot.title)} onClose={() => onAt(null)}
+      onClick={(ev) => ev.target === ev.currentTarget && onAt(null)}
+      onKeyDown={(ev) => { if (ev.key === "ArrowRight") go(1); if (ev.key === "ArrowLeft") go(-1); }}>
+      {shot && (
+        <>
+          <div className="shot-top">
+            <strong>{t(shot.title)}</strong>
+            <span className="muted" role="status">{t("Picture {n} of {total}", { n: at! + 1, total: shots.length })}</span>
+            <button type="button" className="round" aria-label={t("Close")} onClick={() => onAt(null)}><Icon name="close" /></button>
+          </div>
+          <div className="shot-middle">
+            <button type="button" className="round" aria-label={t("Previous picture")} disabled={at === 0} onClick={() => go(-1)}><Icon name="back" /></button>
+            <div style={{ maxWidth: shot.width * 1.4 }}><Picture shot={shot} /></div>
+            <button type="button" className="round" aria-label={t("Next picture")} disabled={at === shots.length - 1} onClick={() => go(1)}><Icon name="forward" /></button>
+          </div>
+          <p>{t(shot.step)}</p>
+        </>
+      )}
+    </dialog>
   );
 }
 
-export function HelpView({ role }: { role: Role }) {
-  const topics = [...HELP[role], ...(role === "super_admin" ? [] : [SIGNING]), REMINDERS, ...EVERYONE];
+const idOf = (title: string) => `help-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+const showTopic = (title: string) =>
+  document.getElementById(idOf(title))?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+
+/** The headings at the side; the one that is being read is marked. */
+function Topics({ titles }: { titles: string[] }) {
+  const [read, setRead] = useState(titles[0]);
+  useEffect(() => {
+    const seen = new Set<string>();
+    const watch = new IntersectionObserver((changes) => {
+      for (const c of changes) c.isIntersecting ? seen.add(c.target.id) : seen.delete(c.target.id);
+      const first = titles.find((title) => seen.has(idOf(title)));
+      if (first) setRead(first);
+    }, { rootMargin: "-100px 0px -45% 0px" });
+    for (const title of titles) {
+      const card = document.getElementById(idOf(title));
+      if (card) watch.observe(card);
+    }
+    return () => watch.disconnect();
+  }, [titles.join()]);
   return (
-    <>
-      <PageHead trail={t("Support › Help")} title={t("Help")} />
-      <Note>{t("These are the steps of your role, {role}. A number in a picture is the number of the step. Select a picture to enlarge it.", { role: t(ROLE_NAMES[role]) })}</Note>
-      <div className="stack help">
-        {topics.map(([title, steps, pictures = []]) => (
-          <Card title={t(title)} key={title} reveal>
-            <div className="topic">
-              <ol>{steps.map((s) => <li key={s}>{t(s)}</li>)}</ol>
-              {pictures.length > 0 && <div className="shots">{pictures.map((p) => <Shot key={p} name={p} title={t(title)} />)}</div>}
-            </div>
-          </Card>
+    <nav className="help-topics" aria-label={t("On this page")}>
+      <h2>{t("On this page")}</h2>
+      <ul>
+        {titles.map((title) => (
+          <li key={title}><button type="button" className={title === read ? "on" : undefined} aria-current={title === read ? "true" : undefined} onClick={() => showTopic(title)}>{t(title)}</button></li>
         ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** `topic`: the heading that the address names, from the search. */
+export function HelpView({ role, topic }: { role: Role; topic?: string }) {
+  const [at, setAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (topic) showTopic(topic);
+  }, [topic]);
+  const topics = topicsOf(role);
+  const shots = shotsOf(role);
+  return (
+    <>
+      <PageHead title={t("Help")} />
+      <div className="help">
+        <div className="stack">
+          <Note>{t("These are the steps of your role, {role}. Each picture stands under its step, and the arrow shows where to look. Select a picture to enlarge it.", { role: t(ROLE_NAMES[role]) })}</Note>
+          {topics.map(([title, steps]) => (
+            <section className="card" key={title} id={idOf(title)}>
+              <h2>{t(title)}</h2>
+              <ol className="topic">
+                {steps.map((s, i) => (
+                  <li key={s}>
+                    <span>{t(s)}</span>
+                    {shots.map((shot, k) => shot.title === title && shot.mark[0] === i + 1 && (
+                      <button type="button" className="shot-open" key={shot.key} style={{ maxWidth: Math.min(shot.width, 760) }} onClick={() => setAt(k)} aria-label={t("Enlarge the picture of step {n}", { n: i + 1 })}><Picture shot={shot} /></button>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+        <Topics titles={topics.map(([title]) => title)} />
       </div>
+      <Large shots={shots} at={at} onAt={setAt} />
     </>
   );
 }
 
-export const HelpPage: Screen = ({ me }) => <HelpView role={me.role} />;
+export const HelpPage: Screen = ({ me, loc }) => <HelpView role={me.role} topic={loc.ref} />;

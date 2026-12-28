@@ -166,7 +166,8 @@ Alphabetical. `[L n]` = the concept file in `learn/`. Add a term in the same cha
 - **Printed receipt** [L 89]: the paper for items accepted by the laboratory or returned to the officer. It names the ledger block and its code. It is not signed; the ledger is the record.
 - **Set-up program (`cms-setup`)** [L 90]: our own small program that sets up the signing program on an officer's Windows computer, checks it and takes it out again.
 - **Settings file of a computer (`station.json`)**: what the IT staff prepare once for the set-up program: addresses, the token driver and the names of two public files. No secret.
-- **Reminder**: a row on an officer's first page about something that he or she can act on now. It is worked out when the page is read; nothing is stored or sent.
+- **Bell**: the button at the top of every page that opens the alerts, the records that wait for a signature, the reminders and the changes of the own account.
+- **Reminder**: a row in the bell about something that he or she can act on now. It is worked out when the page is read; nothing is stored or sent.
 - **Theme**: the set of colours of the pages, light or dark. It is chosen in the top bar and kept in the browser.
 - **Monthly report**: the Figures page of one month, printed by the browser. It is not signed.
 - **Change of the Auditor's key** [L 83]: the block, signed by an Auditor and the Lab Manager, from which the Auditor server signs with a new key. Planned: the old key signs the new one too. After a loss or theft it does not.

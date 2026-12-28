@@ -191,7 +191,23 @@ The certifying authority publishes a list of the DSCs it has cancelled. The syst
 ## 1b. Reading the screens
 The screens show the records of the system. The dashboards list every case you may see. The results of **Find cases** come in pages.
 
-**Help.** Select the question mark in the top bar, or **Help** at the foot of the menu. It shows the steps of your role, with pictures. A number on a picture is the number of the step. Select a picture to enlarge it.
+**Help.** Select **Help** at the foot of the menu. It shows the steps of your role. Under a step stands a picture of the page, with an arrow at the place that the step names. Select a picture to enlarge it; the arrows beside it, or the arrow keys, show the picture before and after. The list at the right takes you to a topic.
+
+**The bell.** The bell at the top shows what is new for you: alerts, records that wait for your signature, reminders and changes of your own account. The red number counts open alerts. The blue number counts the rest.
+
+**Search from anywhere.** Press **Ctrl K**, or **⌘ K** on a Mac, or select the search box at the top. Type a few letters of a page, a case or a Help topic. Choose with the arrow keys and press Enter. You find only the cases that you may open.
+
+**Back and forward.** On a page that was opened from another one, the arrow beside the heading takes you back. After that, an arrow to the right takes you forward again.
+
+**Settings.** At the end of the menu.
+- Your account, to read. Two other officers change it.
+- A new password or authenticator device, with your DSC token. You then sign in again.
+- Theme: light, dark, or as this computer. Size of the page. Less motion. These stay in this browser.
+- The keys that you can use.
+
+**Narrow a list.** Above a list of five rows or more there are drop-downs, for example for the status. Choose a word to see only those rows. The line beside them says how many rows are shown, and whether a row with a problem is hidden.
+
+**A signing window that you closed.** Select **Window closed? Stop waiting** at the foot of the page. Nothing is signed, and the button can be used again.
 
 **Light or dark.** Select the moon or the sun in the top bar, or on the sign-in page. The choice stays in this browser. Printed pages are always light.
 
@@ -222,13 +238,13 @@ The screens show the records of the system. The dashboards list every case you m
 - Investigating Officer: **Items to collect** in the menu.
 - Every list of cases shows the **Legal due date**, where one was entered. "Overdue" is written under a date that has passed while no report is released.
 
-**Reminders.** A card above your lists. It shows only what you can act on, and it is not there when there is nothing to tell. Nothing is sent by e-mail or message.
+**Reminders.** A part of the bell. It shows only what you can act on, and it is not there when there is nothing to tell. Nothing is sent by e-mail or message.
 - **A case that is overdue, or due within 7 days.** It is shown to the officer whose step is next. "Overdue" means that the legal due date is before today (IST) and no report is released. A case that was sent back is shown to its Investigating Officer. A case on hold, or reopened for an amended report, is not listed.
 - **A broken seal** that waits for the Lab Manager.
 - **Your DSC certificate**, from 30 days before it ends. The Super Admin sees the names and dates of all users, and no case data. A certificate with which its officer has not signed in yet is not known to the server, so it is not listed.
-- The Super Admin sees the reminders on **Users**, the Auditor on **Integrity checks** of the main system.
+- The Auditor sees them on the main system. The Auditor server has alerts only.
 
-**Waiting for your signature** also lists, for the Lab Manager, a release of a hold that the Auditor has signed and a new list of cancelled certificates.
+**Waiting for your signature**, also in the bell, lists besides the records of others, for the Lab Manager, a release of a hold that the Auditor has signed and a new list of cancelled certificates.
 
 **Custody history.** Enter the case reference and select **Open**.
 - **Custody timeline:** a table of the steps, each with its number among the case's records, time (IST), action and officer, "DSC signed" or "(session)", ledger block, and whether the Auditor has received it.
@@ -270,7 +286,7 @@ A Team Lead can act for the Lab Manager. An Analyst can act for a Team Lead. It 
 
 **To appoint**
 1. **Super Admin:** open **Acting officers**. Choose the officer who is away, the acting officer, the first day and the last day. The first day is today or later. Select **Sign**.
-2. **Lab Manager** (when a Team Lead is away) or **Auditor** (when the Lab Manager is away): open the proposal on your first page. Check both officers and the days. Select **Confirm and sign**.
+2. **Lab Manager** (when a Team Lead is away) or **Auditor** (when the Lab Manager is away): open the proposal in the bell at the top. Check both officers and the days. Select **Confirm and sign**.
 
 Until then the page **Acting officers** shows the proposal under **Waiting for confirmation**, also a proposed early end. A proposal cannot be taken back. It gives no rights while it waits.
 

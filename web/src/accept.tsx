@@ -70,7 +70,7 @@ export function Registered({ data }: { data: CaseRecord }) {
   const details = detailsForm(data.case_ref, data.registration.data.case);
   return (
     <Card title={t("Registration, as signed by the Investigating Officer")}>
-      <dl className="pairs">
+      <dl className="pairs many">
         {detailRows(details).map(([name, value]) => (
           <div className="pair" key={name}>
             <dt>{name}</dt>
@@ -103,7 +103,7 @@ function AsSeized({ data, item }: { data: CaseRecord; item: SignedItem }) {
   const c = item.condition_seized;
   const partA = data.registration.data.documents?.some((d) => d.kind === "source_part_a" && d.mark === item.mark);
   return (
-    <dl className="pairs">
+    <dl className="pairs many">
       <div className="pair"><dt>{t("Seal number")}</dt><dd className="mono">{item.seal_no}</dd></div>
       <div className="pair"><dt>{t("Identification")}</dt><dd className="mono">{identification(i)}</dd></div>
       <div className="pair"><dt>{t("Seized")}</dt><dd>{[formatDateTime(item.seized_at), item.seized_place, item.seized_by].join(", ")}</dd></div>
@@ -134,13 +134,11 @@ export function AcceptView({ data, form, set, shown, onShow }: {
   const reject = rejectData(form.reason);
   return (
     <>
-      <PageHead trail={t("Incoming cases › {ref}", { ref: data.case_ref })} title={t("Acceptance · Case {ref}", { ref: data.case_ref })}>
+      <PageHead title={t("Acceptance · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
-      <div className="columns work">
-        <div className="stack">
-          <Registered data={data} />
-        </div>
+      <div className="stack">
+        <Registered data={data} />
         <div className="stack" data-form data-unit>
           <Card title={t("Check of the delivery")}>
             <div className="form">
@@ -163,6 +161,7 @@ export function AcceptView({ data, form, set, shown, onShow }: {
                 set={(c) => change({ items: { ...form.items, [i.mark]: c } })} />
             </Card>
           ))}
+          <div className="even">
           <Card title={t("Priority and acceptance")}>
             <Note icon="flag">
               {t("Requested by the Investigating Officer:")} <strong>{t(PRIORITY[data.priority_requested])}</strong>. {t("Reason: {reason}", { reason: data.priority_reason })}
@@ -184,6 +183,7 @@ export function AcceptView({ data, form, set, shown, onShow }: {
               </div>
             </div>
           </Card>
+          </div>
         </div>
       </div>
     </>
@@ -193,7 +193,7 @@ export function AcceptView({ data, form, set, shown, onShow }: {
 function Accept({ data, officer }: { data: CaseRecord; officer: string }) {
   const [form, set] = useState(() => emptyAccept(officer));
   const [shown, setShown] = useState(false);
-  if (data.on_hold) return <><PageHead trail={t("Incoming cases › {ref}", { ref: data.case_ref })} title={t("Case {ref}", { ref: data.case_ref })} /><HeldBanner /></>;
+  if (data.on_hold) return <><PageHead title={t("Case {ref}", { ref: data.case_ref })} /><HeldBanner /></>;
   if (data.status !== "submitted") {
     return (
       <NothingHere title={t("Case {ref}", { ref: data.case_ref })}>

@@ -3,10 +3,10 @@
 // page shows. No mockup exists: a plain page from the existing cards. On paper it is the report of the month
 // (F5.17): the browser prints the page.
 import { t, tx } from "./text";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Figures } from "./api";
 import { BarChart } from "./charts";
-import { formatDateTime } from "./format";
+import { formatDateTime, istLocal } from "./format";
 import { href } from "./nav";
 import { caseStatus } from "./status";
 import { Card, Loaded, PageHead, Table, useLoad } from "./ui";
@@ -25,12 +25,13 @@ function duration(seconds: number): string {
 const monthName = (month: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 
-export function FiguresView({ data, printed = new Date() }: { data: Figures; printed?: Date }) {
+export function FiguresView({ data, printed = new Date(), picker }: { data: Figures; printed?: Date; picker?: ReactNode }) {
   const { turnaround } = data;
   return (
     <>
-      <PageHead trail={t("Figures › {month}", { month: data.month })} title={t("Figures · {month}", { month: data.month })}>
+      <PageHead title={t("Figures")}>
         <span>{t("Counted from the ledger, by months of India Standard Time")}</span>
+        {picker}
         <button type="button" className="btn no-print" onClick={() => window.print()}>{t("Print the monthly report")}</button>
       </PageHead>
       <div className="print-only">
@@ -96,23 +97,17 @@ export function FiguresView({ data, printed = new Date() }: { data: Figures; pri
   );
 }
 
-function Month({ month }: { month: string }) {
-  const [load, retry] = useLoad<Figures>(`/api/figures?month=${encodeURIComponent(month)}`);
-  return <Loaded load={load} retry={retry}>{(d) => <FiguresView data={d} />}</Loaded>;
-}
-
 export function FiguresScreen() {
-  const [month, setMonth] = useState("");
-  return (
-    <>
-      <form className="find no-print" onSubmit={(ev) => ev.preventDefault()}>
-        <label>
-          {t("Month")}
-          <input type="month" value={month} onChange={(ev) => setMonth(ev.target.value)} />
-        </label>
-        <span className="sub">{t("Empty shows the present month.")}</span>
-      </form>
-      <Month key={month} month={month} />
-    </>
+  const present = istLocal(new Date()).slice(0, 7);
+  const [month, setMonth] = useState(present);
+  const [load, retry] = useLoad<Figures>(`/api/figures?month=${encodeURIComponent(month)}`);
+  const picker = (
+    <label className="inline no-print">
+      {t("Month")}
+      {/* The heading is drawn anew with the figures of the chosen month, so the field takes the focus back. */}
+      <input type="month" value={month} max={present} autoFocus={month !== present} onChange={(ev) => setMonth(ev.target.value || present)} />
+    </label>
   );
+  if (load.state === "ok") return <FiguresView data={load.data} picker={picker} />;
+  return <><PageHead title={t("Figures")}>{picker}</PageHead><Loaded load={load} retry={retry}>{() => null}</Loaded></>;
 }

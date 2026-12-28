@@ -34,7 +34,7 @@ export function TimelineView({ data }: { data: Timeline }) {
   const { count, missing } = data.case_blocks;
   return (
     <>
-      <PageHead trail={t("Records › Custody history › {ref}", { ref: data.case_ref })} title={t("Case {ref} · {title}", { ref: data.case_ref, title: data.title })}>
+      <PageHead title={t("Case {ref} · {title}", { ref: data.case_ref, title: data.title })}>
         {allMatch(data) && <Status kind="done" label={t("Checked against the ledger on opening")} />}
         {!!data.handovers?.length && <a className="btn" href={href("receipt", data.case_ref)}>{t("Printed receipts")}</a>}
       </PageHead>
@@ -47,7 +47,24 @@ export function TimelineView({ data }: { data: Timeline }) {
         ) : (
           <Banner icon="clock" title={t("Some checks have not run yet")}>{t("Nothing that was checked differs. See the list of checks below.")}</Banner>
         ))}
-      <div className="columns custody">
+      <div className="stack">
+        <Card title={t("Ledger check")}>
+          <dl className="strip">
+            <div>
+            <dt>{t("Case blocks")}</dt>
+            <dd>
+              {missing === 0 ? t("{n}, none missing", { n: count }) : <Status kind="mismatch" label={t("{n}, {missing} missing", { n: count, missing })} />}
+            </dd>
+            </div>
+            {CHECKS.map(([key, name, good]) => (
+              <div key={key}>
+                <dt>{t(name)}</dt>
+                <dd><Status {...checkStatus(data.checks[key], good)} /></dd>
+              </div>
+            ))}
+          </dl>
+          <Note>{t("The case is checked against the ledger every time it is opened.")}</Note>
+        </Card>
         <Card title={t("Custody timeline")} note={t("Every custody step and decision is signed with DSC and added to the ledger")}>
           {data.steps.length > MAX_ROWS && <p className="total">{t("{n} steps are recorded for this case.", { n: data.steps.length })}</p>}
           <Table
@@ -63,6 +80,8 @@ export function TimelineView({ data }: { data: Timeline }) {
               { head: t("Step"), cell: (s) => s.step },
               {
                 head: t("Action and officer"),
+                filter: (s) => s.officer,
+                filterName: t("Officer"),
                 cell: (s) => (
                   <>
                     <strong>{s.action}</strong>
@@ -95,23 +114,7 @@ export function TimelineView({ data }: { data: Timeline }) {
             ]}
           />
         </Card>
-        <Card title={t("Ledger check")}>
-          <dl className="pairs">
-            <dt>{t("Case blocks")}</dt>
-            <dd>
-              {missing === 0 ? t("{n}, none missing", { n: count }) : <Status kind="mismatch" label={t("{n}, {missing} missing", { n: count, missing })} />}
-            </dd>
-            {CHECKS.map(([key, name, good]) => (
-              <div className="pair" key={key}>
-                <dt>{t(name)}</dt>
-                <dd><Status {...checkStatus(data.checks[key], good)} /></dd>
-              </div>
-            ))}
-          </dl>
-          <Note>{t("The case is checked against the ledger every time it is opened.")}</Note>
-        </Card>
-      </div>
-      <div className="columns">
+      <div className="even">
         <Card title={t("Remaining steps")} note={t("12 steps in all")}>
           <Table
             label={t("Remaining steps")}
@@ -141,12 +144,13 @@ export function TimelineView({ data }: { data: Timeline }) {
           <Note>{t("Large images stay on the laboratory's own storage. Their fingerprints are in the ledger.")}</Note>
         </Card>
       </div>
+      </div>
     </>
   );
 }
 
 /** Asks for a case reference and opens the page given for it: the custody history unless another is named. */
-export function FindCase({ page = "custody", trail = "Records", title = "Custody history" }: { page?: PageId; trail?: string; title?: string }) {
+export function FindCase({ page = "custody", title = "Custody history" }: { page?: PageId; title?: string }) {
   const open = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const ref = String(new FormData(ev.currentTarget).get("case")).trim();
@@ -154,7 +158,7 @@ export function FindCase({ page = "custody", trail = "Records", title = "Custody
   };
   return (
     <>
-      <PageHead trail={t(trail)} title={t(title)} />
+      <PageHead title={t(title)} />
       <Card title={t("Open a case")}>
         <form className="find" onSubmit={open}>
           <label>

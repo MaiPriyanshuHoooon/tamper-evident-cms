@@ -11,7 +11,7 @@ import { Icon } from "./icons";
 import { QrCode } from "./qr";
 import { failureText, lockToken, stepFailure } from "./sign";
 import { pair, sign } from "./signer";
-import { Choice, TopBar } from "./ui";
+import { Card, Choice, Note, TopBar } from "./ui";
 import { useLeavePage } from "./useLeavePage";
 
 export type Factor = "password" | "authenticator";
@@ -87,6 +87,9 @@ interface ViewProps {
   onConfirm?: (otp: string) => void;
   onRestart?: () => void;
   onCancel?: () => void;
+  /** In Settings: the user ID of the officer who is signed in, and the way back to the choice. */
+  own?: string;
+  onBack?: () => void;
 }
 
 const Problem = ({ words }: { words?: string }) =>
@@ -99,7 +102,8 @@ const Code = ({ label }: { label: string }) => (
   </label>
 );
 
-export function RenewView({ state, factor, busy, onFactor, onBegin, onConfirm, onRestart, onCancel }: ViewProps) {
+export function RenewView({ state, factor, busy, onFactor, onBegin, onConfirm, onRestart, onCancel, own, onBack }: ViewProps) {
+  const title = !own ? t("Forgot password or lost phone?") : factor === "password" ? t("Change password") : t("Change authenticator");
   const begin = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
@@ -144,7 +148,7 @@ export function RenewView({ state, factor, busy, onFactor, onBegin, onConfirm, o
   if (busy) {
     return (
       <section className="card sign-in">
-        <h1>{t("Forgot password or lost phone?")}</h1>
+        <h1>{title}</h1>
         <p>{t("Use the signing program's own window: type your PIN there, then select Sign. This page never asks for the PIN.")}</p>
         <p className="btn wide waiting" role="status"><Icon name="usb" size={16} />{t("Waiting for your DSC…")}</p>
         <button type="button" className="link" onClick={onCancel}>{t("Cancel and start again")}</button>
@@ -153,20 +157,20 @@ export function RenewView({ state, factor, busy, onFactor, onBegin, onConfirm, o
   }
   return (
     <form className={state.error ? "card sign-in shake" : "card sign-in"} onSubmit={begin}>
-      <h1>{t("Forgot password or lost phone?")}</h1>
+      <h1>{title}</h1>
       <Problem words={state.error} />
-      <Choice legend={t("What happened?")} name="factor" value={factor} onChange={(v) => onFactor?.(v)}
-        options={[["password", "I forgot my password"], ["authenticator", "I lost my phone (authenticator)"], ["both", "I have lost both"]]} />
-      <p>
+      {!own && <Choice legend={t("What happened?")} name="factor" value={factor} onChange={(v) => onFactor?.(v)}
+        options={[["password", "I forgot my password"], ["authenticator", "I lost my phone (authenticator)"], ["both", "I have lost both"]]} />}
+      {!own && <p>
         {tx("If you lost one of the two, you set a new one here yourself, with your own DSC token and the other one. If you have lost both, you cannot do it alone. Two other officers reset your sign-in: tell your Super Admin. Then you set new ones on the {page}, within 24 hours.",
           { page: <a href="#/first-password">{t("first sign-in page")}</a> })}
-      </p>
+      </p>}
       {(factor === "password" || factor === "authenticator") && (
         <>
           <p className="muted">{t("Put your DSC token in the computer and start CMS Signing Program.")}</p>
           <label>
             {t("User ID")}
-            <input name="user_id" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+            <input name="user_id" autoComplete="username" autoCapitalize="none" spellCheck={false} required defaultValue={own} readOnly={!!own} />
           </label>
           {factor === "password" ? (
             <>
@@ -190,12 +194,13 @@ export function RenewView({ state, factor, busy, onFactor, onBegin, onConfirm, o
           <button className="btn primary wide">{t("Continue with your DSC")}</button>
         </>
       )}
-      <a href="#/">{t("Back to sign-in")}</a>
+      {onBack ? <button type="button" className="link" onClick={onBack}>{t("Cancel")}</button> : <a href="#/">{t("Back to sign-in")}</a>}
     </form>
   );
 }
 
-export function RenewPage() {
+/** Runs a renewal: the state of its form and what its buttons do. */
+function useRenewal() {
   const [state, setState] = useState<RenewState>({ stage: "form" });
   const [factor, setFactor] = useState<Factor | "both" | "">("");
   const [busy, setBusy] = useState(false);
@@ -243,14 +248,49 @@ export function RenewPage() {
     });
   };
 
+  const stop = () => {
+    attempt.current?.abort();
+    setState({ stage: "form" });
+  };
+  return { stop, view: { state, factor, busy, onFactor: setFactor, onBegin: begin, onConfirm: confirm, onRestart: () => setState({ stage: "form" }), onCancel: () => attempt.current?.abort() } };
+}
+
+export function RenewPage() {
+  const { view } = useRenewal();
   return (
     <>
       <TopBar />
       <main className="sign-in-page">
-        <RenewView state={state} factor={factor} busy={busy} onFactor={setFactor} onBegin={begin} onConfirm={confirm}
-          onRestart={() => setState({ stage: "form" })} onCancel={() => attempt.current?.abort()} />
+        <RenewView {...view} />
         <p className="recorded"><Icon name="lock" size={15} />{t("A change, and a refused one, is recorded.")}</p>
       </main>
     </>
   );
+}
+
+/** The card of Settings: a signed-in officer changes the password or the authenticator, by the same proof. */
+export function Renewal({ userId }: { userId: string }) {
+  const { view, stop } = useRenewal();
+  const choose = (f: Factor | "") => {
+    stop();
+    view.onFactor(f);
+  };
+  if (view.factor === "") {
+    return (
+      <Card title={t("Password and authenticator")}>
+        <ul>
+          <li className="row">
+            <span className="grow">{t("Password")}<span className="sub">{t("Needs your DSC token and the code of your authenticator.")}</span></span>
+            <button type="button" className="btn" onClick={() => choose("password")}>{t("Change password")}</button>
+          </li>
+          <li className="row">
+            <span className="grow">{t("Authenticator device")}<span className="sub">{t("Needs your DSC token and your password.")}</span></span>
+            <button type="button" className="btn" onClick={() => choose("authenticator")}>{t("Change authenticator")}</button>
+          </li>
+        </ul>
+        <Note>{t("After a change you sign in again, on every computer. The change is recorded and told to you in the bell.")}</Note>
+      </Card>
+    );
+  }
+  return <RenewView {...view} own={userId} onBack={() => choose("")} />;
 }

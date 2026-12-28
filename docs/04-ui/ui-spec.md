@@ -8,11 +8,11 @@ Finalised on 2026-12-09 and corrected on 2026-12-11. Build screens to match the 
 ## 1. Layout
 - **Top bar:** 58 px high, in the colour of the page. The top bar and the menu stay in place; only the page moves (not on a narrow screen).
   - Left: an emblem (a circle with a gold ring) and "Tamper-Evident Case Management System", with the subtitle "Digital evidence and chain of custody".
-  - Right: the button of the theme (sun or moon), also on the sign-in page. Then the alerts bell with count, the help icon, then user initials, name and role.
+  - Right: the button of the theme (sun or moon), also on the sign-in page. Left of it the search box (Ctrl K, ⌘ K). Then the bell with its numbers, then user initials, name and role.
 - **Left menu:** the panel colour, 228 px wide, items differ by role (§3). An entry is shown when its page is built (§4.12). Active item: a white (dark: lighter grey) field with a light shadow, accent text, semibold. Counts are right-aligned, in a red pill only for alerts.
-- **Page:** Breadcrumb (12.5 px, grey), then the page title (26 px, semibold) with actions on the right.
+- **Page:** Back beside the title on a page under another one, the page title (26 px, semibold), and the actions at the right of the same line. An answer of an action stands on the line below, so that its button does not move.
 - **Cards:** 1 px border, radius 14, soft shadow in the light theme only.
-- **Work pages:** on acceptance, what is only read stands narrow at the left and the form takes the rest. On Assign analyst both halves are equal.
+- **Work pages:** what is only read stands on top over the whole width, in several columns. The form follows below. Small cards stand in two equal columns, and an odd last one takes the line (ADR-060).
 - **A stopped case:** a case whose record does not pass its check shows "This case is stopped", why, and what happens now, not a general error.
 - **Reminders:** more than two certificates of other officers are folded into one line.
 - **Cards, inside:** Card header: title 15 px semibold, note 12.5 px grey on the right.
@@ -103,7 +103,7 @@ No mockup. Built from the cards, tables and buttons of the approved screens. To 
 - The answer says whether the action was saved, with its block number, or whom it waits for and until when.
 - An action that has ended shows that it is no longer waiting.
 
-**Reminders (F5.16, no mockup).** A card "Reminders" above "Waiting for your signature" on the first page of each role (Users for the Super Admin, "Integrity checks" for the Auditor). Each row: the case and the next step, or the broken seal, or the certificate and its date; a status "Overdue", "Due soon", "Ended" or "Ends soon" with its icon; a link "Open" where there is a page. Admin and Auditor accounts see certificates only. The card is not shown when there is nothing to tell. The waiting list also shows, to the Lab Manager, the release of a hold and a new list of cancelled certificates.
+**Reminders (F5.16, no mockup).** In the bell on every page, with "Waiting for your signature", the alerts and the changes of the own account (F5.24, ADR-060). Each row: the case and the next step, or the broken seal, or the certificate and its date; a status "Overdue", "Due soon", "Ended" or "Ends soon" with its icon; a link "Open" where there is a page. Admin and Auditor accounts see certificates only. The card is not shown when there is nothing to tell. The waiting list also shows, to the Lab Manager, the release of a hold and a new list of cancelled certificates.
 
 ### 4.4 Action screens with no mockup (F5.3)
 No mockup. Each is a plain page from the cards, tables, fields and buttons of the approved screens. To be approved by the user.
@@ -155,7 +155,7 @@ No mockup. Built from the sign-in card, the step list and the table of the appro
 
 ### 4.7 Figures (F10.3)
 - **Lab Manager only**, from the menu entry **Figures**. No mockup exists: a plain page from the existing cards.
-- A month field. Empty shows the present month of IST.
+- A month field at the right of the heading. It starts with the present month of IST.
 - Three cards: **Turnaround**, **Time at each step** (the eight case states), **Cases sent back** (by unit, each with case, reason and time).
 - Times are written as "2 d 3 h", "3 h 30 min" or "40 min". A month with nothing says so in words, and shows no time of nought.
 - **Charts (F5.17):** under the tables, horizontal bars drawn as SVG by the pages: the average time at each step, and the cases sent back by unit. Name and number are written above each bar, so no colour is needed to read it. The turnaround is one number and has no chart. The tables stay.
@@ -279,3 +279,4 @@ Asked for by the project owner on 2026-12-22, after the motion of the SANGRAH ap
 - **Less motion:** if the officer's computer asks for reduced motion, everything appears at once.
 - **Motion never misleads.** A tick is drawn only after the server has answered. Hashes, times, seal numbers and legal text are never counted up or scrambled; a row that holds them may appear once, within a quarter of a second. Alerts, holds and mismatches appear at once and never blink.
 - **Added on 2026-12-28 (F5.22):** the change of theme opens as a circle from its button; behind the sign-in card stands the tree of the ledger, with a sweep that lights its leaves and pulses that run to the root; the steps of New case slide in the direction taken; a confirmed action sends one ring out of its button; the bell swings once when there are alerts; found words are marked in Find cases; a password can be shown while it is typed.
+- **Changed on 2026-12-29 (F5.29):** things arrive with motion only on the first page after the sign-in. A change of page only cross-fades, and only when the new page has its data (at most 0.4 s).

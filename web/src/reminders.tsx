@@ -1,12 +1,11 @@
-// The reminders on an officer's first page (F5.16): what waits and what he or she can act on. The server works them
+// The reminders in the bell (F5.16, F5.24): what waits and what he or she can act on. The server works them
 // out on every read. Nothing is shown when there is nothing to tell.
 import { t, tx } from "./text";
 import type { Reminders, ReminderStep } from "./api";
 import { formatDate, formatDateTime } from "./format";
 import { href, type PageId } from "./nav";
 import { Status } from "./status";
-import { Banner, Card, useLoad } from "./ui";
-import { WaitingPanel } from "./waiting";
+import { Card } from "./ui";
 
 const STEPS: Record<ReminderStep, [words: string, page: PageId]> = {
   returned: ["Correct and send again", "my-cases"],
@@ -76,19 +75,3 @@ export function RemindersView({ data, now }: { data: Reminders; now: Date }) {
     </Card>
   );
 }
-
-export function RemindersPanel() {
-  const [load, retry] = useLoad<Reminders>("/api/reminders");
-  if (load.state === "loading") return null;
-  if (load.state === "error") {
-    return (
-      <Banner icon="warning" title={t("The reminders could not be read")} right={<button type="button" className="btn" onClick={retry}>{t("Try again")}</button>}>
-        {load.error.message}
-      </Banner>
-    );
-  }
-  return <RemindersView data={load.data} now={new Date()} />;
-}
-
-/** What a dashboard shows above its own cards: the reminders and the list of waiting signatures. */
-export const HomePanels = () => <><RemindersPanel /><WaitingPanel /></>;

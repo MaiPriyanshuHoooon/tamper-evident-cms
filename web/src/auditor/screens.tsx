@@ -18,6 +18,7 @@ import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "../s
 import { sign } from "../signer";
 import { Banner, Card, Hash, Loaded, Note, PageHead, Table, useLoad } from "../ui";
 import { useRefreshed } from "../waiting";
+import { SettingsPage } from "../settings";
 import { ReportPage } from "./report";
 import { VerifyPage } from "./verify";
 
@@ -116,7 +117,7 @@ const when = (t: string | null) => (t ? formatDateTime(t) : "–");
 /** A card with one figure or word. It appears at once: it can tell of a mismatch or a hold. */
 function Figures({ items }: { items: [label: string, value: React.ReactNode][] }) {
   return (
-    <dl className="kpis">
+    <dl className={items.length % 3 === 0 ? "kpis six" : "kpis"}>
       {items.map(([label, value]) => (
         <div className="card still" key={label}>
           <dt>{label}</dt>
@@ -148,7 +149,7 @@ const lastChecks = (state: State): [string, React.ReactNode][] => [
 export function ChecksView({ state, checks, onRun }: { state: State; checks: Check[]; onRun?: () => Promise<Outcome> }) {
   return (
     <>
-      <PageHead trail={t("Oversight › Integrity checks")} title={t("Integrity checks")}>
+      <PageHead title={t("Integrity checks")}>
         <span>{t("Records compared every 30 seconds · full check every hour · this page is read again every 30 seconds")}</span>
         <ActionButton icon="progress" act={onRun ?? runCheck}>{t("Run check now")}</ActionButton>
       </PageHead>
@@ -174,12 +175,13 @@ export function ChecksView({ state, checks, onRun }: { state: State; checks: Che
           empty={t("No check has been run yet.")}
           columns={[
             { head: t("Time"), cell: (c) => <span className="mono">{formatDateTime(c.time)}</span> },
-            { head: t("Type"), cell: (c) => t(c.type === "full" ? "Full check" : "Comparison") },
+            { head: t("Type"), cell: (c) => t(c.type === "full" ? "Full check" : "Comparison"), filter: (c) => t(c.type === "full" ? "Full check" : "Comparison") },
             { head: t("Blocks"), cell: (c) => c.blocks },
             { head: t("Root calculated"), cell: (c) => <Hash value={c.root_calculated} /> },
             { head: t("Auditor's copy"), cell: (c) => <Hash value={c.root_copy} /> },
             {
               head: t("Result"),
+              filter: (c) => t(c.result === "match" ? "Match" : "Mismatch"),
               cell: (c) =>
                 c.result === "match" ? <Match /> : (
                   <Mismatch>
@@ -226,7 +228,7 @@ const actionWords = (action: string) => ACTIONS[action] ?? action.replaceAll("."
 export function LedgerView({ state, blocks, onOlder }: { state: State; blocks: Block[]; onOlder?: () => void }) {
   return (
     <>
-      <PageHead trail={t("Oversight › Hash-chained ledger")} title={t("Hash-chained ledger")}>
+      <PageHead title={t("Hash-chained ledger")}>
         <span className="held"><Icon name="lock" size={15} />{t("Add-only · a changed or removed block is detected")}</span>
       </PageHead>
       <Figures items={[
@@ -249,6 +251,7 @@ export function LedgerView({ state, blocks, onOlder }: { state: State; blocks: B
             { head: t("Case"), cell: (b) => <span className="mono">{b.case_ref || "–"}</span> },
             {
               head: t("Action"),
+              filter: (b) => actionWords(b.action),
               cell: (b) => (
                 <>
                   {actionWords(b.action)}
@@ -279,7 +282,7 @@ export function AlertsView({ alerts, incidents = [], onOlder }: {
   const open = incidents.filter((i) => !i.released);
   return (
     <>
-      <PageHead trail={t("Oversight › Alerts")} title={t("Alerts")} />
+      <PageHead title={t("Alerts")} />
       {open.length > 0 && (
         <Card title={t("Open incidents")} note={t("Both officers sign each incident")}>
           {open.map((i) => (
@@ -304,7 +307,7 @@ export function AlertsView({ alerts, incidents = [], onOlder }: {
           columns={[
             { head: t("Alert"), cell: (a) => <a href={href("alerts", String(a.no))}>{t("Alert {n}", { n: a.no })}</a> },
             { head: t("Time"), cell: (a) => <span className="mono">{formatDateTime(a.time)}</span> },
-            { head: t("What happened"), cell: (a) => <Mismatch>{alertTitle(a.kind)}</Mismatch> },
+            { head: t("What happened"), cell: (a) => <Mismatch>{alertTitle(a.kind)}</Mismatch>, filter: (a) => alertTitle(a.kind) },
             { head: t("Case"), cell: (a) => <span className="mono">{a.case_ref || "–"}</span> },
           ]}
         />
@@ -343,7 +346,7 @@ function UserChanges({ changes }: { changes: UserChange[] }) {
           { head: t("Time"), cell: (c) => <span className="mono">{formatDateTime(c.at)}</span> },
           { head: t("Block"), cell: (c) => <span className="mono">#{c.block}</span> },
           { head: t("User"), cell: (c) => <>{c.name}<span className="sub">{c.user_id}</span></> },
-          { head: t("Role"), cell: (c) => t(ROLE_NAMES[c.role]) },
+          { head: t("Role"), cell: (c) => t(ROLE_NAMES[c.role]), filter: (c) => t(ROLE_NAMES[c.role]) },
           { head: t("Account"), cell: (c) => t(c.active ? "Active" : "Deactivated") },
           { head: t("Certificate"), cell: (c) => c.new_cert_sha256 && <>{t("Certificate replaced")}<span className="sub mono">SHA-256 {c.new_cert_sha256}</span></> },
           { head: t("Reset of sign-in"), cell: (c) => c.reset && <>{t("Reset of {what}", { what: t(RESET_WORDS[c.reset]) })}<span className="sub">{c.reason}</span></> },
@@ -383,7 +386,7 @@ export function NoticesView({ notices, changes, onOlder }: { notices: Notice[]; 
 export function AlertView({ alert, incident = true }: { alert: Alert; incident?: boolean }) {
   return (
     <>
-      <PageHead trail={t("Oversight › Alerts › Alert {n}", { n: alert.no })} title={alertTitle(alert.kind)}>
+      <PageHead title={alertTitle(alert.kind)}>
         {incident && <a className="btn primary" href={href("incident", String(alert.no))}>{t("Open incident record")}</a>}
       </PageHead>
       <Banner icon="warning" title={t("Alert {n} of {time}", { n: alert.no, time: formatDateTime(alert.time) })}>
@@ -482,7 +485,6 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
   return (
     <>
       <PageHead
-        trail={t("Oversight › Alerts › Incident of alert {n}", { n: incident.alert })}
         title={incident.released ? t("Incident · Hold released") : incident.ended ? t("Incident · Signatures missing") : t("Incident · Release hold")}
       >
         <span className={incident.released ? "status" : "status problem"}>
@@ -492,8 +494,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
         </span>
         {onChanged && <button type="button" className="btn" onClick={onChanged}>{t("Refresh")}</button>}
       </PageHead>
-      <div className="columns">
-        <div className="stack">
+      <div className="stack">
           <Card
             title={t("What happened")}
             note={incident.ended
@@ -502,12 +503,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
           >
             <DifferenceTable differences={incident.differences} />
           </Card>
-          <Card title={t("After both have signed")}>
-            <Note icon="check">{incident.ended ? t("The incident is closed.") : ref ? t("Work on case {ref} can continue.", { ref }) : t("Work on the whole ledger can continue.")}</Note>
-            <Note icon="link">{t("The record and both signatures are added to the ledger as a new block.")}</Note>
-          </Card>
-        </div>
-        <div className="stack">
+        <div className="even">
           <Card title={t("Incident record")} note={t("Written by the Auditor")}>
             {record && (
               <>
@@ -563,6 +559,10 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
             )}
           </Card>
         </div>
+          <Card title={t("After both have signed")}>
+            <Note icon="check">{incident.ended ? t("The incident is closed.") : ref ? t("Work on case {ref} can continue.", { ref }) : t("Work on the whole ledger can continue.")}</Note>
+            <Note icon="link">{t("The record and both signatures are added to the ledger as a new block.")}</Note>
+          </Card>
       </div>
     </>
   );
@@ -598,7 +598,7 @@ export function AuditLogView({ entries, filters = NO_FILTERS, onFilter, onOlder 
   const user = (e: Entry) => e.user_id || t("Not signed in");
   return (
     <>
-      <PageHead trail={t("Oversight › Audit log")} title={t("Audit log")}>
+      <PageHead title={t("Audit log")}>
         <span className="held"><Icon name="lock" size={15} />{t("Read only · entries cannot be edited or deleted")}</span>
       </PageHead>
       <div className="find filters">
@@ -792,7 +792,7 @@ const AuditLogPage: Screen = () => {
 // Acting officers are appointments of the main system's officers (FR-AUTH-06); this server has no list of them.
 const ActingPage: Screen = () => (
   <>
-    <PageHead trail={t("Home")} title={t("Acting officers")} />
+    <PageHead title={t("Acting officers")} />
     <Card title={t("Acting officers")}>
       <Note>{t("Appointments of acting officers are listed and confirmed on the main system.")}</Note>
     </Card>
@@ -801,6 +801,7 @@ const ActingPage: Screen = () => (
 
 export const AUDITOR_SCREENS = {
   help: HelpPage,
+  settings: SettingsPage,
   acting: ActingPage,
   checks: ChecksPage,
   ledger: LedgerPage,

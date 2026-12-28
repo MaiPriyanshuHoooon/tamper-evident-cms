@@ -1,6 +1,6 @@
 // The Super Admin's pages about the system (ui-spec §4.13). No case content (FR-ADM-03).
 import { t } from "./text";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { BackupsPage, DiskSpace, HealthPage, LastRun, RolesPage } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
@@ -9,6 +9,7 @@ import { Status } from "./status";
 import { Banner, Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 export function RolesView({ data }: { data: RolesPage }) {
+  const [chosen, setChosen] = useState<string>(data.roles[0]?.role ?? "");
   const list = (allowed: boolean, words: string[]) =>
     words.map((text) => (
       <li className={allowed ? "row" : "row denied"} key={text}>
@@ -18,7 +19,7 @@ export function RolesView({ data }: { data: RolesPage }) {
     ));
   return (
     <>
-      <PageHead trail={t("Administration › Roles")} title={t("Roles")} />
+      <PageHead title={t("Roles")} />
       <Note>
         {t("Each user has one role. This page cannot change anything. An Investigating Officer and an Analyst open only their own cases. An acting officer may do more for the dates of the appointment.")}
       </Note>
@@ -35,16 +36,22 @@ export function RolesView({ data }: { data: RolesPage }) {
           ]}
         />
       </Card>
-      <div className="role-cards">
+      <div className="gap" />
+      <Card title={t("What a role may do")} action={
+        <label className="inline">
+          {t("Role")}
+          <select value={chosen} onChange={(ev) => setChosen(ev.target.value)}>
+            {data.roles.map((r) => <option key={r.role} value={r.role}>{t(ROLE_NAMES[r.role])}</option>)}
+          </select>
+        </label>
+      }>
         {data.roles.map((r) => (
-          <Card title={t(ROLE_NAMES[r.role])} key={r.role} reveal>
-            <h3>{t("May")}</h3>
-            <ul>{list(true, r.may.map((may) => may.words))}</ul>
-            <h3>{t("May never")}</h3>
-            <ul>{list(false, r.never)}</ul>
-          </Card>
+          <div className="two-halves" key={r.role} hidden={r.role !== chosen}>
+            <div><h3>{t("May")}</h3><ul>{list(true, r.may.map((may) => may.words))}</ul></div>
+            <div><h3>{t("May never")}</h3><ul>{list(false, r.never)}</ul></div>
+          </div>
         ))}
-      </div>
+      </Card>
     </>
   );
 }
@@ -81,9 +88,9 @@ export function HealthView({ data }: { data: HealthPage }) {
   const wrong = a && Math.abs(a.difference_ms) > 60_000;
   return (
     <>
-      <PageHead trail={t("Administration › System health")} title={t("System health")} />
+      <PageHead title={t("System health")} />
       <Note>{t("Figures of the main server at {time} IST. Load the page again for new ones.", { time: formatDateTime(data.checked_at) })}</Note>
-      <div className="stack">
+      <div className="even">
         <Card title={t("Database and storage")}>
           <dl className="pairs wide">
             {figure(t("Database"), data.database.reachable ? <Status kind="done" label={t("Reachable")} /> : warning(t("Cannot be reached")))}
@@ -144,14 +151,14 @@ export function BackupsView({ data }: { data: BackupsPage }) {
   ];
   return (
     <>
-      <PageHead trail={t("Administration › Backups")} title={t("Backups")} />
+      <PageHead title={t("Backups")} />
       {jobs.some((j) => j.run.state !== "ok") && (
         <Banner icon="warning" title={t("A nightly run is missing or did not succeed")}>
           {t("Tell the person who looks after the main server today.")}
         </Banner>
       )}
       <Note>{t("The main server, at {time} IST.", { time: formatDateTime(data.checked_at) })}</Note>
-      <div className="stack">
+      <div className="even">
         {jobs.map(({ name, run }) => (
           <Card title={t(name)} key={name}>
             <dl className="pairs wide">
