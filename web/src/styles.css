@@ -115,7 +115,7 @@ th:first-child, td:first-child { padding-left: 18px; }
 th:last-child, td:last-child { padding-right: 18px; }
 tr:last-child td { border-bottom: none; }
 td .status, td.nowrap { white-space: nowrap; }
-td .status.long { white-space: normal; min-width: 22ch; align-items: flex-start; }
+td .status[data-long] { white-space: normal; min-width: 22ch; align-items: flex-start; }
 .alert-row td:first-child { box-shadow: inset 3px 0 var(--red); }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .status .icon { color: var(--text-2); }

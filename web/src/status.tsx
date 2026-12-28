@@ -34,7 +34,7 @@ export interface StatusValue {
 export function Status({ kind, label }: StatusValue) {
   // A label with a reason in it may take several lines; the others stay on one.
   return (
-    <span className={`status${isProblem(kind) ? " problem" : ""}${label.length > 34 ? " long" : ""}`}>
+    <span className={isProblem(kind) ? "status problem" : "status"} data-long={label.length > 34 || undefined}>
       <Icon name={ICON[kind]} size={16} />
       {label}
     </span>
