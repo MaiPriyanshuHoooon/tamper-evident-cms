@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -22,7 +23,14 @@ import (
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/token"
 )
 
-const module = "/usr/lib/softhsm/libsofthsm2.so"
+var module = "/usr/lib/softhsm/libsofthsm2.so"
+
+// Homebrew keeps the driver elsewhere; macOS lets nobody write in /usr/lib.
+func init() {
+	if runtime.GOOS == "darwin" {
+		module = "/opt/homebrew/opt/softhsm/lib/softhsm/libsofthsm2.so"
+	}
+}
 
 func softToken(t *testing.T) (tk *token.Token, tokens string, cert *x509.Certificate) {
 	t.Helper()

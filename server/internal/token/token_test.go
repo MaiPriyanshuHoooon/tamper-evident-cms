@@ -27,6 +27,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -37,12 +38,20 @@ import (
 )
 
 const (
-	module     = "/usr/lib/softhsm/libsofthsm2.so"
 	tokenLabel = "officer"
 	userPIN    = "483920"
 	soPIN      = "12345678"
 	wrongPIN   = "wrong-PIN-7351"
 )
+
+var module = "/usr/lib/softhsm/libsofthsm2.so"
+
+// Homebrew keeps the driver elsewhere; macOS lets nobody write in /usr/lib.
+func init() {
+	if runtime.GOOS == "darwin" {
+		module = "/opt/homebrew/opt/softhsm/lib/softhsm/libsofthsm2.so"
+	}
+}
 
 // ---- test certificates ----
 
