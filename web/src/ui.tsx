@@ -7,7 +7,7 @@ import { initials, shortHash } from "./format";
 import { Icon, type IconName } from "./icons";
 import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
-import { HELP, href, menuFor, ROLE_NAMES, type PageId } from "./nav";
+import { HELP, href, menuFor, parseHash, ROLE_NAMES, type PageId } from "./nav";
 
 const SYSTEM_NAME = "Tamper-Evident Case Management System";
 
@@ -238,6 +238,25 @@ export function Choice<V extends string>({ legend, name, options, value, onChang
   );
 }
 
+/** A case whose stored record differs from the ledger. The Auditor's check puts it on hold. */
+function CheckFailed({ caseRef }: { caseRef: string }) {
+  return (
+    <>
+      {caseRef && <PageHead trail={t("Records › {ref}", { ref: caseRef })} title={t("Case {ref}", { ref: caseRef })} />}
+      <Banner icon="pause" title={t("This case is stopped: its record did not pass the check")}>
+        {t("A stored record of the case differs from the ledger, so nothing is shown or released. This refusal has been recorded.")}
+      </Banner>
+      <Card title={t("What happens now")}>
+        <ol className="numbered">
+          <li>{t("Tell the Lab Manager. Do not rely on a printed copy of this case.")}</li>
+          <li>{t("The Auditor finds the value that was changed. The case stays on hold until then.")}</li>
+          <li>{t("The original is put back. The Auditor and the Lab Manager both sign to release the hold.")}</li>
+        </ol>
+      </Card>
+    </>
+  );
+}
+
 export type Load<T> = { state: "loading" } | { state: "error"; error: ApiError } | { state: "ok"; data: T };
 
 /** `retry` shows the page as loading again. `reread` keeps what is shown until the new answer has arrived. */
@@ -261,6 +280,7 @@ export function useLoad<T>(path: string): [Load<T>, () => void, () => Promise<vo
 
 export function Loaded<T>({ load, retry, children }: { load: Load<T>; retry: () => void; children: (data: T) => ReactNode }) {
   if (load.state === "loading") return <Skeleton />;
+  if (load.state === "error" && load.error.code === "check_failed") return <CheckFailed caseRef={parseHash(globalThis.location?.hash ?? "").ref} />;
   if (load.state === "error") {
     return (
       <Banner icon="warning" title={t("This page could not be shown")} right={<button type="button" className="btn" onClick={retry}>{t("Try again")}</button>}>

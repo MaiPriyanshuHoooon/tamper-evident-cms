@@ -35,6 +35,16 @@ describe("the reminders", () => {
     }
   });
 
+  it("fold many certificates of others into one line, and keep the own one open", () => {
+    const until = "2027-01-10T06:00:00Z";
+    const page = html(<RemindersView now={now} data={{ ...none, certificates: [
+      { name: "Own", until, own: true }, ...["A", "B", "C"].map((name) => ({ name, until, own: false })),
+    ] }} />);
+    expect(page).toContain("DSC certificates of 3 officers have ended or end within 30 days");
+    expect(page.indexOf("Your DSC certificate ends")).toBeLessThan(page.indexOf("<details"));
+    expect(page.indexOf("DSC certificate of A ends")).toBeGreaterThan(page.indexOf("<details"));
+  });
+
   it("show nothing when there is nothing to tell", () => {
     expect(html(<RemindersView now={now} data={none} />)).toBe("");
   });

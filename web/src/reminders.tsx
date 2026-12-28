@@ -18,8 +18,28 @@ const STEPS: Record<ReminderStep, [words: string, page: PageId]> = {
   final_review: ["Final review", "final-review"],
 };
 
+/** More certificates of other officers than this are folded into one line, so that they do not push the page down. */
+const OPEN = 2;
+
+function Certificate({ c, now }: { c: Reminders["certificates"][number]; now: Date }) {
+  const ended = new Date(c.until) < now;
+  return (
+    <li className="row">
+      <span className="grow">
+        {c.own
+          ? t(ended ? "Your DSC certificate ended on {date}" : "Your DSC certificate ends on {date}", { date: formatDateTime(c.until).slice(0, 11) })
+          : t(ended ? "DSC certificate of {name} ended on {date}" : "DSC certificate of {name} ends on {date}", { name: c.name, date: formatDateTime(c.until).slice(0, 11) })}
+        <span className="sub">{t("A new certificate is registered by two persons.")}</span>
+      </span>
+      <Status kind="waiting" label={ended ? t("Ended") : t("Ends soon")} />
+    </li>
+  );
+}
+
 export function RemindersView({ data, now }: { data: Reminders; now: Date }) {
   if (data.due.length + data.seals.length + data.certificates.length === 0) return null;
+  const others = data.certificates.filter((c) => !c.own);
+  const fold = others.length > OPEN;
   return (
     <Card title={t("Reminders")} note={t("Only what you can act on")}>
       <ul>
@@ -45,21 +65,14 @@ export function RemindersView({ data, now }: { data: Reminders; now: Date }) {
             <a href={href("case-items", s.case_ref)}>{t("Open")}<span className="sr-only">{" "}{t("items of case {ref}", { ref: s.case_ref })}</span></a>
           </li>
         ))}
-        {data.certificates.map((c) => {
-          const ended = new Date(c.until) < now;
-          return (
-            <li className="row" key={`${c.name} ${c.until}`}>
-              <span className="grow">
-                {c.own
-                  ? t(ended ? "Your DSC certificate ended on {date}" : "Your DSC certificate ends on {date}", { date: formatDateTime(c.until).slice(0, 11) })
-                  : t(ended ? "DSC certificate of {name} ended on {date}" : "DSC certificate of {name} ends on {date}", { name: c.name, date: formatDateTime(c.until).slice(0, 11) })}
-                <span className="sub">{t("A new certificate is registered by two persons.")}</span>
-              </span>
-              <Status kind="waiting" label={ended ? t("Ended") : t("Ends soon")} />
-            </li>
-          );
-        })}
+        {data.certificates.filter((c) => c.own || !fold).map((c) => <Certificate key={`${c.name} ${c.until}`} c={c} now={now} />)}
       </ul>
+      {fold && (
+        <details className="more fold">
+          <summary>{t("DSC certificates of {n} officers have ended or end within 30 days", { n: others.length })}</summary>
+          <ul>{others.map((c) => <Certificate key={`${c.name} ${c.until}`} c={c} now={now} />)}</ul>
+        </details>
+      )}
     </Card>
   );
 }

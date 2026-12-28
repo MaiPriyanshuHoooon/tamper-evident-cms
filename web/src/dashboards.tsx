@@ -269,7 +269,7 @@ export function TeamLeadDashboardView({ data, picks, onPick, waiting }: { data: 
       <HoldsNotKnown alert={data.alert} />
       <Kpis items={[[t("Cases awaiting assignment"), data.awaiting_assignment], [t("Cases in examination"), data.in_examination], [t("Awaiting my review"), data.awaiting_review], [t("Returned for changes"), data.returned]]} />
       {waiting}
-      <div className="columns">
+      <div className="columns halves">
         <Card title={t("Analysts available")} note={t("Open items")}>
           <Table
             label={t("Analysts available")}

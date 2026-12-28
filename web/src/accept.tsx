@@ -137,7 +137,7 @@ export function AcceptView({ data, form, set, shown, onShow }: {
       <PageHead trail={t("Incoming cases › {ref}", { ref: data.case_ref })} title={t("Acceptance · Case {ref}", { ref: data.case_ref })}>
         <span>{data.title}</span>
       </PageHead>
-      <div className="columns">
+      <div className="columns work">
         <div className="stack">
           <Registered data={data} />
         </div>

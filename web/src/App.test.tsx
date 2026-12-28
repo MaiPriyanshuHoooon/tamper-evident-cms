@@ -134,6 +134,10 @@ describe("loading and errors", () => {
     expect(show({ state: "loading" })).toContain("Loading");
     expect(show({ state: "error", error: errorFor(404) })).toContain("did not find");
     expect(show({ state: "ok", data: "here" })).toContain("here");
+    // A case that fails its check is named as stopped, with what to do; a try again would not help.
+    const stopped = show({ state: "error", error: errorFor(409, "", null, "check_failed") });
+    expect(stopped).toContain("This case is stopped: its record did not pass the check");
+    expect(stopped).not.toContain("Try again");
   });
 
   it("sorts server answers into kinds", () => {

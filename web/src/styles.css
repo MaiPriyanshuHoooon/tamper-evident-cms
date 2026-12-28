@@ -66,6 +66,9 @@ main { padding: 22px 30px 30px; min-width: 0; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 18px 12px; }
 .card-note { font-size: 12.5px; color: var(--text-2); text-align: right; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; margin-bottom: 18px; }
+/* What is only read stands narrow at the left; the form that is filled takes the rest. */
+.columns.work { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+.columns.halves { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .table-scroll { overflow-x: auto; position: relative; }
 table { width: 100%; border-collapse: collapse; }
@@ -104,6 +107,10 @@ ul, ol { padding: 0; list-style: none; }
 
 /* Blocks of a page do not touch. A .stack, .columns or .kpis spaces itself; this is for what stands alone. */
 main:not(.sign-in-page) > .card:not(:last-child), .no-print > .actions { margin-bottom: 18px; }
+.card > .numbered { list-style: decimal; padding: 0 18px 16px 36px; display: flex; flex-direction: column; gap: 6px; }
+.fold { border-top: 1px solid var(--line); }
+.card > .fold { padding: 12px 18px; }
+.fold ul { margin: 8px -18px -12px; }
 .card.handover > h2 { padding-block: 15px 12px; }
 .pick-field > ul:not(:empty) { margin-bottom: 8px; }
 .pad > .action + .sub, .action > .btn + .sub { margin-top: 8px; }
@@ -148,8 +155,14 @@ legend { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; padding: 0
   .setup-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* The top bar and the menu stay in place; only the page moves. */
+@media screen and (min-width: 761px) {
+  html { scroll-padding-top: 74px; }
+  .top { position: sticky; top: 0; z-index: 5; height: 58px; flex-wrap: nowrap; }
+  .menu { position: sticky; top: 58px; align-self: start; height: calc(100vh - 58px); overflow-y: auto; padding-bottom: 48px; }
+}
 @media (max-width: 1100px) {
-  .columns { grid-template-columns: minmax(0, 1fr); }
+  .columns, .columns.work, .columns.halves { grid-template-columns: minmax(0, 1fr); }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
@@ -270,6 +283,9 @@ tbody tr:nth-child(10) { animation-delay: 225ms; }
 
 /* Page change: only the page cross-fades; the menu stays live. */
 main#content { view-transition-name: page; }
+/* The bar has a name of its own, so that the moving page passes under it. */
+.top { view-transition-name: top; }
+::view-transition-group(top), ::view-transition-old(top), ::view-transition-new(top) { animation: none; }
 :root { view-transition-name: none; }
 ::view-transition { pointer-events: none; }
 ::view-transition-group(page) { animation: none; }

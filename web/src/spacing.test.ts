@@ -24,6 +24,9 @@ describe("space between the blocks of a page", () => {
     [".action > .btn + .sub", /margin-top: 8px/],
     // The answer to a signature, kept in the card after the page was read again, is not at the card's edge.
     [".card > .action-message", /padding: 0 18px/],
+    // The top bar and the menu stay in place while the page moves.
+    [".top", /position: sticky; top: 0/],
+    [".menu", /position: sticky; top: 58px/],
   ])("%s", (selector, wanted) => {
     expect(rule(selector)).toMatch(wanted);
   });
