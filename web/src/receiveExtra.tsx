@@ -1,6 +1,6 @@
 // What receipt needs beside the devices that match (step 6, F5.3): recording a
 // seal that differs, and checking and receiving each uploaded file.
-import { m, t, tx, words } from "./i18n";
+import { t, tx } from "./text";
 import { useState } from "react";
 import type { Receiving } from "./api";
 import { readFingerprint } from "./files";
@@ -80,7 +80,7 @@ export function UploadCard({ data, item, seen, computed, onSeen, onPicked }: {
         <div className="form one">
           <p className="sub">{tx("Registered seal {seal}. Registered fingerprint {hash}", { seal: <span className="mono">{item.seal_no}</span>, hash: <Hash value={item.sha256} /> })}</p>
           <Field label={t("Seal number on item {mark}", { mark: item.mark })} value={seen.seal} set={(seal) => onSeen({ ...seen, seal: seal.trim() })} className="mono" />
-          <Choice legend={t("Seal of item {mark}", { mark: item.mark })} name={`upload-seal-${item.mark}`} value={seen.intact} onChange={(intact) => onSeen({ ...seen, intact })} options={words([["yes", m("Intact")], ["no", m("Not intact")]])} />
+          <Choice legend={t("Seal of item {mark}", { mark: item.mark })} name={`upload-seal-${item.mark}`} value={seen.intact} onChange={(intact) => onSeen({ ...seen, intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
           <FilePick label={t("Read your copy of the file of item {mark}", { mark: item.mark })} read={readFingerprint} files={computed ? [computed] : []} onPicked={onPicked} onRemove={() => onPicked(undefined)} />
           {numberDiffers(item.seal_no, seen) && <Status kind="mismatch" label={t("The seal does not match. Do not receive this item. Tell the Lab Manager.")} />}
           {sealBroken(item.seal_no, seen) && !differs && <BrokenSeal mark={item.mark} seen={seen} onSeen={onSeen} />}

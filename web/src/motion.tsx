@@ -1,7 +1,7 @@
 // Motion, from the owner's SANGRAH design: CSS and small browser APIs, no
 // library. Only transform, opacity and stroke-dashoffset move. Every helper
 // does nothing when the officer asks for less motion.
-import { t } from "./i18n";
+import { t } from "./text";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { whileSigning } from "./busy";

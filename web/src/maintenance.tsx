@@ -2,7 +2,7 @@
 // both servers show, the Lab Manager's signature on the main server and the
 // Auditor's page. The window and its texts are the Auditor server's
 // (server/internal/auditor/window.go).
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { request, type Role } from "./api";
 import { formatDateTime } from "./format";
@@ -183,21 +183,21 @@ export interface WindowCommand {
   touches?: string[];
 }
 
-export const NOT_RECORDED = m("Not recorded whether this is a statement of a migration.");
+export const NOT_RECORDED = "Not recorded whether this is a statement of a migration.";
 
-export const NOT_FULL = m("Not fully readable: the record does not show all that this command does.");
+export const NOT_FULL = "Not fully readable: the record does not show all that this command does.";
 
 /** Those that are not fully readable first; else the order of the server. */
 export const notFullFirst = (commands: WindowCommand[]) => [...commands].sort((a, b) => Number(!!b.not_full) - Number(!!a.not_full));
 
-const ENDED_BY = { "": "", signature: m("both signatures"), time: m("the planned end"), clock: m("the clock being put back"), hold: m("a hold that stood at its start") };
+const ENDED_BY = { "": "", signature: "both signatures", time: "the planned end", clock: "the clock being put back", hold: "a hold that stood at its start" };
 
 const FIELDS = [
-  ["what", m("What the work is for"), "text", true],
-  ["workers", m("Who does the work"), "text", true],
-  ["versions", m("Versions or migrations (for an update)"), "text", false],
-  ["from", m("Planned start (IST)"), "datetime-local", true],
-  ["until", m("Planned end (IST), at most 4 hours later"), "datetime-local", true],
+  ["what", "What the work is for", "text", true],
+  ["workers", "Who does the work", "text", true],
+  ["versions", "Versions or migrations (for an update)", "text", false],
+  ["from", "Planned start (IST)", "datetime-local", true],
+  ["until", "Planned end (IST), at most 4 hours later", "datetime-local", true],
 ] as const;
 
 function Commands({ window: w }: { window: WindowRecord }) {

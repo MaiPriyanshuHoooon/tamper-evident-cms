@@ -1,5 +1,5 @@
 // Find cases (F5.15). The server searches only the cases that the officer may open. What is typed stays in the page: it is not put into the address of the page.
-import { t } from "./i18n";
+import { t } from "./text";
 import { useState, type FormEvent } from "react";
 import type { LabManagerDashboard, Priority } from "./api";
 import { HoldsNotKnown, priority } from "./dashboards";

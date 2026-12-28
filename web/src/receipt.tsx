@@ -1,6 +1,6 @@
 // The printed receipt of a hand-over (F4.22): items accepted by the Lab Manager, or returned to the officer. It is
 // made from the data of the custody history, so whoever may open the case may print it.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { conditionWords } from "./accept";
 import type { Handover, Timeline } from "./api";
@@ -11,8 +11,8 @@ import { AWAITING_AUDITOR } from "./status";
 import { FindCase } from "./timeline";
 import { Banner, Loaded, PageHead, useLoad } from "./ui";
 
-const TITLES = { in: m("Receipt for items handed in"), out: m("Receipt for items returned") };
-const PRINTS = { file: m("Uploaded file"), image: m("Device image") };
+const TITLES = { in: "Receipt for items handed in", out: "Receipt for items returned" };
+const PRINTS = { file: "Uploaded file", image: "Device image" };
 
 /** What the QR code holds: enough to compare the paper with the record, and nothing else. */
 export const qrText = (caseRef: string, h: Handover) => `Case ${caseRef}\nLedger block ${h.ledger_block}\nBlock code SHA-256 ${h.code}`;
@@ -40,7 +40,7 @@ function Sheet({ data, h }: { data: Timeline; h: Handover }) {
           <caption className="sr-only">{t("Items of this receipt")}</caption>
           <thead>
             <tr>
-              {[m("Item"), m("Description"), m("Seal number"), h.kind === "in" ? m("Condition on arrival") : m("Condition at re-sealing"), m("Fingerprint (SHA-256)")].map((c) => (
+              {["Item", "Description", "Seal number", h.kind === "in" ? "Condition on arrival" : "Condition at re-sealing", "Fingerprint (SHA-256)"].map((c) => (
                 <th scope="col" key={c}>{t(c)}</th>
               ))}
             </tr>
@@ -105,5 +105,5 @@ function CaseReceipts({ caseRef }: { caseRef: string }) {
 }
 
 export function ReceiptScreen({ caseRef }: { caseRef: string }) {
-  return caseRef ? <CaseReceipts caseRef={caseRef} /> : <FindCase page="receipt" title={m("Printed receipts")} />;
+  return caseRef ? <CaseReceipts caseRef={caseRef} /> : <FindCase page="receipt" title={"Printed receipts"} />;
 }

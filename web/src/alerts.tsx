@@ -1,4 +1,4 @@
-import { m, t } from "./i18n";
+import { t } from "./text";
 // What an alert is and what differs, in the words both the Auditor's pages and
 // the Lab Manager's page use (FR-ALR-01).
 
@@ -17,40 +17,40 @@ export interface Difference {
 
 /** Each kind of alert in words of its own (server/internal/auditor). */
 const KINDS: Record<string, string> = {
-  mismatch: m("Ledger mismatch"),
-  no_comparison: m("Records could not be compared"),
-  no_full_check: m("The full check has not finished for three hours"),
-  command: m("Database command from outside the application"),
-  log: m("Database command log is not complete"),
-  case_check: m("A case failed its check"),
-  late: m("A record arrived late"),
-  audit_log: m("Audit log does not agree"),
-  clock: m("A server clock is wrong"),
-  file: m("Evidence file changed, missing or unreadable"),
-  held_block: m("A record was saved on a held case"),
-  refused: m("A record was refused"),
-  restored: m("Auditor server restored from a backup"),
-  report_mismatch: m("A report that reached an officer differs"),
-  receipt_overdue: m("A record waited too long for its receipt"),
-  files_overdue: m("The stored files have not been checked"),
-  auditor_changed: m("The record of an Auditor was changed"),
-  certificate_and_reset: m("A new certificate and a reset or change of sign-in within 7 days"),
-  second_setup: m("A password was set up again without a reset"),
+  mismatch: "Ledger mismatch",
+  no_comparison: "Records could not be compared",
+  no_full_check: "The full check has not finished for three hours",
+  command: "Database command from outside the application",
+  log: "Database command log is not complete",
+  case_check: "A case failed its check",
+  late: "A record arrived late",
+  audit_log: "Audit log does not agree",
+  clock: "A server clock is wrong",
+  file: "Evidence file changed, missing or unreadable",
+  held_block: "A record was saved on a held case",
+  refused: "A record was refused",
+  restored: "Auditor server restored from a backup",
+  report_mismatch: "A report that reached an officer differs",
+  receipt_overdue: "A record waited too long for its receipt",
+  files_overdue: "The stored files have not been checked",
+  auditor_changed: "The record of an Auditor was changed",
+  certificate_and_reset: "A new certificate and a reset or change of sign-in within 7 days",
+  second_setup: "A password was set up again without a reset",
 };
 
-export const alertTitle = (kind: string, say = t) => say(KINDS[kind] ?? m("Alert"));
+export const alertTitle = (kind: string) => t(KINDS[kind] ?? "Alert");
 
 /** An alert or a hold that names no case covers the whole ledger (FR-AUD-13). */
-export const caseName = (ref: string, say = t) => (ref === "" ? say(m("Whole ledger")) : ref);
+export const caseName = (ref: string) => (ref === "" ? t("Whole ledger") : ref);
 
 const TABLES: Record<string, string> = {
-  items: m("Item"), cases: m("Case"), files: m("Evidence file"), second_files: m("Second copy of a file"),
-  ledger_blocks: m("Ledger block"), auditor_copy: m("Auditor's copy"), audit_log: m("Audit log"), alerts: m("Alerts"), receipts: m("Receipt"),
+  items: "Item", cases: "Case", files: "Evidence file", second_files: "Second copy of a file",
+  ledger_blocks: "Ledger block", auditor_copy: "Auditor's copy", audit_log: "Audit log", alerts: "Alerts", receipts: "Receipt",
 };
 const FIELDS: Record<string, string> = {
-  seal_no: m("seal number"), new_seal_no: m("new seal number"), serial_no: m("serial number"),
-  withdrawn_later: m("withdrawn by a later list"), unworkable: m("cannot be worked out"),
-  contents: m("contents"), protection: m("add-only protection"), record: m("record"), changed: m("changed"), added: m("added"), missing: m("missing") };
+  seal_no: "seal number", new_seal_no: "new seal number", serial_no: "serial number",
+  withdrawn_later: "withdrawn by a later list", unworkable: "cannot be worked out",
+  contents: "contents", protection: "add-only protection", record: "record", changed: "changed", added: "added", missing: "missing" };
 const plainWords = (s: string) => (Object.hasOwn(FIELDS, s) ? t(FIELDS[s]!) : s.replaceAll("_", " "));
 /** A stored file is one thing with no fields: what differs is its contents. */
 const fieldName = (d: Difference) => d.field || (d.table === "files" || d.table === "second_files" ? "contents" : "record");

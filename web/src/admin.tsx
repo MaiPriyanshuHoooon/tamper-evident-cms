@@ -1,5 +1,5 @@
 // Super Admin screens (ui-spec §4.1: superadmin, sa-log). No case content.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import type { ReactNode } from "react";
 import type { UsersPage } from "./api";
 import { Icon } from "./icons";
@@ -9,20 +9,20 @@ import { Status } from "./status";
 import { Banner, Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 /** What the server says a waiting change would do (api/lists.go): fixed words, joined by commas. */
-export const CHANGES = [m("New user"), m("New name"), m("Activate the account"), m("Deactivate the account"), m("New certificate"),
-  m("Reset of password"), m("Reset of authenticator"), m("Reset of password and authenticator")];
+export const CHANGES = ["New user", "New name", "Activate the account", "Deactivate the account", "New certificate",
+  "Reset of password", "Reset of authenticator", "Reset of password and authenticator"];
 export const changeWords = (change: string) =>
   change.split(", ").map((w) => (w.startsWith("New role: ") ? t("New role: {role}", { role: t(w.slice("New role: ".length)) }) : t(w))).join(", ");
 
-const CERTIFICATE = { registered: m("Registered"), change_proposed: m("Change proposed"), none: m("Not registered") };
+const CERTIFICATE = { registered: "Registered", change_proposed: "Change proposed", none: "Not registered" };
 
 const PERMISSIONS: [boolean, string][] = [
-  [true, m("Manage users and roles, with a second person")],
-  [true, m("Monitor servers and backups")],
-  [false, m("View cases")],
-  [false, m("Add, edit or delete records")],
-  [false, m("Approve or sign for an officer")],
-  [false, m("View own activity log")],
+  [true, "Manage users and roles, with a second person"],
+  [true, "Monitor servers and backups"],
+  [false, "View cases"],
+  [false, "Add, edit or delete records"],
+  [false, "Approve or sign for an officer"],
+  [false, "View own activity log"],
 ];
 
 export function UsersView({ data, reminders }: { data: UsersPage; reminders?: ReactNode }) {
@@ -111,7 +111,7 @@ export function ActivityScreen() {
         </section>
         <Card title={t("Recorded for every admin action")}>
           <ul>
-            {[m("Date, time and IP address"), m("Page or record requested"), m("Action requested and result"), m("Server and database sessions")].map((what) => (
+            {["Date, time and IP address", "Page or record requested", "Action requested and result", "Server and database sessions"].map((what) => (
               <li className="row" key={what}><Icon name="check" size={17} /><span className="grow">{t(what)}</span></li>
             ))}
           </ul>

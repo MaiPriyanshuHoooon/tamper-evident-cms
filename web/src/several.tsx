@@ -1,7 +1,7 @@
 // Screens that start an action of several signers (FR-WF-09, F5.3): the change
 // of Investigating Officer (Lab Manager) and of an analyst (Team Lead). The
 // officer signs first; the others find it under "Waiting for your signature".
-import { t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import type { Analyst, TeamLeadDashboard } from "./api";
 import { Area, CaseList, dueColumn, HeldBanner } from "./forms";

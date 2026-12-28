@@ -1,11 +1,10 @@
 // The Super Admin's pages about the system (ui-spec §4.13). No case content (FR-ADM-03).
-import { m, t } from "./i18n";
+import { t } from "./text";
 import type { ReactNode } from "react";
 import type { BackupsPage, DiskSpace, HealthPage, LastRun, RolesPage } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
 import { ROLE_NAMES } from "./nav";
-import { serverSentence } from "./serverWords";
 import { Status } from "./status";
 import { Banner, Card, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
@@ -30,7 +29,7 @@ export function RolesView({ data }: { data: RolesPage }) {
           rows={data.two_persons}
           rowKey={(t) => t.what}
           columns={[
-            { head: t("Action"), cell: (rule) => <strong>{serverSentence(rule.what)}</strong> },
+            { head: t("Action"), cell: (rule) => <strong>{rule.what}</strong> },
             { head: t("Signs first"), cell: (rule) => t(ROLE_NAMES[rule.first]) },
             { head: t("Then"), cell: (rule) => rule.then.map((r, i) => <span className="sub-line" key={i}>{t(ROLE_NAMES[r])}</span>) },
           ]}
@@ -40,9 +39,9 @@ export function RolesView({ data }: { data: RolesPage }) {
         {data.roles.map((r) => (
           <Card title={t(ROLE_NAMES[r.role])} key={r.role} reveal>
             <h3>{t("May")}</h3>
-            <ul>{list(true, r.may.map((may) => serverSentence(may.words)))}</ul>
+            <ul>{list(true, r.may.map((may) => may.words))}</ul>
             <h3>{t("May never")}</h3>
-            <ul>{list(false, r.never.map(serverSentence))}</ul>
+            <ul>{list(false, r.never)}</ul>
           </Card>
         ))}
       </div>
@@ -131,17 +130,17 @@ export function HealthScreen() {
 }
 
 const RUN_WORDS: Record<LastRun["state"], string> = {
-  ok: m("Succeeded"),
-  failed: m("Failed"),
-  old: m("No run in the last 26 hours"),
-  missing: m("No record of a run"),
-  unreadable: m("The record cannot be read"),
+  ok: "Succeeded",
+  failed: "Failed",
+  old: "No run in the last 26 hours",
+  missing: "No record of a run",
+  unreadable: "The record cannot be read",
 };
 
 export function BackupsView({ data }: { data: BackupsPage }) {
   const jobs = [
-    { name: m("Database backup"), run: data.backup },
-    { name: m("Nightly copy of the evidence files"), run: data.filecopy },
+    { name: "Database backup", run: data.backup },
+    { name: "Nightly copy of the evidence files", run: data.filecopy },
   ];
   return (
     <>

@@ -1,7 +1,7 @@
 // A large file goes up in parts (F5.20, ADR-050). When the connection breaks, the page waits and goes on by itself.
 // After the page is loaded again, picking the same file goes on too: the server says what it already has. The
 // officer's Stop drops the half-sent file.
-import { t } from "./i18n";
+import { t } from "./text";
 import { ApiError, finishUpload, sendUploadPart, startUpload, stopUpload } from "./api";
 import type { OnProgress } from "./signer";
 

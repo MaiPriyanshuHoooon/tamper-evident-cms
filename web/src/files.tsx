@@ -1,6 +1,6 @@
 // Files are picked in the signing program's own window (never a file input on
 // the page), so that it fingerprints what the officer chose.
-import { t } from "./i18n";
+import { t } from "./text";
 import { useRef, useState, type MouseEvent } from "react";
 import { ApiError, request, uploadFile } from "./api";
 import { Icon } from "./icons";

@@ -1,7 +1,7 @@
 // A device's lock PIN, password or pattern (FR-ITEM-05, SDS §9): a signed
 // reveal, then the value once. It is held only in the state of RevealPin, and
 // never put in an address, a store, a log or an error text.
-import { t } from "./i18n";
+import { t } from "./text";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { prepareAction, revealAction } from "./api";

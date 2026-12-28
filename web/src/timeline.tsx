@@ -1,22 +1,21 @@
 // Custody timeline (ui-spec §4.1: case-timeline). Everything shown comes from
 // the server's check of the case on opening; the page never infers "matches".
-import { m, t, tx } from "./i18n";
+import { t, tx } from "./text";
 import type { FormEvent } from "react";
 import type { CheckResult, Timeline } from "./api";
 import { formatDateTime } from "./format";
 import { Icon } from "./icons";
 import { LEGAL_NAMES, SENT_BACK } from "./labels";
-import { serverSentence } from "./serverWords";
 import { MAX_ROWS } from "./motion";
 import { href, ROLE_NAMES, type PageId } from "./nav";
 import { AWAITING_AUDITOR, RECORDED_AWAITING_AUDITOR, Status, type StatusValue } from "./status";
 import { Banner, Card, Hash, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 
 const CHECKS: [keyof Omit<Timeline["checks"], "hourly_check_at">, string, string][] = [
-  ["chain", m("Chain"), m("All links match")],
-  ["tables", m("Case tables"), m("Match the ledger")],
-  ["auditor_copy", m("Auditor's copy"), m("Matches")],
-  ["receipts", m("Receipts"), m("All received")],
+  ["chain", "Chain", "All links match"],
+  ["tables", "Case tables", "Match the ledger"],
+  ["auditor_copy", "Auditor's copy", "Matches"],
+  ["receipts", "Receipts", "All received"],
 ];
 
 // Only the word "match" from the server is shown as a match.
@@ -121,7 +120,7 @@ export function TimelineView({ data }: { data: Timeline }) {
             rowKey={(r) => `${r.step} ${r.action}`}
             columns={[
               { head: t("Step"), cell: (r) => r.step },
-              { head: t("Action"), cell: (r) => serverSentence(r.action) },
+              { head: t("Action"), cell: (r) => r.action },
               { head: t("Status"), cell: (r) => (r.state === "progress" ? <Status kind="progress" label={t("In progress")} /> : <Status kind="waiting" label={t("Awaiting")} />) },
             ]}
           />
@@ -147,7 +146,7 @@ export function TimelineView({ data }: { data: Timeline }) {
 }
 
 /** Asks for a case reference and opens the page given for it: the custody history unless another is named. */
-export function FindCase({ page = "custody", trail = m("Records"), title = m("Custody history") }: { page?: PageId; trail?: string; title?: string }) {
+export function FindCase({ page = "custody", trail = "Records", title = "Custody history" }: { page?: PageId; trail?: string; title?: string }) {
   const open = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     const ref = String(new FormData(ev.currentTarget).get("case")).trim();

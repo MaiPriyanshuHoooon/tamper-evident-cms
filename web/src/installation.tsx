@@ -1,7 +1,7 @@
 // The screen of installation: the first three users of an empty system (D-9, FR-ADM-04; installation guide
 // §11.1; SDS §11). The officers use one computer in turn, each with their own DSC token. Nobody has a sign-in
 // yet, and the server says which step is next, so an interrupted installation goes on where it stopped.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { asApiError, request, type Prepared, type Role } from "./api";
 import { Icon } from "./icons";
@@ -40,12 +40,12 @@ export async function installationOpen(): Promise<boolean> {
 
 // The order of the installation guide §11.1. `by` signs; `of` is whose record it is.
 const STEPS: { by: FirstRole; of: FirstRole; propose: boolean; words: string }[] = [
-  { by: "super_admin", of: "super_admin", propose: true, words: m("The Super Admin proposes their own record") },
-  { by: "lab_manager", of: "lab_manager", propose: true, words: m("The Lab Manager proposes their own record") },
-  { by: "super_admin", of: "auditor", propose: true, words: m("The Super Admin proposes the Auditor") },
-  { by: "lab_manager", of: "auditor", propose: false, words: m("The Lab Manager confirms the Auditor") },
-  { by: "auditor", of: "super_admin", propose: false, words: m("The Auditor confirms the Super Admin") },
-  { by: "auditor", of: "lab_manager", propose: false, words: m("The Auditor confirms the Lab Manager") },
+  { by: "super_admin", of: "super_admin", propose: true, words: "The Super Admin proposes their own record" },
+  { by: "lab_manager", of: "lab_manager", propose: true, words: "The Lab Manager proposes their own record" },
+  { by: "super_admin", of: "auditor", propose: true, words: "The Super Admin proposes the Auditor" },
+  { by: "lab_manager", of: "auditor", propose: false, words: "The Lab Manager confirms the Auditor" },
+  { by: "auditor", of: "super_admin", propose: false, words: "The Auditor confirms the Super Admin" },
+  { by: "auditor", of: "lab_manager", propose: false, words: "The Auditor confirms the Lab Manager" },
 ];
 
 const ofRole = <T extends SetupRecord>(records: T[], role: FirstRole) => records.find((r) => r.role === role);
@@ -136,8 +136,8 @@ function proposedBy(state: OpenState, userId: string) {
 
 function Records({ state }: { state: OpenState }) {
   const rows = [
-    ...state.users.map((r) => ({ ...r, id: "", proposer: "", state: m("Confirmed") })),
-    ...state.proposals.map((r) => ({ ...r, state: m("Proposed, not yet confirmed") })),
+    ...state.users.map((r) => ({ ...r, id: "", proposer: "", state: "Confirmed" })),
+    ...state.proposals.map((r) => ({ ...r, state: "Proposed, not yet confirmed" })),
   ];
   return (
     <section className="card">

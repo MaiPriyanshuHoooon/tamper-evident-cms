@@ -1,6 +1,6 @@
 // Shared parts of the action screens (F5.3): messages at the fields, the
 // condition of an item, and the Sign button of a form that is not complete yet.
-import { m, t, words } from "./i18n";
+import { t } from "./text";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import type { DueDate, Priority } from "./api";
 import { fileSize, PickFile, RemoveFile } from "./files";
@@ -14,13 +14,13 @@ import { Banner, Card, Choice, Hash, PageHead, Table, type Column } from "./ui";
 /** A message for each field that is not right, by a name of the field. */
 export type Errors = Record<string, string>;
 
-export const PRIORITY: Record<Priority, string> = { critical: m("Critical"), urgent: m("Urgent"), routine: m("Routine") };
+export const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
 export const print = (sha256: string) => ({ alg: "SHA-256", sha256 });
 /** Leaves out empty texts: the server refuses an empty optional value. */
 export const given = (o: Record<string, string>) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v !== ""));
 
-export const YES_NO: [Answer, string][] = [["yes", m("Yes")], ["no", m("No")]];
+export const YES_NO: [Answer, string][] = [["yes", "Yes"], ["no", "No"]];
 
 export function Area({ label, value, set, error, rows = 2 }: { label: string; value: string; set: (v: string) => void; error?: string; rows?: number }) {
   return (
@@ -113,15 +113,15 @@ export function ConditionFields({ value, set, errors, at, type, mark }: {
   return (
     <div className="form">
       <Pickone legend={t("Power")} name={`${at}-power`} value={value.power} set={(power) => change({ power })} error={error("power")}
-        options={words([["on", m("On")], ["off", m("Off")], ["not_applicable", m("Not applicable")]])} />
+        options={[["on", "On"], ["off", "Off"], ["not_applicable", "Not applicable"]]} />
       <Pickone legend={t("Flight mode or shielded bag")} name={`${at}-isolation`} value={value.isolation} set={(isolation) => change({ isolation })} error={error("isolation")}
-        options={words([["flight_mode", m("Flight mode")], ["shielded_bag", m("Shielded bag")], ["none", m("None")], ["not_applicable", m("Not applicable")]])} />
+        options={[["flight_mode", "Flight mode"], ["shielded_bag", "Shielded bag"], ["none", "None"], ["not_applicable", "Not applicable"]]} />
       <Field label={t("Battery level (%)")} value={value.battery} set={(battery) => change({ battery })} inputMode="numeric" error={error("battery")} />
       <Field label={t("Visible damage")} value={value.damage} set={(damage) => change({ damage })} />
       {type === "mobile" && (
         <>
-          <Choice legend={t("SIM card present")} name={`${at}-sim`} value={value.sim_present} onChange={(sim_present) => change({ sim_present })} options={words(YES_NO)} />
-          <Choice legend={t("Memory card present")} name={`${at}-card`} value={value.card_present} onChange={(card_present) => change({ card_present })} options={words(YES_NO)} />
+          <Choice legend={t("SIM card present")} name={`${at}-sim`} value={value.sim_present} onChange={(sim_present) => change({ sim_present })} options={YES_NO} />
+          <Choice legend={t("Memory card present")} name={`${at}-card`} value={value.card_present} onChange={(card_present) => change({ card_present })} options={YES_NO} />
         </>
       )}
       <FilePick label={t("Attach photograph of item {mark}", { mark })} files={value.photographs} error={error("photographs")}
@@ -136,7 +136,7 @@ export const dueCell = (c: DueDate) => <>{c.due_date ? formatDate(c.due_date) : 
 export const dueColumn = <T extends DueDate>(): Column<T> => ({ head: t("Legal due date"), cell: dueCell });
 
 /** A menu page that lists the cases waiting for this officer, each with a link to its own page. */
-export function CaseList<T extends { case_ref: string; title: string } & DueDate>({ title, page, empty, open, rows, about = m("Title"), columns = [], children }: {
+export function CaseList<T extends { case_ref: string; title: string } & DueDate>({ title, page, empty, open, rows, about = "Title", columns = [], children }: {
   title: string;
   page: PageId;
   empty: string;

@@ -103,7 +103,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.16 | Reminders: case overdue, signature waiting, DSC certificate about to expire (I5, D-80) | [F5.16-reminders.md](P1-mvp/M5-screens/F5.16-reminders.md) |
 | ✅ | F5.17 | Charts on the Lab Manager's figures and a monthly report to print (I7, D-80) | [F5.17-charts-and-monthly-report.md](P1-mvp/M5-screens/F5.17-charts-and-monthly-report.md) |
 | ✅ | F5.18 | Pages of their own for the priority queue, the items to collect and the analyst's open items (I10, D-80) | [F5.18-list-pages.md](P1-mvp/M5-screens/F5.18-list-pages.md) |
-| ✅ | F5.19 | Screens in Hindi as well as in English (I6, D-80) | [F5.19-screens-in-hindi.md](P1-mvp/M5-screens/F5.19-screens-in-hindi.md) |
+| ➖ | F5.19 | Screens in Hindi as well as in English: removed on 2026-12-28 at the wish of Priyanshu (ADR-058) | not built |
 | ✅ | F5.20 | An upload goes on after the connection breaks (I8, D-80) | [F5.20-upload-goes-on-after-a-break.md](P1-mvp/M5-screens/F5.20-upload-goes-on-after-a-break.md) |
 
 ## P1-mvp / M6-auditor
@@ -178,7 +178,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 |---|---|---|---|
 | ✅ | F9.1 | Access gateway: admin server and database access only through it, recordings copied to the Auditor | [F9.1-access-gateway.md](P2-court-and-pilot/M9-operations/F9.1-access-gateway.md) |
 | ✅ | F9.2 | Nightly encrypted backup and a tested restore drill | [F9.2-nightly-backup-and-restore-drill.md](P2-court-and-pilot/M9-operations/F9.2-nightly-backup-and-restore-drill.md) |
-| ⬜ | F9.3 | Load test: 50 simultaneous users | not built |
+| ✅ | F9.3 | Load test: 50 simultaneous users | missing |
 | ✅ | F9.5 | Records that a restored backup of the main server lacks are put back from the Auditor's copy | [F9.5-records-lost-with-a-restore.md](P2-court-and-pilot/M9-operations/F9.5-records-lost-with-a-restore.md) |
 | ✅ | F9.6 | After a restore, the hold ends by itself when all records are put back and the full check matches; the signatures follow (D-74) | [F9.6-a-hold-for-lost-records-ends-by-itself.md](P2-court-and-pilot/M9-operations/F9.6-a-hold-for-lost-records-ends-by-itself.md) |
 | ✅ | F9.7 | Old backups are removed by the system: kept are 90 days and one of each month for a year (Q16, D-79) | [F9.7-removal-of-old-backups.md](P2-court-and-pilot/M9-operations/F9.7-removal-of-old-backups.md) |

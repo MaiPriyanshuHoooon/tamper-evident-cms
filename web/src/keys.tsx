@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { request } from "./api";
 import { formatDateTime } from "./format";
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { signWindow } from "./maintenance";
 import { ActionButton, type Outcome } from "./motion";
 import { ensureSitting, failureText, outcomeUnknown, useLeaveSignal } from "./sign";
@@ -28,7 +28,7 @@ export interface KeyChange {
   content?: string;
 }
 
-const REASONS = { planned: m("Planned change"), lost: m("The old key was lost"), stolen: m("The old key was stolen") };
+const REASONS = { planned: "Planned change", lost: "The old key was lost", stolen: "The old key was stolen" };
 
 function KeyTable({ keys }: { keys: KeyRange[] }) {
   return (

@@ -1,5 +1,5 @@
 // Role dashboards (ui-spec §4.1: io-dash, labmanager, tl-dash, an-dash).
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useState, type ReactNode } from "react";
 import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Priority, TeamLeadDashboard } from "./api";
 import { formatDate, formatDateTime, formatToday, initials } from "./format";
@@ -7,14 +7,13 @@ import { dueColumn } from "./forms";
 import { Icon } from "./icons";
 import { ActionButton } from "./motion";
 import { href, type PageId } from "./nav";
-import { serverSentence } from "./serverWords";
 import { HeldPin, RevealPin } from "./reveal";
 import { downloadReport, SignButton, useLeaveSignal, type Signable } from "./sign";
 import { caseStatus, isProblem, itemStatus, Status } from "./status";
 import { Banner, Card, Kpis, Loaded, Note, PageHead, Table, useLoad } from "./ui";
 import { HomePanels } from "./reminders";
 
-const PRIORITY: Record<Priority, string> = { critical: m("Critical"), urgent: m("Urgent"), routine: m("Routine") };
+const PRIORITY: Record<Priority, string> = { critical: "Critical", urgent: "Urgent", routine: "Routine" };
 export const priority = (p?: Priority) => (p ? t(PRIORITY[p]) : "—");
 
 /** Rows that a long table never leaves out: problem states, and a case returned to the IO, which waits for them. */
@@ -43,7 +42,7 @@ const alertHeading = (a: { case_ref: string; unknown?: boolean; ended?: boolean 
 
 /** On the dashboards that show no alerts: while the Auditor server is silent, "not on hold" may be wrong (M5 S5). */
 export const HoldsNotKnown = ({ alert }: { alert?: LabManagerDashboard["alert"] }) =>
-  alert?.unknown ? <Banner icon="warning" title={alertHeading(alert)}>{serverSentence(alert.detail)}</Banner> : null;
+  alert?.unknown ? <Banner icon="warning" title={alertHeading(alert)}>{alert.detail}</Banner> : null;
 
 /* The three lists that also have a page of their own (F5.18). The dashboard and the page draw them with the same
    part, from the same answer of the server. */
@@ -58,7 +57,7 @@ function CollectCard({ items }: { items: IoDashboard["collect"] }) {
             <span className="tile-icon"><Icon name="package" /></span>
             <span className="grow">
               <a href={href("return", i.case_ref)}>{i.case_ref} · {t("Item {mark}, {description}", { mark: i.mark, description: i.description })}</a>
-              <span className="sub">{serverSentence(i.note)}</span>
+              <span className="sub">{i.note}</span>
             </span>
           </li>
         ))}
@@ -208,12 +207,12 @@ export function IoDashboardView({ data, waiting }: { data: IoDashboard; waiting?
 /** The page where the Lab Manager takes the next step on a case. */
 function ManagerStep({ case_ref, status }: { case_ref: string; status: string }) {
   const step: [PageId, string] | null =
-    status === "submitted" ? ["incoming", m("Accept or reject")]
-    : status === "final_review" ? ["final-review", m("Final review")]
-    : status === "closed" ? ["case-items", m("Reopen")]
-    : status === "erased" ? ["case-items", m("Erasure")]
+    status === "submitted" ? ["incoming", "Accept or reject"]
+    : status === "final_review" ? ["final-review", "Final review"]
+    : status === "closed" ? ["case-items", "Reopen"]
+    : status === "erased" ? ["case-items", "Erasure"]
     : status === "rejected" ? null
-    : ["case-items", m("Items")];
+    : ["case-items", "Items"];
   return step ? <a href={href(step[0], case_ref)}>{t(step[1])}<span className="sr-only"> {case_ref}</span></a> : null;
 }
 
@@ -225,7 +224,7 @@ export function LabManagerDashboardView({ data, now, waiting }: { data: LabManag
       </PageHead>
       {data.alert && (
         <Banner icon="warning" title={alertHeading(data.alert)} right={<a className="btn" href={href("alerts")}>{t("Alerts")}</a>}>
-          {serverSentence(data.alert.detail)}
+          {data.alert.detail}
         </Banner>
       )}
       <Kpis items={[[t("Awaiting acceptance"), data.awaiting_acceptance], [t("Awaiting final review"), data.awaiting_final_review], [t("On hold"), data.on_hold, true], [t("Awaiting return of items"), data.awaiting_return]]} />
@@ -375,10 +374,10 @@ export function AnalystDashboardView({ data, now, waiting }: { data: AnalystDash
               <li className={`row check-${s.state}`} key={s.label}>
                 <Icon name={s.state === "done" ? "check" : s.state === "current" ? "progress" : "clock"} size={17} />
                 <span className="grow">
-                  {serverSentence(s.label)}
+                  {s.label}
                   <span className="sr-only">{s.state === "done" ? t(" (done)") : s.state === "current" ? t(" (in progress)") : t(" (to do)")}</span>
                   {s.at && <span className="sub">{formatDateTime(s.at)}</span>}
-                  {s.hint && <span className="sub">{serverSentence(s.hint)}</span>}
+                  {s.hint && <span className="sub">{s.hint}</span>}
                 </span>
               </li>
             ))}

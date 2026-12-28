@@ -1,6 +1,6 @@
 // Sign in (ui-spec §4.1: login, login-dsc). The DSC token PIN is typed in the
 // signing program on the officer's computer. This page never asks for it.
-import { t } from "./i18n";
+import { t } from "./text";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "./api";
 import { Icon } from "./icons";

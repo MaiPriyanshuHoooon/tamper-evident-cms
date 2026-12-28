@@ -1,7 +1,7 @@
 // The monthly comparison of the server clock with Indian Standard Time
 // (FR-AUD-08). A person reads the time at a source and writes it down here; the
 // Auditor signs it (server/internal/auditor/clockrecord.go).
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { asApiError, request } from "./api";
 import { formatDateTime } from "./format";
@@ -33,7 +33,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 /** `2026-12` as `December 2026`. */
 export const monthWords = (month: string) => `${MONTHS[Number(month.slice(5)) - 1] ?? ""} ${month.slice(0, 4)}`;
 
-export const differenceWords = (ms: number, say = t) => (ms === 0 ? say(m("None")) : say(m(ms > 0 ? "{n} s ahead" : "{n} s behind"), { n: Math.abs(ms) / 1000 }));
+export const differenceWords = (ms: number) => (ms === 0 ? t("None") : t(ms > 0 ? "{n} s ahead" : "{n} s behind", { n: Math.abs(ms) / 1000 }));
 
 export function ComparisonReminder({ month }: { month: string }) {
   if (!month) return null;

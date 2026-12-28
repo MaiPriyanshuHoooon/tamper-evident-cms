@@ -2,7 +2,7 @@
 // opened again, or a returned case that is sent again. The signing program signs
 // only the fingerprints of files picked in this sitting, so every file is
 // attached again, and a device lock the server does not hold is typed again.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import type { Doc } from "./intake";
 import { itemProblems, type DetailsForm, type ItemForm } from "./intakeData";
 import { detailsForm, itemForm, type CaseRecord, type SignedCase, type SignedDocument, type SignedItem } from "./record";
@@ -43,13 +43,13 @@ export interface Start {
 }
 
 const DOC_NAMES: Record<SignedDocument["kind"], string> = {
-  request_letter: m("Request letter"), seizure_list: m("Seizure list"), seal_impression: m("Seal impression"),
-  source_part_a: m("Part A certificate"), other: m("Other document"),
+  request_letter: "Request letter", seizure_list: "Seizure list", seal_impression: "Seal impression",
+  source_part_a: "Part A certificate", other: "Other document",
 };
 
 /** What a document is, and of which item. */
 export function documentName(d: { kind: SignedDocument["kind"]; mark?: string }) {
-  const what = t(d.kind === "other" && d.mark ? m("Uploaded file") : DOC_NAMES[d.kind]);
+  const what = t(d.kind === "other" && d.mark ? "Uploaded file" : DOC_NAMES[d.kind]);
   return d.mark ? t("{what} of item {mark}", { what, mark: d.mark }) : what;
 }
 

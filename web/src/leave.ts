@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t } from "./text";
 // What the officer would lose by leaving the page (finding C12 of M5): the cards or forms in which something was
 // typed, chosen or attached and not yet signed or saved. A field that only looks something up (class "find")
 // holds nothing to lose.

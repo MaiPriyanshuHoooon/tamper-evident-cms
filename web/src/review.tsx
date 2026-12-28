@@ -1,7 +1,7 @@
 // The technical review of the Team Lead (step 8) and the final review of the Lab
 // Manager (step 9), F5.3: approve, or return items with a reason. No mockup
 // exists: a plain page from the existing cards.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import type { LabManagerDashboard, TeamLeadDashboard } from "./api";
 import { CorrectionsCard } from "./correct";
@@ -16,14 +16,14 @@ export type Stage = "technical" | "final";
 
 const STAGE = {
   technical: {
-    title: m("Technical review"), page: "technical-review", state: "tech_review",
-    approve: "review.approved", returns: "review.returned", sign: m("Approve the reports"),
-    other: m("Another Team Lead, or an officer acting as Team Lead,"),
+    title: "Technical review", page: "technical-review", state: "tech_review",
+    approve: "review.approved", returns: "review.returned", sign: "Approve the reports",
+    other: "Another Team Lead, or an officer acting as Team Lead,",
   },
   final: {
-    title: m("Final review"), page: "final-review", state: "final_review",
-    approve: "report.released", returns: "final.returned", sign: m("Release the report"),
-    other: m("Another Lab Manager, or an officer acting as Lab Manager,"),
+    title: "Final review", page: "final-review", state: "final_review",
+    approve: "report.released", returns: "final.returned", sign: "Release the report",
+    other: "Another Lab Manager, or an officer acting as Lab Manager,",
   },
 } as const;
 

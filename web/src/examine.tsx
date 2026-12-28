@@ -1,7 +1,7 @@
 // The Analyst's work on the items of a case (steps 6, 7 and 11, F5.3): the two
 // imaging fingerprints, the report of each item and re-sealing. No mockup
 // exists: one card for each item, by the state it is in.
-import { t, tx } from "./i18n";
+import { t, tx } from "./text";
 import { useEffect, useRef, useState } from "react";
 import type { AnalystDashboard, DueDate } from "./api";
 import { readFingerprint } from "./files";

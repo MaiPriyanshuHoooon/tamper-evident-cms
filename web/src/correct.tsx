@@ -1,7 +1,7 @@
 // A correction of a record after acceptance (FR-LED-05, F5.3): one value, with
 // its old value beside the new one and a reason. A change that says what a case or
 // device is names a Lab Manager, who signs after the officer.
-import { m, t, tx } from "./i18n";
+import { t, tx } from "./text";
 import { useState } from "react";
 import { formatDateTime } from "./format";
 import { Area, Pickone, SignForm, YES_NO, type Errors } from "./forms";
@@ -29,7 +29,7 @@ export interface Correctable {
   value: string;
 }
 
-const CASE_FIELDS = [["offence", m("Nature of offence")], ["exam_required", m("Examination required")], ["priority_reason", m("Reason for the priority")], ["due_reason", m("Reason for the legal due date")]] as const;
+const CASE_FIELDS = [["offence", "Nature of offence"], ["exam_required", "Examination required"], ["priority_reason", "Reason for the priority"], ["due_reason", "Reason for the legal due date"]] as const;
 
 const recorded = (label: string, field: string, value: unknown, mark?: string): Correctable[] =>
   typeof value === "string" && value !== "" ? [{ key: mark ? `${mark}.${field}` : field, label: mark ? t("Item {mark}: {label}", { mark, label: t(label) }) : t(label), field, mark, value }] : [];
@@ -39,17 +39,17 @@ export function correctionFields(data: CaseRecord, which: Which): Correctable[] 
   if (which === "acceptance") {
     const signed = data.acceptance?.data;
     return [
-      ...recorded(m("Acceptance notes"), "notes", signed?.checks.notes),
-      ...(signed?.items ?? []).flatMap((i) => recorded(m("damage seen on arrival"), "damage", i.condition_arrived.damage, i.mark)),
+      ...recorded("Acceptance notes", "notes", signed?.checks.notes),
+      ...(signed?.items ?? []).flatMap((i) => recorded("damage seen on arrival", "damage", i.condition_arrived.damage, i.mark)),
     ];
   }
   const signed = data.registration.data;
   return [
     ...CASE_FIELDS.flatMap(([field, label]) => recorded(label, field, signed.case[field])),
     ...(signed.items ?? []).flatMap((i) => [
-      ...recorded(m("colour"), "colour", i.colour, i.mark),
-      ...recorded(m("place of seizure"), "seized_place", i.seized_place, i.mark),
-      ...recorded(m("damage seen at seizure"), "damage", i.condition_seized.damage, i.mark),
+      ...recorded("colour", "colour", i.colour, i.mark),
+      ...recorded("place of seizure", "seized_place", i.seized_place, i.mark),
+      ...recorded("damage seen at seizure", "damage", i.condition_seized.damage, i.mark),
     ]),
   ];
 }
@@ -77,7 +77,7 @@ export function identityFields(data: CaseRecord, which: Which): Correctable[] {
   const pending = signed.case[PENDING];
   return [
     ...LEGAL.flatMap((f) => recorded(RECORD_FIELDS[f]!, f, legal(signed.case, f))),
-    ...recorded(RECORD_FIELDS[PENDING]!, PENDING, typeof pending === "boolean" ? (pending ? m("Yes") : m("No")) : ""),
+    ...recorded(RECORD_FIELDS[PENDING]!, PENDING, typeof pending === "boolean" ? (pending ? "Yes" : "No") : ""),
     ...(signed.items ?? []).flatMap((i) => IDENTITY.flatMap((f) => recorded(RECORD_FIELDS[f]!, f, (i as unknown as Record<string, unknown>)[f], i.mark))),
   ];
 }

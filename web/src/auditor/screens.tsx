@@ -1,7 +1,7 @@
 // The pages of the Auditor server (FR-AUD-09, FR-DASH-03, FR-ALR-04), after
 // docs/04-ui/mockups checks, ledger, alert, incident and audit-log. Each *View
 // only draws what the server answered (server/internal/auditor/screens.go).
-import { m, SignedInEnglish, t } from "../i18n";
+import { t } from "../text";
 import { useState, type FormEvent } from "react";
 import { alertTitle, caseName, DifferenceTable, type Difference } from "../alerts";
 import { asApiError, request, RESET_WORDS, type ResetWhat, type Role } from "../api";
@@ -436,10 +436,10 @@ export async function signIncident(alert: number, action: "hold.released", signa
 // The third entry says which fields must be written. A changed file or a restored server has no database account
 // and no session: they stay empty, and the signed record says nothing in their place.
 const FIELDS = [
-  ["account", m("Account used (leave empty when there was none)"), false, false],
-  ["session", m("Session (leave empty when there was none)"), false, false],
-  ["cause", m("Cause"), true, true],
-  ["restoration", m("Restoration: how the original was put back"), true, true],
+  ["account", "Account used (leave empty when there was none)", false, false],
+  ["session", "Session (leave empty when there was none)", false, false],
+  ["cause", "Cause", true, true],
+  ["restoration", "Restoration: how the original was put back", true, true],
 ] as const;
 
 function RecordForm({ incident, onSaved }: { incident: Incident; onSaved?: () => void }) {
@@ -511,8 +511,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
           <Card title={t("Incident record")} note={t("Written by the Auditor")}>
             {record && (
               <>
-                <SignedInEnglish />
-                <dl className="pairs" lang="en">
+                <dl className="pairs">
                   <dt>Account</dt><dd>{record.account || "None"}</dd>
                   <dt>Session</dt><dd>{record.session || "None"}</dd>
                   <dt>Cause</dt><dd>{record.cause}</dd>
@@ -530,7 +529,7 @@ export function IncidentView({ incident, onChanged }: { incident: Incident; onCh
             ))}
           </Card>
           <Card title={t("Signatures")} note={ref ? t("Both are needed for case {ref}", { ref }) : t("Both are needed for the whole ledger")}>
-            {([["auditor", m("Auditor")], ["lab_manager", m("Lab Manager")]] as const).map(([role, name]) => {
+            {([["auditor", "Auditor"], ["lab_manager", "Lab Manager"]] as const).map(([role, name]) => {
               const s = signatureOf(role);
               return (
                 <div className="row" key={role}>

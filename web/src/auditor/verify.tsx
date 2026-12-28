@@ -1,7 +1,6 @@
 // "Verify a case" (F6.19): the Auditor asks the Auditor server to check one case and sees the result of each part.
 // The page holds results only, never evidence (server/internal/auditor/verify.go).
-import { m, t } from "../i18n";
-import { serverSentence } from "../serverWords";
+import { t } from "../text";
 import { useState, type FormEvent } from "react";
 import { DifferenceTable, type Difference } from "../alerts";
 import { asApiError, request } from "../api";
@@ -23,19 +22,19 @@ export interface Verification {
 }
 
 const PARTS: Record<string, [name: string, what: string]> = {
-  records: [m("Blocks of the case"), m("Chain and codes, in the Auditor's own copy")],
-  signatures: [m("Signatures and receipts"), m("Every signature of the case, the receipts here and on the main server")],
-  checkpoint: [m("Proof against the last checkpoint"), m("Each block is in the last signed checkpoint")],
-  tables: [m("Case tables of the main server"), m("The rows of the case against the blocks")],
-  files: [m("Files of the case"), m("Read again from the storage and compared by fingerprint")],
+  records: ["Blocks of the case", "Chain and codes, in the Auditor's own copy"],
+  signatures: ["Signatures and receipts", "Every signature of the case, the receipts here and on the main server"],
+  checkpoint: ["Proof against the last checkpoint", "Each block is in the last signed checkpoint"],
+  tables: ["Case tables of the main server", "The rows of the case against the blocks"],
+  files: ["Files of the case", "Read again from the storage and compared by fingerprint"],
 };
 
 const RESULTS: Record<string, [IconName, string]> = {
-  waiting: ["clock", m("Waiting")],
-  running: ["progress", m("Checking")],
-  match: ["check", m("Match")],
-  mismatch: ["warning", m("Mismatch")],
-  not_checked: ["info", m("Not checked")],
+  waiting: ["clock", "Waiting"],
+  running: ["progress", "Checking"],
+  match: ["check", "Match"],
+  mismatch: ["warning", "Mismatch"],
+  not_checked: ["info", "Not checked"],
 };
 
 /** What the whole check says. "No difference" speaks only of what was checked. */
@@ -95,7 +94,7 @@ export function VerifyView({ check, onStart }: { check: Verification | null; onS
                       <strong>{t(name)}</strong>
                       <span className="sub">{what && t(what)}</span>
                       {p.total > 0 && <span className="sub">{t("{done} of {total} files read", { done: p.done, total: p.total })}</span>}
-                      {p.notes.map((n) => <span className="sub" key={n}>{serverSentence(n)}</span>)}
+                      {p.notes.map((n) => <span className="sub" key={n}>{n}</span>)}
                       {p.time && <span className="sub mono">{formatDateTime(p.time)}</span>}
                     </span>
                     <span className={p.result === "mismatch" ? "status problem" : "status"}>

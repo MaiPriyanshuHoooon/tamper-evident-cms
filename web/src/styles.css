@@ -41,9 +41,7 @@ main:focus { outline: none; }
 .emblem { width: 34px; height: 34px; border: 1.5px solid var(--gold); border-radius: 50%; display: grid; place-items: center; color: var(--gold); }
 .system { font-weight: 600; font-size: 15.5px; }
 .top small { display: block; font-weight: 400; font-size: 11.5px; opacity: 0.75; margin-top: 1px; }
-.language { margin-left: auto; display: flex; gap: 12px; font-size: 13px; }
-.language [aria-pressed="true"] { font-weight: 600; text-decoration: none; }
-.top-right { display: flex; align-items: center; gap: 20px; font-size: 13px; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 13px; }
 .top a, .top .link { color: #fff; }
 .bell { display: flex; align-items: center; gap: 2px; }
 .who { display: flex; align-items: center; gap: 10px; border-left: 1px solid rgba(255, 255, 255, 0.2); padding-left: 20px; }

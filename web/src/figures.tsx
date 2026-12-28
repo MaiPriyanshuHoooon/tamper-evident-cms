@@ -2,7 +2,7 @@
 // step and the cases sent back, by unit. The server counts from the ledger; the
 // page shows. No mockup exists: a plain page from the existing cards. On paper it is the report of the month
 // (F5.17): the browser prints the page.
-import { t, tx } from "./i18n";
+import { t, tx } from "./text";
 import { useState } from "react";
 import type { Figures } from "./api";
 import { BarChart } from "./charts";

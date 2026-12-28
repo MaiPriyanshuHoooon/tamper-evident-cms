@@ -3,7 +3,7 @@
 //
 // The password lives only in the form and in the one call that sends it. The key of the authenticator is kept
 // in memory only while it is on the page, and is shown once, as a QR code drawn in the page and as text.
-import { m, t, tx, words } from "./i18n";
+import { t, tx } from "./text";
 import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { ApiError, request } from "./api";
 import { Icon } from "./icons";
@@ -24,9 +24,7 @@ export function passwordProblem(password: string): string {
   return "";
 }
 
-const REFUSED = m(
-  "Set-up was refused. Check your user ID, that your own DSC token is in the computer, and that you have not set a password before. After a reset: check what was reset and what you typed, and that the reset was confirmed less than 24 hours ago. Your user record must be proposed and confirmed by two people.",
-);
+const REFUSED = "Set-up was refused. Check your user ID, that your own DSC token is in the computer, and that you have not set a password before. After a reset: check what was reset and what you typed, and that the reset was confirmed less than 24 hours ago. Your user record must be proposed and confirmed by two people.";
 
 /** What the officer sets: everything (the first time, or both were reset), or the one that was reset. */
 export type SetUpWhat = "first" | "password" | "authenticator";
@@ -203,7 +201,7 @@ export function FirstPasswordView({ state, busy, userId, what = "first", onWhat,
         <input name="user_id" autoComplete="username" autoCapitalize="none" spellCheck={false} defaultValue={userId} required autoFocus />
       </label>
       <Choice legend={t("What do you set?")} name="what" value={what} onChange={(v) => onWhat?.(v)}
-        options={words([["first", m("My first set-up, or both were reset")], ["password", m("Only my password was reset")], ["authenticator", m("Only my authenticator device was reset")]])} />
+        options={[["first", "My first set-up, or both were reset"], ["password", "Only my password was reset"], ["authenticator", "Only my authenticator device was reset"]]} />
       {what === "authenticator" ? (
         <label>
           {t("Your present password")}

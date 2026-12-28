@@ -1,5 +1,5 @@
 // Shared parts of every screen.
-import { LanguageSwitch, m, t } from "./i18n";
+import { t } from "./text";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { asApiError, request, type ApiError, type Me } from "./api";
 import { useSigning } from "./busy";
@@ -9,7 +9,7 @@ import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
 import { HELP, href, menuFor, ROLE_NAMES, type PageId } from "./nav";
 
-const SYSTEM_NAME = m("Tamper-Evident Case Management System");
+const SYSTEM_NAME = "Tamper-Evident Case Management System";
 
 export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
   const name = me?.name ?? me?.user_id ?? "";
@@ -23,7 +23,6 @@ export function TopBar({ me, onSignOut }: { me?: Me; onSignOut?: () => void }) {
         {t(SYSTEM_NAME)}
         <small>{t("Digital evidence and chain of custody")}</small>
       </span>
-      <LanguageSwitch />
       {me && (
         <div className="top-right">
           <span className="bell" role="img" aria-label={alerts}>
@@ -51,7 +50,7 @@ function Menu({ me, active }: { me: Me; active: PageId | "" }) {
   return (
     <nav className="menu" aria-label={t("Main menu")} ref={nav}>
       <span className="highlight" aria-hidden="true" />
-      {[...menuFor(me.role, me.acting?.role), { section: m("Support") }, HELP].map((row) =>
+      {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP].map((row) =>
         "section" in row ? (
           <div className="menu-section" key={row.section}>{t(row.section)}</div>
         ) : (
@@ -216,7 +215,7 @@ export function Hash({ value }: { value: string }) {
 export function Choice<V extends string>({ legend, name, options, value, onChange, hideLegend }: {
   legend: string;
   name: string;
-  options: [V, string][];
+  options: readonly (readonly [V, string])[];
   value: V | "";
   onChange: (v: V) => void;
   hideLegend?: boolean;

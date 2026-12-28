@@ -2,7 +2,7 @@
 // ADR-042; user guide 1.0a). The same screen serves the Auditor server's own pages.
 //
 // The password lives only in the form and in the one call that sends it. The new key is shown once.
-import { m, t, tx, words } from "./i18n";
+import { t, tx } from "./text";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, request } from "./api";
 import { passwordProblem } from "./firstPassword";
@@ -15,9 +15,7 @@ import { useLeavePage } from "./useLeavePage";
 
 export type Factor = "password" | "authenticator";
 
-const REFUSED = m(
-  "Refused. Check your user ID, that your own DSC token is in the computer, and the password or code you typed. If two officers have reset your sign-in, finish that on the first sign-in page instead.",
-);
+const REFUSED = "Refused. Check your user ID, that your own DSC token is in the computer, and the password or code you typed. If two officers have reset your sign-in, finish that on the first sign-in page instead.";
 
 export interface Shown {
   renewId: string;
@@ -157,7 +155,7 @@ export function RenewView({ state, factor, busy, onFactor, onBegin, onConfirm, o
       <h1>{t("Forgot password or lost phone?")}</h1>
       <Problem words={state.error} />
       <Choice legend={t("What happened?")} name="factor" value={factor} onChange={(v) => onFactor?.(v)}
-        options={words([["password", m("I forgot my password")], ["authenticator", m("I lost my phone (authenticator)")], ["both", m("I have lost both")]])} />
+        options={[["password", "I forgot my password"], ["authenticator", "I lost my phone (authenticator)"], ["both", "I have lost both"]]} />
       <p>
         {tx("If you lost one of the two, you set a new one here yourself, with your own DSC token and the other one. If you have lost both, you cannot do it alone. Two other officers reset your sign-in: tell your Super Admin. Then you set new ones on the {page}, within 24 hours.",
           { page: <a href="#/first-password">{t("first sign-in page")}</a> })}

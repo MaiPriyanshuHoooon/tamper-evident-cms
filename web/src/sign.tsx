@@ -1,7 +1,7 @@
 // Signing: the server makes the content (prepare), the signing program shows
 // and signs it, the page sends the signature back (commit). The PIN is typed
 // only in the program.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useEffect, useRef } from "react";
 import { ApiError, asApiError, commitActions, getChallenge, getMe, prepareAction, reportBytes, request, setCsrfToken, signIn, signOut, type SignedDraft, type Signer } from "./api";
 import { formatDateTime } from "./format";
@@ -62,12 +62,12 @@ export function waitingWords(w: { expires_at: string; signers: Signer[] }) {
 
 /** Why the signing program took no report. None of these leaves a file behind. */
 const REFUSED: Record<string, string> = {
-  no_auditor: m("The Auditor server cannot be reached. Nothing was saved. Try again later."),
-  bad_answer: m("The answer of the Auditor server could not be trusted. Nothing was saved. Tell the Auditor."),
-  held: m("The case is on hold. Nothing was saved."),
-  not_yours: m("This is not your case on the Auditor server, or your certificate is not accepted there. Nothing was saved."),
-  not_released: m("The report of this case is not released. Nothing was saved."),
-  mismatch: m("A report that reached this computer differs from the released one. It was not saved. The signing program's window says whether the Auditor was told."),
+  no_auditor: "The Auditor server cannot be reached. Nothing was saved. Try again later.",
+  bad_answer: "The answer of the Auditor server could not be trusted. Nothing was saved. Tell the Auditor.",
+  held: "The case is on hold. Nothing was saved.",
+  not_yours: "This is not your case on the Auditor server, or your certificate is not accepted there. Nothing was saved.",
+  not_released: "The report of this case is not released. Nothing was saved.",
+  mismatch: "A report that reached this computer differs from the released one. It was not saved. The signing program's window says whether the Auditor was told.",
 };
 
 function refusal(answer: ReportState): Outcome {

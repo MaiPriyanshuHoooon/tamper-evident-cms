@@ -1,5 +1,5 @@
 // What each page shows for a signed-in officer.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import type { Me } from "./api";
 import { canOpen, entries, homePage, parseHash, UNDER, type Location, type PageId } from "./nav";
 import { Banner, Card, Note, PageHead } from "./ui";
@@ -46,6 +46,6 @@ export function resolve(me: Me, hash: string, screens: Partial<Record<PageId, Sc
   const listed = menu.some((entry) => entry.page === page);
   const active = page === "cosign" ? homePage(me.role) : listed ? page : page === "receipt" ? "custody" : UNDER[page]?.menu ?? page;
   const Screen = screens[page];
-  const title = t(menu.find((entry) => entry.page === active)?.label ?? m("Page"));
+  const title = t(menu.find((entry) => entry.page === active)?.label ?? "Page");
   return { active, body: Screen ? <Screen key={hash} me={me} loc={{ ...loc, page }} /> : <NotBuilt title={title} /> };
 }

@@ -1,7 +1,7 @@
 // The IO's own cases (F5.3): open a saved draft again, correct and send again a
 // returned case, and correct a record. No mockup exists: a plain page from the
 // existing cards.
-import { m, t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { deleteDraft, type IoDashboard, type Me } from "./api";
 import { Correction, correctable, CorrectionsCard } from "./correct";
@@ -23,7 +23,7 @@ type Row = Pick<IoDashboard["cases"][number], "case_ref" | "title" | "status" | 
 
 const AFTER_ACCEPTANCE = ["accepted", "assigned", "in_examination", "tech_review", "final_review"];
 const nextStep = (c: Row) =>
-  c.on_hold ? null : c.status === "rejected" ? m("Correct and send again") : AFTER_ACCEPTANCE.includes(c.status) ? m("Correct a record") : null;
+  c.on_hold ? null : c.status === "rejected" ? "Correct and send again" : AFTER_ACCEPTANCE.includes(c.status) ? "Correct a record" : null;
 
 /** Asks first. True when the draft was removed. */
 export async function askAndDelete(d: DraftRow, ask: (question: string) => boolean): Promise<boolean> {

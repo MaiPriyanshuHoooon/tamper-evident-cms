@@ -1,6 +1,6 @@
 // The reminders on an officer's first page (F5.16): what waits and what he or she can act on. The server works them
 // out on every read. Nothing is shown when there is nothing to tell.
-import { m, t, tx } from "./i18n";
+import { t, tx } from "./text";
 import type { Reminders, ReminderStep } from "./api";
 import { formatDate, formatDateTime } from "./format";
 import { href, type PageId } from "./nav";
@@ -9,13 +9,13 @@ import { Banner, Card, useLoad } from "./ui";
 import { WaitingPanel } from "./waiting";
 
 const STEPS: Record<ReminderStep, [words: string, page: PageId]> = {
-  returned: [m("Correct and send again"), "my-cases"],
-  accept: [m("Accept or reject"), "incoming"],
-  assign: [m("Assign an analyst"), "assign"],
-  receive: [m("Receive your items"), "receive"],
-  examine: [m("Examine your items"), "examinations"],
-  technical_review: [m("Technical review"), "technical-review"],
-  final_review: [m("Final review"), "final-review"],
+  returned: ["Correct and send again", "my-cases"],
+  accept: ["Accept or reject", "incoming"],
+  assign: ["Assign an analyst", "assign"],
+  receive: ["Receive your items", "receive"],
+  examine: ["Examine your items", "examinations"],
+  technical_review: ["Technical review", "technical-review"],
+  final_review: ["Final review", "final-review"],
 };
 
 export function RemindersView({ data, now }: { data: Reminders; now: Date }) {

@@ -1,4 +1,4 @@
-import { m, t, tx, useLang } from "./i18n";
+import { t, tx } from "./text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asApiError, getMe, ME_CHANGED, onSessionEnded, requestsStopped, setCsrfToken, signOut, type AccountChange, type ApiError, type Me } from "./api";
 import { isSigning } from "./busy";
@@ -44,14 +44,14 @@ export async function endedSession(newCase: boolean, typed = false): Promise<str
 }
 
 const RESET_DONE = {
-  password: m("Your password was reset on {at} IST"),
-  authenticator: m("Your authenticator was reset on {at} IST"),
-  both: m("Your password and authenticator was reset on {at} IST"),
+  password: "Your password was reset on {at} IST",
+  authenticator: "Your authenticator was reset on {at} IST",
+  both: "Your password and authenticator was reset on {at} IST",
 };
 
 export const tokenWords: Record<TokenEnd, string> = {
-  removed: m("Your DSC token was removed, so you are signed out. Sign in again."),
-  unreadable: m("Your DSC token could not be read, so you are signed out. Check that only one token is inserted, then sign in again."),
+  removed: "Your DSC token was removed, so you are signed out. Sign in again.",
+  unreadable: "Your DSC token could not be read, so you are signed out. Check that only one token is inserted, then sign in again.",
 };
 
 /**
@@ -213,7 +213,6 @@ export function followPage(doc: { getElementById: (id: string) => { focus: () =>
 
 /** `screens` are the pages of the server that serves this build: the main server's unless the Auditor's. */
 export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId, Screen>>; accountsOnly?: boolean }) {
-  useLang(); // the whole page is drawn again when the language changes
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [signOutError, setSignOutError] = useState("");
   const [hash, setHash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));

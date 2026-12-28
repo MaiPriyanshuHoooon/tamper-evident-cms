@@ -1,4 +1,4 @@
-import { m, t } from "./i18n";
+import { t } from "./text";
 // The client of cms-signer, the signing program on the officer's computer
 // (walkthrough M2 F2.5). The program never talks to the server: this page
 // carries data between them. []byte values are standard base64.
@@ -7,9 +7,7 @@ const BASE = "http://127.0.0.1:47615";
 const POLL_MS = 1000;
 const GIVE_UP_MS = 10 * 60 * 1000; // as the program's own request expiry, which waits while a file is read
 
-export const NO_ANSWER = m(
-  "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.",
-);
+export const NO_ANSWER = "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.";
 
 export type SignerErrorKind = "unreachable" | "no_sitting" | "waiting" | "refused" | "cancelled" | "timeout" | "stopped" | "failed";
 

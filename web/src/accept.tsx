@@ -1,7 +1,7 @@
 // Step 3 (F5.3): the Lab Manager accepts a submitted case, with the condition of
 // every item on arrival and the priority, or rejects it with a reason. No mockup
 // exists: a plain page from the cards of New case.
-import { m, t, words } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import type { LabManagerDashboard, Priority } from "./api";
 import { Area, CaseList, ConditionFields, conditionErrors, given, HeldBanner, NothingHere, Pickone, PRIORITY, SignForm, YES_NO, type Errors } from "./forms";
@@ -90,7 +90,7 @@ export function Registered({ data }: { data: CaseRecord }) {
   );
 }
 
-const STATES: Record<string, string> = { on: m("on"), off: m("off"), not_applicable: m("not applicable"), flight_mode: m("flight mode"), shielded_bag: m("shielded bag"), none: m("none") };
+const STATES: Record<string, string> = { on: "on", off: "off", not_applicable: "not applicable", flight_mode: "flight mode", shielded_bag: "shielded bag", none: "none" };
 const stateWords = (value: string) => (Object.hasOwn(STATES, value) ? t(STATES[value]!) : value);
 
 /** The state of an item in one line. */
@@ -144,9 +144,9 @@ export function AcceptView({ data, form, set, shown, onShow }: {
         <div className="stack" data-form data-unit>
           <Card title={t("Check of the delivery")}>
             <div className="form">
-              <Pickone legend={t("Are the seals intact?")} name="seals" value={form.seals} set={(seals) => change({ seals })} options={words(YES_NO)} error={see.seals} />
-              <Pickone legend={t("Are all documents present?")} name="documents" value={form.documents} set={(documents) => change({ documents })} options={words(YES_NO)} error={see.documents} />
-              <Pickone legend={t("Are the items as described?")} name="described" value={form.described} set={(described) => change({ described })} options={words(YES_NO)} error={see.described} />
+              <Pickone legend={t("Are the seals intact?")} name="seals" value={form.seals} set={(seals) => change({ seals })} options={YES_NO} error={see.seals} />
+              <Pickone legend={t("Are all documents present?")} name="documents" value={form.documents} set={(documents) => change({ documents })} options={YES_NO} error={see.documents} />
+              <Pickone legend={t("Are the items as described?")} name="described" value={form.described} set={(described) => change({ described })} options={YES_NO} error={see.described} />
               <Area label={t("Notes of the check (optional)")} value={form.notes} set={(notes) => change({ notes })} />
               <Field label={t("Handed over by")} {...field("handedBy")} />
               <Field label={t("Rank of the person who handed over (optional)")} {...field("handedRank")} />
@@ -168,7 +168,7 @@ export function AcceptView({ data, form, set, shown, onShow }: {
               {t("Requested by the Investigating Officer:")} <strong>{t(PRIORITY[data.priority_requested])}</strong>. {t("Reason: {reason}", { reason: data.priority_reason })}
             </Note>
             <Pickone legend={t("Priority you approve")} name="priority" value={form.priority} set={(priority) => change({ priority })}
-              options={words([["critical", m("Critical")], ["urgent", m("Urgent")], ["routine", m("Routine")]])} error={see.priority} />
+              options={[["critical", "Critical"], ["urgent", "Urgent"], ["routine", "Routine"]]} error={see.priority} />
             <Note icon="usb">{t("You sign the check, the names, the priority and the condition of every item above, as one record.")}</Note>
             <div className="card-foot">
               <SignForm errors={errors} onShow={onShow} actions={() => [{ action: "case.accepted", case_ref: data.case_ref, data: acceptData(data, form) }]} />

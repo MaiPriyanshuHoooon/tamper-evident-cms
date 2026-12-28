@@ -1,7 +1,7 @@
 // New case (ui-spec §4.1: intake-a, intake-b). Step 3, review and sign, has no
 // approved design yet: it is a plain list of what is signed, built from the
 // cards of steps 1 and 2.
-import { m, t, words } from "./i18n";
+import { t } from "./text";
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { createDraft, saveDraft, saveLock, type Me, type SignedDraft } from "./api";
 import { formatDate, formatDateTime } from "./format";
@@ -23,11 +23,11 @@ export interface Doc extends Attached {
   mark?: string;
 }
 
-const DOC_KINDS = [["request_letter", m("Request letter")], ["seizure_list", m("Seizure list")], ["seal_impression", m("Seal impression")], ["other", m("Other document")]] as const;
-const YES_NO: [Answer, string][] = [["yes", m("Yes")], ["no", m("No")]];
-const PRIORITIES: [DetailsForm["priority_requested"], string][] = [["critical", m("Critical")], ["urgent", m("Urgent")], ["routine", m("Routine")]];
-const POWER: [ItemForm["power"], string][] = [["on", m("On")], ["off", m("Off")], ["not_applicable", m("Not applicable")]];
-const ISOLATION: [ItemForm["isolation"], string][] = [["flight_mode", m("Flight mode")], ["shielded_bag", m("Shielded bag")], ["none", m("None")], ["not_applicable", m("Not applicable")]];
+const DOC_KINDS = [["request_letter", "Request letter"], ["seizure_list", "Seizure list"], ["seal_impression", "Seal impression"], ["other", "Other document"]] as const;
+const YES_NO: [Answer, string][] = [["yes", "Yes"], ["no", "No"]];
+const PRIORITIES: [DetailsForm["priority_requested"], string][] = [["critical", "Critical"], ["urgent", "Urgent"], ["routine", "Routine"]];
+const POWER: [ItemForm["power"], string][] = [["on", "On"], ["off", "Off"], ["not_applicable", "Not applicable"]];
+const ISOLATION: [ItemForm["isolation"], string][] = [["flight_mode", "Flight mode"], ["shielded_bag", "Shielded bag"], ["none", "None"], ["not_applicable", "Not applicable"]];
 /** The words of a chosen value, as its buttons show them. */
 const chosen = <V extends string>(options: [V, string][], value: V) => {
   const label = options.find((o) => o[0] === value)?.[1];
@@ -76,7 +76,7 @@ export function Field({ label, value, set, wide, error, ...input }: {
 function Stepper({ step }: { step: 1 | 2 | 3 }) {
   return (
     <ol className="stepper">
-      {[m("Case details"), m("Evidence items"), m("Review and sign")].map((name, i) => (
+      {["Case details", "Evidence items", "Review and sign"].map((name, i) => (
         <li key={name} className={i + 1 === step ? "on" : i + 1 < step ? "done" : undefined} aria-current={i + 1 === step ? "step" : undefined}>
           <b aria-hidden="true">{i + 1 < step ? <Icon name="check" size={13} /> : i + 1}</b>
           {t(name)}
@@ -125,7 +125,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
             </label>
             <div className="field">
               <Choice legend={t("Priority requested")} name="priority" value={form.priority_requested} onChange={(v) => set({ priority_requested: v })}
-                options={words(PRIORITIES)} />
+                options={PRIORITIES} />
               <FieldError message={errors.priority_requested} />
             </div>
             <Field label={t("Reason")} {...field("priority_reason")} required />
@@ -150,7 +150,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
             <Field label={t("Legal due date")} {...field("due_date")} type="date" />
             <Field label={t("Reason for this date")} {...field("due_reason")} />
             <div className="wide">
-              <Choice legend={t("Was this matter pending before 1 July 2024?")} name="pending" value={form.pending} onChange={(v) => set({ pending: v })} options={words(YES_NO)} />
+              <Choice legend={t("Was this matter pending before 1 July 2024?")} name="pending" value={form.pending} onChange={(v) => set({ pending: v })} options={YES_NO} />
               <FieldError message={errors.pending} />
               <span className="sub">{t("This decides which certificate the court needs.")}</span>
             </div>
@@ -202,7 +202,7 @@ export function LockField({ held, lock, set, error }: { held: boolean; lock: Loc
       <h3>{t("Device lock PIN or pattern, if known")}</h3>
       {held && <strong className="held"><Icon name="lock" size={16} />{t("Held, hidden")}</strong>}
       <Choice legend={t("Kind of lock")} name="lock-kind" value={lock.kind} onChange={(kind) => set({ kind, value: "" })}
-        options={words([["pin", m("PIN")], ["password", m("Password")], ["pattern", m("Pattern")]])} />
+        options={[["pin", "PIN"], ["password", "Password"], ["pattern", "Pattern"]]} />
       {lock.kind === "pattern" && (
         <div className="pattern" role="group" aria-label={t("Draw the pattern dot by dot")}>
           {DOTS.map((d) => (

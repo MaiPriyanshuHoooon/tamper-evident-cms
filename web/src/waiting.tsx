@@ -1,7 +1,7 @@
 // Actions that wait for an officer's signature (ui-spec §4.1): a further signature of an action started by
 // another officer, and the confirmation of a user change. Being asked to sign gives no access to the case, so the
 // page shows what is signed and no more.
-import { m, SignedInEnglish, t } from "./i18n";
+import { t } from "./text";
 import { useEffect, useState } from "react";
 import { commitActions, commitUserChange, ME_CHANGED, prepareConfirmation, refuseAction, request, type ResetWhat, type UserChange, type Waiting, type WaitingAction } from "./api";
 import { isSigning, useSigning } from "./busy";
@@ -16,10 +16,10 @@ import { Card, Loaded, Note, PageHead, useLoad, type Load } from "./ui";
 
 // The actions of several signers and the confirmation, in the words of the pages.
 const ACTIONS: Record<string, string> = {
-  "case.io_changed": m("Change of Investigating Officer"),
-  "record.corrected": m("Correction of a record"),
-  "item.reassigned": m("Change of analyst"),
-  "user.confirmed": m("Confirmation of a user change"),
+  "case.io_changed": "Change of Investigating Officer",
+  "record.corrected": "Correction of a record",
+  "item.reassigned": "Change of analyst",
+  "user.confirmed": "Confirmation of a user change",
 };
 const signedName = (action: string) => ACTIONS[action] ?? action.replaceAll(".", " "); // in English
 const actionName = (action: string) => t(signedName(action));
@@ -175,8 +175,7 @@ export function CosignView({ item }: { item: WaitingAction }) {
       </PageHead>
       <div className="columns">
         <Card title={t("What you sign")} note={t("Your signing program shows the same")}>
-          <SignedInEnglish />
-        <dl className="pairs" lang="en">
+        <dl className="pairs">
             <dt>Action</dt><dd>{signedName(item.action)}</dd>
             <dt>Case</dt><dd className="mono">{item.case_ref}</dd>
             <dt>First officer</dt><dd>{names[c.actor] ? `${names[c.actor]} (${c.actor})` : c.actor}</dd>
@@ -219,8 +218,7 @@ function AppointmentView({ change, acting }: { change: UserChange; acting: NonNu
         <span>{t("Proposed by {name}", { name: change.proposed_by })}</span>
       </PageHead>
       <Card title={acting.ends ? t("The appointment that ends now") : t("The appointment after your confirmation")} note={t("Your signing program shows the same")}>
-        <SignedInEnglish />
-        <dl className="pairs" lang="en">
+        <dl className="pairs">
           <dt>Acting officer</dt><dd><strong>{change.name}</strong> <span className="mono">({change.user_id})</span></dd>
           <dt>Acts for</dt><dd><strong>{acting.for_name}</strong> <span className="mono">({acting.for})</span></dd>
           <dt>In the role</dt><dd>{ROLE_NAMES[acting.role] ?? acting.role}</dd>
@@ -238,7 +236,7 @@ function AppointmentView({ change, acting }: { change: UserChange; acting: NonNu
 }
 
 const RESETS: Record<ResetWhat, string> = {
-  password: m("Reset the password"), authenticator: m("Reset the authenticator device"), both: m("Reset the password and the authenticator device"),
+  password: "Reset the password", authenticator: "Reset the authenticator device", both: "Reset the password and the authenticator device",
 };
 
 function ResetView({ change, reset }: { change: UserChange; reset: ResetWhat }) {
@@ -249,8 +247,7 @@ function ResetView({ change, reset }: { change: UserChange; reset: ResetWhat }) 
         <span>{t("Proposed by {name}", { name: change.proposed_by })}</span>
       </PageHead>
       <Card title={t(RESETS[reset])} note={t("Your signing program shows the same")}>
-        <SignedInEnglish />
-        <dl className="pairs" lang="en">
+        <dl className="pairs">
           <dt>Name</dt><dd><strong>{change.name}</strong></dd>
           <dt>User ID</dt><dd className="mono">{change.user_id}</dd>
           <dt>Role (unchanged)</dt><dd>{ROLE_NAMES[change.role] ?? change.role}</dd>
@@ -279,8 +276,7 @@ export function UserChangeView({ change }: { change: UserChange }) {
         <span>{t("Proposed by {name}", { name: change.proposed_by })}</span>
       </PageHead>
       <Card title={t("The record after your confirmation")} note={t("Your signing program shows the same")}>
-        <SignedInEnglish />
-        <dl className="pairs" lang="en">
+        <dl className="pairs">
           <dt>Name</dt><dd><strong>{change.name}</strong></dd>
           <dt>User ID</dt><dd className="mono">{change.user_id}</dd>
           <dt>Role</dt><dd>{ROLE_NAMES[change.role] ?? change.role}</dd>

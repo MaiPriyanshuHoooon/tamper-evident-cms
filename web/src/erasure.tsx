@@ -1,6 +1,6 @@
 // The erasure of the files of a closed case (FR-RET-02). The Lab Manager fills the order and signs; the Team Lead
 // named in it signs next. The rules are the server's (server/internal/workflow/erasure.go).
-import { m, t, words } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { Area, FilePick, Pickone } from "./forms";
 import type { CaseRecord } from "./record";
@@ -40,7 +40,7 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
     <Card title={t("Order erasure of the files")} note={t("The record of the case and the fingerprints stay")}>
       <div className="form one">
         <Pickone legend={t("Ground")} name="erasure-ground" value={form.ground} set={(ground) => set({ ground })}
-          options={words([["period_over", m("The retention period is over")], ["court_order", m("Court order")]])} />
+          options={[["period_over", "The retention period is over"], ["court_order", "Court order"]]} />
         {form.ground === "court_order" && (
           <>
             <label className="field">
@@ -54,7 +54,7 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
         )}
         <Area label={t("Reason for the erasure")} value={form.reason} set={(reason) => set({ reason })} />
         <Pickone legend={t("What is to be done with the media (NIST SP 800-88)")} name="erasure-method" value={form.method}
-          set={(method) => set({ method })} options={words([["clear", m("Clear")], ["purge", m("Purge")], ["destroy", m("Destroy")]])} />
+          set={(method) => set({ method })} options={[["clear", "Clear"], ["purge", "Purge"], ["destroy", "Destroy"]]} />
         <label className="field">
           {t("Who does it")}
           <input type="text" value={form.mediaBy} onChange={(ev) => set({ mediaBy: ev.target.value })} />
@@ -73,7 +73,7 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
   );
 }
 
-const METHODS: Record<string, string> = { clear: m("clear"), purge: m("purge"), destroy: m("destroy") };
+const METHODS: Record<string, string> = { clear: "clear", purge: "purge", destroy: "destroy" };
 
 export function Erased({ erasure }: { erasure: NonNullable<CaseRecord["erasure"]> }) {
   const left = erasure.files_remaining;

@@ -1,7 +1,7 @@
 // Court packages (ui-spec, mockup court-package.png): the export of one released case and the print of its
 // certificate. Both are plain links to the server, which makes every check again and answers a refusal in its own
 // words. The page claims no result of a check: it has not run one.
-import { t } from "./i18n";
+import { t } from "./text";
 import { HeldBanner } from "./forms";
 import { Icon } from "./icons";
 import { useRecord, type CaseRecord } from "./record";

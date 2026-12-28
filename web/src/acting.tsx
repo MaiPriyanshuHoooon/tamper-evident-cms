@@ -1,6 +1,6 @@
 // Acting officers (FR-AUTH-06, F10.1). The Super Admin proposes that an officer acts for another on given days, or
 // that an appointment ends early; a second officer confirms it, as a user change. The server judges the rules.
-import { t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { prepareActing, prepareActingEnd, type Appointment, type Role, type UsersPage } from "./api";
 import { formatDateTime, lastDay } from "./format";

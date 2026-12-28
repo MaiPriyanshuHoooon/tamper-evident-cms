@@ -1,6 +1,6 @@
 // The record of one case (GET /api/cases/record): what the next step on it is
 // taken on. The data of a signed block is read back into the forms here.
-import { t } from "./i18n";
+import { t } from "./text";
 import { EMPTY_DETAILS, newItem, type Answer, type DetailsForm, type ItemForm, type ItemType } from "./intakeData";
 import { useLoad } from "./ui";
 

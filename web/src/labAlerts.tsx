@@ -1,7 +1,7 @@
 // The Lab Manager's page "Alerts": what is on hold, what differs, and the second
 // signature of the release (FR-ALR-01, FR-ALR-04). The Auditor server places
 // and ends every hold; the main server passes on what it says.
-import { SignedInEnglish, t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { alertTitle, caseName, DifferenceTable, type Difference } from "./alerts";
 import { request } from "./api";
@@ -63,8 +63,7 @@ function SignedRecord({ content }: { content: string }) {
   }
   return (
     <>
-      <SignedInEnglish />
-      <dl className="pairs" lang="en">
+      <dl className="pairs">
       <dt>Account</dt><dd>{record.account || "None"}</dd>
       <dt>Session</dt><dd>{record.session || "None"}</dd>
       <dt>Cause</dt><dd>{record.cause}</dd>

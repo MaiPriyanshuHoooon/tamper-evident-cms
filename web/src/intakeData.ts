@@ -1,4 +1,4 @@
-import { m, t } from "./i18n";
+import { t } from "./text";
 // The registration form and how it becomes the data of case.registered. The
 // names and allowed values are those the server parses (server/internal/cases).
 
@@ -33,14 +33,14 @@ export const EMPTY_DETAILS: DetailsForm = {
 };
 
 export const ITEM_TYPES = [
-  ["mobile", m("Mobile phone / tablet"), "mobile"],
-  ["computer", m("Computer / laptop"), "laptop"],
-  ["storage_media", m("Storage media"), "card"],
-  ["cctv", m("CCTV recorder"), "cctv"],
-  ["drone", m("Drone"), "drone"],
-  ["sim", m("SIM card"), "chip"],
-  ["digital_files", m("Digital files"), "files"],
-  ["online_account", m("Online account data"), "cloud"],
+  ["mobile", "Mobile phone / tablet", "mobile"],
+  ["computer", "Computer / laptop", "laptop"],
+  ["storage_media", "Storage media", "card"],
+  ["cctv", "CCTV recorder", "cctv"],
+  ["drone", "Drone", "drone"],
+  ["sim", "SIM card", "chip"],
+  ["digital_files", "Digital files", "files"],
+  ["online_account", "Online account data", "cloud"],
 ] as const;
 export type ItemType = (typeof ITEM_TYPES)[number][0];
 
@@ -141,15 +141,15 @@ export function itemData(i: ItemForm) {
 }
 
 const REQUIRED: [keyof DetailsForm, string][] = [
-  ["registered_on", m("Enter the date registered.")],
-  ["unit", m("Enter the unit.")],
-  ["offence", m("Enter the nature of the offence.")],
-  ["exam_required", m("Enter the examination required.")],
-  ["priority_requested", m("Choose the priority requested.")],
-  ["priority_reason", m("Enter the reason for the priority.")],
-  ["police_station", m("Enter the police station.")],
-  ["court", m("Enter the forwarding court.")],
-  ["pending", m("Say whether the matter was pending before 1 July 2024.")],
+  ["registered_on", "Enter the date registered."],
+  ["unit", "Enter the unit."],
+  ["offence", "Enter the nature of the offence."],
+  ["exam_required", "Enter the examination required."],
+  ["priority_requested", "Choose the priority requested."],
+  ["priority_reason", "Enter the reason for the priority."],
+  ["police_station", "Enter the police station."],
+  ["court", "Enter the forwarding court."],
+  ["pending", "Say whether the matter was pending before 1 July 2024."],
 ];
 const REFS = [["fir_no", "fir_date"], ["gd_no", "gd_date"], ["order_no", "order_date"]] as const;
 

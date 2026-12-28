@@ -54,8 +54,9 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [052](ADR-052-uploaded-files-kept-by-the-release.md) | The release says which uploaded files it keeps | Proposed 2026-12-25 |
 | [053](ADR-053-set-up-program-for-officers-computers.md) | Our own small program sets up the officers' Windows computers | Proposed 2026-12-26 |
 | [054](ADR-054-end-date-of-a-dsc-from-the-ledger.md) | The end date of a DSC is kept at sign-in | Proposed 2026-12-26 |
-| [055](ADR-055-screens-in-hindi.md) | The screens in Hindi as well as in English | Proposed 2026-12-26 |
+| [055](ADR-055-screens-in-hindi.md) | The screens in Hindi as well as in English | Superseded by 058 |
 | [056](ADR-056-add-only-protection-is-looked-at.md) | The programs look at the add-only protection | Proposed 2026-12-26 |
 | [057](ADR-057-heads-of-the-auditors-log-on-the-main-server.md) | The main server keeps the heads of the Auditor's log and alerts | Proposed 2026-12-26 |
+| [058](ADR-058-screens-in-english-only.md) | The screens in English only; supersedes 055 | Accepted 2026-12-28 |
 
 Template: copy any ADR and keep the four headings.

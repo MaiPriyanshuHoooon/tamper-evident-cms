@@ -1,6 +1,6 @@
 // The lists of cancelled certificates (ui-spec §4.5, FR-SIG-03). A new list comes on removable media: the Super
 // Admin brings it and signs, a Lab Manager signs the same record, and only then is the list stored and used.
-import { t } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { commitList, ME_CHANGED, prepareList, type RevocationLists, type Role } from "./api";
 import { formatDateTime } from "./format";

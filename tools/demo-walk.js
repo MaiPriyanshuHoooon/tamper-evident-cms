@@ -343,12 +343,6 @@ async function walk() {
     await shot(p, 'printed-receipts');
     await open(p, info.Main, `court-packages/${there}`);
     await shot(p, 'court-package');
-    await p.getByRole('button', { name: 'हिन्दी' }).click();
-    await open(p, info.Main, `custody/${there}`);
-    await shot(p, 'custody-history-hindi');
-    await open(p, info.Main, 'dashboard');
-    await shot(p, 'io-dashboard-hindi');
-    await p.getByRole('button', { name: 'English' }).click();
   });
 
   await step("a seal number changed directly in the database, and the alert on the Auditor's pages", async () => {
@@ -374,9 +368,6 @@ async function walk() {
     if (!seen) throw new Error(`no alert names case ${ref} after two minutes`);
     await open(p, info.Auditor, 'audit-log');
     await shot(p, 'auditor-audit-log');
-    await p.getByRole('button', { name: 'हिन्दी' }).click();
-    await open(p, info.Auditor, 'alerts');
-    await shot(p, 'auditor-alerts-hindi');
   });
 
   await step("the Lab Manager's page shows the case on hold", async () => {
@@ -385,8 +376,6 @@ async function walk() {
     await shot(lm.page, 'manager-alerts-after-the-change');
     await open(lm.page, info.Main, `custody/${there}`);
     await shot(lm.page, 'case-on-hold');
-    await lm.page.getByRole('button', { name: 'हिन्दी' }).click();
-    await shot(lm.page, 'case-on-hold-hindi');
   });
 }
 

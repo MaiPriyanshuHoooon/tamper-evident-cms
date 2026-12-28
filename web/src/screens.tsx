@@ -1,5 +1,5 @@
 // The built screens, by page id.
-import { t } from "./i18n";
+import { t } from "./text";
 import { ActingScreen } from "./acting";
 import { dashboardPath } from "./api";
 import { LabAlertsPage } from "./labAlerts";

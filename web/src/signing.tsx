@@ -1,8 +1,7 @@
 // Signing screens: receiving items (step 6, sp-sign) and the IO's receipt for
 // returned items (step 12, item-return). The signing program's window shows
 // what is signed.
-import { m, t, words } from "./i18n";
-import { serverSentence } from "./serverWords";
+import { t } from "./text";
 import { useState } from "react";
 import type { Receiving, Returning } from "./api";
 import { formatDateTime } from "./format";
@@ -93,7 +92,7 @@ export function ReceiveView({ data, seen, onSeen }: { data: Receiving; seen: See
               head: t("Seal"),
               cell: (i) => (
                 <Choice hideLegend legend={t("Seal of item {mark}", { mark: i.mark })} name={`seal-${i.mark}`} value={of(i.mark).intact}
-                  onChange={(intact) => onSeen(i.mark, { ...of(i.mark), intact })} options={words([["yes", m("Intact")], ["no", m("Not intact")]])} />
+                  onChange={(intact) => onSeen(i.mark, { ...of(i.mark), intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
               ),
             },
             {
@@ -162,8 +161,8 @@ export function ReturnView({ data, form, set }: { data: Returning; form: Receipt
               <dl className="pairs">
                 <dt>{t("Item")}</dt><dd>{i.description}</dd>
                 <dt>{t("New seal number")}</dt><dd className="mono">{i.seal_no}</dd>
-                <dt>{t("Condition")}</dt><dd>{serverSentence(i.condition)}</dd>
-                <dt>{t("Examination")}</dt><dd>{serverSentence(i.examination)}</dd>
+                <dt>{t("Condition")}</dt><dd>{i.condition}</dd>
+                <dt>{t("Examination")}</dt><dd>{i.examination}</dd>
                 <dt>{t("Photographs")}</dt><dd>{t("{n} on record", { n: i.photographs })}</dd>
               </dl>
             </Card>
@@ -181,9 +180,9 @@ export function ReturnView({ data, form, set }: { data: Returning; form: Receipt
                   {t("Seal number on item {mark}", { mark: i.mark })}
                   <input className="mono" value={of(i.mark).seal} onChange={(ev) => see(i.mark, { ...of(i.mark), seal: ev.target.value.trim() })} />
                 </label>
-                <Choice legend={t("Seal of item {mark}", { mark: i.mark })} name={`seal-${i.mark}`} value={of(i.mark).intact} onChange={(intact) => see(i.mark, { ...of(i.mark), intact })} options={words([["yes", m("Intact")], ["no", m("Not intact")]])} />
+                <Choice legend={t("Seal of item {mark}", { mark: i.mark })} name={`seal-${i.mark}`} value={of(i.mark).intact} onChange={(intact) => see(i.mark, { ...of(i.mark), intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
                 <Choice legend={t("Condition of item {mark}", { mark: i.mark })} name={`condition-${i.mark}`} value={form.condition[i.mark] ?? ""}
-                  onChange={(c) => set({ ...form, condition: { ...form.condition, [i.mark]: c } })} options={words([["as_described", m("As described")], ["different", m("Different")]])} />
+                  onChange={(c) => set({ ...form, condition: { ...form.condition, [i.mark]: c } })} options={[["as_described", "As described"], ["different", "Different"]]} />
               </div>
             ))}
             <label className="confirm">

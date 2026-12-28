@@ -1,6 +1,6 @@
 // The Lab Manager's decisions on single items of a case (F5.3): an item with a
 // mismatch is recorded as not examined, and after release an item may be kept.
-import { t, tx } from "./i18n";
+import { t, tx } from "./text";
 import { useState } from "react";
 import type { LabManagerDashboard } from "./api";
 import { Erased, OrderErasure } from "./erasure";

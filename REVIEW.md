@@ -136,11 +136,7 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **To decide by the organisation:** how often a planned change is made. The guide leaves it blank.
 
 ### [ ] M5 · F5.19 — `feat(web): screens in Hindi as well as in English (F5.19)`
-- **What:** a switch English / हिन्दी at the top of every page, on both servers. What is signed or recorded stays in English. The printed receipt and the monthly report follow the chosen language.
-- **Please read (Priyanshu):** the words in [`docs/04-ui/hindi-terms.md`](docs/04-ui/hindi-terms.md), above all विवेचना अधिकारी or जाँच अधिकारी for Investigating Officer. No Hindi-speaking officer has read the Hindi yet.
-- **Known:** some messages of the server with changing content, and the reasons of the Auditor's alerts, stay in English.
-- **Not seen:** the pages in the Hindi font of Windows (Nirmala UI).
-- **From now on** every new text of a page needs its Hindi in `web/src/hi.ts`; a test fails without it.
+- **Removed on 2026-12-28** at the wish of Priyanshu (ADR-058): the screens are in English only. Nothing to review.
 
 ### [ ] M5 · F5.20 — `feat(files): an upload of a large file goes on after the connection breaks (F5.20)`
 - **What:** a file larger than 8 MiB is sent in parts and goes on where it stopped, also after the page is opened again. The parts wait in a folder that is not evidence (`upload_folder`). The write-once store gets the file only when it is complete and its fingerprint matches.

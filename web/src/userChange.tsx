@@ -1,6 +1,6 @@
 // The Super Admin proposes a change of a user (FR-ADM-04, F5.3): a new user, a
 // new role or certificate, or closing an account. A second officer confirms it.
-import { m, t, words } from "./i18n";
+import { t } from "./text";
 import { useState } from "react";
 import { commitUserChange, prepareProposal, prepareReset, type Prepared, type ResetWhat, type Role, type UsersPage } from "./api";
 import type { Errors } from "./forms";
@@ -108,7 +108,7 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
           <FieldError message={see.role} />
         </label>
         <Choice legend={t("Account")} name="account" value={form.active ? "active" : "closed"} onChange={(v) => set({ ...form, active: v === "active" })}
-          options={words([["active", m("Active")], ["closed", m("Deactivate")]])} />
+          options={[["active", "Active"], ["closed", "Deactivate"]]} />
         <label className="field">
           {t(existing ? "DSC certificate file (only for a new certificate)" : "DSC certificate file")}
           {/* A new field for each user chosen, so that it names no file of another one. */}
@@ -156,7 +156,7 @@ export function ResetForm({ users }: { users?: UsersPage["users"] }) {
           <Field label={t("User ID of the Super Admin")} value={form.user_id} set={(user_id) => set({ ...form, user_id })} error={see.user_id} />
         )}
         <Choice legend={t("What is reset")} name="reset" value={what} onChange={(v) => set({ ...form, what: v })}
-          options={words([["password", m("Password")], ["authenticator", m("Authenticator device")], ["both", m("Both")]])} />
+          options={[["password", "Password"], ["authenticator", "Authenticator device"], ["both", "Both"]]} />
         <FieldError message={see.what} />
         <Field label={t("Reason")} value={form.reason} set={(reason) => set({ ...form, reason })} maxLength={500} error={see.reason} />
       </div>
