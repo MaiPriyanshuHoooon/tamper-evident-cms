@@ -10,7 +10,9 @@ import { localHits, wordsOf } from "./palette";
 import { canOpen, type PageId } from "./nav";
 import { resolve } from "./pages";
 import { SCREENS } from "./screens";
-import { narrowed, Table } from "./ui";
+import type { Rule } from "./colfilter";
+import { Status } from "./status";
+import { filtersOf, narrowed, Table } from "./ui";
 
 const me = (role: Role, more: Partial<Me> = {}): Me => ({ user_id: "u", name: "N", role, ...more });
 const text = (node: React.ReactNode) => renderToString(<>{node}</>).replaceAll("<!-- -->", "");
@@ -71,19 +73,48 @@ describe("Settings (F5.26)", () => {
   });
 });
 
-describe("the filters of a table (F5.27)", () => {
-  const rows = ["Open", "Open", "Closed", "On hold", "Open"].map((status, n) => ({ n, status }));
-  const columns = [{ head: "No", cell: (r: (typeof rows)[0]) => r.n }, { head: "Status", cell: (r: (typeof rows)[0]) => r.status, filter: (r: (typeof rows)[0]) => r.status }];
-  const table = (some: typeof rows) => text(<Table label="x" rows={some} rowKey={(r) => String(r.n)} empty="none" columns={columns} />);
+describe("the filter in the heading of a column (F5.32)", () => {
+  const rows = [
+    ["09 Dec 2026 11:47:12", "Open", "Phone"], ["09 Dec 2026 12:30:40", "Closed", "Laptop"], ["10 Dec 2026 08:00:00", "Open", "Disk of the phone"], ["—", "Open", "Card"],
+  ].map(([time, status, title], n) => ({ n: n + 1, time: time!, status: status!, title: title! }));
+  type Row = (typeof rows)[0];
+  const columns = [
+    { head: "No", cell: (r: Row) => <span className="mono">#{r.n}</span> },
+    { head: "Time", cell: (r: Row) => <span className="mono">{r.time}</span> },
+    { head: "Status", cell: (r: Row) => <Status kind="done" label={r.status} /> },
+    { head: "Title", cell: (r: Row) => <strong>{r.title}</strong> },
+    { head: "Open", cell: (r: Row) => <a href="#">Review<span className="sr-only"> {r.n}</span></a> },
+  ];
+  const can = filtersOf(rows, columns);
+  const left = (rules: Record<string, Rule>) => narrowed(rows, columns, rules, can).map((r) => r.n);
 
-  it("keep the rows with the chosen word, and all rows with none", () => {
-    expect(narrowed(rows, columns, { Status: "Open" }).map((r) => r.n)).toEqual([0, 1, 4]);
-    expect(narrowed(rows, columns, {})).toEqual(rows);
+  it("suits what the column shows, and is not there for a column of buttons", () => {
+    expect(can.No?.kind).toBe("number");
+    expect(can.Time?.kind).toBe("time");
+    expect(can.Status).toEqual({ kind: "text", words: ["Closed", "Open"] });
+    expect(can.Title).toEqual({ kind: "text", words: [] });
+    expect(can.Open).toBeNull();
+    expect(text(<Table label="x" rows={rows} rowKey={(r) => String(r.n)} empty="none" columns={columns} />).match(/class="col-filter/g)).toHaveLength(4);
   });
 
-  it("offer each word once, and nothing on a short list", () => {
-    expect(table(rows).match(/<option/g)).toHaveLength(4);
-    expect(table(rows.slice(0, 4))).not.toContain("<select");
+  it("reads the words that a column names itself when its cell cannot be read", () => {
+    const Drawn = ({ of }: { of: string }) => <b>{of}</b>;
+    const own = [{ head: "Result", cell: (r: Row) => <Drawn of={r.status} />, filter: (r: Row) => r.status }];
+    const kinds = filtersOf(rows, own);
+    expect(kinds.Result?.words).toEqual(["Closed", "Open"]);
+    expect(narrowed(rows, own, { Result: { picked: ["Closed"] } }, kinds).map((r) => r.n)).toEqual([2]);
+    expect(narrowed(rows, own, { Result: { text: "clo" } }, kinds).map((r) => r.n)).toEqual([2]);
+  });
+
+  it("keeps a day in full, a minute in full, and no row without a time", () => {
+    expect(left({ Time: { to: "2026-12-09" } })).toEqual([1, 2]);
+    expect(left({ Time: { from: "2026-12-09", fromTime: "12:00", to: "2026-12-09", toTime: "12:30" } })).toEqual([2]);
+    expect(left({ Time: { from: "2026-12-10" } })).toEqual([3]);
+  });
+
+  it("joins the columns, and an empty rule hides nothing", () => {
+    expect(left({ Title: { text: "phone" }, Status: { picked: ["Open"] }, No: { from: "2" } })).toEqual([3]);
+    expect(left({ Title: { text: " " }, Status: { picked: [] } })).toEqual([1, 2, 3, 4]);
   });
 });
 

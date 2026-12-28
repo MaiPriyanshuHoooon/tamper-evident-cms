@@ -207,7 +207,12 @@ The screens show the records of the system. The dashboards list every case you m
 - Theme: light, dark, or as this computer. Less motion. These stay in this browser.
 - The keys that you can use.
 
-**Narrow a list.** Above a list of five rows or more there are drop-downs, for example for the status. Choose a word to see only those rows. The line beside them says how many rows are shown, and whether a row with a problem is hidden.
+**Filter a list by a column.** Each column of a table has a small funnel beside its name. Select it and a small panel opens:
+- a column of dates or times: from and to; for a time you may also enter the hour;
+- a column of numbers: from and to;
+- any other column: a word that it contains. Where the same few words come back, such as a status, you can also tick them.
+
+Select **Done**, or click beside the panel. A blue funnel means that the column is filtered. Filters of several columns work together. The line above the table says how many rows are shown and whether a row with a problem is hidden. **Clear all filters** brings every row back. In the lists of the Auditor that load in parts, the filter sees only the rows loaded so far, and says so.
 
 **A signing window that you closed.** Select **Window closed? Stop waiting** at the foot of the page. Nothing is signed, and the button can be used again.
 

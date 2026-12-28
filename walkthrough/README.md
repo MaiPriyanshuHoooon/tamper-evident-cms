@@ -116,6 +116,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.29 | No flicker between pages, a button that is free again after a closed signing window, and "Run check now" | [F5.29-no-flicker-and-a-free-button.md](P1-mvp/M5-screens/F5.29-no-flicker-and-a-free-button.md) |
 | ✅ | F5.30 | Search as in SANGRAH: the box at the top answers while the officer types; Ctrl K finds the words on the open page and inside every page | [F5.30-search-in-everything.md](P1-mvp/M5-screens/F5.30-search-in-everything.md) |
 | ✅ | F5.31 | No cross-fade: a page builds from the left and its numbers count up; no border lines | [F5.31-a-page-builds-from-the-left.md](P1-mvp/M5-screens/F5.31-a-page-builds-from-the-left.md) |
+| ✅ | F5.32 | A filter in the heading of every column, instead of the drop-downs above the table | [F5.32-a-filter-in-every-heading.md](P1-mvp/M5-screens/F5.32-a-filter-in-every-heading.md) |
 
 ## P1-mvp / M6-auditor
 

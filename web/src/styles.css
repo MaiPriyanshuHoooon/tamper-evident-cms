@@ -170,8 +170,19 @@ table.fixed { table-layout: fixed; min-width: 640px; }
 table.fixed th:nth-child(2) { width: 32%; }
 table.fixed td { overflow-wrap: anywhere; }
 .table-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 0 18px 12px; font-size: 12.5px; color: var(--text-2); }
-.table-filters label { display: inline-flex; align-items: center; gap: 8px; }
-.table-filters select { width: auto; min-width: 120px; max-width: 240px; min-height: 32px; padding-block: 4px; font-size: 13px; }
+/* The filter in the heading of a column (colfilter.tsx). */
+.col-filter { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -6px 0 -6px 3px; padding: 0; border: none; border-radius: 6px; background: none; color: var(--text-2); vertical-align: middle; cursor: pointer; }
+.col-filter:hover { background: var(--hover); color: var(--text); }
+.col-filter.on { background: var(--accent); color: var(--accent-ink); }
+.filter-panel { position: fixed; inset: auto; margin: 0; width: 300px; max-height: min(440px, 70vh); overflow-y: auto; padding: 14px 16px; border: none; border-radius: 12px; background: var(--card); color: var(--text); box-shadow: var(--shadow-pop); font-size: 13px; font-weight: 400; white-space: normal; }
+.filter-panel:popover-open { display: grid; gap: 12px; animation: rise 160ms var(--ease-out); }
+.filter-panel label { display: grid; gap: 5px; color: var(--text-2); min-width: 0; }
+.filter-panel input:not([type="checkbox"]) { width: 100%; min-width: 0; min-height: 34px; padding: 5px 9px; }
+.filter-range { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px; }
+.filter-panel fieldset { display: grid; gap: 7px; margin: 0; padding: 0; border: none; }
+.filter-panel legend { margin-bottom: 7px; color: var(--text-2); }
+.filter-panel fieldset label { display: flex; align-items: center; gap: 9px; color: var(--text); }
+.filter-foot { display: flex; justify-content: space-between; gap: 10px; }
 /* A list of short lines uses the width of its card. */
 .across > :is(ul, ol) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 td .status, td.nowrap { white-space: nowrap; }

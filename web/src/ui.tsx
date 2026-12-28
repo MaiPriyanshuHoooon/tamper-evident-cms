@@ -5,6 +5,7 @@ import { asApiError, request, type ApiError, type Me } from "./api";
 import { useSigning } from "./busy";
 import { stopByOfficer, useProgramWaits } from "./signer";
 import { initials, shortHash } from "./format";
+import { active, ColumnFilter, filterable, isPress, keeps, textOf, wordsIn, type Filterable, type Rule } from "./colfilter";
 import { Icon, type IconName } from "./icons";
 import { markTyped } from "./leave";
 import { Count, MAX_ROWS, Skeleton, useLongPage, useSlidingHighlight } from "./motion";
@@ -192,21 +193,27 @@ export function Kpis({ items }: { items: [label: string, value: number, still?: 
 export interface Column<T> {
   head: string;
   cell: (row: T) => ReactNode;
-  /** The words of this row to choose by, for a column that is worth narrowing. */
+  /** The words of this row to tick in the filter, where they are not simply what the cell shows. */
   filter?: (row: T) => string | string[];
-  /** What the drop-down is called when the heading says more than the words do. */
+  /** What the filter is called when the heading says more than the words do. */
   filterName?: string;
 }
 
-/** Shorter lists are read at a glance. */
-const FILTER_FROM = 5;
-const wordsOf = <T,>(c: Column<T>, row: T) => [c.filter!(row)].flat().filter(Boolean);
+/** The rows that fit the rule of every column; `rules` is by heading. */
+export const narrowed = <T,>(rows: T[], columns: Column<T>[], rules: Record<string, Rule>, can: Record<string, Filterable | null>) =>
+  rows.filter((row) => columns.every((c) => {
+    const rule = rules[c.head];
+    if (!active(rule)) return true;
+    const text = textOf(c.cell(row)).trim();
+    const words = wordsIn(text, c.filter?.(row));
+    return keeps(rule!, can[c.head]?.kind ?? "text", text || words.join(" "), words);
+  }));
 
-/** The rows that fit every chosen word; `chosen` is by heading. */
-export const narrowed = <T,>(rows: T[], columns: Column<T>[], chosen: Record<string, string>) =>
-  rows.filter((row) => columns.every((c) => !c.filter || !chosen[c.head] || wordsOf(c, row).includes(chosen[c.head]!)));
+/** What each column can be filtered by. A column that holds nothing, or the same button in each row, has none. */
+export const filtersOf = <T,>(rows: T[], columns: Column<T>[]): Record<string, Filterable | null> =>
+  Object.fromEntries(columns.map((c) => [c.head, filterable(rows.map((r) => textOf(c.cell(r)).trim()), rows.every((r) => isPress(c.cell(r))), c.filter && rows.flatMap((r) => wordsIn("", c.filter!(r))))]));
 
-export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, empty, fixed }: {
+export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, empty, fixed, older }: {
   label: string;
   columns: Column<T>[];
   rows: T[];
@@ -217,14 +224,12 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
   empty: string;
   /** Columns of the same width, so that two tables under each other stand in line. */
   fixed?: boolean;
+  /** Older rows are still on the server: a filter sees only the rows that are here, and says so. */
+  older?: boolean;
 }) {
-  const [chosen, setChosen] = useState<Record<string, string>>({});
-  const filters = all.length < FILTER_FROM ? [] : columns.flatMap((c) => {
-    if (!c.filter) return [];
-    const words = [...new Set([...all.flatMap((r) => wordsOf(c, r)), ...(chosen[c.head] ? [chosen[c.head]!] : [])])].sort();
-    return words.length > 1 ? [{ head: c.head, name: c.filterName ?? c.head, words }] : [];
-  });
-  const rows = filters.length ? narrowed(all, columns, chosen) : all;
+  const [rules, setRules] = useState<Record<string, Rule>>({});
+  const can = filtersOf(all, columns);
+  const rows = Object.values(rules).some(active) ? narrowed(all, columns, rules, can) : all;
   // A row on hold or with a problem is never hidden without a word.
   const away = all.length - rows.length;
   const badAway = away > 0 ? all.filter((r) => (alert?.(r) || problem?.(r)) && !rows.includes(r)).length : 0;
@@ -235,29 +240,23 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
   if (all.length === 0) return <p className="empty">{empty}</p>;
   return (
     <>
-      {filters.length > 0 && (
-        <div className="table-filters no-print" role="group" aria-label={t("Narrow the list")}>
-          {filters.map(({ head, name, words }) => (
-            <label key={head}>
-              {name}
-              <select value={chosen[head] ?? ""} onChange={(ev) => setChosen((c) => ({ ...c, [head]: ev.target.value }))}>
-                <option value="">{t("All")}</option>
-                {words.map((w) => <option key={w} value={w}>{w}</option>)}
-              </select>
-            </label>
-          ))}
+      {Object.values(rules).some(active) && (
+        <div className="table-filters no-print">
           <span role="status">
-            {away > 0 && t("{n} of {total} shown.", { n: rows.length, total: all.length })}{" "}
+            {t("{n} of {total} rows shown.", { n: rows.length, total: all.length })}{" "}
+            {older && <>{t("Only the rows loaded so far are filtered. Load older ones below the table.")}{" "}</>}
             {badAway > 0 && <strong>{t(badAway === 1 ? "{n} row with a problem is hidden." : "{n} rows with a problem are hidden.", { n: badAway })}</strong>}
           </span>
-          {away > 0 && <button type="button" className="link" onClick={() => setChosen({})}>{t("Show every row")}</button>}
+          <button type="button" className="link" onClick={() => setRules({})}>{t("Clear all filters")}</button>
         </div>
       )}
-      {rows.length === 0 && <p className="empty">{t("No row fits this choice.")}</p>}
-      <div className="table-scroll" tabIndex={0} role="region" aria-label={label} hidden={rows.length === 0}>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
         <table className={fixed ? "fixed" : undefined}>
           <thead>
-            <tr>{columns.map((c) => <th scope="col" key={c.head}>{c.head}</th>)}</tr>
+            <tr>{columns.map((c) => {
+              const filter = can[c.head] ?? (active(rules[c.head]) ? { kind: "text" as const, words: [] } : null);
+              return <th scope="col" key={c.head}>{c.head}{filter && <ColumnFilter id={`filter-${label}-${c.head}`.replace(/\W+/g, "-")} name={c.filterName ?? c.head} can={filter} rule={rules[c.head]} onRule={(rule) => setRules((r) => ({ ...r, [c.head]: rule }))} />}</th>;
+            })}</tr>
           </thead>
           <tbody>
             {shown.map((row) => (
@@ -265,6 +264,7 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
                 {columns.map((c) => <td key={c.head}>{c.cell(row)}</td>)}
               </tr>
             ))}
+            {rows.length === 0 && <tr><td className="empty" colSpan={columns.length}>{t("No row fits these filters.")}</td></tr>}
           </tbody>
         </table>
       </div>

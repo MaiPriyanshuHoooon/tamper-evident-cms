@@ -34,7 +34,7 @@ describe("custody timeline (FR-DASH-02)", () => {
   });
 
   it("has a column heading for each part of a step", () => {
-    const heads = [...html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1]!.replace("&#x27;", "'"));
+    const heads = [...html.matchAll(/<th scope="col">([^<]*)/g)].map((m) => m[1]!.replace("&#x27;", "'"));
     expect(heads.slice(0, 6)).toEqual(["Case block", "Date and time", "Step", "Action and officer", "Ledger block", "Auditor's receipt"]);
   });
 

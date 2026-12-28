@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** end phase. Everything that can be built and checked here is done: all modules reviewed and audited, the acceptance run, the load test and the 10 GB file passed (2026-12-26)
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Newest:** Priyanshu went through every role in the demo. The bell, search with Ctrl K, Settings, filters, even cards and new Help are built (F5.24 to F5.29, 2026-12-29, ADR-060). The sign-in animation waits for a choice: seven real, grown fingerprints and two comparisons in 3D in `docs/04-ui/sign-in-3d.html`, five fingerprints and five ways to compare the copies in `docs/04-ui/sign-in-prints-and-copies.html`, the first eleven in `docs/04-ui/sign-in-animations.html`. F5.30 and F5.31 (2026-12-29, ADR-061): search as in SANGRAH, no cross-fade, no border lines. F5.21 to F5.31 have had no code review or security audit yet.
+- **Newest:** Priyanshu went through every role in the demo. The bell, search with Ctrl K, Settings, filters, even cards and new Help are built (F5.24 to F5.29, 2026-12-29, ADR-060). The sign-in animation waits for a choice: seven real, grown fingerprints and two comparisons in 3D in `docs/04-ui/sign-in-3d.html`, five fingerprints and five ways to compare the copies in `docs/04-ui/sign-in-prints-and-copies.html`, the first eleven in `docs/04-ui/sign-in-animations.html`. F5.30 and F5.31 (2026-12-29, ADR-061): search as in SANGRAH, no cross-fade, no border lines. F5.32: a filter in the heading of every column. F5.21 to F5.32 have had no code review or security audit yet.
 - **Next:** nothing to build. The validation record is not made yet for the last commit: `make validation-record`, about 45 minutes. The pictures of the MVP run are in `docs/09-mvp-run/`. Left, and only for Priyanshu or the organisation: F9.4 installation on clean machines, a real DSC token and a Windows computer, the validation record signed on paper (F10.4), F10.5 the trial, E.6 version 1.0, E.7 the review of this file.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
@@ -92,6 +92,14 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.32 — `feat(web): a filter in the heading of every column`
+- **Built:** a funnel beside the name of each column; from and to for dates, times and numbers, "Contains" and boxes to tick for text. It replaces the drop-downs above the tables. SRS IDs: FR-DASH-01, NFR-USE-01
+- **Read first:** `web/src/colfilter.tsx`, `web/src/ui.tsx` (`Table`)
+- **Try it:** as the Auditor open Hash-chained ledger and select the funnel beside "Time"
+- **Tests:** `cd web && npx vitest run` → 626 passed, 0 failed. `make test` on the Mac: 10 Go tests failed, the 9 that need Linux (*Debug notes*) and the test of the demo, whose ports the running demo held. The two old tests of the drop-downs were replaced by four of the new filter; the test of the headings of the timeline now reads a heading that also holds a button
+- **Check this:** in lists that load in parts the filter sees only the loaded rows, and says so; the audit log keeps its four fields above the table, because those ask the server for every entry
+- **Not done:** the pictures in Help still show the tables without the funnels
 
 ### [ ] M5 · F5.30 and F5.31 — `feat(web): search as in SANGRAH, pages that build from the left, and no border lines (ADR-061)`
 - **Built:** the box at the top answers while you type; Ctrl K finds words on the open page and inside every page; the cause of the flicker is taken out; pages build from the left and numbers count up; no border lines; no size of the page in Settings. SRS IDs: NFR-USE-01, FR-DASH-01

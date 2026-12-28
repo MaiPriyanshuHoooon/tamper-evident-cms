@@ -50,3 +50,10 @@ export function initials(name: string): string {
   const parts = name.split(/[\s.]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase();
 }
+
+/** The other way round: `09 Dec 2026 11:47:12` as `2026-12-09T11:47:12`, a day alone as `2026-12-09`. Null for other text. */
+export function shownTime(text: string): string | null {
+  const m = /^(\d{2}) ([A-Z][a-z]{2}) (\d{4})(?: (\d{2}:\d{2}(?::\d{2})?))?/.exec(text);
+  const month = m ? MONTHS.indexOf(m[2]!) + 1 : 0;
+  return m && month ? `${m[3]}-${two(month)}-${m[1]}${m[4] ? `T${m[4]}` : ""}` : null;
+}

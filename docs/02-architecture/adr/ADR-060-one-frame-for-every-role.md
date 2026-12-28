@@ -20,3 +20,5 @@ Priyanshu went through the demo as every role. Reminders, waiting signatures and
 - An officer must look at the bell. It shows the number of new things on every page.
 - Filters work on the rows that the page has. In a list that comes in pages from the server, they narrow only what is shown.
 - The time in "Time comparison" is filled in from the officer's computer. It is evidence of a reading, so the Auditor must tick that it was read at the source before the signature is possible.
+
+**Changed 2026-12-29 (F5.32):** Priyanshu asked for the filter in the heading of each column. The drop-downs above the tables are gone; see `docs/04-ui/ui-spec.md`, "Filter of a column".
