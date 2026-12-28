@@ -1,7 +1,7 @@
 .DS_Store
 *.pdf.tmp
 .claude/settings.local.json
-graphify-out/cache/
+graphify-out/
 web/node_modules/
 web/dist/
 /validation/
