@@ -521,7 +521,8 @@ let typed = false;
 export const newCaseTyped = () => typed;
 
 export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [{ step, way }, setAt] = useState<{ step: 1 | 2 | 3; way?: string }>({ step: 1 });
+  const setStep = (next: 1 | 2 | 3) => setAt((a) => (a.step === next ? a : { step: next, way: next > a.step ? "step-next" : "step-back" }));
   const [details, setDetails] = useState(start?.details ?? EMPTY_DETAILS);
   const [docs, setDocs] = useState<Doc[]>(start?.docs ?? []);
   const [items, setItems] = useState<ItemForm[]>(start?.items ?? []);
@@ -688,6 +689,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
         </Banner>
       )}
       <Stepper step={step} />
+      <div key={step} className={way}>
       {step === 1 && (
         <>
           <Problems list={Object.keys(errors).length > 0 ? [t("Correct the fields marked below.")] : []} />
@@ -737,6 +739,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
         <Review details={details} items={items} docs={docs} officer={me.name ?? me.user_id} onEdit={edit} action={start?.action}
           blocked={files.length > 0 || wrong.length > 0} onSigned={() => setSigned(true)} draft={{ id: draftId, locks: lockIds }} />
       )}
+      </div>
     </div>
   );
 }

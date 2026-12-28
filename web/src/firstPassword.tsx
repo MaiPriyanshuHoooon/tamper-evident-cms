@@ -6,6 +6,7 @@
 import { t, tx } from "./text";
 import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { ApiError, request } from "./api";
+import { PasswordInput } from "./password";
 import { Icon } from "./icons";
 import { QrCode } from "./qr";
 import { failureText, lockToken, pairForSetup, stepFailure } from "./sign";
@@ -205,17 +206,17 @@ export function FirstPasswordView({ state, busy, userId, what = "first", onWhat,
       {what === "authenticator" ? (
         <label>
           {t("Your present password")}
-          <input name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput aria-label={t("Your present password")} name="password" autoComplete="current-password" required />
         </label>
       ) : (
         <>
           <label>
             {t("New password")}
-            <input name="password" type="password" autoComplete="new-password" required />
+            <PasswordInput aria-label={t("New password")} name="password" autoComplete="new-password" required />
           </label>
           <label>
             {t("Type the password again")}
-            <input name="again" type="password" autoComplete="new-password" required />
+            <PasswordInput aria-label={t("Type the password again")} name="again" autoComplete="new-password" required />
           </label>
         </>
       )}

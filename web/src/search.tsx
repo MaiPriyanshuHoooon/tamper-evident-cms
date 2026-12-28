@@ -1,6 +1,6 @@
 // Find cases (F5.15). The server searches only the cases that the officer may open. What is typed stays in the page: it is not put into the address of the page.
 import { t } from "./text";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { LabManagerDashboard, Priority } from "./api";
 import { HoldsNotKnown, priority } from "./dashboards";
 import { dueColumn } from "./forms";
@@ -37,7 +37,15 @@ export function searchPath(c: Criteria, page: number): string {
   return s ? `/api/cases/search?${s}` : "/api/cases/search";
 }
 
-export function SearchResults({ data, onPage }: { data: Found; onPage: (page: number) => void }) {
+/** The words that were looked for, marked where they stand in the text. */
+export function Marked({ text, words }: { text: string; words: string }): ReactNode {
+  const list = words.trim().split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (list.length === 0) return text;
+  // Split at the matches: every second piece is one.
+  return text.split(new RegExp(`(${list.join("|")})`, "gi")).map((piece, i) => (i % 2 ? <mark key={i}>{piece}</mark> : piece));
+}
+
+export function SearchResults({ data, words = "", onPage }: { data: Found; words?: string; onPage: (page: number) => void }) {
   const pages = Math.max(1, Math.ceil(data.total / data.page_size));
   return (
     <>
@@ -45,16 +53,16 @@ export function SearchResults({ data, onPage }: { data: Found; onPage: (page: nu
       <Card title={t("Cases")} note={t(data.total === 1 ? "{n} case, sorted by priority, then legal due date" : "{n} cases, sorted by priority, then legal due date", { n: data.total })}>
         <Table
           label={t("Cases found")}
-          empty={t("No case found.")}
+          empty={t("No case found. Try fewer words, only part of a number, or Any status.")}
           rows={data.cases}
           rowKey={(c) => c.case_ref}
           alert={(c) => c.on_hold}
           columns={[
-            { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}>{c.case_ref}</a> },
-            { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
-            { head: t("FIR number"), cell: (c) => <span className="mono">{c.fir_no ?? "—"}</span> },
-            { head: t("Police station"), cell: (c) => c.police_station },
-            { head: t("Investigating Officer"), cell: (c) => c.officer },
+            { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}><Marked text={c.case_ref} words={words} /></a> },
+            { head: t("Title"), cell: (c) => <strong><Marked text={c.title} words={words} /></strong> },
+            { head: t("FIR number"), cell: (c) => <span className="mono"><Marked text={c.fir_no ?? "—"} words={words} /></span> },
+            { head: t("Police station"), cell: (c) => <Marked text={c.police_station} words={words} /> },
+            { head: t("Investigating Officer"), cell: (c) => <Marked text={c.officer} words={words} /> },
             { head: t("Priority"), cell: (c) => priority(c.priority) },
             dueColumn<Found["cases"][number]>(),
             { head: t("Status"), cell: (c) => <Status {...caseStatus(c.status, c.on_hold)} /> },
@@ -72,15 +80,26 @@ export function SearchResults({ data, onPage }: { data: Found; onPage: (page: nu
   );
 }
 
-function Results({ path, onPage }: { path: string; onPage: (page: number) => void }) {
+function Results({ path, words, onPage }: { path: string; words: string; onPage: (page: number) => void }) {
   const [load, retry] = useLoad<Found>(path);
-  return <Loaded load={load} retry={retry}>{(d) => <SearchResults data={d} onPage={onPage} />}</Loaded>;
+  return <Loaded load={load} retry={retry}>{(d) => <SearchResults data={d} words={words} onPage={onPage} />}</Loaded>;
 }
 
 export function SearchView() {
   const [typed, setTyped] = useState(NONE);
   // `run` counts the searches: the same words searched again are asked again.
   const [asked, setAsked] = useState({ criteria: NONE, page: 1, run: 0 });
+  const field = useRef<HTMLInputElement>(null);
+  // The key / goes to the search field, except while something is typed elsewhere.
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== "/" || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest("input, textarea, select")) return;
+      ev.preventDefault();
+      field.current?.focus();
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
   const set = (change: Partial<Criteria>) => setTyped((t) => ({ ...t, ...change }));
   const search = (e: FormEvent) => {
     e.preventDefault();
@@ -94,8 +113,8 @@ export function SearchView() {
           <form className="form" role="search" onSubmit={search}>
             <label className="field wide">
               {t("Case number, FIR number, police station, item or officer")}
-              <input type="search" value={typed.q} maxLength={100} onChange={(e) => set({ q: e.target.value })} />
-              <span>{t("Any part of a number, station, item or officer's name. With several words, all must be found.")}</span>
+              <input type="search" ref={field} aria-keyshortcuts="/" value={typed.q} maxLength={100} onChange={(e) => set({ q: e.target.value })} />
+              <span>{t("Any part of a number, station, item or officer's name. With several words, all must be found. Press / to come back here.")}</span>
             </label>
             <label className="field">
               {t("Status")}
@@ -109,7 +128,7 @@ export function SearchView() {
             <button type="submit" className="btn primary">{t("Search")}</button>
           </form>
         </Card>
-        <Results key={asked.run} path={searchPath(asked.criteria, asked.page)} onPage={(page) => setAsked((a) => ({ ...a, page }))} />
+        <Results key={asked.run} words={asked.criteria.q} path={searchPath(asked.criteria, asked.page)} onPage={(page) => setAsked((a) => ({ ...a, page }))} />
       </div>
     </>
   );

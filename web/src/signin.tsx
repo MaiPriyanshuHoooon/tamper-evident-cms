@@ -3,7 +3,9 @@
 import { t } from "./text";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "./api";
+import { TreeBackdrop } from "./backdrop";
 import { Icon } from "./icons";
+import { PasswordInput } from "./password";
 import { installationOpen as askInstallationOpen } from "./installation";
 import { failureText, signInWithToken } from "./sign";
 import { SignerError } from "./signer";
@@ -39,7 +41,7 @@ export function SignInForm({ error, refused, userId, installationOpen, onSubmit 
       </label>
       <label>
         {t("Password")}
-        <input name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput aria-label={t("Password")} name="password" autoComplete="current-password" required />
       </label>
       <label>
         {t("One-time code (from your authenticator)")}
@@ -126,6 +128,7 @@ export function SignIn({ notice, onSignedIn, accountsOnly }: { notice?: string; 
   return (
     <>
       <TopBar />
+      <TreeBackdrop />
       <main className="sign-in-page">
         {stage === "form" ? (
           <SignInForm error={failure.message} refused={failure.refused} userId={userId} installationOpen={open} onSubmit={submit} />
