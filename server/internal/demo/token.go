@@ -30,7 +30,7 @@ import (
 
 // Not those of package token: it needs a C compiler and a PKCS#11 driver, and the demo neither.
 var (
-	errNoToken  = errors.New("no token is inserted: put one in on the demo's page")
+	errNoToken  = errors.New("no token is inserted: open the demo's page, http://" + deskAddr + ", and press \"Put this token in\" beside the officer")
 	errWrongPIN = errors.New("wrong PIN")
 	errLocked   = errors.New("the token is locked: enter the PIN")
 )
@@ -214,7 +214,7 @@ func (h *held) WriteHeader(status int)      { h.status = status }
 func (h *held) Write(b []byte) (int, error) { return h.body.Write(b) }
 
 var deskPage = template.Must(template.New("desk").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="5">
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="{{.Reload}}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DEMO desk</title><link rel="stylesheet" href="/desk.css"></head><body>
 <div class="demo-band">` + bandWords + `</div>
@@ -224,19 +224,23 @@ such page.</p>
 <p><a href="https://` + mainAddr + `" target="_blank" rel="noopener">Main server</a> ·
 <a href="https://` + auditorAddr + `" target="_blank" rel="noopener">Auditor server</a>
 {{if .Window}} · <a href="{{.Window}}" target="_blank" rel="noopener">Signing program window</a>{{end}}</p>
-<p><strong>Token in the reader: {{if .In}}{{.In}}{{else}}none{{end}}.</strong> Taking it out, or putting another in,
-signs the officer out.</p>
+<ol><li>Press <strong>Put this token in</strong> beside the officer you want to be. Typing the PIN does not put it in.</li>
+<li>Open the main server and give that officer's user ID, password and code.</li>
+<li>Type that officer's token PIN in the signing program's window.</li></ol>
+<p class="reader{{if .In}} in{{end}}" role="status"><strong>Token in the reader: {{if .In}}{{.In}}{{else}}none{{end}}.</strong>
+{{if .In}}Taking it out, or putting another in, signs the officer out.{{else}}Nobody can sign in until you put one in (step 1).{{end}}</p>
 <table><tr><th>Officer</th><th>User ID</th><th>Password</th><th>Token PIN</th><th>Code now</th><th>Code, Auditor server</th><th></th></tr>
-{{range .Officers}}<tr><td>{{.Name}}</td><td><code>{{.ID}}</code></td><td><code>{{.Password}}</code></td>
+{{range .Officers}}<tr{{if eq .Name $.In}} class="in"{{end}}><td>{{.Name}}</td><td><code>{{.ID}}</code></td><td><code>{{.Password}}</code></td>
 <td><code>{{.PIN}}</code></td><td class="code">{{.Code}}</td><td class="code">{{.AuditorCode}}</td>
-<td><form method="post" action="/token"><button name="officer" value="{{.ID}}">Put this token in</button></form></td></tr>
+<td><form method="post" action="/token"><button name="officer" value="{{.ID}}">{{if eq .Name $.In}}This token is in{{else}}Put this token in{{end}}</button></form></td></tr>
 {{end}}</table>
 <form method="post" action="/token"><button name="officer" value="">Take the token out</button></form>
 </body></html>
 `))
 
 const deskStyle = bandStyle + `body{font:15px/1.5 system-ui,sans-serif;margin:24px}table{border-collapse:collapse}
-td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}.code{font:700 18px monospace}button{padding:4px 10px}
+td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}.code{font:700 18px monospace}button{padding:6px 12px;font-weight:600;cursor:pointer}
+.reader{padding:10px 14px;border:2px solid #b3261e;background:#fdecea;color:#1a1c22}.reader.in,tr.in{background:#e3f4e6;color:#1a1c22}.reader.in{border-color:#1e7a34}
 `
 
 // limit: every account on this computer can open the page and read the made-up passwords and codes. The demo is
@@ -258,6 +262,7 @@ func desk(t *tokens, officers []*officer) http.Handler {
 			In       string
 			Window   string
 			Officers []row
+			Reload   int64 // seconds: when the codes change. More often, a reload could swallow a click.
 		}
 		t.mu.Lock()
 		if t.in != nil {
@@ -266,6 +271,7 @@ func desk(t *tokens, officers []*officer) http.Handler {
 		page.Window = t.window
 		t.mu.Unlock()
 		now := time.Now()
+		page.Reload = 31 - now.Unix()%30
 		code := func(key []byte) string {
 			if key == nil {
 				return ""

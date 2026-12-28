@@ -17,7 +17,7 @@ The demo makes its own database. It does not use or change any database that you
 
 ## Sign in
 1. Open the demo's page, `http://127.0.0.1:18440`. It stands for the officers' desks. An installation has no such page.
-2. Press **Put this token in** for the officer, for example `demo-manager`.
+2. Press **Put this token in** for the officer, for example `demo-manager`. The line above the table turns green and names the officer. Typing the PIN does not put the token in.
 3. Open the main server, `https://127.0.0.1:18443`.
 4. The browser warns that it does not know the certificate. Choose **Advanced**, then go on to the page. Do this once for the main server and once for the Auditor server. Do not do this for any other site.
 5. Type the user ID, the password, and the code shown in the column **Code now**. Press **Sign in**.
