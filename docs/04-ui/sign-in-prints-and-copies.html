@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-in animation: five fingerprints and five ways to compare two copies</title>
+<style>
+:root{--page:#f1eee7;--card:#fffefb;--text:#1d1d1f;--text-2:#6b675f;--ink:#9a958a;--line:#d8d3c8;--accent:#2450c8;--on:#fff;--red:#b3261e;--green:#1f7a4a}
+[data-theme=dark]{--page:#1c1c1e;--card:#2a2a2d;--text:#f2f2f4;--text-2:#a5a5ab;--ink:#77777e;--line:#45454a;--accent:#e8e8ec;--on:#1c1c1e;--red:#ff6b60;--green:#6fd3a0}
+*{box-sizing:border-box;margin:0}body{font:14px/1.45 -apple-system,"Segoe UI",sans-serif;background:var(--page);color:var(--text);height:100vh;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;z-index:2;max-width:96vw;overflow-x:auto}
+nav button{font-size:13px!important;border:0;border-radius:9px;padding:9px 9px;background:none;color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--accent);color:var(--on);font-weight:600}
+.card{position:fixed;top:52%;left:50%;transform:translate(-50%,-50%);width:min(400px,92vw);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 30px;box-shadow:0 18px 50px rgba(0,0,0,.16)}
+.card h1{font-size:23px}.card p{color:var(--text-2);margin-bottom:14px}.f{margin-bottom:12px;color:var(--text-2);font-size:12.5px}.f i{display:block;height:38px;margin-top:5px;border:1px solid var(--line);border-radius:9px}
+.b{background:var(--accent);color:var(--on);text-align:center;border-radius:9px;padding:10px;font-weight:600}
+#what{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(760px,92vw);text-align:center;padding:10px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--text-2)}#what b{color:var(--text)}
+</style>
+<canvas></canvas><nav></nav>
+<div class="card" aria-hidden="true"><h1>Sign in</h1><p>Authorised users only</p><div class="f">User ID<i></i></div><div class="f">Password<i></i></div><div class="f">One-time code<i></i></div><div class="b">Sign in</div></div>
+<div id="what"></div>
+<script>
+const c=document.querySelector("canvas"),T=Math.PI*2;let g=c.getContext("2d"),w,h,C={},now=0;
+const css=()=>{const s=getComputedStyle(document.documentElement);for(const k of["page","card","text","ink","line","accent","red","green","on"])C[k]=s.getPropertyValue("--"+k).trim()};
+const size=()=>{const d=Math.min(2,devicePixelRatio);w=innerWidth;h=innerHeight;c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,0,0)};
+// Made-up codes, but a code always follows from what is under it, so that a change is seen to spread.
+const code=(...of)=>{let x=2166136261;for(const ch of of.join("|"))x=Math.imul(x^ch.charCodeAt(0),16777619)>>>0;x=Math.imul(x^x>>>13,0x5bd1e995)>>>0;return x.toString(16).padStart(8,"0").slice(0,6)};
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x),mix=(a,b,k)=>a+(b-a)*k;
+const line=(x1,y1,x2,y2,col,a,wd=1)=>{g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+const dot=(x,y,r,col,a=1)=>{g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,T);g.fill()};
+const say=(s,x,y,col,a=1,px=11,al="center")=>{g.globalAlpha=a;g.fillStyle=col;g.font=px+"px ui-monospace,Menlo,monospace";g.textAlign=al;g.textBaseline="middle";g.fillText(s,x,y)};
+const box=(x,y,bw,bh,col,a,fill,wd=1.2)=>{g.beginPath();g.roundRect(x,y,bw,bh,9);if(fill){g.globalAlpha=Math.min(1,a*1.4);g.fillStyle=fill;g.fill()}g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.stroke()};
+
+const rnd=(...a)=>parseInt(code(...a),16)/16777215,hidden=()=>Object.assign(document.createElement("canvas"),{width:c.width,height:c.height});
+let kept={};const keep=(k,make)=>{const id=[k,w,h,C.page].join();return kept[k]?.id===id?kept[k].v:(kept[k]={id,v:make()}).v};
+// The ridges of a finger: rings pressed out of shape, with gaps. Each is a list of points; `ends` are the places where one stops, which an examiner compares.
+const ridges=(cx,cy,R,s,seed,gaps=.02)=>{const all=[],ends=[];for(let k=1;k*s<R;k++){const N=Math.max(24,Math.floor(k*s*T/7));let gap=0,l=null;
+  for(let i=0;i<=N;i++){const a=i/N*T+k*.7,r=k*s*(1+.11*Math.sin(2*a+.6+seed)+.05*Math.sin(3*a+seed)+.018*Math.sin(7*a+k*.35)),x=cx+Math.cos(a)*r*.86+Math.sin(k*.09)*s,y=cy+Math.sin(a)*r*1.2+Math.max(0,Math.sin(a))*r*.12;
+   if(gap>0){gap--;l=null;continue}if(!l){all.push(l={k,p:[]});if(i)ends.push([x,y])}l.p.push([x,y]);if(rnd(seed,k,i)<gaps){gap=2;ends.push([x,y])}}}return{all,ends}};
+const trace=(p,pts)=>{pts.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));return p},path=ls=>{const p=new Path2D();ls.forEach(l=>trace(p,l.p));return p};
+const big=()=>Math.min(w*.5,h*.72),ring=(x,y,r,col,a,wd=1.5)=>{g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.beginPath();g.arc(x,y,r,0,T);g.stroke()};
+
+// Print 1 — pressed: the finger comes down and the ridges take ink from the middle outwards, thicker where it presses
+function pressed(t){const E=11,n=Math.floor(t/E),q=t%E,R=big(),by=keep("press"+n%3,()=>{const m=[];ridges(w/2,h*.5,R,13,n%3*1.7+3).all.forEach(l=>(m[l.k]??=[]).push(l));return m.map(path)}),front=ease(q/4.6)*(by.length+6),out=1-ease((q-9)/1.6);g.lineCap="round";
+ by.forEach((p,k)=>{const age=front-k;if(age<=0)return;const fresh=Math.max(0,1-age/9),wave=Math.exp(-(((q-5.2)*17-k)**2)/40);g.lineWidth=2+4*Math.min(1,age/5)*(1-k/by.length*.35)+wave*2.5;g.strokeStyle=fresh>.05||wave>.1?C.accent:C.ink;g.globalAlpha=(.26+.5*Math.max(fresh,wave))*Math.min(1,age)*out;g.stroke(p)})}
+
+// Print 2 — compared: two prints, point by point, as an examiner does it. Every third pair is not of one finger
+function examiner(t){const E=10,n=Math.floor(t/E),q=t%E,bad=n%3===2,R=Math.min(w*.13,h*.3),X=[w*.155,w*.845],y=h*.47,A=keep("exA",()=>ridges(X[0],y,R,8.5,3)),B=bad?keep("exC",()=>ridges(X[1],y,R,8.5,8)):keep("exB",()=>ridges(X[1],y,R,8.5,3)),f=ease(q/1)*(1-ease((q-9)/.9));g.lineCap="round";
+ [A,B].forEach((P,i)=>{g.globalAlpha=.42*f;g.strokeStyle=C.ink;g.lineWidth=3.4;g.stroke(P.path??=path(P.all));const z=Math.min(R*1.5,h*.43);for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const x=X[i]+a*Math.min(R*1.08,w*.145),yy=y+b*z;line(x,yy,x-a*22,yy,C.accent,.8*f,2);line(x,yy,x,yy-b*22,C.accent,.8*f,2)}say(i?"On record":"From the scene",X[i],y+z+22,C.text,.8*f,13)});
+ const pts=keep("exP",()=>A.ends.filter((e,i)=>i%Math.max(1,Math.floor(A.ends.length/10))===3).slice(0,10)),lim=bad?5:pts.length;let done=0;
+ pts.forEach(([x,yy],i)=>{const u=(q-1.1-i*.5)/.45;if(u<=0||i>lim)return;const no=bad&&i>=3,col=no?C.red:C.accent,k=ease(u),x2=x+X[1]-X[0];if(k>=1&&!no)done++;ring(x,yy,mix(20,8,k),col,.95*f,2);line(x+8,yy,mix(x+8,x2-8,k),yy,col,(no?.75:.45)*f,1.4);if(k>=1){ring(x2,yy,8,col,.95*f,2);if(no)say("✕",x2,yy,col,f,13)}});
+ const end=q>1.1+lim*.5+.5;say(bad&&end?"No match":done+" points match",w/2,h*.93,bad&&end?C.red:C.accent,q>1.4?f:0,17)}
+
+// Print 3 — powder: the brush goes over the page and the dust stays only on the ridges
+function powder(t){const E=12,q=t%E,D=keep("dust",()=>{const o=[];ridges(w/2,h*.5,big(),13,3).all.forEach(l=>l.p.forEach(([x,y],i)=>{const[nx,ny]=l.p[i+1]??[x,y];for(const f of[0,.5]){const j=o.length;o.push([mix(x,nx,f)+(rnd(j,1)-.5)*4,mix(y,ny,f)+(rnd(j,2)-.5)*4,rnd(j,3),rnd(j,4),1.4+rnd(j,5)*1.7])}}));return o});
+ const row=h*.5,pass=q<6.4?Math.floor(q/1.6):4,u=(q%1.6)/1.6,bx=pass<4?mix(-120,w+120,pass%2?1-ease(u):ease(u)):-999,by=(pass+.5)/4*h,when=(x,y)=>{const r=Math.min(3,Math.floor(y/h*4)),f=(x+120)/(w+240);let lo=0,hi=1;const v=r%2?1-f:f;for(let i=0;i<7;i++){const m=(lo+hi)/2;ease(m)<v?lo=m:hi=m}return(r+lo)*1.6};
+ for(const d of D){const at=d[5]??=when(d[0],d[1]),a=q-at-d[2]*.25;if(a<0)continue;const k=ease(a/.8),v=Math.max(0,q-9.6-d[3]*1.1-d[0]/w*.5),x=d[0]+(1-k)*(d[2]-.5)*170+v*v*340,y=d[1]+(1-k)*((d[3]-.5)*130-40)-Math.sin(v*2+d[2]*6)*v*46;g.globalAlpha=Math.min(1,a*4)*(k<1?.8:.62)*Math.max(0,1-v/1.5);g.fillStyle=k<1?C.accent:C.text;g.fillRect(x,y,d[4],d[4])}
+ if(pass<4){for(let i=0;i<150;i++){const a=rnd("b",i)*T,r=rnd("r",i,Math.floor(t*14)%9)*95;dot(bx+Math.cos(a)*r*.7,by+Math.sin(a)*r,1.5,C.accent,.55*(1-r/95))}for(let i=-9;i<=9;i++)line(bx,by-150,bx+i*6+(pass%2?26:-26),by+20-Math.abs(i)*2,C.ink,.5,2)}}
+
+// Print 4 — written in codes: every ridge is a line of the code. Change one record, and a new print grows out of the middle
+function written(t){const E=9,n=Math.floor(t/E),q=t%E,R=big(),draw=s=>keep("wr"+s,()=>{const o=hidden(),d=c.width/w,m=o.getContext("2d");m.scale(d,d);let j=0;
+   // The 16 letters are drawn once and then stamped: 11 000 turned letters written one by one would hold the page for seconds.
+   const px=16*d,A=Object.assign(document.createElement("canvas"),{width:px*16,height:px}),e=A.getContext("2d");e.scale(d,d);e.font="600 11px ui-monospace,Menlo,monospace";e.textAlign="center";e.textBaseline="middle";e.fillStyle=C.ink;for(let i=0;i<16;i++)e.fillText("0123456789abcdef"[i],i*16+8,8);
+   ridges(w/2,h*.5,R,15,s?7.4:3,.012).all.forEach(l=>{for(let i=0;i<l.p.length-1;i++){const[x,y]=l.p[i],[a,b]=l.p[i+1];m.save();m.translate(x,y);m.rotate(Math.atan2(b-y,a-x));m.drawImage(A,Math.floor(rnd("w",s,j++)*16)*px,0,px,px,-8,-8,16,16);m.restore()}});return o});
+ const now=draw(n%2),old=draw((n+1)%2),r=ease((q-1.2)/4.6)*Math.hypot(w,h)*.62,paint=(o,a,inside)=>{g.save();g.beginPath();if(inside)g.arc(w/2,h*.5,r,0,T);else{g.rect(0,0,w,h);g.arc(w/2,h*.5,r,0,T,true)}g.clip();g.globalAlpha=a;g.drawImage(o,0,0,w,h);g.restore()};paint(old,.8,false);if(r>1)paint(now,.8,true);
+ if(r>1){const o=keep("wrs",hidden),m=o.getContext("2d"),d=c.width/w;m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation="copy";m.drawImage(now,0,0);m.globalCompositeOperation="source-in";m.setTransform(d,0,0,d,0,0);const G=m.createRadialGradient(w/2,h*.5,Math.max(0,r-240),w/2,h*.5,r);G.addColorStop(0,"transparent");G.addColorStop(1,C.accent);m.fillStyle=G;m.beginPath();m.arc(w/2,h*.5,r,0,T);m.fill();m.globalCompositeOperation="destination-in";m.fillRect(0,0,w,h);g.globalAlpha=1;g.drawImage(o,0,0,w,h);ring(w/2,h*.5,r,C.accent,.5*(1-ease((q-4.8)/1)),1.5)}
+ if(q<1.6)say("one record changes",w/2,h*.94,C.accent,ease(q/.4)*(1-ease((q-1.1)/.5)),13)}
+
+// Print 5 — relief: the print as a landscape of ridges, seen from the side. A wave of light runs over it
+function relief(t){const L=keep("relief",()=>ridges(0,0,Math.min(w*.5,h*.86),15,3,.014).all),yaw=Math.sin(t*.12)*.5,cs=Math.cos(yaw),sn=Math.sin(yaw),F=1150;g.lineCap="round";g.lineJoin="round";
+ for(const l of L){const z=Math.sin(l.k*.34-t*1.5),up=Math.max(0,z);g.globalAlpha=.24+.62*up*up;g.strokeStyle=up>.25?C.accent:C.ink;g.lineWidth=2.2+2.6*up;g.beginPath();l.p.forEach(([x,y],i)=>{const X=x*cs-y*sn,Y=x*sn+y*cs,H=70*Math.exp(-(X*X+Y*Y)/90000)+z*15,d=F/(F-Y*.8),sx=w/2+X*d*1.25,sy=h*.53+(Y*.56-H*1.5)*d;i?g.lineTo(sx,sy):g.moveTo(sx,sy)});g.stroke()}}
+
+// Copies 1 — reflection: the main server stands above the line, the Auditor's copy below it. They must mirror each other
+function reflection(t){const st=30,off=t*22,E=9,n=Math.floor(t/E),q=t%E,y=h*.5,hot=Math.floor((n*E+4)*22/st+w/st*(n%2?.2:.8)),H=k=>40+rnd("rec",k)*(h*.33),on=ease((q-1.6)/.5)*(1-ease((q-7.6)/.7)),sweep=((q-.4)/3)*(w+200)-100;
+ for(let k=Math.floor(off/st)-1;k*st-off<w+st;k++){const x=k*st-off,b=H(k),is=k===hot,d=is?on*h*.1:0,near=Math.exp(-(((x+st/2-sweep)/70)**2)),col=is&&on>.05?C.red:near>.25?C.accent:C.ink;
+  g.globalAlpha=.16+.35*near+(is?.35*on:0);g.fillStyle=col;g.fillRect(x+4,y-6-b-d,st-8,b+d);line(x+4,y-6-b-d,x+st-4,y-6-b-d,col,.9,2);
+  for(let v=0;v<b;v+=5){const s=Math.sin(v*.13+t*2.2)*v*.018;g.globalAlpha=(.24+.3*near)*(1-v/b*.55);g.fillStyle=near>.25&&!is?C.accent:C.ink;g.fillRect(x+4+s,y+6+v,st-8,3)}
+  if(is&&on>.05){line(x-30,y-6-b,x+st+30,y-6-b,C.red,on,1.2);say(code("rec",k,1),x+st/2,y-22-b-d,C.red,on,12);say("✕ not the same",x+st/2,y+b+30,C.red,on,13)}}
+ line(0,y,w,y,C.accent,.8,1.6);say("Main server",20,y-h*.44,C.text,.8,14,"left");say("Auditor's copy",20,y+h*.44,C.text,.8,14,"left")}
+
+// Copies 2 — one laid over the other: two sheets of fine lines. If they are the same, one clean sheet is left
+function overlay(t){const E=9,n=Math.floor(t/E),q=t%E,bad=n%2===1,away=1-ease((q-.6)/3)+ease((q-7.8)/1.2),dx=away*70,dy=away*23,px=w*(n%4===1?.17:.83),py=h*(n%4===1?.36:.62),sheet=(ox,oy,bump,col,a)=>{g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=1.3;g.beginPath();for(let y=-60;y<h+60;y+=11)for(let x=-90;x<=w+90;x+=14){let v=y+15*Math.sin(x*.0052+y*.006)+9*Math.sin(x*.011-y*.012);if(bump)v+=30*Math.exp(-((x-px)**2+(y-py)**2)/13000)*Math.sin((y-py)*.05+1.2);x<-80?g.moveTo(x+ox,v+oy):g.lineTo(x+ox,v+oy)}g.stroke()};
+ sheet(-dx,-dy,false,C.ink,.62);sheet(dx,dy,bad,C.accent,.62);const on=ease((q-3.6)/.5)*(1-ease((q-7.4)/.5));
+ if(bad){const G=g.createRadialGradient(px,py,0,px,py,170);G.addColorStop(0,C.red);G.addColorStop(1,"transparent");g.globalAlpha=.24*on;g.fillStyle=G;g.fillRect(0,0,w,h);ring(px,py,mix(190,140,on),C.red,on,2.2)}
+ const s=bad?"✕ one record differs":"✓ the two copies are the same",y=h*.94;if(on>0){box(w/2-150,y-19,300,38,bad?C.red:C.accent,on,C.page,1.5);say(s,w/2,y,bad?C.red:C.accent,on,14)}if(away>.1)for(const[m,x,al]of[["Main server",20,"left"],["Auditor's copy",w-20,"right"]]){const u=Math.min(1,away*2);box(al==="left"?10:w-150,h*.05-16,140,32,C.ink,u,C.page,1);say(m,al==="left"?80:w-80,h*.05,C.text,u,13)}}
+
+// Copies 3 — line by line: two ledgers run up the page and pass one line, where each pair is compared
+function lines(t){const rh=38,off=t*30,Y=h*.52,W=Math.min(470,w/2-240),L=[[w/2-225-W,0],[w/2+225,1]],isBad=k=>k%13===8;let flash=0,flashBad=false;
+ for(let k=Math.floor(off/rh)-1;k*rh-off<h+rh;k++){const y=k*rh-off;if(y<66)continue;const past=(Y-y)/rh,bad=isBad(k),seen=past>0,f=Math.exp(-Math.abs(past-.15)*2.4);if(seen&&past<1){flash=1-past;flashBad=bad}
+  for(const[x,side]of L){const col=seen?(bad?C.red:C.accent):C.ink,a=seen?(bad?.95:.55+.45*f):.42;box(x,y-15,W,30,col,seen?(bad?.9:.35+.5*f):.25,f>.2||bad&&seen?C.card:null,bad&&seen?2:1.2);
+   say("#"+(1200+k),x+14,y,C.text,a,12,"left");if(W>300)say(["Received","Sealed","Signed","Imaged","Reviewed"][k%5],x+88,y,C.text,a*.85,12,"left");say(bad&&!side?code("other",k):code("row",k),x+W-46,y,col,a,13,"right");if(seen)say(bad?"✕":"✓",x+W-22,y,col,a,14)}
+  if(seen){const u=ease(past*1.4);line(L[0][0]+W,y,mix(L[0][0]+W,w/2,u),y,bad?C.red:C.accent,bad?.8:.3,1.4);line(L[1][0],y,mix(L[1][0],w/2,u),y,bad?C.red:C.accent,bad?.8:.3,1.4)}}
+ line(0,Y,w,Y,flashBad?C.red:C.accent,.45+.55*flash,1.5+2*flash);for(const[x,s]of L){box(x,14,150,32,C.ink,.7,C.page,1);say(s?"Auditor's copy":"Main server",x+75,30,C.text,.9,13)}}
+
+// Copies 4 — two strands: like the two strands of DNA, each holds the whole record. A pair that does not fit breaks
+function strands(t){const st=36,off=t*26,A=h*.33,rung=[],len=Math.hypot(w,h)*1.05;g.save();g.translate(w/2,h*.5);g.rotate(-.2);const at=(x,s)=>{const p=x*.0068+t*.55+s*Math.PI;return[x,Math.sin(p)*A,Math.cos(p)]};
+ for(let k=Math.floor((off-len/2)/st);k*st-off<len/2;k++)rung.push([k,k*st-off]);
+ for(const[k,x]of rung){const a=at(x,0),b=at(x,1),bad=((k%19)+19)%19===7,z=Math.abs(a[2]),col=bad?C.red:C.ink,al=.3+.35*(1-z);if(bad){const gap=.18+.05*Math.sin(t*5);for(const[p,r]of[[a,b],[b,a]])line(x,p[1],x+Math.sin(t*3)*3,mix(p[1],r[1],.5-gap),C.red,.9,2.4);say("✕",x,0,C.red,.9,16)}else{line(...a.slice(0,2),x,0,C.ink,al,1.6);line(...b.slice(0,2),x,0,C.accent,al,1.6);dot(x,0,2,C.ink,al)}
+  if(k%4===0&&Math.abs(a[1])>A*.55)for(const p of[a,b])say(bad&&p===a?code("x",k):code("dna",k),x,p[1]+(p[1]<0?-22:22),bad?C.red:C.text,.35+.35*Math.max(0,p[2]),11)}
+ for(const s of[0,1])for(const front of[false,true]){for(let x=-len/2;x<len/2;x+=12){const p=at(x,s),q=at(x+12.5,s);if(p[2]>0!==front)continue;line(p[0],p[1],q[0],q[1],s?C.accent:C.ink,.35+.55*(p[2]+1)/2,3+3.5*(p[2]+1)/2)}for(const[k,x]of rung){const p=at(x,s);if(p[2]>0===front)dot(x,p[1],4+3*(p[2]+1)/2,((k%19)+19)%19===7?C.red:s?C.accent:C.ink,.5+.5*(p[2]+1)/2)}}
+ g.restore();dot(24,h-52,6,C.ink);say("Main server",40,h-52,C.text,.85,13,"left");dot(24,h-26,6,C.accent);say("Auditor's copy",40,h-26,C.text,.85,13,"left")}
+
+// Copies 5 — two rings: the inner one is the main server, the outer one the Auditor. A hand goes round and compares each pair
+function rings(t){const N=60,E=14,n=Math.floor(t/E),q=t%E,cx=w/2,cy=h*.52,r1=Math.max(255,h*.335),r2=r1+Math.max(62,h*.085),a0=-Math.PI/2,hand=q/11.5*T,bad=n%2===1?(n*17+9)%N:-1,fade=1-ease((q-12.6)/1.2),seg=(r,i,col,a,wd,grow=0)=>{g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.beginPath();g.arc(cx,cy,r+grow,a0+(i+.12)/N*T,a0+(i+.88)/N*T);g.stroke()};
+ for(let i=0;i<N;i++){const b=(i+.5)/N*T,age=hand-b,seen=age>0&&hand<T+1.4,f=seen?Math.exp(-age*2.2):0,no=i===bad&&seen,col=no?C.red:seen?C.accent:C.ink,a=no?.95*fade:seen?(.42+.55*f)*fade+.12:.24,h1=10+rnd("s",n,i)*24,x=Math.cos(a0+b),y=Math.sin(a0+b);
+  seg(r1,i,col,a,h1,no?-10:0);seg(r2,i,no?C.accent:col,a,no?h1*.45:h1);if(seen)line(cx+x*(r1+h1/2+3),cy+y*(r1+h1/2+3),cx+x*(r2-h1/2-3),cy+y*(r2-h1/2-3),col,a*.8,no?2.4:1.3);if(f>.35||no){const r=r2+42;say(no?"✕ differs":code("ring",n,i),cx+x*r,cy+y*(r-6),col,no?fade:f,no?14:11,x>.2?"left":x<-.2?"right":"center")}}
+ if(hand<T){const G=g.createConicGradient(a0+hand-.7,cx,cy);G.addColorStop(0,"transparent");G.addColorStop(.7/T,C.accent);G.addColorStop(.7/T+.0004,"transparent");g.globalAlpha=.16;g.fillStyle=G;g.beginPath();g.arc(cx,cy,r2+30,0,T);g.arc(cx,cy,r1-24,0,T,true);g.fill();line(cx+Math.cos(a0+hand)*(r1-24),cy+Math.sin(a0+hand)*(r1-24),cx+Math.cos(a0+hand)*(r2+30),cy+Math.sin(a0+hand)*(r2+30),C.accent,.9,2)}
+ say("Inner ring: main server",22,h-50,C.text,.85,13,"left");say("Outer ring: Auditor's copy",22,h-26,C.text,.85,13,"left")}
+
+const V=[["Print 1 · Pressed",pressed,"The finger comes down. The ridges take ink from the middle outwards, thicker where it presses."],
+["Print 2 · Compared",examiner,"Two prints are compared point by point, as an examiner does it. Every third pair does not match."],
+["Print 3 · Powder",powder,"The brush goes over the page, and the dust stays only on the ridges. Then it is blown away."],
+["Print 4 · Codes",written,"Every ridge is written in codes. When one record changes, a whole new print grows from the middle."],
+["Print 5 · Relief",relief,"The print as a landscape, seen from the side. A wave of light runs over the ridges."],
+["Copies 1 · Reflection",reflection,"The main server stands above the line, the Auditor's copy is its reflection. A changed record no longer mirrors."],
+["Copies 2 · Overlay",overlay,"The two copies are laid one over the other. If they are the same, one clean sheet is left. If not, the place shows."],
+["Copies 3 · Line by line",lines,"Two ledgers run up the page. At the line, each pair of records is compared."],
+["Copies 4 · Strands",strands,"Like the two strands of DNA: each holds the whole record. A pair that does not fit breaks."],
+["Copies 5 · Rings",rings,"The inner ring is the main server, the outer ring the Auditor. A hand goes round and compares each pair."]];
+const nav=document.querySelector("nav");let on=+(location.hash.slice(1)||1)-1;if(!V[on])on=0;const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+V.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{on=i;t0=performance.now();mark()};nav.append(b)});
+const th=document.createElement("button");th.textContent="Light / dark";th.onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"light":"dark";css()};nav.append(th);
+const mark=()=>{[...nav.children].forEach((b,i)=>b.classList.toggle("on",i===on));const e=document.querySelector("#what");e.textContent=V[on][2]};
+let t0=performance.now();addEventListener("resize",size);size();css();mark();
+const loop=n=>{g.clearRect(0,0,w,h);V[on][1](still?11:(n-t0)/1000+(window.AT||0));g.globalAlpha=1;requestAnimationFrame(loop)};
+addEventListener("hashchange",()=>{const i=+location.hash.slice(1)-1;if(V[i]){on=i;t0=performance.now();mark()}});requestAnimationFrame(loop);
+</script>
+</html>
