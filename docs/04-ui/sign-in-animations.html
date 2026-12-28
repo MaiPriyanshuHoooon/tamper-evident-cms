@@ -8,7 +8,7 @@
 *{box-sizing:border-box;margin:0}body{font:14px/1.45 -apple-system,"Segoe UI",sans-serif;background:var(--page);color:var(--text);height:100vh;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%}
 nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;z-index:2;max-width:96vw;overflow-x:auto}
-nav button{border:0;border-radius:9px;padding:9px 14px;background:none;color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
+nav button{border:0;border-radius:9px;padding:9px 11px;background:none;color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
 nav button.on{background:var(--accent);color:var(--on);font-weight:600}
 .card{position:fixed;top:52%;left:50%;transform:translate(-50%,-50%);width:min(400px,92vw);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 30px;box-shadow:0 18px 50px rgba(0,0,0,.16)}
 .card h1{font-size:23px}.card p{color:var(--text-2);margin-bottom:14px}.f{margin-bottom:12px;color:var(--text-2);font-size:12.5px}.f i{display:block;height:38px;margin-top:5px;border:1px solid var(--line);border-radius:9px}
@@ -19,8 +19,8 @@ nav button.on{background:var(--accent);color:var(--on);font-weight:600}
 <div class="card" aria-hidden="true"><h1>Sign in</h1><p>Authorised users only</p><div class="f">User ID<i></i></div><div class="f">Password<i></i></div><div class="f">One-time code<i></i></div><div class="b">Sign in</div></div>
 <div id="what"></div>
 <script>
-const c=document.querySelector("canvas"),g=c.getContext("2d"),T=Math.PI*2;let w,h,C={},now=0;
-const css=()=>{const s=getComputedStyle(document.documentElement);for(const k of["page","card","text","ink","line","accent","red","green"])C[k]=s.getPropertyValue("--"+k).trim()};
+const c=document.querySelector("canvas"),T=Math.PI*2;let g=c.getContext("2d"),w,h,C={},now=0;
+const css=()=>{const s=getComputedStyle(document.documentElement);for(const k of["page","card","text","ink","line","accent","red","green","on"])C[k]=s.getPropertyValue("--"+k).trim()};
 const size=()=>{const d=Math.min(2,devicePixelRatio);w=innerWidth;h=innerHeight;c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,0,0)};
 // Made-up codes, but a code always follows from what is under it, so that a change is seen to spread.
 const code=(...of)=>{let x=2166136261;for(const ch of of.join("|"))x=Math.imul(x^ch.charCodeAt(0),16777619)>>>0;x=Math.imul(x^x>>>13,0x5bd1e995)>>>0;return x.toString(16).padStart(8,"0").slice(0,6)};
@@ -60,15 +60,84 @@ function copies(t){const L=4,E=5.2,n=Math.floor(t/E),p=t%E,bad=n%5===4,leaf=(n*7
   if(p<.9){const[lx,ly]=at(L,leaf);say(code("record",n),lx,ly+20,C.accent,1-p/.9,11)}return[x,y]};
  const a=side(0),b=side(1);if(p>2.6){const k=ease((p-2.6)/.6),f=1-ease((p-4.4)/.8),col=bad?C.red:C.green,y=a[1];const m1=mix(a[0]+62,w/2-80,k),m2=mix(b[0]-62,w/2+80,k);line(a[0]+62,y,m1,y,col,.8*f,2);line(b[0]-62,y,m2,y,col,.8*f,2);if(k>=1){say(bad?"✕ differs: alert":"✓ the same",w/2,y,col,f,14)}}}
 
-const V=[["1 · Now: tree in the round",round,"The one you have. The Merkle tree seen from above, the root in the middle. A sweep lights the records and each sends a pulse to the root."],
-["2 · Merkle tree, growing",upright,"Records arrive at the bottom. Each pair makes one code above it, until one root stands at the top. Then the next set starts."],
-["3 · Hash chain",chain,"Each block carries the code of the block before it. Now and then one block is changed: it turns red and every block after it no longer fits."],
-["4 · Two copies compared",copies,"The same record climbs the tree of the main server and of the Auditor, and the two roots are compared. Every fifth time they differ, and it shows an alert."]];
+// ---- Ideas without a tree: things of a forensic laboratory, and things that show when they were touched
+const rnd=(...a)=>parseInt(code(...a),16)/16777215,hidden=()=>Object.assign(document.createElement("canvas"),{width:c.width,height:c.height});
+let kept={};const keep=(k,make)=>{const id=[k,w,h,C.page].join();return kept[k]?.id===id?kept[k].v:(kept[k]={id,v:make()}).v};
+// The ridges of a finger: rings pressed out of shape, with gaps. Gives one path, and the ends of ridges, which an examiner compares.
+const ridges=(cx,cy,R,s,seed)=>{const p=new Path2D(),ends=[];for(let k=1;k*s<R;k++){let on=false,gap=0;const N=Math.max(24,Math.floor(k*s*T/7));
+  for(let i=0;i<=N;i++){const a=i/N*T+k*.7,r=k*s*(1+.11*Math.sin(2*a+.6)+.05*Math.sin(3*a+seed)+.018*Math.sin(7*a+k*.35)),x=cx+Math.cos(a)*r*.86+Math.sin(k*.09)*s,y=cy+Math.sin(a)*r*1.2+Math.max(0,Math.sin(a))*r*.12;
+   if(gap>0){gap--;on=false;continue}if(on)p.lineTo(x,y);else{p.moveTo(x,y);if(i)ends.push([x,y])}on=true;if(rnd(seed,k,i)<.022){gap=2;ends.push([x,y])}}}return{p,ends}};
+
+// 5 — a fingerprint under the scanner
+function finger(t){const{p,ends}=keep("finger",()=>ridges(w/2,h*.5,Math.min(w*.5,h*.72),13,3)),E=9,q=t%E,y=mix(-60,h+140,ease(q/7));g.lineCap="round";g.lineJoin="round";g.lineWidth=5;g.globalAlpha=.2;g.strokeStyle=C.ink;g.stroke(p);
+ const G=g.createLinearGradient(0,y-260,0,y+8);G.addColorStop(0,"transparent");G.addColorStop(.97,C.accent);G.addColorStop(1,"transparent");g.globalAlpha=.75;g.strokeStyle=G;g.stroke(p);line(0,y+6,w,y+6,C.accent,.5,1.5);
+ ends.filter((e,i)=>i%9===0&&Math.abs(e[0]-w/2)>225).forEach(([x,ey],i)=>{const age=(y-ey)/90;if(age<0)return;const a=Math.min(1,age)*(1-ease((q-7.6)/1.2)),r=mix(20,8,Math.min(1,age));g.globalAlpha=a*.9;g.strokeStyle=C.accent;g.lineWidth=1.5;g.beginPath();g.arc(x,ey,r,0,T);g.stroke();if(i%2===0){const s=x>w/2?1:-1;line(x+s*8,ey,x+s*30,ey-14,C.accent,a*.7,1);say(code("ridge",i),x+s*34,ey-15,C.accent,a,11,s>0?"left":"right")}})}
+
+// 6 — seal tape. When it is lifted, the word stays behind
+function tape(t){const E=11,n=Math.floor(t/E),q=t%E,B=[[-.13,.13],[.1,.3],[-.07,.5],[.12,.72],[-.1,.9]],hit=[1,3,0,4,2][n%5],L=Math.hypot(w,h)*1.2,H=58;
+ B.forEach(([ang,at],i)=>{g.save();g.translate(w/2,h*at);g.rotate(ang);const s=(i%2?-1:1)*t*7,word=(txt,col,a,off,px)=>{g.globalAlpha=a;g.fillStyle=col;g.font="700 "+px+"px -apple-system,sans-serif";g.textAlign="left";g.textBaseline="middle";const ww=g.measureText(txt).width;for(let x=-L/2+((off%ww)-ww);x<L/2;x+=ww)g.fillText(txt,x,0)};
+  const strip=()=>{g.globalAlpha=1;g.fillStyle=C.card;g.fillRect(-L/2,-H/2,L,H);for(const e of[-1,1])line(-L/2,e*H/2,L/2,e*H/2,C.ink,.5,1);g.globalAlpha=.4;g.fillStyle=C.accent;for(let x=-L/2+((s%28)-28);x<L/2;x+=28)for(const e of[-1,1]){g.beginPath();g.moveTo(x,e*H/2);g.lineTo(x+14,e*H/2);g.lineTo(x+20,e*(H/2-6));g.lineTo(x+6,e*(H/2-6));g.fill()}word("SEALED   ·   EVIDENCE   ·   No. "+code("seal",i,i===hit&&q>9?n+1:n-(i===hit?0:1)).toUpperCase()+"   ·   ",C.text,.62,s,19)};
+  if(i!==hit||q<1.5||q>10.4)strip();else{const back=q>8.4,u=back?ease((q-8.4)/1.6):ease((q-1.5)/3),x=mix(-w*.62,w*.62,u);
+   g.save();g.beginPath();back?g.rect(x,-H,L,2*H):g.rect(-L,-H,x+L,2*H);g.clip();g.globalAlpha=.1;g.fillStyle=C.red;g.fillRect(-L/2,-H/2,L,H);word("OPENED    OPENED    ",C.red,.8,0,27);g.restore();
+   g.save();g.beginPath();back?g.rect(-L,-H,x+L,2*H):g.rect(x,-H,L,2*H);g.clip();strip();g.restore();
+   if(!back&&u<1){g.globalAlpha=1;g.fillStyle=C.card;g.strokeStyle=C.ink;g.shadowColor="rgba(0,0,0,.35)";g.shadowBlur=18;g.shadowOffsetY=8;g.beginPath();g.moveTo(x,-H/2);g.quadraticCurveTo(x+46,-H/2-34,x+92,-H/2-22);g.lineTo(x+92,H/2-22);g.quadraticCurveTo(x+46,H/2-34,x,H/2);g.closePath();g.fill();g.shadowColor="transparent";g.lineWidth=1;g.stroke()}}
+  g.restore()})}
+
+// 7 — the lamp of the laboratory: marks that are there all the time and are seen only in its light. It follows the pointer
+let hand=null;addEventListener("pointermove",e=>hand=[e.clientX,e.clientY,performance.now()]);
+function lamp(t){const marks=keep("marks",()=>{const o=hidden(),d=c.width/w,s=g,m=o.getContext("2d");g=m;m.scale(d,d);m.lineCap="round";const P=[[.15,.3],[.85,.3],[.15,.72],[.85,.72],[.5,.07],[.5,.95],[.03,.5],[.97,.47]];
+   P.forEach(([x,y],i)=>{x*=w;y*=h;if(i<4){m.save();m.translate(x,y);m.rotate(rnd("turn",i)-.5);m.globalAlpha=.95;m.strokeStyle=C.accent;m.lineWidth=3.2;m.stroke(ridges(0,0,92,7.6,i+5).p);m.restore();say(String(i+1),x+88,y-84,C.accent,1,24);box(x+68,y-102,40,36,C.accent,1);say("seal "+code("lamp",i),x,y+134,C.accent,1,13)}});
+   for(let i=0;i<170;i++){const x=rnd("x",i)*w,y=rnd("y",i)*h;if(P.slice(0,4).some(([a,b])=>Math.hypot(x-a*w,y-b*h)<150))continue;if(i%3)say(code("fibre",i),x,y,C.accent,.55,11);else{m.globalAlpha=.8;m.strokeStyle=C.accent;m.lineWidth=1.4;m.beginPath();m.moveTo(x,y);m.bezierCurveTo(x+30,y-24,x+18,y+30,x+58,y+4);m.stroke()}}g=s;return o});
+ const auto=[w/2+Math.cos(t*.4+2.6)*w*.345,h/2+Math.sin(t*.4+2.6)*h*.24],on=hand&&performance.now()-hand[2]<2500,beams=[[...(on?hand:auto),Math.min(w,h)*.36,1],[w-auto[0],h-auto[1],Math.min(w,h)*.25,.8]];
+ const o=keep("light",hidden),m=o.getContext("2d"),d=c.width/w;m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation="source-over";m.clearRect(0,0,o.width,o.height);m.setTransform(d,0,0,d,0,0);
+ for(const[x,y,r,a]of beams){let G=m.createRadialGradient(x,y,0,x,y,r);G.addColorStop(0,`rgba(0,0,0,${a})`);G.addColorStop(.8,`rgba(0,0,0,${a})`);G.addColorStop(1,"transparent");m.fillStyle=G;m.fillRect(0,0,w,h);G=g.createRadialGradient(x,y,0,x,y,r);G.addColorStop(0,C.accent);G.addColorStop(1,"transparent");g.globalAlpha=.17*a;g.fillStyle=G;g.fillRect(0,0,w,h);g.globalAlpha=.3*a;g.strokeStyle=C.accent;g.lineWidth=1;g.beginPath();g.arc(x,y,r*.93,0,T);g.stroke()}
+ m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation="source-in";m.drawImage(marks,0,0);g.globalAlpha=1;g.drawImage(o,0,0,w,h)}
+
+// 8 — the lock of a safe: every ring must stand right before the way is open
+function safe(t){const E=10,n=Math.floor(t/E),q=t%E,K=6,cx=w/2,cy=h*.52,r0=Math.min(265,h*.33),dr=Math.max(38,(Math.hypot(w,h)/2-r0)/8.5),bad=n%3===2,wrong=3,set=k=>1+k*.75,off=1-ease((q-8.6)/1.2);
+ for(let k=0;k<K;k++){const r=r0+k*dr,turn=(k%2?-1:1)*(2.2+k*.45),u=ease((q-set(k)+1)/1.6),rest=bad&&k===wrong?.42:0,a=-Math.PI/2+rest+turn*(1-u)+(q>8.8?turn*ease((q-8.8)/1.2)*-1:0),ok=q>set(k)+.6&&q<8.8,col=ok?(rest?C.red:C.accent):C.ink;
+  g.globalAlpha=ok?.5:.3;g.strokeStyle=col;g.lineWidth=1.3;for(const e of[-dr*.4,dr*.4]){g.beginPath();g.arc(cx,cy,r+e,0,T);g.stroke()}
+  const N=Math.round(r*T/22);for(let i=0;i<N;i++){const b=a+i/N*T,big=i%5===0,x=Math.cos(b),y=Math.sin(b);line(cx+x*(r-dr*.4),cy+y*(r-dr*.4),cx+x*(r-dr*(big?.12:.26)),cy+y*(r-dr*(big?.12:.26)),C.ink,big?.55:.3,1);if(i%10===5){g.save();g.translate(cx+x*(r+dr*.12),cy+y*(r+dr*.12));g.rotate(b+Math.PI/2);say(code(k,i).slice(0,2),0,0,C.ink,.75,11);g.restore()}}
+  g.globalAlpha=1;g.strokeStyle=col;g.lineWidth=dr*.8;g.globalAlpha=ok?.9:.5;g.beginPath();g.arc(cx,cy,r,a-9/r,a+9/r);g.stroke()}
+ const done=q>5.9?ease((q-5.9)/.7)*off:0;if(done&&!bad){const top=cy-r0-K*dr;const G=g.createLinearGradient(0,top,0,cy);G.addColorStop(0,"transparent");G.addColorStop(1,C.accent);g.globalAlpha=.28*done;g.fillStyle=G;g.fillRect(cx-46,top,92,cy-top);for(const s of[-1,1]){g.globalAlpha=.35*done;g.strokeStyle=C.accent;g.lineWidth=3;g.beginPath();g.arc(cx,cy,r0-dr*.4,-Math.PI/2,-Math.PI/2+s*Math.PI*done,s<0);g.stroke()}}}
+
+// 9 — the engraving of a banknote or a certificate: hair lines that no copy repeats
+function engraving(t){g.lineWidth=.9;const rose=(cx,cy,R,n,m,ph,lines,col,al)=>{for(let j=0;j<lines;j++){const f=j/lines;g.globalAlpha=al;g.strokeStyle=col;g.beginPath();for(let i=0;i<=420;i++){const a=i/420*T,r=R*(.62+.2*Math.sin(n*a+ph+f*T)+.16*Math.cos(m*a-ph*.7+f*T));i?g.lineTo(cx+Math.cos(a+ph*.08)*r,cy+Math.sin(a+ph*.08)*r):g.moveTo(cx+Math.cos(a+ph*.08)*r,cy+Math.sin(a+ph*.08)*r)}g.stroke()}};
+ const S=Math.min(w*.27,h*.46);rose(w*.13,h*.5,S,12,5,t*.25,16,C.ink,.5);rose(w*.87,h*.5,S,12,5,-t*.25,16,C.ink,.5);rose(w*.13,h*.5,S*.5,8,3,-t*.4,10,C.accent,.6);rose(w*.87,h*.5,S*.5,8,3,t*.4,10,C.accent,.6);
+ for(const[y0,A]of[[h*.07,34],[h*.93,34]])for(let j=0;j<18;j++){g.globalAlpha=.5;g.strokeStyle=j%6?C.ink:C.accent;g.beginPath();for(let x=0;x<=w;x+=6){const y=y0+A*Math.sin(x*.012+j*.35+t*.35)*Math.cos(x*.0043-j*.12+t*.13);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+ rose(w/2,h*.52,Math.min(w*.4,h*.68),24,7,t*.12,14,C.ink,.26);const X=(t%9)/9*(w+700)-350,G=g.createLinearGradient(X-170,0,X+170,0);G.addColorStop(0,"transparent");G.addColorStop(.5,C.accent);G.addColorStop(1,"transparent");g.save();g.globalCompositeOperation="source-atop";g.globalAlpha=.95;g.fillStyle=G;g.fillRect(0,0,w,h);g.restore()}
+
+// 10 — a field of needles, one for each record. When one is changed, all the others turn and point at it
+function needles(t){const E=9,n=Math.floor(t/E),q=t%E,st=38,cols=Math.ceil(w/st)+1,rows=Math.ceil(h/st)+1,left=rnd("side",n)<.5;const bi=Math.floor((left?mix(.06,.27,rnd("bx",n)):mix(.73,.94,rnd("bx",n)))*w/st),bj=Math.floor(mix(.18,.82,rnd("by",n))*h/st),bx=(bi+.5)*st,by=(bj+.5)*st;
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const x=(i+.5)*st,y=(j+.5)*st,d=Math.hypot(x-bx,y-by),idle=Math.sin(x*.004+t*.35)+Math.cos(y*.005-t*.27),lag=q-1.4-d/520,back=ease((q-6.9-d/1600)/1.3);if(i===bi&&j===bj){const k=ease((q-1)/.4)*(1-back);dot(x,y,mix(3,9,k),k>.02?C.red:C.ink,.9);if(k>0){for(const v of[0,1]){const z=((q*.7+v*.5)%1);g.globalAlpha=(1-z)*k*.7;g.strokeStyle=C.red;g.lineWidth=2;g.beginPath();g.arc(x,y,10+z*44,0,T);g.stroke()}}continue}
+  const aim=Math.atan2(by-y,bx-x);let turn=aim-idle;turn=Math.atan2(Math.sin(turn),Math.cos(turn));const k=lag<=0?0:(1-Math.exp(-lag*4)*Math.cos(lag*9))*(1-back),a=idle+turn*k,hot=lag>0?Math.exp(-lag*1.1)*(1-back):0,s=12,vx=Math.cos(a)*s,vy=Math.sin(a)*s,al=.3+.25*Math.min(1,Math.max(0,k))+.45*hot;line(x-vx,y-vy,x+vx,y+vy,hot>.12?C.accent:C.ink,al,1.6+hot);dot(x+vx,y+vy,2.3,k>.3?C.accent:C.ink,Math.min(1,al+.2))}}
+
+// 11 — the way of one item, from hand to hand. Nobody passes it on without a signature
+function journey(t){const E=17,n=Math.floor(t/E),q=t%E,X=[.1,.1,.27,.5,.73,.9,.9],Y=[.82,.42,.16,.13,.16,.42,.82],N=["Seized","Sealed","Received","Imaged","Examined","Reviewed","Returned"],P=N.map((s,i)=>[X[i]*w,Y[i]*h+20]),end=1-ease((q-15.6)/1.2),leg=2.1,u=Math.min(6,Math.max(0,Math.floor(q/leg)+ease((q%leg-1.15)/.95)));
+ const pt=v=>{const i=Math.min(5,Math.floor(v)),f=v-i,p=k=>P[Math.max(0,Math.min(6,k))],m=k=>{const a=p(i-1)[k],b=p(i)[k],c2=p(i+1)[k],d=p(i+2)[k];return .5*(2*b+(c2-a)*f+(2*a-5*b+4*c2-d)*f*f+(3*b-a-3*c2+d)*f*f*f)};return[m(0),m(1)]};
+ for(let v=0;v<6;v+=.05){const a=pt(v),b=pt(v+.025);line(...a,...b,C.ink,.45,2)}g.lineCap="round";for(let v=0;v<u-.001;v+=.05)line(...pt(v),...pt(Math.min(u,v+.05)),C.accent,.85*end,3);
+ P.forEach(([x,y],i)=>{const here=q-i*leg,got=here>0,a=got?end:0;dot(x,y,27,C.card,1);g.globalAlpha=got?mix(.5,1,a):.5;g.strokeStyle=got&&a>.1?C.accent:C.ink;g.lineWidth=2;g.beginPath();g.arc(x,y,27,0,T);g.stroke();const s=i<2?1:i>4?-1:0,tx=x+s*88,ty=s?y-62:y;say(N[i],tx,ty+45,C.text,got?.95:.6,13);if(here>1.05)say("✓",x,y+1,C.accent,a,20);else say(i+1,x,y+1,C.ink,.8,15);
+  // the signature: a line of ink that is written while the item waits
+  if(here>.1){const z=Math.min(1,(here-.1)/.95);g.globalAlpha=.95*a;g.strokeStyle=C.accent;g.lineWidth=2;g.lineJoin="round";g.beginPath();for(let s=0;s<=z*60;s++){const f=s/60,px=tx-44+f*88+Math.sin(f*31+i*2)*7,py=ty+72+Math.sin(f*(19+i*3)+i)*11*(1-f*.55);s?g.lineTo(px,py):g.moveTo(px,py)}g.stroke();if(z>=1)say(code("sign",n,i),tx,ty+98,C.ink,.95*a,11)}});
+ const[bx,by]=pt(u);if(end>.02){g.save();g.translate(bx,by);g.rotate(Math.sin(u*Math.PI*2)*.12);g.globalAlpha=end;g.fillStyle=C.accent;g.beginPath();g.roundRect(-15,-17,30,34,5);g.fill();g.fillStyle=C.on;g.fillRect(-15,-10,30,5);g.beginPath();g.arc(0,5,5,0,T);g.fill();g.restore()}}
+
+const V=[["1 · Now",round,"The one you have. The Merkle tree seen from above, the root in the middle. A sweep lights the records and each sends a pulse to the root."],
+["2 · Tree",upright,"Records arrive at the bottom. Each pair makes one code above it, until one root stands at the top. Then the next set starts."],
+["3 · Chain",chain,"Each block carries the code of the block before it. Now and then one block is changed: it turns red and every block after it no longer fits."],
+["4 · Copies",copies,"The same record climbs the tree of the main server and of the Auditor, and the two roots are compared. Every fifth time they differ, and it shows an alert."],
+["5 · Fingerprint",finger,"A fingerprint under the scanner. The light finds the ends of the ridges, and each gets its code."],
+["6 · Seal tape",tape,"Evidence tape around the page. When one is lifted, the word OPENED stays behind, as on real seal tape. Then a new seal with a new number is put on."],
+["7 · Forensic lamp",lamp,"Marks that are there all the time and are seen only in the light of the lamp. Move the mouse: the lamp follows."],
+["8 · Safe lock",safe,"The rings turn until every notch stands in one line, and light comes through. Every third time one ring stands wrong, and it stays shut."],
+["9 · Engraving",engraving,"The fine lines of a banknote or a certificate, turning slowly. Such lines are hard to copy, and a fault in them is seen."],
+["10 · Needles",needles,"One needle for each record. When one record is changed, all the others turn and point at it."],
+["11 · Custody",journey,"One item goes from hand to hand. It moves on only after the officer has signed."]];
 const nav=document.querySelector("nav");let on=+(location.hash.slice(1)||2)-1;if(!V[on])on=1;const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
 V.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{on=i;t0=performance.now();mark()};nav.append(b)});
 const th=document.createElement("button");th.textContent="Light / dark";th.onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"light":"dark";css()};nav.append(th);
 const mark=()=>{[...nav.children].forEach((b,i)=>b.classList.toggle("on",i===on));const e=document.querySelector("#what");e.textContent=V[on][2]};
 let t0=performance.now();addEventListener("resize",size);size();css();mark();
-const loop=n=>{g.clearRect(0,0,w,h);V[on][1](still?11:(n-t0)/1000+(window.AT||0));g.globalAlpha=1;requestAnimationFrame(loop)};requestAnimationFrame(loop);
+const loop=n=>{g.clearRect(0,0,w,h);V[on][1](still?11:(n-t0)/1000+(window.AT||0));g.globalAlpha=1;requestAnimationFrame(loop)};
+addEventListener("hashchange",()=>{const i=+location.hash.slice(1)-1;if(V[i]){on=i;t0=performance.now();mark()}});requestAnimationFrame(loop);
 </script>
 </html>
