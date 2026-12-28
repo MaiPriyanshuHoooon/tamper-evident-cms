@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-in animation: real fingerprints and copies in 3D</title>
+<style>
+:root{--page:#f1eee7;--card:#fffefb;--text:#1d1d1f;--text-2:#6b675f;--ink:#9a958a;--line:#d8d3c8;--accent:#2450c8;--on:#fff;--red:#b3261e;--green:#1f7a4a}
+[data-theme=dark]{--page:#1c1c1e;--card:#2a2a2d;--text:#f2f2f4;--text-2:#a5a5ab;--ink:#77777e;--line:#45454a;--accent:#e8e8ec;--on:#1c1c1e;--red:#ff6b60;--green:#6fd3a0}
+*{box-sizing:border-box;margin:0}body{font:14px/1.45 -apple-system,"Segoe UI",sans-serif;background:var(--page);color:var(--text);height:100vh;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:var(--card);border-radius:14px;z-index:2;max-width:96vw;overflow-x:auto}
+nav button{font-size:13px!important;border:0;border-radius:9px;padding:9px 9px;background:none;color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--accent);color:var(--on);font-weight:600}
+.card{position:fixed;top:52%;left:50%;transform:translate(-50%,-50%);width:min(400px,92vw);background:var(--card);border-radius:14px;padding:26px 30px;box-shadow:0 18px 50px rgba(0,0,0,.16)}
+.card h1{font-size:23px}.card p{color:var(--text-2);margin-bottom:14px}.f{margin-bottom:12px;color:var(--text-2);font-size:12.5px}.f i{display:block;height:38px;margin-top:5px;border-radius:9px}
+.b{background:var(--accent);color:var(--on);text-align:center;border-radius:9px;padding:10px;font-weight:600}
+#what{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(760px,92vw);text-align:center;padding:10px 18px;background:var(--card);border-radius:12px;color:var(--text-2)}#what b{color:var(--text)}
+</style>
+<canvas id="gl"></canvas><canvas id="flat"></canvas><nav></nav>
+<div class="card" aria-hidden="true"><h1>Sign in</h1><p>Authorised users only</p><div class="f">User ID<i></i></div><div class="f">Password<i></i></div><div class="f">One-time code<i></i></div><div class="b">Sign in</div></div>
+<div id="what"></div>
+<script>
+const c=document.querySelector("#flat"),T=Math.PI*2;let g=c.getContext("2d"),w,h,C={},now=0;
+const css=()=>{const s=getComputedStyle(document.documentElement);for(const k of["page","card","text","ink","line","accent","red","green","on"])C[k]=s.getPropertyValue("--"+k).trim()};
+const size=()=>{const d=Math.min(2,devicePixelRatio);w=innerWidth;h=innerHeight;c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,0,0)};
+// Made-up codes, but a code always follows from what is under it, so that a change is seen to spread.
+const code=(...of)=>{let x=2166136261;for(const ch of of.join("|"))x=Math.imul(x^ch.charCodeAt(0),16777619)>>>0;x=Math.imul(x^x>>>13,0x5bd1e995)>>>0;return x.toString(16).padStart(8,"0").slice(0,6)};
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x),mix=(a,b,k)=>a+(b-a)*k;
+const line=(x1,y1,x2,y2,col,a,wd=1)=>{g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+const dot=(x,y,r,col,a=1)=>{g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,T);g.fill()};
+const say=(s,x,y,col,a=1,px=11,al="center")=>{g.globalAlpha=a;g.fillStyle=col;g.font=px+"px ui-monospace,Menlo,monospace";g.textAlign=al;g.textBaseline="middle";g.fillText(s,x,y)};
+const box=(x,y,bw,bh,col,a,fill,wd=1.2)=>{g.beginPath();g.roundRect(x,y,bw,bh,9);if(fill){g.globalAlpha=Math.min(1,a*1.4);g.fillStyle=fill;g.fill()}g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=wd;g.stroke()};
+
+
+const rnd=(...a)=>parseInt(code(...a),16)/16777215,kept={},keep=(k,make)=>kept[k]??=make();
+const seeded=s=>()=>{s=s+0x6d2b79f5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+// A print is grown as laboratories make test prints: the places of the cores and deltas say which way each ridge runs;
+// then noise is filtered again and again along that direction, until ridges, endings and forks appear by themselves.
+const KINDS={loop:[[[.02,.12]],[[.42,-.52]]],whorl:[[[0,.2],[0,-.06]],[[-.55,-.6],[.55,-.6]]],arch:null,twin:[[[-.13,.16],[.13,-.12]],[[-.55,-.62],[.6,-.5]]],left:[[[-.02,.12]],[[-.42,-.52]]]};
+const PW=220,PH=280;
+const grow=(kind,seed=1)=>keep("print"+kind+seed,()=>{const R=6,B=24,f=1/8.6,ks=[],rn=seeded(seed*977+kind.length*31),n=PW*PH,dir=new Uint8Array(n),spec=KINDS[kind];
+ for(let b=0;b<B;b++){const th=b/B*Math.PI,k=new Float32Array((2*R+1)**2);let sum=0,j=0,abs=0;for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){const u=-x*Math.sin(th)+y*Math.cos(th),v=Math.cos(T*f*u)*Math.exp(-(x*x+y*y)/14);k[j++]=v;sum+=v}for(j=0;j<k.length;j++){k[j]-=sum/k.length;abs+=Math.abs(k[j])}for(j=0;j<k.length;j++)k[j]*=6/abs;ks.push(k)}
+ for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){const X=(x/PW-.5)*1.55,Y=(.5-y/PH)*1.97;let th;if(spec){th=0;for(const[a,b]of spec[0])th+=Math.atan2(Y-b,X-a);for(const[a,b]of spec[1])th-=Math.atan2(Y-b,X-a);th=-th/2}else th=Math.atan(1.5*Math.sin(X*3.3)*Math.exp(-((Y+.05)**2)*3));dir[y*PW+x]=((Math.round(th/Math.PI*B)%B)+B)%B}
+ const W2=PW+2*R,H2=PH+2*R,S=2*R+1,off=[];for(let v=0;v<S;v++)for(let u=0;u<S;u++)off.push((v-R)*W2+u-R);let a=new Float32Array(W2*H2),o=new Float32Array(W2*H2);for(let i=0;i<a.length;i++)a[i]=rn()*2-1;
+ // Only the points of the filter that count: the corners of its square add next to nothing.
+ const use=ks.map(k=>{const at=[],v=[];k.forEach((x,i)=>{if(Math.abs(x)>.012){at.push(off[i]);v.push(x)}});return[Int32Array.from(at),Float32Array.from(v)]});
+ for(let it=0;it<5;it++){for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){const[at,k]=use[dir[y*PW+x]],c=(y+R)*W2+x+R;let s=0;for(let j=0;j<k.length;j++)s+=k[j]*a[c+at[j]];o[c]=it<3?(s>1?1:s<-1?-1:s):it<4?Math.max(-1,Math.min(1,s*.42)):Math.tanh(s*.55)}[a,o]=[o,a]}
+ const out=new Float32Array(n);for(let y=0;y<PH;y++)out.set(a.subarray((y+R)*W2+R,(y+R)*W2+R+PW),y*PW);
+ // The edge of a finger: an oval that is not quite even.
+ const mask=new Float32Array(n);for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){const X=(x/PW-.5)*2.08,Y=(y/PH-.5)*2.06,r=Math.hypot(X,Y)+.03*Math.sin(Math.atan2(Y,X)*5+seed);mask[y*PW+x]=ease((1-r)/.1)}
+ return{h:out,mask}});
+const bits=(kind,seed)=>{const{h,mask}=grow(kind,seed),b=new Float32Array(PW*PH*2);for(let i=0;i<h.length;i++){b[2*i]=h[i]*.5+.5;b[2*i+1]=mask[i]}return b};
+const dust=(kind,seed,N)=>keep("dust"+kind+seed+N,()=>{const{h,mask}=grow(kind,seed),r=seeded(seed+5),o=new Float32Array(N*2);for(let i=0;i<N;){const x=r()*PW,y=r()*PH,j=(y|0)*PW+(x|0);if(h[j]>.15&&r()<mask[j]){o[2*i]=x/PW-.5;o[2*i+1]=(.5-y/PH)*PH/PW;i++}}return o});
+
+// ---- WebGL: the browser's own 3D, no library
+const G=document.querySelector("#gl").getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true});
+const prog=(v,f)=>{const p=G.createProgram();for(const[t,s]of[[G.VERTEX_SHADER,v],[G.FRAGMENT_SHADER,f]]){const o=G.createShader(t);G.shaderSource(o,"#version 300 es\nprecision highp float;\n"+s);G.compileShader(o);if(!G.getShaderParameter(o,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(o));G.attachShader(p,o)}G.linkProgram(p);return p};
+const rgb=x=>{x=x.replace("#","");if(x.length===3)x=[...x].map(q=>q+q).join("");return[0,2,4].map(i=>parseInt(x.slice(i,i+2),16)/255)};
+const tex=(kind,seed)=>keep("tex"+kind+seed,()=>{const t=G.createTexture();G.bindTexture(G.TEXTURE_2D,t);G.pixelStorei(G.UNPACK_ALIGNMENT,1);G.texImage2D(G.TEXTURE_2D,0,G.RG16F,PW,PH,0,G.RG,G.FLOAT,bits(kind,seed));for(const[k,v]of[[G.TEXTURE_MIN_FILTER,G.LINEAR],[G.TEXTURE_MAG_FILTER,G.LINEAR],[G.TEXTURE_WRAP_S,G.MIRRORED_REPEAT],[G.TEXTURE_WRAP_T,G.MIRRORED_REPEAT]])G.texParameteri(G.TEXTURE_2D,k,v);return t});
+const start=(p)=>{const c=G.canvas,d=Math.min(1.5,devicePixelRatio);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}G.viewport(0,0,c.width,c.height);G.clearColor(0,0,0,0);G.clear(G.COLOR_BUFFER_BIT);G.useProgram(p);const u=n=>G.getUniformLocation(p,n);G.uniform2f(u("res"),c.width,c.height);for(const k of["page","ink","accent","card","red"])G.uniform3fv(u(k),rgb(C[k]));G.uniform1f(u("dark"),document.documentElement.dataset.theme==="dark"?1:0);return u};
+const FULL="in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}",COMMON=`uniform vec2 res;uniform vec3 page,ink,accent,card,red;uniform float t,dark,mixed;uniform sampler2D A,Z;out vec4 o;
+vec2 soft(sampler2D m,vec2 q){vec2 z=vec2(220.,280.),p=q*z-.5,f=fract(p);p-=f;vec2 a=f*f*f/6.,b=(1.+3.*f+3.*f*f-3.*f*f*f)/6.,c=(4.-6.*f*f+3.*f*f*f)/6.,d=1.-a-b-c,s0=d+c,s1=a+b,o0=(p-.5+c/s0)/z,o1=(p+1.5+a/s1)/z;return s0.y*(s0.x*texture(m,o0).rg+s1.x*texture(m,vec2(o1.x,o0.y)).rg)+s1.y*(s0.x*texture(m,vec2(o0.x,o1.y)).rg+s1.x*texture(m,o1).rg);}
+vec2 print(vec2 q){return mixed>0.?mix(soft(A,q),soft(Z,q),mixed):soft(A,q);}mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}`;
+const scene=(name,src)=>(t,kinds,mixed=0)=>{const p=keep("prog"+name,()=>prog(FULL,COMMON+src)),b=keep("quad",()=>{const b=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,b);G.bufferData(G.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),G.STATIC_DRAW);return b}),u=start(p);
+ G.disable(G.BLEND);G.uniform1f(u("t"),t);G.uniform1f(u("mixed"),mixed);kinds.forEach(([k,s],i)=>{const x=tex(k,s);G.activeTexture(G.TEXTURE0+i);G.bindTexture(G.TEXTURE_2D,x);G.uniform1i(u(i?"Z":"A"),i)});G.bindBuffer(G.ARRAY_BUFFER,b);const l=G.getAttribLocation(p,"p");G.enableVertexAttribArray(l);G.vertexAttribPointer(l,2,G.FLOAT,false,0,0);G.drawArrays(G.TRIANGLES,0,3)};
+const ORDER=[["whorl",1],["loop",2],["arch",3],["twin",4]];
+// Two prints and how far one has turned into the other
+const turn=(t,E)=>{const n=Math.floor(t/E);return[[ORDER[n%4],ORDER[(n+1)%4]],ease((t%E-E+2.2)/2.2)]};
+
+// 3D 1 — the fingertip itself, lit from the side, turning
+const tip=scene("tip",`void main(){vec2 s=(gl_FragCoord.xy*2.-res)/res.y;s*=rot(.95+.12*sin(t*.19));vec3 ro=vec3(0,-.12,3.3),rd=normalize(vec3(s,-2.35));float yaw=.6*sin(t*.35),tilt=.28*sin(t*.23)+.06;
+ ro.yz*=rot(tilt);rd.yz*=rot(tilt);ro.xz*=rot(yaw);rd.xz*=rot(yaw);vec3 r=vec3(1.24,1.85,.95),O=ro/r,D=rd/r;float a=dot(D,D),b=dot(O,D),c=dot(O,O)-1.,q=b*b-a*c;if(q<0.){o=vec4(0);return;}
+ vec3 P=O+D*(-b-sqrt(q))/a,n=normalize(P/r);vec2 uv=vec2(.5+atan(P.x,P.z)/2.75,.5-asin(clamp(P.y,-1.,1.))/2.6);float front=smoothstep(-.35,.25,P.z);vec2 e=vec2(1./220.,1./280.)*.8;
+ float hh=print(uv).r,dx=print(uv+vec2(e.x,0)).r-print(uv-vec2(e.x,0)).r,dy=print(uv+vec2(0,e.y)).r-print(uv-vec2(0,e.y)).r;vec3 X=normalize(vec3(n.z,0,-n.x)),Y=cross(n,X);n=normalize(n-front*2.1*(X*dx-Y*dy));
+ vec3 L=normalize(vec3(cos(t*.7)*1.3,.5,.75)),V=-rd;L.yz*=rot(tilt);L.xz*=rot(yaw);float df=max(dot(n,L),0.),sp=pow(max(dot(reflect(-L,n),V),0.),26.),rim=pow(1.-max(dot(normalize(P/r),V),0.),2.2);
+ float ridge=mix(.5,smoothstep(.38,.66,hh),front);vec3 base=mix(page*mix(.8,1.25,dark),mix(ink,accent,.35+.4*df),ridge*.85);vec3 col=base*(.55+.62*df)+accent*rim*.35+vec3(1.)*sp*mix(.55,.5,dark)*ridge;
+ float al=smoothstep(0.,.05,q);o=vec4(col*al,al);}`);
+function fingertip(t){const[k,m]=turn(t,14);tip(t,k,m)}
+
+// 3D 2 — a flight low over the ridges, as over mountains
+const fly=scene("fly",`float H(vec2 q){float h=print(q*vec2(.115,.09)+vec2(.5)).r;return smoothstep(.1,.9,h)*.42;}
+ void main(){vec2 s=(gl_FragCoord.xy*2.-res)/res.y;float a=.5*sin(t*.11);vec3 ro=vec3(sin(t*.09)*1.4,1.25,-t*.24),rd=normalize(vec3(s.x,s.y-.62,-1.55));rd.xz*=rot(a);float d=.4,was=.4,hit=0.;vec3 p;
+ for(int i=0;i<130;i++){p=ro+rd*d;float g=p.y-H(p.xz);if(g<0.){hit=1.;break;}if(d>9.)break;was=d;d+=max(g*.4,.004*d);}
+ if(hit<.5){o=vec4(0);return;}for(int i=0;i<7;i++){float m=(was+d)*.5;p=ro+rd*m;if(p.y<H(p.xz))d=m;else was=m;}p=ro+rd*d;float e=.035+.012*d;vec3 n=normalize(vec3(H(p.xz-vec2(e,0))-H(p.xz+vec2(e,0)),2.*e,H(p.xz-vec2(0,e))-H(p.xz+vec2(0,e))));
+ vec3 L=normalize(vec3(.8,.55,-.35));float df=max(dot(n,L),0.),top=smoothstep(.14,.36,p.y),wave=exp(-pow(fract((ro.z-p.z)*.16-t*.16)-.5,2.)*90.);
+ vec3 col=mix(mix(page*mix(.72,.9,dark),ink,.25),mix(ink,card,.45),top)*(.5+.75*df);col=mix(col,accent,wave*top*.85);float f=exp(-d*d*.035);o=vec4(col*f,f);}`);
+function flight(t){fly(t,[["whorl",1],["loop",2]],0)}
+
+// 3D 3 — the print cut into thin layers, which float apart and come together
+const cut=scene("cut",`void main(){vec2 s=(gl_FragCoord.xy*2.-res)/res.y;vec3 ro=vec3(0,0,4.3),rd=normalize(vec3(s.x,s.y+.02,-2.0));float open=.5-.5*cos(t*.55);float a=-.86+.1*sin(t*.3);ro.yz*=rot(a);rd.yz*=rot(a);float z=.55*sin(t*.17)+.25;ro.xy*=rot(z);rd.xy*=rot(z);
+ vec4 acc=vec4(0);const int N=6;for(int i=N-1;i>=0;i--){float f=float(i)/float(N-1),lvl=(f-.5)*(.1+1.5*open);float d=(lvl-ro.z)/rd.z;if(d<0.)continue;vec2 q=(ro+rd*d).xy;vec2 uv=vec2(.5+q.x/3.7,.5-q.y/4.7);if(abs(uv.x-.5)>.5||abs(uv.y-.5)>.5)continue;vec2 v=print(uv);float th=mix(.2,.8,f),w=fwidth(v.r)+.02,on=smoothstep(th-w,th+w,v.r)*v.g,edge=on*(1.-smoothstep(th+w,th+w*5.,v.r));
+  float run=exp(-pow(f-fract(t*.16)*1.4+.2,2.)*60.);vec3 col=mix(mix(ink,page,.35*(1.-f)),accent,clamp(step(.9,f)+run*.8,0.,1.));float al=on*mix(.22,.6,f)+edge*.5;al=min(al*(.8+run*.7),.95);acc.rgb+=(1.-acc.a)*al*col;acc.a+=(1.-acc.a)*al;if(acc.a>.98)break;}
+ o=acc;}`);
+function layers(t){const[k,m]=turn(t,11.42);cut(t,k,m)}
+
+// Points: each one knows two places and takes its own way between them
+const cloud=(t,mode,sets,k,opt={})=>{const p=keep("points",()=>prog(`in vec4 a;in vec4 b;uniform vec2 res;uniform float t,k,mode,px;out float glow;out float al;
+ vec3 r3(float n){return fract(sin(vec3(n,n+1.7,n+3.1)*vec3(12.9898,78.233,37.719))*43758.5453);}
+ void main(){vec3 r=r3(a.w*97.);vec3 q;glow=0.;al=1.;
+ if(mode<.5){float u=clamp(k*1.7-r.x*.7,0.,1.);u=u*u*(3.-2.*u);q=mix(a.xyz,b.xyz,u);float out1=sin(u*3.14159);q+=(r-.5)*vec3(1.3,1.1,1.9)*out1;q.z+=.055*sin(length(q.xy)*9.-t*1.7);glow=max(out1,smoothstep(.035,.055,q.z));
+  float y=.5*sin(t*.3),x=.24*sin(t*.21);float c=cos(y),s=sin(y);q.xz=mat2(c,-s,s,c)*q.xz;c=cos(x);s=sin(x);q.yz=mat2(c,-s,s,c)*q.yz;float w=2.6-q.z;gl_Position=vec4(q.x*4.1*res.y/res.x,q.y*4.1,0.,w);gl_PointSize=px*4.4/w;}
+ else{float fall=clamp((t-r.x*3.4-(.6-a.y)*1.1)/1.9,0.,1.);float e=1.-pow(1.-fall,3.);float go=max(0.,t-9.2-r.y*1.6);q=a.xyz;q.y+=(1.-e)*(1.1+r.z);q.x+=(1.-e)*(sin(t*1.3+r.z*20.)*.12+(r.y-.5)*.5)+go*go*.28;q.y+=go*go*.05*(r.z-.35)+sin(go*2.+r.x*9.)*.05*min(go,1.);
+  float miss=step(.86,r.z);al=min(1.,fall*5.)*(1.-smoothstep(.9,2.3,go))*mix(1.,1.-smoothstep(.75,1.,fall),miss);glow=1.-smoothstep(.0,.35,t-r.x*3.4-(.6-a.y)*1.1-1.9);gl_Position=vec4(q.x*2.*res.y/res.x,q.y*2.,0.,1.);gl_PointSize=px*(1.+(1.-e)*1.6);}}`,
+ `uniform vec3 ink,accent;uniform float dark;in float glow,al;out vec4 o;void main(){vec2 q=gl_PointCoord-.5;float a=smoothstep(.5,.25,length(q))*al*mix(.8,.8,dark);vec3 c=mix(ink,accent,clamp(glow,0.,1.));o=vec4(c*a,a);}`));
+ const u=start(p);G.enable(G.BLEND);G.blendFunc(G.ONE,G.ONE_MINUS_SRC_ALPHA);G.uniform1f(u("t"),t);G.uniform1f(u("k"),k);G.uniform1f(u("mode"),mode);G.uniform1f(u("px"),(opt.px??1.5)*Math.min(1.5,devicePixelRatio));
+ sets.forEach(([id,data],i)=>{const b=keep("buf"+id,()=>{const b=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,b);G.bufferData(G.ARRAY_BUFFER,data(),G.STATIC_DRAW);return b});G.bindBuffer(G.ARRAY_BUFFER,b);const l=G.getAttribLocation(p,i?"b":"a");G.enableVertexAttribArray(l);G.vertexAttribPointer(l,4,G.FLOAT,false,0,0)});G.drawArrays(G.POINTS,0,opt.n)};
+const place=(d,N,f)=>{const o=new Float32Array(N*4);for(let i=0;i<N;i++){const[x,y,z]=f(d[2*i],d[2*i+1],i);o.set([x,y,z,(i%9973)/9973],4*i)}return o};
+
+// 3D 4 — sixty thousand points: one print comes apart in space and gathers as the next
+function gather(t){const N=90000,E=8,n=Math.floor(t/E),at=i=>{const[k,s]=ORDER[i%4];return[k+s+"g",()=>place(dust(k,s,N),N,(x,y)=>[x*1.62,y*1.62,0])]};cloud(t,0,[at(n),at(n+1)],ease((t%E-4.6)/3.2),{n:N,px:1.9})}
+
+// 3D 5 — powder without a brush: it falls by itself and stays where a hand has touched the page
+function hand(t){const N=150000,E=12.5,n=Math.floor(t/E)%2,wide=w/h;const F=n?[["loop",2,-.36,.02,.2,.5],["whorl",1,-.2,.27,.06,.55],["twin",4,.02,.33,-.03,.57],["loop",5,.24,.25,-.14,.53],["arch",3,.42,-.04,-.34,.44]]:[["whorl",6,-.33,.0,-.16,.78],["left",7,.34,.03,.2,.78]];
+ const id="hand"+n+Math.round(wide*20);cloud(t%E,1,[[id,()=>{const per=N/F.length|0,o=new Float32Array(N*4);F.forEach(([k,s,X,Y,r,S],j)=>{const d=dust(k,s,per),c=Math.cos(r),q=Math.sin(r);o.set(place(d,per,(x,y)=>[X*wide+(x*c-y*q)*S,Y+(x*q+y*c)*S,0]),j*per*4)});return o}],[id,()=>0]],0,{n:N,px:2.3})}
+
+// 3D 6 — measured with a line of light, as a 3D scanner does it
+function profile(t){const E=10,n=Math.floor(t/E),A=grow(...ORDER[n%4]),B=grow(...ORDER[(n+1)%4]),m=ease((t%E-E+2)/2),rows=92,top=h*.1,sway=Math.sin(t*.25)*.12,scan=(t*.16%1.15)*rows;g.lineJoin="round";
+ for(let r=0;r<rows;r++){const v=r/(rows-1),z=1/(1.75-v*.95),y0=top+(h*1.02-top)*((z-1/1.75)/(1/.8-1/1.75)),sc=z*Math.min(w*.72,h*1.25),yy=Math.min(PH-1,Math.round(v*(PH-1)))*PW,near=Math.exp(-((r-scan)**2)/5);g.beginPath();
+  for(let i=0;i<PW;i+=1){const j=yy+i,H=mix(A.h[j]*A.mask[j],B.h[j]*B.mask[j],m),M=mix(A.mask[j],B.mask[j],m),x=w/2+(i/PW-.5+sway*(v-.5))*sc,y=y0-(M*24+H*13)*z*(1+near*.5);i?g.lineTo(x,y):g.moveTo(x,y)}
+  g.globalAlpha=1;g.fillStyle=C.page;g.fill();g.globalAlpha=.3+.45*v+near*.4;g.strokeStyle=near>.22?C.accent:C.ink;g.lineWidth=.9+v*.7+near*1.4;g.stroke()}}
+
+// 3D 7 — found among many: a wall of different prints, one light goes from print to print
+function found(t){const all=[["whorl",1],["loop",2],["arch",3],["twin",4],["left",7],["loop",5],["whorl",6]],cols=Math.max(6,Math.round(w/190)),cw=w/cols,rows=Math.ceil(h/(cw*1.25)),ch=h/rows,E=11,n=Math.floor(t/E),q=t%E,N=cols*rows,free=[];
+ const pic=(k,s,col)=>keep(["pic",k,s,col].join(),()=>{const o=Object.assign(document.createElement("canvas"),{width:PW,height:PH}),m=o.getContext("2d"),d=m.createImageData(PW,PH),{h:H,mask}=grow(k,s),R=rgb(col).map(x=>x*255);for(let i=0;i<H.length;i++){d.data.set([...R,Math.max(0,Math.min(1,H[i]*1.6+.4))*mask[i]*255],4*i)}m.putImageData(d,0,0);return o});
+ for(let i=0;i<N;i++){const x=(i%cols+.5)*cw,y=(Math.floor(i/cols)+.5)*ch;if(Math.abs(x-w/2)>200+cw*.4||Math.abs(y-h*.52)>230+ch*.3)free.push(i)}
+ const hit=free[Math.floor(free.length*(.35+.6*rnd("hit",n)))],stop=free.indexOf(hit),u=ease(q/5)*(stop+.001),at=free[Math.floor(u)],there=ease((q-5)/.7)*(1-ease((q-9.8)/.9));
+ for(let i=0;i<N;i++){const x=(i%cols+.5)*cw,y=(Math.floor(i/cols)+.5)*ch,[k,s]=i===hit?all[n%all.length]:all[(i*5+n+(i/cols|0))%all.length],f=free.indexOf(i),lit=f>=0&&q<5.1?Math.exp(-Math.abs(u-f)*1.3):0,is=i===hit,S=Math.min(cw*.8,ch*.64)*(1+.05*lit+(is?.16*there:0)),flip=i*7%3===0&&!is?-1:1;
+  g.save();g.translate(x,y);g.scale(flip,1);g.rotate((rnd("rot",i)-.5)*.3*(is?1-there:1));g.globalAlpha=is?mix(.34+.6*lit,1,there):(.34+.6*lit)*(1-.62*there);g.drawImage(pic(k,s,lit>.3||is&&there>.1?C.accent:C.ink),-S/2,-S*PH/PW/2,S,S*PH/PW);g.restore();
+  if(is&&there>0){const r=S*.5+14;for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const X=x+a*r,Y=y+b*r*1.25;line(X,Y,X-a*24,Y,C.accent,there,2.4);line(X,Y,X,Y-b*24,C.accent,there,2.4)}}}
+ }
+
+// Eyes for the flat 3D: x to the right, y up, z away
+const eye=(yaw,cy,pitch,F)=>{const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return(x,y,z)=>{const X=x*c-z*s,Z=x*s+z*c,Y=y-cy,d=Z*a-Y*b,v=Z*b+Y*a;return[w/2+X/d*F,h*.5-v/d*F,d]}};
+const quad=(ps,col,a)=>{g.globalAlpha=a;g.fillStyle=col;g.beginPath();ps.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+
+// Copies 3D 1 — reflection: a city of records at the water; the Auditor's copy is its mirror image
+function city(t){const E=9,n=Math.floor(t/E),q=t%E,yaw=.34*Math.sin(t*.12),P=eye(yaw,1.35,.09,h*1.05),NX=13,NZ=9,on=ease((q-2)/.6)*(1-ease((q-7.6)/.8)),bx=[-3,3,-3,3][n%4],bz=[1,2,2,1][n%4],list=[];
+ const G1=g.createLinearGradient(0,h*.42,0,h);G1.addColorStop(0,"transparent");G1.addColorStop(1,C.accent);g.globalAlpha=.1;g.fillStyle=G1;g.fillRect(0,h*.42,w,h);
+ for(let i=-NX;i<=NX;i++)for(let j=0;j<NZ;j++)list.push([i,j]);const pos=([i,j])=>[i*.82,5+j*1.05];list.sort((a,b)=>{const d=e=>{const[x,z]=pos(e);return x*Math.sin(yaw)+z*Math.cos(yaw)};return d(b)-d(a)});
+ for(const e of list){const[x,z]=pos(e),[i,j]=e,bad=i===bx&&j===bz,H=.35+1.75*rnd("city",i,j)**1.6,run=Math.exp(-(((i+NX)/(2*NX)*1.3-.15-(t*.2%1.3))**2)*160),col=bad&&on>.05?C.red:run>.3?C.accent:C.ink,far=1-j/NZ*.62,s=.27,H2=bad?H*(1+.7*on):H;
+  const box3=(y0,y1,k)=>{const c=[[x-s,z-s],[x+s,z-s],[x+s,z+s],[x-s,z+s]],side=P(x-s,0,z)[0]<w/2-0?1:3,F=(a,b)=>[P(...[c[a][0],y0,c[a][1]]),P(c[b][0],y0,c[b][1]),P(c[b][0],y1,c[b][1]),P(c[a][0],y1,c[a][1])];
+   quad(side===1?F(1,2):F(3,0),C.page,k);quad(side===1?F(1,2):F(3,0),col,k*.8);quad(F(0,1),C.page,k);quad(F(0,1),col,k*.5);if(y1>0&&y1<1.35)quad(c.map(p=>P(p[0],y1,p[1])),C.page,k),quad(c.map(p=>P(p[0],y1,p[1])),col,k*.3)};
+  // The mirror image is cut into strips that drift, as on water.
+  const M=9;for(let m=0;m<M;m++){const a=-H*m/M,b=-H*(m+.66)/M,dx=Math.sin(t*2+m*1.1+i+j*2)*.035*(m+1)/2.2,f=[P(x-s+dx,a,z-s),P(x+s+dx,a,z-s),P(x+s+dx,b,z-s),P(x-s+dx,b,z-s)];quad(f,run>.3?C.accent:C.ink,far*.42*(1-m/M*.75))}
+  box3(0,H2,far*.95);if(bad&&on>.05){const p=P(x,H2+.22,z);say("✕ not the same",p[0],p[1],C.red,on,15)}}
+ say("Main server",22,h*.3,C.text,.85,14,"left");say("Auditor's copy",22,h*.8,C.text,.85,14,"left")}
+
+const plates=new Map();
+// Copies 3D 2 — line by line: two walls of records come towards you; at the gate each pair is compared
+function corridor(t){const F=h*.95,step=1.25,off=t*1.05,gate=4.4,X=2.15,rows=3,P=eye(.05*Math.sin(t*.3),0,0,F),isBad=(k,r)=>k%7===4&&r===k%3;let flash=0,fb=false;const K=Math.floor(off/step);
+ for(let k=K+12;k>=K;k--){const z=k*step-off;if(z<.5)continue;const seen=z<gate,past=(gate-z)/step,f=seen?Math.exp(-past*2):0,far=Math.min(1,Math.max(0,(14-z)/7)),near=ease((z-.5)/.7);if(seen&&past<1&&past>=0){flash=1-past;fb=[0,1,2].some(r=>isBad(k,r))}
+  for(let r=0;r<rows;r++){const y=(1-r)*1.02,bad=isBad(k,r),col=seen?(bad?C.red:C.accent):C.ink;if(seen){const u=ease(past*1.6),a=P(-X,y,z+.5),b=P(X,y,z+.5),m=(a[0]+b[0])/2;g.setLineDash(bad?[5,7]:[]);line(a[0],a[1],mix(a[0],m,u),mix(a[1],b[1],.5*u),col,(bad?.8:.22+.5*f)*near,bad?2.4:1.5);line(b[0],b[1],mix(b[0],m,u),mix(b[1],a[1],.5*u),col,(bad?.8:.22+.5*f)*near,bad?2.4:1.5);g.setLineDash([])}
+   for(const s of[-1,1]){const c=[P(s*X,y+.42,z),P(s*X,y+.42,z+1.02),P(s*X,y-.42,z+1.02),P(s*X,y-.42,z)];quad(c,C.card,far*near);quad(c,col,far*near*(seen?(bad?.4:.16+.35*f):.13));const o=s<0?c:[c[1],c[0],c[3],c[2]],wd=o[1][0]-o[0][0];if(Math.abs(wd)<34)continue;
+    g.save();g.beginPath();c.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.clip();const mh=((o[3][1]-o[0][1])+(o[2][1]-o[1][1]))/2,sk=((o[1][1]-o[0][1])+(o[2][1]-o[3][1]))/2;g.transform(wd/120,sk/120,0,mh/90,(o[0][0]+o[3][0])/2,(o[0][1]+o[3][1])/2-mh/2);
+    const id=[k,r,s,seen,C.page].join();let pl=plates.get(id);if(!pl){pl=Object.assign(document.createElement("canvas"),{width:480,height:360});const main=g;g=pl.getContext("2d");g.scale(4,4);
+     say("#"+(1200+k*3+r),12,24,C.text,.85,15,"left");say(["Received","Sealed","Signed","Imaged","Reviewed"][(k+r)%5],12,45,C.text,.6,12,"left");say(bad&&s>0?code("no",k,r):code("rw",k,r),12,70,col,1,17,"left");if(seen)say(bad?"✕":"✓",104,70,col,1,19);g=main;plates.set(id,pl);if(plates.size>160)plates.delete(plates.keys().next().value)}
+    g.globalAlpha=far*near;g.drawImage(pl,0,0,120,90);g.restore()}}
+  if(k===Math.ceil((off+gate)/step)){const a=P(-X-.1,1.6,gate),b=P(X+.1,-1.6,gate);g.globalAlpha=.35+.6*flash;g.strokeStyle=fb?C.red:C.accent;g.lineWidth=1.5+3*flash;g.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}}
+ say("Main server",22,h*.9,C.text,.85,14,"left");say("Auditor's copy",w-22,h*.9,C.text,.85,14,"right")}
+
+const V=[["3D 1 · Fingertip",fingertip,"The finger itself. It turns, light runs over the ridges, and it changes from whorl to loop to arch."],
+["3D 2 · Flight",flight,"A flight low over the ridges, as over mountains. A band of light runs ahead."],
+["3D 3 · Layers",layers,"The print is cut into thin layers, which float apart and come together again."],
+["3D 4 · Points",gather,"Ninety thousand points. One print comes apart in space and gathers as the next one."],
+["3D 5 · Powder, no brush",hand,"Powder falls by itself and stays where fingers have touched the page: two thumbs, then a whole hand."],
+["3D 6 · Line of light",profile,"The print is measured line by line, as a 3D scanner does it."],
+["7 · Found among many",found,"A light goes from print to print and stops at the one that it looks for."],
+["Copies 3D 1 · Reflection",city,"A city of records at the water. The Auditor's copy is its mirror image. A changed record no longer mirrors."],
+["Copies 3D 2 · Line by line",corridor,"Two walls of records come towards you. At the gate, each pair is compared."]];
+const SOLID=new Set([fingertip,flight,layers,gather,hand]);
+const nav=document.querySelector("nav");let on=+(location.hash.slice(1)||1)-1;if(!V[on])on=0;const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+V.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{on=i;t0=performance.now();mark()};nav.append(b)});
+const th=document.createElement("button");th.textContent="Light / dark";th.onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"light":"dark";css()};nav.append(th);
+const mark=()=>{[...nav.children].forEach((b,i)=>b.classList.toggle("on",i===on));const e=document.querySelector("#what");e.textContent=V[on][2]};
+let t0=performance.now();addEventListener("resize",size);size();css();mark();
+const loop=n=>{g.clearRect(0,0,w,h);const three=SOLID.has(V[on][1]);G.canvas.style.display=three?"":"none";V[on][1](still?7:Math.max(0,n-t0)/1000+(window.AT||0));g.globalAlpha=1;requestAnimationFrame(loop)};
+addEventListener("hashchange",()=>{const i=+location.hash.slice(1)-1;if(V[i]){on=i;t0=performance.now();mark()}});requestAnimationFrame(loop);
+</script>
+</html>
