@@ -8,7 +8,7 @@ import { hideAfter, PinShown, revealPin } from "./reveal";
 import revealSource from "./reveal.tsx?raw";
 import { signActions, signInWithToken } from "./sign";
 import source from "./signer.ts?raw";
-import { endSitting, hasSitting, NO_ANSWER, pair, pickFile } from "./signer";
+import { endSitting, hasSitting, NO_ANSWER, pair, pickFile, stopByOfficer } from "./signer";
 import { signInFailure } from "./signin";
 
 const SIGNER = "http://127.0.0.1:47615";
@@ -71,6 +71,11 @@ async function settle<T>(p: Promise<T>): Promise<T> {
 const made = () => calls.map(key);
 const actions = [{ action: "items.assigned", case_ref: "299/2026", data: { items: [] } }];
 const creds = { userId: "rsharma", password: "pw", otp: "482917" };
+
+it("an accepted task without an answer is no error", async () => {
+  routes["POST /api/checks/run"] = { status: 202 };
+  await expect(request("POST", "/api/checks/run")).resolves.toBeUndefined();
+});
 
 describe("sign-in", () => {
   it("takes the server's challenge to the program and the signature back", async () => {
@@ -201,6 +206,21 @@ describe("polling", () => {
     expect(await result).toBe("stopped");
     await vi.advanceTimersByTimeAsync(60_000);
     expect(calls).toHaveLength(asked);
+  });
+
+  it("stops when the officer says that the window was closed, and can start again", async () => {
+    routes["GET signer:/v1/pair/p1"] = { json: { state: "waiting" } };
+    const beacon = vi.fn();
+    vi.stubGlobal("navigator", { sendBeacon: beacon });
+    const first = pair("Y2g=", new AbortController().signal).catch((e) => e);
+    await vi.advanceTimersByTimeAsync(3000);
+    stopByOfficer();
+    expect(await first).toMatchObject({ kind: "stopped", message: "Stopped. You can start again." });
+    expect(beacon).toHaveBeenCalledWith(`${SIGNER}/v1/cancel/p1`);
+    routes["GET signer:/v1/pair/p1"] = { json: { state: "done", session: SECRET, chain: [], signature: "c2ln" } };
+    const second = pair("Y2g=", new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(second).resolves.toMatchObject({ signature: "c2ln" });
   });
 
   it("gives up after ten minutes", async () => {

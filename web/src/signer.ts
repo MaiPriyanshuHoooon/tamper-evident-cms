@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { t } from "./text";
 // The client of cms-signer, the signing program on the officer's computer
 // (walkthrough M2 F2.5). The program never talks to the server: this page
@@ -24,6 +25,28 @@ export class SignerError extends Error {
 // address, never written to a log. A reload forgets it.
 let bearer = "";
 export const hasSitting = () => bearer !== "";
+
+// How many requests wait for the officer in the program's window. If that window was closed, the program cannot tell
+// the page, so the officer stops the waiting here.
+let waits = 0;
+let stopper = new AbortController();
+const watchers = new Set<() => void>();
+const count = (by: number) => {
+  waits += by;
+  watchers.forEach((changed) => changed());
+};
+const watch = (changed: () => void) => {
+  watchers.add(changed);
+  return () => void watchers.delete(changed);
+};
+const isWaiting = () => waits > 0;
+export const useProgramWaits = () => useSyncExternalStore(watch, isWaiting, isWaiting);
+/** Ends every wait of this page, and tells the program so. Nothing was sent to the server yet. */
+export function stopByOfficer() {
+  const now = stopper;
+  stopper = new AbortController();
+  now.abort();
+}
 
 // The IDs of the requests this page still waits for. When it stops waiting, the program is told, so that no window
 // stays behind that would unlock the token for nobody. A beacon still arrives while the page is being closed.
@@ -105,8 +128,11 @@ export type OnProgress = (p: Progress | null) => void;
  * Asks about once a second until the officer has answered in the program's window. The wait starts again for as
  * long as the program says that it is reading: a large disk image takes hours (D-66).
  */
-async function until<T extends { state: string }>(path: string, signal: AbortSignal, onProgress?: OnProgress): Promise<T> {
+async function until<T extends { state: string }>(path: string, left: AbortSignal, onProgress?: OnProgress): Promise<T> {
   let end = Date.now() + GIVE_UP_MS;
+  const officer = stopper.signal;
+  const signal = AbortSignal.any([left, officer]);
+  count(1);
   try {
     while (Date.now() < end) {
       await pause(POLL_MS, signal);
@@ -118,7 +144,10 @@ async function until<T extends { state: string }>(path: string, signal: AbortSig
     throw new SignerError("timeout", t("The signing program was not answered in time. Nothing was done. Try again."));
   } catch (e) {
     abandon(path);
+    if (officer.aborted && !left.aborted) throw new SignerError("stopped", t("Stopped. You can start again."));
     throw e;
+  } finally {
+    count(-1);
   }
 }
 

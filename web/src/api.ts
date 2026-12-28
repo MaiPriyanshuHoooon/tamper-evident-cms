@@ -207,7 +207,8 @@ export async function request<T>(method: "GET" | "POST" | "PUT", path: string, b
   if (res.status === 401 && !MAY_BE_SIGNED_OUT.test(path)) sessionEnded();
   if (!res.ok) throw errorFor(res.status, await res.text().catch((e: Error) => e.message), res.headers.get("Retry-After"), res.headers.get("Cms-Error") ?? "");
   // An answer with no body says at most the name of a stored lock secret.
-  if (res.status === 204) return (res.headers.get("Cms-Lock") ?? undefined) as T;
+  // 202: the server has taken the task and answers nothing yet.
+  if (res.status === 204 || res.status === 202) return (res.headers.get("Cms-Lock") ?? undefined) as T;
   // A page that is not JSON means the endpoint is not there.
   if (!res.headers.get("Content-Type")?.includes("application/json")) {
     throw new ApiError("not_found", t(messages.not_found));
