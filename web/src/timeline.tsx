@@ -163,7 +163,7 @@ export function FindCase({ page = "custody", title = "Custody history" }: { page
         <form className="find" onSubmit={open}>
           <label>
             {t("Case reference")}
-            <input name="case" required placeholder={t("Number/year")} />
+            <input name="case" autoComplete="off" required placeholder={t("Number/year")} />
           </label>
           <button className="btn primary">{t("Open")}</button>
         </form>
