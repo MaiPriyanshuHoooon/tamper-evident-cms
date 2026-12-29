@@ -1,6 +1,6 @@
 // Shared parts of every screen.
 import { t } from "./text";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { asApiError, request, type ApiError, type Me } from "./api";
 import { useSigning } from "./busy";
 import { stopByOfficer, useProgramWaits } from "./signer";
@@ -243,7 +243,8 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
   more?: boolean;
 }) {
   const [rules, setRules] = useState<Record<string, Rule>>({});
-  const can = filtersOf(all, columns);
+  // Reading each cell of a long list takes time, so it is done once for a list. What a rule keeps is always read anew.
+  const can = useMemo(() => filtersOf(all, columns), [all]);
   const rows = Object.values(rules).some(active) ? narrowed(all, columns, rules, can) : all;
   // A long table is drawn in parts, so that the page answers at once. A row on hold or with a problem is never left out.
   const [limit, setLimit] = useState(MAX_ROWS);

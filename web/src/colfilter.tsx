@@ -43,14 +43,13 @@ export const isPress = (node: ReactNode) => isValidElement(node) && (node.type =
 /** What a column can be filtered by, or null where it holds nothing or the same button in each row. `named` are the words that the page gave itself. */
 export function filterable(texts: string[], press: boolean, named?: string[]): Filterable | null {
   const full = texts.filter((w) => !isEmpty(w));
-  const words = [...new Set(named ?? texts.map((w) => (isEmpty(w) ? "—" : w)))].sort();
+  const words = [...new Set(named ?? texts.map((w) => (isEmpty(w) ? "—" : w)))];
   if (texts.length < 2 || (named ? words.length === 0 : full.length === 0) || (press && new Set(texts).size < 2)) return null;
   if (!named && full.length > 0) {
-    const times = full.map(shownTime);
-    if (times.every(Boolean)) return { kind: times.some((d) => d!.length > 10) ? "time" : "date", words: [] };
+    if (full.every(shownTime)) return { kind: full.some((w) => shownTime(w)!.length > 10) ? "time" : "date", words: [] };
     if (full.every((w) => /^#?\d+$/.test(w))) return { kind: "number", words: [] };
   }
-  return { kind: "text", words: words.length > 1 && words.length <= MOST_WORDS && (named || words.length < texts.length) ? words : [] };
+  return { kind: "text", words: words.length > 1 && words.length <= MOST_WORDS && (named || words.length < texts.length) ? words.sort() : [] };
 }
 
 /** Whether a row stays. `to` counts in full: to 12:30 includes 12:30:59, and a day its whole day. */

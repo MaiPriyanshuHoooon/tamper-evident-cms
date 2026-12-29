@@ -190,7 +190,7 @@ table.fixed td { overflow-wrap: anywhere; }
 .filter-foot { display: flex; justify-content: space-between; gap: 10px; }
 /* A list of short lines uses the width of its card. */
 .across > :is(ul, ol) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
-td .status, td.nowrap { white-space: nowrap; }
+td .status { white-space: nowrap; }
 td .status[data-long] { white-space: normal; min-width: 22ch; align-items: flex-start; }
 .alert-row td:first-child { box-shadow: inset 3px 0 var(--red); }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
@@ -432,14 +432,14 @@ mark { background: var(--accent-soft); color: inherit; border-radius: 3px; paddi
 
 /* A page is built from the left to the right and downwards, once, when it is opened (motion.tsx, after SANGRAH).
    Alerts, holds and mismatches only slide: they can be read from the first moment. Without sibling-index() all comes together. */
-.arriving #content :is(.card, .banner, .page-head) { animation: slide 420ms var(--ease-out) backwards; }
+.arriving #content :is(.card, .banner, .page-head) { animation: slide 200ms var(--ease-out) backwards; }
 .arriving #content :is(.kpis > .card:not(.still), .card.reveal) { animation-name: build; }
-.arriving #content :is(.kpis, .stack, .even, .columns) > * { animation-delay: calc(min(sibling-index() - 1, 10) * 45ms); }
-.arriving #content tbody tr:nth-child(-n + 12):not(.alert-row, .at-once) { animation: build 420ms var(--ease-out) backwards; animation-delay: calc(sibling-index() * 35ms); }
+.arriving #content :is(.kpis, .stack, .even, .columns) > * { animation-delay: calc(min(sibling-index() - 1, 5) * 20ms); }
+.arriving #content tbody tr:nth-child(-n + 6):not(.alert-row, .at-once) { animation: build 180ms var(--ease-out) backwards; animation-delay: calc(sibling-index() * 15ms); }
 .bar span { transform-origin: left; }
-.arriving #content .bar span { animation: grow 700ms var(--ease-out) 120ms backwards; }
+.arriving #content .bar span { animation: grow 240ms var(--ease-out) 40ms backwards; }
 /* The menu comes first, once after the sign-in. */
-.menu > :not(.highlight) { animation: build 420ms var(--ease-out) backwards; animation-delay: calc(min(sibling-index(), 16) * 18ms); }
+.menu > :not(.highlight) { animation: build 200ms var(--ease-out) backwards; animation-delay: calc(min(sibling-index(), 10) * 10ms); }
 
 /* A long table is on the page: no entrance motion (see motion.tsx). */
 .table-more { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
@@ -509,15 +509,6 @@ td .mono, td .seq { white-space: nowrap; }
 .custody td:first-child::before { content: ""; position: absolute; left: 19px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--accent); }
 .custody tr:not(:last-child) td:first-child::after { content: ""; position: absolute; left: 23px; top: calc(50% + 8px); height: calc(100% - 16px); width: 1px; background: var(--line-2); transform-origin: top; }
 .custody tr:nth-child(-n + 10) td:first-child::after { animation: draw-line 200ms var(--ease-out) backwards; }
-.custody tr:nth-child(2) td:first-child::after { animation-delay: 40ms; }
-.custody tr:nth-child(3) td:first-child::after { animation-delay: 80ms; }
-.custody tr:nth-child(4) td:first-child::after { animation-delay: 120ms; }
-.custody tr:nth-child(5) td:first-child::after { animation-delay: 160ms; }
-.custody tr:nth-child(6) td:first-child::after { animation-delay: 200ms; }
-.custody tr:nth-child(7) td:first-child::after { animation-delay: 240ms; }
-.custody tr:nth-child(8) td:first-child::after { animation-delay: 280ms; }
-.custody tr:nth-child(9) td:first-child::after { animation-delay: 320ms; }
-.custody tr:nth-child(10) td:first-child::after { animation-delay: 360ms; }
 @keyframes draw-line { from { transform: scaleY(0); } }
 .long-page .custody td::after { animation: none !important; }
 .pairs .pair { display: contents; }

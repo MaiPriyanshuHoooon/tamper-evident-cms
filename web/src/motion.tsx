@@ -12,9 +12,9 @@ export function reducedMotion(): boolean {
   return typeof window === "undefined" || !window.matchMedia || window.document?.documentElement?.dataset?.motion === "less" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-const COUNT_MS = 900;
+const COUNT_MS = 300;
 const ARRIVING = "arriving";
-const ARRIVE_MS = 1500;
+const ARRIVE_MS = 600;
 let arrived: ReturnType<typeof setTimeout> | undefined;
 /**
  * A page was opened: for a moment its parts come in from the left, one after the other, and its numbers count up.
