@@ -38,9 +38,9 @@ function Retention({ data }: { data: CaseRecord }) {
       )}
       {!data.on_hold && !NO_PERIOD.includes(data.status) && (
         <div className="form one">
-          <label className="field">
+          <label className="field must">
             {data.retention ? t("Keep the files longer, until") : t("Keep the files until")}
-            <input type="date" value={day} onChange={(ev) => setDay(ev.target.value)} />
+            <input type="date" required value={day} onChange={(ev) => setDay(ev.target.value)} />
           </label>
           <Area label={t("Reason for the retention period")} value={reason} set={setReason} />
           <div className="card-foot">

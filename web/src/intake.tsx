@@ -65,7 +65,7 @@ export function Field({ label, value, set, wide, error, ...input }: {
   wide?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value">) {
   return (
-    <label className={wide ? "field wide" : "field"}>
+    <label className={["field", wide && "wide", input.required && "must"].filter(Boolean).join(" ")}>
       {label}
       <input {...input} value={value} readOnly={!set} onChange={(ev) => set?.(ev.target.value)} aria-invalid={error ? true : undefined} />
       <FieldError message={error} />
@@ -108,22 +108,25 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
   removeDoc?: (d: Doc) => void;
 }) {
   const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }), error: errors[key] });
+  // The FIR is mandatory while neither of the other two is given; a number needs its date, and a date its number.
+  const has = (ref: "fir" | "gd" | "order") => !!(form[`${ref}_no`] || form[`${ref}_date`]);
+  const needs = (ref: "fir" | "gd" | "order") => has(ref) || (ref === "fir" && !has("gd") && !has("order"));
   return (
     <div className="stack">
-        <Card title={t("Case information")} note={t("All fields required")}>
+        <Card title={t("Case information")}>
           <div className="form">
             <Field label={t("Case reference")} {...field("case_ref")} set={fixedRef ? undefined : field("case_ref").set} required placeholder={t("Number/year")} />
             <Field label={t("Date registered")} {...field("registered_on")} type="date" required />
             <Field label={t("Unit")} {...field("unit")} required />
             <Field label={t("Investigating Officer")} value={officer} />
             <Field label={t("Nature of offence")} {...field("offence")} required />
-            <label className="field wide">
+            <label className="field wide must">
               {t("Examination required, in order of importance")}
               <textarea rows={3} required value={form.exam_required} onChange={(ev) => set({ exam_required: ev.target.value })} aria-invalid={errors.exam_required ? true : undefined} />
               <FieldError message={errors.exam_required} />
             </label>
             <div className="field">
-              <Choice legend={t("Priority requested")} name="priority" value={form.priority_requested} onChange={(v) => set({ priority_requested: v })}
+              <Choice required legend={t("Priority requested")} name="priority" value={form.priority_requested} onChange={(v) => set({ priority_requested: v })}
                 options={PRIORITIES} />
               <FieldError message={errors.priority_requested} />
             </div>
@@ -132,24 +135,24 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
         </Card>
         <Card title={t("Legal details")} note={t("At least one of FIR, General Diary or court order")}>
           <div className="form">
-            <Field label={t("FIR number")} {...field("fir_no")} />
-            <Field label={t("FIR date")} {...field("fir_date")} type="date" />
+            <Field label={t("FIR number")} {...field("fir_no")} required={needs("fir")} />
+            <Field label={t("FIR date")} {...field("fir_date")} type="date" required={needs("fir")} />
             <Field label={t("Police station")} {...field("police_station")} required />
             <details className="more wide" open={errors.gd_no || errors.gd_date || errors.order_no || errors.order_date ? true : undefined}>
               <summary>{t("General Diary entry or court order")}</summary>
               <div className="form">
-                <Field label={t("General Diary number")} {...field("gd_no")} />
-                <Field label={t("General Diary date")} {...field("gd_date")} type="date" />
-                <Field label={t("Court order number")} {...field("order_no")} />
-                <Field label={t("Court order date")} {...field("order_date")} type="date" />
+                <Field label={t("General Diary number")} {...field("gd_no")} required={needs("gd")} />
+                <Field label={t("General Diary date")} {...field("gd_date")} type="date" required={needs("gd")} />
+                <Field label={t("Court order number")} {...field("order_no")} required={needs("order")} />
+                <Field label={t("Court order date")} {...field("order_date")} type="date" required={needs("order")} />
               </div>
             </details>
             <Field label={t("Sections of law (separate with a semicolon)")} {...field("sections")} required wide />
             <Field label={t("Forwarding court")} {...field("court")} required />
-            <Field label={t("Legal due date")} {...field("due_date")} type="date" />
-            <Field label={t("Reason for this date")} {...field("due_reason")} />
+            <Field label={t("Legal due date")} {...field("due_date")} type="date" required={!!form.due_reason} />
+            <Field label={t("Reason for this date")} {...field("due_reason")} required={!!form.due_date} />
             <div className="wide">
-              <Choice legend={t("Was this matter pending before 1 July 2024?")} name="pending" value={form.pending} onChange={(v) => set({ pending: v })} options={YES_NO} />
+              <Choice required legend={t("Was this matter pending before 1 July 2024?")} name="pending" value={form.pending} onChange={(v) => set({ pending: v })} options={YES_NO} />
               <FieldError message={errors.pending} />
               <span className="sub">{t("This decides which certificate the court needs.")}</span>
             </div>
@@ -328,13 +331,13 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
           </div>
           {item.type === "digital_files" && addUpload && (
             <>
-              <h3>{t("The uploaded file")}</h3>
+              <h3 className="must">{t("The uploaded file")}</h3>
               {uploaded.map((d) => <p className="sub" key={d.sha256}>{d.name} · {fileSize(d.size)} · SHA-256 <Hash value={d.sha256} />{out(d)}</p>)}
               <PickFile label={t("Attach the uploaded file")} onPicked={addUpload} />
               <p className="sub">{t("The analyst checks the file against this fingerprint when receiving it.")}</p>
             </>
           )}
-          <h3>{t("Photographs")}</h3>
+          <h3 className="must">{t("Photographs")}</h3>
           <ul>
             {item.photographs.map((p) => (
               <li className="row" key={p.sha256}>
@@ -354,11 +357,11 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
           <h3>{t("Condition at seizure")}</h3>
           <div className="form">
             <div className="field">
-              <Choice legend={t("Power")} name="power" value={item.power} onChange={(v) => set({ power: v })} options={POWER} />
+              <Choice required legend={t("Power")} name="power" value={item.power} onChange={(v) => set({ power: v })} options={POWER} />
               <FieldError message={errors.power} />
             </div>
             <div className="field">
-              <Choice legend={t("Flight mode or shielded bag")} name="isolation" value={item.isolation} onChange={(v) => set({ isolation: v })}
+              <Choice required legend={t("Flight mode or shielded bag")} name="isolation" value={item.isolation} onChange={(v) => set({ isolation: v })}
                 options={ISOLATION} />
               <FieldError message={errors.isolation} />
             </div>
@@ -693,6 +696,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
         </Banner>
       )}
       <Stepper step={step} />
+      {step < 3 && <p className="sub">{t("Fields marked * are mandatory.")}</p>}
       <div key={step} className={way}>
       {step === 1 && (
         <>

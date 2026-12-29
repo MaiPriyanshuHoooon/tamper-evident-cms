@@ -30,27 +30,27 @@ function AppointForm({ users }: { users: Users }) {
   return (
     <Card title={t("Appoint an acting officer")} note={t("A second officer confirms it")}>
       <div className="form four">
-        <label className="field">
+        <label className="field must">
           {t("Officer who is away")}
-          <select value={form.for} onChange={(ev) => set({ ...form, for: ev.target.value })}>
+          <select required value={form.for} onChange={(ev) => set({ ...form, for: ev.target.value })}>
             <option value="">{t("Choose the officer")}</option>
             {options(absent)}
           </select>
         </label>
-        <label className="field">
+        <label className="field must">
           {t("Acting officer")}
-          <select value={form.user_id} onChange={(ev) => set({ ...form, user_id: ev.target.value })}>
+          <select required value={form.user_id} onChange={(ev) => set({ ...form, user_id: ev.target.value })}>
             <option value="">{t("Choose the officer")}</option>
             {options(acting)}
           </select>
         </label>
-        <label className="field">
+        <label className="field must">
           {t("First day")}
-          <input type="date" value={form.from} onChange={(ev) => set({ ...form, from: ev.target.value })} />
+          <input type="date" required value={form.from} onChange={(ev) => set({ ...form, from: ev.target.value })} />
         </label>
-        <label className="field">
+        <label className="field must">
           {t("Last day")}
-          <input type="date" value={form.to} onChange={(ev) => set({ ...form, to: ev.target.value })} />
+          <input type="date" required value={form.to} onChange={(ev) => set({ ...form, to: ev.target.value })} />
         </label>
       </div>
       <Note>

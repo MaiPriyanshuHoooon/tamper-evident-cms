@@ -43,9 +43,9 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
           options={[["period_over", "The retention period is over"], ["court_order", "Court order"]]} />
         {form.ground === "court_order" && (
           <>
-            <label className="field">
+            <label className="field must">
               {t("Number of the court order")}
-              <input type="text" value={form.orderNo} onChange={(ev) => set({ orderNo: ev.target.value })} />
+              <input type="text" required value={form.orderNo} onChange={(ev) => set({ orderNo: ev.target.value })} />
             </label>
             <FilePick label={t("Attach the court order")} files={file ? [file] : []}
               onPicked={(f) => { setFile(f); set({ order: f }); }}
@@ -55,9 +55,9 @@ export function OrderErasure({ data }: { data: CaseRecord }) {
         <Area label={t("Reason for the erasure")} value={form.reason} set={(reason) => set({ reason })} />
         <Pickone legend={t("What is to be done with the media (NIST SP 800-88)")} name="erasure-method" value={form.method}
           set={(method) => set({ method })} options={[["clear", "Clear"], ["purge", "Purge"], ["destroy", "Destroy"]]} />
-        <label className="field">
+        <label className="field must">
           {t("Who does it")}
-          <input type="text" value={form.mediaBy} onChange={(ev) => set({ mediaBy: ev.target.value })} />
+          <input type="text" required value={form.mediaBy} onChange={(ev) => set({ mediaBy: ev.target.value })} />
         </label>
         <Pickone legend={t("Team Lead who signs after you")} name="erasure-lead" value={form.teamLead} set={(teamLead) => set({ teamLead })}
           options={(data.team_leads ?? []).map((t) => [t.user_id, t.name])} />

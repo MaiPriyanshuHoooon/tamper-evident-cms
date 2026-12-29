@@ -75,14 +75,15 @@ function BringForm() {
   return (
     <Card title={t("Bring in a new list")} note={t("A Lab Manager confirms it")}>
       <div className="form">
-        <label className="field">
+        <label className="field must">
           {t("The new list (.crl file) from the removable media")}
-          <input type="file" accept=".crl" onChange={(ev) => void bytesOf(ev.target.files?.[0]).then((b) => setList(base64(b)))} />
+          <input type="file" required accept=".crl" onChange={(ev) => void bytesOf(ev.target.files?.[0]).then((b) => setList(base64(b)))} />
         </label>
-        <label className="field">
+        <label className="field must">
           {t("Certificate of the authority that signed the list")}
           <input
             type="file"
+            required
             accept=".cer,.crt,.der,.pem"
             onChange={(ev) => void bytesOf(ev.target.files?.[0]).then((b) => {
               // One DER certificate after another, the signer of the list first.

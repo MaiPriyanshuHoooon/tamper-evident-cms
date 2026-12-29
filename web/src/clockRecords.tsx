@@ -78,11 +78,11 @@ function NewComparison() {
   return (
     <Card title={t("Record a comparison")} note={t("Once a month")}>
       <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <label className="field">
+        <label className="field must">
           <span>{t("Where the time was read")}</span>
           <input value={source} maxLength={200} required onChange={(e) => setSource(e.target.value)} />
         </label>
-        <label className="field">
+        <label className="field must">
           <span>{t("Time read there (IST)")}</span>
           <input type="datetime-local" step={1} value={readAt} required onChange={(e) => { setReadAt(e.target.value); setRead(false); }} />
         </label>

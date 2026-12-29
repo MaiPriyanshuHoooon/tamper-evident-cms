@@ -542,6 +542,10 @@ form[role="search"] > .btn { margin-left: auto; }
 .form .form { padding: 12px 0 0; }
 .wide { grid-column: 1 / -1; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+/* A mandatory field: the star stands in the space before its name, and is not read out (the field says it itself). */
+.must { position: relative; }
+.must::before { content: "*" / ""; position: absolute; left: -10px; color: var(--red); font-weight: 700; }
+h3.must::before { left: 8px; }
 .field input[readonly] { color: var(--text-2); }
 .field-error { font-size: 12.5px; font-weight: 600; color: var(--text); }
 .field [aria-invalid="true"] { border: 2px solid var(--accent); }
@@ -553,6 +557,7 @@ textarea { resize: vertical; }
 .pick { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .pick .action-message:empty { display: none; }
 .stepper { display: flex; flex-wrap: wrap; width: max-content; max-width: 100%; margin: 0 0 18px; padding: 0 6px; background: var(--card); border: 1px solid transparent; border-radius: 12px; }
+.stepper + .sub { margin: -6px 0 14px; }
 .stepper li { display: flex; align-items: center; gap: 9px; padding: 10px 12px; color: var(--text-2); }
 /* The line to the next step fills when the step is done. */
 .stepper li:not(:last-child)::after { content: ""; width: 44px; height: 2px; margin-left: 12px; border-radius: 1px; background: linear-gradient(var(--accent), var(--accent)) no-repeat var(--line-2); background-size: 0 100%; }

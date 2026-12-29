@@ -238,7 +238,7 @@ function NewWindow() {
     <Card title={t("Open a maintenance window")} note={t("The Auditor signs first, then the Lab Manager, before the planned start")}>
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         {FIELDS.map(([name, label, type, required]) => (
-          <label key={name} className="field">
+          <label key={name} className={required ? "field must" : "field"}>
             <span>{t(label)}</span>
             <input type={type} value={f[name]} required={required} onChange={(e) => setF({ ...f, [name]: e.target.value })} />
           </label>

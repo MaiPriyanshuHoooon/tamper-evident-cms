@@ -145,11 +145,11 @@ export function AcceptView({ data, form, set, shown, onShow }: {
               <Pickone legend={t("Are the seals intact?")} name="seals" value={form.seals} set={(seals) => change({ seals })} options={YES_NO} error={see.seals} />
               <Pickone legend={t("Are all documents present?")} name="documents" value={form.documents} set={(documents) => change({ documents })} options={YES_NO} error={see.documents} />
               <Pickone legend={t("Are the items as described?")} name="described" value={form.described} set={(described) => change({ described })} options={YES_NO} error={see.described} />
-              <Area label={t("Notes of the check (optional)")} value={form.notes} set={(notes) => change({ notes })} />
-              <Field label={t("Handed over by")} {...field("handedBy")} />
+              <Area optional label={t("Notes of the check (optional)")} value={form.notes} set={(notes) => change({ notes })} />
+              <Field required label={t("Handed over by")} {...field("handedBy")} />
               <Field label={t("Rank of the person who handed over (optional)")} {...field("handedRank")} />
               <Field label={t("ID number of the person who handed over (optional)")} {...field("handedId")} />
-              <Field label={t("Received by")} {...field("receivedBy")} />
+              <Field required label={t("Received by")} {...field("receivedBy")} />
               <Field label={t("Rank of the person who received (optional)")} {...field("receivedRank")} />
               <Field label={t("ID number of the person who received (optional)")} {...field("receivedId")} />
             </div>

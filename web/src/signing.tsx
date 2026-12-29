@@ -180,8 +180,8 @@ export function ReturnView({ data, form, set }: { data: Returning; form: Receipt
                   {t("Seal number on item {mark}", { mark: i.mark })}
                   <input className="mono" value={of(i.mark).seal} onChange={(ev) => see(i.mark, { ...of(i.mark), seal: ev.target.value.trim() })} />
                 </label>
-                <Choice legend={t("Seal of item {mark}", { mark: i.mark })} name={`seal-${i.mark}`} value={of(i.mark).intact} onChange={(intact) => see(i.mark, { ...of(i.mark), intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
-                <Choice legend={t("Condition of item {mark}", { mark: i.mark })} name={`condition-${i.mark}`} value={form.condition[i.mark] ?? ""}
+                <Choice required legend={t("Seal of item {mark}", { mark: i.mark })} name={`seal-${i.mark}`} value={of(i.mark).intact} onChange={(intact) => see(i.mark, { ...of(i.mark), intact })} options={[["yes", "Intact"], ["no", "Not intact"]]} />
+                <Choice required legend={t("Condition of item {mark}", { mark: i.mark })} name={`condition-${i.mark}`} value={form.condition[i.mark] ?? ""}
                   onChange={(c) => set({ ...form, condition: { ...form.condition, [i.mark]: c } })} options={[["as_described", "As described"], ["different", "Different"]]} />
               </div>
             ))}

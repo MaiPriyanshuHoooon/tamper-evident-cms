@@ -138,8 +138,8 @@ function Report({ data, item, form, set, shown, onShow, onDone }: Step) {
     <div className="form" data-form>
       <FilePick label={t("Attach the report of item {mark}", { mark: item.mark })} files={report.report ? [report.report] : []} error={see("report")} onPicked={(f) => change({ report: f })} onRemove={() => change({ report: undefined })} />
       <FilePick label={t("Attach the tool's log for item {mark}", { mark: item.mark })} files={report.log ? [report.log] : []} error={see("log")} onPicked={(f) => change({ log: f })} onRemove={() => change({ log: undefined })} />
-      <Field label={t("Tool used")} value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
-      <Field label={t("Version of the tool")} value={report.version} set={(version) => change({ version })} error={see("version")} />
+      <Field required label={t("Tool used")} value={report.tool} set={(tool) => change({ tool })} error={see("tool")} />
+      <Field required label={t("Version of the tool")} value={report.version} set={(version) => change({ version })} error={see("version")} />
       {item.reopened && (
         <Area label={t("What changed in this version")} value={report.changes ?? ""} set={(changes) => change({ changes })} error={see("changes")} />
       )}
@@ -158,7 +158,7 @@ function Reseal({ data, item, form, set, shown, onShow, onDone }: Step) {
   const see: Errors = shown ? errors : {};
   return (
     <div className="form" data-form>
-      <Field label={t("New seal number")} value={reseal.seal} set={(seal) => change({ seal })} className="mono" error={see[`${item.mark}.seal`]} />
+      <Field required label={t("New seal number")} value={reseal.seal} set={(seal) => change({ seal })} className="mono" error={see[`${item.mark}.seal`]} />
       <FilePick label={t("Attach the impression of the new seal of item {mark}", { mark: item.mark })} files={reseal.impression ? [reseal.impression] : []}
         error={see[`${item.mark}.impression`]} onPicked={(impression) => change({ impression })} onRemove={() => change({ impression: undefined })} />
       <h3>{t("Condition at re-sealing")}</h3>

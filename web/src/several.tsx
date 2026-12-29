@@ -22,9 +22,9 @@ export function IoChange({ data }: { data: CaseRecord }) {
   return (
     <Card title={t("Change the Investigating Officer")} note={t("The new officer signs after you")}>
       <div className="form one">
-        <label className="field">
+        <label className="field must">
           {t("New Investigating Officer")}
-          <select value={officer} onChange={(ev) => setOfficer(ev.target.value)}>
+          <select required value={officer} onChange={(ev) => setOfficer(ev.target.value)}>
             <option value="">{t("Choose the officer")}</option>
             {(data.officers ?? []).map((o) => <option key={o.user_id} value={o.user_id}>{o.name} ({o.user_id})</option>)}
           </select>
@@ -81,9 +81,9 @@ export function AnalystChangeView({ data, analysts, forms, set }: {
               <p><Status {...itemStatus(i.status, data.on_hold)} /></p>
               {!data.on_hold && i.analyst && CHANGEABLE.includes(i.status) && (
                 <div className="form one">
-                  <label className="field">
+                  <label className="field must">
                     {t("New analyst for item {mark}", { mark: i.mark })}
-                    <select value={form.analyst} onChange={(ev) => set(i.mark, { ...form, analyst: ev.target.value })}>
+                    <select required value={form.analyst} onChange={(ev) => set(i.mark, { ...form, analyst: ev.target.value })}>
                       <option value="">{t("Choose the analyst")}</option>
                       {analysts.filter((a) => a.user_id !== i.analyst_id).map((a) => <option key={a.user_id} value={a.user_id}>{a.name} ({a.user_id})</option>)}
                     </select>
@@ -163,9 +163,9 @@ export function ResealNamingView({ data, analysts, form, set }: {
                   </div>
                 ))}
               </fieldset>
-              <label className="field">
+              <label className="field must">
                 {t("Analyst who re-seals")}
-                <select value={form.analyst} onChange={(ev) => set({ ...form, analyst: ev.target.value })}>
+                <select required value={form.analyst} onChange={(ev) => set({ ...form, analyst: ev.target.value })}>
                   <option value="">{t("Choose the analyst")}</option>
                   {analysts.map((a) => <option key={a.user_id} value={a.user_id}>{a.name} ({a.user_id})</option>)}
                 </select>

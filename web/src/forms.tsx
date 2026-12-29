@@ -23,11 +23,11 @@ export const given = (o: Record<string, string>) =>
 
 export const YES_NO: [Answer, string][] = [["yes", "Yes"], ["no", "No"]];
 
-export function Area({ label, value, set, error, rows = 2 }: { label: string; value: string; set: (v: string) => void; error?: string; rows?: number }) {
+export function Area({ label, value, set, error, rows = 2, optional }: { optional?: boolean; label: string; value: string; set: (v: string) => void; error?: string; rows?: number }) {
   return (
-    <label className="field wide">
+    <label className={optional ? "field wide" : "field wide must"}>
       {label}
-      <textarea rows={rows} value={value} onChange={(ev) => set(ev.target.value)} aria-invalid={error ? true : undefined} />
+      <textarea rows={rows} required={!optional} value={value} onChange={(ev) => set(ev.target.value)} aria-invalid={error ? true : undefined} />
       <FieldError message={error} />
     </label>
   );
@@ -43,7 +43,7 @@ export function Pickone<V extends string>({ legend, name, options, value, set, e
 }) {
   return (
     <div className="field">
-      <Choice legend={legend} name={name} options={options} value={value} onChange={set} />
+      <Choice required legend={legend} name={name} options={options} value={value} onChange={set} />
       <FieldError message={error} />
     </div>
   );
@@ -80,7 +80,7 @@ export function FilePick({ label, files, onPicked, onRemove, error, read }: {
   read?: ComponentProps<typeof PickFile>["read"];
 }) {
   return (
-    <div className="pick-field wide">
+    <div className="pick-field wide must">
       <ul>
         {files.map((f) => (
           <li className="sub" key={f.sha256}>

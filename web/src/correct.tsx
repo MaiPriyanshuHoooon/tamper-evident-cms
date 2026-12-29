@@ -133,14 +133,14 @@ export function CorrectionView({ data, which, form, set, shown, onShow }: {
           <Pickone legend={t("New value")} name={`${which}-value`} value={form.value === "Yes" || form.value === "No" ? form.value : ""}
             set={(value) => set({ ...form, value })} options={YES_NO.map(([, label]) => [label, t(label)])} error={see.value} />
         ) : (
-          <Field label={chosen?.field === "sections" ? t("New value (separate the sections with ;)") : t("New value")} value={form.value}
+          <Field required label={chosen?.field === "sections" ? t("New value (separate the sections with ;)") : t("New value")} value={form.value}
             type={chosen?.field.endsWith("_date") ? "date" : "text"} set={(value) => set({ ...form, value })} error={see.value} />
         )}
         <Area label={t("Reason for the correction")} value={form.reason} set={(reason) => set({ ...form, reason })} error={see.reason} />
         {chosen && isIdentity(chosen.field) && (
-          <label className="field">
+          <label className="field must">
             {t("Lab Manager who signs after you")}
-            <select value={form.manager ?? ""} onChange={(ev) => set({ ...form, manager: ev.target.value })} aria-invalid={see.manager ? true : undefined}>
+            <select required value={form.manager ?? ""} onChange={(ev) => set({ ...form, manager: ev.target.value })} aria-invalid={see.manager ? true : undefined}>
               <option value="">{t("Choose the Lab Manager")}</option>
               {(data.officers ?? []).map((o) => <option key={o.user_id} value={o.user_id}>{o.name} ({o.user_id})</option>)}
             </select>

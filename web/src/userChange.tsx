@@ -97,11 +97,11 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
             {users.map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({u.user_id})</option>)}
           </select>
         </label>
-        <Field label={t("User ID")} value={form.user_id} set={(user_id) => set({ ...form, user_id })} error={see.user_id} />
-        <Field label={t("Name")} value={form.name} set={(name) => set({ ...form, name })} error={see.name} />
-        <label className="field">
+        <Field required label={t("User ID")} value={form.user_id} set={(user_id) => set({ ...form, user_id })} error={see.user_id} />
+        <Field required label={t("Name")} value={form.name} set={(name) => set({ ...form, name })} error={see.name} />
+        <label className="field must">
           {t("Role")}
-          <select value={form.role} onChange={(ev) => set({ ...form, role: ev.target.value as Role })} aria-invalid={see.role ? true : undefined}>
+          <select required value={form.role} onChange={(ev) => set({ ...form, role: ev.target.value as Role })} aria-invalid={see.role ? true : undefined}>
             <option value="">{t("Choose the role")}</option>
             {Object.entries(ROLE_NAMES).map(([code, name]) => <option key={code} value={code}>{t(name)}</option>)}
           </select>
@@ -109,7 +109,7 @@ export function ProposeForm({ users }: { users: UsersPage["users"] }) {
         </label>
         <Choice legend={t("Account")} name="account" value={form.active ? "active" : "closed"} onChange={(v) => set({ ...form, active: v === "active" })}
           options={[["active", "Active"], ["closed", "Deactivate"]]} />
-        <label className="field">
+        <label className={existing ? "field" : "field must"}>
           {t(existing ? "DSC certificate file (only for a new certificate)" : "DSC certificate file")}
           {/* A new field for each user chosen, so that it names no file of another one. */}
           <input key={`file of ${existing ? form.user_id : ""}`} type="file" accept=".cer,.crt,.der,.pem" onChange={(ev) => void read(ev.target.files?.[0])} />
@@ -144,21 +144,21 @@ export function ResetForm({ users }: { users?: UsersPage["users"] }) {
     <Card title={t("Reset a sign-in")} note={t("A second officer confirms it")}>
       <div className="form">
         {users ? (
-          <label className="field">
+          <label className="field must">
             {t("User")}
-            <select value={form.user_id} onChange={(ev) => set({ ...form, user_id: ev.target.value })} aria-invalid={see.user_id ? true : undefined}>
+            <select required value={form.user_id} onChange={(ev) => set({ ...form, user_id: ev.target.value })} aria-invalid={see.user_id ? true : undefined}>
               <option value="">{t("Choose the user")}</option>
               {users.filter((u) => u.active && u.role !== "super_admin").map((u) => <option key={u.user_id} value={u.user_id}>{u.name} ({u.user_id})</option>)}
             </select>
             <FieldError message={see.user_id} />
           </label>
         ) : (
-          <Field label={t("User ID of the Super Admin")} value={form.user_id} set={(user_id) => set({ ...form, user_id })} error={see.user_id} />
+          <Field required label={t("User ID of the Super Admin")} value={form.user_id} set={(user_id) => set({ ...form, user_id })} error={see.user_id} />
         )}
-        <Choice legend={t("What is reset")} name="reset" value={what} onChange={(v) => set({ ...form, what: v })}
+        <Choice required legend={t("What is reset")} name="reset" value={what} onChange={(v) => set({ ...form, what: v })}
           options={[["password", "Password"], ["authenticator", "Authenticator device"], ["both", "Both"]]} />
         <FieldError message={see.what} />
-        <Field label={t("Reason")} value={form.reason} set={(reason) => set({ ...form, reason })} maxLength={500} error={see.reason} />
+        <Field required label={t("Reason")} value={form.reason} set={(reason) => set({ ...form, reason })} maxLength={500} error={see.reason} />
       </div>
       <Note>
         {t("For a forgotten password or a lost device. After the second officer confirms, the old one stops working and the officer sets a new one with the own DSC within 24 hours. The reason is kept in the ledger: do not write a password in it. A lost DSC token is another change: the certificate file, above.")}

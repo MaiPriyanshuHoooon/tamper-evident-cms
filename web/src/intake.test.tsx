@@ -120,6 +120,13 @@ describe("intake screens", () => {
     html(<ItemEditor item={item} lock={{ kind: "pin", value: "" }} partA={[]} set={noop} setLock={noop} addPartA={noop} onSave={noop} problems={[]} />),
   ];
 
+  it("marks the mandatory fields, and the FIR only while no other reference is given", () => {
+    const marked = (name: string, page: string) => new RegExp(`class="[^"]*must"[^>]*>${name}`).test(page);
+    const only = html(<CaseDetails form={{ ...details, fir_no: "", fir_date: "", gd_no: "12" }} set={noop} officer="R. Sharma" docs={[]} addDoc={noop} />);
+    expect(["Unit", "Priority requested", "FIR number", "General Diary date", "Legal due date"].map((n) => marked(n, forms[1]))).toEqual([true, true, true, false, false]);
+    expect(["FIR number", "General Diary date"].map((n) => marked(n, only))).toEqual([false, true]);
+  });
+
   it("never has a file input or a DSC PIN field: files are picked in the signing program", () => {
     for (const page of forms) {
       expect(page).not.toContain('type="file"');

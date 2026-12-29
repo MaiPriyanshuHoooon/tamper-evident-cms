@@ -299,24 +299,26 @@ export function Hash({ value }: { value: string }) {
   );
 }
 
-export function Choice<V extends string>({ legend, name, options, value, onChange, hideLegend }: {
+export function Choice<V extends string>({ legend, name, options, value, onChange, hideLegend, required }: {
   legend: string;
   name: string;
   options: readonly (readonly [V, string])[];
   value: V | "";
   onChange: (v: V) => void;
   hideLegend?: boolean;
+  /** Puts the mark of a mandatory field at the legend. */
+  required?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useSlidingHighlight(box, value);
   return (
     <fieldset className="choice">
-      <legend className={hideLegend ? "sr-only" : undefined}>{legend}</legend>
+      <legend className={hideLegend ? "sr-only" : required ? "must" : undefined}>{legend}</legend>
       <div ref={box}>
         <span className="highlight" aria-hidden="true" />
         {options.map(([v, label]) => (
           <label key={v} className={v === value ? "on" : undefined}>
-            <input type="radio" name={name} value={v} checked={v === value} onChange={() => onChange(v)} />
+            <input type="radio" name={name} value={v} checked={v === value} required={required} onChange={() => onChange(v)} />
             {label}
           </label>
         ))}
