@@ -9,6 +9,7 @@ package api_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -34,6 +35,43 @@ func TestDraft_IsNotEvidenceAndMayBeIncomplete_FR_CASE_01(t *testing.T) {
 	}
 	if w.blocks() != blocks || w.count(`SELECT count(*) FROM cases`) != cases {
 		t.Error("a draft wrote to the ledger or to the case tables")
+	}
+}
+
+// Each step of New case hears what the signature would refuse, so no officer is sent back from the last step.
+func TestDraft_CheckRefusesWhatTheSignatureWould_FR_CASE_01(t *testing.T) {
+	w := newWorld(t)
+	w.register(caseA, uIO2, caseOpts{})
+	w.json(w.upload(uIO, "application/pdf", []byte("abc"), nil), &stored{}, "upload") // the file that the form names
+	blocks := w.blocks()
+	check := func(ref string, items bool, change func(c, item map[string]any)) *httptest.ResponseRecorder {
+		t.Helper()
+		body := draftOf(w, ref)
+		change(body["case"].(map[string]any), body["items"].([]any)[0].(map[string]any))
+		if !items {
+			delete(body, "items")
+		}
+		return w.call(uIO, "POST", "/api/drafts/check", body)
+	}
+	asIs := func(_, _ map[string]any) {}
+	noUnit := func(c, _ map[string]any) { c["unit"] = "-" }
+	badSeal := func(_, item map[string]any) { item["seal_no"] = "S 1" }
+	for _, items := range []bool{false, true} {
+		if rec := check(caseB, items, asIs); rec.Code != http.StatusOK {
+			t.Errorf("a right form, items %v: %d %q", items, rec.Code, rec.Body)
+		}
+		w.wantError(check(caseA, items, asIs), http.StatusConflict, "case_exists", "a reference that a case has")
+		w.wantError(check("0/2026", items, asIs), http.StatusUnprocessableEntity, "invalid", "a reference of another form")
+		w.wantError(check(caseB, items, noUnit), http.StatusUnprocessableEntity, "invalid", "a unit of one sign")
+	}
+	if rec := check(caseB, false, badSeal); rec.Code != http.StatusOK {
+		t.Errorf("the items are not judged with the case details: %d %q", rec.Code, rec.Body)
+	}
+	if rec := check(caseB, true, badSeal); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "Seal number") {
+		t.Errorf("a wrong seal number: %d %q", rec.Code, rec.Body)
+	}
+	if w.blocks() != blocks || w.drafts() != 0 {
+		t.Error("the check saved something")
 	}
 }
 

@@ -221,6 +221,10 @@ export function detailsFieldProblems(f: DetailsForm): Partial<Record<keyof Detai
   return out;
 }
 
+/** Before "Next", a message stands only at a field that was left with something wrong in it, not at an empty one. */
+export const atLeft = <K extends string>(problems: Partial<Record<K, string>>, form: Record<K, unknown>, left: ReadonlySet<string>) =>
+  Object.fromEntries(Object.entries(problems).filter(([key]) => left.has(key) && form[key as K] !== "")) as Partial<Record<K, string>>;
+
 export const detailsProblems = (f: DetailsForm) => [...new Set(Object.values(detailsFieldProblems(f)))];
 
 /** What is missing or wrong in one item, by the field to show it at. */
@@ -230,11 +234,11 @@ export function itemFieldProblems(i: ItemForm): Partial<Record<keyof ItemForm, s
   need(["seal_no", "seized_by", "seized_at", "seized_place"], t("Give the seal number, who seized the item, when and where."));
   if (isDevice(i.type)) need(["make", "model"], t("Give the make and model."));
   need(["power", "isolation"], t("Give the power state and how the item was isolated."));
-  if (i.seal_no && !sealForm.test(i.seal_no)) out.seal_no = t("A seal number may have only letters, digits and - / . _ with no spaces.");
+  if (i.seal_no && !sealForm.test(i.seal_no)) out.seal_no = t("A seal number may have only letters, digits and - / . _ with no spaces, for example S-12/2026.");
   for (const k of ["serial_no", "uin", "cloud_id", "iccid"] as const) if (!plain.test(i[k])) out[k] = t("A serial number, UIN, account ID or ICCID may have only plain letters, digits and signs.");
   if (i.imei && !imeiTaken(i.imei)) out.imei = t("The IMEI is 15 digits, and the last one is a check digit that must be right.");
   if (i.battery && !/^(100|[1-9]?[0-9])$/.test(i.battery)) out.battery = t("Battery level is a whole number from 0 to 100.");
-  if (i.mac && !macForm.test(i.mac)) out.mac = t("A MAC address is six pairs of 0 to 9 and A to F, separated by colons.");
+  if (i.mac && !macForm.test(i.mac)) out.mac = t("A MAC address is six pairs of 0 to 9 and A to F, separated by colons, for example 00:1A:2B:3C:4D:5E.");
   if (i.seized_at && !(Date.parse(`${i.seized_at}:00+05:30`) <= Date.now())) out.seized_at = t("Give a date and time that is not in the future.");
   checkTexts(i, ["seal_no", "seized_by", "seized_place", "make", "model", "colour", "serial_no", "uin", "cloud_id", "iccid", "damage"], out);
   if (i.photographs.length === 0) out.photographs = t("Attach at least one photograph.");

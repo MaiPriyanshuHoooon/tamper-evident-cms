@@ -230,16 +230,66 @@ func (a *actions) mayPrepare(ctx context.Context, tx *sql.Tx, sess *auth.Session
 	return signers, err
 }
 
-func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm) error {
-	if err := cases.CheckRef(f.CaseRef, a.now()); err != nil {
+// mayUseRef refuses a case reference of another form, or one that a case has.
+func (a *actions) mayUseRef(ctx context.Context, tx *sql.Tx, ref string) error {
+	if err := cases.CheckRef(ref, a.now()); err != nil {
 		return err
 	}
-	blocks, err := ledger.CaseBlocks(ctx, tx, f.CaseRef)
+	blocks, err := ledger.CaseBlocks(ctx, tx, ref)
 	if err != nil {
 		return err
 	}
 	if len(blocks) > 0 {
 		return caseExists
+	}
+	return nil
+}
+
+// checkForm tells the officer at each step of New case what the signature would refuse, by the same rules. It
+// saves nothing. Without items only the case and its documents are judged. A case sent again keeps its reference,
+// and its files are judged when it is prepared.
+func (a *actions) checkForm(w http.ResponseWriter, r *http.Request, sess *auth.Session) {
+	var f struct {
+		draftForm
+		Again bool `json:"again"`
+	}
+	if !readJSON(w, r, maxAction, &f) {
+		return
+	}
+	auditlog.About(r.Context(), "", caseNumbers(f.CaseRef)...)
+	err := readTx(r.Context(), a.cfg.DB, func(tx *sql.Tx) error {
+		if f.Items != nil {
+			data, err := json.Marshal(m{"case": f.Case, "documents": f.Documents, "items": f.Items})
+			if err != nil {
+				return err
+			}
+			if !f.Again {
+				return a.mayRegister(r.Context(), tx, sess, actionForm{CaseRef: f.CaseRef, Data: data})
+			}
+			_, err = cases.ParseData(data, a.now())
+			return err
+		}
+		if !f.Again {
+			if err := a.mayUseRef(r.Context(), tx, f.CaseRef); err != nil {
+				return err
+			}
+		}
+		if _, err := cases.ParseDetails(f.Case, a.now()); err != nil {
+			return err
+		}
+		_, err := cases.ParseDocuments(f.Documents)
+		return err
+	})
+	if err != nil {
+		refuse(w, err)
+		return
+	}
+	writeJSON(w, m{})
+}
+
+func (a *actions) mayRegister(ctx context.Context, tx *sql.Tx, sess *auth.Session, f actionForm) error {
+	if err := a.mayUseRef(ctx, tx, f.CaseRef); err != nil {
+		return err
 	}
 	d, err := cases.ParseData(f.Data, a.now())
 	if err != nil {

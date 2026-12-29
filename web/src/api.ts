@@ -526,6 +526,8 @@ export const stopUpload = (id: string) => request<object>("POST", `/api/uploads/
 
 /** Removes an own draft, with the device lock PINs it holds. */
 export const deleteDraft = (id: string) => request<unknown>("POST", `/api/drafts/${encodeURIComponent(id)}/delete`);
+/** Asks the server what the signature would refuse in the case details, and in the items when they are sent. */
+export const checkForm = (form: unknown) => request<object>("POST", "/api/drafts/check", form);
 export const createDraft = (draft: unknown) => request<{ id: string }>("POST", "/api/drafts", draft);
 export const saveDraft = (id: string, draft: unknown) => request<void>("PUT", `/api/drafts/${encodeURIComponent(id)}`, draft);
 /** The lock secret goes on its own, is encrypted by the server at once and never comes back (FR-ITEM-05). The

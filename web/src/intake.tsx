@@ -2,17 +2,17 @@
 // approved design yet: it is a plain list of what is signed, built from the
 // cards of steps 1 and 2.
 import { t } from "./text";
-import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
-import { createDraft, saveDraft, saveLock, type Me, type SignedDraft } from "./api";
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type InputHTMLAttributes } from "react";
+import { asApiError, checkForm, createDraft, saveDraft, saveLock, type Me, type SignedDraft } from "./api";
 import { formatDate, formatDateTime } from "./format";
 import { fileSize, PickFile, RemoveFile } from "./files";
 import { Icon } from "./icons";
 import { markSaved, markTyped } from "./leave";
 import {
-  detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemFieldProblems, itemProblems, newItem, nextMark, textProblem,
+  atLeft, detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemFieldProblems, itemProblems, newItem, nextMark, textProblem,
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
-import { ActionButton, type Outcome } from "./motion";
+import { ActionButton, useSlidingHighlight, type Outcome } from "./motion";
 import { documentName, incomplete, removeItem, stillToAttach, type Again, type Start } from "./reopen";
 import { failureText, SignButton, type Signable } from "./sign";
 import { Status } from "./status";
@@ -51,6 +51,16 @@ export function draftBody(details: DetailsForm, items: ItemForm[], docs: Doc[]) 
 export function registration(details: DetailsForm, items: ItemForm[], docs: Doc[], action: Start["action"] = "case.registered"): Signable {
   const { case_ref, ...data } = draftBody(details, items, docs);
   return { action, case_ref, data };
+}
+
+/** Notes the fields that the officer has left, by their data-field, for the messages before "Next". */
+function useLeft() {
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const onBlur = (ev: FocusEvent) => {
+    const key = (ev.target as HTMLElement).dataset.field;
+    if (key) setLeft((all) => (all.has(key) ? all : new Set(all).add(key)));
+  };
+  return { left, onBlur };
 }
 
 export function FieldError({ message }: { message?: string }) {
@@ -96,7 +106,8 @@ export function Problems({ list }: { list: string[] }) {
   );
 }
 
-export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, errors = {}, fixedRef }: {
+export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, errors = {}, fixedRef, onBlur }: {
+  onBlur?: (ev: FocusEvent) => void;
   /** The reference of a case that exists already cannot be changed. */
   fixedRef?: boolean;
   errors?: ReturnType<typeof detailsFieldProblems>;
@@ -107,12 +118,12 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
   addDoc: (d: Doc) => void;
   removeDoc?: (d: Doc) => void;
 }) {
-  const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }), error: errors[key] });
+  const field = (key: keyof DetailsForm) => ({ value: form[key], set: (v: string) => set({ [key]: v }), error: errors[key], "data-field": key });
   // The FIR is mandatory while neither of the other two is given; a number needs its date, and a date its number.
   const has = (ref: "fir" | "gd" | "order") => !!(form[`${ref}_no`] || form[`${ref}_date`]);
   const needs = (ref: "fir" | "gd" | "order") => has(ref) || (ref === "fir" && !has("gd") && !has("order"));
   return (
-    <div className="stack">
+    <div className="stack" onBlur={onBlur}>
         <Card title={t("Case information")}>
           <div className="form">
             <Field label={t("Case reference")} {...field("case_ref")} set={fixedRef ? undefined : field("case_ref").set} required placeholder={t("Number/year")} />
@@ -122,7 +133,7 @@ export function CaseDetails({ form, set, officer, docs, addDoc, removeDoc, error
             <Field label={t("Nature of offence")} {...field("offence")} required />
             <label className="field wide must">
               {t("Examination required, in order of importance")}
-              <textarea rows={3} required value={form.exam_required} onChange={(ev) => set({ exam_required: ev.target.value })} aria-invalid={errors.exam_required ? true : undefined} />
+              <textarea rows={3} required data-field="exam_required" value={form.exam_required} onChange={(ev) => set({ exam_required: ev.target.value })} aria-invalid={errors.exam_required ? true : undefined} />
               <FieldError message={errors.exam_required} />
             </label>
             <div className="field">
@@ -292,12 +303,15 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
   onSave: () => void;
   problems: string[];
 }) {
-  // Once "Save item" found something, each message stands at its field and follows what is typed.
-  const errors = problems.length ? itemFieldProblems(item) : {};
+  // A wrong value has its message when the field is left; after "Save item" the missing ones have theirs too.
+  const { left, onBlur } = useLeft();
+  const wrong = itemFieldProblems(item);
+  const errors = problems.length ? wrong : atLeft(wrong, item as unknown as Record<keyof ItemForm, unknown>, left);
   const field = (key: "make" | "model" | "colour" | "serial_no" | "imei" | "mac" | "uin" | "cloud_id" | "iccid" | "seal_no" | "seized_by" | "seized_at" | "seized_place" | "battery" | "damage") => ({
     value: item[key],
     set: (v: string) => set({ [key]: v }),
     error: errors[key],
+    "data-field": key,
   });
   const name = typeName(item.type);
   const out = (d: Doc) => removeDoc && <> <RemoveFile name={d.name} onRemove={() => removeDoc(d)} /></>;
@@ -308,7 +322,7 @@ export function ItemEditor({ item, lock, partA, uploaded = [], set, setLock, add
   return (
     <Card title={t("Item {mark} · {description}", { mark: item.mark, description: name })} note={t("Editing")}>
       <Problems list={problems} />
-      <form className="two-halves" onSubmit={submit} noValidate>
+      <form className="two-halves" onSubmit={submit} onBlur={onBlur} noValidate>
         <div>
           <h3>{t("Device details, for the court certificate")}</h3>
           <div className="form">
@@ -520,6 +534,22 @@ export function Review({ details, items, docs, officer, onEdit, action, blocked,
   );
 }
 
+function Kinds({ chosen, onChoose }: { chosen?: ItemType; onChoose: (type: ItemType) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useSlidingHighlight(box, chosen ?? "");
+  return (
+    <div className="tiles" ref={box}>
+      <span className="highlight" aria-hidden="true" />
+      {ITEM_TYPES.map(([type, name, icon]) => (
+        <button type="button" key={type} className={chosen === type ? "tile on" : "tile"} aria-pressed={chosen === type} onClick={() => onChoose(type)}>
+          <Icon name={icon} size={20} />
+          {t(name)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Whether the form holds anything that is lost when it is closed without saving. */
 export const isTyped = (details: DetailsForm, docs: Doc[], items: ItemForm[], editing: ItemForm | null) =>
   docs.length > 0 || items.length > 0 || editing !== null || Object.values(details).some((v) => v !== "");
@@ -640,13 +670,36 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   const wrong = start ? items.flatMap((i) => incomplete(i, docs, locks).map((problem) => t("Item {mark}: {label}", { mark: i.mark, label: problem }))) : [];
   const resent = start?.action === "case.resubmitted";
   const again = <AttachAgain files={files} onLeaveOut={(sha) => setLeftOut((all) => [...all, sha])} />;
-  const errors = checked ? detailsFieldProblems(details) : {};
+  // What the form holds now, and what the server refused of it. A change takes the refusal away.
+  const formKey = JSON.stringify(draftBody(details, draftItems, docs));
+  const latest = useRef(formKey);
+  latest.current = formKey;
+  const [refused, setRefused] = useState({ key: "", field: "", text: "" });
+  const [asking, setAsking] = useState(false);
+  const refusal = refused.key === formKey ? refused : undefined;
+  /** The page's own rules may miss something, so the server judges the form by the rules of the signature before it goes on. */
+  const goOn = async (to: 2 | 3) => {
+    const { items: listed, ...rest } = draftBody(details, items, docs);
+    setAsking(true);
+    try {
+      await checkForm({ ...rest, ...(to === 3 && { items: listed }), again: resent });
+      if (latest.current === formKey) setStep(to);
+    } catch (e) {
+      setRefused({ key: formKey, field: asApiError(e).code === "case_exists" ? "case_ref" : "", text: failureText(e) });
+    } finally {
+      setAsking(false);
+    }
+  };
+  const { left, onBlur } = useLeft();
+  const detailsWrong = detailsFieldProblems(details);
+  const errors = { ...(checked ? detailsWrong : atLeft(detailsWrong, { ...details }, left)), ...(refusal?.field && { [refusal.field]: refusal.text }) };
+  const refusedElsewhere = refusal && !refusal.field ? [refusal.text] : [];
   const filesWrong = fileProblems(docs);
   const next = () => {
     setChecked(true);
     if (detailsProblems(details).length === 0 && filesWrong.length === 0) {
       setProblems([]);
-      setStep(2);
+      return goOn(2);
     }
   };
   const edit = async (item: ItemForm) => {
@@ -680,14 +733,14 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
     <div data-unit className="whole">
       <PageHead title={step === 1 ? t("Case details") : step === 2 ? t("Evidence items") : t("Review and sign")}>
         {savedAt && !signed && <span>{t("Draft saved {time}", { time: savedAt })}</span>}
-        <SaveDraft signed={signed} act={save} resetKey={JSON.stringify(draftBody(details, draftItems, docs))} />
+        <SaveDraft signed={signed} act={save} resetKey={formKey} />
         {step === 1 ? (
-          <button type="button" className="btn primary" onClick={next}>{t("Next: evidence items")}</button>
+          <button type="button" className="btn primary" disabled={asking} onClick={next}>{t("Next: evidence items")}</button>
         ) : !signed && (
           <button type="button" className="btn" onClick={() => { setStep(step === 3 ? 2 : 1); setProblems([]); }}>{t("Back")}</button>
         )}
         {step === 2 && (
-          <button type="button" className="btn primary" disabled={items.length === 0 || editing !== null || filesWrong.length > 0} onClick={() => setStep(3)}>{t("Next: review and sign")}</button>
+          <button type="button" className="btn primary" disabled={asking || items.length === 0 || editing !== null || filesWrong.length > 0} onClick={() => goOn(3)}>{t("Next: review and sign")}</button>
         )}
       </PageHead>
       {resent && (start.returned.length > 0) && (
@@ -700,28 +753,20 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
       <div key={step} className={way}>
       {step === 1 && (
         <>
-          <Problems list={[...(Object.keys(errors).length > 0 ? [t("Correct the fields marked below.")] : []), ...filesWrong]} />
+          <Problems list={[...((checked || refusal?.field) && Object.keys(errors).length > 0 ? [t("Correct the fields marked below.")] : []), ...filesWrong, ...refusedElsewhere]} />
           <div className="stack">
             {again}
-            <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} removeDoc={removeDoc} errors={errors} fixedRef={resent} />
+            <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} removeDoc={removeDoc} errors={errors} fixedRef={resent} onBlur={onBlur} />
           </div>
         </>
       )}
       {step === 2 && (
         <div className="stack">
           <Card title={t("Add an item")} note={t("Choose the type")}>
-            <div className="tiles">
-              {ITEM_TYPES.map(([type, name, icon]) => (
-                <button type="button" key={type} className={editing?.type === type ? "tile on" : "tile"} aria-pressed={editing?.type === type}
-                  onClick={() => edit(newItem(type as ItemType, nextMark(items.map((i) => i.mark))))}>
-                  <Icon name={icon} size={20} />
-                  {t(name)}
-                </button>
-              ))}
-            </div>
+            <Kinds chosen={editing?.type} onChoose={(type) => edit(newItem(type, nextMark(items.map((i) => i.mark))))} />
           </Card>
           {again}
-          <Problems list={[...filesWrong, ...(editing ? [] : wrong)]} />
+          <Problems list={[...filesWrong, ...(editing ? [] : wrong), ...refusedElsewhere]} />
           <ItemsTable items={items} docs={docs} onEdit={edit} onRemove={signed ? undefined : remove} />
           {saveError && <Banner icon="warning" title={saveError.title}>{saveError.text}</Banner>}
           {editing && (

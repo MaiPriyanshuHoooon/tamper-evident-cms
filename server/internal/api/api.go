@@ -107,6 +107,7 @@ func Routes(cfg Config) []Route {
 		{Method: "POST", Path: "/api/users/changes/commit", Roles: userChangers, Handle: a.commitUserChange},
 		{Method: "POST", Path: "/api/files", Acting: true, Roles: []auth.Role{auth.IO, auth.LabManager, auth.Analyst}, Handle: up.upload},
 		{Method: "POST", Path: "/api/drafts", Roles: []auth.Role{auth.IO}, Handle: d.create},
+		{Method: "POST", Path: "/api/drafts/check", Roles: []auth.Role{auth.IO}, Handle: a.checkForm},
 		{Method: "PUT", Path: "/api/drafts/{id}", Roles: []auth.Role{auth.IO}, Handle: d.save},
 		{Method: "PUT", Path: "/api/drafts/{id}/items/{mark}/lock", Roles: []auth.Role{auth.IO}, Handle: d.lock},
 		{Method: "POST", Path: "/api/drafts/{id}/delete", Roles: []auth.Role{auth.IO}, Handle: d.remove},

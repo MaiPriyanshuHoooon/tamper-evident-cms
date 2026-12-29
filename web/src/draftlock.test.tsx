@@ -15,6 +15,10 @@ vi.mock("react", async (actual) => ({
     return [state.slots[i], (next: unknown) => (state.slots[i] = typeof next === "function" ? next(state.slots[i]) : next)];
   },
   useEffect: () => {},
+  useRef: (first: unknown) => {
+    const i = state.at++;
+    return (state.slots[i] ??= { current: first });
+  },
 }));
 
 type Found = ReactElement<Record<string, any>>;
@@ -59,13 +63,13 @@ describe("S2: a lock PIN saved with the draft", () => {
     };
     const click = (words: string) => one((e) => e.type === "button" && e.props.children === words).onClick();
 
-    click("Next: evidence items");
+    await click("Next: evidence items");
     await one((e) => e.type === ItemsTable).onEdit(item);
     one((e) => e.type === ItemEditor).setLock({ kind: "pin", value: "1234" });
     expect(await one((e) => e.type === SaveDraft).act()).toMatchObject({ ok: true });
     // The PIN field is empty now; the officer saves the item and goes on to sign.
     await one((e) => e.type === ItemEditor).onSave();
-    click("Next: review and sign");
+    await click("Next: review and sign");
     expect(one((e) => e.type === Review).draft).toEqual({ id: "d1", locks: { A: "ref-7" } });
   });
 });

@@ -188,6 +188,12 @@ func routeTable() []routeRow {
 			}},
 		{route: "POST /api/drafts", roles: []auth.Role{auth.IO},
 			own: func(w *world, _ string) shot { return sendJSON(w.t, "POST", "/api/drafts", draftOf(w, "78/2026")) }},
+		{route: "POST /api/drafts/check", roles: []auth.Role{auth.IO},
+			own: func(w *world, _ string) shot {
+				form := draftOf(w, "78/2026")
+				delete(form, "items") // the first step: the case only
+				return sendJSON(w.t, "POST", "/api/drafts/check", form)
+			}},
 		{route: "PUT /api/drafts/{id}", roles: []auth.Role{auth.IO},
 			own: draftPut(self, made, false), other: draftPut(io2, made, false)},
 		{route: "PUT /api/drafts/{id}/items/{mark}/lock", roles: []auth.Role{auth.IO},

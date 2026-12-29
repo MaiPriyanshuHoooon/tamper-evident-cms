@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Receiving, Returning } from "./api";
 import { CaseDetails, fileProblems, isTyped, ItemEditor, ItemsTable, LockField, NewCaseScreen } from "./intake";
-import { detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, itemData, itemFieldProblems, itemProblems, newItem, nextMark, type DetailsForm, type ItemForm } from "./intakeData";
+import { atLeft, detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, itemData, itemFieldProblems, itemProblems, newItem, nextMark, type DetailsForm, type ItemForm } from "./intakeData";
 import { EMPTY_RECEIPT, receiveData, ReceiveView, returnData, ReturnView, seenDiffers, type Receipt } from "./signing";
 
 const noop = () => {};
@@ -200,5 +200,12 @@ describe("a broken seal with the right number (F4.21)", () => {
     const page = renderToString(<ReceiveView data={receiving} seen={seen} onSeen={() => {}} />);
     expect(page).toContain("waits until the Lab Manager decides");
     expect(page).not.toContain("Do not receive this item");
+  });
+});
+
+describe("a field that was left (F5.37)", () => {
+  it("has its message only when it holds something wrong", () => {
+    const form = { ...EMPTY_DETAILS, case_ref: "318-2026", unit: "-" };
+    expect(Object.keys(atLeft(detailsFieldProblems(form), { ...form }, new Set(["case_ref", "offence"])))).toEqual(["case_ref"]);
   });
 });
