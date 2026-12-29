@@ -201,7 +201,7 @@ The screens show the records of the system. The dashboards list every case you m
 
 **Back and forward.** On a page that was opened from another one, the arrow beside the heading takes you back. After that, an arrow to the right takes you forward again.
 
-**Settings.** At the end of the menu.
+**Settings.** At the bottom of the menu.
 - Your account, to read. Two other officers change it.
 - A new password or authenticator device, with your DSC token. You then sign in again.
 - Theme: light, dark, or as this computer. Less motion. These stay in this browser.

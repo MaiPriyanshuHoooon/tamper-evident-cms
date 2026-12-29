@@ -92,3 +92,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 96 | [One picture until the next is ready](96-one-picture-until-the-next-is-ready.md) | F5.29 |
 | 97 | [What an animation leaves behind](97-what-an-animation-leaves-behind.md) | F5.31 |
 | 98 | [Growing a fingerprint](98-growing-a-fingerprint.md) | F5.33 |
+| 99 | [Measure before you speed up](99-measure-before-you-speed-up.md) | F5.34 |

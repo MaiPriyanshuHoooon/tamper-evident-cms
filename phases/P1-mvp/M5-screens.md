@@ -49,10 +49,12 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.31 | No cross-fade: a page builds from the left and its numbers count up; no border lines | — | Recorded frame by frame: no frame with two pages in it | the same commit |
 | ✅ | F5.32 | A filter in the heading of every column, instead of the drop-downs above the table | — | Opened in the demo: date, words and text; a hidden row with a problem is told | `feat(web): a filter in the heading of every column` |
 | ✅ | F5.33 | A fingerprint of points behind the sign-in, with a wave and the codes of its places | — | Seen on both servers, light, dark, narrow and with less motion | `feat(web): a fingerprint of points with a wave behind the sign-in` |
+| ✅ | F5.34 | No line around a selected field, Settings at the bottom of the menu, and faster pages | — | No control on six pages gets a line; a page stands within about 0.4 seconds, also with 1,000 cases on a computer four times slower | `feat(web): no line around what is selected, and Settings at the bottom of the menu`, `perf(web): pages settle in under half the time, filters are read once for a list, and the sign-in picture waits for the form` |
 
 ## Module review
 - Code review: 2026-12-24, all 24 findings fixed ([record](../../docs/08-reviews/M5-screens.md))
 - F5.10 to F5.20 were added later and were reviewed and audited together: blocking findings, fixed ([record](../../docs/08-reviews/added-features.md))
+- F5.21 to F5.33: code review 2026-12-29, 3 blocking findings, fixed ([record](../../docs/08-reviews/M5-look-and-search.md))
 - Security audit: passed 2026-12-24, no blocking finding; its 8 smaller ones fixed
 
 ## Notes

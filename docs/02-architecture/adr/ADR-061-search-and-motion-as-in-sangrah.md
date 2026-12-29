@@ -17,7 +17,12 @@
 - **The size of the page** is no longer a setting: the browser has its own (Ctrl + and Ctrl −).
 - **No new dependency.**
 
+**Changed the same day, on Priyanshu's word (F5.34):**
+- The selected field has no line around it. Links and buttons get a soft tint when they are reached with the Tab key.
+- The motion is less than half as long: a page stands within about 0.4 seconds instead of up to 0.96.
+
 ## Consequences
+- The place of the keyboard is harder to see in a field than before: only the cursor shows it. If the laboratory has officers who need more, the line can come back as a choice in Settings.
 - A new text on a page is found only after `pagewords.json` was collected again. Words on the open page are always found.
 - A browser without `sibling-index()` shows the parts together, not one after the other.
 - SANGRAH's keys 1 to 9 for the pages are left out: one key pressed by accident would change the page.

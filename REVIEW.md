@@ -12,7 +12,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 
 - **Phase / module:** end phase. Everything that can be built and checked here is done: all modules reviewed and audited, the acceptance run, the load test and the 10 GB file passed (2026-12-26)
 - **Last feature done:** M2 F2.9 (all of M2 built); M9 F9.5; M6 F6.17 and F6.18 (all of M6 built); M5 F5.5 (all of M5 built); M11 F11.1 and F11.2; M10 F10.1, F10.2 and F10.3; M5 F5.6; M8 F8.3 to F8.6 (all of M8 built); M6 F6.14, F6.11, F6.12 (all of M6 built); M6 F6.15 and M5 F5.3; M8 F8.1, F8.2, F8.7 and the server part of F8.3; M9 F9.2 and M7 F7.5; M7 F7.4 and F7.7; M6 F6.16; M7 F7.1 to F7.3; M6 F6.7, F6.10, F6.13, F6.8, F6.9; M5 F5.9; M6 F6.6; M5 F5.7 (with F5.1, F5.2, F5.4, F5.8); M6 F6.3, F6.4, F6.5; M1 F1.7; M5 F5.5 (all but the full trial installation); M6 F6.2; M4 F4.14, F4.15, F4.16; part of the screens (M5 F5.3)
-- **Newest:** Priyanshu went through every role in the demo. The bell, search with Ctrl K, Settings, filters, even cards and new Help are built (F5.24 to F5.29, 2026-12-29, ADR-060). The sign-in animation is chosen: the wave through a fingerprint of points (F5.33). F5.30 and F5.31 (2026-12-29, ADR-061): search as in SANGRAH, no cross-fade, no border lines. F5.32: a filter in the heading of every column. F5.21 to F5.33 have had no code review or security audit yet.
+- **Newest:** Priyanshu went through every role in the demo. The bell, search with Ctrl K, Settings, filters, even cards and new Help are built (F5.24 to F5.29, 2026-12-29, ADR-060). The sign-in animation is chosen: the wave through a fingerprint of points (F5.33). F5.34: no line around a selected field, Settings at the bottom, faster pages. F5.30 and F5.31 (2026-12-29, ADR-061): search as in SANGRAH, no cross-fade, no border lines. F5.32: a filter in the heading of every column. F5.21 to F5.33 have had no code review or security audit yet.
 - **Next:** nothing to build. The validation record is not made yet for the last commit: `make validation-record`, about 45 minutes. The pictures of the MVP run are in `docs/09-mvp-run/`. Left, and only for Priyanshu or the organisation: F9.4 installation on clean machines, a real DSC token and a Windows computer, the validation record signed on paper (F10.4), F10.5 the trial, E.6 version 1.0, E.7 the review of this file.
 - **Blocked on:** nothing. D-8 (signing program) was accepted under the general approval of 2026-12-22; F2.5 has started with the token layer, `server/internal/token`.
 - **Environment:** Docker client is installed but no Docker daemon runs here; PostgreSQL 16 is installed locally (`/usr/lib/postgresql/16/bin`) and is used for tests.
@@ -92,6 +92,14 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Check this:** the one or two things most likely to be wrong
 - **Not done / uncertain:** …
 -->
+
+### [ ] M5 · F5.34 — `perf(web): pages settle in under half the time, filters are read once for a list, and the sign-in picture waits for the form`, `feat(web): no line around what is selected, and Settings at the bottom of the menu`
+- **Built:** on Priyanshu's word: no border on a selected field or button, Settings at the bottom of the left panel, and less waiting after a click. SRS IDs: NFR-USE-01
+- **Read first:** `web/src/ui.tsx` (`Table`), `web/src/styles.css` (`.arriving`, `:focus-visible`), `web/src/motion.tsx`
+- **Try it:** click through the menu; select a field; sign out
+- **Tests:** `cd web && npx vitest run` → 635 passed, 0 failed. Measured in a hidden browser: a page stood after 0.48 to 0.96 seconds before, 0.37 to 0.42 now; no line on any control of six pages
+- **Check this:** in a field only the cursor shows the place of the keyboard. An officer who sees badly may want the line back
+- **Uncertain:** on a nearly empty battery Brave drew every page at 30 pictures a second, also an empty one; on mains power 60. Not tried on a computer of the laboratory
 
 ### [ ] M5 · F5.33 — `feat(web): a fingerprint of points with a wave behind the sign-in`
 - **Built:** Priyanshu's choice for the picture behind the sign-in card, on both servers. The codes are the real SHA-256 of the ridges at six places. It replaces the tree of the ledger. SRS IDs: none (ui-spec §6)
@@ -1298,6 +1306,10 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 ## Module reviews
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
+
+### [ ] M5 F5.21 to F5.33 (look, search, filters) — code review: three blocking findings, fixed; security audit: running (2026-12-29)
+- **Blocking:** a filter could hide a case on hold without a word, and three lists of the Team Lead did not get the hold from the server at all; a table printed with a filter did not say so; words of the search stayed for the next officer.
+- **Full record:** [`docs/08-reviews/M5-look-and-search.md`](docs/08-reviews/M5-look-and-search.md)
 
 ### [ ] Whole system (E.3) — code review: passed; security audit: two blocking findings, fixed (2026-12-26)
 - **Blocking:** E1 and E2 together: a command hidden in a maintenance window could weaken the add-only protection of `sign_ins` and `files` unseen.

@@ -118,6 +118,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.31 | No cross-fade: a page builds from the left and its numbers count up; no border lines | [F5.31-a-page-builds-from-the-left.md](P1-mvp/M5-screens/F5.31-a-page-builds-from-the-left.md) |
 | ✅ | F5.32 | A filter in the heading of every column, instead of the drop-downs above the table | [F5.32-a-filter-in-every-heading.md](P1-mvp/M5-screens/F5.32-a-filter-in-every-heading.md) |
 | ✅ | F5.33 | A fingerprint of points behind the sign-in, with a wave and the codes of its places | [F5.33-a-wave-through-a-fingerprint.md](P1-mvp/M5-screens/F5.33-a-wave-through-a-fingerprint.md) |
+| ✅ | F5.34 | No line around a selected field, Settings at the bottom of the menu, and faster pages | [F5.34-faster-pages.md](P1-mvp/M5-screens/F5.34-faster-pages.md) |
 
 ## P1-mvp / M6-auditor
 
