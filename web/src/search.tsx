@@ -69,6 +69,7 @@ export function SearchResults({ data, words = "", onPage }: { data: Found; words
           rows={data.cases}
           rowKey={(c) => c.case_ref}
           alert={(c) => c.on_hold}
+          more={pages > 1}
           columns={[
             { head: t("Case"), cell: (c) => <a className="mono" href={href("custody", c.case_ref)}><Marked text={c.case_ref} words={words} /></a> },
             { head: t("Title"), cell: (c) => <strong><Marked text={c.title} words={words} /></strong> },

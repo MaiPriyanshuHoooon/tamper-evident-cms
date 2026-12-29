@@ -212,7 +212,7 @@ The screens show the records of the system. The dashboards list every case you m
 - a column of numbers: from and to;
 - any other column: a word that it contains. Where the same few words come back, such as a status, you can also tick them.
 
-Select **Done**, or click beside the panel. A blue funnel means that the column is filtered. Filters of several columns work together. The line above the table says how many rows are shown and whether a row with a problem is hidden. **Clear all filters** brings every row back. In the lists of the Auditor that load in parts, the filter sees only the rows loaded so far, and says so.
+Select **Done**, or click beside the panel. A blue funnel means that the column is filtered. Filters of several columns work together. The line above the table says how many rows are shown and whether a row with a problem is hidden. **Clear all filters** brings every row back. A list with several pages filters only the page that is open, and says so. A printed table also says how many rows are shown.
 
 **A signing window that you closed.** Select **Window closed? Stop waiting** at the foot of the page. Nothing is signed, and the button can be used again.
 

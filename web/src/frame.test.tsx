@@ -12,7 +12,7 @@ import { resolve } from "./pages";
 import { SCREENS } from "./screens";
 import type { Rule } from "./colfilter";
 import { Status } from "./status";
-import { filtersOf, narrowed, Table } from "./ui";
+import { filtersOf, FilterNote, narrowed, Table } from "./ui";
 
 const me = (role: Role, more: Partial<Me> = {}): Me => ({ user_id: "u", name: "N", role, ...more });
 const text = (node: React.ReactNode) => renderToString(<>{node}</>).replaceAll("<!-- -->", "");
@@ -115,6 +115,17 @@ describe("the filter in the heading of a column (F5.32)", () => {
   it("joins the columns, and an empty rule hides nothing", () => {
     expect(left({ Title: { text: "phone" }, Status: { picked: ["Open"] }, No: { from: "2" } })).toEqual([3]);
     expect(left({ Title: { text: " " }, Status: { picked: [] } })).toEqual([1, 2, 3, 4]);
+  });
+
+  it("tells of a hidden row with a problem, on the screen and on paper", () => {
+    const note = (rules: Record<string, Rule>, more?: boolean) => text(
+      <FilterNote all={rows} rows={narrowed(rows, columns, rules, can)} bad={(r) => r.status === "Closed"} more={more} onClear={() => {}} />);
+    const hidden = note({ Title: { text: "phone" } });
+    expect(hidden).toContain("2 of 4 rows shown.");
+    expect(hidden).toContain("<strong>1 row with a problem is hidden.</strong>");
+    expect(hidden.replace(/<button.*?<\/button>/, "")).not.toContain("no-print");
+    expect(note({ Status: { picked: ["Closed"] } })).not.toContain("hidden");
+    expect(note({ Status: { picked: ["Closed"] } }, true)).toContain("Only the rows on this page are filtered.");
   });
 });
 

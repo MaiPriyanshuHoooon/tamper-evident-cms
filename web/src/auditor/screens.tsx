@@ -241,7 +241,7 @@ export function LedgerView({ state, blocks, onOlder }: { state: State; blocks: B
       <Card title={t("Blocks, the newest first")} note={t("Each block holds the code of the block before it")}>
         <Table
           label={t("Ledger blocks")}
-          older={!!onOlder && blocks.length > 0 && blocks[blocks.length - 1]!.n > 1}
+          more={!!onOlder && blocks.length > 0 && blocks[blocks.length - 1]!.n > 1}
           rows={blocks}
           rowKey={(b) => String(b.n)}
           problem={(b) => !b.received}
@@ -301,7 +301,7 @@ export function AlertsView({ alerts, incidents = [], onOlder }: {
       <Card title={t("Alerts, the newest first")}>
         <Table
           label={t("Alerts")}
-          older={!!onOlder}
+          more={!!onOlder}
           rows={alerts}
           rowKey={(a) => String(a.no)}
           alert={() => true}
@@ -368,7 +368,7 @@ export function NoticesView({ notices, changes, onOlder }: { notices: Notice[]; 
       <Card title={t("Database notices")} note={t("Expected database work of an administrator, the newest first. No alert was raised.")}>
         <Table
           label={t("Database notices")}
-          older={!!onOlder}
+          more={!!onOlder}
           rows={notices}
           rowKey={(n) => String(n.id)}
           empty={t("No notices.")}
@@ -627,7 +627,7 @@ export function AuditLogView({ entries, filters = NO_FILTERS, onFilter, onOlder 
         <Card title={t("Entries, the newest first")}>
           <Table
             label={t("Audit log")}
-            older={!!onOlder}
+            more={!!onOlder}
             rows={entries}
             rowKey={(e) => String(e.no)}
             alert={(e) => e.result !== "ok"}

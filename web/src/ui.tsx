@@ -213,7 +213,22 @@ export const narrowed = <T,>(rows: T[], columns: Column<T>[], rules: Record<stri
 export const filtersOf = <T,>(rows: T[], columns: Column<T>[]): Record<string, Filterable | null> =>
   Object.fromEntries(columns.map((c) => [c.head, filterable(rows.map((r) => textOf(c.cell(r)).trim()), rows.every((r) => isPress(c.cell(r))), c.filter && rows.flatMap((r) => wordsIn("", c.filter!(r))))]));
 
-export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, empty, fixed, older }: {
+/** What a filter leaves out, also on paper: a row on hold or with a problem is never hidden without a word. */
+export function FilterNote<T>({ all, rows, bad, more, onClear }: { all: T[]; rows: T[]; bad: (row: T) => boolean; more?: boolean; onClear: () => void }) {
+  const away = all.filter((r) => bad(r) && !rows.includes(r)).length;
+  return (
+    <div className="table-filters">
+      <span role="status">
+        {t("{n} of {total} rows shown.", { n: rows.length, total: all.length })}{" "}
+        {more && <>{t("Only the rows on this page are filtered.")}{" "}</>}
+        {away > 0 && <strong>{t(away === 1 ? "{n} row with a problem is hidden." : "{n} rows with a problem are hidden.", { n: away })}</strong>}
+      </span>
+      <button type="button" className="link no-print" onClick={onClear}>{t("Clear all filters")}</button>
+    </div>
+  );
+}
+
+export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, empty, fixed, more }: {
   label: string;
   columns: Column<T>[];
   rows: T[];
@@ -224,15 +239,12 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
   empty: string;
   /** Columns of the same width, so that two tables under each other stand in line. */
   fixed?: boolean;
-  /** Older rows are still on the server: a filter sees only the rows that are here, and says so. */
-  older?: boolean;
+  /** There are more rows on other pages: a filter sees only the rows of this one, and says so. */
+  more?: boolean;
 }) {
   const [rules, setRules] = useState<Record<string, Rule>>({});
   const can = filtersOf(all, columns);
   const rows = Object.values(rules).some(active) ? narrowed(all, columns, rules, can) : all;
-  // A row on hold or with a problem is never hidden without a word.
-  const away = all.length - rows.length;
-  const badAway = away > 0 ? all.filter((r) => (alert?.(r) || problem?.(r)) && !rows.includes(r)).length : 0;
   // A long table is drawn in parts, so that the page answers at once. A row on hold or with a problem is never left out.
   const [limit, setLimit] = useState(MAX_ROWS);
   const shown = rows.filter((row, i) => i < limit || alert?.(row) || problem?.(row));
@@ -240,16 +252,7 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
   if (all.length === 0) return <p className="empty">{empty}</p>;
   return (
     <>
-      {Object.values(rules).some(active) && (
-        <div className="table-filters no-print">
-          <span role="status">
-            {t("{n} of {total} rows shown.", { n: rows.length, total: all.length })}{" "}
-            {older && <>{t("Only the rows loaded so far are filtered. Load older ones below the table.")}{" "}</>}
-            {badAway > 0 && <strong>{t(badAway === 1 ? "{n} row with a problem is hidden." : "{n} rows with a problem are hidden.", { n: badAway })}</strong>}
-          </span>
-          <button type="button" className="link" onClick={() => setRules({})}>{t("Clear all filters")}</button>
-        </div>
-      )}
+      {Object.values(rules).some(active) && <FilterNote all={all} rows={rows} bad={(r) => !!(alert?.(r) || problem?.(r))} more={more} onClear={() => setRules({})} />}
       <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
         <table className={fixed ? "fixed" : undefined}>
           <thead>
