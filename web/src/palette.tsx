@@ -69,8 +69,9 @@ export function localHits(me: Me, words: string): Hit[] {
 const follow = (h: Hit, words: string) => {
   if (h.run) return h.run();
   if (h.at) return show(h.at, words);
+  const from = parseHash(window.location.hash).page;
   window.location.hash = h.to!;
-  if (h.then) showOnNextPage(h.then, words);
+  if (h.then) showOnNextPage(h.then, words, from === parseHash(h.to!).page);
 };
 
 /** On Find cases, under the cases: where the words stand in the program itself. */
@@ -122,9 +123,6 @@ export function Palette({ me, accountsOnly, onSignOut }: { me: Me; accountsOnly?
   const searches = !accountsOnly && entries(me.role, me.acting?.role).some((e) => e.page === "search");
   const open = () => {
     if (isSigning() || box.current?.open) return;
-    setWords("");
-    setCases({ words: "", hits: [] });
-    setChosen(0);
     box.current?.showModal();
   };
   useEffect(() => {
@@ -169,6 +167,12 @@ export function Palette({ me, accountsOnly, onSignOut }: { me: Me; accountsOnly?
   const actions = all.filter((h) => fits(h.title, words));
   const hits = [...places, ...local.filter((h) => h.group === "Pages"), ...actions, ...found, ...local.filter((h) => h.group !== "Pages")];
   const at = Math.min(chosen, Math.max(0, hits.length - 1));
+  // Nothing typed or found is kept in the closed window: it may name a case or a person.
+  const forget = () => {
+    setWords("");
+    setCases({ words: "", hits: [] });
+    setChosen(0);
+  };
   const go = (h?: Hit) => {
     if (!h) return;
     box.current?.close();
@@ -201,7 +205,7 @@ export function Palette({ me, accountsOnly, onSignOut }: { me: Me; accountsOnly?
       <button type="button" className={searches ? "find-anywhere short" : "find-anywhere"} onClick={open} aria-label={searches ? t("Search anything") : undefined} title={searches ? t("Search anything") : undefined} aria-keyshortcuts="Control+K Meta+K">
         <Icon name="search" size={17} />{!searches && <span>{t("Search anything")}</span>}<kbd>{KEYS}</kbd>
       </button>
-      <dialog ref={box} className="palette" aria-label={t("Search")}
+      <dialog ref={box} className="palette" aria-label={t("Search")} onClose={forget}
         onClick={(ev) => ev.target === box.current && box.current?.close()}
         onKeyDown={(ev) => {
           if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -209,7 +213,8 @@ export function Palette({ me, accountsOnly, onSignOut }: { me: Me; accountsOnly?
             if (hits.length) move(ev.key === "ArrowDown" ? 1 : -1);
           } else if (ev.key === "Enter" && !ev.nativeEvent.isComposing && !(ev.target as Element).closest("button")) {
             ev.preventDefault();
-            go(hits[at]);
+            // The cases still belong to the words before: Enter would open a case that was not asked for.
+            if (!(waits && hits[at]?.group === "Cases")) go(hits[at]);
           } else if (ev.key === "Escape" && words) {
             // The first Escape clears, the second closes.
             ev.preventDefault();

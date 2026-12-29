@@ -8,7 +8,7 @@ export interface Place { text: string; under?: string; at: Element }
 const PIECE = "tr, .kpis > div, .pair, li, h1, h2, h3, p, dt, dd, legend, label, button, a";
 const MOST_LETTERS = 140;
 
-/** The pieces of the open page that hold every word, in the order of the page. */
+/** The pieces of the open page that hold every word, in the order of the page. A revealed PIN is not read. */
 export function placesOn(words: string): Place[] {
   if (!words.trim()) return [];
   const root = document.getElementById("content");
@@ -17,7 +17,7 @@ export function placesOn(words: string): Place[] {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const text = walk.currentNode.nodeValue!.trim(), parent = walk.currentNode.parentElement!;
-    if (!text || parent.closest("dialog, select, .sr-only")) continue;
+    if (!text || parent.closest("dialog, select, .sr-only, .secret")) continue;
     const piece = parent.closest("tr, .kpis > div") ?? parent.closest(PIECE) ?? parent;
     pieces.set(piece, [...(pieces.get(piece) ?? []), text]);
   }
@@ -51,11 +51,11 @@ export function show(at: Element, words: string) {
 
 const TRY_MS = 120, GIVE_UP_MS = 4000;
 
-/** After a change of page: waits until the new page is there and holds the text, then shows it. */
-export function showOnNextPage(text: string, words: string) {
+/** After a change of page: waits until the new page is there and holds the text, then shows it. `same`: another place of the open page. */
+export function showOnNextPage(text: string, words: string, same: boolean) {
   const before = document.querySelector("#content h1"), hash = window.location.hash, end = Date.now() + GIVE_UP_MS;
   const timer = setInterval(() => {
-    const left = !before?.isConnected || document.querySelector("#content h1")?.textContent !== before.textContent;
+    const left = same || !before?.isConnected || document.querySelector("#content h1")?.textContent !== before.textContent;
     const place = left ? placesOn(text)[0] : undefined;
     if (place) show(place.at, words);
     if (place || Date.now() > end || window.location.hash !== hash) clearInterval(timer);
