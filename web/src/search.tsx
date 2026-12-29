@@ -47,7 +47,8 @@ export function setWords(words: string) {
 }
 export const useWords = () => useSyncExternalStore(watch, () => atTop, () => atTop);
 
-const PAUSE_MS = 180;
+/** The server records each search, so a word is asked for once, not at every letter. */
+export const PAUSE_MS = 350;
 
 /** The words that were looked for, marked where they stand in the text. */
 export function Marked({ text, words }: { text: string; words: string }): ReactNode {

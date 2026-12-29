@@ -13,7 +13,7 @@ import { entries, HELP, homePage, href, parseHash, SETTINGS, type PageId } from 
 import { placesOn, show, showOnNextPage } from "./onpage";
 import PAGE_WORDS from "./pagewords.json";
 import { failureText } from "./sign";
-import { Marked, searchPath, setWords as setTopWords, useWords, type Found } from "./search";
+import { Marked, PAUSE_MS, searchPath, setWords as setTopWords, useWords, type Found } from "./search";
 import { switchTheme } from "./theme";
 import { Card } from "./ui";
 
@@ -35,7 +35,6 @@ const toCases = () => {
   if (window.location.hash !== href("search")) window.location.hash = href("search");
 };
 
-const PAUSE_MS = 180;
 const MOST = 6;
 /** Of one page, so that one page does not fill the list. */
 const EACH = 3;
