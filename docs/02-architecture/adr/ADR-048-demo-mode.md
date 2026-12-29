@@ -13,6 +13,7 @@ A person who wants to see the system needs two servers, two databases, certifica
 - It refuses to start where an installation's folders exist, and removes only a folder that carries its own mark.
 - A demo page of its own holds the tokens and shows the codes.
 - The band "DEMO" is put into the demo's own copy of the built pages and into the signing window. The web app and the servers have no demo setting.
+- The band has the button **Fill with demo details** (F10.10, 2026-12-30). Its script is part of the demo's program and is put into the demo's copy of the pages only. The demo's signing program picks the made-up file through its own window, as an officer would.
 
 ## Consequences
 - The demo cannot show a real token or the signing program's installation.

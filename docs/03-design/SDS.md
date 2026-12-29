@@ -961,6 +961,7 @@ Each action makes exactly one block. One signature covers everything on the scre
 | `POST /api/uploads?case=`, `POST /api/uploads/{id}/part?offset=`, `POST /api/uploads/{id}/finish`, `POST /api/uploads/{id}/stop` | IO, Lab Manager, Analyst | A large file in parts of 8 MiB (ADR-050). Start takes `{name, size, sha256, type}` and gives `{id, received, part_size}`, or `{sha256, alg}` when the server already has this file from this officer. Finish gives what `POST /api/files` gives |
 | `POST /api/files` | IO, Lab Manager, Analyst | Form with `file` and, after it, an optional `sha256`; a file that does not match is not stored. At most 20 GiB and one hour |
 | `POST /api/drafts`, `PUT /api/drafts/{id}`, `PUT …/items/{mark}/lock` | IO | Own drafts; the lock secret is never sent back |
+| `POST /api/drafts/check` | IO | Judges a form by the rules of `prepare` and saves nothing. Without `items` only the case, its documents and a new reference are judged; `again` for a case sent again |
 | `POST /api/drafts/{id}/delete` | IO | Own draft, removed with its lock secrets. No ledger block; in the audit log |
 | `GET /api/drafts`, `GET /api/drafts/{id}` | IO | Own drafts, to open one again; only the marks whose lock secret is held |
 | `GET /api/dashboard` | IO, Lab Manager, Team Lead, Analyst | The lists of the signed-in role |

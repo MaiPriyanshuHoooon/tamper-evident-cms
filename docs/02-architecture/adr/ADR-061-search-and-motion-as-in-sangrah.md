@@ -21,6 +21,9 @@
 - The selected field has no line around it. Links and buttons get a soft tint when they are reached with the Tab key.
 - The motion is less than half as long: a page stands within about 0.4 seconds instead of up to 0.96.
 
+**Changed on 2026-12-30, on Priyanshu's word (F5.37):**
+- The motion has the times of SANGRAH again: 420 ms for a part, 35 ms between two, 900 ms for a number, 560 ms for a sliding highlight. The direction, from the left, stays ours.
+
 ## Consequences
 - The place of the keyboard is harder to see in a field than before: only the cursor shows it. If the laboratory has officers who need more, the line can come back as a choice in Settings.
 - A new text on a page is found only after `pagewords.json` was collected again. Words on the open page are always found.

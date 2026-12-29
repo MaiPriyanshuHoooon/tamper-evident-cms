@@ -40,6 +40,18 @@ Case 904 was changed on purpose: the demo wrote into the database, past the syst
 
 A yellow band on every page says that this is a demo.
 
+## Fill a page with one click
+1. Open a page, for example **New case**.
+2. Press **Fill with demo details** in the yellow band. It types made-up details into every empty field, makes the choices and attaches made-up files.
+3. Look at the page. Then press **Next**, **Save item** or **Sign** yourself. The button signs nothing.
+
+- What you typed yourself stays.
+- For **Evidence items** it chooses a phone. For another kind, choose the kind first and then press the button.
+- It does not fill **Return for changes** in a review, because that is the other way out of the page.
+- A made-up new officer can be proposed and confirmed, but has no token on the demo's page and cannot sign in.
+
+**A whole case, in this order:** `demo-io` New case · `demo-manager` Incoming cases · `demo-lead` Assign items · `demo-analyst` receive, read the image, report · `demo-lead` Technical review · `demo-manager` Final review · `demo-analyst` re-seal · `demo-io` Items to collect.
+
 ## Stop it
 1. Type `make demo-stop` in the folder of the repository.
 2. This stops everything and removes the demo's own folder, `/tmp/cms-demo-<your user number>`. Nothing else is removed.

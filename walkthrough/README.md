@@ -121,6 +121,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.34 | No line around a selected field, Settings at the bottom of the menu, and faster pages | [F5.34-faster-pages.md](P1-mvp/M5-screens/F5.34-faster-pages.md) |
 | ✅ | F5.35 | New case refuses at each step what the signature would refuse; a red star at mandatory fields; full colour of a chosen button; Sign out as a button above Settings | [F5.35-checks-at-each-step.md](P1-mvp/M5-screens/F5.35-checks-at-each-step.md) |
 | ✅ | F5.36 | Trigram indexes for the search of cases (ADR-062) | [F5.36-trigram-index.md](P1-mvp/M5-screens/F5.36-trigram-index.md) |
+| ✅ | F5.37 | The server judges each step of New case; a wrong field says its format when it is left; Sign out like Settings; sliding blue; plain cursor in the search; times of SANGRAH | [F5.37-the-server-judges-each-step.md](P1-mvp/M5-screens/F5.37-the-server-judges-each-step.md) |
 
 ## P1-mvp / M6-auditor
 
@@ -173,6 +174,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F10.7 | An acting officer can start the same day, and the Lab Manager can correct an acceptance that an acting officer signed (Q28) | [F10.7-same-day-and-correction.md](P2-court-and-pilot/M10-pilot-readiness/F10.7-same-day-and-correction.md) |
 | ✅ | F10.8 | One set-up program for the officers' Windows computers; the signing program starts by itself (I2, D-80) | [F10.8-set-up-program.md](P2-court-and-pilot/M10-pilot-readiness/F10.8-set-up-program.md) |
 | ✅ | F10.9 | Demo mode: one command starts everything on one computer with made-up officers and cases (I3, D-80) | [F10.9-demo-mode.md](P2-court-and-pilot/M10-pilot-readiness/F10.9-demo-mode.md) |
+| ✅ | F10.10 | A button in the demo that fills the open page with made-up details and files | [F10.10-fill-with-demo-details.md](P2-court-and-pilot/M10-pilot-readiness/F10.10-fill-with-demo-details.md) |
 
 ## P2-court-and-pilot / M8-court-package
 
