@@ -62,10 +62,13 @@ const reminderCount = (d: Reminders) => d.due.length + d.seals.length + d.certif
 
 const EVERY_MS = 20_000;
 
-/** Reads one list for the bell and tells how many entries it has; null when it could not be read. */
-function Part<T>({ path, count, onCount, children }: { path: string; count: (d: T) => number; onCount: (n: number | null) => void; children: (d: T, again: () => void) => ReactNode }) {
+/** How many entries a list has: undefined until it was read, null when it could not be read. */
+type Known = number | null | undefined;
+
+/** Reads one list for the bell and tells how many entries it has. */
+function Part<T>({ path, count, onCount, children }: { path: string; count: (d: T) => number; onCount: (n: Known) => void; children: (d: T, again: () => void) => ReactNode }) {
   const { load, again, failed } = useRefreshed<T>(path, EVERY_MS);
-  const n = load.state === "ok" ? count(load.data) : load.state === "error" ? null : 0;
+  const n = load.state === "loading" ? undefined : load.state === "error" || failed ? null : count(load.data);
   useEffect(() => onCount(n), [n]);
   if (load.state === "loading") return null;
   if (load.state === "error") {
@@ -81,8 +84,9 @@ function Part<T>({ path, count, onCount, children }: { path: string; count: (d: 
 
 /** `accountsOnly`: the Auditor server, which has no reminders and no list of waiting signatures. */
 export function Bell({ me, accountsOnly }: { me: Me; accountsOnly?: boolean }) {
-  const [waiting, setWaiting] = useState<number | null>(0);
-  const [reminders, setReminders] = useState<number | null>(0);
+  const signs = !accountsOnly && me.role !== "super_admin";
+  const [waiting, setWaiting] = useState<Known>(signs ? undefined : 0);
+  const [reminders, setReminders] = useState<Known>(accountsOnly ? 0 : undefined);
   const [seen, setSeen] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const account = accountRows(me);
@@ -90,8 +94,9 @@ export function Bell({ me, accountsOnly }: { me: Me; accountsOnly?: boolean }) {
   const unknown = me.alerts === undefined && (me.role === "lab_manager" || me.role === "auditor");
   const alerts = me.alerts !== undefined ? t("Alerts: {n}", { n: me.alerts }) : unknown ? t("Alerts: number not known") : t("Alerts");
   const notRead = waiting === null || reminders === null;
+  const reading = waiting === undefined || reminders === undefined;
   const count = (waiting ?? 0) + (reminders ?? 0) + Math.max(0, account.length - seen);
-  const nothing = !me.alerts && !unknown && !notRead && count === 0 && account.length === 0;
+  const nothing = !me.alerts && !unknown && !notRead && !reading && count === 0 && account.length === 0;
   return (
     <>
       <button type="button" className={me.alerts || count ? "bell rings" : "bell"} popoverTarget="notices" title={t("Notices")}>
@@ -115,7 +120,7 @@ export function Bell({ me, accountsOnly }: { me: Me; accountsOnly?: boolean }) {
             </ul>
           </Card>
         )}
-        {!accountsOnly && me.role !== "super_admin" && (
+        {signs && (
           <Part<Waiting> path="/api/waiting" count={waitingCount} onCount={setWaiting}>
             {(d, again) => (waitingCount(d) + d.mine.length > 0 || d.releases_unknown ? <WaitingView data={d} onRefresh={again} /> : null)}
           </Part>
@@ -126,6 +131,7 @@ export function Bell({ me, accountsOnly }: { me: Me; accountsOnly?: boolean }) {
           </Part>
         )}
         {account.length > 0 && <Card title={t("Your account")}><ul>{account}</ul></Card>}
+        {reading && <p className="empty" role="status">{t("Reading what waits for you…")}</p>}
         {nothing && <p className="empty alone">{t("Nothing new. Documents to sign, reminders and changes of your account are shown here.")}</p>}
       </div>
     </>

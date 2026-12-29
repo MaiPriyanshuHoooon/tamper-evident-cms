@@ -25,6 +25,12 @@ describe("the bell (F5.24)", () => {
     expect(html).toContain("If you did not do this, tell the Auditor.");
   });
 
+  it("never says that there is nothing before its lists were read", () => {
+    expect(text(<Bell me={me("io")} />)).toContain("Reading what waits for you");
+    expect(text(<Bell me={me("io")} />)).not.toContain("Nothing new");
+    expect(text(<Bell me={me("auditor", { alerts: 0 })} accountsOnly />)).toContain("Nothing new");
+  });
+
   it("says so when the number of alerts is not known", () => {
     expect(text(<Bell me={me("lab_manager")} />)).toContain("Alerts: number not known");
     expect(text(<Bell me={me("io")} />)).not.toContain("not known");
