@@ -271,11 +271,11 @@ function Mine({ reports }: { reports?: boolean }) {
   return (
     <Loaded load={load} retry={retry}>
       {(d) => {
-        const rows = new Map<string, { case_ref: string; title: string } & DueDate>();
+        const rows = new Map<string, { case_ref: string; title: string; on_hold: boolean } & DueDate>();
         for (const i of d.items) {
           if (reports && i.status !== "verified" && i.status !== "reported") continue;
           const marks = rows.get(i.case_ref)?.title;
-          rows.set(i.case_ref, { case_ref: i.case_ref, due_date: i.due_date, overdue: i.overdue, title: marks ? `${marks}; ${i.mark}: ${i.description}` : `${i.mark}: ${i.description}` });
+          rows.set(i.case_ref, { case_ref: i.case_ref, due_date: i.due_date, overdue: i.overdue, on_hold: i.on_hold, title: marks ? `${marks}; ${i.mark}: ${i.description}` : `${i.mark}: ${i.description}` });
         }
         return (
           <CaseList title={reports ? t("Reports") : t("Examinations")} page={reports ? "reports" : "examinations"}

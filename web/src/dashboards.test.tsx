@@ -2,7 +2,9 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ActivityScreen, UsersView } from "./admin";
 import type { AnalystDashboard, IoDashboard, LabManagerDashboard, TeamLeadDashboard, UsersPage } from "./api";
-import { AnalystDashboardView, assignActions, IoDashboardView, LabManagerDashboardView, pickKey, AssignView } from "./dashboards";
+import { AnalystDashboardView, assignActions, IoDashboardView, LabManagerDashboardView, pickKey, AssignView, TeamLeadDashboardView } from "./dashboards";
+import { CaseList } from "./forms";
+import { TeamView } from "./several";
 
 const now = new Date("2026-12-09T05:00:00Z");
 const io: IoDashboard = {
@@ -122,3 +124,20 @@ describe("Super Admin (FR-DASH-01)", () => {
   });
 });
 
+
+describe("a case on hold in a list of cases waiting for the officer", () => {
+  const held = { case_ref: "1/2026", title: "Held", priority: "urgent" as const, on_hold: true };
+  const free = { case_ref: "2/2026", title: "Free", priority: "urgent" as const, on_hold: false };
+  const data: TeamLeadDashboard = { awaiting_assignment: 0, in_examination: 0, awaiting_review: 2, returned: 0, analysts: [], assign: [], review: [free, held], reassign: [free, held], reseal: [free, held] };
+  const marks = (page: React.ReactElement) => [...renderToString(page).matchAll(/<tr class="alert-row">(.*?)<\/tr>/g)].map((m) => m[1]!);
+
+  it.each([
+    ["the pages of the menu", <CaseList title="Items" page="case-items" empty="none" open={() => "Open"} rows={[free, held]} />, 1],
+    ["the reviews of the Team Lead", <TeamLeadDashboardView data={data} />, 1],
+    ["changing an analyst and re-sealing", <TeamView data={data} />, 2],
+  ])("is marked and named on hold: %s", (_, page, n) => {
+    const rows = marks(page);
+    expect(rows).toHaveLength(n);
+    rows.forEach((r) => expect(r).toMatch(/Held.*On hold/));
+  });
+});

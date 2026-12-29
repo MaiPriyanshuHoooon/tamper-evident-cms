@@ -567,18 +567,18 @@ func leadDashboard(ctx context.Context, tx *sql.Tx, userID, today string) (any, 
 		// Before review, a case whose items have an analyst may have that analyst changed (FR-WF-04).
 		if (c.status == string(workflow.CaseAssigned) || c.status == string(workflow.CaseInExamination)) &&
 			slices.ContainsFunc(c.items, func(i listedItem) bool { return i.analyst != "" }) {
-			row := m{"case_ref": c.ref, "title": c.title}
+			row := m{"case_ref": c.ref, "title": c.title, "on_hold": c.onHold}
 			c.putDue(row, today)
 			reassign = append(reassign, row)
 		}
 		// After release a device still in the laboratory is to be re-sealed (FR-WF-13, FR-WF-18).
 		if c.status == string(workflow.CaseReleased) && slices.ContainsFunc(c.items, toBeResealed) {
-			row := m{"case_ref": c.ref, "title": c.title}
+			row := m{"case_ref": c.ref, "title": c.title, "on_hold": c.onHold}
 			c.putDue(row, today)
 			reseal = append(reseal, row)
 		}
 		if c.status == string(workflow.CaseTechReview) {
-			row := m{"case_ref": c.ref, "title": c.title, "priority": c.priority()}
+			row := m{"case_ref": c.ref, "title": c.title, "priority": c.priority(), "on_hold": c.onHold}
 			c.putDue(row, today)
 			review = append(review, row)
 		}

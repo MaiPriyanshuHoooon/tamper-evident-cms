@@ -414,11 +414,11 @@ export interface TeamLeadDashboard {
   in_examination: number;
   awaiting_review: number;
   returned: number;
-  review?: ({ case_ref: string; title: string; priority: Priority } & DueDate)[];
+  review?: ({ case_ref: string; title: string; on_hold?: boolean; priority: Priority } & DueDate)[];
   /** Cases before review whose items have an analyst. */
-  reassign?: ({ case_ref: string; title: string } & DueDate)[];
+  reassign?: ({ case_ref: string; title: string; on_hold?: boolean } & DueDate)[];
   /** Released cases with a device that is still to be re-sealed. */
-  reseal?: ({ case_ref: string; title: string } & DueDate)[];
+  reseal?: ({ case_ref: string; title: string; on_hold?: boolean } & DueDate)[];
   /** Analysts who may be chosen. The reviewer is never the author, so the Team Lead is not listed. */
   analysts: Analyst[];
   assign: ({ case_ref: string; title: string; priority: Priority; on_hold?: boolean; accepted_at: string; items: { mark: string; type: string; description: string }[] } & DueDate)[];

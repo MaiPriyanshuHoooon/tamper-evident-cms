@@ -5,32 +5,48 @@ import (
 	"testing"
 )
 
-// A case waiting for its analyst that is on hold is listed as on hold: no step on it can be taken (FR-ALRT-03).
-func TestDashboard_TeamLeadIsToldWhichCaseToAssignIsOnHold(t *testing.T) {
+// Every list of the Team Lead says which case is on hold: no step on it can be taken (FR-ALRT-03).
+func TestDashboard_TeamLeadIsToldWhichCaseIsOnHoldInEveryList(t *testing.T) {
 	w := newWorld(t)
-	for _, ref := range []string{caseA, caseB} {
-		w.register(ref, uIO, caseOpts{})
-		w.accept(ref, "urgent")
+	lists := map[string][2]string{ // the held case and the free one
+		"assign": {"401/2026", "402/2026"}, "reassign": {"403/2026", "404/2026"},
+		"review": {"405/2026", "406/2026"}, "reseal": {"407/2026", "408/2026"},
 	}
-	w.hold(caseA)
-	rec := w.call(uTL, "GET", "/api/dashboard", nil)
-	var d struct {
-		Assign []struct {
-			CaseRef string `json:"case_ref"`
-			OnHold  *bool  `json:"on_hold"`
+	for list, refs := range lists {
+		for _, ref := range refs {
+			switch list {
+			case "assign", "reassign":
+				w.register(ref, uIO, caseOpts{})
+				w.accept(ref, "urgent")
+				if list == "reassign" {
+					w.assign(ref, uAN, uAN2)
+				}
+			case "review":
+				w.toTechReview(ref, uIO)
+			case "reseal":
+				w.toFinalReview(ref, uIO)
+				w.release(ref)
+			}
 		}
+		w.hold(refs[0])
 	}
-	w.json(rec, &d, "dashboard of the Team Lead")
-	held := []string{}
-	for _, c := range d.Assign {
-		if c.OnHold == nil {
-			t.Fatalf("case %s says nothing of a hold", c.CaseRef)
+	var d map[string]any
+	w.json(w.call(uTL, "GET", "/api/dashboard", nil), &d, "dashboard of the Team Lead")
+	for list, refs := range lists {
+		rows := d[list].([]any)
+		held := []string{}
+		for _, r := range rows {
+			row := r.(map[string]any)
+			onHold, said := row["on_hold"].(bool)
+			if !said {
+				t.Fatalf("%s: case %v says nothing of a hold", list, row["case_ref"])
+			}
+			if onHold {
+				held = append(held, row["case_ref"].(string))
+			}
 		}
-		if *c.OnHold {
-			held = append(held, c.CaseRef)
+		if len(rows) != 2 || !slices.Equal(held, refs[:1]) {
+			t.Errorf("%s: %d cases, on hold %v, want 2 and %s", list, len(rows), held, refs[0])
 		}
-	}
-	if len(d.Assign) != 2 || !slices.Equal(held, []string{caseA}) {
-		t.Errorf("%d cases to assign, on hold %v, want 2 and %s", len(d.Assign), held, caseA)
 	}
 }

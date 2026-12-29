@@ -4,7 +4,7 @@
 import { t } from "./text";
 import { useState } from "react";
 import type { Analyst, TeamLeadDashboard } from "./api";
-import { Area, CaseList, dueColumn, HeldBanner } from "./forms";
+import { Area, CaseList, dueColumn, heldTitle, HeldBanner } from "./forms";
 import { FieldError } from "./intake";
 import { href } from "./nav";
 import { useRecord, type CaseItem, type CaseRecord } from "./record";
@@ -214,9 +214,10 @@ export function TeamView({ data }: { data: TeamLeadDashboard }) {
             empty=""
             rows={data.reseal ?? []}
             rowKey={(r) => r.case_ref}
+            alert={(r) => !!r.on_hold}
             columns={[
               { head: t("Case"), cell: (r) => <span className="mono">{r.case_ref}</span> },
-              { head: t("Title"), cell: (r) => <strong>{r.title}</strong> },
+              { head: t("Title"), cell: heldTitle },
               dueColumn<NonNullable<TeamLeadDashboard["reseal"]>[number]>(),
               { head: t("Open"), cell: (r) => <a href={href("team", r.case_ref)}>{t("Name an analyst for re-sealing")}<span className="sr-only">{" "}{t("of case {ref}", { ref: r.case_ref })}</span></a> },
             ]}

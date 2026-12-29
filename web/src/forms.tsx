@@ -1,5 +1,6 @@
 // Shared parts of the action screens (F5.3): messages at the fields, the
 // condition of an item, and the Sign button of a form that is not complete yet.
+import { caseStatus, Status } from "./status";
 import { t } from "./text";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import type { DueDate, Priority } from "./api";
@@ -135,8 +136,11 @@ export function ConditionFields({ value, set, errors, at, type, mark }: {
 export const dueCell = (c: DueDate) => <>{c.due_date ? formatDate(c.due_date) : "—"}{c.overdue && <span className="sub">{t("Overdue")}</span>}</>;
 export const dueColumn = <T extends DueDate>(): Column<T> => ({ head: t("Legal due date"), cell: dueCell });
 
+/** The title of a case in a list; a case on hold says so beside it. */
+export const heldTitle = (r: { title: string; on_hold?: boolean }) => <><strong>{r.title}</strong>{r.on_hold && <>{" "}<Status {...caseStatus("", true)} /></>}</>;
+
 /** A menu page that lists the cases waiting for this officer, each with a link to its own page. */
-export function CaseList<T extends { case_ref: string; title: string } & DueDate>({ title, page, empty, open, rows, about = "Title", columns = [], children }: {
+export function CaseList<T extends { case_ref: string; title: string; on_hold?: boolean } & DueDate>({ title, page, empty, open, rows, about = "Title", columns = [], children }: {
   title: string;
   page: PageId;
   empty: string;
@@ -158,9 +162,10 @@ export function CaseList<T extends { case_ref: string; title: string } & DueDate
           empty={empty}
           rows={rows}
           rowKey={(r) => r.case_ref}
+          alert={(r) => !!r.on_hold}
           columns={[
             { head: t("Case"), cell: (r) => <span className="mono">{r.case_ref}</span> },
-            { head: t(about), cell: (r) => <strong>{r.title}</strong> },
+            { head: t(about), cell: heldTitle },
             ...columns,
             dueColumn<T>(),
             { head: t("Open"), cell: (r) => <a href={href(page, r.case_ref)}>{open(r)}<span className="sr-only"> {r.case_ref}</span></a> },

@@ -3,7 +3,7 @@ import { t } from "./text";
 import { useState } from "react";
 import type { Analyst, AnalystDashboard, IoDashboard, LabManagerDashboard, Priority, TeamLeadDashboard } from "./api";
 import { formatDate, formatDateTime, formatToday, initials } from "./format";
-import { dueColumn } from "./forms";
+import { dueColumn, heldTitle } from "./forms";
 import { Icon } from "./icons";
 import { ActionButton } from "./motion";
 import { href, type PageId } from "./nav";
@@ -288,9 +288,10 @@ export function TeamLeadDashboardView({ data }: { data: TeamLeadDashboard }) {
             empty={t("No case is waiting for your review.")}
             rows={data.review ?? []}
             rowKey={(c) => c.case_ref}
+            alert={(c) => !!c.on_hold}
             columns={[
               { head: t("Case"), cell: (c) => <span className="mono">{c.case_ref}</span> },
-              { head: t("Title"), cell: (c) => <strong>{c.title}</strong> },
+              { head: t("Title"), cell: heldTitle },
               { head: t("Priority"), cell: (c) => priority(c.priority), filter: (c) => priority(c.priority) },
               dueColumn<Reviewed>(),
               { head: t("Open"), cell: (c) => <a href={href("technical-review", c.case_ref)}>{t("Review")}<span className="sr-only"> {c.case_ref}</span></a> },
