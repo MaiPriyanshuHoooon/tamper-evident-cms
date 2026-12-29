@@ -117,6 +117,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.30 | Search as in SANGRAH: the box at the top answers while the officer types; Ctrl K finds the words on the open page and inside every page | [F5.30-search-in-everything.md](P1-mvp/M5-screens/F5.30-search-in-everything.md) |
 | ✅ | F5.31 | No cross-fade: a page builds from the left and its numbers count up; no border lines | [F5.31-a-page-builds-from-the-left.md](P1-mvp/M5-screens/F5.31-a-page-builds-from-the-left.md) |
 | ✅ | F5.32 | A filter in the heading of every column, instead of the drop-downs above the table | [F5.32-a-filter-in-every-heading.md](P1-mvp/M5-screens/F5.32-a-filter-in-every-heading.md) |
+| ✅ | F5.33 | A fingerprint of points behind the sign-in, with a wave and the codes of its places | [F5.33-a-wave-through-a-fingerprint.md](P1-mvp/M5-screens/F5.33-a-wave-through-a-fingerprint.md) |
 
 ## P1-mvp / M6-auditor
 

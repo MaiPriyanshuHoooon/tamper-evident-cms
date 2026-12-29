@@ -3,7 +3,7 @@
 import { t } from "./text";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "./api";
-import { TreeBackdrop } from "./backdrop";
+import { PrintBackdrop } from "./backdrop";
 import { Icon } from "./icons";
 import { PasswordInput } from "./password";
 import { installationOpen as askInstallationOpen } from "./installation";
@@ -128,7 +128,7 @@ export function SignIn({ notice, onSignedIn, accountsOnly }: { notice?: string; 
   return (
     <>
       <TopBar />
-      <TreeBackdrop />
+      <PrintBackdrop />
       <main className="sign-in-page">
         {stage === "form" ? (
           <SignInForm error={failure.message} refused={failure.refused} userId={userId} installationOpen={open} onSubmit={submit} />

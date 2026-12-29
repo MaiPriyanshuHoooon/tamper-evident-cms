@@ -10,7 +10,7 @@ Priyanshu asked for the light and the dark theme of his SANGRAH project, and for
 - Red keeps its one meaning in both: refused, mismatch, on hold and alerts.
 - The first theme is light. The sun or moon in the top bar changes it. The choice is kept in the browser of that computer (`localStorage`), is not part of the account and is not sent to a server.
 - Paper is always printed in the light theme.
-- The picture behind the sign-in card is drawn on a canvas by `web/src/backdrop.tsx`. It shows the shape of a Merkle tree. Its letters are made up, and it says nothing about the state of the system.
+- The picture behind the sign-in card is drawn on a canvas by `web/src/backdrop.tsx`. It says nothing about the state of the system. At first it showed the shape of a Merkle tree with made-up letters. Since 2026-12-29 (F5.33) it shows a made-up fingerprint of points, with the real SHA-256 codes of six places on it; Priyanshu chose it from the versions in `docs/04-ui/sign-in-points.html`.
 
 ## Consequences
 - A test works out the contrast of the words on every surface of both themes: at least 4.5 to 1.

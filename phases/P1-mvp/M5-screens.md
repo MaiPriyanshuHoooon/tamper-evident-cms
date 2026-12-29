@@ -48,6 +48,7 @@ Status: ⬜ not started · 🟡 in progress · ✅ done (tests run and passed) �
 | ✅ | F5.30 | Search as in SANGRAH: the box at the top answers while the officer types; Ctrl K finds the words on the open page and inside every page | — | A word on a page is found; no page that the role cannot open, and no data of a case, stands in the list of words | `feat(web): search as in SANGRAH, pages that build from the left, and no border lines (ADR-061)` |
 | ✅ | F5.31 | No cross-fade: a page builds from the left and its numbers count up; no border lines | — | Recorded frame by frame: no frame with two pages in it | the same commit |
 | ✅ | F5.32 | A filter in the heading of every column, instead of the drop-downs above the table | — | Opened in the demo: date, words and text; a hidden row with a problem is told | `feat(web): a filter in the heading of every column` |
+| ✅ | F5.33 | A fingerprint of points behind the sign-in, with a wave and the codes of its places | — | Seen on both servers, light, dark, narrow and with less motion | `feat(web): a fingerprint of points with a wave behind the sign-in` |
 
 ## Module review
 - Code review: 2026-12-24, all 24 findings fixed ([record](../../docs/08-reviews/M5-screens.md))

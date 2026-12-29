@@ -398,8 +398,10 @@ main > :is(.even, .stack) + .note { margin-top: 14px; }
 .choice .highlight { background: var(--accent-soft); }
 .choice .has-highlight label.on { border-color: transparent; background: none; }
 
-/* Sign-in: the tree of the ledger behind the card (backdrop.tsx). */
-.backdrop { position: fixed; inset: 58px 0 0; width: 100%; height: calc(100% - 58px); z-index: -1; pointer-events: none; animation: appear 900ms ease-out backwards; }
+/* Sign-in: the fingerprint behind the card (backdrop.tsx). It comes when its first points are there. */
+.backdrop { position: fixed; inset: 58px 0 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 900ms ease-out; }
+.backdrop.ready { opacity: 1; }
+.backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .backdrop + .sign-in-page { min-height: calc(100vh - 58px); justify-content: safe center; padding-block: 24px 48px; }
 .backdrop + .sign-in-page > .card { box-shadow: var(--shadow-pop); }
 .backdrop + .sign-in-page > .sign-in:not(.shake) { animation: rise 420ms var(--ease-out) backwards; }

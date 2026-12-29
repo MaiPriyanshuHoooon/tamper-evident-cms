@@ -6,4 +6,4 @@
 
 **The way to the root.** The parent of place `i` is place `i / 2`, without the rest. From leaf 5: 5, 2, 1, 0. That is also the way a proof goes in a Merkle tree: a few steps up, however many leaves there are. 64 leaves need 6 steps; a million need 20.
 
-**Where.** `web/src/backdrop.tsx` (`pathToRoot`), the picture behind the sign-in.
+**Where.** It was the picture behind the sign-in until F5.33. The real trees of the system are in `server/internal/merkle`.

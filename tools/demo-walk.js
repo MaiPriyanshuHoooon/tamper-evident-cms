@@ -191,6 +191,8 @@ async function signIn(id, server = info.Main) {
   page.on('dialog', (d) => d.accept());
   await page.goto(server);
   if (!helpPictures['sign-in']) {
+    await page.locator('.backdrop.ready').waitFor(); // the print behind the card
+    await sleep(3000);
     await help(page, 'sign-in', { 3: page.locator('input[name="user_id"]') });
     await help(page, 'forgotten', { 1: page.getByRole('link', { name: 'Forgot password or lost phone?' }) }, page.locator('form.card'));
   }
