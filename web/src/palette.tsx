@@ -162,7 +162,7 @@ export function Palette({ me, accountsOnly, onSignOut }: { me: Me; accountsOnly?
   const local = useMemo(() => localHits(me, words).filter((h) => h.group !== "On other pages" || h.to !== href(here as PageId)), [me, words, here]);
   const places = useMemo(() => placesOn(words).slice(0, MOST).map((p): Hit => ({ group: "On this page", icon: "eye", title: p.text, sub: p.under, at: p.at })), [words]);
   const all: Hit[] = [{ group: "Actions", icon: "moon", title: t("Change between light and dark theme"), run: switchTheme }];
-  if (onSignOut) all.push({ group: "Actions", icon: "lock", title: t("Sign out"), run: onSignOut });
+  if (onSignOut) all.push({ group: "Actions", icon: "leave", title: t("Sign out"), run: onSignOut });
   const actions = all.filter((h) => fits(h.title, words));
   const hits = [...places, ...local.filter((h) => h.group === "Pages"), ...actions, ...found, ...local.filter((h) => h.group !== "Pages")];
   const at = Math.min(chosen, Math.max(0, hits.length - 1));

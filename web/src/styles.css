@@ -129,7 +129,9 @@ kbd { font: 11.5px var(--sans); padding: 2px 6px; border: 1px solid transparent;
 .wrap { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: calc(100vh - 58px); }
 .menu { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; }
 /* Settings stays at the bottom of the panel. */
-.menu a:last-child { margin-top: auto; }
+.menu a:last-child, .menu .btn { margin-top: auto; }
+.menu .btn { background: var(--card); box-shadow: var(--shadow); }
+.menu .btn + a:last-child { margin-top: 6px; }
 .menu a { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 8px; color: var(--text); text-decoration: none; }
 .menu a .icon { color: var(--text-2); }
 .menu a:hover { background: var(--hover); }
@@ -301,7 +303,7 @@ legend { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; padding: 0
 }
 @media (max-width: 760px) {
   .wrap { display: block; }
-  .menu a:last-child { margin-top: 0; }
+  .menu a:last-child, .menu .btn { margin-top: 0 !important; }
   .menu { flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--line); padding: 8px; }
   .menu-section { display: none; }
   .count { margin-left: 4px; }
@@ -501,7 +503,7 @@ html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(roo
   /* "none", not a tiny duration: a tiny transition on every element costs frames. */
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .sk::after { display: none; }
-  .btn:hover, .btn:active, .menu a:active, .choice label:active { transform: none !important; }
+  .btn:hover, .btn:active, .menu a:active, .choice label:is(:hover, :active), .tile:is(:hover, :active) { transform: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 

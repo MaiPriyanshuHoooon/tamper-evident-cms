@@ -390,6 +390,7 @@ describe("C15: the menu and the top bar", () => {
 
   it("lead to Help", () => {
     expect(html(<Layout me={me} active="dashboard"><p /></Layout>)).toContain(`href="${href("help")}"`);
+    expect(html(<Layout me={me} active="dashboard" onSignOut={() => {}}><p /></Layout>)).toMatch(/Sign out<\/button><a href="#\/settings"/);
   });
 
   it("lead Back to the page that a case page belongs to", () => {

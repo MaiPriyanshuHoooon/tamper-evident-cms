@@ -37,31 +37,32 @@ export function TopBar({ me, onSignOut, accountsOnly }: { me?: Me; onSignOut?: (
               <small>{t(ROLE_NAMES[me.role])}</small>
             </span>
           </span>
-          {onSignOut && <button type="button" className="link" onClick={onSignOut}>{t("Sign out")}</button>}
         </>}
       </div>
     </header>
   );
 }
 
-function Menu({ me, active }: { me: Me; active: PageId | "" }) {
+function Menu({ me, active, onSignOut }: { me: Me; active: PageId | ""; onSignOut?: () => void }) {
   const nav = useRef<HTMLElement>(null);
   useSlidingHighlight(nav, active);
+  const entry = (row: ReturnType<typeof menuFor>[number]) =>
+    "section" in row ? (
+      <div className="menu-section" key={row.section}>{t(row.section)}</div>
+    ) : (
+      <a key={row.page} href={href(row.page)} className={row.page === active ? "on" : undefined} aria-current={row.page === active ? "page" : undefined}>
+        <Icon name={row.icon} />
+        {t(row.label)}
+        {/* The server counts the alerts, for the bell and the menu alike. */}
+        {row.page === "alerts" && me.alerts ? <span className="count alert-count">{me.alerts}</span> : null}
+      </a>
+    );
   return (
     <nav className="menu" aria-label={t("Main menu")} ref={nav}>
       <span className="highlight" aria-hidden="true" />
-      {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP, SETTINGS].map((row) =>
-        "section" in row ? (
-          <div className="menu-section" key={row.section}>{t(row.section)}</div>
-        ) : (
-          <a key={row.page} href={href(row.page)} className={row.page === active ? "on" : undefined} aria-current={row.page === active ? "page" : undefined}>
-            <Icon name={row.icon} />
-            {t(row.label)}
-            {/* The server counts the alerts, for the bell and the menu alike. */}
-            {row.page === "alerts" && me.alerts ? <span className="count alert-count">{me.alerts}</span> : null}
-          </a>
-        ),
-      )}
+      {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP].map(entry)}
+      {onSignOut && <button type="button" className="btn" onClick={onSignOut}><Icon name="leave" />{t("Sign out")}</button>}
+      {entry(SETTINGS)}
     </nav>
   );
 }
@@ -74,7 +75,7 @@ export function Layout({ me, active, onSignOut, accountsOnly, children }: { me: 
       <a className="skip" href="#content" onClick={(ev) => { ev.preventDefault(); document.getElementById("content")?.focus(); }}>{t("Skip to content")}</a>
       <TopBar me={me} onSignOut={onSignOut} accountsOnly={accountsOnly} />
       <div className="wrap" inert={signing}>
-        <Menu me={me} active={active} />
+        <Menu me={me} active={active} onSignOut={onSignOut} />
         <main id="content" tabIndex={-1} onChange={(ev) => markTyped(ev.target as Element)}>{children}</main>
       </div>
       <div className="signing-bar" role="status">
@@ -83,6 +84,8 @@ export function Layout({ me, active, onSignOut, accountsOnly, children }: { me: 
         )}
         {/* The program cannot tell the page that its window was closed. */}
         {waits && <button type="button" className="btn" onClick={stopByOfficer}>{t("Window closed? Stop waiting")}</button>}
+        {/* The menu with its Sign out is locked too, and the officer may have to go. */}
+        {signing && onSignOut && <button type="button" className="btn" onClick={onSignOut}>{t("Sign out")}</button>}
       </div>
     </>
   );
