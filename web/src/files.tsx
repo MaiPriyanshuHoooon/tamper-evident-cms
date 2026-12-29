@@ -102,14 +102,16 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
       },
     );
   };
+  // Only a large file says how far it is. Of a small one the words are for screen readers, so that the page does not move.
+  const long = !!progress && progress.of > PART_SIZE;
   return (
     <span className="pick">
       <button type="button" className="btn" onClick={pick} disabled={busy} aria-label={text ? label : undefined}>
         <Icon name="upload" size={16} />
         {text ?? label}
       </button>
-      <span className="action-message" role="status">{busy ? readingWords(progress) : error}</span>
-      {busy && progress && (
+      <span className={busy && !long ? "sr-only" : "action-message"} role="status">{busy ? readingWords(progress) : error}</span>
+      {busy && long && (
         <>
           <progress value={progress.read} max={progress.of || 1} aria-label={progress.sending ? t("Sending the file") : t("Reading the file")} />
           <button type="button" className="btn" onClick={() => stop.current?.abort(DROP)}>{progress.sending ? t("Stop sending") : t("Cancel reading")}</button>
