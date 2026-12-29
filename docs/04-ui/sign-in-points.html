@@ -57,7 +57,15 @@ const start=(p)=>{const c=G.canvas,d=Math.min(1.5,devicePixelRatio);if(c.width!=
 
 const ORDER=[["whorl",1],["loop",2],["arch",3],["twin",4]],N=110000,SIZE=1.62;
 // ---- The codes are real: SHA-256 of the ridges inside a square of the print, or of the whole print
-const sha=async bytes=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(b=>b.toString(16).padStart(2,"0")).join("");
+// Written out here, because a browser gives its own SHA-256 only to pages from a secure address.
+const PRIMES=[];for(let i=2;PRIMES.length<64;i++)if(PRIMES.every(p=>i%p))PRIMES.push(i);
+const part=x=>(x-Math.floor(x))*4294967296|0,K256=PRIMES.map(p=>part(Math.cbrt(p))),H256=PRIMES.slice(0,8).map(p=>part(Math.sqrt(p)));
+const sha=bytes=>{const n=bytes.length,b=new Uint8Array((n+9+63>>6)<<6),v=new DataView(b.buffer),H=[...H256],W=new Int32Array(64),ro=(x,k)=>x>>>k|x<<32-k;b.set(bytes);b[n]=128;v.setUint32(b.length-4,n*8);
+ for(let o=0;o<b.length;o+=64){for(let i=0;i<64;i++)W[i]=i<16?v.getInt32(o+4*i):W[i-16]+W[i-7]+(ro(W[i-15],7)^ro(W[i-15],18)^W[i-15]>>>3)+(ro(W[i-2],17)^ro(W[i-2],19)^W[i-2]>>>10);let[a,c,d,e,f,g,h,j]=H;
+  for(let i=0;i<64;i++){const x=j+(ro(f,6)^ro(f,11)^ro(f,25))+(f&g^~f&h)+K256[i]+W[i]|0,y=(ro(a,2)^ro(a,13)^ro(a,22))+(a&c^a&d^c&d)|0;j=h;h=g;g=f;f=e+x|0;e=d;d=c;c=a;a=x+y|0}
+  [a,c,d,e,f,g,h,j].forEach((x,i)=>H[i]=H[i]+x|0)}return H.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("")};
+// On a narrow window the print is smaller, so that the codes beside it still have room
+const fit=()=>Math.min(1,Math.max(.55,(w/2-140)/(h*.64)));
 const SIDE=26,patch=(kind,seed,X,Y)=>{const{h}=grow(kind,seed),b=new Uint8Array(SIDE*SIDE),x0=Math.round((X+.5)*PW-SIDE/2),y0=Math.round((.5-Y*PW/PH)*PH-SIDE/2);for(let y=0;y<SIDE;y++)for(let x=0;x<SIDE;x++)b[y*SIDE+x]=Math.max(0,Math.min(255,(h[Math.max(0,Math.min(PH-1,y0+y))*PW+Math.max(0,Math.min(PW-1,x0+x))]*.5+.5)*255));return b};
 // Six places that the card does not cover, from -0.5 to 0.5 across the print
 const SPOTS=[[-.35,.27],[.34,.28],[-.42,.01],[.415,.03],[-.36,-.26],[.36,-.25]];
@@ -70,7 +78,7 @@ const print=(i,how)=>{const[k,s]=ORDER[i%4];return[k+how,()=>{const d=dust(k,s,N
 // The code of the whole print, written in points left and right of the card
 const letters=i=>{const[k]=ORDER[i%4];return["text"+k,()=>{const W=1100,H=700,e=document.createElement("canvas");e.width=W;e.height=H;const x=e.getContext("2d");x.fillStyle="#fff";x.font="600 86px ui-monospace,Menlo,monospace";x.textBaseline="middle";const s=WHOLE[k];for(let r=0;r<8;r++){x.textAlign="left";x.fillText(s.slice(r*4,r*4+4),40,48+r*86);x.textAlign="right";x.fillText(s.slice(32+r*4,36+r*4),W-40,48+r*86)}
  const p=x.getImageData(0,0,W,H).data,on=[];for(let j=0;j<W*H;j++)if(p[4*j+3]>120)on.push(j);const r=seeded(9),d=new Float32Array(2*N);for(let j=0;j<N;j++){const q=on[r()*on.length|0];d[2*j]=((q%W+r())/W-.5)*1.42;d[2*j+1]=(.5-((q/W|0)+r())/H)*.9}return place(d,1.35)}]};
-const VERT=`in vec4 a;in vec4 b;uniform vec2 res;uniform float t,k,mode,px,turn;out float glow;out float al;
+const VERT=`in vec4 a;in vec4 b;uniform vec2 res;uniform float t,k,mode,px,turn,fit;out float glow;out float al;
  vec3 r3(float n){return fract(sin(vec3(n,n+1.7,n+3.1)*vec3(12.9898,78.233,37.719))*43758.5453);}
  float s3(float u){u=clamp(u,0.,1.);return u*u*(3.-2.*u);}float bell(float u){return sin(u*3.14159);}
  vec2 cell(vec2 p){return min(floor((p/${SIZE}/vec2(1.,${TALL})+.5)*vec2(${COLS}.,${ROWS}.)),vec2(${COLS-1}.,${ROWS-1}.));}
@@ -81,12 +89,12 @@ const VERT=`in vec4 a;in vec4 b;uniform vec2 res;uniform float t,k,mode,px,turn;
  else if(mode<3.5){float out1=s3(k/.24)*(1.-s3((k-.76)/.24)),u=s3((k-.36-r.x*.12)/.16);o=bell(u);q=mix(a.xyz,b.xyz,u)+mix(away(a.xy),away(b.xy),u)*out1;q.z+=(r.y-.5)*.34*o;q.xy+=(r.xz-.5)*.05*o;glow=o;}
  else{float at=mix(a.x,b.x,.5),u=s3((k*2.9-1.35-at)/.55);o=bell(u);q=mix(a.xyz,b.xyz,u);q.z+=o*(.35+.5*r.x);q.y+=o*(r.y-.5)*.34;q.x-=o*.12*r.z;glow=o;}
  float calm=1.-o;q.z+=.04*calm*turn*sin(length(q.xy)*8.-t*.8);if(calm>.9)glow=max(glow,smoothstep(.028,.04,q.z)*.8*turn);
- float y=.4*sin(t*.17)*turn,x=.17*sin(t*.12)*turn;float c=cos(y),s=sin(y);q.xz=mat2(c,-s,s,c)*q.xz;c=cos(x);s=sin(x);q.yz=mat2(c,-s,s,c)*q.yz;float w=2.6-q.z;al=smoothstep(.25,.8,w);gl_Position=vec4(q.x*4.1*res.y/res.x,q.y*4.1,0.,w);gl_PointSize=min(px*4.4/w,px*5.);}`;
+ float y=.4*sin(t*.17)*turn,x=.17*sin(t*.12)*turn;float c=cos(y),s=sin(y);q.xz=mat2(c,-s,s,c)*q.xz;c=cos(x);s=sin(x);q.yz=mat2(c,-s,s,c)*q.yz;float w=2.6-q.z;al=smoothstep(.25,.8,w);gl_Position=vec4(q.x*4.1*fit*res.y/res.x,q.y*4.1*fit,0.,w);gl_PointSize=min(px*4.4/w,px*5.);}`;
 const FRAG=`uniform vec3 ink,accent;in float glow,al;out vec4 o;void main(){vec2 q=gl_PointCoord-.5;float a=smoothstep(.5,.25,length(q))*al*.8;o=vec4(mix(ink,accent,clamp(glow,0.,1.))*a,a);}`;
-const cloud=(t,mode,A,B,k,turn=1)=>{const p=keep("points",()=>prog(VERT,FRAG)),u=start(p);G.enable(G.BLEND);G.blendFunc(G.ONE,G.ONE_MINUS_SRC_ALPHA);for(const[n,v]of[["t",t],["k",k],["mode",mode],["turn",turn],["px",1.8*Math.min(1.5,devicePixelRatio)*Math.max(.7,h/860)]])G.uniform1f(u(n),v);
+const cloud=(t,mode,A,B,k,turn=1)=>{const p=keep("points",()=>prog(VERT,FRAG)),u=start(p);G.enable(G.BLEND);G.blendFunc(G.ONE,G.ONE_MINUS_SRC_ALPHA);for(const[n,v]of[["t",t],["k",k],["mode",mode],["turn",turn],["fit",fit()],["px",1.8*Math.min(1.5,devicePixelRatio)*Math.max(.7,h/860*fit())]])G.uniform1f(u(n),v);
  [A,B].forEach(([id,data],i)=>{const b=keep("buf"+id,()=>{const b=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,b);G.bufferData(G.ARRAY_BUFFER,data(),G.STATIC_DRAW);return b});G.bindBuffer(G.ARRAY_BUFFER,b);const l=G.getAttribLocation(p,i?"b":"a");G.enableVertexAttribArray(l);G.vertexAttribPointer(l,4,G.FLOAT,false,0,0)});G.drawArrays(G.POINTS,0,N)};
 // The same turn and view as in the shader, so that a mark stays on its place
-const see=(x,y,z,t)=>{let a=.4*Math.sin(t*.17),c=Math.cos(a),s=Math.sin(a);[x,z]=[c*x+s*z,c*z-s*x];a=.17*Math.sin(t*.12);c=Math.cos(a);s=Math.sin(a);[y,z]=[c*y+s*z,c*z-s*y];const f=4.1*h/2/(2.6-z);return[w/2+x*f,h/2-y*f,f]};
+const see=(x,y,z,t)=>{let a=.4*Math.sin(t*.17),c=Math.cos(a),s=Math.sin(a);[x,z]=[c*x+s*z,c*z-s*x];a=.17*Math.sin(t*.12);c=Math.cos(a);s=Math.sin(a);[y,z]=[c*y+s*z,c*z-s*y];const f=4.1*fit()*h/2/(2.6-z);return[w/2+x*f,h/2-y*f,f]};
 // A frame on the place, a line to its side, and its code. `a` is how far it has come, from 0 to 1.
 const mark3=(X,Y,z,t,text,a,off=[0,0])=>{if(a<=0||!text)return;const[x,y,f]=see(X*SIZE+off[0],Y*SIZE+off[1],z,t),r=SIDE/PW*SIZE*f/2,s=X<0?-1:1,e=ease(a*2),len=30*ease(a*2-.4),words=text.slice(0,Math.round(ease(a*1.6-.6)*8))+(a>.99?"…"+text.slice(-4):"");
  g.globalAlpha=e;g.strokeStyle=C.accent;g.lineWidth=1.6;const q=r*(1.5-.5*e),l=q*.45;g.beginPath();for(const[i,j]of[[-1,-1],[1,-1],[1,1],[-1,1]]){g.moveTo(x+i*q,y+j*(q-l));g.lineTo(x+i*q,y+j*q);g.lineTo(x+i*(q-l),y+j*q)}g.stroke();
