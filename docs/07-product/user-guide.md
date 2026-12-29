@@ -201,6 +201,8 @@ The screens show the records of the system. The dashboards list every case you m
 
 **Back and forward.** On a page that was opened from another one, the arrow beside the heading takes you back. After that, an arrow to the right takes you forward again.
 
+**Sign out.** The button above Settings in the menu. While you sign, it stands in the bar at the foot of the page.
+
 **Settings.** At the bottom of the menu.
 - Your account, to read. Two other officers change it.
 - A new password or authenticator device, with your DSC token. You then sign in again.
@@ -320,7 +322,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
 4. Attach the request letter, seizure list and seal impression. You pick each file in the window of the signing program. Only PDF, JPEG, PNG and raw image files are taken.
-5. **Next: evidence items**. If a required field is empty, a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case, with the item you are still typing.
+5. **Next: evidence items**. A red star marks each field that you must fill in. If one is empty, or holds something that cannot be signed (only "-", for example), a message appears at the field and the next step does not open. **Save draft** also takes an incomplete case, with the item you are still typing.
    - If the server does not accept a value, the message names the field and the item, for example `Check "IMEI" of item A`. Nothing was saved. Correct the field and sign again.
 
 **A large file and a lost connection.** A file larger than 8 MB is sent in parts. The page shows how much has been sent.
