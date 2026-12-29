@@ -107,7 +107,7 @@ export function ColumnFilter({ id, name, can, rule = {}, onRule }: { id: string;
           </div>
         )) : (
           <label>{t("Contains")}
-            <input type="search" value={rule.text ?? ""} maxLength={100} autoComplete="off" onChange={(ev) => set({ text: ev.target.value })} />
+            <input type="text" value={rule.text ?? ""} maxLength={100} autoComplete="off" onChange={(ev) => set({ text: ev.target.value })} />
           </label>
         )}
         {can.words.length > 0 && (
