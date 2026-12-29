@@ -83,14 +83,14 @@ function Part<T>({ path, count, onCount, children }: { path: string; count: (d: 
 export function Bell({ me, accountsOnly }: { me: Me; accountsOnly?: boolean }) {
   const [waiting, setWaiting] = useState<number | null>(0);
   const [reminders, setReminders] = useState<number | null>(0);
-  const [seen, setSeen] = useState(false);
+  const [seen, setSeen] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const account = accountRows(me);
   // The number is given to these two only. Without it they are told so: no number would read as none.
   const unknown = me.alerts === undefined && (me.role === "lab_manager" || me.role === "auditor");
   const alerts = me.alerts !== undefined ? t("Alerts: {n}", { n: me.alerts }) : unknown ? t("Alerts: number not known") : t("Alerts");
   const notRead = waiting === null || reminders === null;
-  const count = (waiting ?? 0) + (reminders ?? 0) + (seen ? 0 : account.length);
+  const count = (waiting ?? 0) + (reminders ?? 0) + Math.max(0, account.length - seen);
   const nothing = !me.alerts && !unknown && !notRead && count === 0 && account.length === 0;
   return (
     <>
@@ -101,7 +101,7 @@ export function Bell({ me, accountsOnly }: { me: Me; accountsOnly?: boolean }) {
         {count > 0 ? <b className="count new-count">{count}<span className="sr-only"> {t("new notices")}</span></b> : notRead ? <b>!</b> : null}
       </button>
       <div id="notices" popover="auto" className="notices" ref={panel} role="region" aria-label={t("Notices")}
-        onToggle={(ev) => ev.newState === "closed" && setSeen(true)}
+        onToggle={(ev) => ev.newState === "closed" && setSeen(account.length)}
         onClick={(ev) => (ev.target as Element).closest("a") && panel.current?.hidePopover()}>
         {(me.alerts || unknown) && (
           <Card title={t("Alerts")}>
@@ -126,7 +126,7 @@ export function Bell({ me, accountsOnly }: { me: Me; accountsOnly?: boolean }) {
           </Part>
         )}
         {account.length > 0 && <Card title={t("Your account")}><ul>{account}</ul></Card>}
-        {nothing && <p className="empty">{t("Nothing new. Documents to sign, reminders and changes of your account are shown here.")}</p>}
+        {nothing && <p className="empty alone">{t("Nothing new. Documents to sign, reminders and changes of your account are shown here.")}</p>}
       </div>
     </>
   );
