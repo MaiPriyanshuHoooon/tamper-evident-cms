@@ -29,7 +29,7 @@
   --mono: "SF Mono", ui-monospace, Menlo, "Nirmala UI", "Noto Sans Devanagari", monospace;
   /* Motion (from SANGRAH). */
   --spring: linear(0, .022 1.1%, .088 2.3%, .338 5.2%, .68 9.6%, .863 13.3%, .97 17.6%, 1.025 22.3%, 1.04 26%, 1.037 30.6%, 1.011 41.3%, .999 55.5%, 1);
-  --spring-d: 350ms;
+  --spring-d: 560ms;
   --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 /* Only on the screen: paper is always printed in the light theme. */
@@ -106,10 +106,10 @@ main:focus, main:focus-visible { outline: none; background-color: transparent; }
 .find-anywhere:hover { background: var(--panel); }
 .find-anywhere.box { cursor: text; }
 .find-anywhere.box:focus-within { background: var(--card); box-shadow: var(--shadow); }
-/* The cursor stands clear of the first letter of the grey words: on it, nobody sees it. */
-:is(.find-anywhere, .palette-box) input { caret-color: var(--accent); }
-:is(.find-anywhere, .palette-box) input:focus::placeholder { text-indent: 7px; }
-.find-anywhere input:not([type="radio"], [type="checkbox"], [type="file"]) { flex: 1; min-width: 0; min-height: 0; padding: 0; border: none; outline: none; background: none; font: inherit; }
+/* The plain cursor, in the colour of the text and not of the grey words, and clear of their first letter. */
+:is(.find-anywhere, .palette-box) input { caret-color: var(--text); }
+:is(.find-anywhere, .palette-box) input:focus::placeholder { text-indent: 4px; }
+.find-anywhere input:not([type="radio"], [type="checkbox"], [type="file"]) { flex: 1; min-width: 0; min-height: 0; padding: 0; border: none; border-radius: 0; outline: none; background: none; font: inherit; }
 .find-anywhere.short { width: auto; padding: 0 9px; }
 .find-anywhere.short .icon { display: none; }
 .hits { list-style: none; margin: 0; padding: 0 8px 10px; }
@@ -133,12 +133,11 @@ kbd { font: 11.5px var(--sans); padding: 2px 6px; border: 1px solid transparent;
 .wrap { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: calc(100vh - 58px); }
 .menu { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; }
 /* Settings stays at the bottom of the panel. */
-.menu a:last-child, .menu .btn { margin-top: auto; }
-.menu .btn { background: var(--card); box-shadow: var(--shadow); }
-.menu .btn + a:last-child { margin-top: 6px; }
-.menu a { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 8px; color: var(--text); text-decoration: none; }
-.menu a .icon { color: var(--text-2); }
-.menu a:hover { background: var(--hover); }
+.menu a:last-child, .menu .entry { margin-top: auto; }
+.menu .entry + a:last-child { margin-top: 0; }
+.menu :is(a, .entry) { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border: none; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.menu :is(a, .entry) .icon { color: var(--text-2); }
+.menu :is(a, .entry):hover { background: var(--hover); }
 .menu a.on { background: var(--card); color: var(--accent); font-weight: 600; }
 .menu a.on .icon { color: var(--accent); }
 .menu-section { font-size: 11.5px; color: var(--text-2); padding: 14px 12px 6px; font-weight: 500; }
@@ -256,9 +255,9 @@ main:not(.sign-in-page) > .card:not(:last-child), .no-print > .actions { margin-
 fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 legend { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; padding: 0; }
 .choice > div { display: flex; gap: 8px; flex-wrap: wrap; }
-.choice label { flex: 1; position: relative; text-align: center; padding: 9px 8px; border-radius: 8px; border: 1px solid transparent; background: var(--input); cursor: pointer; white-space: nowrap; }
+.choice label { flex: 1; position: relative; text-align: center; padding: 9px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
 .choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.choice label.on { border-color: transparent; background: var(--accent); font-weight: 600; color: var(--accent-ink); }
+.choice label.on { font-weight: 600; color: var(--accent-ink); }
 
 /* Sign in */
 .sign-in-page { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 44px 16px; }
@@ -307,7 +306,7 @@ legend { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; padding: 0
 }
 @media (max-width: 760px) {
   .wrap { display: block; }
-  .menu a:last-child, .menu .btn { margin-top: 0 !important; }
+  .menu a:last-child, .menu .entry { margin-top: 0 !important; }
   .menu { flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--line); padding: 8px; }
   .menu-section { display: none; }
   .count { margin-left: 4px; }
@@ -396,23 +395,27 @@ main > :is(.even, .stack) + .note { margin-top: 14px; }
 .btn:not(:disabled):hover { transform: scale(1.02); }
 .btn:not(:disabled):active { transform: scale(.97); }
 .btn.wide:not(:disabled):hover { transform: none; }
-.menu a, .choice label { transition: color 150ms, background-color 150ms, transform 150ms var(--ease-out); }
-.choice label:hover, .tile:hover { transform: scale(1.04); }
-.menu a:active, .choice label:active { transform: scale(.98); }
+.menu :is(a, .entry) { transition: color 150ms, background-color 150ms, transform 150ms var(--ease-out); }
+.menu :is(a, .entry):active { transform: scale(.98); }
+:is(.choice label, .tile):hover::before { transform: scale(1.04); }
+:is(.choice label, .tile):active::before { transform: scale(.98); }
 
 /* Sliding highlight: the size is set at once, only the position slides. */
-.menu, .choice > div { isolation: isolate; }
-.choice > div { position: relative; }
+.menu, .choice > div, .tiles { isolation: isolate; }
+.choice > div, .tiles { position: relative; }
 @media (max-width: 760px) {
   .menu { position: relative; }
 }
 .highlight { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; border-radius: 8px; pointer-events: none; transition: transform var(--spring-d) var(--spring); }
 .menu .highlight { background: var(--card); box-shadow: var(--shadow); }
 .menu.has-highlight a.on { background: none; }
-.choice > div:not(.has-highlight) > .highlight { display: none; }
-.choice .highlight { background: var(--accent); }
-/* The chosen button takes the colour itself once the highlight has arrived, so that it comes closer as a whole. */
-.choice .has-highlight label.on { transition: color 150ms, background-color 1ms var(--spring-d), transform 150ms var(--ease-out); }
+:is(.choice > div, .tiles):not(.has-highlight) > .highlight { display: none; }
+:is(.choice, .tiles) .highlight { background: var(--accent); }
+/* The blue slides over the grey of the buttons and under their words: the grey is a layer of its own, below it.
+   The chosen button takes the colour itself once the blue has arrived, so that it comes closer as a whole. */
+:is(.choice label, .tile) { position: relative; transition: color 80ms 40ms; }
+:is(.choice label, .tile)::before { content: ""; position: absolute; inset: -1px; z-index: -2; border-radius: inherit; background: var(--input); transition: transform 150ms var(--ease-out); }
+:is(.choice label, .tile).on::before { background: var(--accent); transition: background-color 1ms var(--spring-d), transform 150ms var(--ease-out); }
 
 /* Sign-in: the fingerprint behind the card (backdrop.tsx). It comes when its first points are there. */
 .backdrop { position: fixed; inset: 58px 0 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 900ms ease-out; }
@@ -434,8 +437,8 @@ main > :is(.even, .stack) + .note { margin-top: 14px; }
 /* A confirmed action sends one ring out of its button, with the drawn tick. */
 .phase-done::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 2px solid var(--accent); opacity: 0; pointer-events: none; animation: ring 600ms var(--ease-out); }
 /* Going on, the next step comes from the right; going back, from the left. */
-.step-next { animation: from-right 280ms var(--ease-out); }
-.step-back { animation: from-left 280ms var(--ease-out); }
+.step-next { animation: from-right 320ms var(--spring); }
+.step-back { animation: from-left 320ms var(--spring); }
 tbody tr { transition: background-color 120ms; }
 tbody tr:hover { background: var(--hover); }
 ::highlight(found) { background-color: var(--accent); color: var(--accent-ink); }
@@ -443,14 +446,14 @@ mark { background: var(--accent-soft); color: inherit; border-radius: 3px; paddi
 
 /* A page is built from the left to the right and downwards, once, when it is opened (motion.tsx, after SANGRAH).
    Alerts, holds and mismatches only slide: they can be read from the first moment. Without sibling-index() all comes together. */
-.arriving #content :is(.card, .banner, .page-head) { animation: slide 200ms var(--ease-out) backwards; }
+.arriving #content :is(.card, .banner, .page-head) { animation: slide 420ms var(--ease-out) backwards; }
 .arriving #content :is(.kpis > .card:not(.still), .card.reveal) { animation-name: build; }
-.arriving #content :is(.kpis, .stack, .even, .columns) > * { animation-delay: calc(min(sibling-index() - 1, 5) * 20ms); }
-.arriving #content tbody tr:nth-child(-n + 6):not(.alert-row, .at-once) { animation: build 180ms var(--ease-out) backwards; animation-delay: calc(sibling-index() * 15ms); }
+.arriving #content :is(.kpis, .stack, .even, .columns) > * { animation-delay: calc(min(sibling-index() - 1, 12) * 35ms); }
+.arriving #content tbody tr:not(.alert-row, .at-once) { animation: build 420ms var(--ease-out) backwards; animation-delay: calc(min(sibling-index() - 1, 12) * 35ms); }
 .bar span { transform-origin: left; }
-.arriving #content .bar span { animation: grow 240ms var(--ease-out) 40ms backwards; }
+.arriving #content .bar span { animation: grow 700ms var(--ease-out) backwards; }
 /* The menu comes first, once after the sign-in. */
-.menu > :not(.highlight) { animation: build 200ms var(--ease-out) backwards; animation-delay: calc(min(sibling-index(), 10) * 10ms); }
+.menu > :not(.highlight) { animation: build 420ms var(--ease-out) backwards; animation-delay: calc(min(sibling-index() - 1, 12) * 35ms); }
 
 /* A long table is on the page: no entrance motion (see motion.tsx). */
 .table-more { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
@@ -494,8 +497,8 @@ html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(roo
 @keyframes open { from { opacity: 0; transform: scale(.94); } }
 @keyframes swing { 20% { transform: rotate(14deg); } 40% { transform: rotate(-11deg); } 60% { transform: rotate(7deg); } 80% { transform: rotate(-4deg); } }
 @keyframes ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.12, 1.45); } }
-@keyframes from-right { from { opacity: 0; transform: translateX(22px); } }
-@keyframes from-left { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(24px); } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-24px); } }
 @keyframes grow { from { transform: scaleX(0); } }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -508,7 +511,7 @@ html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(roo
   /* "none", not a tiny duration: a tiny transition on every element costs frames. */
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .sk::after { display: none; }
-  .btn:hover, .btn:active, .menu a:active, .choice label:is(:hover, :active), .tile:is(:hover, :active) { transform: none !important; }
+  .btn:hover, .btn:active, .menu :is(a, .entry):active, :is(.choice label, .tile):is(:hover, :active)::before { transform: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
@@ -575,9 +578,10 @@ textarea { resize: vertical; }
 .stepper .on b { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .stepper .done b { border-color: var(--accent); color: var(--accent); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; padding: 2px 18px 18px; }
-.tile { font: 13.5px var(--sans); color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 10px; border: 1px solid transparent; background: var(--input); cursor: pointer; transition: transform 150ms var(--ease-out); }
-.tile:active { transform: scale(.97); }
-.tile.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.tile { font: 13.5px var(--sans); color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 10px; border: 1px solid transparent; background: none; cursor: pointer; }
+.tile.on { color: var(--accent-ink); font-weight: 600; }
+.tile.on:focus-visible { background: none; text-decoration: underline; }
+.tiles .highlight { border-radius: 10px; }
 .two-halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .two-halves[hidden] { display: none; }
 .two-halves > div { padding: 0 0 18px; }

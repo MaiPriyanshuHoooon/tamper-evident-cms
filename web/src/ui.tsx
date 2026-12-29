@@ -61,7 +61,7 @@ function Menu({ me, active, onSignOut }: { me: Me; active: PageId | ""; onSignOu
     <nav className="menu" aria-label={t("Main menu")} ref={nav}>
       <span className="highlight" aria-hidden="true" />
       {[...menuFor(me.role, me.acting?.role), { section: "Support" }, HELP].map(entry)}
-      {onSignOut && <button type="button" className="btn" onClick={onSignOut}><Icon name="leave" />{t("Sign out")}</button>}
+      {onSignOut && <button type="button" className="entry" onClick={onSignOut}><Icon name="leave" />{t("Sign out")}</button>}
       {entry(SETTINGS)}
     </nav>
   );
