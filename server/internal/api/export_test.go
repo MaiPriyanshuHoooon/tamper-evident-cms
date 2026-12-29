@@ -15,3 +15,6 @@ func Remindable(ctx context.Context, tx *sql.Tx, userID string, role auth.Role, 
 	}
 	return refs, err
 }
+
+// SearchFor is the condition of the search for the words of the parameters.
+func SearchFor(params ...string) string { return searchFor(params) }

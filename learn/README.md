@@ -93,3 +93,4 @@ Short explainers for the ideas the system is built on. Each file: an everyday an
 | 97 | [What an animation leaves behind](97-what-an-animation-leaves-behind.md) | F5.31 |
 | 98 | [Growing a fingerprint](98-growing-a-fingerprint.md) | F5.33 |
 | 99 | [Measure before you speed up](99-measure-before-you-speed-up.md) | F5.34 |
+| 100 | [Trigram index](100-trigram-index.md) | F5.36 |

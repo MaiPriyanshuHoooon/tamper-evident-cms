@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/api"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auth"
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/cases"
 )
@@ -120,6 +121,37 @@ func TestSearch_PercentAndUnderscoreArePlainCharacters_F5_15(t *testing.T) {
 		w.finds(uLM, word(q))
 	}
 	w.finds(uLM, word(`A_%\`), caseB)
+}
+
+// The texts of the query are those of the indexes, to the letter: otherwise every search reads every case.
+func TestSearch_UsesItsIndexes_F5_15(t *testing.T) {
+	w := newWorld(t)
+	tx, err := w.app.BeginTx(w.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SET LOCAL enable_seqscan = off`); err != nil { // the tables of the test are too small to need one
+		t.Fatal(err)
+	}
+	r, err := tx.Query(`EXPLAIN SELECT case_ref FROM cases WHERE `+api.SearchFor("$1"), "%galaxy%")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	plan := ""
+	for r.Next() {
+		var line string
+		if err := r.Scan(&line); err != nil {
+			t.Fatal(err)
+		}
+		plan += line + "\n"
+	}
+	for _, index := range []string{"cases_search", "items_search"} {
+		if !strings.Contains(plan, index) {
+			t.Errorf("%s is not used:\n%s", index, plan)
+		}
+	}
 }
 
 func TestSearch_AnalystAndOfficerNames_F5_15(t *testing.T) {

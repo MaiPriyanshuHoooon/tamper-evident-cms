@@ -5,8 +5,7 @@ package api
 // serial number or IMEI of an item, or the name or user ID of its IO or of an analyst of it. Letter case does not
 // matter. Lock PINs, comments and reports are not searched. Everything counted is within what the officer may see.
 //
-// limit: the words are compared with every case that the officer may see, without an index: about 1 second for the
-// Lab Manager with 20,000 cases and 60,000 items. Upgrade: trigram indexes (the pg_trgm extension).
+// limit: a word of one or two characters holds no group of three, so it is compared with every case.
 // limit: the matching cases are sorted before a page is cut, so a page costs as much as the matches.
 
 import (
@@ -31,22 +30,34 @@ const (
 	searchLast    = 1_000_000 // the highest page that is asked for
 )
 
-// searchFor picks the cases in whose text every word of the parameters is found. The text is all that is searched
-// of one case, joined by spaces; a word holds no space, so none is found across two fields. It is built once for a
-// case (OFFSET 0 keeps it so), however many words there are. strpos takes every character as itself, % and _ too.
-// An item that a resubmission left out is not part of its case.
-func searchFor(words []string) string {
-	found := make([]string, len(words))
-	for i, word := range words {
-		found[i] = "strpos(s.text, lower(" + word + "::text)) > 0"
+// The texts that are searched, written exactly as in the indexes of migration 0399: PostgreSQL uses an index only
+// for the same expression.
+const (
+	caseText = `lower(c.case_ref || ' ' || coalesce(c.fir_no, '') || ' ' || c.police_station)`
+	itemText = `lower(i.mark || ' ' || coalesce(i.make, '') || ' ' || coalesce(i.model, '') || ' ' ||
+		coalesce(i.serial_no, '') || ' ' || coalesce(i.imei, ''))`
+)
+
+// searchFor picks the cases in whose texts every word of the parameters is found (pattern makes the parameter of a
+// word). A word holds no space, so none is found across two fields. An item that a resubmission left out is not
+// part of its case. The limit to what the officer may see (casesSeenBy) stands beside it in the same query.
+func searchFor(params []string) string {
+	each := make([]string, len(params))
+	for i, p := range params {
+		has := " LIKE lower(" + p + "::text)"
+		people := `(SELECT user_id FROM users WHERE lower(name || ' ' || user_id)` + has + ")"
+		each[i] = `case_ref IN (SELECT c.case_ref FROM cases c WHERE ` + caseText + has + `
+			UNION ALL SELECT c.case_ref FROM cases c WHERE c.io IN ` + people + `
+			UNION ALL SELECT i.case_ref FROM items i WHERE i.status <> 'removed' AND ` + itemText + has + `
+			UNION ALL SELECT i.case_ref FROM items i WHERE i.status <> 'removed' AND i.analyst IN ` + people + ")"
 	}
-	return `EXISTS (SELECT 1 FROM (SELECT lower(concat_ws(' ', cases.case_ref, cases.fir_no, cases.police_station,
-		(SELECT concat_ws(' ', name, user_id) FROM users WHERE user_id = cases.io),
-		(SELECT string_agg(concat_ws(' ', i.mark, i.make, i.model, i.serial_no, i.imei, u.name, u.user_id), ' ')
-			FROM items i LEFT JOIN users u ON u.user_id = i.analyst
-			WHERE i.case_ref = cases.case_ref AND i.status <> 'removed'))) AS text OFFSET 0) s
-		WHERE ` + strings.Join(found, " AND ") + ")"
+	return strings.Join(each, " AND ")
 }
+
+var plainLike = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
+
+// pattern finds the word anywhere, with every character as itself, % and _ too.
+func pattern(word string) string { return "%" + plainLike.Replace(word) + "%" }
 
 type searchQuery struct {
 	words, status string
@@ -125,7 +136,7 @@ func searchCases(ctx context.Context, tx *sql.Tx, sess *auth.Session, s searchQu
 	}
 	if words := strings.Fields(s.words); len(words) > 0 {
 		for i, word := range words {
-			words[i] = param(word)
+			words[i] = param(pattern(word))
 		}
 		where += " AND " + searchFor(words)
 	}

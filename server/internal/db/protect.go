@@ -107,7 +107,8 @@ const notFromTheMigrations = `
 		JOIN pg_catalog.pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
 		WHERE pg_catalog.pg_get_expr(d.adbin, d.adrelid) !~ '^(true|false|''[^'']*''::text)$'
 	-- The functions are exactly those of the migrations. A function that runs as its owner is looked for in
-	-- every schema.
+	-- every schema. pg_trgm, for the search, is let in only in the schema trgm, which is in no search path, and
+	-- only as PostgreSQL's own compiled file.
 	UNION ALL SELECT 'database', 'the function ' || p.oid::pg_catalog.regprocedure::text || ' is not as this release made it'
 		FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 		JOIN pg_catalog.pg_language l ON l.oid = p.prolang
@@ -118,11 +119,16 @@ const notFromTheMigrations = `
 					OR p.proname = 'number_audit_event' AND p.prosrc = $3 AND p.prosecdef
 						AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']
 					OR p.proname = 'chain_alert' AND p.prosrc = $5 AND NOT p.prosecdef AND p.proconfig IS NULL))
+			AND NOT (n.nspname = 'trgm' AND l.lanname = 'c' AND p.probin = '$libdir/pg_trgm' AND NOT p.prosecdef
+				AND p.proconfig IS NULL)
 	UNION ALL SELECT 'database', 'there is the event trigger ' || evtname FROM pg_catalog.pg_event_trigger
 	UNION ALL SELECT 'database', 'there is the extension ' || extname FROM pg_catalog.pg_extension
-		WHERE extname <> 'plpgsql'
+		WHERE extname <> 'plpgsql' AND NOT (extname = 'pg_trgm' AND extnamespace = pg_catalog.to_regnamespace('trgm')
+			AND pg_catalog.to_regclass('public.cases') IS NOT NULL)
 	UNION ALL SELECT 'database', 'there is the operator ' || o.oprname FROM pg_catalog.pg_operator o
 		JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+			AND NOT (n.nspname = 'trgm' AND EXISTS (SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid = o.oprcode
+				AND p.probin = '$libdir/pg_trgm'))
 	-- Objects made after the installation of the database server have numbers from 16384.
 	UNION ALL SELECT 'database', 'there is a cast from ' || pg_catalog.format_type(castsource, NULL) ||
 		' to ' || pg_catalog.format_type(casttarget, NULL) FROM pg_catalog.pg_cast WHERE oid >= 16384

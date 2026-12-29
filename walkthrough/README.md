@@ -120,6 +120,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.33 | A fingerprint of points behind the sign-in, with a wave and the codes of its places | [F5.33-a-wave-through-a-fingerprint.md](P1-mvp/M5-screens/F5.33-a-wave-through-a-fingerprint.md) |
 | ✅ | F5.34 | No line around a selected field, Settings at the bottom of the menu, and faster pages | [F5.34-faster-pages.md](P1-mvp/M5-screens/F5.34-faster-pages.md) |
 | ✅ | F5.35 | New case refuses at each step what the signature would refuse; a red star at mandatory fields; full colour of a chosen button; Sign out as a button above Settings | [F5.35-checks-at-each-step.md](P1-mvp/M5-screens/F5.35-checks-at-each-step.md) |
+| ✅ | F5.36 | Trigram indexes for the search of cases (ADR-062) | [F5.36-trigram-index.md](P1-mvp/M5-screens/F5.36-trigram-index.md) |
 
 ## P1-mvp / M6-auditor
 

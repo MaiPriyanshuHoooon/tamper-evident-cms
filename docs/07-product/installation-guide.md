@@ -220,7 +220,7 @@ sudo chmod -R a+rX /opt/cms
 
 ## 5. PostgreSQL on Server 1
 
-Install PostgreSQL 16 from the operating system's packages, carried in without an outside network.
+Install PostgreSQL 16 from the operating system's packages, carried in without an outside network. The search needs the extension `pg_trgm`, which is part of PostgreSQL. On systems of the Red Hat family it is in the package `postgresql-contrib`: carry that in too.
 
 ### 5.1 Certificates for network encryption
 The documents require TLS. They do not say who issues the certificates. This is one way: the organisation's own certificate authority, on an offline computer (the CA computer).
@@ -972,7 +972,7 @@ Expected: `listening`, and no "Auditor cannot be reached". Without the drop-in a
 
 **What the program does at start**
 - It does not start if a configuration entry is wrong, the database is not up to date, or the check of the whole ledger fails. **A failed ledger check is an incident:** tell the Lab Manager and the Auditor, and change nothing.
-- It does not start either when the add-only protection is not as the program made it, or the database holds something the program did not make: a rule, a trigger, a child table, a function, an event trigger, an extension, a setting of `search_path`, `role` or `session_replication_role`. The message names it. Do not add such things to the database. Treat one that you did not add as an incident.
+- It does not start either when the add-only protection is not as the program made it, or the database holds something the program did not make: a rule, a trigger, a child table, a function, an event trigger, an extension (other than `pg_trgm` in the schema `trgm`), a setting of `search_path`, `role` or `session_replication_role`. The message names it. Do not add such things to the database. Treat one that you did not add as an incident.
 - If the Auditor server cannot be reached, it runs on and says so in the log. Blocks wait and are sent later.
 - If the log says "the Auditor refuses a block", tell the Lab Manager and the Auditor.
 - On stop, running requests have 30 seconds to finish.
@@ -1388,7 +1388,7 @@ The drill shows that a backup can be restored and that the copy is right. It res
 
 **Once: prepare the spare computer**
 1. Its disk is encrypted (section 2.1). The restored copy holds case data.
-2. Install PostgreSQL, the same major version as the servers, and copy `cms-server` and `cms-auditor` to `/opt/cms/`.
+2. Install PostgreSQL with `pg_trgm` (section 5), the same major version as the servers, and copy `cms-server` and `cms-auditor` to `/opt/cms/`.
 3. Make the account of the drill. It needs no right except to own the empty database. Do not use a superuser, and do not make it a member of `pg_execute_server_program`, `pg_read_server_files` or `pg_write_server_files` (the drill refuses these three; it cannot refuse a superuser):
 ```
 sudo -u postgres psql -c "CREATE ROLE cms_drill LOGIN" -c "\password cms_drill"
