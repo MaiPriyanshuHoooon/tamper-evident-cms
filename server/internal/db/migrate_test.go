@@ -147,6 +147,7 @@ func TestMigrate_LeavesNoSessionActingAsOwner(t *testing.T) {
 // Bootstrap's server-wide lock must not stay held by a pooled session.
 func TestBootstrap_ReleasesItsLock(t *testing.T) {
 	_, conn := dbtest.New(t)
+	dbtest.LockServer(t) // accounts belong to the whole test server
 	conn.SetMaxOpenConns(1)
 	if err := db.Bootstrap(context.Background(), conn); err != nil {
 		t.Fatal(err)

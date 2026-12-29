@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
+	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 )
 
 // describe is all that the database says of the table sessions.
@@ -33,7 +34,8 @@ func TestBootstrap_MakesTheTableOfOpenSignInsThatABackupLeavesOut_NFR_AVL_01(t *
 	if _, err := super.Exec(`DROP TABLE sessions`); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 { // safe to run again
+	dbtest.LockServer(t) // accounts belong to the whole test server
+	for range 2 {        // safe to run again
 		if err := db.Bootstrap(context.Background(), super); err != nil {
 			t.Fatal(err)
 		}
