@@ -105,6 +105,10 @@ main:focus, main:focus-visible { outline: none; background-color: transparent; }
 .find-anywhere > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .find-anywhere:hover { background: var(--panel); }
 .find-anywhere.box { cursor: text; }
+.find-anywhere.box:focus-within { background: var(--card); box-shadow: var(--shadow); }
+/* The cursor stands clear of the first letter of the grey words: on it, nobody sees it. */
+:is(.find-anywhere, .palette-box) input { caret-color: var(--accent); }
+:is(.find-anywhere, .palette-box) input:focus::placeholder { text-indent: 7px; }
 .find-anywhere input:not([type="radio"], [type="checkbox"], [type="file"]) { flex: 1; min-width: 0; min-height: 0; padding: 0; border: none; outline: none; background: none; font: inherit; }
 .find-anywhere.short { width: auto; padding: 0 9px; }
 .find-anywhere.short .icon { display: none; }
