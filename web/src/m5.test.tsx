@@ -256,7 +256,7 @@ describe("C9: the officer's alerts, old lists and acting are read again", () => 
 });
 
 /** An element inside a card or a whole form, as far as the page asks it. */
-function field(inside: Partial<Record<".find" | "[data-unit]" | ".card", object>> = {}) {
+function field(inside: Partial<Record<".find" | "[data-unit]" | "[data-kept]" | ".card", object>> = {}) {
   const e = { isConnected: true, closest: (selector: keyof typeof inside) => inside[selector] ?? null };
   return e as unknown as Element & { isConnected: boolean };
 }
@@ -269,6 +269,7 @@ describe("C12: leaving a form with typed text", () => {
     const ask = vi.fn(() => false);
     expect(mayLeave(ask)).toBe(true);
     markTyped(field({ ".find": box() }));
+    markTyped(field({ "[data-kept]": box(), ".card": box() })); // a theme chosen in Settings
     expect(mayLeave(ask)).toBe(true);
     expect(ask).not.toHaveBeenCalled();
     markTyped(field());

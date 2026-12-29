@@ -15,7 +15,7 @@ function Appearance() {
   const theme = useSetting("theme"), motion = useSetting("motion");
   return (
     <Card title={t("Appearance")} note={t("Kept in this browser only")}>
-      <div className="form one">
+      <div className="form one" data-kept>
         <Choice legend={t("Theme")} name="theme" value={theme} onChange={(v) => keepSetting("theme", v)}
           options={[["light", "Light"], ["dark", "Dark"], ["system", "As this computer"]]} />
         <Choice legend={t("Motion")} name="motion" value={motion} onChange={(v) => keepSetting("motion", v)}
