@@ -2,7 +2,7 @@
 // another officer, and the confirmation of a user change. Being asked to sign gives no access to the case, so the
 // page shows what is signed and no more.
 import { t } from "./text";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { commitActions, commitUserChange, ME_CHANGED, prepareConfirmation, refuseAction, request, type ResetWhat, type UserChange, type Waiting, type WaitingAction } from "./api";
 import { isSigning, useSigning } from "./busy";
 import { formatDateTime, lastDay } from "./format";
@@ -307,13 +307,29 @@ export function refreshTick(inView: boolean, unusedMs: number, read: () => void,
   read();
 }
 
+/** Answers may come in another order than they were asked for. Tells of each answer whether nothing newer is shown yet. */
+export function inOrder() {
+  let asked = 0, shown = 0;
+  return () => {
+    const n = ++asked;
+    return () => n > shown && ((shown = n), true);
+  };
+}
+
+/** A quiet reading counts only for the opening of the page that it was made in: after Refresh the answer of Refresh is the newest. */
+export const newest = <T,>(load: Load<T>, fresh?: { path: string; run?: number; data: T }): Load<T> =>
+  load.state === "ok" && fresh && fresh.path === load.path && fresh.run === load.run ? { ...load, data: fresh.data } : load;
+
 /** Reads a page and then, while somebody is at it, reads it again: the parts change in place, so typed text and the
  * focus stay. `failed` tells that the last reading did not succeed, so what is shown may be old. */
 export function useRefreshed<T>(path: string, everyMs: number) {
   const [load, retry] = useLoad<T>(path);
-  const [fresh, setFresh] = useState<{ path: string; data: T }>();
+  const [fresh, setFresh] = useState<{ path: string; run?: number; data: T }>();
   const [failed, setFailed] = useState(false);
+  const run = useRef<number>(undefined);
+  run.current = load.state === "ok" ? load.run : undefined;
   useEffect(() => {
+    const next = inOrder();
     let used = Date.now();
     let open = true;
     setFresh(undefined);
@@ -323,11 +339,13 @@ export function useRefreshed<T>(path: string, everyMs: number) {
     };
     const events = ["pointermove", "pointerdown", "keydown", "scroll"] as const;
     events.forEach((e) => window.addEventListener(e, note, { passive: true }));
-    const read = () =>
+    const read = () => {
+      const isNewest = next(), of = run.current;
       void request<T>("GET", path).then(
-        (data) => open && (setFresh({ path, data }), setFailed(false)),
-        () => open && setFailed(true),
+        (data) => open && isNewest() && (setFresh({ path, run: of, data }), setFailed(false)),
+        () => open && isNewest() && setFailed(true),
       );
+    };
     const tell = () => window.dispatchEvent(new Event(ME_CHANGED));
     // The bell stays while the pages change: what was signed on one page is off its list on the next.
     const moved = () => void (isSigning() || read());
@@ -341,12 +359,10 @@ export function useRefreshed<T>(path: string, everyMs: number) {
     };
   }, [path, everyMs]);
   const again = () => {
-    setFresh(undefined);
     setFailed(false);
     retry();
   };
-  const shown: Load<T> = load.state === "ok" && fresh?.path === path ? { ...load, data: fresh.data } : load;
-  return { load: shown, again, failed };
+  return { load: newest(load, fresh), again, failed };
 }
 
 /** The proposals to confirm alone, for the page User changes. */

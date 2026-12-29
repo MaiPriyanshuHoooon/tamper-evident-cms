@@ -7,7 +7,7 @@ import { errorFor, refuseAction, type UserChange, type Waiting, type WaitingActi
 import { canOpen } from "./nav";
 import { signActions } from "./sign";
 import { sign } from "./signer";
-import { CosignView, signConfirmation, signWaiting, UserChangeView, WaitingView } from "./waiting";
+import { CosignView, inOrder, newest, signConfirmation, signWaiting, UserChangeView, WaitingView } from "./waiting";
 
 vi.mock("./signer", async (actual) => ({
   ...(await actual<typeof import("./signer")>()),
@@ -129,6 +129,24 @@ describe("the signing screen", () => {
     const sent = server({});
     await refuseAction(item.id);
     expect(sent).toEqual([{ method: "POST", path: `/api/actions/${item.id}/refuse`, body: undefined }]);
+  });
+});
+
+describe("reading a list again", () => {
+  it("never puts an older answer over a newer one", () => {
+    const next = inOrder();
+    const first = next(), second = next();
+    expect(second()).toBe(true);
+    expect(first()).toBe(false);
+    expect(next()()).toBe(true);
+  });
+
+  it("keeps the last answer until that of Refresh is there, and then shows that one", () => {
+    const load = { state: "ok" as const, path: "/a", run: 0, data: "first" };
+    const fresh = { path: "/a", run: 0, data: "quiet" };
+    expect(newest({ ...load, again: true }, fresh)).toMatchObject({ data: "quiet", again: true });
+    expect(newest({ ...load, run: 1, data: "refreshed" }, fresh)).toMatchObject({ data: "refreshed" });
+    expect(newest({ ...load, path: "/b" }, fresh)).toMatchObject({ data: "first" });
   });
 });
 
