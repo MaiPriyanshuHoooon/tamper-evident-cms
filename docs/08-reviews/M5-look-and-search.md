@@ -32,3 +32,20 @@ The themes, Help with pictures, the bell, search, filters, motion and the pictur
 - 635 tests of the pages pass. The tests of the server package `api` pass but for `TestUploadParts_AFullDiskSaysSo`, which needs Linux.
 - In a hidden browser on a second demo: the search words are gone for the next officer, a made-up PIN is not found, the closed list holds nothing, a Help step is marked, the chosen page has the focus.
 - Not tried: a lost graphics context, and a printout on paper with a filter on (the test reads the page only).
+
+## Security audit (security-auditor): PASS (read at 0e1ecfc, 2026-12-29)
+No blocking finding. The fixes of the code review hold.
+
+| ID | Severity | Where | Finding | How | Fixed in |
+|---|---|---|---|---|---|
+| S1 | Should fix | `App.tsx` | After a sign-out the next officer could press Forward and reach the address of a case of the officer before. The server decides on access, but the refusal would stand in the audit log under the wrong name. | Run | `fix(web): after the sign-out no way forward leads to the pages of the officer before` |
+| S2 | Should fix | `notices.tsx` | The bell said "Nothing new" before its lists were read, and showed no mark when a list could not be read again. | Run, read | `fix(web): the bell says that it is still reading, and marks a list that could not be read again` |
+| M1 | Minor | `leave.ts` | A filter of a column counted as unsaved typing, so that the sign-out asked a needless question. | Run | `fix(web): the filter of a column is nothing to lose when the page is left` |
+| M2 | Minor | `search.tsx`, `palette.tsx` | A search was sent, and recorded, at nearly every letter. The pause is now 0.35 seconds instead of 0.18. | Read | `fix(web): a search is sent after a short pause, so that the audit log is not filled with every letter` |
+| M3 | Minor | `web/src/help/signer-sign.jpg` | A Help picture showed a folder name of the computer that made it. | Seen | `fix(tools): the pictures of Help show no folder of the computer that made them`, and the pictures taken again |
+| M4 | Minor | `timeline.tsx` | The browser could suggest case numbers typed by an earlier officer. Older than these features. | Read | `fix(web): the browser suggests no case number of an earlier officer` |
+
+- Found while the fixes were tried: Esc emptied the filter of a column. `fix(web): Esc closes the panel of a filter and keeps the filter`
+- **Found in order:** the content policy was not loosened and no request goes to an outside host; the Super Admin sees no case content; a signature made after "Stop waiting" is never sent; no PIN, code or key in the Help pictures.
+- **How the fixes were checked:** 637 tests of the pages pass. In a hidden browser: no way forward after the sign-out, no question after a filter, Esc keeps the filter.
+- **Not checked:** a real signing program and token, paper, other browsers than Brave. The fixes were not audited a second time.

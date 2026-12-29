@@ -1307,7 +1307,7 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
 
-### [ ] M5 F5.21 to F5.33 (look, search, filters) — code review: three blocking findings, fixed; security audit: running (2026-12-29)
+### [ ] M5 F5.21 to F5.33 (look, search, filters) — code review: three blocking findings, fixed; security audit: passed, six smaller findings fixed (2026-12-29)
 - **Blocking:** a filter could hide a case on hold without a word, and three lists of the Team Lead did not get the hold from the server at all; a table printed with a filter did not say so; words of the search stayed for the next officer.
 - **Full record:** [`docs/08-reviews/M5-look-and-search.md`](docs/08-reviews/M5-look-and-search.md)
 
