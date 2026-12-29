@@ -7,10 +7,11 @@ import { newCaseTyped } from "./intake";
 import { hasUnsaved, markSaved, mayLeave } from "./leave";
 import { MaintenanceStrip } from "./maintenance";
 import { arrive } from "./motion";
-import { notePageChange, ROLE_NAMES, type PageId } from "./nav";
+import { notePageChange, parseHash, ROLE_NAMES, type PageId } from "./nav";
 import { TOP_BOX } from "./palette";
 import { resolve, type Screen } from "./pages";
 import { SCREENS } from "./screens";
+import { setWords } from "./search";
 import { FirstPasswordPage } from "./firstPassword";
 import { RenewPage } from "./renew";
 import { InstallationPage } from "./installation";
@@ -167,6 +168,7 @@ export function changePage(shown: string, win: Page, show: (hash: string) => voi
   if (isSigning() || !mayLeave((q) => win.confirm(q))) return win.history.pushState(null, "", shown || "#");
   markSaved();
   notePageChange();
+  if (parseHash(next).page !== "search") setWords("");
   show(next);
 }
 
@@ -203,6 +205,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
   const ending = useRef(false);
   const signedOut = useCallback((notice: string) => {
     markSaved();
+    setWords(""); // the next officer at this computer does not see what was searched for
     setSignOutError("");
     setCsrfToken("");
     window.location.hash = "";
@@ -263,7 +266,7 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
       return;
     }
     // The results come while the officer still types in the box at the top.
-    if (document.activeElement?.id !== TOP_BOX) followPage(document, focused.current, hash);
+    if (document.activeElement?.id !== TOP_BOX || parseHash(hash).page !== "search") followPage(document, focused.current, hash);
     focused.current = hash;
   }, [signedInNow, hash]);
   useEffect(() => {

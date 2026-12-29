@@ -3,6 +3,7 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { setWords, useWords } from "./search";
 import { changePage, endedSession, followPage, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
 import { CaseDetails, draftBody, ItemEditor, leaveItem, Review, SaveDraft, withOpenItem, type Doc } from "./intake";
@@ -112,6 +113,16 @@ describe("C3: while an act runs", () => {
     await signing.answer();
     changePage("#/new-case", win, show);
     expect(show).toHaveBeenCalledWith("#/dashboard");
+  });
+
+  it("the words of the search are forgotten on every page but Find cases", () => {
+    const Words = () => <>{useWords()}</>;
+    const to = (hash: string) => changePage("#/new-case", { location: { hash }, history: { pushState: vi.fn() }, confirm: () => true }, () => {});
+    setWords("A name");
+    to("#/search");
+    expect(renderToString(<Words />)).toBe("A name");
+    to("#/dashboard");
+    expect(renderToString(<Words />)).toBe("");
   });
 });
 
