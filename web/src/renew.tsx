@@ -278,7 +278,7 @@ export function Renewal({ userId }: { userId: string }) {
   if (view.factor === "") {
     return (
       <Card title={t("Password and authenticator")}>
-        <ul>
+        <ul className="same-buttons">
           <li className="row">
             <span className="grow">{t("Password")}<span className="sub">{t("Needs your DSC token and the code of your authenticator.")}</span></span>
             <button type="button" className="btn" onClick={() => choose("password")}>{t("Change password")}</button>
