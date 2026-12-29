@@ -113,16 +113,25 @@ const menu = (page, name) => page.locator('.menu a').filter({ hasText: name });
 const card = (page, title) => page.locator('.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
+/** Opens the address in a new tab in place of `page`: both the demo's page and the signing window load themselves anew every few seconds, which would break into a second opening. */
+async function reopen(page, address) {
+  const context = page.context();
+  await page.close();
+  const next = await context.newPage();
+  await next.goto(address);
+  return next;
+}
+
 /** Opens the signing program's window. The demo's page links to it once the program has been asked for something. */
-async function window_(query = '') {
+async function window_() {
   for (let i = 0; !signerLink && i < 60; i++) {
-    await desk.goto(info.Desk);
+    desk = await reopen(desk, info.Desk);
     const link = desk.locator(`a[href^="${info.Signer}"]`);
     if (await link.count()) signerLink = await link.first().getAttribute('href');
     else await sleep(500);
   }
   if (!signerLink) throw new Error("the demo's page does not link to the signing window");
-  await signer.goto(signerLink + query);
+  signer = await reopen(signer, signerLink);
 }
 
 /** The officer's click in the signing program's window: the first of its buttons that is there. */
@@ -144,21 +153,17 @@ async function approve(o) {
   throw new Error(`the signing program asks for nothing: ${await signer.locator('body').innerText()}`);
 }
 
-/** Picks a new made-up file in the signing program, for the button of the page with that name. */
+/** Gives a new made-up file to the button of the page with that name. */
 async function attach(page, label, name, content) {
   const file = path.join(files, `${name}.pdf`);
   if (!fs.existsSync(file)) fs.writeFileSync(file, content || `%PDF-1.4\nWALK, made up: ${name} ${crypto.randomUUID()}\n`);
-  await page.getByRole('button', { name: label, exact: true }).click();
-  const row = () => signer.locator('li').filter({ hasText: `${name}.pdf` });
-  for (let i = 0; i < 60; i++) {
-    await window_(`&dir=${encodeURIComponent(files)}`);
-    if (await row().count()) break;
-    await sleep(500);
-  }
-  await row().getByRole('button', { name: 'Pick' }).click();
+  const button = page.getByRole('button', { name: label, exact: true });
+  const chooser = page.waitForEvent('filechooser');
+  await button.click();
+  await (await chooser).setFiles(file);
   await page.getByText(`${name}.pdf`).first().waitFor({ timeout: 30000 }).catch(async (e) => {
     // A fingerprint that is only read shows no name: the button is free again.
-    if (!(await page.getByRole('button', { name: label, exact: true }).isEnabled())) throw e;
+    if (!(await button.isEnabled())) throw e;
   });
 }
 
@@ -182,7 +187,7 @@ const field = (page, label) => page.getByLabel(label, { exact: true });
 /** A browser of the officer's own: the token is put in on the demo's page, then the sign-in page. */
 async function signIn(id, server = info.Main) {
   const o = officer(id);
-  await desk.goto(info.Desk);
+  desk = await reopen(desk, info.Desk);
   await desk.locator(`button[name="officer"][value="${id}"]`).click();
   // The page is drawn again with the new token; only then can it be opened again.
   await desk.getByText(`Token in the reader: ${o.Name}.`).waitFor();
