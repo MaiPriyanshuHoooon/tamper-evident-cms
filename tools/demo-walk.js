@@ -26,7 +26,10 @@ const { chromium } = require('playwright');
 const demo = process.env.CMS_DEMO_DIR || `/tmp/cms-demo-${process.getuid()}`;
 const info = JSON.parse(fs.readFileSync(path.join(demo, 'demo.json'), 'utf8'));
 const shots = process.argv[2] || path.join(os.tmpdir(), 'cms-demo-pictures');
-const files = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-demo-files-'));
+// A plain name: it can be read in the pictures of Help.
+const files = '/tmp/demo-files';
+fs.rmSync(files, { recursive: true, force: true });
+fs.mkdirSync(files);
 const year = new Date().getFullYear();
 const ref = `${100 + (Math.floor(Date.now() / 1000) % 800)}/${year}`;
 const seal = 'WALK-S1';
