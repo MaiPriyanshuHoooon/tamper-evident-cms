@@ -32,7 +32,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F2.2 | Sign-in: password (memory-hard hash) + authenticator code + DSC certificate check; no secrets in logs, URLs or errors | [F2.2-sign-in-factors.md](P1-mvp/M2-identity/F2.2-sign-in-factors.md) |
 | ✅ | F2.3 | Deny-by-default role check on every endpoint; IO sees own cases, analyst own items | [F2.3-deny-by-default-routes.md](P1-mvp/M2-identity/F2.3-deny-by-default-routes.md) |
 | ✅ | F2.4 | Every sign-in, including failures, in the audit log | [F2.4-sign-in-audit.md](P1-mvp/M2-identity/F2.4-sign-in-audit.md) |
-| ✅ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints, PIN once per sitting, one click on “Sign” | [F2.5-signing-program.md](P1-mvp/M2-identity/F2.5-signing-program.md) |
+| ✅ | F2.5 | Signing program (ADR first): shows what is signed, own file picker and fingerprints (taken out again by F5.38, ADR-063), PIN once per sitting, one click on “Sign” | [F2.5-signing-program.md](P1-mvp/M2-identity/F2.5-signing-program.md) |
 | ✅ | F2.6 | Token locks after 30 minutes idle with the officer still signed in; sign-out or token removal ends the sign-in | [F2.6-idle-lock.md](P1-mvp/M2-identity/F2.6-idle-lock.md) |
 | ✅ | F2.7 | Certificate chain and newest revocation list kept with each signature; signature checked as at the time of the Auditor's receipt | [F2.7-signatures-over-time.md](P1-mvp/M2-identity/F2.7-signatures-over-time.md) |
 | ✅ | F2.8 | Two-person change of users, roles and certificates: Super Admin proposes, Lab Manager confirms | [F2.8-two-person-user-changes.md](P1-mvp/M2-identity/F2.8-two-person-user-changes.md) |
@@ -122,6 +122,7 @@ One file per built feature: the algorithm, then where it lives in the code. Mirr
 | ✅ | F5.35 | New case refuses at each step what the signature would refuse; a red star at mandatory fields; full colour of a chosen button; Sign out as a button above Settings | [F5.35-checks-at-each-step.md](P1-mvp/M5-screens/F5.35-checks-at-each-step.md) |
 | ✅ | F5.36 | Trigram indexes for the search of cases (ADR-062) | [F5.36-trigram-index.md](P1-mvp/M5-screens/F5.36-trigram-index.md) |
 | ✅ | F5.37 | The server judges each step of New case; a wrong field says its format when it is left; Sign out like Settings; sliding blue; plain cursor in the search; times of SANGRAH | [F5.37-the-server-judges-each-step.md](P1-mvp/M5-screens/F5.37-the-server-judges-each-step.md) |
+| ✅ | F5.38 | Attach opens the browser's own file window; the page makes the fingerprint, also of a disk image; the signing program no longer opens for a file | [F5.38-attach-in-the-browser.md](P1-mvp/M5-screens/F5.38-attach-in-the-browser.md) |
 
 ## P1-mvp / M6-auditor
 

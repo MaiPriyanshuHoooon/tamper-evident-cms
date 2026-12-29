@@ -1,6 +1,6 @@
 # ADR-013: Faults found by the second attack and the second check of the PDFs
 
-**Status:** Accepted, 2026-12-12. Amends [ADR-012](ADR-012-holes-found-by-attack.md).
+**Status:** Accepted, 2026-12-12. Amends [ADR-012](ADR-012-holes-found-by-attack.md). No. 2 replaced by [ADR-063](ADR-063-files-are-chosen-in-the-browser.md), 2026-12-30.
 
 ## Context
 Two new independent reviewers checked the design after ADR-012. One attacked it; the other checked both customer PDFs against the outside review. Neither found a way to change a receipted block unseen beyond the stated limits. They did find the faults below.

@@ -3,7 +3,17 @@
 // officer's Stop drops the half-sent file.
 import { t } from "./text";
 import { ApiError, finishUpload, sendUploadPart, startUpload, stopUpload } from "./api";
-import type { OnProgress } from "./signer";
+
+/** How far the page is with reading a file, or with sending it, in bytes. */
+export interface Progress {
+  read: number;
+  of: number;
+  /** The file is being sent to the server, not read. */
+  sending?: boolean;
+  /** Sending waits for the connection and goes on by itself. */
+  waiting?: boolean;
+}
+export type OnProgress = (p: Progress) => void;
 
 /** A file of this size or less is sent in one request. It is the size of one part (server/internal/partial). */
 export const PART_SIZE = 8 << 20;

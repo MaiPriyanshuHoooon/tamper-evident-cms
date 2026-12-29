@@ -1,6 +1,6 @@
 # ADR-017: The signing program on the officer's computer
 
-**Status:** Accepted, 2026-12-22, option A. The project owner gave a general approval for open decisions on that date (`REVIEW.md`, D-8), and did not look at this one by itself; please confirm it before officers install the program.
+**Status:** Accepted, 2026-12-22, option A. The project owner gave a general approval for open decisions on that date (`REVIEW.md`, D-8), and did not look at this one by itself; please confirm it before officers install the program. The file picker and the large files replaced by [ADR-063](ADR-063-files-are-chosen-in-the-browser.md), 2026-12-30.
 
 ## Context
 - ADR-004 left open how the browser reaches the officer's DSC USB token. SDS §3.7 and §11 say what the program must do: show the content it signs, take the PIN once per sitting, lock after 30 minutes idle, pick files itself and fingerprint them, keep a list of what it signed and check the Auditor's receipts, and at step 10 compare the report with the release block fetched from the Auditor.

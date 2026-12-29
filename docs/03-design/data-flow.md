@@ -67,7 +67,7 @@ sequenceDiagram
 
 ## Sequence: file upload
 1. The browser streams the file to the server.
-2. The signing program on the officer's computer works out the fingerprint of the same file. The server hashes it too, while writing to a temporary file in the storage area.
+2. The page works out the fingerprint of the file on the officer's computer before it sends it. The server hashes it too, while writing to a temporary file in the storage area.
 3. When the fingerprint is final, the file is moved into write-once storage, named after its fingerprint. If the fingerprint already exists, the file is not stored again.
 4. The fingerprint goes into the next signed action's block.
 

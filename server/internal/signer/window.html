@@ -25,15 +25,7 @@
 </form>{{end}}
 {{if .Unreadable}}<p class="problem" role="alert">The DSC token could not be read for some time, so this sitting has ended. Check that only one token is inserted, then sign in again.</p>{{end}}
 {{if .Unsaved}}<p class="problem" role="alert">The list of what you signed could not be saved on this computer. Keep this program open until each receipt has arrived.</p>{{end}}
-{{if eq .Kind "reading"}}
-<h1>Reading {{template "text" .Reading.Name}}</h1>
-<p role="status">{{.Reading.Read}} of {{.Reading.Of}} bytes read</p>
-<p class="muted">A large file takes long. Keep this program running. You can close this window; the reading goes on.</p>
-<form method="post" action="{{.Action}}">
-<input type="hidden" name="request" value="{{.Request}}">
-<div class="buttons"><button name="do" value="cancel">Cancel</button></div>
-</form>
-{{else if eq .Kind "pair"}}
+{{if eq .Kind "pair"}}
 <h1>Unlock your DSC token</h1>
 <p class="muted">Asked when you sign in or set up your account, and again after the token has locked.</p>
 {{template "holder" .}}
@@ -53,14 +45,8 @@
 {{template "rows" .Head}}
 <h2>Recorded fields</h2>
 {{template "rows" .Data}}
-</section>
-{{end}}
-{{if .Files}}
-<section>
-<h2>Files you picked</h2>
-{{range .Files}}<dl><dt>File</dt><dd>{{template "text" .Name}}</dd><dt>Folder and name</dt><dd>{{template "text" .Path}}</dd><dt>Size in bytes</dt><dd>{{.Size}}</dd><dt>SHA-256</dt><dd class="code">{{.SHA256}}</dd></dl>
-{{if .ReadAt}}<p class="status">Read at {{.ReadAt}} and not read again, because reading it takes long. When you click Sign, the program checks that it is the same file, with the same size and time of change.</p>{{else}}<p class="note">Read again when you click Sign.</p>{{end}}{{end}}
-</section>
+{{if .Files}}<p class="note">The fingerprints (SHA-256) come from the web page and the server. This program has not read the files.</p>
+{{end}}</section>
 {{end}}
 <form method="post" action="{{.Action}}">
 <input type="hidden" name="request" value="{{.Request}}">
@@ -69,23 +55,6 @@
 <div class="buttons"><button class="primary" name="do" value="confirm">Sign</button><button name="do" value="cancel">Cancel</button></div>
 </form>
 <p class="note">Shown by the program on your computer, not by the web page.</p>
-{{else if eq .Kind "file"}}
-<h1>Pick a file</h1>
-<p class="muted">The web page asked for a file. This program reads it and works out its fingerprint (SHA-256).</p>
-<form method="get" action="/" class="folder">
-<input type="hidden" name="key" value="{{.Key}}">
-<label for="dir">Folder</label>
-<div><input type="text" id="dir" name="dir" value="{{.Folder}}"><button>Open</button></div>
-</form>
-<ul>
-{{if .Up}}<li><a href="{{.Up}}">Up one folder</a></li>{{end}}
-{{range .Folders}}<li><a href="{{.URL}}">{{template "text" .Name}}/</a></li>{{end}}
-{{range .Entries}}<li><form method="post" action="{{$.Action}}"><input type="hidden" name="request" value="{{$.Request}}"><input type="hidden" name="path" value="{{.Path}}"><span>{{template "text" .Name}}</span><button name="do" value="pick">Pick</button></form></li>{{end}}
-</ul>
-<form method="post" action="{{.Action}}">
-<input type="hidden" name="request" value="{{.Request}}">
-<div class="buttons"><button name="do" value="cancel">Cancel</button></div>
-</form>
 {{else if eq .Kind "report"}}
 <h1>Report download</h1>
 <p>Case {{template "text" .Report.Case}}</p>

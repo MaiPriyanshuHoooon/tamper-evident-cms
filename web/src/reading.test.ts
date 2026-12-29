@@ -1,95 +1,84 @@
-// M2 review C1, decided in D-66: the page waits as long as the signing program says that it reads the file, shows
-// how far it is, and gives up ten minutes after the reading. Only fetch, the beacon and the clock are faked.
+// Attach reads the chosen file in the browser (ADR-063): the fingerprint of a file of any size, the progress, the
+// stop, and the server's word on what arrived. Only fetch is faked.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFingerprint, readingWords } from "./files";
-import { endSitting, pair, pickFile, stopWaiting } from "./signer";
+import { attachFile, readFingerprint, readingWords } from "./files";
+import { fingerprint, Sha256 } from "./sha256";
 
-const SIGNER = "http://127.0.0.1:47615";
+// The platform's own SHA-256, which the one here must agree with.
+const platform = async (all: BufferSource) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", all)), (b) => b.toString(16).padStart(2, "0")).join("");
+const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + (i >> 8)) & 255);
+const signal = () => new AbortController().signal;
+
 let asked: string[] = [];
-let beacons: string[] = [];
-let poll: unknown;
-
+let stored = "";
 beforeEach(() => {
   asked = [];
-  beacons = [];
-  poll = { state: "waiting", reading: true, read: 5, of: 20 };
-  vi.useFakeTimers();
-  vi.stubGlobal("navigator", { sendBeacon: (url: string) => beacons.push(url) > 0 });
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    const key = `${init.method ?? "GET"} ${url.replace(SIGNER, "")}`;
-    asked.push(key);
-    const routes: Record<string, unknown> = {
-      "POST /v1/pair": { id: "p1" },
-      "GET /v1/pair/p1": { state: "done", session: "s", chain: [], signature: "" },
-      "POST /v1/files": { id: "f1" },
-      "GET /v1/files/f1": poll,
-      "POST /v1/end": {},
-      "GET /api/me": { id: "u" },
-    };
-    if (routes[key] === undefined) throw new TypeError("Failed to fetch");
-    return new Response(JSON.stringify(routes[key]), { headers: { "Content-Type": "application/json" } });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    asked.push(`${init?.method ?? "GET"} ${url}`);
+    return new Response(JSON.stringify(url === "/api/files" ? { sha256: stored, alg: "SHA-256" } : { id: "u" }), { headers: { "Content-Type": "application/json" } });
   });
 });
-afterEach(async () => {
-  stopWaiting();
-  await endSitting();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the fingerprint", () => {
+  it("is SHA-256 at every length around a block, in pieces of any size", async () => {
+    expect(new Sha256().update(new TextEncoder().encode("abc")).digest()).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    for (let n = 0; n <= 200; n++) {
+      const all = bytes(n), want = await platform(all);
+      for (const cut of [0, 1, 55, 64, 65, n]) {
+        expect(new Sha256().update(all.subarray(0, cut)).update(all.subarray(cut)).digest(), `${n} bytes cut at ${cut}`).toBe(want);
+      }
+    }
+  });
+
+  it("is right beyond 512 MB, where the length needs more than 32 bits", () => {
+    const piece = bytes(16 << 20), times = 33;
+    const sum = new Sha256();
+    for (let i = 0; i < times; i++) sum.update(piece);
+    // The same bytes through `shasum -a 256`.
+    expect(sum.digest()).toBe("cefbfab1bdb260b9e43f6404717d13e069c11a98251c4734002d3afa23577f46");
+  }, 60_000);
+
+  it("of a large file is made in pieces with its progress, and stops when the officer stops it", async () => {
+    const all = bytes((9 << 20) + 5), file = new Blob([all]);
+    const seen: number[] = [];
+    expect(await fingerprint(file, signal(), (p) => seen.push(p.read))).toBe(await platform(all));
+    expect(seen).toEqual([0, 2, 4, 6, 8].map((mb) => mb << 20));
+    const officer = new AbortController();
+    const stopped = fingerprint(file, officer.signal, () => officer.abort());
+    await expect(stopped).rejects.toThrow();
+  });
 });
 
-const minutes = (n: number) => vi.advanceTimersByTimeAsync(n * 60_000);
+describe("Attach", () => {
+  const file = new File(["abc"], "seizure list.pdf");
+  const abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; // FIPS 180-2 appendix B.1
 
-describe("a file that takes long to read", () => {
-  it("is waited for as long as the program reads it, with its progress", async () => {
-    const shown: unknown[] = [];
-    let ended: unknown;
-    void pickFile(new AbortController().signal, (p) => shown.push(p)).then((v) => (ended = v), (e) => (ended = e.kind));
-    await minutes(65);
-    expect(ended).toBeUndefined();
-    expect(shown.at(-1)).toEqual({ read: 5, of: 20 });
-    poll = { state: "done", name: "disk.e01", size: 20, sha256: "ab" };
-    await minutes(1);
-    expect(ended).toMatchObject({ name: "disk.e01", sha256: "ab" });
+  it("sends the file and gives its name, size and fingerprint, after one question that counts for the idle time", async () => {
+    stored = abc;
+    expect(await attachFile(file, signal())).toEqual({ name: "seizure list.pdf", size: 3, sha256: abc });
+    expect(asked).toEqual(["GET /api/me", "POST /api/files"]);
   });
 
-  it("is given up ten minutes after a reading that ended without an answer", async () => {
-    let ended: unknown;
-    void pickFile(new AbortController().signal).catch((e) => (ended = e.kind));
-    await minutes(30);
-    poll = { state: "waiting" }; // the reading failed: the officer may pick again
-    await minutes(9);
-    expect(ended).toBeUndefined();
-    await minutes(2);
-    expect(ended).toBe("timeout");
+  it("refuses a file whose fingerprint on the server is another one", async () => {
+    stored = "00".repeat(32);
+    await expect(attachFile(file, signal())).rejects.toThrow("The server's fingerprint differs");
   });
 
-  it("is told to stop when the officer cancels", async () => {
-    const controller = new AbortController();
-    const result = pickFile(controller.signal).catch((e) => e.kind);
-    await minutes(20);
-    controller.abort();
-    expect(await result).toBe("stopped");
-    expect(beacons).toEqual([`${SIGNER}/v1/cancel/f1`]);
+  it("sends nothing of a forensic image", async () => {
+    expect((await readFingerprint(file, signal())).sha256).toBe(abc);
+    expect(asked).toEqual(["GET /api/me"]);
   });
 
-  it("starts after one question to the server, so that the sign-in's idle time counts from the officer's click", async () => {
-    await (async () => {
-      const paired = pair("Yw==", new AbortController().signal);
-      await minutes(1);
-      await paired;
-    })();
-    asked = [];
-    poll = { state: "done", name: "disk.e01", size: 20, sha256: "ab" };
-    const read = readFingerprint(new AbortController().signal);
-    await minutes(1);
-    await read;
-    expect(asked.slice(0, 2)).toEqual(["GET /api/me", "POST /v1/files"]);
-    // Nothing more is asked of the server while the file is read: an unattended page does not stay signed in.
-    expect(asked.filter((a) => a.includes("/api/"))).toHaveLength(1);
+  it("says so when the file cannot be read any more", async () => {
+    const gone = new File(["abc"], "a.pdf");
+    gone.arrayBuffer = () => Promise.reject(new DOMException("changed", "NotReadableError"));
+    await expect(attachFile(gone, signal())).rejects.toThrow("Choose it again");
+    expect(asked).toEqual(["GET /api/me"]);
   });
 
   it("is shown in plain words", () => {
     expect(readingWords({ read: 2 * 1024 ** 2, of: 500 * 1024 ** 3 })).toBe("Reading the file: 2.0 MB of 500.0 GB.");
-    expect(readingWords(null)).toBe("Pick the file in the signing program's window.");
+    expect(readingWords(null)).toBe("Reading the file.");
   });
 });

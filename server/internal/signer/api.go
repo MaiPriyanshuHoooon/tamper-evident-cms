@@ -19,7 +19,6 @@ type kind int
 const (
 	kindPair kind = iota
 	kindSign
-	kindFile
 	kindReport
 )
 
@@ -40,9 +39,7 @@ type request struct {
 	challenge []byte   // pair: what is signed
 	contents  []signed // sign
 	result    answer
-	reading   *reading   // set while the file of this request is read
-	file      pickedFile // file
-	report    *download  // report
+	report    *download // report
 }
 
 // answer is what the page reads back.
@@ -53,17 +50,10 @@ type answer struct {
 	Chain      [][]byte `json:"chain,omitempty"`
 	Signature  []byte   `json:"signature,omitempty"`
 	Signatures [][]byte `json:"signatures,omitempty"`
-	Name       string   `json:"name,omitempty"`
-	Size       int64    `json:"size,omitempty"`
-	SHA256     string   `json:"sha256,omitempty"`
 	// Of a report request: why it was refused, what was released, and what was released as not examined.
 	Reason      string       `json:"reason,omitempty"`
 	Files       []reportFile `json:"files,omitempty"`
 	NotExamined []string     `json:"not_examined,omitempty"`
-	// Of a request whose file is being read (D-66): the bytes read, of so many.
-	Reading bool  `json:"reading,omitempty"`
-	Read    int64 `json:"read,omitempty"`
-	Of      int64 `json:"of,omitempty"`
 	// Of the question about the token.
 	Removed    *bool `json:"removed,omitempty"`
 	Unreadable bool  `json:"unreadable,omitempty"`
@@ -209,10 +199,6 @@ func (p *Program) pollSign(w http.ResponseWriter, r *http.Request) {
 	p.poll(w, r, kindSign)
 }
 
-func (p *Program) pollFile(w http.ResponseWriter, r *http.Request) {
-	p.poll(w, r, kindFile)
-}
-
 // poll answers the state of a request. Polling is not use of the program, so it
 // does not restart the idle time.
 func (p *Program) poll(w http.ResponseWriter, r *http.Request, k kind) {
@@ -229,9 +215,6 @@ func (p *Program) poll(w http.ResponseWriter, r *http.Request, k kind) {
 	}
 	a := q.result
 	a.State = q.state
-	if q.reading != nil {
-		a.Reading, a.Read, a.Of = true, q.reading.read.Load(), q.reading.of
-	}
 	if q.report != nil {
 		reportAnswer(&a, q.report)
 	}
@@ -265,10 +248,6 @@ func (p *Program) askSign(w http.ResponseWriter, r *http.Request) {
 	case p.sitting.actor != "" && contents[0].actor != p.sitting.actor && !contents[0].severalSigners():
 		status, problem = http.StatusUnprocessableEntity, "this content is for another officer than the one who is signed in"
 	default:
-		if _, err := p.picksFor(contents); err != nil {
-			status, problem = http.StatusUnprocessableEntity, err.Error()
-			break
-		}
 		p.lastUse = p.cfg.Now()
 		q = p.add(&request{kind: kindSign, contents: contents})
 	}
@@ -277,24 +256,6 @@ func (p *Program) askSign(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, problem, status)
 		return
 	}
-	p.show(w, q)
-}
-
-func (p *Program) askFile(w http.ResponseWriter, r *http.Request) {
-	// The body is not read: only the officer names a file, in the window.
-	p.enter()
-	if !p.signedIn(w, r) {
-		p.mu.Unlock()
-		return
-	}
-	if p.pending(kindFile) != nil {
-		p.mu.Unlock()
-		http.Error(w, "another file is waiting to be picked in the signing program", http.StatusConflict)
-		return
-	}
-	p.lastUse = p.cfg.Now()
-	q := p.add(&request{kind: kindFile})
-	p.mu.Unlock()
 	p.show(w, q)
 }
 
@@ -347,7 +308,6 @@ func (p *Program) cancelRequest(w http.ResponseWriter, r *http.Request) {
 			p.discard(q.report)
 			q.state = cancelled
 		case q.state == waiting:
-			q.release() // a reading stops at once
 			q.state = cancelled
 		case q.kind == kindPair && q.state == done:
 			err = p.end() // the page never collected this sitting

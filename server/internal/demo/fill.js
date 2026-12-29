@@ -3,7 +3,6 @@
 // installation have nothing of it.
 "use strict";
 (() => {
-  const signer = "http://127.0.0.1:47615";
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
   const some = (from, to) => String(Math.floor(from + Math.random() * (to - from)));
   const year = () => new Date().getFullYear();
@@ -93,45 +92,36 @@
     return false;
   }
 
+  function give(input, bytes, name) {
+    const files = new DataTransfer();
+    files.items.add(new File([bytes], name));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   // The form takes a certificate or a list from a file of the browser: the demo has one of each.
   async function chooseFile(input) {
     const list = input.accept === ".crl";
     const name = list ? "demo-list.crl" : /authority/.test(nameOf(input)) ? "demo-dsc-root.pem" : "demo-new-officer.pem";
     const answer = await fetch(`/${name}`);
     if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
-    const files = new DataTransfer();
-    files.items.add(new File([await answer.blob()], name));
-    input.files = files.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    give(input, await answer.blob(), name);
   }
-
-  // The next request for a file carries the name of a made-up one, which the demo's signing program then picks
-  // itself. Its window is not opened.
-  let wanted = "";
-  const plainFetch = window.fetch;
-  window.fetch = (to, options) => {
-    if (wanted && to === `${signer}/v1/files`) {
-      to += `?demo=${wanted}`;
-      wanted = "";
-    }
-    return plainFetch.call(window, to, options);
-  };
 
   async function attach(button, run) {
     const label = (button.getAttribute("aria-label") ?? button.textContent).toLowerCase();
     const page = decodeURIComponent(location.hash);
     // The two readings of one image, and the officer's copy of an uploaded file, are the same file each time.
     const image = label.match(/^read the image of item (\S+)/);
-    wanted = image ? `image-${page.match(/\d+\/\d{4}/)?.[0] ?? "case"}-${image[1]}`
+    const words = image ? `image-${page.match(/\d+\/\d{4}/)?.[0] ?? "case"}-${image[1]}`
       : /^read your copy|the uploaded file$/.test(label) ? "uploaded-file"
       : `${label.replace(/^attach (an? |the )?/, "")}-${run}`;
-    wanted = wanted.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
-    button.click();
+    const name = words.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
+    give(button.parentElement.querySelector("input[type=file]"), `%PDF-1.4\nDEMO, made up: ${name}\n`, `${name}.pdf`);
     for (let i = 0; i < 300; i++) {
       await pause(100);
       if (!button.isConnected || !button.disabled) break;
     }
-    wanted = "";
     const message = button.isConnected ? button.parentElement.querySelector(".action-message")?.textContent : "";
     if (message) throw new Error(message);
   }

@@ -8,7 +8,7 @@ import { hideAfter, PinShown, revealPin } from "./reveal";
 import revealSource from "./reveal.tsx?raw";
 import { signActions, signInWithToken } from "./sign";
 import source from "./signer.ts?raw";
-import { endSitting, hasSitting, NO_ANSWER, pair, pickFile, stopByOfficer } from "./signer";
+import { endSitting, hasSitting, NO_ANSWER, pair, stopByOfficer } from "./signer";
 import { signInFailure } from "./signin";
 
 const SIGNER = "http://127.0.0.1:47615";
@@ -228,13 +228,6 @@ describe("polling", () => {
     expect(await settle(pair("Yw==", signal()).catch((e) => e.kind))).toBe("timeout");
     expect(calls.length).toBeGreaterThan(590);
     expect(calls.length).toBeLessThanOrEqual(601);
-  });
-
-  it("returns the picked file with its name, size and fingerprint", async () => {
-    await settle(pair("Yw==", signal()));
-    routes["POST signer:/v1/files"] = { json: { id: "f1" } };
-    routes["GET signer:/v1/files/f1"] = { json: { state: "done", name: "a.pdf", size: 12, sha256: "ab12" } };
-    expect(await settle(pickFile(signal()))).toEqual({ name: "a.pdf", size: 12, sha256: "ab12", content: "/v1/files/f1/content" });
   });
 });
 

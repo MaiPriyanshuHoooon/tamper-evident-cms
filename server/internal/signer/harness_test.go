@@ -15,19 +15,14 @@
 //	GET  /v1/pair/{id}              -> {state, session, chain, signature}
 //	POST /v1/sign  {contents:[...]} -> {id}
 //	GET  /v1/sign/{id}              -> {state, signatures:[...], chain}
-//	POST /v1/files                  -> {id}
-//	GET  /v1/files/{id}             -> {state, name, size, sha256}
-//	GET  /v1/files/{id}/content     -> the bytes of the file
 //	POST /v1/end
 //
 // state is "waiting", "cancelled" or "done".
 //
 // Window: Config.Open receives http://<Addr>/...?key=<secret>. GET of that
-// address shows the pending request; with &dir=<folder> it also lists the
-// folder for picking. The officer's clicks are form posts to the same address,
-// with Origin http://<Addr> and the fields do (confirm, cancel or pick),
-// request (the id), pin (only where the page has a field named pin) and path
-// (pick: the full path of one file).
+// address shows the pending request. The officer's clicks are form posts to the
+// same address, with Origin http://<Addr> and the fields do (confirm or cancel),
+// request (the id) and pin (only where the page has a field named pin).
 package signer_test
 
 import (
@@ -49,8 +44,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -432,10 +425,9 @@ func (r *rig) click(do, id string, extra ...string) string {
 	return w.Body.String()
 }
 
-func (r *rig) confirm(id string) string        { return r.click("confirm", id) }
-func (r *rig) confirmPIN(id, p string) string  { return r.click("confirm", id, "pin", p) }
-func (r *rig) cancel(id string) string         { return r.click("cancel", id) }
-func (r *rig) pickFile(id, path string) string { return r.click("pick", id, "path", path) }
+func (r *rig) confirm(id string) string       { return r.click("confirm", id) }
+func (r *rig) confirmPIN(id, p string) string { return r.click("confirm", id, "pin", p) }
+func (r *rig) cancel(id string) string        { return r.click("cancel", id) }
 
 // signIn pairs the page with the program, as at sign-in.
 func (r *rig) signIn() answer {
@@ -491,29 +483,6 @@ func (r *rig) signed(id string, contents ...[]byte) answer {
 	return a
 }
 
-// pick picks a file in the window and returns the page's view of it.
-func (r *rig) pick(path string) (string, answer) {
-	r.t.Helper()
-	a := r.read(r.page("POST", "/v1/files", nil), "POST /v1/files")
-	r.pickFile(a.ID, path)
-	f := r.poll("files", a.ID)
-	if f.State != "done" {
-		r.t.Fatalf("pick %s: state %q", path, f.State)
-	}
-	return a.ID, f
-}
-
-func writeFile(t *testing.T, name, data string) string {
-	t.Helper()
-	p := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
-
-func sum(data string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(data))) }
-
 // ---- contents ----
 
 var nextID int
@@ -537,6 +506,8 @@ func comment(t *testing.T) []byte {
 	t.Helper()
 	return content(t, "item.not_examined", "prao", "318/2026", map[string]any{"reason": "damaged"})
 }
+
+func sum(data string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(data))) }
 
 func hashObj(sha string) map[string]any { return map[string]any{"alg": "SHA-256", "sha256": sha} }
 

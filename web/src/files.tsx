@@ -1,29 +1,33 @@
-// Files are picked in the signing program's own window (never a file input on
-// the page), so that it fingerprints what the officer chose.
+// Files are chosen in the browser's own window, and the page makes their fingerprint (ADR-063). The server makes it
+// again of every file it receives.
 import { t } from "./text";
-import { useRef, useState, type MouseEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { ApiError, request, uploadFile } from "./api";
 import { Icon } from "./icons";
 import { markTyped } from "./leave";
 import { parseHash } from "./nav";
 import type { Attached } from "./intakeData";
-import { ensureSitting, failureText, useLeaveSignal } from "./sign";
-import { fileBytes, pickFile, type OnProgress, type Progress } from "./signer";
-import { DROP, PART_SIZE, uploadInParts } from "./upload";
+import { fingerprint } from "./sha256";
+import { failureText, useLeaveSignal } from "./sign";
+import { DROP, PART_SIZE, uploadInParts, type OnProgress, type Progress } from "./upload";
 
-/**
- * Opens the pick in the signing program. The question to the server first makes the sign-in's idle time count
- * from this click: reading a large file takes long and asks the server nothing.
- */
-async function pickInProgram(signal: AbortSignal, onProgress?: OnProgress) {
-  await ensureSitting(signal);
+// The question to the server makes the sign-in's idle time count from this choice: reading a large file takes long
+// and asks the server nothing.
+async function read(file: File, signal: AbortSignal, onProgress?: OnProgress): Promise<Attached> {
   await request("GET", "/api/me");
-  return pickFile(signal, onProgress);
+  try {
+    return { name: file.name, size: file.size, sha256: await fingerprint(file, signal, onProgress) };
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new ApiError("rejected", t("The file could not be read. It may have been changed, moved or removed. Choose it again."));
+  }
 }
 
-export async function attachFile(signal: AbortSignal, onProgress?: OnProgress): Promise<Attached> {
-  const picked = await pickInProgram(signal, onProgress);
-  const bytes = await fileBytes(picked, signal);
+export type Read = typeof read;
+
+export async function attachFile(file: File, signal: AbortSignal, onProgress?: OnProgress): Promise<Attached> {
+  const picked = await read(file, signal, onProgress);
+  const bytes = file.slice(0, file.size, "application/octet-stream"); // the server looks at the content, not at a name
   // The case or draft of the page; a case that is not saved yet has none.
   const stored = bytes.size > PART_SIZE
     ? await uploadInParts(parseHash(globalThis.location?.hash ?? "").ref ?? "", picked.name, bytes, picked.sha256, signal, onProgress)
@@ -31,14 +35,11 @@ export async function attachFile(signal: AbortSignal, onProgress?: OnProgress): 
   if (stored.sha256 !== picked.sha256) {
     throw new ApiError("rejected", t("The server's fingerprint differs from the one on this computer. The file was not attached."));
   }
-  return { name: picked.name, size: picked.size, sha256: picked.sha256 };
+  return picked;
 }
 
 /** The fingerprint of a file that is not sent to the server: a forensic image, or the officer's copy of an uploaded file. */
-export async function readFingerprint(signal: AbortSignal, onProgress?: OnProgress): Promise<Attached> {
-  const { name, size, sha256 } = await pickInProgram(signal, onProgress);
-  return { name, size, sha256 };
-}
+export const readFingerprint = read;
 
 export const fileSize = (bytes: number) =>
   bytes < 1024 ? t("{n} bytes", { n: bytes })
@@ -55,9 +56,9 @@ export function RemoveFile({ name, onRemove }: { name: string; onRemove: () => v
   );
 }
 
-/** What stands beside the button while a file is picked, read and sent. */
+/** What stands beside the button while a file is read and sent. */
 export const readingWords = (p: Progress | null) =>
-  !p ? t("Pick the file in the signing program's window.")
+  !p ? t("Reading the file.")
   : p.waiting ? t("Waiting for the connection. {read} of {of} sent. It goes on by itself.", { read: fileSize(p.read), of: fileSize(p.of) })
   : p.sending && p.read >= p.of ? t("Sent. The server is checking the file.")
   : t(p.sending ? "Sending the file: {read} of {of}." : "Reading the file: {read} of {of}.", { read: fileSize(p.read), of: fileSize(p.of) });
@@ -67,7 +68,7 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
   label: string;
   text?: string;
   /** How the picked file is taken: uploaded, or only read for its fingerprint. */
-  read?: (signal: AbortSignal, onProgress?: OnProgress) => Promise<Attached>;
+  read?: Read;
   onPicked: (f: Attached) => void;
 }) {
   const leave = useLeaveSignal();
@@ -75,8 +76,13 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<Progress | null>(null);
   const stop = useRef<AbortController>(null);
-  const pick = (ev: MouseEvent<HTMLButtonElement>) => {
-    const button = ev.currentTarget;
+  const input = useRef<HTMLInputElement>(null);
+  const pick = (ev: ChangeEvent<HTMLInputElement>) => {
+    ev.stopPropagation(); // the form is changed only when the file is attached
+    const box = ev.currentTarget;
+    const file = box.files?.[0];
+    if (!file) return;
+    box.value = ""; // so that the same file can be chosen again
     setBusy(true);
     setError("");
     setProgress(null);
@@ -84,13 +90,13 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
     stop.current = controller;
     const left = leave();
     left.addEventListener("abort", () => controller.abort(), { once: true });
-    read(controller.signal, setProgress).then(
+    read(file, controller.signal, setProgress).then(
       (f) => {
         // The form that asked for the file is gone, so the file is not put anywhere.
         if (left.aborted) return;
         setBusy(false);
         // An attached file is lost like typed text when the page is left.
-        markTyped(button);
+        markTyped(box);
         onPicked(f);
       },
       (e) => {
@@ -106,10 +112,11 @@ export function PickFile({ label, text, read = attachFile, onPicked }: {
   const long = !!progress && progress.of > PART_SIZE;
   return (
     <span className="pick">
-      <button type="button" className="btn" onClick={pick} disabled={busy} aria-label={text ? label : undefined}>
+      <button type="button" className="btn" onClick={() => input.current?.click()} disabled={busy} aria-label={text ? label : undefined}>
         <Icon name="upload" size={16} />
         {text ?? label}
       </button>
+      <input ref={input} type="file" hidden onChange={pick} />
       <span className={busy && !long ? "sr-only" : "action-message"} role="status">{busy ? readingWords(progress) : error}</span>
       {busy && long && (
         <>

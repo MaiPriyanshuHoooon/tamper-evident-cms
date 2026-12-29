@@ -62,5 +62,6 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [060](ADR-060-one-frame-for-every-role.md) | One frame for every role: the bell, the search from anywhere, Settings, even cards | Accepted 2026-12-29 |
 | [061](ADR-061-search-and-motion-as-in-sangrah.md) | Search and motion as in SANGRAH, no cross-fade, no border lines | Accepted 2026-12-29 |
 | [062](ADR-062-trigram-index-for-the-search.md) | Trigram indexes for the search of cases | Accepted 2026-12-29 |
+| [063](ADR-063-files-are-chosen-in-the-browser.md) | Files are chosen in the browser, and the page makes their fingerprint | Accepted 2026-12-30 |
 
 Template: copy any ADR and keep the four headings.

@@ -113,7 +113,7 @@ function Imaging({ data, item, form, set, onDone }: Step) {
     <div className="form">
       <FilePick label={t("Read the image of item {mark}", { mark: item.mark })} read={readFingerprint} files={images.image ? [images.image] : []} onPicked={pick("image")} onRemove={drop("image")} />
       <FilePick label={t("Read the image of item {mark} again, after verification", { mark: item.mark })} read={readFingerprint} files={images.verified ? [images.verified] : []} onPicked={pick("verified")} onRemove={drop("verified")} />
-      <Note>{t("The signing program fingerprints each file on this computer. The images are not sent to the server.")}</Note>
+      <Note>{t("The fingerprint of each file is made on this computer. The images are not sent to the server.")}</Note>
       {action && (
         <dl className="pairs">
           <div className="pair"><dt>{t("Fingerprint at imaging")}</dt><dd className="mono">{images.image!.sha256}</dd></div>

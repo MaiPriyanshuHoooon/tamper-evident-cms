@@ -127,9 +127,11 @@ describe("intake screens", () => {
     expect(["FIR number", "General Diary date"].map((n) => marked(n, only))).toEqual([false, true]);
   });
 
-  it("never has a file input or a DSC PIN field: files are picked in the signing program", () => {
+  it("never has a DSC PIN field, and a file field only behind the button Attach (ADR-063)", () => {
     for (const page of forms) {
-      expect(page).not.toContain('type="file"');
+      const fields = page.match(/<input[^>]*type="file"[^>]*>/g) ?? [];
+      expect(fields.length).toBe(page.match(/<span class="pick">/g)?.length ?? 0);
+      for (const f of fields) expect(f).toContain("hidden");
       expect(page).not.toMatch(/DSC (token )?PIN<input/);
     }
     expect(forms[1]).toContain('aria-label="Attach request letter"');

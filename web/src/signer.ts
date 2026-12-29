@@ -6,7 +6,7 @@ import { t } from "./text";
 
 const BASE = "http://127.0.0.1:47615";
 const POLL_MS = 1000;
-const GIVE_UP_MS = 10 * 60 * 1000; // as the program's own request expiry, which waits while a file is read
+const GIVE_UP_MS = 10 * 60 * 1000; // as the program's own request expiry
 
 export const NO_ANSWER = "The signing program does not answer. Start CMS Signing Program on this computer, then try again. If it is running, ask your administrator to check the browser setting.";
 
@@ -113,33 +113,19 @@ interface Answer {
   state: "waiting" | "cancelled" | "done";
 }
 
-/** How far the program is with reading a file, or the page with sending it, in bytes. */
-export interface Progress {
-  read: number;
-  of: number;
-  /** The file is being sent to the server, not read. */
-  sending?: boolean;
-  /** Sending waits for the connection and goes on by itself. */
-  waiting?: boolean;
-}
-export type OnProgress = (p: Progress | null) => void;
-
 /**
- * Asks about once a second until the officer has answered in the program's window. The wait starts again for as
- * long as the program says that it is reading: a large disk image takes hours (D-66).
+ * Asks about once a second until the officer has answered in the program's window.
  */
-async function until<T extends { state: string }>(path: string, left: AbortSignal, onProgress?: OnProgress): Promise<T> {
-  let end = Date.now() + GIVE_UP_MS;
+async function until<T extends { state: string }>(path: string, left: AbortSignal): Promise<T> {
+  const end = Date.now() + GIVE_UP_MS;
   const officer = stopper.signal;
   const signal = AbortSignal.any([left, officer]);
   count(1);
   try {
     while (Date.now() < end) {
       await pause(POLL_MS, signal);
-      const answer = (await (await call("GET", path, undefined, signal)).json()) as T & { reading?: boolean; read?: number; of?: number };
+      const answer = (await (await call("GET", path, undefined, signal)).json()) as T;
       if (answer.state !== "waiting") return answer;
-      if (answer.reading) end = Date.now() + GIVE_UP_MS;
-      onProgress?.(answer.reading ? { read: answer.read ?? 0, of: answer.of ?? 0 } : null);
     }
     throw new SignerError("timeout", t("The signing program was not answered in time. Nothing was done. Try again."));
   } catch (e) {
@@ -151,8 +137,8 @@ async function until<T extends { state: string }>(path: string, left: AbortSigna
   }
 }
 
-async function answerTo<T extends Answer>(path: string, signal: AbortSignal, onProgress?: OnProgress): Promise<T> {
-  const answer = await until<T>(path, signal, onProgress);
+async function answerTo<T extends Answer>(path: string, signal: AbortSignal): Promise<T> {
+  const answer = await until<T>(path, signal);
   open.delete(path.slice(path.lastIndexOf("/") + 1));
   if (answer.state === "cancelled") throw new SignerError("cancelled", t("You cancelled in the signing program. Nothing was done."));
   return answer;
@@ -197,31 +183,6 @@ export async function sign(contents: string[], signal: AbortSignal): Promise<{ c
   const path = await ask("/v1/sign", { contents }, signal);
   const a = await answerTo<Answer & { chain: string[]; signatures: string[] }>(path, signal);
   return { chain: a.chain, signatures: a.signatures };
-}
-
-export interface PickedFile {
-  name: string;
-  size: number;
-  sha256: string;
-  /** Where the bytes can be fetched from, for the upload. */
-  content: string;
-}
-
-/** The officer picks the file in the program's own window, which fingerprints it. */
-export async function pickFile(signal: AbortSignal, onProgress?: OnProgress): Promise<PickedFile> {
-  const path = await ask("/v1/files", undefined, signal);
-  const a = await answerTo<Answer & { name: string; size?: number; sha256: string }>(path, signal, onProgress);
-  return { name: a.name, size: a.size ?? 0, sha256: a.sha256, content: `${path}/content` };
-}
-
-export async function fileBytes(file: PickedFile, signal: AbortSignal): Promise<Blob> {
-  const res = await call("GET", file.content, undefined, signal);
-  try {
-    // The program holds back the last byte of a file that has changed.
-    return await res.blob();
-  } catch {
-    throw new SignerError("failed", t("The file could not be read in full. It may have changed. Pick it again."));
-  }
 }
 
 // ---- The released report (step 10, FR-AUD-12): the program asks the Auditor server, this page carries the files.

@@ -40,9 +40,3 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .note { border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
 .problem { background: #fdecea; border: 1px solid #e3a39b; color: #8a1c12; border-radius: 8px; padding: 10px 12px; }
-.folder div { display: flex; gap: 8px; }
-.folder button { flex: none; }
-ul { list-style: none; padding: 0; margin: 10px 0; max-height: 45vh; overflow: auto; border-top: 1px solid var(--line); }
-li { border-bottom: 1px solid var(--line); padding: 7px 0; overflow-wrap: anywhere; }
-li form { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-li button { flex: none; padding: 4px 14px; }

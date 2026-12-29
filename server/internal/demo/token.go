@@ -13,22 +13,14 @@ import (
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/base32"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"html/template"
-	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
-	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -50,7 +42,6 @@ type tokens struct {
 	mu       sync.Mutex
 	in, used *officer // the token that is in, and the one that was unlocked
 	unlocked bool
-	quiet    bool   // a made-up file is asked for: no window is opened
 	window   string // the address of the newest window of the signing program
 }
 
@@ -116,11 +107,7 @@ func (t *tokens) Sign(msg []byte) ([]byte, error) {
 func (t *tokens) open(address string) error {
 	t.mu.Lock()
 	t.window = address
-	quiet := t.quiet
 	t.mu.Unlock()
-	if quiet {
-		return nil
-	}
 	name := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		name = "open"
@@ -151,7 +138,7 @@ func (in *installation) signingProgram(ctx context.Context, r *running, failed c
 	for _, s := range []struct {
 		address string
 		handler http.Handler
-	}{{signerAddr, withBand(withFiles(t, r.path("files"), p.Handler()))}, {deskAddr, desk(t, in.officers)}} {
+	}{{signerAddr, withBand(p.Handler())}, {deskAddr, desk(t, in.officers)}} {
 		l, err := net.Listen("tcp4", s.address)
 		if err != nil {
 			return err
@@ -190,78 +177,6 @@ func (in *installation) signingProgram(ctx context.Context, r *running, failed c
 			p.CheckReceipts()
 		}
 	}()
-	return nil
-}
-
-// madeUpName is what fill.js may call a file.
-var madeUpName = regexp.MustCompile(`^[a-z0-9-]{1,60}$`)
-
-// withFiles answers a request for a file that names a made-up one (fill.js): it writes that file into folder and
-// picks it in the signing program's window, as the officer would. Every other request goes to the program as it is.
-func withFiles(t *tokens, folder string, program http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name := r.URL.Query().Get("demo")
-		if r.Method != http.MethodPost || r.URL.Path != "/v1/files" || !madeUpName.MatchString(name) {
-			program.ServeHTTP(w, r)
-			return
-		}
-		t.setQuiet(true)
-		asked := &held{ResponseWriter: w, status: http.StatusOK}
-		program.ServeHTTP(asked, r)
-		t.setQuiet(false)
-		if asked.status == http.StatusOK {
-			if err := t.pick(program, folder, name, asked.body.Bytes()); err != nil {
-				slog.Error("demo: the made-up file was not picked", "err", err)
-				http.Error(w, "the demo could not pick its made-up file", http.StatusInternalServerError)
-				return
-			}
-		}
-		w.WriteHeader(asked.status)
-		if _, err := w.Write(asked.body.Bytes()); err != nil {
-			slog.Warn("demo: the answer did not reach the browser", "err", err)
-		}
-	})
-}
-
-func (t *tokens) setQuiet(quiet bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.quiet = quiet
-}
-
-// pick writes the made-up file and clicks Pick for the request of answer.
-func (t *tokens) pick(program http.Handler, folder, name string, answer []byte) error {
-	var asked struct{ ID string }
-	if err := json.Unmarshal(answer, &asked); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(folder, 0o700); err != nil {
-		return err
-	}
-	path := filepath.Join(folder, name+".pdf")
-	// The same name has the same content. A file that is there stays as it is: the program signs only what did not change.
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		if err := os.WriteFile(path, []byte("%PDF-1.4\nDEMO, made up: "+name+"\n"), 0o600); err != nil {
-			return err
-		}
-	} else if err != nil {
-		return err
-	}
-	t.mu.Lock()
-	window := t.window
-	t.mu.Unlock()
-	click, err := http.NewRequest(http.MethodPost, window,
-		strings.NewReader(url.Values{"do": {"pick"}, "request": {asked.ID}, "path": {path}}.Encode()))
-	if err != nil {
-		return err
-	}
-	click.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	click.Header.Set("Origin", "http://"+signerAddr)
-	clicked := &held{ResponseWriter: httptest.NewRecorder(), status: http.StatusOK}
-	program.ServeHTTP(clicked, click)
-	if clicked.status != http.StatusSeeOther {
-		return fmt.Errorf("the click was answered with %d", clicked.status)
-	}
 	return nil
 }
 

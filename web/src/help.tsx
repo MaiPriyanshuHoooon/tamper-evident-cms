@@ -63,7 +63,7 @@ const HELP: Record<Role, Topic[]> = {
   io: [
     ["Register a case", [
       "Open New case. Fill in the case details and the legal details, with the due date and its reason.",
-      "Attach the request letter, seizure list and seal impression. You pick each file in the signing program's window.",
+      "Attach the request letter, seizure list and seal impression. Your computer's own window opens, and you choose the file there.",
       "Add each item: type, seal number, device details, condition, a photograph and a device lock if it has one.",
       "Select Next: review and sign, check everything and sign. Save draft keeps an unfinished case under My cases.",
     ], ["new-case", "new-item", "review-and-sign"]],

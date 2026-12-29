@@ -1,6 +1,6 @@
 // Package signer is cms-signer, the signing program on the officer's computer
 // (ADR-017; SDS 3.1, 3.7, 11). The CMS web page calls it on 127.0.0.1; the
-// officer reads, picks files, types the PIN and clicks in the program's own
+// officer reads, types the PIN and clicks in the program's own
 // window, a page that the program serves itself and the CMS page cannot read.
 //
 // It asks the Auditor server itself for the receipt of everything it signed
@@ -13,7 +13,6 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -68,8 +67,8 @@ type Program struct {
 	secret string // in the window's address
 
 	// click lets one click of the window run at a time, so that nothing is
-	// signed twice. It is taken before mu, and mu is not held while a file is
-	// read, so that the idle lock and sign-out keep working.
+	// signed twice. It is taken before mu, and mu is not held while the Auditor
+	// is asked, so that the idle lock and sign-out keep working.
 	click sync.Mutex
 	// asking lets one CheckReceipts run at a time.
 	asking sync.Mutex
@@ -90,9 +89,6 @@ type Program struct {
 	awaiting []*awaited       // signed records without a receipt, oldest first
 	received map[string]int64 // one-time ID to the block number of the receipt seen
 	unsaved  bool             // the list could not be written to the folder
-
-	disk      func(io.Reader) io.Reader // what a picked file is read through: the file itself
-	clickWait time.Duration
 }
 
 // sitting is one sign-in (FR-SIG-05).
@@ -126,8 +122,7 @@ func New(cfg Config) (*Program, error) {
 	if n, e := strconv.Atoi(port); err != nil || e != nil || n < 1 || n > 65535 || host != "127.0.0.1" {
 		return nil, fmt.Errorf("signer: the address %q must be 127.0.0.1 with a port", cfg.Addr)
 	}
-	p := &Program{cfg: cfg, secret: rand.Text(), received: map[string]int64{},
-		disk: func(f io.Reader) io.Reader { return f }, clickWait: clickWait}
+	p := &Program{cfg: cfg, secret: rand.Text(), received: map[string]int64{}}
 	if cfg.Auditor != nil {
 		if err := cfg.Auditor.check(); err != nil {
 			return nil, err
@@ -146,9 +141,6 @@ func (p *Program) Handler() http.Handler {
 	api.HandleFunc("GET /v1/pair/{id}", p.pollPair)
 	api.HandleFunc("POST /v1/sign", p.askSign)
 	api.HandleFunc("GET /v1/sign/{id}", p.pollSign)
-	api.HandleFunc("POST /v1/files", p.askFile)
-	api.HandleFunc("GET /v1/files/{id}", p.pollFile)
-	api.HandleFunc("GET /v1/files/{id}/content", p.fileContent)
 	api.HandleFunc("POST /v1/reports", p.askReport)
 	api.HandleFunc("GET /v1/reports/{id}", p.pollReport)
 	api.HandleFunc("POST /v1/reports/{id}/file", p.receiveReport)
@@ -258,8 +250,7 @@ func (p *Program) tokenGone() error {
 func (p *Program) expire() error {
 	now := p.cfg.Now()
 	p.requests = slices.DeleteFunc(p.requests, func(r *request) bool {
-		// A picked file is kept for the sitting. A request does not expire while its file is read (D-66).
-		old := now.Sub(r.at) > requestExpiry && !(r.kind == kindFile && r.state == done) && r.reading == nil
+		old := now.Sub(r.at) > requestExpiry
 		if old && r.kind == kindReport {
 			p.discard(r.report) // nothing unchecked stays on the disk
 			if p.report == r && r.state == ready {
@@ -268,7 +259,7 @@ func (p *Program) expire() error {
 		}
 		return old
 	})
-	// limit: idle counts only what this program sees (sign and file requests,
+	// limit: idle counts only what this program sees (sign requests,
 	// clicks in its window), not work in the CMS page, so it can lock a little
 	// earlier than SDS 3.7 says. The page would have to report use.
 	// A clock that was set back would otherwise keep the token unlocked for longer; a small correction does not lock.
@@ -287,17 +278,7 @@ func (p *Program) lock() error {
 // end ends the sitting: sign-out or token removal (FR-AUTH-05). p.mu is held.
 func (p *Program) end() error {
 	p.dropReports()
-	p.release(nil)
 	p.sitting, p.requests, p.signed = nil, nil, nil
 	clear(p.received)
 	return p.lock()
-}
-
-// release stops every reading and closes every kept file, but those of keep. p.mu is held.
-func (p *Program) release(keep *request) {
-	for _, q := range p.requests {
-		if q != keep {
-			q.release()
-		}
-	}
 }

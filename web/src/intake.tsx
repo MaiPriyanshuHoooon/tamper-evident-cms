@@ -471,7 +471,7 @@ export function AttachAgain({ files, onLeaveOut }: { files: Again[]; onLeaveOut:
   if (files.length === 0) return null;
   return (
     <Card title={t("Attach these files again")} note={t("Or leave a file out")}>
-      <p className="sub">{t("The signing program signs only files you pick in this sitting.")}</p>
+      <p className="sub">{t("Choose each file again, so that you sign only files that you have.")}</p>
       <ul>
         {files.map((f) => (
           <li className="row" key={`${f.what} ${f.sha256}`}>

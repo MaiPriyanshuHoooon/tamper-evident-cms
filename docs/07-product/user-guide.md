@@ -99,7 +99,7 @@ If your sign-in ends while you are working, the sign-in screen appears and says 
 
 **Two officers on one computer.** When you sign out, every other tab of the browser is loaded anew at once and shows the sign-in screen. A tab that finds that another officer, or another role, is now signed in is loaded anew too. Neither asks a question. What was typed in such a tab and not saved is gone, and nothing of it is sent.
 
-Every sign-in, including a failed one, is recorded. After 30 minutes without use of the signing program your token locks. Use means a click in its window, or a request to sign or to pick a file. Work in the web pages alone does not count. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out ends the sign-in and locks your token, also after you loaded the page again or from a second tab. So does removing the token: within a few seconds the page says so and shows the sign-in screen. This needs the signing program to be running and the page to be open. Take your token when you leave your desk.
+Every sign-in, including a failed one, is recorded. After 30 minutes without use of the signing program your token locks. Use means a click in its window, or a request to sign. Work in the web pages alone does not count. You stay signed in; the signing program asks for your PIN again at your next signature. Signing out ends the sign-in and locks your token, also after you loaded the page again or from a second tab. So does removing the token: within a few seconds the page says so and shows the sign-in screen. This needs the signing program to be running and the page to be open. Take your token when you leave your desk.
 
 **If the token cannot be read** (a fault of its driver, or a second token plugged in), the program locks your token and nothing can be signed. If it lasts, the sign-in ends and the page says that the token could not be read. Check that only one token is inserted, then sign in again.
 
@@ -116,16 +116,16 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
 
 ## 1a. How you sign
 *The signing program is built and joined to the web pages.*
-1. The signing program opens its own window and shows you every field that is about to be signed, and each file you picked with its fingerprint.
+1. The signing program opens its own window and shows you every field that is about to be signed, with the fingerprint of each file. The program has not read the files itself, and says so.
 2. Check it, then select **Sign**. You are not asked for the PIN again. Each field has a plain name, with the name stored in the record beside it.
 3. If the token was locked, you are asked for the PIN again.
    - While the signing program has not answered, the web page is locked: nothing can be typed and it cannot be left. A line at the foot of the page says so. To stop, select **Cancel** in the signing program's window.
    - The page does not start a second signing in another tab of the same browser meanwhile.
-4. To add a file, pick it in the signing program's window, not in the web page. If the file changes after you picked it, nothing is signed. Pick it again.
-   - **A large file takes long to read**, about an hour for a large disk. The web page and the window show how much is read. Keep the signing program running and the page open. **Cancel reading** stops at once.
-   - A file that was read quickly is read again when you select **Sign**. A file that took longer than about 2 minutes is not read twice. The window says when it was read and that it was not read again. The program checks that it is the same file, with the same size and time of change. Do not move, rename or open it for writing before you sign.
+4. To add a file, select **Attach** in the web page and choose the file in the window of your computer. If the file changes while it is read, the page says so and takes nothing. Choose it again.
+   - **A large file takes long to read.** The page shows how much is read. Keep the page open. **Cancel reading** stops at once.
+   - Check the name and the fingerprint of each file on the page before you sign.
    - Your token may lock during a long reading. You then type your PIN again when you sign.
-   - A reading of more than 2 hours ends your sign-in. Sign in again and pick the file again.
+   - A reading of more than 2 hours ends your sign-in. Sign in again and choose the file again.
 5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
 6. To take a file off the page before you sign, select **Remove** beside it.
 7. After you sign, the program asks the Auditor server itself for its receipt of the record. Until it has the receipt, the window says "Signed, awaiting Auditor". Then it says "Auditor's receipt received", with the ledger block number.
@@ -321,14 +321,14 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 1. **New case** → fill in the case details: reference, unit, nature of offence, examination required, requested priority and reason. The case number looks like 311/2026: no leading zero, and a year from 2000 to this year. Every text needs at least one letter or digit. A text with a hidden character, which nobody can see or which changes the reading order, is refused; type it again instead of pasting it.
 2. Fill in the legal details: FIR, General Diary or court-order number and date (at least one), police station, sections of law, forwarding court, and whether the matter was pending before 1 July 2024.
 3. Enter the legal due date and its reason (for example, accused in custody). The system does not work this date out.
-4. Attach the request letter, seizure list and seal impression. You pick each file in the window of the signing program. Only PDF, JPEG, PNG and raw image files are taken.
+4. Attach the request letter, seizure list and seal impression. Your computer's own window opens (Finder on a Mac, Explorer on Windows), and you choose the file there. Only PDF, JPEG, PNG and raw image files are taken.
 5. **Next: evidence items**. A red star marks each field that you must fill in. If one is empty, or holds something that cannot be signed (only "-", for example), a message with the right format appears at the field and the next step does not open. A wrong value has its message as soon as you leave the field. A case number that is already used is refused here too. **Save draft** also takes an incomplete case, with the item you are still typing.
    - If the server does not accept a value, the message names the field and the item, for example `Check "IMEI" of item A`. Nothing was saved. Correct the field and sign again.
 
 **A large file and a lost connection.** A file larger than 8 MB is sent in parts. The page shows how much has been sent.
 - If the connection breaks, the page says that it waits, and goes on by itself. Leave the page open.
-- If the page was loaded again, or you had to sign in again, open the same page of the same case or draft, and pick the same file again. It goes on from where it stopped. For a new case, open **New case** again, or its draft.
-- **Stop sending** stops it and removes the half-sent file from the server. Picking the same file again sends it from the start.
+- If the page was loaded again, or you had to sign in again, open the same page of the same case or draft, and choose the same file again. It goes on from where it stopped. For a new case, open **New case** again, or its draft.
+- **Stop sending** stops it and removes the half-sent file from the server. Choosing the same file again sends it from the start.
 - A half-sent file is removed after one day without a new part, and after one hour if none of it has arrived. You can have five half-sent files at one time, of at most 40 GiB together.
 - If a case is put on hold while a file is being sent, the page says so and stops.
 - Another officer cannot go on with your half-sent file, and nobody can open it.
@@ -535,10 +535,10 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 - **My queue:** your items, sorted by priority and then by legal due date.
 - **Receive:** open the item from your queue. Type the seal number you see and say whether the seal is intact. One signature covers all devices.
   - **Uploaded file:** each has its own card. Also read your copy of the file; its fingerprint is compared with the one registered. Each file is signed on its own.
-  - **Mismatch:** if a seal number or a fingerprint differs, the page offers to record the mismatch. You sign the registered and the found value. The signing program compares the found value with the file you picked, and shows the registered value as **not checked by this program**. No further step can be taken until the Lab Manager decides.
+  - **Mismatch:** if a seal number or a fingerprint differs, the page offers to record the mismatch. You sign the registered and the found value. The signing program shows both values. It has not read the file. No further step can be taken until the Lab Manager decides.
   - **Broken seal with the right number:** answer **No** to the seal question. Write what you see and attach at least one photograph, then sign the receipt. The item waits. You cannot image it until the Lab Manager decides.
   - Only the analyst assigned to the item can receive it.
-- **Imaging:** **Examinations** → **Open**. Read the image, then read it again after verification, and sign. The signing program fingerprints both on your computer; the images are not sent to the server. If the two differ, you sign a mismatch. After you sign, the same page shows the next step, the report of the item, under the words of the answer.
+- **Imaging:** **Examinations** → **Open**. Read the image, then read it again after verification, and sign. The page works out both fingerprints on your computer; the images are not sent to the server. If the two differ, you sign a mismatch. After you sign, the same page shows the next step, the report of the item, under the words of the answer.
 - **Lock PIN:** **My queue** shows a **Reveal lock PIN · Sign** button for each of your items whose PIN can be shown now: you have received the item, your report on it is not signed and the case is not on hold. **Next step** is the first item in the queue on which you can do something now.
   - Select the button on your own item only. The reveal is a signed click and is recorded. The value is shown once. It is cleared when you select **Hide**, leave the page, or after 60 seconds. A pattern is shown as its dot numbers in the order drawn; the dots are numbered 1 to 9, row by row from the top left. If the system says the reveal was saved but the PIN could not be read, tell the administrator.
 - **Report:** on the same page, attach the report and the tool's own log as a separate file, name the tool and version, and sign. Both files must be PDF, JPEG, PNG or raw image files: a plain text log is not taken.

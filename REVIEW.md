@@ -19,6 +19,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Branch:** everything is on `main` since 2026-12-26, merged on Priyanshu's word. The branch `claude/pensive-albattani-ye89ix` has nothing more.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
 - **Demo:** the button **Fill with demo details** fills the page that is open (F10.10, 2026-12-30).
+- **Files:** Attach opens the browser's own file window, and the page makes the fingerprint (F5.38, ADR-063, 2026-12-30).
 - **Last updated:** 2026-12-30
 
 ---
@@ -94,11 +95,20 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - **Not done / uncertain:** …
 -->
 
+### [ ] M5 · F5.38 — `feat(web): Attach opens the browser's own file window, and the page makes the fingerprint`
+- **Built:** on Priyanshu's word of 2026-12-30 ("Normal browser Attach"), a click on Attach opens Finder or Explorer. The signing program has no file list any more and opens only to sign. SRS IDs: FR-SIG-04 (its text is changed), FR-ITEM-03
+- **Read first:** ADR-063, `web/src/sha256.ts`, `web/src/files.tsx` (`PickFile`, `attachFile`), `server/internal/signer/content.go` (`namesFiles`)
+- **Try it:** `make demo-stop`, `make demo`, sign in as `demo-io`, New case, **Attach**
+- **Tests:** pages 645 passed. Go: only the 9 tests that need Linux fail, as before; `internal/demo` passed on other ports, because a running demo holds its own. `make acceptance` in the same way: passed. In a hidden browser one case went from registration to return with the file window of the browser, and one with the fill button
+- **Changed tests:** the tests of the program's file list and of its refusal of a file that was not picked are gone with that code. The test "never has a file input" now allows the field behind Attach only. The rule changed, not the check of it
+- **Check this:** what is lost (ADR-063). Gap S-24 is now "Fixed differently". The pages and the signing program must be updated together
+- **Not done / uncertain:** a draft or a returned case still asks for every file again, although the program no longer needs it. The PDFs in `docs/reference/` still describe the program's own file list. No code review or security audit yet
+
 ### [ ] M10 · F10.10 — `feat(demo): the button "Fill with demo details" fills the page that is open and attaches made-up files`
 - **Built:** the button **Fill with demo details** in the yellow band of the demo. SRS IDs: none (ADR-048)
-- **Read first:** `server/internal/demo/fill.js`, `server/internal/demo/token.go` (`withFiles`)
+- **Read first:** `server/internal/demo/fill.js` (attaching changed with F5.38)
 - **Try it:** `make demo`, sign in as `demo-io`, New case, press the button
-- **Tests:** `cd server && go test ./internal/demo -run MadeUpFile` → passed. One case was taken through every role with it, in a hidden browser
+- **Tests:** one case was taken through every role with it, in a hidden browser
 - **Check this:** only the demo's copy of the pages has the button; the built pages, the servers and `cms-signer` are not changed
 - **Not done / uncertain:** it signs nothing. There is one officer for each role, so "New analyst" and "New Investigating Officer" have nobody to choose. The made-up new officer has no token on the desk and cannot sign in
 

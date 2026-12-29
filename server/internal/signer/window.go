@@ -88,7 +88,7 @@ func unescape(v []byte) ([]byte, error) {
 	return out, nil
 }
 
-// clickWindow is the officer's click: confirm, cancel or pick.
+// clickWindow is the officer's click: confirm or cancel.
 func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Origin") != "http://"+p.cfg.Addr {
 		http.Error(w, "wrong origin", http.StatusForbidden)
@@ -116,7 +116,6 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// limit: while files are read again for a signature, the next click but Cancel waits for it.
 	p.click.Lock()
 	defer p.click.Unlock()
 	p.enter()
@@ -132,15 +131,12 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 
 	// A click acts only on the request it was shown with, and only once.
 	i := slices.IndexFunc(p.requests, func(q *request) bool {
-		return q.id == form.Get("request") && q.state == waiting && q.reading == nil
+		return q.id == form.Get("request") && q.state == waiting
 	})
 	if i >= 0 {
 		q := p.requests[i]
 		q.problem = ""
 		switch do := form.Get("do"); {
-		case do == "pick" && q.kind == kindFile:
-			p.lastUse = p.cfg.Now()
-			err = p.pick(q, form.Get("path"))
 		case do == "confirm" && q.kind == kindPair:
 			err = p.confirmPair(q, pin)
 		case do == "confirm" && q.kind == kindSign:
@@ -155,21 +151,19 @@ func (p *Program) clickWindow(w http.ResponseWriter, r *http.Request) {
 	done()
 }
 
-// cancelClick is the officer's Cancel. It does not wait for a click that is being worked on, so that it stops a
-// reading at once.
+// cancelClick is the officer's Cancel. It does not wait for a click that is being worked on.
 func (p *Program) cancelClick(id string) {
 	p.enter()
 	defer p.mu.Unlock()
 	for _, q := range p.requests {
 		if q.id == id && q.state == waiting {
 			p.lastUse = p.cfg.Now()
-			q.release()
 			q.state, q.at, q.problem = cancelled, p.lastUse, ""
 		}
 	}
 }
 
-// withoutLock runs fn without p.mu, for reading files. It reports whether q is
+// withoutLock runs fn without p.mu, for asking the Auditor. It reports whether q is
 // still waiting afterwards: it may have expired, or the sitting may have ended.
 func (p *Program) withoutLock(q *request, fn func()) bool {
 	p.mu.Unlock()
@@ -234,7 +228,6 @@ func (p *Program) confirmPair(q *request, pin []byte) error {
 	}
 	// The new sitting keeps nothing of the one before it.
 	p.dropReports()
-	p.release(q)
 	p.sitting = &sitting{bearer: rand.Text(), cert: chain[0]}
 	p.requests, p.signed, p.removed = []*request{q}, nil, false
 	p.faults, p.unreadable = 0, false
@@ -256,17 +249,6 @@ func (p *Program) confirmSign(q *request, pin []byte) error {
 		return err
 	}
 	p.lastUse = p.cfg.Now()
-	files, err := p.picksFor(q.contents)
-	if err != nil {
-		return err
-	}
-	still, err := p.unchanged(q, files)
-	if !still {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
 	if !p.unlocked {
 		if err := p.unlock(pin); err != nil {
 			return err

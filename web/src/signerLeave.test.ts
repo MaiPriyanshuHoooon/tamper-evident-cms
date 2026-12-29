@@ -2,7 +2,7 @@
 // the web sign-in ends when the DSC token is removed (FR-AUTH-05). Only fetch, the beacon and the clock are faked.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchToken } from "./App";
-import { pair, pickFile, stopWaiting } from "./signer";
+import { pair, stopWaiting } from "./signer";
 
 const SIGNER = "http://127.0.0.1:47615";
 let asked: string[] = [];
@@ -15,8 +15,6 @@ beforeEach(() => {
   routes = {
     "POST /v1/pair": { id: "p1" },
     "GET /v1/pair/p1": { state: "waiting" },
-    "POST /v1/files": { id: "f1" },
-    "GET /v1/files/f1": { state: "done", name: "a", size: 1, sha256: "ab" },
     "GET /v1/token": { removed: false },
   };
   vi.useFakeTimers();
@@ -63,7 +61,8 @@ describe("a page that stops waiting", () => {
   });
 
   it("leaves an answered request alone", async () => {
-    const result = pickFile(new AbortController().signal);
+    routes["GET /v1/pair/p1"] = { state: "done", session: "s", chain: [], signature: "" };
+    const result = pair("Yw==", new AbortController().signal);
     await vi.advanceTimersByTimeAsync(1000);
     await result;
     stopWaiting();

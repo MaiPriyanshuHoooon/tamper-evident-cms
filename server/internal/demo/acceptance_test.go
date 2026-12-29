@@ -281,40 +281,19 @@ func (r *scenario) sign(a *actor, content []byte) (chain [][]byte, sig []byte, e
 	return got.Chain, got.Signatures[0], nil
 }
 
-// pick writes a file into the officer's folder, picks it in the signing program, which makes its fingerprint,
-// and, with upload, sends to the server the bytes that the program hands back.
+// pick makes a file of the officer and its fingerprint, as the browser does (ADR-063), and, with upload, sends it to
+// the server.
 func (r *scenario) pick(a *actor, name string, upload bool) (map[string]any, error) {
 	if err := r.use(a); err != nil {
 		return nil, err
 	}
 	content := []byte("%PDF-1.4\nACCEPTANCE RUN, made up: " + name + "\n" + secret() + "\n")
-	path := filepath.Join(r.folder, strings.NewReplacer(" ", "-", "/", "-").Replace(name)+".pdf")
-	if err := os.WriteFile(path, content, 0o600); err != nil {
-		return nil, err
-	}
-	asked, err := r.signerAsk("/v1/files", map[string]any{})
-	if err != nil {
-		return nil, err
-	}
-	if err := r.window(url.Values{"do": {"pick"}, "request": {asked.ID}, "path": {path}}); err != nil {
-		return nil, err
-	}
-	got, err := r.done("/v1/files/"+asked.ID, "done")
-	if err != nil {
-		return nil, err
-	}
-	if want := fmt.Sprintf("%x", sha256.Sum256(content)); got.SHA256 != want {
-		return nil, fmt.Errorf("the signing program's fingerprint of %s is %s, the file's is %s", name, got.SHA256, want)
-	}
-	r.files[got.SHA256] = content
+	sha := fmt.Sprintf("%x", sha256.Sum256(content))
+	r.files[sha] = content
 	if !upload {
-		return printOf(got.SHA256), nil
+		return printOf(sha), nil
 	}
-	bytes, err := r.signerCall("GET", "/v1/files/"+asked.ID+"/content", nil, "")
-	if err != nil {
-		return nil, err
-	}
-	return a.upload(filepath.Base(path), bytes)
+	return a.upload(strings.NewReplacer(" ", "-", "/", "-").Replace(name)+".pdf", content)
 }
 
 func (r *scenario) file(a *actor, name string, upload bool) map[string]any {
@@ -1057,16 +1036,8 @@ func (r *scenario) selfReview() {
 	r.line("3", "P. Rao receives the file of item C and signs its report; A and B have none",
 		"signed", func() (string, bool) {
 			must(r.use(r.an2))
-			computed := r.file(r.an2, "bank CCTV clips as received", false)
 			// The officer's own copy is the same file as the registered one.
-			path := filepath.Join(r.folder, "copy-of-the-clips.pdf")
-			must(os.WriteFile(path, r.files[r.uploaded], 0o600))
-			asked, err := r.signerAsk("/v1/files", map[string]any{})
-			must(err)
-			must(r.window(url.Values{"do": {"pick"}, "request": {asked.ID}, "path": {path}}))
-			got, err := r.done("/v1/files/"+asked.ID, "done")
-			must(err)
-			computed = printOf(got.SHA256)
+			computed := printOf(fmt.Sprintf("%x", sha256.Sum256(r.files[r.uploaded])))
 			r.block(r.an2, "items.received", map[string]any{"items": []any{"C"}, "upload": true,
 				"handed_over_by": map[string]any{"name": "Demo custodian"}, "receipts": []any{map[string]any{"mark": "C",
 					"seal":        map[string]any{"intact": true, "seen": "S-C1", "registered": "S-C1"},

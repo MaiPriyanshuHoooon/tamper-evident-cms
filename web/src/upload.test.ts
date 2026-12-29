@@ -1,8 +1,7 @@
 // A large file goes on where it stopped (F5.20). Only fetch is faked, and the clock of the waiting.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readingWords } from "./files";
-import type { Progress } from "./signer";
-import { DROP, uploadInParts } from "./upload";
+import { DROP, uploadInParts, type Progress } from "./upload";
 
 type Call = { method: string; url: string; body?: unknown };
 type Reply = "down" | { status?: number; code?: string; json?: unknown };

@@ -98,7 +98,6 @@ func TestSigner_ForeignOriginRefused_FR_SIG_04(t *testing.T) {
 		for _, call := range []struct{ method, path, body string }{
 			{"POST", "/v1/pair", `{"challenge":"` + b64(challenge()) + `"}`},
 			{"POST", "/v1/sign", `{"contents":["` + b64(c) + `"]}`},
-			{"POST", "/v1/files", ""},
 			{"POST", "/v1/end", ""},
 		} {
 			w := r.raw(call.method, "http://"+addr+call.path, addr, map[string]string{
@@ -153,12 +152,9 @@ func TestSigner_BearerRequired_FR_SIG_05(t *testing.T) {
 	for _, bearer := range []string{"", "x", good + "x", good[:len(good)-1]} {
 		r.bearer = bearer
 		for name, w := range map[string]int{
-			"sign":          r.postSign(comment(t)).Code,
-			"sign poll":     r.page("GET", "/v1/sign/"+id, nil).Code,
-			"files":         r.page("POST", "/v1/files", nil).Code,
-			"files poll":    r.page("GET", "/v1/files/x", nil).Code,
-			"files content": r.page("GET", "/v1/files/x/content", nil).Code,
-			"end":           r.page("POST", "/v1/end", nil).Code,
+			"sign":      r.postSign(comment(t)).Code,
+			"sign poll": r.page("GET", "/v1/sign/"+id, nil).Code,
+			"end":       r.page("POST", "/v1/end", nil).Code,
 		} {
 			if w != 401 {
 				t.Errorf("bearer %d characters, %s: status %d, want 401", len(bearer), name, w)
@@ -470,9 +466,8 @@ func TestSigner_IdleThirtyMinutesLocksAndKeepsTheSitting_FR_AUTH_05(t *testing.T
 	r.signed(id, c)
 }
 
-func TestSigner_SignAndPickRestartTheIdleTime_FR_AUTH_05(t *testing.T) {
+func TestSigner_SignRestartsTheIdleTime_FR_AUTH_05(t *testing.T) {
 	r := signedIn(t)
-	file := writeFile(t, "a.bin", "abc")
 	r.pass(20 * time.Minute)
 	c := comment(t)
 	id := r.askSign(c)
@@ -480,11 +475,6 @@ func TestSigner_SignAndPickRestartTheIdleTime_FR_AUTH_05(t *testing.T) {
 	r.pass(20 * time.Minute)
 	if !r.tok.isUnlocked() {
 		t.Fatal("a signature did not restart the 30 minutes")
-	}
-	r.pick(file)
-	r.pass(20 * time.Minute)
-	if !r.tok.isUnlocked() {
-		t.Fatal("picking a file did not restart the 30 minutes")
 	}
 	r.pass(11 * time.Minute)
 	if r.tok.isUnlocked() {
@@ -517,7 +507,6 @@ func TestSigner_SignOutLocksAndForgetsTheBearer_FR_AUTH_05(t *testing.T) {
 	}
 	for name, w := range map[string]int{
 		"sign": r.postSign(comment(t)).Code, "poll": r.page("GET", "/v1/sign/"+id, nil).Code,
-		"files": r.page("POST", "/v1/files", nil).Code,
 	} {
 		if w != 401 {
 			t.Errorf("%s after sign-out: status %d, want 401", name, w)

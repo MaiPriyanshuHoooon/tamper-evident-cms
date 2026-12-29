@@ -15,4 +15,4 @@
 - So the window says when the file was read, and that it was not read again.
 
 ## Where it is used
-- `server/internal/signer/reading.go`. Short files are still read twice.
+- In the signing program until 2026-12-30. Since ADR-063 the browser reads the files; it breaks the reading off by itself when the file was changed after it was chosen.

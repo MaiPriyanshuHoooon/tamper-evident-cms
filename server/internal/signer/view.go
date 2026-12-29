@@ -13,9 +13,6 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
-	"net/url"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -150,7 +147,10 @@ func rows(out []row, name []string, v any) []row {
 }
 
 // shown is one content in the window.
-type shown struct{ Head, Data []row }
+type shown struct {
+	Head, Data []row
+	Files      bool // it names files by their fingerprint
+}
 
 func show(c signed) shown {
 	head := []row{plain("Action", title(c)+" ("+c.action+")")}
@@ -173,34 +173,7 @@ func show(c signed) shown {
 	head = append(head,
 		plain("Time", showTime(c.when)), plain("Time as signed (UTC)", c.when.Format(time.RFC3339)),
 		plain("One-time ID", c.id))
-	var data any = c.data
-	if c.action == mismatch {
-		data = unchecked(c.data, false)
-	}
-	return shown{Head: head, Data: rows(nil, nil, data)}
-}
-
-// unchecked is v with each fingerprint under "registered" marked as one that no file was compared with.
-func unchecked(v any, registered bool) any {
-	switch v := v.(type) {
-	case string:
-		if registered && fingerprintForm.MatchString(v) {
-			return v + " (not checked by this program)"
-		}
-	case []any:
-		out := make([]any, len(v))
-		for i, e := range v {
-			out[i] = unchecked(e, registered)
-		}
-		return out
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for k, e := range v {
-			out[k] = unchecked(e, registered || k == "registered")
-		}
-		return out
-	}
-	return v
+	return shown{Head: head, Data: rows(nil, nil, c.data), Files: namesFiles(c.data)}
 }
 
 // title is the name of the action. An appointment of an acting officer, and its early end, are confirmed by the
@@ -253,29 +226,9 @@ func keyPrints(data map[string]any) (out []row) {
 	return out
 }
 
-// fileRow is a picked file whose fingerprint is being signed.
-type fileRow struct {
-	Name, Path []part
-	Size       int64
-	SHA256     string
-	ReadAt     string // empty when the file is read again at the click
-}
-
-// readingView is a reading that is going on.
-type readingView struct {
-	Name     []part
-	Read, Of int64
-}
-
-type link struct {
-	Name []part
-	URL  string
-	Path string
-}
-
 // view is what the window template is given.
 type view struct {
-	Kind    string // pair, sign, file, signed or idle
+	Kind    string // pair, sign, report, download, signed or idle
 	Key     string
 	Action  string // address the forms are posted to
 	Request string
@@ -289,12 +242,6 @@ type view struct {
 	Server  string
 
 	Contents []shown
-	Files    []fileRow
-
-	Folder  string
-	Up      string
-	Folders []link
-	Entries []link
 
 	Signed []signedView
 	At     string
@@ -303,7 +250,6 @@ type view struct {
 	Unsaved  bool // the list of signed records is only in memory
 	Checks   bool // an Auditor server is set, so receipts are checked
 
-	Reading    *readingView
 	Report     *reportView
 	Refresh    bool // the page is read again every two seconds
 	Unreadable bool // the sitting ended because the token could not be read
@@ -317,12 +263,8 @@ func (p *Program) showWindow(w http.ResponseWriter, r *http.Request) {
 	if !p.windowAllowed(w, r) {
 		return
 	}
-	v, pickFrom := p.look()
-	if pickFrom {
-		v.list(r.URL.Query().Get("dir"))
-	}
 	var page bytes.Buffer
-	if err := windowPage.Execute(&page, v); err != nil {
+	if err := windowPage.Execute(&page, p.look()); err != nil {
 		slog.Error("signer: draw the window", "err", err)
 		http.Error(w, "the window cannot be drawn", http.StatusInternalServerError)
 		return
@@ -420,9 +362,8 @@ func (p *Program) warnings() (out []warning) {
 	return out
 }
 
-// look describes the newest waiting request. It reports whether a file is to be
-// picked: only then may a folder be listed.
-func (p *Program) look() (v view, pickFrom bool) {
+// look describes the newest waiting request.
+func (p *Program) look() (v view) {
 	p.enter()
 	defer p.mu.Unlock()
 	v = view{Kind: "idle", Key: p.secret, Action: "/?key=" + p.secret, Warnings: p.warnings(), Unsaved: p.unsaved,
@@ -439,7 +380,7 @@ func (p *Program) look() (v view, pickFrom bool) {
 		if r := p.report; r != nil && r.state != cancelled && (p.signed == nil || !p.signed.at.After(r.at)) {
 			v.Kind, v.Report = "download", showReport(r)
 			v.Refresh = r.state == ready || r.report.alert == alertSending
-			return v, false
+			return v
 		}
 		if p.signed != nil {
 			v.Kind, v.At = "signed", showTime(p.signed.at)
@@ -453,13 +394,9 @@ func (p *Program) look() (v view, pickFrom bool) {
 			}
 			v.Checks = p.cfg.Auditor != nil
 		}
-		return v, false
+		return v
 	}
 	v.Request, v.Problem = q.id, visible(q.problem)
-	if r := q.reading; r != nil {
-		v.Kind, v.Reading, v.Refresh = "reading", &readingView{visible(r.name), r.read.Load(), r.of}, true
-		return v, false
-	}
 	switch q.kind {
 	case kindPair:
 		v.Kind, v.NeedPIN, v.Asked = "pair", true, showTime(q.at)
@@ -473,26 +410,11 @@ func (p *Program) look() (v view, pickFrom bool) {
 		for _, c := range q.contents {
 			v.Contents = append(v.Contents, show(c))
 		}
-		files, err := p.picksFor(q.contents)
-		if err != nil {
-			v.Problem = visible(err.Error())
-		}
-		again := secondReading(files)
-		for _, f := range files {
-			row := fileRow{Name: visible(f.name), Path: visible(f.path), Size: f.size, SHA256: f.sha256}
-			if !again[f.path] {
-				row.ReadAt = showTime(f.readAt)
-			}
-			v.Files = append(v.Files, row)
-		}
-	case kindFile:
-		v.Kind = "file"
-		return v, true
 	case kindReport:
 		v.Kind, v.NeedPIN, v.Report = "report", !p.unlocked, showReport(q)
 		p.holder(&v)
 	}
-	return v, false
+	return v
 }
 
 // reportView is a report request as the window shows it.
@@ -562,35 +484,6 @@ func (p *Program) holder(v *view) {
 	c := chain[0]
 	v.Holder = visible(c.Subject.CommonName)
 	v.Cert = visible("Issued by " + c.Issuer.CommonName + " · valid to " + c.NotAfter.In(ist).Format("Jan 2006"))
-}
-
-// list fills the picker with the folder dir, or the officer's home folder.
-func (v *view) list(dir string) {
-	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			v.Problem = visible("type the folder to look in")
-			return
-		}
-		dir = home
-	}
-	dir = filepath.Clean(dir)
-	v.Folder = dir
-	entries, err := listFolder(dir)
-	if err != nil {
-		v.Problem = visible("this folder cannot be listed: " + err.Error())
-	}
-	to := func(dir string) string { return "/?" + url.Values{"key": {v.Key}, "dir": {dir}}.Encode() }
-	if up := filepath.Dir(dir); up != dir {
-		v.Up = to(up)
-	}
-	for _, e := range entries {
-		if e.Dir {
-			v.Folders = append(v.Folders, link{Name: visible(e.Name), URL: to(e.Path)})
-		} else {
-			v.Entries = append(v.Entries, link{Name: visible(e.Name), Path: e.Path})
-		}
-	}
 }
 
 func serveStyle(w http.ResponseWriter, _ *http.Request) {
