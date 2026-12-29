@@ -68,7 +68,8 @@ h3 { font-size: 12.5px; font-weight: 600; color: var(--accent); }
 a { color: var(--accent); }
 /* What is selected has no line around it: a field keeps its look and shows the cursor, and the rest is tinted for the keyboard only. */
 :focus-visible { outline: none; }
-:is(a, button, summary, [tabindex]):focus-visible, .choice label:focus-within { background-color: var(--accent-soft); }
+:is(a, button, summary, [tabindex]):focus-visible { background-color: var(--accent-soft); }
+.choice input:focus-visible { appearance: none; opacity: 1; border-radius: 8px; background: linear-gradient(currentColor, currentColor) center bottom 6px / 32px 2px no-repeat; }
 [type="checkbox"]:focus-visible { transform: scale(1.25); }
 .btn.primary:focus-visible { background-color: var(--accent); text-decoration: underline; }
 /* Windows with its own strong colours shows no tint. */
@@ -251,7 +252,7 @@ legend { font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; padding: 0
 .choice > div { display: flex; gap: 8px; flex-wrap: wrap; }
 .choice label { flex: 1; position: relative; text-align: center; padding: 9px 8px; border-radius: 8px; border: 1px solid transparent; background: var(--input); cursor: pointer; white-space: nowrap; }
 .choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.choice label.on { border-color: transparent; background: var(--accent-soft); font-weight: 600; color: var(--accent); }
+.choice label.on { border-color: transparent; background: var(--accent); font-weight: 600; color: var(--accent-ink); }
 
 /* Sign in */
 .sign-in-page { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 44px 16px; }
@@ -389,6 +390,7 @@ main > :is(.even, .stack) + .note { margin-top: 14px; }
 .btn:not(:disabled):active { transform: scale(.97); }
 .btn.wide:not(:disabled):hover { transform: none; }
 .menu a, .choice label { transition: color 150ms, background-color 150ms, transform 150ms var(--ease-out); }
+.choice label:hover, .tile:hover { transform: scale(1.04); }
 .menu a:active, .choice label:active { transform: scale(.98); }
 
 /* Sliding highlight: the size is set at once, only the position slides. */
@@ -401,8 +403,9 @@ main > :is(.even, .stack) + .note { margin-top: 14px; }
 .menu .highlight { background: var(--card); box-shadow: var(--shadow); }
 .menu.has-highlight a.on { background: none; }
 .choice > div:not(.has-highlight) > .highlight { display: none; }
-.choice .highlight { background: var(--accent-soft); }
-.choice .has-highlight label.on { border-color: transparent; background: none; }
+.choice .highlight { background: var(--accent); }
+/* The chosen button takes the colour itself once the highlight has arrived, so that it comes closer as a whole. */
+.choice .has-highlight label.on { transition: color 150ms, background-color 1ms var(--spring-d), transform 150ms var(--ease-out); }
 
 /* Sign-in: the fingerprint behind the card (backdrop.tsx). It comes when its first points are there. */
 .backdrop { position: fixed; inset: 58px 0 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 900ms ease-out; }
@@ -562,7 +565,7 @@ textarea { resize: vertical; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; padding: 2px 18px 18px; }
 .tile { font: 13.5px var(--sans); color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 10px; border: 1px solid transparent; background: var(--input); cursor: pointer; transition: transform 150ms var(--ease-out); }
 .tile:active { transform: scale(.97); }
-.tile.on { background: var(--accent-soft); font-weight: 600; }
+.tile.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .two-halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .two-halves[hidden] { display: none; }
 .two-halves > div { padding: 0 0 18px; }
