@@ -12,7 +12,8 @@ import (
 const (
 	bandWords = "DEMO: made-up officers and cases. Not a real system. Do not enter real case data."
 	bandStyle = ".demo-band{position:fixed;left:0;right:0;bottom:0;z-index:1000;padding:6px 12px;background:#ffd60a;" +
-		"color:#000;font:700 14px/1.4 system-ui,sans-serif;text-align:center}body{padding-bottom:36px}\n"
+		"color:#000;font:700 14px/1.4 system-ui,sans-serif;text-align:center}body{padding-bottom:36px}" +
+		"@media(min-width:761px){.menu{padding-bottom:46px!important}}\n" // Settings stands above the band
 )
 
 // demoPages copies the built pages of from into the new folder to and adds the band.
