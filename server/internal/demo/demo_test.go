@@ -130,9 +130,12 @@ func TestDemo_StartSignInSeeAndStop(t *testing.T) {
 
 	io1 := signIn(t, in, "demo-io", in.Main, false)
 	for _, base := range []string{in.Main, in.Auditor} {
-		if page := io1.get(t, base+"/", http.StatusOK); !strings.Contains(page, "demo-band") {
+		if page := io1.get(t, base+"/", http.StatusOK); !strings.Contains(page, "demo-band") || !strings.Contains(page, "/demo-fill.js") {
 			t.Errorf("the pages of %s do not say that this is a demo:\n%s", base, page)
 		}
+	}
+	for _, name := range []string{"demo-fill.js", "demo-list.crl", "demo-new-officer.pem", "demo-dsc-root.pem"} {
+		io1.get(t, in.Main+"/"+name, http.StatusOK)
 	}
 	if list := io1.get(t, in.Main+"/api/dashboard", http.StatusOK); !strings.Contains(list, in.Cases["registered"]) ||
 		!strings.Contains(list, in.Cases["examination"]) || !strings.Contains(list, in.Cases["released"]) {

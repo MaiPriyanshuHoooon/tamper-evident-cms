@@ -528,6 +528,9 @@ func (r *running) install(ctx context.Context, web, webAuditor string) (in *inst
 	if err := demoPages(web, pages); err != nil {
 		return nil, err
 	}
+	if err := demoFiles(in.dscRoot, pages); err != nil {
+		return nil, err
+	}
 	if err := demoPages(webAuditor, auditorPages); err != nil {
 		return nil, err
 	}
