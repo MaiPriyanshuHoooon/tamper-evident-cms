@@ -1,8 +1,8 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Receiving, Returning } from "./api";
-import { CaseDetails, isTyped, ItemEditor, ItemsTable, LockField, NewCaseScreen } from "./intake";
-import { detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, itemData, itemProblems, newItem, nextMark, type DetailsForm, type ItemForm } from "./intakeData";
+import { CaseDetails, fileProblems, isTyped, ItemEditor, ItemsTable, LockField, NewCaseScreen } from "./intake";
+import { detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, itemData, itemFieldProblems, itemProblems, newItem, nextMark, type DetailsForm, type ItemForm } from "./intakeData";
 import { EMPTY_RECEIPT, receiveData, ReceiveView, returnData, ReturnView, seenDiffers, type Receipt } from "./signing";
 
 const noop = () => {};
@@ -78,6 +78,29 @@ describe("leaving step 1", () => {
     expect(Object.keys(detailsFieldProblems({ ...details, gd_date: "2026-12-01" }))).toEqual(["gd_no"]);
     expect(Object.keys(detailsFieldProblems({ ...details, due_date: "2027-01-01" }))).toEqual(["due_reason"]);
     expect(detailsFieldProblems({ ...details, case_ref: "318-2026" }).case_ref).toContain("311/2026");
+  });
+
+  it("refuses in every box what the server refuses at the signature", () => {
+    for (const key of ["unit", "offence", "exam_required", "priority_reason", "police_station", "court", "sections", "fir_no"] as const) {
+      expect([key, Object.keys(detailsFieldProblems({ ...details, [key]: "-" }))]).toEqual([key, [key]]);
+    }
+    expect(detailsFieldProblems({ ...details, exam_required: "Chats\nPhotographs" }).exam_required).toContain("one line");
+    expect(detailsFieldProblems({ ...details, unit: "a".repeat(501) }).unit).toContain("500");
+    expect(detailsFieldProblems({ ...details, due_date: "2027-01-01", due_reason: "-" })).toHaveProperty("due_reason");
+    expect(detailsFieldProblems({ ...details, sections: "BNS 351; BNS 351" }).sections).toContain("twice");
+    expect(detailsFieldProblems({ ...details, registered_on: "2999-01-01" })).toHaveProperty("registered_on");
+    expect(detailsFieldProblems({ ...details, fir_date: "2026-12-09" })).toHaveProperty("fir_date");
+    expect(detailsFieldProblems({ ...details, due_date: "20270-01-01", due_reason: "Court" })).toHaveProperty("due_date");
+    for (const key of ["make", "model", "colour", "serial_no", "seal_no", "seized_by", "seized_place", "damage"] as const) {
+      expect([key, Object.keys(itemFieldProblems({ ...item, [key]: "-" }))]).toEqual([key, [key]]);
+    }
+    expect(itemFieldProblems({ ...item, seized_at: "2999-01-01T10:00" })).toHaveProperty("seized_at");
+  });
+
+  it("refuses one file attached in two places", () => {
+    const file = { name: "scan.pdf", size: 1, sha256: hash };
+    expect(fileProblems([{ ...file, kind: "request_letter" }])).toEqual([]);
+    expect(fileProblems([{ ...file, kind: "request_letter" }, { ...file, kind: "source_part_a", mark: "A" }])[0]).toContain("scan.pdf");
   });
 
   it("shows the message at the field, and opens the folded part that holds one", () => {

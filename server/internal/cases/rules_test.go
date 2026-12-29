@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// The page checks the same four rules before the officer signs (web/src/rules.test.ts). Both read testdata/rules.json,
+// The page checks the same rules before the officer signs (web/src/rules.test.ts). Both read testdata/rules.json,
 // so that the server and the page cannot disagree on these values.
 func TestFieldRulesAreThoseOfThePage_FR_CASE_01_FR_ITEM_01(t *testing.T) {
 	raw, err := os.ReadFile("testdata/rules.json")
@@ -35,6 +35,8 @@ func TestFieldRulesAreThoseOfThePage_FR_CASE_01_FR_ITEM_01(t *testing.T) {
 			return plain(s, "serial_no")
 		},
 		"imei": func(s string) error { _, err := imei(quoted(s)); return err },
+		"mac":  func(s string) error { _, err := mac(quoted(s)); return err },
+		"text": func(s string) error { _, err := Text(quoted(s), "unit"); return err },
 	}
 	if len(rules) != len(checks) {
 		t.Fatalf("%d rules in the file, %d checked", len(rules), len(checks))

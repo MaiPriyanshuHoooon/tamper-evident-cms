@@ -9,7 +9,7 @@ import { fileSize, PickFile, RemoveFile } from "./files";
 import { Icon } from "./icons";
 import { markSaved, markTyped } from "./leave";
 import {
-  detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemFieldProblems, itemProblems, newItem, nextMark,
+  detailsData, detailsFieldProblems, detailsProblems, EMPTY_DETAILS, identification, isDevice, ITEM_TYPES, itemData, itemFieldProblems, itemProblems, newItem, nextMark, textProblem,
   type Answer, type Attached, type DetailsForm, type ItemForm, type ItemType,
 } from "./intakeData";
 import { ActionButton, type Outcome } from "./motion";
@@ -228,6 +228,12 @@ export function LockField({ held, lock, set, error }: { held: boolean; lock: Loc
 /** Receipt compares an uploaded file with the one fingerprint registered for its item (FR-WF-05). */
 export const uploadProblems = (item: ItemForm, docs: Doc[]) =>
   item.type === "digital_files" && !docs.some((d) => d.kind === "other" && d.mark === item.mark) ? [t("Attach the uploaded file.")] : [];
+
+/** The server takes a file once in a case, and reads its name as a text of the record. Shown where files are attached. */
+export const fileProblems = (docs: Doc[]) => [...new Set(docs.flatMap((d) => [
+  ...(docs.some((o) => o !== d && o.sha256 === d.sha256) ? [t("The file {name} is attached in two places. Remove it from one of them.", { name: d.name })] : []),
+  ...(textProblem(d.name) ? [t("The name of the file {name} cannot be recorded. Give the file another name and attach it again.", { name: d.name })] : []),
+]))];
 
 /** One uploaded file for each item: a new one takes the place of the earlier one. */
 export const withUpload = (docs: Doc[], file: Doc) => [...docs.filter((d) => !(d.kind === "other" && d.mark === file.mark)), file];
@@ -632,9 +638,10 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   const resent = start?.action === "case.resubmitted";
   const again = <AttachAgain files={files} onLeaveOut={(sha) => setLeftOut((all) => [...all, sha])} />;
   const errors = checked ? detailsFieldProblems(details) : {};
+  const filesWrong = fileProblems(docs);
   const next = () => {
     setChecked(true);
-    if (detailsProblems(details).length === 0) {
+    if (detailsProblems(details).length === 0 && filesWrong.length === 0) {
       setProblems([]);
       setStep(2);
     }
@@ -677,7 +684,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
           <button type="button" className="btn" onClick={() => { setStep(step === 3 ? 2 : 1); setProblems([]); }}>{t("Back")}</button>
         )}
         {step === 2 && (
-          <button type="button" className="btn primary" disabled={items.length === 0 || editing !== null} onClick={() => setStep(3)}>{t("Next: review and sign")}</button>
+          <button type="button" className="btn primary" disabled={items.length === 0 || editing !== null || filesWrong.length > 0} onClick={() => setStep(3)}>{t("Next: review and sign")}</button>
         )}
       </PageHead>
       {resent && (start.returned.length > 0) && (
@@ -689,7 +696,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
       <div key={step} className={way}>
       {step === 1 && (
         <>
-          <Problems list={Object.keys(errors).length > 0 ? [t("Correct the fields marked below.")] : []} />
+          <Problems list={[...(Object.keys(errors).length > 0 ? [t("Correct the fields marked below.")] : []), ...filesWrong]} />
           <div className="stack">
             {again}
             <CaseDetails form={details} set={(p) => setDetails((d) => ({ ...d, ...p }))} officer={me.name ?? me.user_id} docs={docs} addDoc={addDoc} removeDoc={removeDoc} errors={errors} fixedRef={resent} />
@@ -710,7 +717,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
             </div>
           </Card>
           {again}
-          <Problems list={editing ? [] : wrong} />
+          <Problems list={[...filesWrong, ...(editing ? [] : wrong)]} />
           <ItemsTable items={items} docs={docs} onEdit={edit} onRemove={signed ? undefined : remove} />
           {saveError && <Banner icon="warning" title={saveError.title}>{saveError.text}</Banner>}
           {editing && (

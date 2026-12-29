@@ -157,7 +157,33 @@ const REFS = [["fir_no", "fir_date"], ["gd_no", "gd_date"], ["order_no", "order_
 // server/internal/cases/testdata/rules.json are tried on both sides.
 const sealForm = /^[A-Za-z0-9/._-]+$/; // cases.SealNumber
 const plain = /^[\x00-\x7f]*$/; // numbers and identifiers: no look-alike characters
-const thisYear = () => new Date(Date.now() + 5.5 * 3600_000).getUTCFullYear(); // in India
+const macForm = /^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/;
+const inIndia = () => new Date(Date.now() + 5.5 * 3600_000).toISOString();
+const thisYear = () => Number(inIndia().slice(0, 4));
+
+// The rule for every text of a record: ledger.CheckText. The signs written before a number in Arabic script show, so
+// they are not hidden; the two joiners are allowed in Hindi.
+const LONGEST = 500;
+const visible = /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{Nd}]/u;
+const hidden = /(?![\u0600-\u0605\u06dd\u070f\u0890\u0891\u08e2\u{110bd}\u{110cd}])[\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
+const hindi = /(?=\p{Script=Devanagari})\p{L}/u;
+
+/** What the server would refuse in a text, or "". */
+export function textProblem(s: string): string {
+  if (!visible.test(s)) return t("Write at least one letter or digit. A sign such as - alone is not taken.");
+  if ([...s].length > LONGEST) return t("This is too long: at most {n} characters.", { n: LONGEST });
+  if (/\p{Cc}/u.test(s)) return t("Write this on one line. Put a semicolon where a new line would start.");
+  if (hidden.test(hindi.test(s) ? s.replace(/[\u200c\u200d]/g, "") : s)) return t("This text holds a character that cannot be seen. Type it again by hand.");
+  return "";
+}
+
+/** Adds the message of each filled text that has none yet. */
+function checkTexts<K extends string>(form: Record<K, unknown>, keys: readonly K[], out: Partial<Record<K, string>>) {
+  for (const key of keys) {
+    const problem = form[key] !== "" && !out[key] && textProblem(String(form[key]));
+    if (problem) out[key] = problem;
+  }
+}
 
 /** A case reference as the server takes it (D-13). */
 function caseRefTaken(ref: string) {
@@ -182,6 +208,16 @@ export function detailsFieldProblems(f: DetailsForm): Partial<Record<keyof Detai
   }
   if (f.due_date && blank("due_reason")) out.due_reason = t("Give the reason for the legal due date.");
   if (!f.due_date && !blank("due_reason")) out.due_date = t("Give the legal due date for this reason, or clear the reason.");
+  checkTexts(f, ["unit", "offence", "exam_required", "priority_reason", "police_station", "court", "due_reason", "fir_no", "gd_no", "order_no"], out);
+  const sections = detailsData(f).sections;
+  const wrong = sections.map(textProblem).find(Boolean);
+  if (wrong) out.sections = wrong;
+  else if (new Set(sections).size < sections.length) out.sections = t("The same section is written twice.");
+  for (const key of ["registered_on", "fir_date", "gd_date", "order_date", "due_date"] as const) {
+    if (f[key].length > 10) out[key] = t("Write the year with four digits.");
+  }
+  if (!out.registered_on && f.registered_on > inIndia().slice(0, 10)) out.registered_on = t("The date registered cannot be after today.");
+  for (const [, date] of REFS) if (!out[date] && !out.registered_on && f[date] > f.registered_on) out[date] = t("This date cannot be after the date registered.");
   return out;
 }
 
@@ -198,6 +234,9 @@ export function itemFieldProblems(i: ItemForm): Partial<Record<keyof ItemForm, s
   for (const k of ["serial_no", "uin", "cloud_id", "iccid"] as const) if (!plain.test(i[k])) out[k] = t("A serial number, UIN, account ID or ICCID may have only plain letters, digits and signs.");
   if (i.imei && !imeiTaken(i.imei)) out.imei = t("The IMEI is 15 digits, and the last one is a check digit that must be right.");
   if (i.battery && !/^(100|[1-9]?[0-9])$/.test(i.battery)) out.battery = t("Battery level is a whole number from 0 to 100.");
+  if (i.mac && !macForm.test(i.mac)) out.mac = t("A MAC address is six pairs of 0 to 9 and A to F, separated by colons.");
+  if (i.seized_at && !(Date.parse(`${i.seized_at}:00+05:30`) <= Date.now())) out.seized_at = t("Give a date and time that is not in the future.");
+  checkTexts(i, ["seal_no", "seized_by", "seized_place", "make", "model", "colour", "serial_no", "uin", "cloud_id", "iccid", "damage"], out);
   if (i.photographs.length === 0) out.photographs = t("Attach at least one photograph.");
   return out;
 }
