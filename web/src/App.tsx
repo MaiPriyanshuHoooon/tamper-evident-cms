@@ -172,6 +172,12 @@ export function changePage(shown: string, win: Page, show: (hash: string) => voi
   show(next);
 }
 
+/** After the sign-out: the first page, with no way forward to the pages of the officer before. A new entry drops those. */
+export function firstAddress(win: { location: { hash: string; pathname: string }; history: Page["history"] }) {
+  win.location.hash = "";
+  win.history.pushState(null, "", win.location.pathname);
+}
+
 /** A new page gets the focus, so that the keyboard and a screen reader start there. `from` is null on the first one. */
 export function followPage(doc: { getElementById: (id: string) => { focus: () => void } | null }, from: string | null, to: string) {
   if (from !== null && from !== to) doc.getElementById("content")?.focus();
@@ -208,7 +214,8 @@ export function App({ screens, accountsOnly }: { screens?: Partial<Record<PageId
     setWords(""); // the next officer at this computer does not see what was searched for
     setSignOutError("");
     setCsrfToken("");
-    window.location.hash = "";
+    firstAddress(window);
+    setHash("");
     setSession({ state: "signed_out", notice });
   }, []);
   const sessionOver = useCallback(() => {

@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { setWords, useWords } from "./search";
-import { changePage, endedSession, followPage, meReader } from "./App";
+import { changePage, endedSession, firstAddress, followPage, meReader } from "./App";
 import { isSigning, whileSigning } from "./busy";
 import { CaseDetails, draftBody, ItemEditor, leaveItem, Review, SaveDraft, withOpenItem, type Doc } from "./intake";
 import { EMPTY_DETAILS, itemFieldProblems, newItem, NO_CONDITION } from "./intakeData";
@@ -113,6 +113,12 @@ describe("C3: while an act runs", () => {
     await signing.answer();
     changePage("#/new-case", win, show);
     expect(show).toHaveBeenCalledWith("#/dashboard");
+  });
+
+  it("no way forward leads to the pages of the officer before, also from the first page", () => {
+    const win = { location: { hash: "", pathname: "/" }, history: { pushState: vi.fn() } };
+    firstAddress(win);
+    expect(win.history.pushState).toHaveBeenCalledWith(null, "", "/");
   });
 
   it("the words of the search are forgotten on every page but Find cases", () => {
