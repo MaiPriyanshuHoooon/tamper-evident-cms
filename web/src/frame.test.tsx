@@ -12,7 +12,7 @@ import { resolve } from "./pages";
 import { SCREENS } from "./screens";
 import type { Rule } from "./colfilter";
 import { Status } from "./status";
-import { filtersOf, FilterNote, narrowed, Table } from "./ui";
+import { Choice, filtersOf, FilterNote, narrowed, Table, withRules } from "./ui";
 
 const me = (role: Role, more: Partial<Me> = {}): Me => ({ user_id: "u", name: "N", role, ...more });
 const text = (node: React.ReactNode) => renderToString(<>{node}</>).replaceAll("<!-- -->", "");
@@ -115,6 +115,14 @@ describe("the filter in the heading of a column (F5.32)", () => {
   it("joins the columns, and an empty rule hides nothing", () => {
     expect(left({ Title: { text: "phone" }, Status: { picked: ["Open"] }, No: { from: "2" } })).toEqual([3]);
     expect(left({ Title: { text: " " }, Status: { picked: [] } })).toEqual([1, 2, 3, 4]);
+  });
+
+  it("reads no field that is to be filled in, and keeps the kind of a rule in use when other rows come", () => {
+    const field = [{ head: "Seal", cell: (r: Row) => <Choice legend="Seal" name={`s${r.n}`} value={r.n > 2 ? "yes" : "no"} onChange={() => {}} options={[["yes", "Intact"], ["no", "Not intact"]]} /> }];
+    expect(filtersOf(rows, field).Seal).toBeNull();
+    const now = { Ended: { kind: "text" as const, words: ["Not ended"] } };
+    expect(withRules(now, { Ended: { from: "2026-12-10", kind: "date" } }).Ended?.kind).toBe("date");
+    expect(withRules(now, { Ended: { kind: "date" } })).toEqual(now);
   });
 
   it("tells of a hidden row with a problem, on the screen and on paper", () => {

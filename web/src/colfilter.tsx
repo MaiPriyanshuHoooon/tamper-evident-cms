@@ -13,6 +13,8 @@ export interface Rule {
   fromTime?: string;
   to?: string;
   toTime?: string;
+  /** What the column was when the rule was made: it stays so while the rule is in use, whatever rows come. */
+  kind?: Kind;
 }
 export type Kind = "date" | "time" | "number" | "text";
 export interface Filterable {
@@ -27,9 +29,10 @@ export const active = (rule?: Rule) => !!rule && !!(rule.text?.trim() || rule.pi
 export function textOf(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(textOf).join("");
-  if (!isValidElement<{ children?: ReactNode; className?: string; label?: unknown; text?: unknown; value?: unknown }>(node)) return "";
-  const { children, className = "", label, text, value } = node.props;
-  if (className.includes("sr-only") || node.type === "input" || node.type === "select") return "";
+  if (!isValidElement<{ children?: ReactNode; className?: string; onChange?: unknown; label?: unknown; text?: unknown; value?: unknown }>(node)) return "";
+  const { children, className = "", onChange, label, text, value } = node.props;
+  // A field to fill in is no text of the record.
+  if (className.includes("sr-only") || onChange || node.type === "input" || node.type === "select") return "";
   if (children === undefined && typeof node.type !== "string") return [label, text, value].find((w) => typeof w === "string") as string ?? "";
   return (className.includes("sub") ? " " : "") + textOf(children);
 }
@@ -74,7 +77,7 @@ export const wordsIn = (text: string, named?: string | string[]) => (named === u
 export function ColumnFilter({ id, name, can, rule = {}, onRule }: { id: string; name: string; can: Filterable; rule?: Rule; onRule: (rule: Rule) => void }) {
   const on = active(rule);
   const label = t("Filter by {name}", { name });
-  const set = (change: Rule) => onRule({ ...rule, ...change });
+  const set = (change: Rule) => onRule({ ...rule, ...change, kind: can.kind });
   // The panel lies over the page, so that the edge of a wide table cannot cut it off.
   const place = (ev: MouseEvent<HTMLButtonElement>) => {
     const at = ev.currentTarget.getBoundingClientRect();

@@ -213,6 +213,12 @@ export const narrowed = <T,>(rows: T[], columns: Column<T>[], rules: Record<stri
 export const filtersOf = <T,>(rows: T[], columns: Column<T>[]): Record<string, Filterable | null> =>
   Object.fromEntries(columns.map((c) => [c.head, filterable(rows.map((r) => textOf(c.cell(r)).trim()), rows.every((r) => isPress(c.cell(r))), c.filter && rows.flatMap((r) => wordsIn("", c.filter!(r))))]));
 
+/** A column with a rule in use keeps its kind of filter, so that the rule can always be seen and cleared. */
+export const withRules = (can: Record<string, Filterable | null>, rules: Record<string, Rule>): Record<string, Filterable | null> => ({
+  ...can,
+  ...Object.fromEntries(Object.entries(rules).filter(([, r]) => active(r)).map(([head, r]) => [head, { words: can[head]?.words ?? [], kind: r.kind ?? "text" }])),
+});
+
 /** What a filter leaves out, also on paper: a row on hold or with a problem is never hidden without a word. */
 export function FilterNote<T>({ all, rows, bad, more, onClear }: { all: T[]; rows: T[]; bad: (row: T) => boolean; more?: boolean; onClear: () => void }) {
   const away = all.filter((r) => bad(r) && !rows.includes(r)).length;
@@ -244,7 +250,8 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
 }) {
   const [rules, setRules] = useState<Record<string, Rule>>({});
   // Reading each cell of a long list takes time, so it is done once for a list. What a rule keeps is always read anew.
-  const can = useMemo(() => filtersOf(all, columns), [all]);
+  const suits = useMemo(() => filtersOf(all, columns), [all]);
+  const can = withRules(suits, rules);
   const rows = Object.values(rules).some(active) ? narrowed(all, columns, rules, can) : all;
   // A long table is drawn in parts, so that the page answers at once. A row on hold or with a problem is never left out.
   const [limit, setLimit] = useState(MAX_ROWS);
@@ -258,7 +265,7 @@ export function Table<T>({ label, columns, rows: all, rowKey, alert, problem, em
         <table className={fixed ? "fixed" : undefined}>
           <thead>
             <tr>{columns.map((c) => {
-              const filter = can[c.head] ?? (active(rules[c.head]) ? { kind: "text" as const, words: [] } : null);
+              const filter = can[c.head];
               return <th scope="col" key={c.head}>{c.head}{filter && <ColumnFilter id={`filter-${label}-${c.head}`.replace(/\W+/g, "-")} name={c.filterName ?? c.head} can={filter} rule={rules[c.head]} onRule={(rule) => setRules((r) => ({ ...r, [c.head]: rule }))} />}</th>;
             })}</tr>
           </thead>
