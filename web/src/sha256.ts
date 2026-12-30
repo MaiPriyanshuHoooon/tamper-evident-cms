@@ -1,5 +1,7 @@
 // SHA-256 of a file, read piece by piece in the browser (ADR-063). A small file goes to the browser's own
 // function. That one takes a file only whole, in memory, so a large disk image has its own reading here (FIPS 180-4).
+// limit: about 170 MB a second, and a sign-in ends after 2 hours without a request, so an image of more than about
+// 1 TB cannot be read. A question to the server during the reading would lift it, if D-66 is changed for that.
 import type { OnProgress } from "./upload";
 
 const K = new Uint32Array([

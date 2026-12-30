@@ -18,6 +18,8 @@
 - A file that is not sent to the server has no second reading: the forensic image, and the analyst's own copy of an uploaded file.
 - A change of the file between Attach and the signature is not noticed. The server's copy stays the one that was attached.
 
+- A disk image of more than about 1 TB cannot be recorded: the page reads about 170 MB a second (measured outside the browser), and a sign-in ends after 2 hours without a request (D-66). See D-90 in `REVIEW.md`.
+
 ## What remains
 - The program still shows every field that is signed, in its own window, and the PIN never reaches the page.
 - The server's copy is in write-once storage and is compared with the signed fingerprint, by the server and by the Auditor.

@@ -125,7 +125,7 @@ Every sign-in, including a failed one, is recorded. After 30 minutes without use
    - **A large file takes long to read.** The page shows how much is read. Keep the page open. **Cancel reading** stops at once.
    - Check the name and the fingerprint of each file on the page before you sign.
    - Your token may lock during a long reading. You then type your PIN again when you sign.
-   - A reading of more than 2 hours ends your sign-in. Sign in again and choose the file again.
+   - A reading of more than 2 hours ends your sign-in, and the reading is lost. This can happen with a disk image of about 1 TB or more, or on a slow disk. Tell the Lab Manager: such an image cannot be recorded in one reading yet.
 5. A mark such as `\u202e` in the text is a hidden character. Check who wrote the text before you sign.
 6. To take a file off the page before you sign, select **Remove** beside it.
 7. After you sign, the program asks the Auditor server itself for its receipt of the record. Until it has the receipt, the window says "Signed, awaiting Auditor". Then it says "Auditor's receipt received", with the ledger block number.
@@ -335,7 +335,7 @@ Forgotten password or lost phone: select **Forgot password or lost phone?** on t
 
 **Open a saved draft again:** **My cases** → **Saved drafts** → **Open draft**.
 - What you typed is there. A device lock that was saved shows "Held, hidden".
-- Attach every document and photograph again, or select **Leave out**. The signing program signs only files you pick in this sitting.
+- Attach every document and photograph again, or select **Leave out**. This way you sign only files that you have.
 - **Next: review and sign** can be signed only when nothing is missing.
 
 **Delete a saved draft:** **My cases** → **Saved drafts** → **Delete**, then confirm. What was typed and any device lock PIN or pattern held with the draft are removed and cannot be brought back. Nothing is added to the case record; the activity log keeps the request. You can keep at most 200 drafts.

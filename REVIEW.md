@@ -877,6 +877,9 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 - Comparing with the running Auditor needs the main server's key on the spare computer. Whoever has it can act as the main server towards the Auditor, so the guide makes this step optional.
 - The system deletes no old backup. The weekly copy off site is carried by hand.
 
+### [ ] D-90 · A disk image of more than about 1 TB cannot be recorded — 2026-12-31
+- **Question:** the page reads about 170 MB a second at best, and a sign-in ends after 2 hours without a request. May the page keep the sign-in alive while it reads a file that the officer chose?  **Chosen:** no change; the limit stands in the user guide and in ADR-063.  **Why:** keeping a sign-in alive without the officer weakens the idle limit.  **Undo cost:** low
+
 ### [ ] D-89 · A step without a DSC says "Recorded, awaiting Auditor" — 2026-12-26
 - FR-AUD-06 gives the words "Signed, awaiting Auditor". A session action (ADR-014), such as a report download, is not signed, so the custody timeline says "Recorded" for it. Every signed step uses the words of the SRS.
 
