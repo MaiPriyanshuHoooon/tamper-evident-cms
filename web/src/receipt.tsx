@@ -12,7 +12,7 @@ import { FindCase } from "./timeline";
 import { Banner, Loaded, PageHead, useLoad } from "./ui";
 
 const TITLES = { in: "Receipt for items handed in", out: "Receipt for items returned" };
-const PRINTS = { file: "Uploaded file", image: "Device image" };
+const PRINTS = { file: "Uploaded file", image: "Device image (not held by this system)" };
 
 /** What the QR code holds: enough to compare the paper with the record, and nothing else. */
 export const qrText = (caseRef: string, h: Handover) => `Case ${caseRef}\nLedger block ${h.ledger_block}\nBlock code SHA-256 ${h.code}`;

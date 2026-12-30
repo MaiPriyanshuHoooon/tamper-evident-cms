@@ -166,6 +166,10 @@ func TestExport_HasTheReportsTheTimelineTheFingerprintsAndTheCertificates_FR_CRT
 			t.Errorf("fingerprints.txt lacks %s", sha)
 		}
 	}
+	// Nobody but the analyst's computer read the image of an item (ADR-063).
+	if !strings.Contains(string(f["fingerprints.txt"]), "was never received by this system") {
+		t.Error("fingerprints.txt does not say that the image was never received")
+	}
 	// 09:00 UTC is 14:30 in India.
 	timeline := string(f["timeline.txt"])
 	for _, part := range []string{caseA, "14:30", "IST", audittest.IO.ID, audittest.LM.ID, audittest.TL.ID,

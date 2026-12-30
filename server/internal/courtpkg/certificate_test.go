@@ -152,6 +152,9 @@ func TestCertificate_IsAPartOfThePackageFilledFromTheSignedRecords_FR_CRT_02(t *
 			t.Errorf("%s is signed by the analyst of the item (%s), got %q", part, who, got)
 		}
 	}
+	if got := value(t, a, "HASH value recorded from"); !strings.Contains(got, "this system never received the image") {
+		t.Errorf("the source of the fingerprint of an image: %q", got)
+	}
 	if !strings.Contains(b, "[x] Mobile") {
 		t.Errorf("Part B lacks the source:\n%s", b)
 	}

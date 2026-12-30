@@ -221,7 +221,7 @@ func readCertCase(caseRef string, blocks []ledger.Block, h users.History) (*cert
 				it := byMark[mark]
 				if d.Imaged != nil {
 					it.hash = d.Imaged.SHA256
-					it.hashFrom = fmt.Sprintf("the image of the item, block %d of the case", b.CaseSeq)
+					it.hashFrom = fmt.Sprintf("the image of the item, block %d of the case; worked out on the analyst's computer, this system never received the image", b.CaseSeq)
 				}
 				if b.Content.Action == "report.signed" {
 					signers[mark], c.analystName[by] = by, name

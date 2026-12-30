@@ -98,7 +98,7 @@ var actionWords = map[string]string{
 	"case.rejected": "The case was sent back", "case.accepted": "The laboratory accepted the case",
 	"case.io_changed": "The Investigating Officer of the case was changed", "items.assigned": "Items were assigned",
 	"item.reassigned": "Items were given to another analyst", "items.received": "Items were received",
-	"item.imaged":   "An image of an item was made and its fingerprint recorded",
+	"item.imaged":   "An image of an item was made and its fingerprint, worked out on the analyst's computer, recorded",
 	"item.mismatch": "A difference from the registration was recorded", "item.not_examined": "An item was not examined",
 	"item.seal_accepted": "The Lab Manager allowed work on an item with a broken seal",
 	"report.signed":      "A report was signed", "review.returned": "The technical review returned items",
@@ -312,7 +312,9 @@ func Incidents(s ledger.CaseStatement) []byte {
 func Fingerprints(blocks []ledger.Block) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString("SHA-256 fingerprints named in the blocks of the case.\n" +
-		"Each line: fingerprint, block number in the case, action, where in the block.\n\n")
+		"Each line: fingerprint, block number in the case, action, where in the block.\n" +
+		"The image of an item (item.imaged, and item.mismatch of the kind image) was never received by this system:\n" +
+		"its fingerprint was worked out on the analyst's computer.\n\n")
 	for _, raw := range blocks {
 		b, err := cases.ReadBlock(raw)
 		if err != nil {

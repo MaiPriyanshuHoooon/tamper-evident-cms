@@ -20,6 +20,10 @@
 
 - A disk image of more than about 1 TB cannot be recorded: the page reads about 170 MB a second (measured outside the browser), and a sign-in ends after 2 hours without a request (D-66). See D-90 in `REVIEW.md`.
 
+## What the papers say
+- The certificate, the timeline and `fingerprints.txt` of the court package, and the printed receipt, say that the fingerprint of an image was worked out on the analyst's computer and that this system never received the image (security audit, 2026-12-31).
+- The verifier compares these texts, so the server and `cms-verify` are released together. A package made before this change fails in the newer verifier. No installation is in use, so none exists but for tests.
+
 ## What remains
 - The program still shows every field that is signed, in its own window, and the PIN never reaches the page.
 - The server's copy is in write-once storage and is compared with the signed fingerprint, by the server and by the Auditor.
