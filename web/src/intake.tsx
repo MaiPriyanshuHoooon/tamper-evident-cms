@@ -674,16 +674,19 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   const formKey = JSON.stringify(draftBody(details, draftItems, docs));
   const latest = useRef(formKey);
   latest.current = formKey;
+  // Counts Back and an opened item: the answer to an earlier Next then moves the page no more.
+  const moves = useRef(0);
   const [refused, setRefused] = useState({ key: "", field: "", text: "" });
   const [asking, setAsking] = useState(false);
   const refusal = refused.key === formKey ? refused : undefined;
   /** The page's own rules may miss something, so the server judges the form by the rules of the signature before it goes on. */
   const goOn = async (to: 2 | 3) => {
     const { items: listed, ...rest } = draftBody(details, items, docs);
+    const from = moves.current;
     setAsking(true);
     try {
       await checkForm({ ...rest, ...(to === 3 && { items: listed }), again: resent });
-      if (latest.current === formKey) setStep(to);
+      if (latest.current === formKey && moves.current === from) setStep(to);
     } catch (e) {
       setRefused({ key: formKey, field: asApiError(e).code === "case_exists" ? "case_ref" : "", text: failureText(e) });
     } finally {
@@ -704,6 +707,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
   };
   const edit = async (item: ItemForm) => {
     if (signed) return;
+    moves.current++;
     setStep(2);
     // The same item stays open, with what is typed in it.
     if (editing && editing.mark === item.mark && editing.type === item.type) return;
@@ -737,7 +741,7 @@ export function NewCaseScreen({ me, start }: { me: Me; start?: Start }) {
         {step === 1 ? (
           <button type="button" className="btn primary" disabled={asking} onClick={next}>{t("Next: evidence items")}</button>
         ) : !signed && (
-          <button type="button" className="btn" onClick={() => { setStep(step === 3 ? 2 : 1); setProblems([]); }}>{t("Back")}</button>
+          <button type="button" className="btn" onClick={() => { moves.current++; setStep(step === 3 ? 2 : 1); setProblems([]); }}>{t("Back")}</button>
         )}
         {step === 2 && (
           <button type="button" className="btn primary" disabled={asking || items.length === 0 || editing !== null || filesWrong.length > 0} onClick={() => goOn(3)}>{t("Next: review and sign")}</button>

@@ -42,6 +42,30 @@ const item: ItemForm = {
   photographs: [{ name: "front.jpg", size: 2048, sha256: "ab".repeat(32) }],
 };
 
+describe("the answer to Next", () => {
+  it("moves the page no more when the officer went back or opened an item meanwhile", async () => {
+    for (const away of ["Back", "an item"]) {
+      state.slots = [];
+      let answer = () => {};
+      vi.stubGlobal("fetch", () => new Promise<Response>((r) => (answer = () => r(new Response("{}", { headers: { "Content-Type": "application/json" } })))));
+      const draw = () => {
+        state.at = 0;
+        return NewCaseScreen({ me: { user_id: "u", role: "io", name: "N" }, start: { action: "case.registered", details, items: [item], docs: [], draftId: "", again: [], locksToType: [], lockIds: {}, returned: [] } });
+      };
+      const button = (words: string) => all(draw(), (e) => e.type === "button" && e.props.children === words)[0]!.props;
+      const first = button("Next: evidence items").onClick();
+      answer();
+      await first;
+      const second = button("Next: review and sign").onClick();
+      if (away === "Back") button("Back").onClick();
+      else await all(draw(), (e) => e.type === ItemsTable)[0]!.props.onEdit(item);
+      answer();
+      await second;
+      expect(all(draw(), (e) => e.type === Review), away).toHaveLength(0);
+    }
+  });
+});
+
 describe("S2: a lock PIN saved with the draft", () => {
   it("is named by the signature that follows", async () => {
     state.slots = [];
