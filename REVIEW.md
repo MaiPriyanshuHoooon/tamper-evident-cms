@@ -19,7 +19,7 @@ Claude builds this project on its own while Priyanshu is away. Every feature, de
 - **Branch:** everything is on `main` since 2026-12-26, merged on Priyanshu's word. The branch `claude/pensive-albattani-ye89ix` has nothing more.
 - **Models:** Opus 5.6 for the orchestrator, code review and security audit (CLAUDE.md §2).
 - **Demo:** the button **Fill with demo details** fills the page that is open (F10.10, 2026-12-30).
-- **Files:** Attach opens the browser's own file window, and the page makes the fingerprint (F5.38, ADR-063, 2026-12-30).
+- **Files:** Attach opens the browser's own file window, and the page makes the fingerprint (F5.38, ADR-063, 2026-12-30). F5.34 to F5.38 and F10.10 are reviewed and audited (2026-12-31).
 - **Last updated:** 2026-12-30
 
 ---
@@ -1352,6 +1352,12 @@ Priyanshu approved all ten on 2026-12-26 (D-80). They have rows in `phases/`; th
 ## Module reviews
 <!-- Template: ### <module> — code review: PASS/FAIL, security audit: PASS/FAIL
 - Findings fixed (commit): …   Findings left open: …   Full record: docs/08-reviews/<file> -->
+
+### [ ] M5 F5.34 to F5.38 and M10 F10.10 (steps, search index, Attach, demo button) — code review: one blocking finding, fixed; security audit: passed, three smaller findings fixed (2026-12-31)
+- **Blocking:** a file that was changed or removed while it was sent was taken for a lost connection, and the page waited without end.
+- **Changed by the audit:** the court papers and the receipt say that this system never received the image of an item. A package exported before fails in the newer verifier.
+- **Open for you:** D-90, a disk image of more than about 1 TB.
+- **Full record:** [`docs/08-reviews/M5-attach-and-steps.md`](docs/08-reviews/M5-attach-and-steps.md)
 
 ### [ ] M5 F5.21 to F5.33 (look, search, filters) — code review: three blocking findings, fixed; security audit: passed, six smaller findings fixed (2026-12-29)
 - **Blocking:** a filter could hide a case on hold without a word, and three lists of the Team Lead did not get the hold from the server at all; a table printed with a filter did not say so; words of the search stayed for the next officer.
