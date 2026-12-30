@@ -48,11 +48,12 @@ func withTrigger(t *testing.T, conn *sql.DB) []string {
 	return out
 }
 
-func TestUnprotected_TheListsAreTheTablesOfTheMigrations_FR_LED_03(t *testing.T) {
-	_, main := migrated(t)
+// auditorDatabase has the Auditor's accounts and tables, as its installation makes them. It holds the lock of the
+// server until the test ends, so another database is made before it or in a test of its own.
+func auditorDatabase(t *testing.T) *sql.DB {
+	t.Helper()
 	_, own := dbtest.New(t)
 	ctx := context.Background()
-	// The Auditor's tables in a database of their own, with its accounts.
 	if _, err := own.Exec(`DROP TABLE schema_migrations`); err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +64,12 @@ func TestUnprotected_TheListsAreTheTablesOfTheMigrations_FR_LED_03(t *testing.T)
 	if err := db.Migrate(ctx, own, auditor.Migrations); err != nil {
 		t.Fatal(err)
 	}
+	return own
+}
+
+func TestUnprotected_TheListsAreTheTablesOfTheMigrations_FR_LED_03(t *testing.T) {
+	_, main := migrated(t)
+	own := auditorDatabase(t)
 	for name, v := range map[string]struct {
 		conn   *sql.DB
 		tables []string

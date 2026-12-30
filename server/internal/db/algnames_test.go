@@ -1,24 +1,15 @@
 package db_test
 
 import (
-	"context"
 	"database/sql"
-	"io/fs"
 	"testing"
-
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 )
 
 // NFR-INT-01: in both databases, a table that keeps a hash keeps the name of its algorithm beside it.
 // file_uploads is left out: its fingerprint is a reference to files, where the name is kept.
 func TestSchema_EveryStoredHashHasItsAlgorithmName_NFR_INT_01(t *testing.T) {
-	for name, migrations := range map[string]fs.FS{"main": db.Migrations, "Auditor": auditor.Migrations} {
-		_, conn := dbtest.New(t)
-		if err := db.Migrate(context.Background(), conn, migrations); err != nil {
-			t.Fatal(err)
-		}
+	_, main := migrated(t)
+	for name, conn := range map[string]*sql.DB{"main": main, "Auditor": auditorDatabase(t)} {
 		rows, err := conn.Query(`SELECT c.table_name, c.column_name FROM information_schema.columns c
 			WHERE c.table_schema = 'public' AND c.data_type = 'bytea'
 			  AND (c.column_name LIKE '%sha256' OR c.column_name IN ('code', 'audit_code', 'root', 'root_main', 'root_auditor'))

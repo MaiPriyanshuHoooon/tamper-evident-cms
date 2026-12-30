@@ -1,13 +1,8 @@
 package db_test
 
 import (
-	"context"
-	"io/fs"
+	"database/sql"
 	"testing"
-
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/auditor"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db"
-	"github.com/MaiPriyanshuHoooon/tamper-evident-cms/server/internal/db/dbtest"
 )
 
 // NFR-INT-01: the same as algnames_test.go, for a column of any name that says it holds a hash, so that a later
@@ -15,11 +10,8 @@ import (
 // is kept; a password hash names its algorithm in its own text; and sessions.id_hash is the key of a live session,
 // removed at sign-out, in a table whose columns SDS §2.1 fixes (auth/session_test.go).
 func TestSchema_AColumnNamedAsAHashHasItsAlgorithmName_NFR_INT_01(t *testing.T) {
-	for name, migrations := range map[string]fs.FS{"main": db.Migrations, "Auditor": auditor.Migrations} {
-		_, conn := dbtest.New(t)
-		if err := db.Migrate(context.Background(), conn, migrations); err != nil {
-			t.Fatal(err)
-		}
+	_, main := migrated(t)
+	for name, conn := range map[string]*sql.DB{"main": main, "Auditor": auditorDatabase(t)} {
 		rows, err := conn.Query(`SELECT c.table_schema || '.' || c.table_name || '.' || c.column_name
 			FROM information_schema.columns c
 			WHERE c.table_schema NOT IN ('pg_catalog', 'information_schema') AND c.data_type IN ('bytea', 'text')
