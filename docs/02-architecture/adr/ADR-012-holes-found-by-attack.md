@@ -1,6 +1,6 @@
 # ADR-012: Holes found by an independent attack on the design
 
-**Status:** Accepted, 2026-12-11. Amends [ADR-006](ADR-006-ledger-is-master-copy.md), [ADR-007](ADR-007-admins-no-case-content.md), [ADR-009](ADR-009-incident-and-hold-release.md) and [ADR-011](ADR-011-holes-found-in-design.md).
+**Status:** Accepted, 2026-12-11. Amends [ADR-006](ADR-006-ledger-is-master-copy.md), [ADR-007](ADR-007-admins-no-case-content.md), [ADR-009](ADR-009-incident-and-hold-release.md) and [ADR-011](ADR-011-holes-found-in-design.md). No. 2 replaced by [ADR-063](ADR-063-files-are-chosen-in-the-browser.md), 2026-12-30: the signing program reads no file.
 
 ## Context
 An independent reviewer attacked the written design as a corrupt administrator, officer and analyst. The first three holes below let a false record pass every check.

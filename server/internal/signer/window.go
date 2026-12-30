@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// maxClick is the largest form the window posts: a path and a PIN.
+// maxClick is the largest form the window posts: a PIN.
 const maxClick = 64 << 10
 
 // windowAllowed checks the secret in the window's address.

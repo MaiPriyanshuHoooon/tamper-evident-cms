@@ -145,7 +145,8 @@ How to maintain this file:
 
 ## Remarks and Limitations
 - **Scope:** Not a forensic analysis or imaging tool. Images are made by the laboratory's own tools; the system records their fingerprints and the custody of the items.
-- **Integrity:** The ledger is tamper-evident, not tamper-proof. A change made through the database account is refused. A change made by someone who controls the whole server cannot be refused by any software; it is detected, normally within 60 seconds, confirmed by the hourly check, and cannot leave the laboratory unnoticed.
+- **Integrity:** The ledger is tamper-evident, not tamper-proof. A change made through the database account is refused. A change made by someone who controls the whole server cannot be refused by any software; a change of a record is detected, normally within 60 seconds, confirmed by the hourly check, and cannot leave the laboratory unnoticed.
+- **Fingerprints:** The web page works out the fingerprint that an officer signs. A person who controls the server and changes that page can have a wrong fingerprint signed, and no check finds it. For a file that is sent, the server's own fingerprint still shows which file it holds. For a disk image, nothing else reads the file.
 - **Detection:** "Detected" means an alert in the application to the Lab Manager and the Auditor, the changed block and record pinpointed, and the case on hold. It does not mean the change was prevented.
 - **Server-level control:** A person who controls the whole server can read its disks. Encrypted backups, encrypted secrets and the access gateway limit this.
 - **Independence:** The Auditor server is inside the organisation. If the Auditor's administrator and a system administrator act together, the checks can be defeated. The upgrade, if wanted, is to carry a signed checkpoint each week to an outside timestamping service by hand.

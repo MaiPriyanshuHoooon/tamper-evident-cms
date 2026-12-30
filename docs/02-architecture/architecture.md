@@ -94,7 +94,8 @@ No consensus, nodes or tokens: one organisation and one writer ([ADR-001](adr/AD
 | **4. Full check** | Chain, signatures, Merkle root, case tables, and the Auditor's copy | Every hour; stored files every night |
 
 What this does not do:
-- It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change. A changed record is refused at release, and the IO's signing program compares the report received with the fingerprint named in the release block, fetched directly from the Auditor (ADR-014).
+- It cannot **refuse** a person who has full control of the server itself. No software can. It **detects** the change of a record. A changed record is refused at release, and the IO's signing program compares the report received with the fingerprint named in the release block, fetched directly from the Auditor (ADR-014).
+- The web page works out the fingerprint that an officer signs. A person who controls the server and changes that page can have a wrong fingerprint signed, and no check finds it. For a file that is sent, the server's own fingerprint still shows which file it holds. For a disk image, nothing else reads the file ([ADR-063](adr/ADR-063-files-are-chosen-in-the-browser.md)).
 - If that person also makes the main server give the Auditor false answers, the change stays hidden for longer. They cannot change the Auditor's copy or forge a receipt, so the false record fails the check of the court package ([ADR-011](adr/ADR-011-holes-found-in-design.md)).
 - The Auditor server's administrator alone can move the clock of all servers or lift a hold; their log is chained to the main server, so deleting it shows.
 - If the Auditor and an administrator work together, the checks can be defeated ([ADR-001](adr/ADR-001-own-server-ledger.md)).
