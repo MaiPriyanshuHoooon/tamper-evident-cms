@@ -32,8 +32,8 @@ afterEach(() => {
 const began = (received: number) => () => ({ json: { id: "u1", received, part_size: 4 } });
 const done = () => ({ json: { sha256: "ab", alg: "SHA-256" } });
 
-function send(signal = new AbortController().signal, seen: Progress[] = []) {
-  return uploadInParts("311/2026", "a.dd", new Blob(["0123456789"]), "ab", signal, (p) => p && seen.push(p));
+function send(signal = new AbortController().signal, seen: Progress[] = [], file = new Blob(["0123456789"])) {
+  return uploadInParts("311/2026", "a.dd", file, "ab", signal, (p) => p && seen.push(p));
 }
 
 describe("a large file in parts", () => {
@@ -75,6 +75,19 @@ describe("a large file in parts", () => {
       script = [began(0), () => ({ status, code })];
       await expect(send()).rejects.toThrow(words);
     }
+  });
+
+  it("ends when the file on the disk was changed or removed meanwhile: that is no lost connection", async () => {
+    const file = new Blob(["0123456789"]);
+    const slice = file.slice.bind(file);
+    file.slice = (from, to) => {
+      const piece = slice(from, to);
+      if (from === 4) piece.arrayBuffer = () => Promise.reject(new DOMException("changed", "NotReadableError"));
+      return piece;
+    };
+    script = [began(0), () => ({ json: { received: 4 } })];
+    await expect(send(undefined, [], file)).rejects.toThrow("Choose it again");
+    expect(calls).toHaveLength(2);
   });
 
   it("stops when the officer stops it, also while it waits", async () => {

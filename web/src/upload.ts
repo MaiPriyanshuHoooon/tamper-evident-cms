@@ -29,6 +29,15 @@ export const DROP = "drop";
 
 const stopped = () => new ApiError("rejected", t("Stopped. No file was taken. Pick the same file again to go on."));
 
+/** The bytes themselves, out of the file on the disk. A file that is gone or changed is then not taken for a lost connection. */
+export async function held(piece: Blob): Promise<Blob> {
+  try {
+    return new Blob([await piece.arrayBuffer()], { type: piece.type });
+  } catch {
+    throw new ApiError("rejected", t("The file could not be read. It may have been changed, moved or removed. Choose it again."));
+  }
+}
+
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
@@ -77,7 +86,8 @@ export async function uploadInParts(ref: string, name: string, bytes: Blob, sha2
       id = upload.id;
       for (sent = upload.received; sent < bytes.size; ) {
         at(sent);
-        sent = (await sendUploadPart(upload.id, sent, bytes.slice(sent, sent + upload.part_size), within(PART_MS))).received;
+        const part = await held(bytes.slice(sent, sent + upload.part_size));
+        sent = (await sendUploadPart(upload.id, sent, part, within(PART_MS))).received;
         failed = faults = 0;
       }
       at(sent);

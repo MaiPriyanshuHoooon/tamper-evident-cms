@@ -9,7 +9,7 @@ import { parseHash } from "./nav";
 import type { Attached } from "./intakeData";
 import { fingerprint } from "./sha256";
 import { failureText, useLeaveSignal } from "./sign";
-import { DROP, PART_SIZE, uploadInParts, type OnProgress, type Progress } from "./upload";
+import { DROP, held, PART_SIZE, uploadInParts, type OnProgress, type Progress } from "./upload";
 
 // The question to the server makes the sign-in's idle time count from this choice: reading a large file takes long
 // and asks the server nothing.
@@ -31,7 +31,7 @@ export async function attachFile(file: File, signal: AbortSignal, onProgress?: O
   // The case or draft of the page; a case that is not saved yet has none.
   const stored = bytes.size > PART_SIZE
     ? await uploadInParts(parseHash(globalThis.location?.hash ?? "").ref ?? "", picked.name, bytes, picked.sha256, signal, onProgress)
-    : await uploadFile(picked.name, bytes, picked.sha256);
+    : await uploadFile(picked.name, await held(bytes), picked.sha256);
   if (stored.sha256 !== picked.sha256) {
     throw new ApiError("rejected", t("The server's fingerprint differs from the one on this computer. The file was not attached."));
   }

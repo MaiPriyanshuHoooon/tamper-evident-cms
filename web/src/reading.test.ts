@@ -77,6 +77,13 @@ describe("Attach", () => {
     expect(asked).toEqual(["GET /api/me"]);
   });
 
+  it("says the same when the file goes between the fingerprint and the sending, and sends nothing", async () => {
+    const gone = new File(["abc"], "a.pdf");
+    gone.slice = () => Object.assign(new Blob(["abc"]), { arrayBuffer: () => Promise.reject(new DOMException("changed", "NotReadableError")) });
+    await expect(attachFile(gone, signal())).rejects.toThrow("Choose it again");
+    expect(asked).toEqual(["GET /api/me"]);
+  });
+
   it("is shown in plain words", () => {
     expect(readingWords({ read: 2 * 1024 ** 2, of: 500 * 1024 ** 3 })).toBe("Reading the file: 2.0 MB of 500.0 GB.");
     expect(readingWords(null)).toBe("Reading the file.");
